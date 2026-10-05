@@ -1,0 +1,29 @@
+{
+  "canonical_input_sha256": {
+    "AGENTS.md": "051f240974b62db51ae4ba0175b9f71c4c8da4c05e11f71a067e6e589e4745c1",
+    "PROJECT_STATE.md": "d3fe2c0444b19c20cd029fdb5b816fcbcedcad69a5ef7b54a0333b57f99a9f9c",
+    "QIT_M1_BENCHMARK_CONFIG.json": "992879763c7acb85b41f9d35306df48e5a2a69f5f849fdbf369b2949fe351373",
+    "QIT_M1_BENCHMARK_PROTOCOL.md": "359a15802d87d6541d45dfc5e0e5c8331180a9bec67a692c3a496823f3cc7884",
+    "QIT_M1_REFERENCE_INSTANCE_SPEC.md": "6d90780303532e1255fb9f81060e9e88ff96b4b2e4a004241b561940ed143277",
+    "QIT_QUANTUM_CORE_M1_SPEC.md": "ef0ea84601929a3031c8baf8d8fd05a2adfa12e3447db8a739e30cd045a72f08",
+    "sources/implementations/m1_gate_level/abstract_reference.py": "060f66c37642eabff5a7841538289b11db1f0f10dab30c162259c26274f3e281"
+  },
+  "commands": [
+    "python3 -B sources/experiments/m1-parameter-lock/reproduce.py"
+  ],
+  "digests": {
+    "config_canonical_digest": "1a70b2a874a7f3360ceca1fb0057a3e812a2e462bfcd8d658abb5b61e21e3a16",
+    "instance_digest": "4ba323f0068d74562439b0c2a41b0a1b64225799d64fc2fa869bafc3098662ed",
+    "parameter_lock_canonical_digest": "8078c3fc757fba7db8c7039bc4db97734b225f32d0dea67b52e74c131a32ba25",
+    "table_digest": "35d4399df4bf31c2a1b71b9d831f2c157d62c065631f6fa2efb963ea38dd61cb"
+  },
+  "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+  "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+  "python_executable": "/usr/bin/python3",
+  "recorded_at_utc": "2026-10-05T18:45:00Z",
+  "versions": {
+    "numpy": "2.2.6",
+    "qiskit": "2.5.2",
+    "scipy": "1.15.3"
+  }
+}

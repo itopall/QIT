@@ -1,0 +1,42 @@
+{
+  "canonicalization_id": "qit-m1-parameter-lock-json-v1",
+  "created_at_utc": "2026-10-05T18:45:00Z",
+  "provenance": {
+    "abstract_reference_digest": "060f66c37642eabff5a7841538289b11db1f0f10dab30c162259c26274f3e281",
+    "config_canonical_digest": "1a70b2a874a7f3360ceca1fb0057a3e812a2e462bfcd8d658abb5b61e21e3a16",
+    "instance_digest": "4ba323f0068d74562439b0c2a41b0a1b64225799d64fc2fa869bafc3098662ed",
+    "protocol_id": "m1-benchmark-protocol/1.0.0",
+    "protocol_spec_digest": "359a15802d87d6541d45dfc5e0e5c8331180a9bec67a692c3a496823f3cc7884",
+    "quantum_core_spec_digest": "ef0ea84601929a3031c8baf8d8fd05a2adfa12e3447db8a739e30cd045a72f08",
+    "table_digest": "35d4399df4bf31c2a1b71b9d831f2c157d62c065631f6fa2efb963ea38dd61cb"
+  },
+  "selected_parameter_point": {
+    "beta_radians": 0.5553603672697958,
+    "beta_symbolic": "pi/(4*sqrt(2))",
+    "gamma_radians": 1.5707963267948966,
+    "gamma_symbolic": "pi/2",
+    "grid_index": 11,
+    "grid_indices": {
+      "beta_index": 1,
+      "gamma_index": 2
+    }
+  },
+  "selection_metrics": {
+    "expected_feasible_objective": 1.5774110156778773,
+    "p_00": 0.09763107293781756,
+    "p_01": 0.6178511301977578,
+    "p_10": 0.28451779686442463,
+    "p_11": 0.0,
+    "p_feasible": 1.0,
+    "p_improving": 0.6178511301977578,
+    "p_optimum": 0.6178511301977578,
+    "selection_metric": "P(01)"
+  },
+  "selection_rule": {
+    "criterion": "maximize_exact_probability_01",
+    "evaluation_count": 25,
+    "optimizer": "none",
+    "tie_absolute_tolerance": 1e-12,
+    "tie_break": "lowest_gamma_index_then_lowest_beta_index"
+  }
+}
