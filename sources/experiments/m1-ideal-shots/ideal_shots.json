@@ -1,0 +1,224 @@
+{
+  "canonical_digest": "b2fb0e00158e0a5c2e81fc2c407de43a8519ff163297b2ad44a34b1fbff31fe1",
+  "canonicalization_id": "qit-m1-benchmark-json-v1",
+  "payload": {
+    "aggregate": {
+      "best_feasible_objective_over_campaign": 1,
+      "feasible_repeat_statistics": {
+        "maximum": 1.0,
+        "mean": 1.0,
+        "median": 1.0,
+        "minimum": 1.0,
+        "sample_standard_deviation_ddof_1": 0.0
+      },
+      "ideal_reference_p_optimum": 0.6178511301977578,
+      "objective_cluster_bootstrap": {
+        "interval_95": [
+          1.5286458333333333,
+          1.5888671875
+        ],
+        "reason": null,
+        "resamples": 10000,
+        "rng": "numpy.default_rng(PCG64)",
+        "seed": 2026100701,
+        "undefined_resamples": 0
+      },
+      "objective_per_seed": [
+        1.50390625,
+        1.54296875,
+        1.546875,
+        1.54296875,
+        1.67578125,
+        1.51953125,
+        1.5546875,
+        1.58984375,
+        1.55859375,
+        1.4921875,
+        1.5078125,
+        1.640625
+      ],
+      "objective_repeat_statistics": {
+        "maximum": 1.67578125,
+        "mean": 1.5563151041666667,
+        "median": 1.544921875,
+        "minimum": 1.4921875,
+        "sample_standard_deviation_ddof_1": 0.05520399195426927
+      },
+      "optimum_observed_repeat_frequency": 1.0,
+      "optimum_per_seed": [
+        0.66015625,
+        0.63671875,
+        0.6328125,
+        0.63671875,
+        0.58984375,
+        0.65234375,
+        0.640625,
+        0.61328125,
+        0.61328125,
+        0.65625,
+        0.6484375,
+        0.625
+      ],
+      "optimum_repeat_statistics": {
+        "maximum": 0.66015625,
+        "mean": 0.6337890625,
+        "median": 0.63671875,
+        "minimum": 0.58984375,
+        "sample_standard_deviation_ddof_1": 0.02061112707074556
+      },
+      "optimum_repeat_t_interval_95": [
+        0.62069337713758,
+        0.64688474786242
+      ],
+      "per_seed_minus_ideal_p_optimum": [
+        0.042305119802242164,
+        0.018867619802242164,
+        0.014961369802242164,
+        0.018867619802242164,
+        -0.028007380197757836,
+        0.034492619802242164,
+        0.022773869802242164,
+        -0.004569880197757836,
+        -0.004569880197757836,
+        0.038398869802242164,
+        0.030586369802242164,
+        0.007148869802242164
+      ],
+      "pooled": {
+        "best_feasible_objective": 1,
+        "canonical_counts": {
+          "00": 292,
+          "01": 1947,
+          "10": 833,
+          "11": 0
+        },
+        "completed_shots": 3072,
+        "decode_error_count": 0,
+        "expected_feasible_objective": 1.5563151041666667,
+        "feasibility_violations": 0,
+        "feasible_wilson_95": [
+          0.9987510868580299,
+          0.9999999999999999
+        ],
+        "optimum_wilson_95": [
+          0.6165954843472435,
+          0.6506484588159404
+        ],
+        "p_decode_error": 0.0,
+        "p_feasible": 1.0,
+        "p_improving": 0.6337890625,
+        "p_leakage": 0.0,
+        "p_optimum": 0.6337890625,
+        "probabilities": {
+          "00": 0.09505208333333333,
+          "01": 0.6337890625,
+          "10": 0.2711588541666667,
+          "11": 0.0
+        },
+        "time_to_first_feasible": null,
+        "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+        "wilson_95": {
+          "00": [
+            0.0851807490253346,
+            0.10593490719120877
+          ],
+          "01": [
+            0.6165954843472435,
+            0.6506484588159404
+          ],
+          "10": [
+            0.2557313966202464,
+            0.2871579171419963
+          ],
+          "11": [
+            0.0,
+            0.0012489131419699906
+          ],
+          "decode_error": [
+            0.0,
+            0.0012489131419699906
+          ],
+          "feasible": [
+            0.9987510868580299,
+            0.9999999999999999
+          ],
+          "improving": [
+            0.6165954843472435,
+            0.6506484588159404
+          ],
+          "leakage": [
+            0.0,
+            0.0012489131419699906
+          ],
+          "optimum": [
+            0.6165954843472435,
+            0.6506484588159404
+          ]
+        }
+      },
+      "pooled_minus_ideal_p_optimum": 0.015937932302242164,
+      "uniform_feasible_baseline": {
+        "expected_feasible_objective": 2.3333333333333335,
+        "p_feasible": 1.0,
+        "p_improving": 0.3333333333333333,
+        "p_optimum": 0.3333333333333333,
+        "pooled_expected_objective_difference": -0.7770182291666667,
+        "pooled_p_optimum_absolute_enrichment": 0.3004557291666667,
+        "pooled_p_optimum_ratio": 1.9013671875
+      }
+    },
+    "benchmark_disposition": "VALID",
+    "bit_mapping": "q0->c0->right character b0=x_B; q1->c1->left character b1=x_A; raw c1c0 key equals canonical b1b0",
+    "deviations": [],
+    "encoding_id": "m1-two-bit-direct/1.0.0",
+    "evaluator_id": "linear_int_v1",
+    "evidence_class": "IDEAL_SHOTS",
+    "execution_status": "completed",
+    "gate_circuit_source_sha256": "139e79d04a8bb05083c0cec86852252198935beee0f372c8dd5bce3539161514",
+    "ideal_circuit_probabilities": {
+      "00": 0.09763107293781745,
+      "01": 0.6178511301977573,
+      "10": 0.2845177968644244,
+      "11": 5.535986932805987e-35
+    },
+    "instance_digest": "4ba323f0068d74562439b0c2a41b0a1b64225799d64fc2fa869bafc3098662ed",
+    "measured_circuit_qasm3_sha256": "f02962b01a17a3dcc81708fd64dfcab9d5c6a34e69cc0bfb9ac02aacf6e9087a",
+    "missing_fields": {},
+    "parameter_lock_digest": "8078c3fc757fba7db8c7039bc4db97734b225f32d0dea67b52e74c131a32ba25",
+    "parameter_point": {
+      "beta_radians": 0.5553603672697958,
+      "beta_symbolic": "pi/(4*sqrt(2))",
+      "gamma_radians": 1.5707963267948966,
+      "gamma_symbolic": "pi/2",
+      "grid_index": 11,
+      "grid_indices": {
+        "beta_index": 1,
+        "gamma_index": 2
+      }
+    },
+    "per_seed_digest": "cf3e16524fba7a6efdf7cc8548a6d45466743bbe2d5473637f6e844bcd78782a",
+    "protocol_config_digest": "1a70b2a874a7f3360ceca1fb0057a3e812a2e462bfcd8d658abb5b61e21e3a16",
+    "protocol_id": "m1-benchmark-protocol/1.0.0",
+    "protocol_spec_sha256": "359a15802d87d6541d45dfc5e0e5c8331180a9bec67a692c3a496823f3cc7884",
+    "run_id": "m1-ideal-shots-2026-10-05-v1",
+    "seed_mechanism": "one independent AerSimulator.run per seed with seed_simulator",
+    "seeds": [
+      2026100501,
+      2026100502,
+      2026100503,
+      2026100504,
+      2026100505,
+      2026100506,
+      2026100507,
+      2026100508,
+      2026100509,
+      2026100510,
+      2026100511,
+      2026100512
+    ],
+    "shots_per_repeat": 256,
+    "simulator": "qiskit_aer.AerSimulator(method=statevector, noise_model=None)",
+    "source_commit": "c4f06b07933b493e1d47459a8991e97cc5fb65a9",
+    "validator_id": "one_item_validator_v1"
+  }
+}

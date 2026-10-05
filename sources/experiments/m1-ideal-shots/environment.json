@@ -1,0 +1,16 @@
+{
+  "api": "qiskit_aer.AerSimulator.run, Result.get_counts",
+  "counts": "single classical register c[2], displayed c1c0",
+  "generated_at_utc": "2026-10-05T18:20:48.758066+00:00",
+  "numpy": "2.2.6",
+  "python": "3.10.12",
+  "qiskit": "2.5.2",
+  "qiskit_aer": "0.17.2",
+  "raw_artifacts": {
+    "ideal_shots.json": "b195a997d9d0e6583d0f3ab3cf8eb103a0bc46546cf53003df695cad01b5e9f5",
+    "per_seed_results.json": "9cd0223f7069f7e5bec6765df18faf1a3962d0beb2db07b24ff50d37e29726f4"
+  },
+  "scipy": "1.15.3",
+  "seed": "seed_simulator per 256-shot run",
+  "source_commit": "c4f06b07933b493e1d47459a8991e97cc5fb65a9"
+}

@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: PARAMETER_LOCKED; TRANSPILED_RESOURCE ACCEPTED
+Status: PARAMETER_LOCKED; TRANSPILED_RESOURCE and IDEAL_SHOTS ACCEPTED
 Date: 2026-10-05  
 Basis: `../../QIT_ARCHITECTURE_M1_SPEC.md`, accepted reference instance, Quantum Core contracts, and frozen Benchmark Protocol.
 
@@ -12,8 +12,10 @@ M1 Parameter Lock Gate: ACCEPTED by main orchestration review. Independent abstr
 
 M1 `TRANSPILED_RESOURCE` Gate: ACCEPTED by main orchestration review for the frozen `ibm_fez` target snapshot. Target digest `dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0`; corrected transpiler config digest `7515b63d27177608d37e818ba19d8173957d7824a27f351813172b131427f4e8`; result digest `2f8cb37b61138374f05343ae9d248228b35ce7babaa63ac7130db297e11425d4`. Decision: `../../decisions/DEC-0006-m1-transpiled-resource.md`; evidence: `../../experiments/m1-transpiled-resource/`.
 
+M1 `IDEAL_SHOTS` Gate: ACCEPTED by main orchestration review; canonical adoption prepared for final review. At accepted Grid Index 11, 12 independent seeds × 256 ideal Aer shots yielded pooled canonical counts `(00,01,10,11)=(292,1947,833,0)` over 3,072 observations. `P(optimum)=0.6337890625`, `P(feasible)=1`, and exact-count offline replay passed. Per-seed payload digest `cf3e16524fba7a6efdf7cc8548a6d45466743bbe2d5473637f6e844bcd78782a`; result payload digest `b2fb0e00158e0a5c2e81fc2c407de43a8519ff163297b2ad44a34b1fbff31fe1`. The Parameter Lock timestamp discrepancy is resolved in the retained provenance investigation: the `18:45Z` label is fixed metadata already present in the lock committed before IDEAL_SHOTS generation. Decision: `../../decisions/DEC-0007-m1-ideal-shots.md`; evidence: `../../experiments/m1-ideal-shots/`.
+
 ## Current gate and blockers
 
-Next: `IDEAL_SHOTS` with seeds 2026100501–12 remains independently available. `NOISE_MODEL` with seeds 2026100601–12 remains independently available after its own device/noise model is defined and frozen. Neither requires the other; accepted `TRANSPILED_RESOURCE` is not noise evidence. See `../../handoffs/2026-10-05-m1-transpiled-resource-closure.md`.
+Next: `NOISE_MODEL` with seeds 2026100601–12 remains independently available after its own device/noise model is defined and frozen. Accepted `IDEAL_SHOTS` and `TRANSPILED_RESOURCE` do not establish noise evidence. See `../../handoffs/2026-10-05-m1-ideal-shots-closure.md`.
 
-No shot, noise or QPU evidence has been produced. The parameter lock must not be retuned based on later results. Target-specific static transpilation is accepted for the captured `ibm_fez` snapshot; IBM QPU remains BLOCKED pending live hardware-execution preparation and explicit human operator authorization (`../../AGENTS.md`). It is not blocked by `IDEAL_SHOTS` or `NOISE_MODEL`. M1 remains IN_PROGRESS; no quantum advantage or hardware success is claimed. Preserve separate evidence classes, raw counts, failed/partial runs and provenance.
+No noise or QPU evidence has been produced. The parameter lock must not be retuned based on later results. Target-specific static transpilation is accepted for the captured `ibm_fez` snapshot; IBM QPU remains BLOCKED pending live hardware-execution preparation and explicit human operator authorization (`../../AGENTS.md`). It was not blocked by `IDEAL_SHOTS` or `NOISE_MODEL` as formal prerequisites. M1 remains IN_PROGRESS; no quantum advantage or hardware success is claimed. Preserve separate evidence classes, raw counts, failed/partial runs and provenance.

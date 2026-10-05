@@ -1,0 +1,3 @@
+per_seed_results.json cf3e16524fba7a6efdf7cc8548a6d45466743bbe2d5473637f6e844bcd78782a PASS, bit-exact
+ideal_shots.json b2fb0e00158e0a5c2e81fc2c407de43a8519ff163297b2ad44a34b1fbff31fe1 PASS, bit-exact
+input digests, measurement mapping, locked statevector, 12 seeds, 3072 counts, and aggregates: PASS
