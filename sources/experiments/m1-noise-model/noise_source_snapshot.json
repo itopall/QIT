@@ -1,0 +1,116 @@
+{
+  "schema_version": "1.0.0",
+  "canonicalization_id": "qit-m1-noise-source-v1",
+  "backend_name": "ibm_fez",
+  "physical_qubits": [
+    0,
+    1
+  ],
+  "calibration_timestamp_utc": "2026-10-05T16:10:46Z",
+  "retrieval_timestamp_utc": "2026-10-05T16:45:00Z",
+  "accepted_target_snapshot_digest": "dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0",
+  "qubit_properties": {
+    "0": {
+      "T1_seconds": 5.1105201748827225e-05,
+      "T2_seconds": 5.2631163694778494e-05,
+      "readout_error": 0.0172119140625,
+      "init_error": 0.0013090237080800576,
+      "prob_meas0_prep1": 0.02978515625,
+      "prob_meas1_prep0": 0.004638671875,
+      "readout_length_seconds": 1.6600000000000002e-15
+    },
+    "1": {
+      "T1_seconds": 0.0001469404605865436,
+      "T2_seconds": 0.00018177067963699527,
+      "readout_error": 0.0228271484375,
+      "init_error": null,
+      "prob_meas0_prep1": 0.03125,
+      "prob_meas1_prep0": 0.014404296875,
+      "readout_length_seconds": 1.6600000000000002e-15
+    }
+  },
+  "instruction_properties": {
+    "cz_0_1": {
+      "operation": "cz",
+      "qargs": [
+        0,
+        1
+      ],
+      "duration_seconds": 6.8e-08,
+      "error_rate": 0.006304869523336698
+    },
+    "cz_1_0": {
+      "operation": "cz",
+      "qargs": [
+        1,
+        0
+      ],
+      "duration_seconds": 6.8e-08,
+      "error_rate": 0.006304869523336698
+    },
+    "sx_0": {
+      "operation": "sx",
+      "qargs": [
+        0
+      ],
+      "duration_seconds": 2.4e-08,
+      "error_rate": 0.0014779174538231247
+    },
+    "sx_1": {
+      "operation": "sx",
+      "qargs": [
+        1
+      ],
+      "duration_seconds": 2.4e-08,
+      "error_rate": 0.00028315664207474245
+    },
+    "x_0": {
+      "operation": "x",
+      "qargs": [
+        0
+      ],
+      "duration_seconds": 2.4e-08,
+      "error_rate": 0.0014779174538231247
+    },
+    "x_1": {
+      "operation": "x",
+      "qargs": [
+        1
+      ],
+      "duration_seconds": 2.4e-08,
+      "error_rate": 0.00028315664207474245
+    },
+    "rz_0": {
+      "operation": "rz",
+      "qargs": [
+        0
+      ],
+      "duration_seconds": 0.0,
+      "error_rate": 0.0
+    },
+    "rz_1": {
+      "operation": "rz",
+      "qargs": [
+        1
+      ],
+      "duration_seconds": 0.0,
+      "error_rate": 0.0
+    },
+    "measure_0": {
+      "operation": "measure",
+      "qargs": [
+        0
+      ],
+      "duration_seconds": 1.66e-06,
+      "error_rate": 0.0172119140625
+    },
+    "measure_1": {
+      "operation": "measure",
+      "qargs": [
+        1
+      ],
+      "duration_seconds": 1.66e-06,
+      "error_rate": 0.0228271484375
+    }
+  }
+}

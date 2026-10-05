@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0.0",
+  "status": "definition_validation_only",
+  "recorded_at_utc": "2026-10-05T18:53:08.200655Z",
+  "python": "3.10.12",
+  "qiskit": "2.5.2",
+  "qiskit_aer": "0.17.2",
+  "numpy": "2.2.6",
+  "scipy": "1.15.3",
+  "artifact_sha256": {
+    "noise_model_config.json": "84e8855dab66d7d1b3f8195735f6816fd49f9d520efccbcc20c8e08fb8348b05",
+    "noise_source_snapshot.json": "dbc20b50b89a0d7d68e114248a4f98dddf92b0cb7e7507641947446026db0885",
+    "validate_freeze.py": "f0de6d5cc27bb5b12d752ebae7619225ffcb08c103c3227827a6248a1afec45d",
+    "validate_freeze.stdout.txt": "7ccf054bc69045d15c5d8d6e7b0175e2c02418cc03aeb5b4d00f5f6aaa8bc9fd"
+  },
+  "network_access_used": false,
+  "ibm_credentials_used": false,
+  "noise_samples_generated": false
+}

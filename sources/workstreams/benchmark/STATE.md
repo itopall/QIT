@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: PARAMETER_LOCKED; TRANSPILED_RESOURCE and IDEAL_SHOTS ACCEPTED
+Status: PARAMETER_LOCKED; TRANSPILED_RESOURCE, IDEAL_SHOTS, and NOISE_MODEL Definition/Freeze ACCEPTED; NOISE_MODEL execution NOT_STARTED
 Date: 2026-10-05  
 Basis: `../../QIT_ARCHITECTURE_M1_SPEC.md`, accepted reference instance, Quantum Core contracts, and frozen Benchmark Protocol.
 
@@ -14,8 +14,10 @@ M1 `TRANSPILED_RESOURCE` Gate: ACCEPTED by main orchestration review for the fro
 
 M1 `IDEAL_SHOTS` Gate: ACCEPTED by main orchestration review; canonical adoption prepared for final review. At accepted Grid Index 11, 12 independent seeds × 256 ideal Aer shots yielded pooled canonical counts `(00,01,10,11)=(292,1947,833,0)` over 3,072 observations. `P(optimum)=0.6337890625`, `P(feasible)=1`, and exact-count offline replay passed. Per-seed payload digest `cf3e16524fba7a6efdf7cc8548a6d45466743bbe2d5473637f6e844bcd78782a`; result payload digest `b2fb0e00158e0a5c2e81fc2c407de43a8519ff163297b2ad44a34b1fbff31fe1`. The Parameter Lock timestamp discrepancy is resolved in the retained provenance investigation: the `18:45Z` label is fixed metadata already present in the lock committed before IDEAL_SHOTS generation. Decision: `../../decisions/DEC-0007-m1-ideal-shots.md`; evidence: `../../experiments/m1-ideal-shots/`.
 
+M1 `NOISE_MODEL Definition & Freeze` Gate: ACCEPTED by main orchestration review; canonical adoption prepared for final review. Device source `ibm_fez` (Heron r2, snapshot 2026-10-05T16:10:46Z); source subset digest `3a8029691920a7f93da7894a4b1749ac261682bff9f979e235bd29a78b3ad662`; freeze config digest `8f9afaa69990ac0dd31aff590fb2dbd37e3886383ef939342c1c95f63c4739b4`. Binds strictly to accepted target-transpiled QASM (SHA-256 `43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564`), physical mapping q0→physical 0→c0, q1→physical 1→c1, 14 CZ, 0 SWAP, measured depth 69. Pinned Qiskit 2.5.2 / Aer 0.17.2 offline construction validated. `NOISE_MODEL` execution remains NOT_STARTED; no noisy counts have been generated. Decision: `../../decisions/DEC-0008-m1-noise-model-freeze.md`; package: `../../experiments/m1-noise-model/`; closure handoff: `../../handoffs/2026-10-05-m1-noise-model-freeze-closure.md`.
+
 ## Current gate and blockers
 
-Next: `NOISE_MODEL` with seeds 2026100601–12 remains independently available after its own device/noise model is defined and frozen. Accepted `IDEAL_SHOTS` and `TRANSPILED_RESOURCE` do not establish noise evidence. See `../../handoffs/2026-10-05-m1-ideal-shots-closure.md`.
+Next: `NOISE_MODEL` execution with seeds 2026100601–12 (12×256 shots, `AerSimulator(method="density_matrix")`) under the frozen model. No noisy sampling has been executed.
 
-No noise or QPU evidence has been produced. The parameter lock must not be retuned based on later results. Target-specific static transpilation is accepted for the captured `ibm_fez` snapshot; IBM QPU remains BLOCKED pending live hardware-execution preparation and explicit human operator authorization (`../../AGENTS.md`). It was not blocked by `IDEAL_SHOTS` or `NOISE_MODEL` as formal prerequisites. M1 remains IN_PROGRESS; no quantum advantage or hardware success is claimed. Preserve separate evidence classes, raw counts, failed/partial runs and provenance.
+The parameter lock must not be retuned based on later results. Target-specific static transpilation is accepted for the captured `ibm_fez` snapshot; IBM QPU remains BLOCKED pending live hardware-execution preparation and explicit human operator authorization (`../../AGENTS.md`). It was not blocked by `IDEAL_SHOTS` or `NOISE_MODEL` as formal prerequisites. M1 remains IN_PROGRESS; no quantum advantage or hardware success is claimed. Preserve separate evidence classes, raw counts, failed/partial runs and provenance.

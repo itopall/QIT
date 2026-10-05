@@ -1,0 +1,5 @@
+PASS: upstream digests, source subset, versions, QASM/resources, bit order, seeds, metrics
+PASS: offline noise model constructed for used instructions and both readouts
+source_digest=3a8029691920a7f93da7894a4b1749ac261682bff9f979e235bd29a78b3ad662
+freeze_digest=8f9afaa69990ac0dd31aff590fb2dbd37e3886383ef939342c1c95f63c4739b4
+NO NOISY SAMPLING EXECUTED

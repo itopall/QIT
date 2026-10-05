@@ -1,0 +1,162 @@
+{
+  "schema_version": "1.0.0",
+  "canonicalization_id": "qit-m1-noise-model-freeze-v1",
+  "status": "PROPOSED_FOR_MAIN_ORCHESTRATION_REVIEW",
+  "evidence_class": "NOISE_MODEL",
+  "upstream": {
+    "source_commit": "4fc1f97dc3f387cf46722ebe5401877dc45b119b",
+    "protocol_sha256": "359a15802d87d6541d45dfc5e0e5c8331180a9bec67a692c3a496823f3cc7884",
+    "benchmark_config_digest": "1a70b2a874a7f3360ceca1fb0057a3e812a2e462bfcd8d658abb5b61e21e3a16",
+    "instance_digest": "4ba323f0068d74562439b0c2a41b0a1b64225799d64fc2fa869bafc3098662ed",
+    "parameter_lock_digest": "8078c3fc757fba7db8c7039bc4db97734b225f32d0dea67b52e74c131a32ba25",
+    "target_snapshot_digest": "dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0",
+    "transpiler_config_digest": "7515b63d27177608d37e818ba19d8173957d7824a27f351813172b131427f4e8",
+    "transpiled_resource_digest": "2f8cb37b61138374f05343ae9d248228b35ce7babaa63ac7130db297e11425d4",
+    "ideal_shots_result_digest": "b2fb0e00158e0a5c2e81fc2c407de43a8519ff163297b2ad44a34b1fbff31fe1"
+  },
+  "source": {
+    "backend": "ibm_fez",
+    "source_snapshot_digest": "3a8029691920a7f93da7894a4b1749ac261682bff9f979e235bd29a78b3ad662",
+    "calibration_timestamp_utc": "2026-10-05T16:10:46Z",
+    "retrieval_timestamp_utc": "2026-10-05T16:45:00Z",
+    "new_metadata_retrieved": false
+  },
+  "circuit": {
+    "representation": "accepted_target_transpiled_physical_QASM",
+    "qasm_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "qasm_relative_path": "../m1-transpiled-resource/transpiled_circuit.qasm",
+    "original_qreg_size": 156,
+    "active_physical_qubits": [
+      0,
+      1
+    ],
+    "compact_simulation_qubits": 2,
+    "compaction": "copy operations in QASM order on physical 0/1 to 2-qubit circuit without transpilation; preserve measurement c0/c1",
+    "logical_to_physical": {
+      "q0": 0,
+      "q1": 1
+    },
+    "physical_to_classical": {
+      "0": 0,
+      "1": 1
+    },
+    "canonical_bit_order": "b_1b_0",
+    "qiskit_counts_order": "c1c0",
+    "optimum": "01",
+    "native_2q_gate": "cz",
+    "cz_count": 14,
+    "swap_count": 0,
+    "measured_depth": 69
+  },
+  "model": {
+    "api": "qiskit_aer.noise.NoiseModel; depolarizing_error; thermal_relaxation_error; ReadoutError; qiskit.quantum_info.average_gate_fidelity",
+    "qiskit_version": "2.5.2",
+    "qiskit_aer_version": "0.17.2",
+    "algorithm": "explicit_fidelity_adjusted_depolarizing_then_thermal_relaxation_v1",
+    "temperature_mK": 0,
+    "gate_error_interpretation": "reported error_rate is total average gate infidelity of composed depolarizing plus relaxation channel",
+    "t2_rule": "min(T2,2*T1); missing T1/T2/duration/error is validation failure for used gates",
+    "gate_channel_rule": "for each used sx,x,cz qargs, construct tensor relaxation over qargs at instruction duration; F_relax=average_gate_fidelity(relax); if e>1-F_relax, p=d*(e-(1-F_relax))/(d*F_relax-1), clipped to [0,4^n/(4^n-1)]; else depolarizing omitted; compose depolarizing_error(p,n).compose(relax), matching Aer 0.17.2 device model order",
+    "rz_rule": "duration 0 and error 0: ideal virtual instruction",
+    "measurement_rule": "single-qubit asymmetric assignment ReadoutError matrix [[1-p(meas1|prep0),p(meas1|prep0)],[p(meas0|prep1),1-p(meas0|prep1)]]; separate for q0,q1",
+    "measurement_duration_rule": "no separate relaxation during measurement; assignment probabilities already summarize calibrated readout and separate relaxation would double count; recorded measure duration 1.66e-6 s; qubit readout_length_seconds 1.66e-15 is inconsistent and unused",
+    "missing_value_rule": "fail validation for all consumed fields, no interpolation or live fallback",
+    "components": {
+      "sx_x_instruction_error": "INCLUDED",
+      "cz_instruction_error": "INCLUDED",
+      "gate_thermal_relaxation": "INCLUDED",
+      "asymmetric_readout_assignment": "INCLUDED",
+      "rz_error": "EXCLUDED_ZERO_DURATION_AND_ERROR",
+      "measurement_thermal_relaxation": "EXCLUDED_NO_INDEPENDENT_CALIBRATION",
+      "reset_error": "EXCLUDED_NO_RESET_IN_CIRCUIT",
+      "init_error": "EXCLUDED_NOT_A_SEPARATE_PREPARATION_OPERATION",
+      "idle_relaxation": "EXCLUDED_NO_SCHEDULED_IDLE_DURATIONS",
+      "crosstalk_leakage_correlated_readout": "EXCLUDED_NO_CALIBRATION_FIELDS",
+      "excited_population": "EXCLUDED_ZERO_TEMPERATURE_NO_FREQUENCY"
+    }
+  },
+  "sampling": {
+    "seeds": [
+      2026100601,
+      2026100602,
+      2026100603,
+      2026100604,
+      2026100605,
+      2026100606,
+      2026100607,
+      2026100608,
+      2026100609,
+      2026100610,
+      2026100611,
+      2026100612
+    ],
+    "repeats": 12,
+    "shots_per_run": 256,
+    "total_shots": 3072,
+    "simulator": "qiskit_aer.AerSimulator(method=\"density_matrix\", noise_model=frozen_model)",
+    "seed_semantics": "12 separate simulator.run calls, each with shots=256 and seed_simulator equal to listed decimal seed; no post-result reruns in primary record",
+    "transpiler_seed_relevance": "none; saved QASM is never retranspiled",
+    "retention": "raw provider counts, canonical counts, all completed/partial/failed runs, statuses, retry links, no postselection or replacement"
+  },
+  "analysis": {
+    "metrics": {
+      "denominator": "completed_raw_shots_including_infeasible_and_decode_errors",
+      "p_feasible": "(n_00+n_01+n_10)/N",
+      "p_improving": "n_01/N",
+      "p_optimum": "n_01/N",
+      "p_leakage": "n_11/N",
+      "p_decode_error": "n_e/N",
+      "expected_feasible_objective": "(4*n_00+n_01+2*n_10)/(n_00+n_01+n_10)",
+      "best_feasible_objective": "min_objective_over_observed_validator_feasible",
+      "zero_denominator": "null_with_zero_denominator_reason"
+    },
+    "statistics": {
+      "confidence_level": "0.95",
+      "binomial_interval": "Wilson_score",
+      "z": "1.9599639845",
+      "repeat_variability": "sample_standard_deviation_ddof_1_and_t_interval_df_11",
+      "comparison_to_ideal_statevector": "qpu_minus_exact_ideal_probability_with_qpu_repeat_t_interval",
+      "comparison_to_shots_or_noise": "difference_of_repeat_means_with_Welch_interval",
+      "conditional_objective_interval": "resample_12_repeat_count_vectors_with_replacement_10000_times_then_percentiles_2p5_97p5_of_defined_conditional_objectives",
+      "conditional_objective_interval_null_if_fraction_zero_feasible_resamples_exceeds": "0.05",
+      "bootstrap_seed": 2026100701,
+      "bootstrap_resamples": 10000,
+      "zero_count": "point_zero_with_positive_Wilson_upper_bound"
+    },
+    "best_feasible_gap": "best_feasible_objective-1 when feasible observed",
+    "time_to_first_feasible": "record if available, otherwise null with reason",
+    "comparisons": {
+      "ideal_statevector_p_optimum": 0.6178511301977578,
+      "ideal_shots_p_optimum": 0.6337890625,
+      "ideal_shots_counts_00_01_10_11": [
+        292,
+        1947,
+        833,
+        0
+      ],
+      "uniform_feasible": {
+        "p_feasible": "1",
+        "p_improving": "1/3",
+        "p_optimum": "1/3",
+        "p_leakage": "0",
+        "expected_feasible_objective": "7/3",
+        "probability_at_least_one_optimum_N": "1-(2/3)^N"
+      },
+      "report": "pooled noise minus each reference for same event and denominator; ratios where reference nonzero; model-predicted differences only; distinct evidence labels",
+      "interval_rules": {
+        "noise_minus_ideal_statevector": "subtract fixed exact ideal proportion from noise pooled proportion and from run-mean t interval",
+        "noise_minus_ideal_shots": "independent repeat means with Welch 95 percent interval using 12 noise and 12 accepted ideal-shot repeats",
+        "uniform_feasible": "subtract exact reference proportions/objective; ratios only when denominator nonzero; no hardware or causal interpretation"
+      }
+    },
+    "acceptance": {
+      "technical": "complete provenance/digests, exact frozen circuit/model/seeds/shots, bit mapping and independent Validator, raw count integrity, all runs retained, prescribed metrics and intervals",
+      "quality_threshold": null,
+      "poor_distribution": "VALID if technical requirements pass",
+      "qpu_optimization_signal": "NOT_APPLICABLE"
+    },
+    "run_variation": "for each run proportion: mean, sample SD ddof=1, min, max, chronological order, clipped t_(0.975,11) interval",
+    "wilson": "95 percent z=1.9599639845 on each run and pooled completed-shot denominator",
+    "bootstrap": "seed 2026100701, 10000 cluster resamples of 12 run count vectors with replacement; percentile 2.5 and 97.5 of defined pooled feasible-conditional objectives; null if >5 percent undefined"
+  }
+}
