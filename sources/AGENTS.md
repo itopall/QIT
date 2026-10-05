@@ -26,5 +26,15 @@ QIT is a long-term, model-independent hybrid quantum optimization R&D project.
 ## Agent replacement
 Documentation must be understandable by ChatGPT, Codex, Claude Code, other AI agents, and human engineers without access to prior chats. Avoid model-specific hidden assumptions.
 
+## Authority and task lifecycle
+- The human operator is the final authority.
+- The orchestration/review layer scopes tasks and reviews execution results.
+- Execution agents are replaceable and do not make project-level decisions; they implement and test only the assigned scope.
+- Review outcomes are `ACCEPT`, `REWORK`, or `BLOCKED`.
+- GitHub's approved canonical state is authoritative; conversation history is not canonical project memory.
+- Meaningful accepted work is not closed until canonical state and documents required by project rules are updated.
+- Accepted work is not reopened without new contradictory evidence.
+- Pushes, remote mutations, and costly or real-QPU execution require explicit human approval.
+
 ## Before ending meaningful work
 Update the affected workstream state; update `PROJECT_STATE.md` only if project-wide truth changed; record any durable decision/experiment; create a handoff when another chat/agent should continue.
