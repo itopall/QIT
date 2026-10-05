@@ -1,0 +1,192 @@
+{
+  "canonical_source_head": "0b2313636eeb0654be969aad6945223944bb7041",
+  "backend": "ibm_fez",
+  "backend_version": "1.3.37",
+  "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+  "execution_freeze_digest": "f9126de8f3b31765100177c376296bb335290ad346225107cf6092365160f3a2",
+  "total_jobs": 12,
+  "total_shots_completed": 3072,
+  "recorded_at_utc": "2026-10-05T21:33:54.289511+00:00",
+  "jobs": [
+    {
+      "run_number": 1,
+      "job_id": "db21e9e8v0ts73c26olg",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "raw_counts": {
+        "01": 163,
+        "10": 51,
+        "00": 31,
+        "11": 11
+      },
+      "submission_timestamp_utc": "2026-10-05T21:31:16.401796+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:32:37.995126+00:00",
+      "retry_of": null
+    },
+    {
+      "run_number": 2,
+      "job_id": "db21e9m8v0ts73c26on0",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "raw_counts": {
+        "01": 176,
+        "11": 9,
+        "00": 23,
+        "10": 48
+      },
+      "submission_timestamp_utc": "2026-10-05T21:31:17.933582+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:32:38.775519+00:00",
+      "retry_of": null
+    },
+    {
+      "run_number": 3,
+      "job_id": "db21e9vr11fs73964770",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "raw_counts": {
+        "10": 42,
+        "01": 182,
+        "00": 19,
+        "11": 13
+      },
+      "submission_timestamp_utc": "2026-10-05T21:31:19.114291+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:32:39.492553+00:00",
+      "retry_of": null
+    },
+    {
+      "run_number": 4,
+      "job_id": "db21ea7r11fs7396477g",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "raw_counts": {
+        "01": 154,
+        "10": 55,
+        "00": 35,
+        "11": 12
+      },
+      "submission_timestamp_utc": "2026-10-05T21:31:20.007009+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:32:59.677143+00:00",
+      "retry_of": null
+    },
+    {
+      "run_number": 5,
+      "job_id": "db21eae8v0ts73c26oq0",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "raw_counts": {
+        "01": 162,
+        "10": 55,
+        "11": 17,
+        "00": 22
+      },
+      "submission_timestamp_utc": "2026-10-05T21:31:20.879233+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:00.426333+00:00",
+      "retry_of": null
+    },
+    {
+      "run_number": 6,
+      "job_id": "db21eak7f06c73ap75n0",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "raw_counts": {
+        "01": 192,
+        "10": 32,
+        "00": 15,
+        "11": 17
+      },
+      "submission_timestamp_utc": "2026-10-05T21:31:21.790969+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:49.605874+00:00",
+      "retry_of": null
+    },
+    {
+      "run_number": 7,
+      "job_id": "db21eas7f06c73ap75og",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "raw_counts": {
+        "01": 193,
+        "00": 17,
+        "10": 41,
+        "11": 5
+      },
+      "submission_timestamp_utc": "2026-10-05T21:31:22.650495+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:50.302837+00:00",
+      "retry_of": null
+    },
+    {
+      "run_number": 8,
+      "job_id": "db21eb7r11fs7396479g",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "raw_counts": {
+        "10": 48,
+        "01": 186,
+        "00": 15,
+        "11": 7
+      },
+      "submission_timestamp_utc": "2026-10-05T21:31:23.686356+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:51.041874+00:00",
+      "retry_of": null
+    },
+    {
+      "run_number": 9,
+      "job_id": "db21ebe8v0ts73c26osg",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "raw_counts": {
+        "01": 185,
+        "10": 45,
+        "00": 20,
+        "11": 6
+      },
+      "submission_timestamp_utc": "2026-10-05T21:31:24.734719+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:51.776108+00:00",
+      "retry_of": null
+    },
+    {
+      "run_number": 10,
+      "job_id": "db21ebm8v0ts73c26ot0",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "raw_counts": {
+        "01": 182,
+        "10": 45,
+        "00": 18,
+        "11": 11
+      },
+      "submission_timestamp_utc": "2026-10-05T21:31:25.655916+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:52.490863+00:00",
+      "retry_of": null
+    },
+    {
+      "run_number": 11,
+      "job_id": "db21ebs2ljfc73d3rn20",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "raw_counts": {
+        "00": 24,
+        "10": 60,
+        "01": 168,
+        "11": 4
+      },
+      "submission_timestamp_utc": "2026-10-05T21:31:26.527389+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:53.214258+00:00",
+      "retry_of": null
+    },
+    {
+      "run_number": 12,
+      "job_id": "db21ec68v0ts73c26oug",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "raw_counts": {
+        "00": 25,
+        "01": 192,
+        "10": 36,
+        "11": 3
+      },
+      "submission_timestamp_utc": "2026-10-05T21:31:27.382493+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:53.946686+00:00",
+      "retry_of": null
+    }
+  ]
+}

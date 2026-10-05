@@ -1,0 +1,94 @@
+{
+  "benchmark_instance": "m1-reference-001",
+  "canonical_source_head": "0b2313636eeb0654be969aad6945223944bb7041",
+  "execution_freeze_digest": "f9126de8f3b31765100177c376296bb335290ad346225107cf6092365160f3a2",
+  "target_circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+  "target_backend": "ibm_fez",
+  "target_processor": "Heron r2",
+  "total_jobs": 12,
+  "shots_per_job": 256,
+  "total_completed_shots": 3072,
+  "counts": {
+    "00": 264,
+    "01": 2135,
+    "10": 558,
+    "11": 115,
+    "decode_errors": 0
+  },
+  "rates": {
+    "p_feasible": 0.9625651041666666,
+    "p_optimum": 0.6949869791666666,
+    "p_improving": 0.6949869791666666,
+    "p_leakage": 0.037434895833333336,
+    "p_decode_error": 0.0
+  },
+  "objective": {
+    "best_feasible_objective": 1,
+    "best_feasible_gap": 0,
+    "feasible_conditional_objective": 1.4565437943862023
+  },
+  "uncertainty": {
+    "wilson_95": {
+      "p_feasible": [
+        0.9552541632930264,
+        0.968720637765086
+      ],
+      "p_optimum": [
+        0.6784706577277689,
+        0.7110162570039756
+      ],
+      "p_leakage": [
+        0.03127936223491403,
+        0.04474583670697357
+      ]
+    },
+    "run_level_p_optimum": {
+      "mean": 0.6949869791666666,
+      "median": 0.7109375,
+      "min": 0.6015625,
+      "max": 0.75390625,
+      "std": 0.05164686015399748,
+      "student_t_95": [
+        0.6621721297791415,
+        0.7278018285541917
+      ]
+    },
+    "cluster_bootstrap_feasible_conditional_objective_95": [
+      1.4065557169494258,
+      1.5114844328351402
+    ]
+  },
+  "exploratory_optimization_signal": {
+    "definition": "pooled_wilson_lower_bound > 1/3 and run_level_t_lower_bound > 1/3",
+    "wilson_lower_bound": 0.6784706577277689,
+    "student_t_lower_bound": 0.6621721297791415,
+    "result": "PASS",
+    "scientific_boundary": "Exploratory signal criterion only; not quantum advantage, speedup, or evidence validity threshold."
+  },
+  "comparisons": {
+    "uniform_feasible": {
+      "delta_p_optimum": 0.3616536458333333,
+      "delta_expected_feasible_objective": -0.8767895389471312,
+      "enrichment_ratio": 2.0849609375
+    },
+    "ideal_statevector": {
+      "delta_p_optimum": 0.0771358489689088,
+      "delta_p_feasible": -0.03743489583333337,
+      "delta_expected_feasible_objective": -0.1208672416137977,
+      "retention_ratio": 1.1248453635493385
+    },
+    "ideal_shots": {
+      "delta_p_optimum": 0.06119791666666663,
+      "delta_p_feasible": -0.03743489583333337,
+      "delta_expected_feasible_objective": -0.09977130981379778,
+      "retention_ratio": 1.0965588084232152
+    },
+    "noise_model": {
+      "delta_p_optimum": 0.16992187496666666,
+      "delta_p_feasible": -0.001953125033333336,
+      "delta_p_leakage": 0.001953125033333336,
+      "delta_expected_feasible_objective": -0.3203714942137976,
+      "retention_ratio": 1.3236205826810052
+    }
+  }
+}

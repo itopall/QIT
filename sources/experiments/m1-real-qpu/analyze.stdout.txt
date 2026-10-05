@@ -1,0 +1,15 @@
+=== QIT M1 REAL_QPU Analysis & Independent Verification ===
+Total jobs: 12
+
+--- Summary of Pooled REAL_QPU Results ---
+Total Completed Observations: 3072
+Canonical Counts (00, 01, 10, 11, err): 264, 2135, 558, 115, 0
+P(feasible): 0.962565 (Wilson 95%: [0.955254, 0.968721])
+P(optimum):  0.694987 (Wilson 95%: [0.678471, 0.711016])
+P(leakage):  0.037435 (Wilson 95%: [0.031279, 0.044746])
+E[f|F]:       1.456544 (Bootstrap 95%: [1.406556, 1.511484])
+Run-level P(optimum): mean=0.694987, std=0.051647, t-95=[0.662172, 0.727802]
+Exploratory Optimization Signal: PASS
+
+Result payload digest:  962c23307324295428b54880af46e21b975feccef9a396fc1c47ce9de4b0b12f
+Per-job payload digest: 769dbb6120eb4baadf2e8a452f456d981595f57e919768f059f9ba72f4112b5a

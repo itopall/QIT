@@ -1,0 +1,259 @@
+{
+  "canonical_source_head": "0b2313636eeb0654be969aad6945223944bb7041",
+  "execution_freeze_digest": "f9126de8f3b31765100177c376296bb335290ad346225107cf6092365160f3a2",
+  "target_backend": "ibm_fez",
+  "jobs": [
+    {
+      "run_number": 1,
+      "job_id": "db21e9e8v0ts73c26olg",
+      "submission_timestamp_utc": "2026-10-05T21:31:16.401796+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:32:37.995126+00:00",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "counts": {
+        "00": 31,
+        "01": 163,
+        "10": 51,
+        "11": 11,
+        "decode_errors": 0
+      },
+      "p_feasible": 0.95703125,
+      "p_optimum": 0.63671875,
+      "p_improving": 0.63671875,
+      "p_leakage": 0.04296875,
+      "p_decode_error": 0.0,
+      "feasible_conditional_objective": 1.5877551020408163
+    },
+    {
+      "run_number": 2,
+      "job_id": "db21e9m8v0ts73c26on0",
+      "submission_timestamp_utc": "2026-10-05T21:31:17.933582+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:32:38.775519+00:00",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "counts": {
+        "00": 23,
+        "01": 176,
+        "10": 48,
+        "11": 9,
+        "decode_errors": 0
+      },
+      "p_feasible": 0.96484375,
+      "p_optimum": 0.6875,
+      "p_improving": 0.6875,
+      "p_leakage": 0.03515625,
+      "p_decode_error": 0.0,
+      "feasible_conditional_objective": 1.4736842105263157
+    },
+    {
+      "run_number": 3,
+      "job_id": "db21e9vr11fs73964770",
+      "submission_timestamp_utc": "2026-10-05T21:31:19.114291+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:32:39.492553+00:00",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "counts": {
+        "00": 19,
+        "01": 182,
+        "10": 42,
+        "11": 13,
+        "decode_errors": 0
+      },
+      "p_feasible": 0.94921875,
+      "p_optimum": 0.7109375,
+      "p_improving": 0.7109375,
+      "p_leakage": 0.05078125,
+      "p_decode_error": 0.0,
+      "feasible_conditional_objective": 1.4074074074074074
+    },
+    {
+      "run_number": 4,
+      "job_id": "db21ea7r11fs7396477g",
+      "submission_timestamp_utc": "2026-10-05T21:31:20.007009+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:32:59.677143+00:00",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "counts": {
+        "00": 35,
+        "01": 154,
+        "10": 55,
+        "11": 12,
+        "decode_errors": 0
+      },
+      "p_feasible": 0.953125,
+      "p_optimum": 0.6015625,
+      "p_improving": 0.6015625,
+      "p_leakage": 0.046875,
+      "p_decode_error": 0.0,
+      "feasible_conditional_objective": 1.6557377049180328
+    },
+    {
+      "run_number": 5,
+      "job_id": "db21eae8v0ts73c26oq0",
+      "submission_timestamp_utc": "2026-10-05T21:31:20.879233+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:00.426333+00:00",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "counts": {
+        "00": 22,
+        "01": 162,
+        "10": 55,
+        "11": 17,
+        "decode_errors": 0
+      },
+      "p_feasible": 0.93359375,
+      "p_optimum": 0.6328125,
+      "p_improving": 0.6328125,
+      "p_leakage": 0.06640625,
+      "p_decode_error": 0.0,
+      "feasible_conditional_objective": 1.506276150627615
+    },
+    {
+      "run_number": 6,
+      "job_id": "db21eak7f06c73ap75n0",
+      "submission_timestamp_utc": "2026-10-05T21:31:21.790969+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:49.605874+00:00",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "counts": {
+        "00": 15,
+        "01": 192,
+        "10": 32,
+        "11": 17,
+        "decode_errors": 0
+      },
+      "p_feasible": 0.93359375,
+      "p_optimum": 0.75,
+      "p_improving": 0.75,
+      "p_leakage": 0.06640625,
+      "p_decode_error": 0.0,
+      "feasible_conditional_objective": 1.3221757322175731
+    },
+    {
+      "run_number": 7,
+      "job_id": "db21eas7f06c73ap75og",
+      "submission_timestamp_utc": "2026-10-05T21:31:22.650495+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:50.302837+00:00",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "counts": {
+        "00": 17,
+        "01": 193,
+        "10": 41,
+        "11": 5,
+        "decode_errors": 0
+      },
+      "p_feasible": 0.98046875,
+      "p_optimum": 0.75390625,
+      "p_improving": 0.75390625,
+      "p_leakage": 0.01953125,
+      "p_decode_error": 0.0,
+      "feasible_conditional_objective": 1.3665338645418326
+    },
+    {
+      "run_number": 8,
+      "job_id": "db21eb7r11fs7396479g",
+      "submission_timestamp_utc": "2026-10-05T21:31:23.686356+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:51.041874+00:00",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "counts": {
+        "00": 15,
+        "01": 186,
+        "10": 48,
+        "11": 7,
+        "decode_errors": 0
+      },
+      "p_feasible": 0.97265625,
+      "p_optimum": 0.7265625,
+      "p_improving": 0.7265625,
+      "p_leakage": 0.02734375,
+      "p_decode_error": 0.0,
+      "feasible_conditional_objective": 1.3734939759036144
+    },
+    {
+      "run_number": 9,
+      "job_id": "db21ebe8v0ts73c26osg",
+      "submission_timestamp_utc": "2026-10-05T21:31:24.734719+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:51.776108+00:00",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "counts": {
+        "00": 20,
+        "01": 185,
+        "10": 45,
+        "11": 6,
+        "decode_errors": 0
+      },
+      "p_feasible": 0.9765625,
+      "p_optimum": 0.72265625,
+      "p_improving": 0.72265625,
+      "p_leakage": 0.0234375,
+      "p_decode_error": 0.0,
+      "feasible_conditional_objective": 1.42
+    },
+    {
+      "run_number": 10,
+      "job_id": "db21ebm8v0ts73c26ot0",
+      "submission_timestamp_utc": "2026-10-05T21:31:25.655916+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:52.490863+00:00",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "counts": {
+        "00": 18,
+        "01": 182,
+        "10": 45,
+        "11": 11,
+        "decode_errors": 0
+      },
+      "p_feasible": 0.95703125,
+      "p_optimum": 0.7109375,
+      "p_improving": 0.7109375,
+      "p_leakage": 0.04296875,
+      "p_decode_error": 0.0,
+      "feasible_conditional_objective": 1.4040816326530612
+    },
+    {
+      "run_number": 11,
+      "job_id": "db21ebs2ljfc73d3rn20",
+      "submission_timestamp_utc": "2026-10-05T21:31:26.527389+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:53.214258+00:00",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "counts": {
+        "00": 24,
+        "01": 168,
+        "10": 60,
+        "11": 4,
+        "decode_errors": 0
+      },
+      "p_feasible": 0.984375,
+      "p_optimum": 0.65625,
+      "p_improving": 0.65625,
+      "p_leakage": 0.015625,
+      "p_decode_error": 0.0,
+      "feasible_conditional_objective": 1.5238095238095237
+    },
+    {
+      "run_number": 12,
+      "job_id": "db21ec68v0ts73c26oug",
+      "submission_timestamp_utc": "2026-10-05T21:31:27.382493+00:00",
+      "completion_timestamp_utc": "2026-10-05T21:33:53.946686+00:00",
+      "requested_shots": 256,
+      "completed_shots": 256,
+      "counts": {
+        "00": 25,
+        "01": 192,
+        "10": 36,
+        "11": 3,
+        "decode_errors": 0
+      },
+      "p_feasible": 0.98828125,
+      "p_optimum": 0.75,
+      "p_improving": 0.75,
+      "p_leakage": 0.01171875,
+      "p_decode_error": 0.0,
+      "feasible_conditional_objective": 1.4387351778656126
+    }
+  ]
+}

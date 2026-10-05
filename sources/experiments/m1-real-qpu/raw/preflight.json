@@ -1,0 +1,13 @@
+{
+  "timestamp_utc": "2026-10-05T21:31:12.926000+00:00",
+  "backend_name": "ibm_fez",
+  "backend_version": "1.3.37",
+  "status_msg": "active",
+  "operational": true,
+  "pending_jobs": 2,
+  "usage_limit_reached": false,
+  "usage_remaining_seconds": 600,
+  "usage_limit_seconds": 600,
+  "isa_check": "PASS",
+  "faulty_check": "PASS"
+}

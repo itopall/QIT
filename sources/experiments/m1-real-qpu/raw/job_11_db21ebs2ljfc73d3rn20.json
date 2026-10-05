@@ -1,0 +1,47 @@
+{
+  "run_number": 11,
+  "job_id": "db21ebs2ljfc73d3rn20",
+  "backend_name": "ibm_fez",
+  "backend_version": "1.3.37",
+  "submission_timestamp_utc": "2026-10-05T21:31:26.527389+00:00",
+  "completion_timestamp_utc": "2026-10-05T21:33:53.214258+00:00",
+  "requested_shots": 256,
+  "completed_shots": 256,
+  "raw_counts": {
+    "00": 24,
+    "10": 60,
+    "01": 168,
+    "11": 4
+  },
+  "metadata": {
+    "circuit_metadata": {}
+  },
+  "metrics": {
+    "caller": "qiskit_ibm_runtime~sampler.py",
+    "qiskit_version": "qiskit_ibm_runtime-0.49.0,qiskit-2.5.2*,qiskit_aer-0.17.2,qiskit_optimization-0.7.0",
+    "timestamps": {
+      "created": "2026-10-05T21:31:27.263181Z",
+      "finished": "2026-10-05T21:33:17.032681Z",
+      "running": "2026-10-05T21:32:55.477182Z"
+    },
+    "usage": {
+      "qpu_charge_time_seconds": 2,
+      "value": 0.0295,
+      "unit": "resource_units",
+      "status": "complete",
+      "details": [
+        {
+          "value": 0.0295,
+          "unit": "resource_units",
+          "metric": {
+            "id": "caffe3ca-729c-5750-8777-df63bbf8bfd9",
+            "value": 2
+          }
+        }
+      ]
+    },
+    "circuits_execution_time_ns": 66319360
+  },
+  "usage": 2,
+  "retry_of": null
+}

@@ -1,0 +1,278 @@
+[
+  {
+    "run_number": 1,
+    "job_id": "db21e9e8v0ts73c26olg",
+    "backend": "ibm_fez",
+    "submission_timestamp_utc": "2026-10-05T21:31:16.401796+00:00",
+    "requested_shots": 256,
+    "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "mapping": {
+      "q0": "phys_0->c0",
+      "q1": "phys_1->c1"
+    },
+    "execution_options": {
+      "twirling_gates": false,
+      "twirling_measure": false,
+      "dynamical_decoupling": false,
+      "error_mitigation": null,
+      "resilience": null
+    },
+    "status": "DONE",
+    "retry_of": null,
+    "completion_timestamp_utc": "2026-10-05T21:32:37.995126+00:00",
+    "completed_shots": 256
+  },
+  {
+    "run_number": 2,
+    "job_id": "db21e9m8v0ts73c26on0",
+    "backend": "ibm_fez",
+    "submission_timestamp_utc": "2026-10-05T21:31:17.933582+00:00",
+    "requested_shots": 256,
+    "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "mapping": {
+      "q0": "phys_0->c0",
+      "q1": "phys_1->c1"
+    },
+    "execution_options": {
+      "twirling_gates": false,
+      "twirling_measure": false,
+      "dynamical_decoupling": false,
+      "error_mitigation": null,
+      "resilience": null
+    },
+    "status": "DONE",
+    "retry_of": null,
+    "completion_timestamp_utc": "2026-10-05T21:32:38.775519+00:00",
+    "completed_shots": 256
+  },
+  {
+    "run_number": 3,
+    "job_id": "db21e9vr11fs73964770",
+    "backend": "ibm_fez",
+    "submission_timestamp_utc": "2026-10-05T21:31:19.114291+00:00",
+    "requested_shots": 256,
+    "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "mapping": {
+      "q0": "phys_0->c0",
+      "q1": "phys_1->c1"
+    },
+    "execution_options": {
+      "twirling_gates": false,
+      "twirling_measure": false,
+      "dynamical_decoupling": false,
+      "error_mitigation": null,
+      "resilience": null
+    },
+    "status": "DONE",
+    "retry_of": null,
+    "completion_timestamp_utc": "2026-10-05T21:32:39.492553+00:00",
+    "completed_shots": 256
+  },
+  {
+    "run_number": 4,
+    "job_id": "db21ea7r11fs7396477g",
+    "backend": "ibm_fez",
+    "submission_timestamp_utc": "2026-10-05T21:31:20.007009+00:00",
+    "requested_shots": 256,
+    "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "mapping": {
+      "q0": "phys_0->c0",
+      "q1": "phys_1->c1"
+    },
+    "execution_options": {
+      "twirling_gates": false,
+      "twirling_measure": false,
+      "dynamical_decoupling": false,
+      "error_mitigation": null,
+      "resilience": null
+    },
+    "status": "DONE",
+    "retry_of": null,
+    "completion_timestamp_utc": "2026-10-05T21:32:59.677143+00:00",
+    "completed_shots": 256
+  },
+  {
+    "run_number": 5,
+    "job_id": "db21eae8v0ts73c26oq0",
+    "backend": "ibm_fez",
+    "submission_timestamp_utc": "2026-10-05T21:31:20.879233+00:00",
+    "requested_shots": 256,
+    "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "mapping": {
+      "q0": "phys_0->c0",
+      "q1": "phys_1->c1"
+    },
+    "execution_options": {
+      "twirling_gates": false,
+      "twirling_measure": false,
+      "dynamical_decoupling": false,
+      "error_mitigation": null,
+      "resilience": null
+    },
+    "status": "DONE",
+    "retry_of": null,
+    "completion_timestamp_utc": "2026-10-05T21:33:00.426333+00:00",
+    "completed_shots": 256
+  },
+  {
+    "run_number": 6,
+    "job_id": "db21eak7f06c73ap75n0",
+    "backend": "ibm_fez",
+    "submission_timestamp_utc": "2026-10-05T21:31:21.790969+00:00",
+    "requested_shots": 256,
+    "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "mapping": {
+      "q0": "phys_0->c0",
+      "q1": "phys_1->c1"
+    },
+    "execution_options": {
+      "twirling_gates": false,
+      "twirling_measure": false,
+      "dynamical_decoupling": false,
+      "error_mitigation": null,
+      "resilience": null
+    },
+    "status": "DONE",
+    "retry_of": null,
+    "completion_timestamp_utc": "2026-10-05T21:33:49.605874+00:00",
+    "completed_shots": 256
+  },
+  {
+    "run_number": 7,
+    "job_id": "db21eas7f06c73ap75og",
+    "backend": "ibm_fez",
+    "submission_timestamp_utc": "2026-10-05T21:31:22.650495+00:00",
+    "requested_shots": 256,
+    "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "mapping": {
+      "q0": "phys_0->c0",
+      "q1": "phys_1->c1"
+    },
+    "execution_options": {
+      "twirling_gates": false,
+      "twirling_measure": false,
+      "dynamical_decoupling": false,
+      "error_mitigation": null,
+      "resilience": null
+    },
+    "status": "DONE",
+    "retry_of": null,
+    "completion_timestamp_utc": "2026-10-05T21:33:50.302837+00:00",
+    "completed_shots": 256
+  },
+  {
+    "run_number": 8,
+    "job_id": "db21eb7r11fs7396479g",
+    "backend": "ibm_fez",
+    "submission_timestamp_utc": "2026-10-05T21:31:23.686356+00:00",
+    "requested_shots": 256,
+    "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "mapping": {
+      "q0": "phys_0->c0",
+      "q1": "phys_1->c1"
+    },
+    "execution_options": {
+      "twirling_gates": false,
+      "twirling_measure": false,
+      "dynamical_decoupling": false,
+      "error_mitigation": null,
+      "resilience": null
+    },
+    "status": "DONE",
+    "retry_of": null,
+    "completion_timestamp_utc": "2026-10-05T21:33:51.041874+00:00",
+    "completed_shots": 256
+  },
+  {
+    "run_number": 9,
+    "job_id": "db21ebe8v0ts73c26osg",
+    "backend": "ibm_fez",
+    "submission_timestamp_utc": "2026-10-05T21:31:24.734719+00:00",
+    "requested_shots": 256,
+    "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "mapping": {
+      "q0": "phys_0->c0",
+      "q1": "phys_1->c1"
+    },
+    "execution_options": {
+      "twirling_gates": false,
+      "twirling_measure": false,
+      "dynamical_decoupling": false,
+      "error_mitigation": null,
+      "resilience": null
+    },
+    "status": "DONE",
+    "retry_of": null,
+    "completion_timestamp_utc": "2026-10-05T21:33:51.776108+00:00",
+    "completed_shots": 256
+  },
+  {
+    "run_number": 10,
+    "job_id": "db21ebm8v0ts73c26ot0",
+    "backend": "ibm_fez",
+    "submission_timestamp_utc": "2026-10-05T21:31:25.655916+00:00",
+    "requested_shots": 256,
+    "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "mapping": {
+      "q0": "phys_0->c0",
+      "q1": "phys_1->c1"
+    },
+    "execution_options": {
+      "twirling_gates": false,
+      "twirling_measure": false,
+      "dynamical_decoupling": false,
+      "error_mitigation": null,
+      "resilience": null
+    },
+    "status": "DONE",
+    "retry_of": null,
+    "completion_timestamp_utc": "2026-10-05T21:33:52.490863+00:00",
+    "completed_shots": 256
+  },
+  {
+    "run_number": 11,
+    "job_id": "db21ebs2ljfc73d3rn20",
+    "backend": "ibm_fez",
+    "submission_timestamp_utc": "2026-10-05T21:31:26.527389+00:00",
+    "requested_shots": 256,
+    "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "mapping": {
+      "q0": "phys_0->c0",
+      "q1": "phys_1->c1"
+    },
+    "execution_options": {
+      "twirling_gates": false,
+      "twirling_measure": false,
+      "dynamical_decoupling": false,
+      "error_mitigation": null,
+      "resilience": null
+    },
+    "status": "DONE",
+    "retry_of": null,
+    "completion_timestamp_utc": "2026-10-05T21:33:53.214258+00:00",
+    "completed_shots": 256
+  },
+  {
+    "run_number": 12,
+    "job_id": "db21ec68v0ts73c26oug",
+    "backend": "ibm_fez",
+    "submission_timestamp_utc": "2026-10-05T21:31:27.382493+00:00",
+    "requested_shots": 256,
+    "circuit_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "mapping": {
+      "q0": "phys_0->c0",
+      "q1": "phys_1->c1"
+    },
+    "execution_options": {
+      "twirling_gates": false,
+      "twirling_measure": false,
+      "dynamical_decoupling": false,
+      "error_mitigation": null,
+      "resilience": null
+    },
+    "status": "DONE",
+    "retry_of": null,
+    "completion_timestamp_utc": "2026-10-05T21:33:53.946686+00:00",
+    "completed_shots": 256
+  }
+]
