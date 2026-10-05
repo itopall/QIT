@@ -1,0 +1,92 @@
+{
+  "schema_version": "1.0.0",
+  "canonicalization_id": "qit-m1-transpiled-resource-v1",
+  "evidence_class": "TRANSPILED_RESOURCE",
+  "backend_name": "ibm_fez",
+  "target_snapshot_digest": "dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0",
+  "transpiler_config_digest": "7515b63d27177608d37e818ba19d8173957d7824a27f351813172b131427f4e8",
+  "logical_circuit": {
+    "logical_qubits": 2,
+    "logical_clbits": 2,
+    "depth_unmeasured": 30,
+    "depth_measured": 31,
+    "total_quantum_gates": 34,
+    "total_ops": 36,
+    "two_qubit_gates": 14,
+    "two_qubit_gate_type": "cx",
+    "one_qubit_gates": 20,
+    "measurement_count": 2,
+    "op_counts": {
+      "cx": 14,
+      "ry": 7,
+      "p": 5,
+      "x": 4,
+      "h": 2,
+      "rz": 2,
+      "measure": 2
+    }
+  },
+  "physical_circuit": {
+    "target_backend": "ibm_fez",
+    "target_num_qubits": 156,
+    "physical_qubits_used": 2,
+    "active_physical_qubits": [
+      0,
+      1
+    ],
+    "virtual_to_physical_layout": {
+      "q[0]": 0,
+      "q[1]": 1
+    },
+    "measurement_mapping": [
+      {
+        "physical_qubit": 0,
+        "clbit": 0
+      },
+      {
+        "physical_qubit": 1,
+        "clbit": 1
+      }
+    ],
+    "canonical_bit_interpretation": "b1b0 (q1->c1, q0->c0)",
+    "depth_unmeasured": 68,
+    "depth_measured": 69,
+    "total_quantum_gates": 91,
+    "total_ops": 93,
+    "two_qubit_gates": 14,
+    "two_qubit_gate_type": "cz",
+    "one_qubit_gates": 77,
+    "measurement_count": 2,
+    "swap_count": 0,
+    "routed_swap_overhead": 0,
+    "circuit_width": 156,
+    "active_width": 2,
+    "ancilla_count": 0,
+    "op_counts": {
+      "rz": 44,
+      "sx": 32,
+      "cz": 14,
+      "measure": 2,
+      "x": 1
+    }
+  },
+  "resource_delta": {
+    "depth_measured_delta": 38,
+    "depth_overhead_ratio": 2.225806451612903,
+    "two_qubit_gate_delta": 0,
+    "two_qubit_gate_overhead_ratio": 1.0,
+    "total_quantum_gate_delta": 57,
+    "total_quantum_gate_overhead_ratio": 2.676470588235294
+  },
+  "validation": {
+    "target_validity": true,
+    "instructions_supported": true,
+    "qubit_mapping_consistent": true,
+    "classical_bit_order_preserved": true,
+    "locked_parameters_preserved": true,
+    "semantic_cross_check_status": "PASS",
+    "semantic_state_distance": 1.3000883313895583e-15,
+    "semantic_total_variation": 6.245004513516509e-16,
+    "transpiler_seed_deterministic": true
+  }
+}

@@ -19,7 +19,6 @@ Claims from different classes must never be silently merged.
 - These are simulation results, not evidence of quantum advantage or QPU speedup.
 
 ## Known gap / not yet validated in the current general-purpose approach
-- Target-specific transpilation and physical resource cost for the accepted M1 gate-level circuit.
 - Current Qiskit/IBM Runtime end-to-end adapter for this general-purpose solver.
 - Noise-model characterization of this latest solver.
 - Real-QPU experiments for this latest solver.
@@ -53,14 +52,16 @@ M1 Benchmark Protocol Gate: ACCEPTED/FROZEN by main orchestration review. `QIT_M
 
 M1 Benchmark Parameter Lock Gate: ACCEPTED by main orchestration review. Independent abstract ideal reference evaluated all 25 grid points under the frozen protocol. Primary winning point strictly selected: Grid Index 11, γ=π/2 (1.570796 rad, index 2), β=π/(4√2) (0.555360 rad, index 1), P(optimum)=0.6178511301977578, E[obj|F]=1.577411 cost_point. Table canonical digest: `35d4399df4bf31c2a1b71b9d831f2c157d62c065631f6fa2efb963ea38dd61cb`; parameter-lock canonical digest: `8078c3fc757fba7db8c7039bc4db97734b225f32d0dea67b52e74c131a32ba25`. Decision: `decisions/DEC-0005-m1-benchmark-parameter-lock.md`; evidence: `experiments/m1-parameter-lock/`. This removes the parameter lock prerequisite from downstream sampling and transpilation evidence classes, but does not itself produce shot, noise, transpilation or QPU evidence.
 
+M1 `TRANSPILED_RESOURCE`: ACCEPTED by main orchestration review for the captured `ibm_fez` physical Heron r2 target (156 qubits). Frozen target snapshot digest `dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0`; corrected transpiler configuration digest `7515b63d27177608d37e818ba19d8173957d7824a27f351813172b131427f4e8`; resource result digest `2f8cb37b61138374f05343ae9d248228b35ce7babaa63ac7130db297e11425d4`. At locked Grid Index 11, the observed circuit uses physical qubits 0 and 1, 14 native CZ gates, 0 SWAPs and measured depth 69. Offline reproduction, exact saved QASM, bit order and semantic checks passed. Decision: `decisions/DEC-0006-m1-transpiled-resource.md`; evidence: `experiments/m1-transpiled-resource/`. This is static compilation evidence, not shots, noise simulation or QPU execution.
+
 ## Active workstreams
 - architecture — ACCEPTED: M1 contracts and evidence model frozen in `QIT_ARCHITECTURE_M1_SPEC.md`; see `workstreams/architecture/STATE.md` and `decisions/DEC-0001-m1-architecture-contracts.md`.
-- quantum-core — ACTIVE (specification ACCEPTED; gate-level implementation/validation ACCEPTED; noise/transpilation preparation NEXT/READY). See `workstreams/quantum-core/STATE.md`.
-- benchmark — ACCEPTED/FROZEN protocol; parameter lock ACCEPTED: primary operating point locked at (γ=π/2, β=π/(4√2)); downstream evidence gates (IDEAL_SHOTS, NOISE_MODEL, TRANSPILED_RESOURCE) unblocked at parameter level. See `workstreams/benchmark/STATE.md`.
-- ibm-qpu — BLOCKED_BY required target-specific transpilation/hardware preparation and explicit human operator approval (`AGENTS.md`). Not blocked by IDEAL_SHOTS or NOISE_MODEL.
+- quantum-core — ACTIVE (specification and gate-level implementation/validation ACCEPTED; `TRANSPILED_RESOURCE` ACCEPTED for frozen `ibm_fez`; noise-model definition and evidence still open). See `workstreams/quantum-core/STATE.md`.
+- benchmark — ACCEPTED/FROZEN protocol; parameter lock ACCEPTED at (γ=π/2, β=π/(4√2)); `TRANSPILED_RESOURCE` ACCEPTED. `IDEAL_SHOTS` and `NOISE_MODEL` remain independently available at parameter level. See `workstreams/benchmark/STATE.md`.
+- ibm-qpu — BLOCKED_BY live hardware-execution preparation and explicit human operator authorization (`AGENTS.md`). The target-specific static transpilation/resource component is satisfied for the captured `ibm_fez` snapshot. Current backend/calibration suitability, Runtime/credential readiness, and execution/mapping configuration have not been demonstrated. Not blocked by `IDEAL_SHOTS` or `NOISE_MODEL`.
 - decomposition — PARKED until M1 pipeline is stable.
 - problem-library — PARKED until core interfaces are stable.
 - research-lab — PARKED; new algorithms/mixers must not distract from M1.
 
 ## Immediate next gate
-Execute downstream evidence gates at the locked parameter point (`IDEAL_SHOTS` seeds 2026100501–12, `NOISE_MODEL` seeds 2026100601–12, and target-specific `TRANSPILED_RESOURCE`), which can proceed independently/in parallel. IBM QPU remains blocked until target-specific transpilation/hardware preparation is complete and reviewed, and explicit human operator approval is granted. Do not mark M1 complete or claim unrun evidence classes.
+Execute the independently available `IDEAL_SHOTS` gate (seeds 2026100501–12) or define/freeze the device noise model and execute `NOISE_MODEL` (seeds 2026100601–12). For `REAL_QPU`, verify current backend/calibration and Runtime capability/credential readiness, prepare the frozen 12×256-shot execution and bit-mapping record, and obtain explicit human operator authorization before any job. The accepted static transpilation does not establish those live prerequisites. M1 remains IN_PROGRESS.

@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: PARAMETER_LOCKED (M1 Benchmark Parameter Lock Gate)
+Status: PARAMETER_LOCKED; TRANSPILED_RESOURCE ACCEPTED
 Date: 2026-10-05  
 Basis: `../../QIT_ARCHITECTURE_M1_SPEC.md`, accepted reference instance, Quantum Core contracts, and frozen Benchmark Protocol.
 
@@ -10,8 +10,10 @@ M1 Benchmark Protocol Gate: ACCEPTED/FROZEN. Frozen artifacts: `../../QIT_M1_BEN
 
 M1 Parameter Lock Gate: ACCEPTED by main orchestration review. Independent abstract ideal reference evaluated all 25 grid points under the frozen protocol (`m1-benchmark-protocol/1.0.0`). Primary winning point strictly selected: Grid Index 11, γ=π/2 (1.570796 rad, index 2), β=π/(4√2) (0.555360 rad, index 1) with exact P(optimum)=P(01)=0.6178511301977578 and E[obj|F]=1.577411 cost_point. Table canonical digest: `35d4399df4bf31c2a1b71b9d831f2c157d62c065631f6fa2efb963ea38dd61cb`; parameter lock canonical digest: `8078c3fc757fba7db8c7039bc4db97734b225f32d0dea67b52e74c131a32ba25`. Decision: `../../decisions/DEC-0005-m1-benchmark-parameter-lock.md`. Gate-level cross-check passed with d_state=5.39e-16 (consistency check only, not selection authority). Immutable evidence: `../../experiments/m1-parameter-lock/`.
 
+M1 `TRANSPILED_RESOURCE` Gate: ACCEPTED by main orchestration review for the frozen `ibm_fez` target snapshot. Target digest `dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0`; corrected transpiler config digest `7515b63d27177608d37e818ba19d8173957d7824a27f351813172b131427f4e8`; result digest `2f8cb37b61138374f05343ae9d248228b35ce7babaa63ac7130db297e11425d4`. Decision: `../../decisions/DEC-0006-m1-transpiled-resource.md`; evidence: `../../experiments/m1-transpiled-resource/`.
+
 ## Current gate and blockers
 
-Next: downstream evidence gates at the locked parameter point (`IDEAL_SHOTS` with seeds 2026100501–12, `NOISE_MODEL` with seeds 2026100601–12, and target-specific `TRANSPILED_RESOURCE`) are now unblocked at the parameter level and can proceed independently/in parallel. See `../../handoffs/2026-10-05-benchmark-parameter-lock-closure.md`.
+Next: `IDEAL_SHOTS` with seeds 2026100501–12 remains independently available. `NOISE_MODEL` with seeds 2026100601–12 remains independently available after its own device/noise model is defined and frozen. Neither requires the other; accepted `TRANSPILED_RESOURCE` is not noise evidence. See `../../handoffs/2026-10-05-m1-transpiled-resource-closure.md`.
 
-No shot, noise, transpilation or QPU evidence was produced by this gate. The parameter lock must not be retuned based on later results. IBM QPU remains BLOCKED until target-specific transpilation and hardware environment preparation are complete and reviewed, and explicit human operator approval is granted (`../../AGENTS.md`). IBM QPU is NOT blocked by `IDEAL_SHOTS` or `NOISE_MODEL`. M1 remains IN_PROGRESS; no quantum advantage or hardware success is claimed. Preserve separate evidence classes, raw counts, failed/partial runs and provenance.
+No shot, noise or QPU evidence has been produced. The parameter lock must not be retuned based on later results. Target-specific static transpilation is accepted for the captured `ibm_fez` snapshot; IBM QPU remains BLOCKED pending live hardware-execution preparation and explicit human operator authorization (`../../AGENTS.md`). It is not blocked by `IDEAL_SHOTS` or `NOISE_MODEL`. M1 remains IN_PROGRESS; no quantum advantage or hardware success is claimed. Preserve separate evidence classes, raw counts, failed/partial runs and provenance.

@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "canonicalization_id": "qit-m1-transpiler-config-v1",
+  "backend_name": "ibm_fez",
+  "target_snapshot_digest": "dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0",
+  "qiskit_version": "2.5.2",
+  "transpiler_entry_point": "qiskit.compiler.transpile",
+  "optimization_level": 1,
+  "seed_transpiler": 20261005,
+  "routing_method": null,
+  "layout_method": null,
+  "translation_method": null,
+  "initial_layout": null,
+  "explicit_transpile_kwargs": ["target", "optimization_level", "seed_transpiler"],
+  "null_method_semantics": "keyword omitted; Qiskit 2.5.2 API default None",
+  "parameter_point": {
+    "gamma": "pi/2",
+    "gamma_radians": 1.5707963267948966,
+    "beta": "pi/(4*sqrt(2))",
+    "beta_radians": 0.5553603672697958,
+    "grid_index": 11,
+    "parameter_lock_digest": "8078c3fc757fba7db8c7039bc4db97734b225f32d0dea67b52e74c131a32ba25"
+  }
+}

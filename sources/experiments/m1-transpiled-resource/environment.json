@@ -1,0 +1,31 @@
+{
+  "canonical_input_sha256": {
+    "AGENTS.md": "3eb82cc576811296364972ec97785a0f8337057c3ec45a85f9237381ea3bc7cc",
+    "PROJECT_STATE.md": "47f5b864f2de8346c64f21b65d72f924f68d78310eca75140ddc49fd107bd88f",
+    "QIT_M1_BENCHMARK_CONFIG.json": "992879763c7acb85b41f9d35306df48e5a2a69f5f849fdbf369b2949fe351373",
+    "QIT_M1_BENCHMARK_PROTOCOL.md": "359a15802d87d6541d45dfc5e0e5c8331180a9bec67a692c3a496823f3cc7884",
+    "QIT_M1_REFERENCE_INSTANCE_SPEC.md": "6d90780303532e1255fb9f81060e9e88ff96b4b2e4a004241b561940ed143277",
+    "QIT_QUANTUM_CORE_M1_SPEC.md": "ef0ea84601929a3031c8baf8d8fd05a2adfa12e3447db8a739e30cd045a72f08",
+    "sources/implementations/m1_gate_level/gate_circuits.py": "139e79d04a8bb05083c0cec86852252198935beee0f372c8dd5bce3539161514",
+    "sources/experiments/m1-parameter-lock/parameter_lock.json": "e4906bd9ce59cca66dbd278c5d20ac7caff693e436a449e5bf9070a72b3660b7"
+  },
+  "commands": [
+    "python3 -B sources/experiments/m1-transpiled-resource/reproduce.py"
+  ],
+  "digests": {
+    "target_snapshot_canonical_digest": "dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0",
+    "transpiler_config_canonical_digest": "7515b63d27177608d37e818ba19d8173957d7824a27f351813172b131427f4e8",
+    "transpiled_resource_canonical_digest": "2f8cb37b61138374f05343ae9d248228b35ce7babaa63ac7130db297e11425d4",
+    "parameter_lock_canonical_digest": "8078c3fc757fba7db8c7039bc4db97734b225f32d0dea67b52e74c131a32ba25"
+  },
+  "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+  "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+  "python_executable": "/usr/bin/python3",
+  "recorded_at_utc": "2026-10-05T16:45:00Z",
+  "versions": {
+    "numpy": "2.2.6",
+    "qiskit": "2.5.2",
+    "qiskit_ibm_runtime": "0.49.0",
+    "scipy": "1.15.3"
+  }
+}
