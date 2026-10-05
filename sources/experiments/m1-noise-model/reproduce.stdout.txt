@@ -1,0 +1,11 @@
+PASS: per_seed_results.json canonical_digest=54eb48a7c2e4c8dbf07b2b906c09700460441598fa0039bc3c4ec68d1ad710e7 (bit-exact)
+PASS: noise_model_result.json canonical_digest=20cbb3159783ce03b25fed0ef497e8812efcce19475fcd7a25a5d5762088ee54 (bit-exact)
+PASS: run_environment.json artifact hashes verified
+pooled_counts={'00': 476, '01': 1613, '10': 874, '11': 109}
+p_optimum=0.5250651042
+p_feasible=0.9645182292
+p_leakage=0.0354817708
+expected_feasible_objective=1.7769152886
+candidate_result_digest=20cbb3159783ce03b25fed0ef497e8812efcce19475fcd7a25a5d5762088ee54
+per_seed_digest=54eb48a7c2e4c8dbf07b2b906c09700460441598fa0039bc3c4ec68d1ad710e7
+ALL VERIFICATIONS PASS: bit-exact offline replay confirmed.

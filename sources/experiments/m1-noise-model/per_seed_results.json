@@ -1,0 +1,1002 @@
+{
+  "canonical_digest": "54eb48a7c2e4c8dbf07b2b906c09700460441598fa0039bc3c4ec68d1ad710e7",
+  "canonicalization_id": "qit-m1-benchmark-json-v1",
+  "payload": [
+    {
+      "benchmark_disposition": "VALID",
+      "best_feasible_gap": 0,
+      "best_feasible_objective": 1,
+      "canonical_counts": {
+        "00": 46,
+        "01": 123,
+        "10": 78,
+        "11": 9
+      },
+      "completed_shots": 256,
+      "decode_error_count": 0,
+      "execution_status": "completed",
+      "expected_feasible_objective": 1.874493927125506,
+      "feasibility_violations": 9,
+      "feasible_wilson_95": [
+        0.934547229572497,
+        0.9813959039071289
+      ],
+      "optimum_wilson_95": [
+        0.42000876973922463,
+        0.5415062246523877
+      ],
+      "p_decode_error": 0.0,
+      "p_feasible": 0.96484375,
+      "p_improving": 0.48046875,
+      "p_leakage": 0.03515625,
+      "p_optimum": 0.48046875,
+      "probabilities": {
+        "00": 0.1796875,
+        "01": 0.48046875,
+        "10": 0.3046875,
+        "11": 0.03515625
+      },
+      "raw_provider_counts": {
+        "00": 46,
+        "01": 123,
+        "10": 78,
+        "11": 9
+      },
+      "requested_shots": 256,
+      "seed": 2026100601,
+      "time_to_first_feasible": null,
+      "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+      "wilson_95": {
+        "00": [
+          0.13750213221490026,
+          0.23134377580754223
+        ],
+        "01": [
+          0.42000876973922463,
+          0.5415062246523877
+        ],
+        "10": [
+          0.25153621542458143,
+          0.3636137284915421
+        ],
+        "11": [
+          0.018604096092871034,
+          0.06545277042750286
+        ],
+        "decode_error": [
+          0.0,
+          0.014783856425276114
+        ],
+        "feasible": [
+          0.934547229572497,
+          0.9813959039071289
+        ],
+        "improving": [
+          0.42000876973922463,
+          0.5415062246523877
+        ],
+        "leakage": [
+          0.018604096092871034,
+          0.06545277042750286
+        ],
+        "optimum": [
+          0.42000876973922463,
+          0.5415062246523877
+        ]
+      }
+    },
+    {
+      "benchmark_disposition": "VALID",
+      "best_feasible_gap": 0,
+      "best_feasible_objective": 1,
+      "canonical_counts": {
+        "00": 44,
+        "01": 147,
+        "10": 56,
+        "11": 9
+      },
+      "completed_shots": 256,
+      "decode_error_count": 0,
+      "execution_status": "completed",
+      "expected_feasible_objective": 1.7611336032388665,
+      "feasibility_violations": 9,
+      "feasible_wilson_95": [
+        0.934547229572497,
+        0.9813959039071289
+      ],
+      "optimum_wilson_95": [
+        0.5129905510100937,
+        0.6332524703017793
+      ],
+      "p_decode_error": 0.0,
+      "p_feasible": 0.96484375,
+      "p_improving": 0.57421875,
+      "p_leakage": 0.03515625,
+      "p_optimum": 0.57421875,
+      "probabilities": {
+        "00": 0.171875,
+        "01": 0.57421875,
+        "10": 0.21875,
+        "11": 0.03515625
+      },
+      "raw_provider_counts": {
+        "00": 44,
+        "01": 147,
+        "10": 56,
+        "11": 9
+      },
+      "requested_shots": 256,
+      "seed": 2026100602,
+      "time_to_first_feasible": null,
+      "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+      "wilson_95": {
+        "00": [
+          0.13059812036541502,
+          0.2228537854136724
+        ],
+        "01": [
+          0.5129905510100937,
+          0.6332524703017793
+        ],
+        "10": [
+          0.17247159782078042,
+          0.27334432141843734
+        ],
+        "11": [
+          0.018604096092871034,
+          0.06545277042750286
+        ],
+        "decode_error": [
+          0.0,
+          0.014783856425276114
+        ],
+        "feasible": [
+          0.934547229572497,
+          0.9813959039071289
+        ],
+        "improving": [
+          0.5129905510100937,
+          0.6332524703017793
+        ],
+        "leakage": [
+          0.018604096092871034,
+          0.06545277042750286
+        ],
+        "optimum": [
+          0.5129905510100937,
+          0.6332524703017793
+        ]
+      }
+    },
+    {
+      "benchmark_disposition": "VALID",
+      "best_feasible_gap": 0,
+      "best_feasible_objective": 1,
+      "canonical_counts": {
+        "00": 47,
+        "01": 141,
+        "10": 64,
+        "11": 4
+      },
+      "completed_shots": 256,
+      "decode_error_count": 0,
+      "execution_status": "completed",
+      "expected_feasible_objective": 1.8134920634920635,
+      "feasibility_violations": 4,
+      "feasible_wilson_95": [
+        0.9605207372914897,
+        0.9939074017965241
+      ],
+      "optimum_wilson_95": [
+        0.48954576485334367,
+        0.6105152497284643
+      ],
+      "p_decode_error": 0.0,
+      "p_feasible": 0.984375,
+      "p_improving": 0.55078125,
+      "p_leakage": 0.015625,
+      "p_optimum": 0.55078125,
+      "probabilities": {
+        "00": 0.18359375,
+        "01": 0.55078125,
+        "10": 0.25,
+        "11": 0.015625
+      },
+      "raw_provider_counts": {
+        "00": 47,
+        "01": 141,
+        "10": 64,
+        "11": 4
+      },
+      "requested_shots": 256,
+      "seed": 2026100603,
+      "time_to_first_feasible": null,
+      "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+      "wilson_95": {
+        "00": [
+          0.14096616877724494,
+          0.2355767403668751
+        ],
+        "01": [
+          0.48954576485334367,
+          0.6105152497284643
+        ],
+        "10": [
+          0.2009168656826583,
+          0.3064750625299798
+        ],
+        "11": [
+          0.006092598203475887,
+          0.03947926270851035
+        ],
+        "decode_error": [
+          0.0,
+          0.014783856425276114
+        ],
+        "feasible": [
+          0.9605207372914897,
+          0.9939074017965241
+        ],
+        "improving": [
+          0.48954576485334367,
+          0.6105152497284643
+        ],
+        "leakage": [
+          0.006092598203475887,
+          0.03947926270851035
+        ],
+        "optimum": [
+          0.48954576485334367,
+          0.6105152497284643
+        ]
+      }
+    },
+    {
+      "benchmark_disposition": "VALID",
+      "best_feasible_gap": 0,
+      "best_feasible_objective": 1,
+      "canonical_counts": {
+        "00": 34,
+        "01": 132,
+        "10": 83,
+        "11": 7
+      },
+      "completed_shots": 256,
+      "decode_error_count": 0,
+      "execution_status": "completed",
+      "expected_feasible_objective": 1.7429718875502007,
+      "feasibility_violations": 7,
+      "feasible_wilson_95": [
+        0.944644292078291,
+        0.9866928436446901
+      ],
+      "optimum_wilson_95": [
+        0.45462881380182196,
+        0.5761591906848882
+      ],
+      "p_decode_error": 0.0,
+      "p_feasible": 0.97265625,
+      "p_improving": 0.515625,
+      "p_leakage": 0.02734375,
+      "p_optimum": 0.515625,
+      "probabilities": {
+        "00": 0.1328125,
+        "01": 0.515625,
+        "10": 0.32421875,
+        "11": 0.02734375
+      },
+      "raw_provider_counts": {
+        "00": 34,
+        "01": 132,
+        "10": 83,
+        "11": 7
+      },
+      "requested_shots": 256,
+      "seed": 2026100604,
+      "time_to_first_feasible": null,
+      "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+      "wilson_95": {
+        "00": [
+          0.09662155083966711,
+          0.17986034372264503
+        ],
+        "01": [
+          0.45462881380182196,
+          0.5761591906848882
+        ],
+        "10": [
+          0.2698445830540602,
+          0.38379036647045095
+        ],
+        "11": [
+          0.013307156355309838,
+          0.05535570792170899
+        ],
+        "decode_error": [
+          0.0,
+          0.014783856425276114
+        ],
+        "feasible": [
+          0.944644292078291,
+          0.9866928436446901
+        ],
+        "improving": [
+          0.45462881380182196,
+          0.5761591906848882
+        ],
+        "leakage": [
+          0.013307156355309838,
+          0.05535570792170899
+        ],
+        "optimum": [
+          0.45462881380182196,
+          0.5761591906848882
+        ]
+      }
+    },
+    {
+      "benchmark_disposition": "VALID",
+      "best_feasible_gap": 0,
+      "best_feasible_objective": 1,
+      "canonical_counts": {
+        "00": 42,
+        "01": 129,
+        "10": 74,
+        "11": 11
+      },
+      "completed_shots": 256,
+      "decode_error_count": 0,
+      "execution_status": "completed",
+      "expected_feasible_objective": 1.816326530612245,
+      "feasibility_violations": 11,
+      "feasible_wilson_95": [
+        0.9247089445371572,
+        0.9758401866991138
+      ],
+      "optimum_wilson_95": [
+        0.4430558870492448,
+        0.5646411140724327
+      ],
+      "p_decode_error": 0.0,
+      "p_feasible": 0.95703125,
+      "p_improving": 0.50390625,
+      "p_leakage": 0.04296875,
+      "p_optimum": 0.50390625,
+      "probabilities": {
+        "00": 0.1640625,
+        "01": 0.50390625,
+        "10": 0.2890625,
+        "11": 0.04296875
+      },
+      "raw_provider_counts": {
+        "00": 42,
+        "01": 129,
+        "10": 74,
+        "11": 11
+      },
+      "requested_shots": 256,
+      "seed": 2026100605,
+      "time_to_first_feasible": null,
+      "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+      "wilson_95": {
+        "00": [
+          0.12372760125031515,
+          0.2143303022854172
+        ],
+        "01": [
+          0.4430558870492448,
+          0.5646411140724327
+        ],
+        "10": [
+          0.23697330037217212,
+          0.34738863905724127
+        ],
+        "11": [
+          0.024159813300886172,
+          0.07529105546284276
+        ],
+        "decode_error": [
+          0.0,
+          0.014783856425276114
+        ],
+        "feasible": [
+          0.9247089445371572,
+          0.9758401866991138
+        ],
+        "improving": [
+          0.4430558870492448,
+          0.5646411140724327
+        ],
+        "leakage": [
+          0.024159813300886172,
+          0.07529105546284276
+        ],
+        "optimum": [
+          0.4430558870492448,
+          0.5646411140724327
+        ]
+      }
+    },
+    {
+      "benchmark_disposition": "VALID",
+      "best_feasible_gap": 0,
+      "best_feasible_objective": 1,
+      "canonical_counts": {
+        "00": 29,
+        "01": 143,
+        "10": 74,
+        "11": 10
+      },
+      "completed_shots": 256,
+      "decode_error_count": 0,
+      "execution_status": "completed",
+      "expected_feasible_objective": 1.6544715447154472,
+      "feasibility_violations": 10,
+      "feasible_wilson_95": [
+        0.9296001682009389,
+        0.9786459641570096
+      ],
+      "optimum_wilson_95": [
+        0.49734573849985036,
+        0.6181092783253126
+      ],
+      "p_decode_error": 0.0,
+      "p_feasible": 0.9609375,
+      "p_improving": 0.55859375,
+      "p_leakage": 0.0390625,
+      "p_optimum": 0.55859375,
+      "probabilities": {
+        "00": 0.11328125,
+        "01": 0.55859375,
+        "10": 0.2890625,
+        "11": 0.0390625
+      },
+      "raw_provider_counts": {
+        "00": 29,
+        "01": 143,
+        "10": 74,
+        "11": 10
+      },
+      "requested_shots": 256,
+      "seed": 2026100606,
+      "time_to_first_feasible": null,
+      "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+      "wilson_95": {
+        "00": [
+          0.08004072229805795,
+          0.15795616665586654
+        ],
+        "01": [
+          0.49734573849985036,
+          0.6181092783253126
+        ],
+        "10": [
+          0.23697330037217212,
+          0.34738863905724127
+        ],
+        "11": [
+          0.02135403584299037,
+          0.07039983179906105
+        ],
+        "decode_error": [
+          0.0,
+          0.014783856425276114
+        ],
+        "feasible": [
+          0.9296001682009389,
+          0.9786459641570096
+        ],
+        "improving": [
+          0.49734573849985036,
+          0.6181092783253126
+        ],
+        "leakage": [
+          0.02135403584299037,
+          0.07039983179906105
+        ],
+        "optimum": [
+          0.49734573849985036,
+          0.6181092783253126
+        ]
+      }
+    },
+    {
+      "benchmark_disposition": "VALID",
+      "best_feasible_gap": 0,
+      "best_feasible_objective": 1,
+      "canonical_counts": {
+        "00": 41,
+        "01": 123,
+        "10": 77,
+        "11": 15
+      },
+      "completed_shots": 256,
+      "decode_error_count": 0,
+      "execution_status": "completed",
+      "expected_feasible_objective": 1.829875518672199,
+      "feasibility_violations": 15,
+      "feasible_wilson_95": [
+        0.9055877343830923,
+        0.9641733923664686
+      ],
+      "optimum_wilson_95": [
+        0.42000876973922463,
+        0.5415062246523877
+      ],
+      "p_decode_error": 0.0,
+      "p_feasible": 0.94140625,
+      "p_improving": 0.48046875,
+      "p_leakage": 0.05859375,
+      "p_optimum": 0.48046875,
+      "probabilities": {
+        "00": 0.16015625,
+        "01": 0.48046875,
+        "10": 0.30078125,
+        "11": 0.05859375
+      },
+      "raw_provider_counts": {
+        "00": 41,
+        "01": 123,
+        "10": 77,
+        "11": 15
+      },
+      "requested_shots": 256,
+      "seed": 2026100607,
+      "time_to_first_feasible": null,
+      "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+      "wilson_95": {
+        "00": [
+          0.12030547683224926,
+          0.2100554255818056
+        ],
+        "01": [
+          0.42000876973922463,
+          0.5415062246523877
+        ],
+        "10": [
+          0.2478883561875414,
+          0.35956458660690455
+        ],
+        "11": [
+          0.035826607633531356,
+          0.09441226561690771
+        ],
+        "decode_error": [
+          0.0,
+          0.014783856425276114
+        ],
+        "feasible": [
+          0.9055877343830923,
+          0.9641733923664686
+        ],
+        "improving": [
+          0.42000876973922463,
+          0.5415062246523877
+        ],
+        "leakage": [
+          0.035826607633531356,
+          0.09441226561690771
+        ],
+        "optimum": [
+          0.42000876973922463,
+          0.5415062246523877
+        ]
+      }
+    },
+    {
+      "benchmark_disposition": "VALID",
+      "best_feasible_gap": 0,
+      "best_feasible_objective": 1,
+      "canonical_counts": {
+        "00": 33,
+        "01": 150,
+        "10": 66,
+        "11": 7
+      },
+      "completed_shots": 256,
+      "decode_error_count": 0,
+      "execution_status": "completed",
+      "expected_feasible_objective": 1.6626506024096386,
+      "feasibility_violations": 7,
+      "feasible_wilson_95": [
+        0.944644292078291,
+        0.9866928436446901
+      ],
+      "optimum_wilson_95": [
+        0.5247637927938995,
+        0.6445702318830062
+      ],
+      "p_decode_error": 0.0,
+      "p_feasible": 0.97265625,
+      "p_improving": 0.5859375,
+      "p_leakage": 0.02734375,
+      "p_optimum": 0.5859375,
+      "probabilities": {
+        "00": 0.12890625,
+        "01": 0.5859375,
+        "10": 0.2578125,
+        "11": 0.02734375
+      },
+      "raw_provider_counts": {
+        "00": 33,
+        "01": 150,
+        "10": 66,
+        "11": 7
+      },
+      "requested_shots": 256,
+      "seed": 2026100608,
+      "time_to_first_feasible": null,
+      "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+      "wilson_95": {
+        "00": [
+          0.09328077992617238,
+          0.1755041135144622
+        ],
+        "01": [
+          0.5247637927938995,
+          0.6445702318830062
+        ],
+        "10": [
+          0.20808593084075544,
+          0.31469999961523765
+        ],
+        "11": [
+          0.013307156355309838,
+          0.05535570792170899
+        ],
+        "decode_error": [
+          0.0,
+          0.014783856425276114
+        ],
+        "feasible": [
+          0.944644292078291,
+          0.9866928436446901
+        ],
+        "improving": [
+          0.5247637927938995,
+          0.6445702318830062
+        ],
+        "leakage": [
+          0.013307156355309838,
+          0.05535570792170899
+        ],
+        "optimum": [
+          0.5247637927938995,
+          0.6445702318830062
+        ]
+      }
+    },
+    {
+      "benchmark_disposition": "VALID",
+      "best_feasible_gap": 0,
+      "best_feasible_objective": 1,
+      "canonical_counts": {
+        "00": 42,
+        "01": 119,
+        "10": 81,
+        "11": 14
+      },
+      "completed_shots": 256,
+      "decode_error_count": 0,
+      "execution_status": "completed",
+      "expected_feasible_objective": 1.8553719008264462,
+      "feasibility_violations": 14,
+      "feasible_wilson_95": [
+        0.9103104192755855,
+        0.9671477085956528
+      ],
+      "optimum_wilson_95": [
+        0.40471729179306104,
+        0.5260096981118412
+      ],
+      "p_decode_error": 0.0,
+      "p_feasible": 0.9453125,
+      "p_improving": 0.46484375,
+      "p_leakage": 0.0546875,
+      "p_optimum": 0.46484375,
+      "probabilities": {
+        "00": 0.1640625,
+        "01": 0.46484375,
+        "10": 0.31640625,
+        "11": 0.0546875
+      },
+      "raw_provider_counts": {
+        "00": 42,
+        "01": 119,
+        "10": 81,
+        "11": 14
+      },
+      "requested_shots": 256,
+      "seed": 2026100609,
+      "time_to_first_feasible": null,
+      "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+      "wilson_95": {
+        "00": [
+          0.12372760125031515,
+          0.2143303022854172
+        ],
+        "01": [
+          0.40471729179306104,
+          0.5260096981118412
+        ],
+        "10": [
+          0.2625076074370574,
+          0.3757333398440987
+        ],
+        "11": [
+          0.032852291404347166,
+          0.08968958072441438
+        ],
+        "decode_error": [
+          0.0,
+          0.014783856425276114
+        ],
+        "feasible": [
+          0.9103104192755855,
+          0.9671477085956528
+        ],
+        "improving": [
+          0.40471729179306104,
+          0.5260096981118412
+        ],
+        "leakage": [
+          0.032852291404347166,
+          0.08968958072441438
+        ],
+        "optimum": [
+          0.40471729179306104,
+          0.5260096981118412
+        ]
+      }
+    },
+    {
+      "benchmark_disposition": "VALID",
+      "best_feasible_gap": 0,
+      "best_feasible_objective": 1,
+      "canonical_counts": {
+        "00": 38,
+        "01": 125,
+        "10": 86,
+        "11": 7
+      },
+      "completed_shots": 256,
+      "decode_error_count": 0,
+      "execution_status": "completed",
+      "expected_feasible_objective": 1.8032128514056225,
+      "feasibility_violations": 7,
+      "feasible_wilson_95": [
+        0.944644292078291,
+        0.9866928436446901
+      ],
+      "optimum_wilson_95": [
+        0.4276765099699082,
+        0.5492324866650593
+      ],
+      "p_decode_error": 0.0,
+      "p_feasible": 0.97265625,
+      "p_improving": 0.48828125,
+      "p_leakage": 0.02734375,
+      "p_optimum": 0.48828125,
+      "probabilities": {
+        "00": 0.1484375,
+        "01": 0.48828125,
+        "10": 0.3359375,
+        "11": 0.02734375
+      },
+      "raw_provider_counts": {
+        "00": 38,
+        "01": 125,
+        "10": 86,
+        "11": 7
+      },
+      "requested_shots": 256,
+      "seed": 2026100610,
+      "time_to_first_feasible": null,
+      "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+      "wilson_95": {
+        "00": [
+          0.11009474695931944,
+          0.19717515208970282
+        ],
+        "01": [
+          0.4276765099699082,
+          0.5492324866650593
+        ],
+        "10": [
+          0.2808832642579247,
+          0.39584268863161903
+        ],
+        "11": [
+          0.013307156355309838,
+          0.05535570792170899
+        ],
+        "decode_error": [
+          0.0,
+          0.014783856425276114
+        ],
+        "feasible": [
+          0.944644292078291,
+          0.9866928436446901
+        ],
+        "improving": [
+          0.4276765099699082,
+          0.5492324866650593
+        ],
+        "leakage": [
+          0.013307156355309838,
+          0.05535570792170899
+        ],
+        "optimum": [
+          0.4276765099699082,
+          0.5492324866650593
+        ]
+      }
+    },
+    {
+      "benchmark_disposition": "VALID",
+      "best_feasible_gap": 0,
+      "best_feasible_objective": 1,
+      "canonical_counts": {
+        "00": 45,
+        "01": 138,
+        "10": 62,
+        "11": 11
+      },
+      "completed_shots": 256,
+      "decode_error_count": 0,
+      "execution_status": "completed",
+      "expected_feasible_objective": 1.8040816326530613,
+      "feasibility_violations": 11,
+      "feasible_wilson_95": [
+        0.9247089445371572,
+        0.9758401866991138
+      ],
+      "optimum_wilson_95": [
+        0.47787362687948054,
+        0.5990963843372947
+      ],
+      "p_decode_error": 0.0,
+      "p_feasible": 0.95703125,
+      "p_improving": 0.5390625,
+      "p_leakage": 0.04296875,
+      "p_optimum": 0.5390625,
+      "probabilities": {
+        "00": 0.17578125,
+        "01": 0.5390625,
+        "10": 0.2421875,
+        "11": 0.04296875
+      },
+      "raw_provider_counts": {
+        "00": 45,
+        "01": 138,
+        "10": 62,
+        "11": 11
+      },
+      "requested_shots": 256,
+      "seed": 2026100611,
+      "time_to_first_feasible": null,
+      "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+      "wilson_95": {
+        "00": [
+          0.13404604842230217,
+          0.2271028584784628
+        ],
+        "01": [
+          0.47787362687948054,
+          0.5990963843372947
+        ],
+        "10": [
+          0.19377015335169626,
+          0.29822777261758676
+        ],
+        "11": [
+          0.024159813300886172,
+          0.07529105546284276
+        ],
+        "decode_error": [
+          0.0,
+          0.014783856425276114
+        ],
+        "feasible": [
+          0.9247089445371572,
+          0.9758401866991138
+        ],
+        "improving": [
+          0.47787362687948054,
+          0.5990963843372947
+        ],
+        "leakage": [
+          0.024159813300886172,
+          0.07529105546284276
+        ],
+        "optimum": [
+          0.47787362687948054,
+          0.5990963843372947
+        ]
+      }
+    },
+    {
+      "benchmark_disposition": "VALID",
+      "best_feasible_gap": 0,
+      "best_feasible_objective": 1,
+      "canonical_counts": {
+        "00": 35,
+        "01": 143,
+        "10": 73,
+        "11": 5
+      },
+      "completed_shots": 256,
+      "decode_error_count": 0,
+      "execution_status": "completed",
+      "expected_feasible_objective": 1.7091633466135459,
+      "feasibility_violations": 5,
+      "feasible_wilson_95": [
+        0.9551018677510529,
+        0.9916292702152832
+      ],
+      "optimum_wilson_95": [
+        0.49734573849985036,
+        0.6181092783253126
+      ],
+      "p_decode_error": 0.0,
+      "p_feasible": 0.98046875,
+      "p_improving": 0.55859375,
+      "p_leakage": 0.01953125,
+      "p_optimum": 0.55859375,
+      "probabilities": {
+        "00": 0.13671875,
+        "01": 0.55859375,
+        "10": 0.28515625,
+        "11": 0.01953125
+      },
+      "raw_provider_counts": {
+        "00": 35,
+        "01": 143,
+        "10": 73,
+        "11": 5
+      },
+      "requested_shots": 256,
+      "seed": 2026100612,
+      "time_to_first_feasible": null,
+      "time_to_first_feasible_reason": "aggregate_counts_no_shot_timestamps",
+      "wilson_95": {
+        "00": [
+          0.09997371828382559,
+          0.18420517740016404
+        ],
+        "01": [
+          0.49734573849985036,
+          0.6181092783253126
+        ],
+        "10": [
+          0.2333446374036196,
+          0.3433203009041162
+        ],
+        "11": [
+          0.008370729784716702,
+          0.044898132248947065
+        ],
+        "decode_error": [
+          0.0,
+          0.014783856425276114
+        ],
+        "feasible": [
+          0.9551018677510529,
+          0.9916292702152832
+        ],
+        "improving": [
+          0.49734573849985036,
+          0.6181092783253126
+        ],
+        "leakage": [
+          0.008370729784716702,
+          0.044898132248947065
+        ],
+        "optimum": [
+          0.49734573849985036,
+          0.6181092783253126
+        ]
+      }
+    }
+  ]
+}

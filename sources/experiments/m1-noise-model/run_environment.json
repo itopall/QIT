@@ -1,0 +1,16 @@
+{
+  "api": "qiskit_aer.AerSimulator(method=\"density_matrix\", noise_model=frozen_model)",
+  "counts_format": "single classical register c[2], displayed c1c0 = canonical b1b0",
+  "numpy": "2.2.6",
+  "python": "3.10.12",
+  "qiskit": "2.5.2",
+  "qiskit_aer": "0.17.2",
+  "raw_artifacts": {
+    "noise_model_result.json": "e3ccd36f9c38eb136c2482854e6bb2b8fb9308a053521b9f3b916b218ede9ca1",
+    "per_seed_results.json": "66b2dea55ebc8f74c3d9c68dc01ddef18fa8405be63506ac17f53b93dfba0e4c"
+  },
+  "recorded_at_utc": "2026-10-05T20:44:41.844408+00:00",
+  "scipy": "1.15.3",
+  "seed_mechanism": "seed_simulator per 256-shot run",
+  "source_commit": "fcd62362fd8807ac4285d2157fce91066575c416"
+}
