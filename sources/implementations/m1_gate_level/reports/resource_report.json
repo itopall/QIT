@@ -1,0 +1,134 @@
+{
+  "basis": [
+    "00",
+    "01",
+    "10",
+    "11"
+  ],
+  "depth_definition": "Qiskit circuit.depth(): dependency layers on qubit/classical wires; unitary depth removes final measurements",
+  "evidence_class": "IDEAL_STATEVECTOR_validation_resources_only",
+  "gate_set": [
+    "ry",
+    "x",
+    "cx",
+    "p",
+    "h",
+    "rz",
+    "measure"
+  ],
+  "hardware_fields_missing_reason": "not_measured_no_hardware_backend",
+  "monetary_cost": null,
+  "optimizer_circuit_evaluations": null,
+  "optimizer_circuit_evaluations_missing_reason": "not_applicable_no_optimizer_or_benchmark_run",
+  "physical_qubits": null,
+  "qpu_execution_time_s": null,
+  "queue_time_s": null,
+  "routing": null,
+  "sample_parameters": {
+    "beta": 1.1107207345395915,
+    "gamma": 0.7853981633974483
+  },
+  "segments": {
+    "full_p1_with_measurement": {
+      "ancilla_qubits": 0,
+      "basis_change_blocks": null,
+      "central_controlled_rx_blocks": null,
+      "classical_bits": 2,
+      "duration_missing_reason": "not_measured_no_timed_backend",
+      "duration_s": null,
+      "logical_data_qubits": 2,
+      "operation_count": 36,
+      "postselection": false,
+      "segment": "full_p1",
+      "synthesis_method": null,
+      "total_depth_including_measurement": 31,
+      "trotter_steps": 0,
+      "unitary_depth": 30,
+      "untranspiled_gate_counts": {
+        "cx": 14,
+        "h": 2,
+        "measure": 2,
+        "p": 5,
+        "ry": 7,
+        "rz": 2,
+        "x": 4
+      },
+      "untranspiled_two_qubit_gate_count": 14
+    },
+    "mixer": {
+      "ancilla_qubits": 0,
+      "basis_change_blocks": 2,
+      "central_controlled_rx_blocks": 1,
+      "classical_bits": 0,
+      "duration_missing_reason": "not_measured_no_timed_backend",
+      "duration_s": null,
+      "logical_data_qubits": 2,
+      "operation_count": 20,
+      "postselection": false,
+      "segment": "mixer",
+      "synthesis_method": "exact bright/dark basis changes and zero-controlled RX",
+      "total_depth_including_measurement": 18,
+      "trotter_steps": 0,
+      "unitary_depth": 18,
+      "untranspiled_gate_counts": {
+        "cx": 10,
+        "h": 2,
+        "ry": 4,
+        "rz": 2,
+        "x": 2
+      },
+      "untranspiled_two_qubit_gate_count": 10
+    },
+    "phase": {
+      "ancilla_qubits": 0,
+      "basis_change_blocks": null,
+      "central_controlled_rx_blocks": null,
+      "classical_bits": 0,
+      "duration_missing_reason": "not_measured_no_timed_backend",
+      "duration_s": null,
+      "logical_data_qubits": 2,
+      "operation_count": 7,
+      "postselection": false,
+      "segment": "phase",
+      "synthesis_method": null,
+      "total_depth_including_measurement": 6,
+      "trotter_steps": 0,
+      "unitary_depth": 6,
+      "untranspiled_gate_counts": {
+        "cx": 2,
+        "p": 5
+      },
+      "untranspiled_two_qubit_gate_count": 2
+    },
+    "preparation": {
+      "ancilla_qubits": 0,
+      "basis_change_blocks": null,
+      "central_controlled_rx_blocks": null,
+      "classical_bits": 0,
+      "duration_missing_reason": "not_measured_no_timed_backend",
+      "duration_s": null,
+      "logical_data_qubits": 2,
+      "operation_count": 7,
+      "postselection": false,
+      "segment": "preparation",
+      "synthesis_method": null,
+      "total_depth_including_measurement": 6,
+      "trotter_steps": 0,
+      "unitary_depth": 6,
+      "untranspiled_gate_counts": {
+        "cx": 2,
+        "ry": 3,
+        "x": 2
+      },
+      "untranspiled_two_qubit_gate_count": 2
+    }
+  },
+  "shots_completed": null,
+  "shots_missing_reason": "not_applicable_statevector_validation",
+  "shots_requested": null,
+  "statevector_validation_parameter_pairs": 45,
+  "status": "measured_untranspiled_gate_level_circuits",
+  "transpiled_target_missing_reason": "not_applicable_no_target_backend_or_transpilation",
+  "transpiled_target_resources": null,
+  "untranspiled_counts_parameter_invariant": true
+}

@@ -1,0 +1,42 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Distribution / packaging outputs
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Test & coverage caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editor & OS artifacts
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Secrets, credentials & environment files
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+qiskit-ibm.json
+
+# Jupyter checkpoints
+.ipynb_checkpoints/

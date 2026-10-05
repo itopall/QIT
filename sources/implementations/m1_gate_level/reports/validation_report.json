@@ -1,0 +1,534 @@
+{
+  "abstract_artifact_sha256": "49bbf286c3311e2e53106a53c91f15d659ea64a61360ccef9208bf884f62f191",
+  "accepted_spec_sha256": "ef0ea84601929a3031c8baf8d8fd05a2adfa12e3447db8a739e30cd045a72f08",
+  "check_counts_by_name": {
+    "accepted_spec_digest": 1,
+    "boundary_periodicity": 4,
+    "canonical_index_mapping": 1,
+    "d_op_mixer": 25,
+    "d_op_phase": 25,
+    "d_prep": 1,
+    "d_state_full": 45,
+    "deterministic_preparation_structure": 1,
+    "hamiltonian_hermiticity": 1,
+    "independent_validator": 4,
+    "leakage": 216,
+    "mixer_cubic_identity": 1,
+    "mixer_input_state_distance": 150,
+    "mixer_preservation_commutator": 1,
+    "negative_fixture_detection": 5,
+    "outside_11_mixer_identity": 25,
+    "outside_11_phase_identity": 25,
+    "phase_intermediate_state_distance": 45,
+    "phase_preservation_commutator": 1,
+    "qiskit_counts_manifest": 1,
+    "reference_fixture_canonical_json": 1,
+    "reference_fixture_digest": 1,
+    "reference_self_check": 50,
+    "tv_full": 45
+  },
+  "environment_sha256": "5dea8fb082baef692f35525372b129cbf137e16d8e89feb94d6886e9545ca483",
+  "fail_count": 0,
+  "failures": [],
+  "full_parameter_cases": [
+    {
+      "beta": 0,
+      "case_id": "p1-00",
+      "d_state": 5.664042206443754e-16,
+      "gamma": 0,
+      "leakage_full": 3.389984177262807e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.996003610813204e-16
+    },
+    {
+      "beta": 0.5553603672697958,
+      "case_id": "p1-01",
+      "d_state": 5.059252059361981e-16,
+      "gamma": 0,
+      "leakage_full": 1.9681738695958085e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.718447854656915e-16
+    },
+    {
+      "beta": 1.1107207345395915,
+      "case_id": "p1-02",
+      "d_state": 5.9868595658654375e-16,
+      "gamma": 0,
+      "leakage_full": 2.353371298742198e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 6.106226635438361e-16
+    },
+    {
+      "beta": 2.221441469079183,
+      "case_id": "p1-03",
+      "d_state": 4.855845241077986e-16,
+      "gamma": 0,
+      "leakage_full": 3.389984177262807e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 3.0531133177191805e-16
+    },
+    {
+      "beta": 3.332162203618774,
+      "case_id": "p1-04",
+      "d_state": 7.319840490151208e-16,
+      "gamma": 0,
+      "leakage_full": 2.353371298742198e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.718447854656915e-16
+    },
+    {
+      "beta": 0,
+      "case_id": "p1-05",
+      "d_state": 5.215278980220586e-16,
+      "gamma": 0.7853981633974483,
+      "leakage_full": 3.391130329053619e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.996003610813204e-16
+    },
+    {
+      "beta": 0.5553603672697958,
+      "case_id": "p1-06",
+      "d_state": 4.987937869077479e-16,
+      "gamma": 0.7853981633974483,
+      "leakage_full": 1.409540501231301e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.510281037539698e-16
+    },
+    {
+      "beta": 1.1107207345395915,
+      "case_id": "p1-07",
+      "d_state": 5.595290653088401e-16,
+      "gamma": 0.7853981633974483,
+      "leakage_full": 1.0721239346520635e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 5.967448757360216e-16
+    },
+    {
+      "beta": 2.221441469079183,
+      "case_id": "p1-08",
+      "d_state": 5.097718185967694e-16,
+      "gamma": 0.7853981633974483,
+      "leakage_full": 1.4588661317011144e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.440892098500626e-16
+    },
+    {
+      "beta": 3.332162203618774,
+      "case_id": "p1-09",
+      "d_state": 3.984142619448846e-16,
+      "gamma": 0.7853981633974483,
+      "leakage_full": 3.7296703578888303e-35,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 5.412337245047638e-16
+    },
+    {
+      "beta": 0,
+      "case_id": "p1-10",
+      "d_state": 5.453873731374428e-16,
+      "gamma": 1.5707963267948966,
+      "leakage_full": 5.903882077799467e-35,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 5.273559366969494e-16
+    },
+    {
+      "beta": 0.5553603672697958,
+      "case_id": "p1-11",
+      "d_state": 5.386097005198159e-16,
+      "gamma": 1.5707963267948966,
+      "leakage_full": 5.535986932805987e-35,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.440892098500626e-16
+    },
+    {
+      "beta": 1.1107207345395915,
+      "case_id": "p1-12",
+      "d_state": 6.437246207052416e-16,
+      "gamma": 1.5707963267948966,
+      "leakage_full": 1.2694142310451578e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 6.245004513516506e-16
+    },
+    {
+      "beta": 2.221441469079183,
+      "case_id": "p1-13",
+      "d_state": 5.763686647721868e-16,
+      "gamma": 1.5707963267948966,
+      "leakage_full": 5.90388207779947e-35,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 3.885780586188048e-16
+    },
+    {
+      "beta": 3.332162203618774,
+      "case_id": "p1-14",
+      "d_state": 9.07988728285337e-16,
+      "gamma": 1.5707963267948966,
+      "leakage_full": 3.0344094120676815e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 7.494005416219807e-16
+    },
+    {
+      "beta": 0,
+      "case_id": "p1-15",
+      "d_state": 5.44207531990881e-16,
+      "gamma": 3.141592653589793,
+      "leakage_full": 3.389984177262807e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 5.273559366969494e-16
+    },
+    {
+      "beta": 0.5553603672697958,
+      "case_id": "p1-16",
+      "d_state": 5.685684168348387e-16,
+      "gamma": 3.141592653589793,
+      "leakage_full": 1.2037565213946378e-32,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.3021142204224816e-16
+    },
+    {
+      "beta": 1.1107207345395915,
+      "case_id": "p1-17",
+      "d_state": 4.601775691736301e-16,
+      "gamma": 3.141592653589793,
+      "leakage_full": 1.5677556630558195e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.163336342344337e-16
+    },
+    {
+      "beta": 2.221441469079183,
+      "case_id": "p1-18",
+      "d_state": 5.803168663352029e-16,
+      "gamma": 3.141592653589793,
+      "leakage_full": 3.389984177262807e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.440892098500626e-16
+    },
+    {
+      "beta": 3.332162203618774,
+      "case_id": "p1-19",
+      "d_state": 6.833481360125993e-16,
+      "gamma": 3.141592653589793,
+      "leakage_full": 1.5677556630558195e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 5.273559366969494e-16
+    },
+    {
+      "beta": 0,
+      "case_id": "p1-20",
+      "d_state": 6.017023849413254e-16,
+      "gamma": 4.71238898038469,
+      "leakage_full": 4.261083721670252e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 5.828670879282072e-16
+    },
+    {
+      "beta": 0.5553603672697958,
+      "case_id": "p1-21",
+      "d_state": 4.4253912025429814e-16,
+      "gamma": 4.71238898038469,
+      "leakage_full": 1.7071345612147595e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.926614671774132e-16
+    },
+    {
+      "beta": 1.1107207345395915,
+      "case_id": "p1-22",
+      "d_state": 6.319545679248594e-16,
+      "gamma": 4.71238898038469,
+      "leakage_full": 1.0842634218152707e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.996003610813204e-16
+    },
+    {
+      "beta": 2.221441469079183,
+      "case_id": "p1-23",
+      "d_state": 5.546552929635345e-16,
+      "gamma": 4.71238898038469,
+      "leakage_full": 2.8836318691087957e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 5.273559366969494e-16
+    },
+    {
+      "beta": 3.332162203618774,
+      "case_id": "p1-24",
+      "d_state": 5.87868546841063e-16,
+      "gamma": 4.71238898038469,
+      "leakage_full": 2.7018933639174556e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 5.828670879282072e-16
+    },
+    {
+      "beta": 1.6852314593014492,
+      "case_id": "p1-25",
+      "d_state": 3.9451955196758582e-16,
+      "gamma": 1.9122737891416133,
+      "leakage_full": 3.05373782160102e-35,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 3.0531133177191805e-16
+    },
+    {
+      "beta": 3.3704629186028985,
+      "case_id": "p1-26",
+      "d_state": 5.709562005608467e-16,
+      "gamma": 3.8245475782832266,
+      "leakage_full": 3.205124279577096e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.874572967494828e-16
+    },
+    {
+      "beta": 0.6128114397459815,
+      "case_id": "p1-27",
+      "d_state": 1.2787388768902988e-15,
+      "gamma": 5.73682136742484,
+      "leakage_full": 1.214150452531751e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 9.957312752106873e-16
+    },
+    {
+      "beta": 2.298042899047431,
+      "case_id": "p1-28",
+      "d_state": 7.137950394531909e-16,
+      "gamma": 1.3659098493868667,
+      "leakage_full": 1.2613432696075574e-32,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 5.551115123125783e-16
+    },
+    {
+      "beta": 3.9832743583488797,
+      "case_id": "p1-29",
+      "d_state": 7.471180606101327e-16,
+      "gamma": 3.2781836385284797,
+      "leakage_full": 9.487955333922416e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 7.771561172376096e-16
+    },
+    {
+      "beta": 1.225622879491963,
+      "case_id": "p1-30",
+      "d_state": 6.912812286833951e-16,
+      "gamma": 5.1904574276700925,
+      "leakage_full": 6.242969108674021e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 5.48172618408671e-16
+    },
+    {
+      "beta": 2.9108543387934125,
+      "case_id": "p1-31",
+      "d_state": 8.84221995201229e-16,
+      "gamma": 0.8195459096321199,
+      "leakage_full": 3.772839265198941e-33,
+      "leakage_post_phase": 6.159224533075768e-35,
+      "tv": 4.3237982638721917e-16
+    },
+    {
+      "beta": 0.15320285993649538,
+      "case_id": "p1-32",
+      "d_state": 6.050936006446387e-16,
+      "gamma": 2.7318196987737333,
+      "leakage_full": 1.0226411818332322e-32,
+      "leakage_post_phase": 6.159224533075768e-35,
+      "tv": 3.3306690738754696e-16
+    },
+    {
+      "beta": 1.8384343192379446,
+      "case_id": "p1-33",
+      "d_state": 4.168364738621778e-16,
+      "gamma": 4.644093487915347,
+      "leakage_full": 3.376495812536169e-35,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.718447854656915e-16
+    },
+    {
+      "beta": 3.523665778539394,
+      "case_id": "p1-34",
+      "d_state": 4.338316517455904e-16,
+      "gamma": 0.2731819698773733,
+      "leakage_full": 1.90991235503348e-34,
+      "leakage_post_phase": 6.159224533075768e-35,
+      "tv": 3.608224830031759e-16
+    },
+    {
+      "beta": 0.7660142996824769,
+      "case_id": "p1-35",
+      "d_state": 4.820185300113082e-16,
+      "gamma": 2.1854557590189865,
+      "leakage_full": 2.7710139033039317e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 2.0816681711721685e-16
+    },
+    {
+      "beta": 2.451245758983926,
+      "case_id": "p1-36",
+      "d_state": 6.052208180073951e-16,
+      "gamma": 4.0977295481606,
+      "leakage_full": 1.1359210937205376e-33,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 4.0245584642661925e-16
+    },
+    {
+      "beta": 4.136477218285376,
+      "case_id": "p1-37",
+      "d_state": 4.519825517462375e-16,
+      "gamma": 6.010003337302212,
+      "leakage_full": 1.4878039390642946e-33,
+      "leakage_post_phase": 6.159224533075764e-35,
+      "tv": 2.220446049250313e-16
+    },
+    {
+      "beta": 1.3788257394284584,
+      "case_id": "p1-38",
+      "d_state": 5.959940192875207e-16,
+      "gamma": 1.6390918192642399,
+      "leakage_full": 7.896130106325153e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 2.220446049250313e-16
+    },
+    {
+      "beta": 3.0640571987299077,
+      "case_id": "p1-39",
+      "d_state": 8.855117662032584e-16,
+      "gamma": 3.5513656084058534,
+      "leakage_full": 9.99824447954334e-34,
+      "leakage_post_phase": 6.159224533075768e-35,
+      "tv": 3.5735303605122226e-16
+    },
+    {
+      "beta": 0.30640571987299076,
+      "case_id": "p1-40",
+      "d_state": 7.1589621976350645e-16,
+      "gamma": 5.463639397547467,
+      "leakage_full": 2.1003226467398516e-34,
+      "leakage_post_phase": 6.159224533075766e-35,
+      "tv": 6.106226635438361e-16
+    },
+    {
+      "beta": 1.9916371791744398,
+      "case_id": "p1-41",
+      "d_state": 3.745514784739779e-16,
+      "gamma": 1.0927278795094932,
+      "leakage_full": 3.296182704225245e-35,
+      "leakage_post_phase": 6.159224533075768e-35,
+      "tv": 3.0531133177191805e-16
+    },
+    {
+      "beta": 3.6768686384758893,
+      "case_id": "p1-42",
+      "d_state": 4.525353347140917e-16,
+      "gamma": 3.005001668651106,
+      "leakage_full": 6.032258904032232e-33,
+      "leakage_post_phase": 6.159224533075764e-35,
+      "tv": 3.7816971776294395e-16
+    },
+    {
+      "beta": 0.9192171596189723,
+      "case_id": "p1-43",
+      "d_state": 3.959660986038582e-16,
+      "gamma": 4.917275457792719,
+      "leakage_full": 5.653877819899415e-34,
+      "leakage_post_phase": 6.159224533075764e-35,
+      "tv": 3.3564188754720004e-16
+    },
+    {
+      "beta": 2.6044486189204212,
+      "case_id": "p1-44",
+      "d_state": 9.877740092726544e-16,
+      "gamma": 0.5463639397547466,
+      "leakage_full": 2.1383568000433527e-35,
+      "leakage_post_phase": 6.159224533075764e-35,
+      "tv": 9.298117831235686e-16
+    }
+  ],
+  "gate_artifact_sha256": "62e39eb54892611478410aa4388632d6cdfa0a188488f2d0a089c3070c7dbbcb",
+  "instance_digest": "4ba323f0068d74562439b0c2a41b0a1b64225799d64fc2fa869bafc3098662ed",
+  "limitations": [
+    "No real QPU, IBM Runtime, noise model, shot experiment or optimizer was run.",
+    "No target backend or transpilation was selected; physical resources are unknown.",
+    "Finite parameter tests do not replace the accepted analytic preservation proof.",
+    "The full Benchmark protocol remains open; no quantum advantage claim is made."
+  ],
+  "maxima": {
+    "boundary_periodicity": {
+      "context": "mixer_boundary",
+      "threshold": 1e-07,
+      "value": 6.827551885645495e-16
+    },
+    "d_op_mixer": {
+      "context": "mixer beta[14]=3.5236657785393941",
+      "threshold": 1e-07,
+      "value": 1.3059877103486639e-15
+    },
+    "d_op_phase": {
+      "context": "phase gamma[7]=5.7368213674248398",
+      "threshold": 1e-07,
+      "value": 1.0408340855860843e-15
+    },
+    "d_prep": {
+      "context": "|00> input",
+      "threshold": 1e-07,
+      "value": 2.4837743550033347e-16
+    },
+    "d_state_full": {
+      "context": "p1-27",
+      "threshold": 1e-06,
+      "value": 1.2787388768902988e-15
+    },
+    "leakage": {
+      "context": "p1-28 full",
+      "threshold": 1e-08,
+      "value": 1.2613432696075574e-32
+    },
+    "mixer_input_state_distance": {
+      "context": "mixer beta[14]=3.5236657785393941 basis_0",
+      "threshold": 1e-07,
+      "value": 1.2851760658783268e-15
+    },
+    "outside_11_mixer_identity": {
+      "context": "mixer beta[1]=0.55536036726979576",
+      "threshold": 1e-07,
+      "value": 4.492632392838105e-16
+    },
+    "outside_11_phase_identity": {
+      "context": "phase gamma[20]=5.4636393975474666",
+      "threshold": 1e-07,
+      "value": 1.8318679906315083e-15
+    },
+    "phase_intermediate_state_distance": {
+      "context": "p1-27",
+      "threshold": 1e-06,
+      "value": 8.829937903141131e-16
+    },
+    "reference_self_check": {
+      "context": "mixer beta[14]=3.5236657785393941",
+      "threshold": 1e-12,
+      "value": 1.2620104872427926e-15
+    },
+    "tv_full": {
+      "context": "p1-27",
+      "threshold": 1e-06,
+      "value": 9.957312752106873e-16
+    }
+  },
+  "negative_fixtures_detected": {
+    "basiswise_global_phase_false_positive": true,
+    "diagnostic_minus_one_phase_extension": true,
+    "leakage_and_validator_rejection": true,
+    "preparation_only_instead_of_full": true,
+    "wrong_endian_01_10_swap": true
+  },
+  "pass_count": 675,
+  "recommendation": "ACCEPT",
+  "recorded_at_utc": "2026-10-05T12:58:45.151101+00:00",
+  "resource_report_sha256": "d2b4ea097159aa35a3125614327c7c9779ef5b5acaf0366dcfee1fc0a524e2c7",
+  "run_id": "m1-gate-level-ideal-2026-10-05-v1",
+  "scope": "ideal noiseless gate-level implementation/validation only",
+  "status": "PASS",
+  "thresholds": {
+    "d_op_mixer": 1e-07,
+    "d_op_phase": 1e-07,
+    "d_prep": 1e-07,
+    "d_state_full": 1e-06,
+    "leakage": 1e-08,
+    "reference_self_check": 1e-12,
+    "tv_full": 1e-06
+  },
+  "unittest_log_sha256": "e961ff060ca99c347c1857da995bb1d23c55d345bd583ac507665a57debbf17e"
+}

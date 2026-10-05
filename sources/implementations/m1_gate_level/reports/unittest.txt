@@ -1,0 +1,14 @@
+test_abstract_reference_self_check (test_gate_level.AcceptedContractTests) ... ok
+test_bit_order_and_independent_validation (test_gate_level.AcceptedContractTests) ... ok
+test_boundaries_and_periodicity (test_gate_level.AcceptedContractTests) ... ok
+test_full_grid_and_deterministic_pairs (test_gate_level.AcceptedContractTests) ... ok
+test_measurement_wiring_and_primitive_gate_set (test_gate_level.AcceptedContractTests) ... ok
+test_mixer_full_operator_and_relative_phase_inputs (test_gate_level.AcceptedContractTests) ... ok
+test_negative_fixtures_are_detected (test_gate_level.AcceptedContractTests) ... ok
+test_phase_full_operator_and_invalid_extension (test_gate_level.AcceptedContractTests) ... ok
+test_preparation_deterministic_and_feasible (test_gate_level.AcceptedContractTests) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.107s
+
+OK

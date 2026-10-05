@@ -1,0 +1,36 @@
+{
+  "accepted_fixture_sha256": "977293d93ed5aef7d946b322eab8dc72b5c7d9bf2ac3320789519451beb572d6",
+  "canonical_input_sha256": {
+    "AGENTS.md": "2753f022aab1ff113e4e34b807bc098a5d1a75dcfbc1e28bdf0f82c482d7c393",
+    "PROJECT_STATE.md": "c68354f8a6eff26c5c8b135c1c7b39afa380b1cd40adf7316e04b9d3f7c77fb0",
+    "QIT_ARCHITECTURE_M1_SPEC.md": "9d1e58f4a41ac1d54739ddd000ac523d4bdf08f973f0ed7796937cb947b56b1e",
+    "QIT_M1_REFERENCE_INSTANCE_SPEC.md": "6d90780303532e1255fb9f81060e9e88ff96b4b2e4a004241b561940ed143277",
+    "QIT_QUANTUM_CORE_M1_SPEC.md": "ef0ea84601929a3031c8baf8d8fd05a2adfa12e3447db8a739e30cd045a72f08",
+    "workstreams/quantum-core/STATE.md": "42c0a19d5adb56a3bd0c011401750889d515d4e0eb522ff7325e08cc243a045e"
+  },
+  "commands": [
+    "python3 -m unittest discover -s outputs/qit_m1_gate_level -p 'test_*.py' -v",
+    "python3 outputs/qit_m1_gate_level/run_validation.py"
+  ],
+  "instance_digest": "4ba323f0068d74562439b0c2a41b0a1b64225799d64fc2fa869bafc3098662ed",
+  "network_or_provider_access": false,
+  "new_dependencies_installed": false,
+  "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+  "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+  "python_executable": "/usr/bin/python3",
+  "recorded_at_utc": "2026-10-05T12:58:45.151101+00:00",
+  "source_sha256": {
+    "abstract_reference.py": "060f66c37642eabff5a7841538289b11db1f0f10dab30c162259c26274f3e281",
+    "candidate_validation.py": "c71a53353359c5eb1ab358aa66e29473f1467f3baf9affe1ece3b9c25b745354",
+    "gate_circuits.py": "139e79d04a8bb05083c0cec86852252198935beee0f372c8dd5bce3539161514",
+    "run_validation.py": "98ae4d536e06a3226f59a07b4f8e9a3dd4ae72ca4d626d3b5c0c3ce22f90cdbb",
+    "test_gate_level.py": "39d9d041ce2c23dd7d5f1a6143ff97eccfd165f74a246e8481f8b69f14ffc22b",
+    "validation_metrics.py": "adb549e848a3bb17683122763d8de21776050729dc55c8a67f79bc26da55b456"
+  },
+  "versions": {
+    "numpy": "2.2.6",
+    "qiskit": "2.5.2",
+    "qiskit-aer": "0.17.2",
+    "scipy": "1.15.3"
+  }
+}
