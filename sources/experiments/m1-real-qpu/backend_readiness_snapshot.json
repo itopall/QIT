@@ -1,0 +1,59 @@
+{
+  "account_access_readiness": {
+    "account_name": "default-ibm-quantum-platform",
+    "channel": "ibm_quantum_platform",
+    "credentials_status": "configured_and_verified",
+    "plan_type": "open_plan",
+    "usage_limit_reached": false,
+    "usage_limit_seconds": 600,
+    "usage_remaining_seconds": 600
+  },
+  "backend_name": "ibm_fez",
+  "backend_version": "1.3.37",
+  "basis_gates": [
+    "cz",
+    "id",
+    "rz",
+    "sx",
+    "x",
+    "xslow"
+  ],
+  "calibration_last_update_utc": "2026-10-05T19:10:26Z",
+  "execution_interface": {
+    "input_format": "SamplerPub",
+    "isa_circuit_required": true,
+    "mode": "job_mode",
+    "primitive": "SamplerV2"
+  },
+  "max_experiments": 300,
+  "max_shots": 100000,
+  "num_qubits": 156,
+  "observation_timestamp_utc": "2026-10-05T21:05:00Z",
+  "operational": true,
+  "pending_jobs_observed": 1,
+  "processor_family": "Heron",
+  "processor_revision": "2",
+  "qubit_0_faulty": false,
+  "qubit_1_faulty": false,
+  "schema_version": "1.0.0",
+  "snapshot_id": "qit-m1-backend-readiness-snapshot-v1",
+  "status_msg": "active",
+  "supported_instructions": [
+    "reset_2",
+    "measure_reset_2",
+    "x",
+    "cz",
+    "id",
+    "measure_reset",
+    "reset",
+    "delay",
+    "measure_2",
+    "xslow",
+    "sx",
+    "if_else",
+    "rz",
+    "measure"
+  ],
+  "target_edge_cz_0_1_supported": true,
+  "target_edge_cz_1_0_supported": true
+}

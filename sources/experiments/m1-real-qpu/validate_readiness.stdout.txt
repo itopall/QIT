@@ -1,0 +1,20 @@
+=== QIT M1 REAL_QPU Readiness & Execution Freeze Validation ===
+1. Verifying upstream evidence digests...
+   PASS: All upstream evidence digests verified.
+2. Verifying candidate readiness freeze artifacts...
+   PASS: Backend readiness snapshot digest: ed5129e0f6ad4c24cb2769483588722d1d692dfecfab03317388334e880105be
+   PASS: Real QPU execution config digest:  f9126de8f3b31765100177c376296bb335290ad346225107cf6092365160f3a2
+3. Verifying local toolchain versions...
+   PASS: Python 3.10.12, Qiskit 2.5.2, qiskit-ibm-runtime 0.49.0
+4. Verifying circuit structure and resources...
+   PASS: Circuit ops, layout, and measurements verified.
+5. Verifying live backend readiness and ISA compliance (read-only)...
+   PASS: Live target ISA check and faulty qubit check passed.
+   PASS: Account usage remaining: 600s / 600s limit.
+6. Verifying result decoding, validator, and reversed-bit rejection...
+   PASS: Result decoding, independent validator, and reversed-order rejection verified.
+
+ALL READINESS CHECKS PASSED.
+Zero hardware jobs submitted.
+Zero shots consumed.
+Readiness execution config digest: f9126de8f3b31765100177c376296bb335290ad346225107cf6092365160f3a2

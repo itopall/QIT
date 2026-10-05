@@ -1,7 +1,7 @@
 # Benchmark — canonical workstream state
 
-Status: PARAMETER_LOCKED; TRANSPILED_RESOURCE, IDEAL_SHOTS, and NOISE_MODEL ACCEPTED
-Date: 2026-10-05  
+Status: PARAMETER_LOCKED; TRANSPILED_RESOURCE, IDEAL_SHOTS, NOISE_MODEL, and REAL_QPU Readiness/Execution Freeze ACCEPTED; REAL_QPU execution NOT_STARTED
+Date: 2026-10-06
 Basis: `../../QIT_ARCHITECTURE_M1_SPEC.md`, accepted reference instance, Quantum Core contracts, and frozen Benchmark Protocol.
 
 Reference Instance Gate: ACCEPTED. `../../QIT_M1_REFERENCE_INSTANCE_SPEC.md` fixes `m1-reference-001`, instance digest `4ba323f0068d74562439b0c2a41b0a1b64225799d64fc2fa869bafc3098662ed`; `../../experiments/m1-reference-001/CLASSICAL_EXACT.md` proves `F={00,01,10}`, unique optimum `01`, objective `1 cost_point`. The independent Validator is `one_item_validator_v1`.
@@ -16,8 +16,10 @@ M1 `IDEAL_SHOTS` Gate: ACCEPTED by main orchestration review; canonical adoption
 
 M1 `NOISE_MODEL` Gate: ACCEPTED by main orchestration review; canonical adoption prepared for final review. Freeze established in `../../decisions/DEC-0008-m1-noise-model-freeze.md`. At locked Grid Index 11 on target-transpiled circuit (QASM SHA-256 `43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564`), 12 independent seeds × 256 density-matrix Aer shots yielded pooled canonical counts `(00,01,10,11)=(476,1613,874,109)` over 3,072 observations. `P(optimum)=0.5250651042`, `P(feasible)=0.9645182292`, `P(leakage)=0.0354817708`, and `E[f|F]=1.7769152886`. Model-predicted degradation vs. ideal statevector is `-0.0927860260`; vs. IDEAL_SHOTS is `-0.1087239583` (Welch 95% interval `[-0.136922, -0.080526]`). Exact-count offline replay passed. Per-seed payload digest `54eb48a7c2e4c8dbf07b2b906c09700460441598fa0039bc3c4ec68d1ad710e7`; result payload digest `20cbb3159783ce03b25fed0ef497e8812efcce19475fcd7a25a5d5762088ee54`. Decision: `../../decisions/DEC-0009-m1-noise-model.md`; package: `../../experiments/m1-noise-model/`; closure handoff: `../../handoffs/2026-10-05-m1-noise-model-closure.md`.
 
+M1 `REAL_QPU Readiness & Freeze` Gate: ACCEPTED by main orchestration review; canonical adoption prepared for final review. Target backend `ibm_fez` (Heron r2) live compatibility verified (backend snapshot digest `ed5129e0f6ad4c24cb2769483588722d1d692dfecfab03317388334e880105be`). Target-transpiled circuit (QASM SHA-256 `43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564`) executable without retranspilation. Campaign configuration (12 jobs × 256 shots, raw unmitigated sampling, SamplerV2 `job_mode`), physical mapping (q0→physical 0→c0, q1→physical 1→c1), decoding (`c1c0` to `b₁b₀`), failure/retry rules, and evaluation metrics frozen (readiness execution config digest `f9126de8f3b31765100177c376296bb335290ad346225107cf6092365160f3a2`). Decision: `../../decisions/DEC-0010-m1-real-qpu-execution-freeze.md`; candidate package: `../../experiments/m1-real-qpu/`; closure handoff: `../../handoffs/2026-10-06-m1-real-qpu-execution-freeze-closure.md`. `NO REAL_QPU EXECUTION HAS OCCURRED` (`execution_status = NOT_STARTED`). Live submission remains BLOCKED pending explicit human operator authorization.
+
 ## Current gate and blockers
 
-Next: `REAL_QPU` preparation and review. Live hardware-execution preparation, backend/calibration suitability, Runtime/credential readiness, and concrete execution setup must be established before seeking explicit human operator authorization (`../../AGENTS.md`).
+Next: obtain explicit human operator authorization and execute the frozen 12×256-shot REAL_QPU campaign on `ibm_fez`.
 
-The parameter lock must not be retuned based on later results. Target-specific static transpilation is accepted for the captured `ibm_fez` snapshot; IBM QPU remains BLOCKED pending live hardware-execution preparation and explicit human operator authorization (`../../AGENTS.md`). It was not blocked by `IDEAL_SHOTS` or `NOISE_MODEL` as formal prerequisites. M1 remains IN_PROGRESS; no quantum advantage or hardware success is claimed. Preserve separate evidence classes, raw counts, failed/partial runs and provenance.
+The parameter lock must not be retuned based on later results. Target-specific static transpilation and REAL_QPU execution freeze are accepted for the `ibm_fez` target; IBM QPU execution remains BLOCKED pending explicit human operator authorization (`../../AGENTS.md`). M1 remains IN_PROGRESS; no quantum advantage or hardware success is claimed. Preserve separate evidence classes, raw counts, failed/partial runs and provenance.

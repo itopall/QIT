@@ -19,9 +19,8 @@ Claims from different classes must never be silently merged.
 - These are simulation results, not evidence of quantum advantage or QPU speedup.
 
 ## Known gap / not yet validated in the current general-purpose approach
-- Current Qiskit/IBM Runtime end-to-end adapter for this general-purpose solver.
-- Noise-model characterization of this latest solver.
-- Real-QPU experiments for this latest solver.
+- Current Qiskit/IBM Runtime end-to-end adapter for this general-purpose solver: **PRE-EXECUTION FROZEN** (`REAL_QPU` readiness verified, pending human-authorized execution).
+- Real-QPU experiments for this latest solver (`REAL_QPU` execution NOT_STARTED, pending human-authorized execution).
 - Unified strong classical-vs-quantum benchmark harness across problem families.
 - General automatic decomposition policy beyond the inherited prototype.
 
@@ -58,14 +57,16 @@ M1 `IDEAL_SHOTS`: ACCEPTED by main orchestration review; canonical adoption prep
 
 M1 `NOISE_MODEL`: ACCEPTED by main orchestration review; canonical adoption prepared for final review. Freeze established in `decisions/DEC-0008-m1-noise-model-freeze.md` (source subset digest `3a8029691920a7f93da7894a4b1749ac261682bff9f979e235bd29a78b3ad662`, freeze config digest `8f9afaa69990ac0dd31aff590fb2dbd37e3886383ef939342c1c95f63c4739b4`). Frozen campaign executed on target-transpiled circuit (SHA-256 `43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564`): 12 independent seeds × 256 density-matrix Aer shots produced 3,072 observations, pooled canonical `b₁b₀` counts `(00,01,10,11)=(476,1613,874,109)`, `P(optimum)=0.5250651042`, `P(feasible)=0.9645182292`, `P(leakage)=0.0354817708`, and `E[f|F]=1.7769152886`. Model-predicted degradation is `-0.0927860260` vs. ideal statevector ($0.617851$) and `-0.1087239583` vs. ideal shots ($0.633789$); enrichment over uniform baseline ($1/3$) is `1.5751953125×`. Per-seed payload digest `54eb48a7c2e4c8dbf07b2b906c09700460441598fa0039bc3c4ec68d1ad710e7`; result payload digest `20cbb3159783ce03b25fed0ef497e8812efcce19475fcd7a25a5d5762088ee54`. Exact-count offline replay passed. Decision: `decisions/DEC-0009-m1-noise-model.md`; evidence: `experiments/m1-noise-model/`. This is classical simulation evidence, not measured hardware fidelity, speedup, or quantum advantage.
 
+M1 `REAL_QPU` Readiness & Execution Freeze: ACCEPTED by main orchestration review; canonical adoption prepared for final review. Freeze established in `experiments/m1-real-qpu/REAL_QPU_READINESS.md` (readiness config digest `f9126de8f3b31765100177c376296bb335290ad346225107cf6092365160f3a2`, backend snapshot digest `ed5129e0f6ad4c24cb2769483588722d1d692dfecfab03317388334e880105be`). Exact target-transpiled circuit (QASM SHA-256 `43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564`) verified executable without retranspilation on operational 156-qubit Heron r2 processor `ibm_fez`. 12×256 shot campaign, raw counts decoding, independent validation, failure/retry contract, and non-advantage claim boundaries are frozen. Durable decision: `decisions/DEC-0010-m1-real-qpu-execution-freeze.md`; closure handoff: `handoffs/2026-10-06-m1-real-qpu-execution-freeze-closure.md`. `NO REAL_QPU EXECUTION HAS OCCURRED` (`execution_status = NOT_STARTED`). Live physical submission is BLOCKED pending explicit human operator authorization.
+
 ## Active workstreams
 - architecture — ACCEPTED: M1 contracts and evidence model frozen in `QIT_ARCHITECTURE_M1_SPEC.md`; see `workstreams/architecture/STATE.md` and `decisions/DEC-0001-m1-architecture-contracts.md`.
-- quantum-core — ACTIVE (specification, gate-level implementation/validation, `TRANSPILED_RESOURCE`, and `NOISE_MODEL` ACCEPTED). See `workstreams/quantum-core/STATE.md`.
-- benchmark — ACCEPTED/FROZEN protocol; parameter lock ACCEPTED at (γ=π/2, β=π/(4√2)); `TRANSPILED_RESOURCE`, `IDEAL_SHOTS`, and `NOISE_MODEL` ACCEPTED. See `workstreams/benchmark/STATE.md`.
-- ibm-qpu — BLOCKED_BY live hardware-execution preparation and explicit human operator authorization (`AGENTS.md`). The target-specific static transpilation/resource component is satisfied for the captured `ibm_fez` snapshot. Current backend/calibration suitability, Runtime/credential readiness, and execution/mapping configuration have not been demonstrated. Not blocked by `IDEAL_SHOTS` or `NOISE_MODEL`.
+- quantum-core — ACTIVE (specification, gate-level implementation/validation, `TRANSPILED_RESOURCE`, `NOISE_MODEL`, and `REAL_QPU` readiness/freeze ACCEPTED). See `workstreams/quantum-core/STATE.md`.
+- benchmark — ACCEPTED/FROZEN protocol; parameter lock ACCEPTED at (γ=π/2, β=π/(4√2)); `TRANSPILED_RESOURCE`, `IDEAL_SHOTS`, `NOISE_MODEL`, and `REAL_QPU` readiness/freeze ACCEPTED. See `workstreams/benchmark/STATE.md`.
+- ibm-qpu — READY_FOR_EXECUTION_AUTHORIZATION. The target-specific static transpilation, live backend compatibility (`ibm_fez`), SamplerV2 interface, and 12×256 campaign freeze are verified and ACCEPTED. Hardware execution is NOT_STARTED and remains BLOCKED pending explicit human operator authorization (`AGENTS.md`).
 - decomposition — PARKED until M1 pipeline is stable.
 - problem-library — PARKED until core interfaces are stable.
 - research-lab — PARKED; new algorithms/mixers must not distract from M1.
 
 ## Immediate next gate
-For `REAL_QPU`, verify current backend/calibration and Runtime capability/credential readiness, prepare the frozen 12×256-shot execution and bit-mapping record, and obtain explicit human operator authorization before any job. `IDEAL_SHOTS` and `NOISE_MODEL` are not mandatory QPU prerequisites; their acceptance does not establish live QPU execution readiness. M1 remains IN_PROGRESS; quantum advantage claim: NONE.
+Obtain explicit human operator authorization, execute the frozen 12×256-shot REAL_QPU campaign on `ibm_fez`, and record immutable hardware evidence. M1 remains IN_PROGRESS; quantum advantage claim: NONE.

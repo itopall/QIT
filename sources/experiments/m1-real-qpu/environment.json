@@ -1,0 +1,29 @@
+{
+  "canonical_head": "6237c55f519f8a34f29a170379fb8e189b19ba55",
+  "digests": {
+    "backend_readiness_snapshot_canonical_digest": "ed5129e0f6ad4c24cb2769483588722d1d692dfecfab03317388334e880105be",
+    "real_qpu_execution_config_canonical_digest": "f9126de8f3b31765100177c376296bb335290ad346225107cf6092365160f3a2",
+    "upstream_ideal_shots_digest": "b2fb0e00158e0a5c2e81fc2c407de43a8519ff163297b2ad44a34b1fbff31fe1",
+    "upstream_noise_model_freeze_digest": "8f9afaa69990ac0dd31aff590fb2dbd37e3886383ef939342c1c95f63c4739b4",
+    "upstream_noise_model_result_digest": "20cbb3159783ce03b25fed0ef497e8812efcce19475fcd7a25a5d5762088ee54",
+    "upstream_parameter_lock_digest": "8078c3fc757fba7db8c7039bc4db97734b225f32d0dea67b52e74c131a32ba25",
+    "upstream_target_qasm_sha256": "43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564",
+    "upstream_transpiled_resource_digest": "2f8cb37b61138374f05343ae9d248228b35ce7babaa63ac7130db297e11425d4"
+  },
+  "hardware_shots_consumed": 0,
+  "paid_runtime_consumed": 0,
+  "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+  "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+  "qpu_jobs_submitted": 0,
+  "read_only_backend_inspection_performed": true,
+  "recorded_at_utc": "2026-10-05T21:05:00Z",
+  "schema_version": "1.0.0",
+  "status": "readiness_validation_only",
+  "versions": {
+    "numpy": "2.2.6",
+    "qiskit": "2.5.2",
+    "qiskit_aer": "0.17.2",
+    "qiskit_ibm_runtime": "0.49.0",
+    "scipy": "1.15.3"
+  }
+}
