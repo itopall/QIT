@@ -1,0 +1,366 @@
+"""Classical heuristic solver for Constrained Resource Allocation."""
+
+from __future__ import annotations
+
+import random
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from qit_solver.constants import CLASSICAL_HEURISTIC_SOLVER_ID
+from qit_solver.exceptions import SolverExecutionError
+from qit_solver.model import ResourceAllocationProblem
+from qit_solver.validator import CandidateAssignment
+
+# Predeclared deterministic base seeds for multi-start restarts
+DEFAULT_HEURISTIC_SEEDS: List[int] = [20261001, 20261002, 20261003, 20261004, 20261005]
+
+
+def _compute_total_penalty(
+    usage: Dict[str, int],
+    capacities: Dict[str, int],
+    penalty_multiplier: float,
+) -> float:
+    """Compute sum of capacity violation penalties."""
+    total_violation = 0
+    for r, count in usage.items():
+        cap = capacities[r]
+        if count > cap:
+            total_violation += (count - cap)
+    return total_violation * penalty_multiplier
+
+
+def _construct_greedy_solution(
+    problem: ResourceAllocationProblem,
+    task_order: List[str],
+) -> Dict[str, str]:
+    """Construct an initial solution using a deterministic capacity-aware greedy assignment."""
+    assignment: Dict[str, str] = {}
+    usage: Dict[str, int] = {r: 0 for r in problem.resources}
+
+    for task in task_order:
+        eligible = problem.get_eligible_options(task)
+        # Separate into feasible resources, drop option (if present), and overloaded resources
+        feasible_opts: List[Tuple[float, str]] = []
+        overloaded_opts: List[Tuple[float, str]] = []
+        drop_opt: Optional[Tuple[float, str]] = None
+
+        for opt in eligible:
+            cost = problem.get_cost(task, opt)
+            if problem.drop_enabled and opt == problem.drop_option:
+                drop_opt = (cost, opt)
+            elif usage[opt] < problem.capacities[opt]:
+                feasible_opts.append((cost, opt))
+            else:
+                overloaded_opts.append((cost, opt))
+
+        # Sort options deterministically by cost ascending, then option name ascending
+        feasible_opts.sort(key=lambda x: (x[0], x[1]))
+        overloaded_opts.sort(key=lambda x: (x[0], x[1]))
+
+        chosen_opt: str
+        if feasible_opts:
+            # If drop option is available and cheaper than the best feasible resource, use drop
+            if drop_opt is not None and drop_opt[0] < feasible_opts[0][0]:
+                chosen_opt = drop_opt[1]
+            else:
+                chosen_opt = feasible_opts[0][1]
+        elif drop_opt is not None:
+            chosen_opt = drop_opt[1]
+        elif overloaded_opts:
+            # Under DROP disabled, if no capacity left, pick least cost overloaded resource
+            chosen_opt = overloaded_opts[0][1]
+        else:
+            # Fallback to first eligible
+            chosen_opt = sorted(eligible)[0]
+
+        assignment[task] = chosen_opt
+        if chosen_opt in usage:
+            usage[chosen_opt] += 1
+
+    return assignment
+
+
+def _construct_random_solution(
+    problem: ResourceAllocationProblem,
+    rng: random.Random,
+) -> Dict[str, str]:
+    """Construct an initial solution by uniformly choosing an eligible option per task."""
+    assignment: Dict[str, str] = {}
+    for task in problem.tasks:
+        eligible = sorted(problem.get_eligible_options(task))
+        assignment[task] = rng.choice(eligible)
+    return assignment
+
+
+def solve_classical_heuristic(
+    problem: ResourceAllocationProblem,
+    max_restarts: int = 5,
+    max_iterations_per_restart: int = 500,
+    seeds: Optional[List[int]] = None,
+) -> CandidateAssignment:
+    """Find a high-quality feasible solution using deterministic multi-start local search.
+
+    The solver:
+    - Never queries or requires an exact optimum.
+    - Never invokes the exact reference solver.
+    - Operates under explicit bounded evaluation/iteration budgets.
+    - Uses deterministic pseudo-random seeds and deterministic tie-breaking.
+    - Employs 1-opt local moves and 2-opt task-swap moves with adaptive penalty multipliers.
+    - If DROP is enabled, can use DROP to achieve feasibility.
+    - If DROP is disabled, aggressively resolves capacity violations to achieve feasibility.
+    - If no feasible solution can be constructed, raises SolverExecutionError.
+
+    Returns:
+        CandidateAssignment containing the best feasible assignment and its reported objective.
+
+    Raises:
+        SolverExecutionError: If no feasible assignment can be found within the budget.
+    """
+    if seeds is None:
+        run_seeds = DEFAULT_HEURISTIC_SEEDS[:max_restarts]
+        # If max_restarts > len(DEFAULT_HEURISTIC_SEEDS), derive deterministic seeds
+        while len(run_seeds) < max_restarts:
+            run_seeds.append(run_seeds[-1] + 1)
+    else:
+        run_seeds = list(seeds[:max_restarts])
+
+    # Calculate an adaptive penalty per capacity violation unit
+    # Base penalty should strictly exceed max cost difference across options
+    all_costs: List[float] = []
+    for t in problem.tasks:
+        for opt in problem.get_eligible_options(t):
+            all_costs.append(problem.get_cost(t, opt))
+    max_c = max(all_costs) if all_costs else 1.0
+    min_c = min(all_costs) if all_costs else 0.0
+    base_penalty = max(100.0, (max_c - min_c) * 10.0 + 50.0)
+
+    best_feasible_assignment: Optional[Dict[str, str]] = None
+    best_feasible_cost: Optional[float] = None
+
+    best_any_assignment: Optional[Dict[str, str]] = None
+    best_any_penalized_cost: Optional[float] = None
+    best_any_violations: int = 10**9
+
+    total_starts_executed = 0
+    total_moves_accepted = 0
+    total_evaluations = 0
+
+    capacities = problem.capacities
+    resources_set = set(problem.resources)
+    tasks = list(problem.tasks)
+    num_tasks = len(tasks)
+
+    for start_idx, seed in enumerate(run_seeds):
+        total_starts_executed += 1
+        rng = random.Random(seed)
+
+        # Start 0 uses deterministic greedy heuristic; subsequent starts use randomized constructions
+        if start_idx == 0:
+            # Deterministic greedy ordering: sort tasks by (min eligible options, task name)
+            sorted_tasks = sorted(
+                tasks,
+                key=lambda t: (len(problem.get_eligible_options(t)), t),
+            )
+            current_assignment = _construct_greedy_solution(problem, sorted_tasks)
+        elif start_idx == 1:
+            # Deterministic greedy ordering: sort tasks by (descending max cost, task name)
+            sorted_tasks = sorted(
+                tasks,
+                key=lambda t: (
+                    -max(problem.get_cost(t, o) for o in problem.get_eligible_options(t)),
+                    t,
+                ),
+            )
+            current_assignment = _construct_greedy_solution(problem, sorted_tasks)
+        else:
+            current_assignment = _construct_random_solution(problem, rng)
+
+        # Track usage
+        usage: Dict[str, int] = {r: 0 for r in problem.resources}
+        raw_cost = 0.0
+        for t, opt in current_assignment.items():
+            raw_cost += problem.get_cost(t, opt)
+            if opt in usage:
+                usage[opt] += 1
+
+        total_violations = sum(max(0, usage[r] - capacities[r]) for r in problem.resources)
+        penalized_cost = raw_cost + _compute_total_penalty(usage, capacities, base_penalty)
+        total_evaluations += 1
+
+        # Check feasibility
+        is_feasible = (total_violations == 0)
+        if is_feasible:
+            if best_feasible_cost is None or raw_cost < best_feasible_cost:
+                best_feasible_cost = raw_cost
+                best_feasible_assignment = dict(current_assignment)
+
+        if (
+            best_any_penalized_cost is None
+            or total_violations < best_any_violations
+            or (total_violations == best_any_violations and penalized_cost < best_any_penalized_cost)
+        ):
+            best_any_assignment = dict(current_assignment)
+            best_any_penalized_cost = penalized_cost
+            best_any_violations = total_violations
+
+        # Local search: 1-opt changes and 2-opt task swaps
+        iter_count = 0
+        while iter_count < max_iterations_per_restart:
+            iter_count += 1
+            improved = False
+
+            # Deterministically permute tasks for local exploration
+            permuted_tasks = list(tasks)
+            rng.shuffle(permuted_tasks)
+
+            # 1-OPT Neighborhood: try changing each task's assignment
+            for task in permuted_tasks:
+                curr_opt = current_assignment[task]
+                eligible_opts = [o for o in problem.get_eligible_options(task) if o != curr_opt]
+                rng.shuffle(eligible_opts)
+
+                best_move_delta: Optional[float] = None
+                best_move_opt: Optional[str] = None
+                best_move_raw_delta: float = 0.0
+                best_move_viol_delta: int = 0
+
+                for next_opt in eligible_opts:
+                    total_evaluations += 1
+                    # Delta cost
+                    delta_raw = problem.get_cost(task, next_opt) - problem.get_cost(task, curr_opt)
+
+                    # Delta violations
+                    # Effect on curr_opt:
+                    viol_change = 0
+                    if curr_opt in resources_set:
+                        old_u = usage[curr_opt]
+                        cap = capacities[curr_opt]
+                        if old_u > cap:
+                            viol_change -= 1
+
+                    # Effect on next_opt:
+                    if next_opt in resources_set:
+                        old_u = usage[next_opt]
+                        cap = capacities[next_opt]
+                        if old_u >= cap:
+                            viol_change += 1
+
+                    delta_penalized = delta_raw + viol_change * base_penalty
+
+                    # If this move strictly improves penalized cost
+                    if delta_penalized < -1e-9:
+                        if best_move_delta is None or delta_penalized < best_move_delta:
+                            best_move_delta = delta_penalized
+                            best_move_opt = next_opt
+                            best_move_raw_delta = delta_raw
+                            best_move_viol_delta = viol_change
+
+                if best_move_opt is not None and best_move_delta is not None:
+                    # Apply move
+                    next_opt = best_move_opt
+                    if curr_opt in usage:
+                        usage[curr_opt] -= 1
+                    if next_opt in usage:
+                        usage[next_opt] += 1
+                    current_assignment[task] = next_opt
+                    raw_cost += best_move_raw_delta
+                    total_violations += best_move_viol_delta
+                    penalized_cost += best_move_delta
+
+                    total_moves_accepted += 1
+                    improved = True
+
+                    if total_violations == 0:
+                        if best_feasible_cost is None or raw_cost < best_feasible_cost:
+                            best_feasible_cost = raw_cost
+                            best_feasible_assignment = dict(current_assignment)
+
+                    if (
+                        best_any_penalized_cost is None
+                        or total_violations < best_any_violations
+                        or (total_violations == best_any_violations and penalized_cost < best_any_penalized_cost)
+                    ):
+                        best_any_assignment = dict(current_assignment)
+                        best_any_penalized_cost = penalized_cost
+                        best_any_violations = total_violations
+                    break
+
+            # If 1-opt found an improvement, proceed to next iteration
+            if improved:
+                continue
+
+            # 2-OPT Swap Neighborhood: try swapping resources between pairs of tasks
+            # Swapping options between tasks preserving usage can escape local minima
+            swap_improved = False
+            task_pairs = []
+            for i in range(num_tasks):
+                for j in range(i + 1, num_tasks):
+                    task_pairs.append((tasks[i], tasks[j]))
+            rng.shuffle(task_pairs)
+
+            for t1, t2 in task_pairs:
+                opt1 = current_assignment[t1]
+                opt2 = current_assignment[t2]
+                if opt1 == opt2:
+                    continue
+
+                # Check eligibility
+                if opt2 not in problem.get_eligible_options(t1) or opt1 not in problem.get_eligible_options(t2):
+                    continue
+
+                total_evaluations += 1
+                # Swapping preserves resource usage counts, so violations do not change!
+                delta_raw = (
+                    problem.get_cost(t1, opt2) + problem.get_cost(t2, opt1)
+                    - problem.get_cost(t1, opt1) - problem.get_cost(t2, opt2)
+                )
+
+                if delta_raw < -1e-9:
+                    current_assignment[t1] = opt2
+                    current_assignment[t2] = opt1
+                    raw_cost += delta_raw
+                    penalized_cost += delta_raw
+                    total_moves_accepted += 1
+                    swap_improved = True
+
+                    if total_violations == 0:
+                        if best_feasible_cost is None or raw_cost < best_feasible_cost:
+                            best_feasible_cost = raw_cost
+                            best_feasible_assignment = dict(current_assignment)
+
+                    if (
+                        best_any_penalized_cost is None
+                        or total_violations < best_any_violations
+                        or (total_violations == best_any_violations and penalized_cost < best_any_penalized_cost)
+                    ):
+                        best_any_assignment = dict(current_assignment)
+                        best_any_penalized_cost = penalized_cost
+                        best_any_violations = total_violations
+                    break
+
+            if not swap_improved:
+                # Reached local optimum for this restart
+                break
+
+    if best_feasible_assignment is None or best_feasible_cost is None:
+        raise SolverExecutionError(
+            f"Classical heuristic failed to find a feasible solution for problem '{problem.problem_id}' "
+            f"within evaluation budget ({total_evaluations} evaluations across {total_starts_executed} starts). "
+            f"Best candidate had {best_any_violations} capacity violations."
+        )
+
+    # Deterministic tie-breaking on final assignment dict is inherently stable (keys in problem.tasks order)
+    ordered_assignment = {t: best_feasible_assignment[t] for t in problem.tasks}
+
+    return CandidateAssignment(
+        assignment=ordered_assignment,
+        solver_reported_objective=best_feasible_cost,
+        solver_id=CLASSICAL_HEURISTIC_SOLVER_ID,
+        solver_status="SUCCESS",
+        metadata={
+            "method": "deterministic_multi_start_local_search",
+            "starts_executed": total_starts_executed,
+            "moves_accepted": total_moves_accepted,
+            "evaluations_performed": total_evaluations,
+            "termination_reason": "budget_exhausted_or_local_optima_reached",
+        },
+    )

@@ -1,6 +1,18 @@
 """QIT Solver MVP - Production-oriented optimization engine."""
 
-from qit_solver.exact_reference import EXACT_REFERENCE_SOLVER_ID, solve_exact_reference
+from qit_solver.classical_heuristic import (
+    DEFAULT_HEURISTIC_SEEDS,
+    solve_classical_heuristic,
+)
+from qit_solver.constants import (
+    AUTO_SOLVER_ID,
+    CLASSICAL_HEURISTIC_SOLVER_ID,
+    DEFAULT_EXACT_SAFETY_GUARD,
+    DEFAULT_EXACT_SEARCH_SPACE_LIMIT,
+    EXACT_REFERENCE_SOLVER_ID,
+    SUPPORTED_SOLVER_IDS,
+)
+from qit_solver.exact_reference import solve_exact_reference
 from qit_solver.exceptions import (
     ProblemValidationError,
     QITSolverError,
@@ -13,6 +25,11 @@ from qit_solver.model import (
     load_problem_from_file,
     load_problem_from_json,
     parse_problem_dict,
+)
+from qit_solver.selector import (
+    SolverDecision,
+    compute_exact_search_space,
+    select_solver,
 )
 from qit_solver.service import SolverResult, solve
 from qit_solver.validator import (
@@ -39,8 +56,18 @@ __all__ = [
     "ValidationReport",
     "SolverResult",
     "EXACT_REFERENCE_SOLVER_ID",
+    "CLASSICAL_HEURISTIC_SOLVER_ID",
+    "AUTO_SOLVER_ID",
+    "SUPPORTED_SOLVER_IDS",
+    "DEFAULT_EXACT_SEARCH_SPACE_LIMIT",
+    "DEFAULT_EXACT_SAFETY_GUARD",
+    "DEFAULT_HEURISTIC_SEEDS",
     "solve",
     "solve_exact_reference",
+    "solve_classical_heuristic",
+    "select_solver",
+    "compute_exact_search_space",
+    "SolverDecision",
     "validate_candidate_solution",
     "check_objective_integrity",
     "OBJECTIVE_TOLERANCE_REL",
