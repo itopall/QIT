@@ -1,0 +1,7 @@
+{
+  "approval": "STAGE_8_EXPLICIT_HUMAN_APPROVAL = APPROVED",
+  "authorized_crn": "crn:v1:bluemix:public:quantum-computing:us-east:a/a14fe2b6cd0c423fa668957631d0b8d1:305b2145-06a2-4e37-95e6-c6f6eda5b83a::",
+  "constraint": "Open/free instance only",
+  "recorded_at_utc": "2026-10-06T17:45:18.036248+00:00",
+  "source": "human operator instruction for Stage 9"
+}

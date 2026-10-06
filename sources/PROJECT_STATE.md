@@ -70,7 +70,7 @@ M1 status: **ACCEPTED / COMPLETE / CLOSED** under the bounded provenance excepti
 ## Second research milestone — M2
 
 Milestone: `M2 — Multi-Instance Generalization and Scaling Characterization`
-Status: **ACTIVE** (Stage 7 REAL_QPU readiness COMPLETE / READY_FOR_HUMAN_APPROVAL).
+Status: **ACTIVE** (Stage 9 REWORK_REQUIRED / EXECUTION_OR_PROVENANCE_FAILURE).
 Governing decisions: `decisions/DEC-0014-m2-protocol-architecture-freeze.md`, `decisions/DEC-0015-m2-milestone-opening.md`, `decisions/DEC-0017-m2-stage5-parameter-freeze.md`, and `decisions/DEC-0018-m2-real-qpu-readiness.md`.
 Specification: `QIT_M2_BENCHMARK_PROTOCOL.md`; configuration: `QIT_M2_BENCHMARK_CONFIG.json`.
 
@@ -92,17 +92,17 @@ Stage 1 status: **ACCEPTED / FROZEN**.
 - Classical Heuristic Policy: Policy A pre-frozen formula $K_{\text{budget}}(N) = \min(16 N^2, \lfloor 0.25 \cdot 4^N \rfloor)$. Wall-clock is telemetry only; DEV $k^*$ profiling is diagnostic and must not alter $K_{\text{budget}}$.
 - QOE: Descriptive multidimensional empirical operating region; measurement dimensions frozen in Stage 5, with no advantage or speedup threshold.
 - Transpiler Policy: Probe baseline `optimization_level=1, seed_transpiler=20261005`. DEV may compare alternatives; freeze before EVAL.
-- REAL_QPU Slots: Pre-pinned by metadata (`SLOT-EVAL-N3-MED-01`, `SLOT-EVAL-N4-MED-01`). No outcome-based substitution. Hardware execution strictly blocked pending Stage 8 explicit human approval.
+- REAL_QPU Slots: Pre-pinned by metadata (`SLOT-EVAL-N3-MED-01`, `SLOT-EVAL-N4-MED-01`). No outcome-based substitution. Stage 8 approved only the verified free Open instance; Stage 9 stopped after one N3 job due to result-time provenance failure.
 - Provenance Remediation: Mandatory execution-time capture of raw PrimitiveResults, job IDs, calibration timestamps, QASM, layouts, and backend snapshots per DEC-0012 lessons.
 
 ## Active workstreams
 - architecture — M1 COMPLETE; M2 Stage 1 Protocol Architecture ACCEPTED / FROZEN. See `decisions/DEC-0014-m2-protocol-architecture-freeze.md`.
 - quantum-core — M1 COMPLETE; baseline encoding (`ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER`) accepted for M2.
-- benchmark — **ACTIVE** (M2 Stage 7 COMPLETE / REAL_QPU_READY_FOR_HUMAN_APPROVAL; next gate: `STAGE_8_EXPLICIT_HUMAN_APPROVAL_PENDING`). See `workstreams/benchmark/STATE.md`.
-- ibm-qpu — PRIMARY_CAMPAIGN_CLOSED for M1; physical slots `SLOT-EVAL-N3-MED-01` and `SLOT-EVAL-N4-MED-01` resolved to canonical instances `ra_n3_medium_s20271021` and `ra_n4_medium_s20271021`, hardware execution strictly blocked until Stage 8 explicit human approval.
+- benchmark — **ACTIVE** (M2 Stage 9 `REWORK_REQUIRED / EXECUTION_OR_PROVENANCE_FAILURE`; DEC-0019). See `workstreams/benchmark/STATE.md`.
+- ibm-qpu — PRIMARY_CAMPAIGN_CLOSED for M1; M2 Stage 8 approved on free Open plan, but Stage 9 stopped after the first N3 job when mandatory raw persistence failed. No continuation is authorized by the stopped run.
 - decomposition — PARKED pending M3 scoping.
 - problem-library — PARKED pending next-milestone scoping.
 - research-lab — PARKED pending next-milestone scoping.
 
 ## Immediate next gate
-`STAGE_8_EXPLICIT_HUMAN_APPROVAL_PENDING`. Stage 7 read-only readiness is complete (DEC-0018; `experiments/m2_stage7_readiness/`). The Stage 6 scientific interpretation is `WEAK_OUT_OF_SAMPLE_TRANSFER`; no quantum advantage or speedup is claimed. The two outcome-independent QPU slots, immutable Stage 5 policy, pre-hardware baselines, fixed measured circuits, live target compatibility, bounded 10-job/10,240-shot proposal, and execution-time provenance contract are recorded. A local synthetic raw-result persistence round trip passed. **`REAL_QPU_EXECUTION_NOT_AUTHORIZED`**: no M2 hardware job has been submitted or paid shots consumed. Explicit Stage 8 human approval remains mandatory before Stage 9.
+`STAGE_9_REWORK_REQUIRED / EXECUTION_OR_PROVENANCE_FAILURE`. Stage 8 human approval was recorded for the verified free Open instance. Stage 9 preflight passed, and one authorized N3 job (`db2j7c42ljfc73d4ij4g`) completed 1,024 shots, but mandatory result-time raw persistence failed. The other nine jobs were not submitted. Subsequent raw retrieval is noncanonical audit recovery. The same Open/free instance showed 24→26 consumed and 576→574 remaining quota seconds; no paid execution was used. DEC-0019 and `experiments/m2_stage9_real_qpu/` record the stop. Stage 6 remains `WEAK_OUT_OF_SAMPLE_TRANSFER`; Quantum Advantage Claim = NONE. No automatic continuation is authorized.

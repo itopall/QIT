@@ -1,0 +1,19 @@
+{
+  "canonical_real_qpu_evidence_ready": false,
+  "distinct_bitstrings": 372,
+  "evidence_class": "POST_EXECUTION_PROVENANCE_RECOVERY",
+  "expected_feasible_objective": 22.25348189415042,
+  "feasible_count": 359,
+  "interpretation": "Descriptive recovered single-job statistics only; mandatory result-time provenance failed and no five-job aggregation is possible.",
+  "invalid_count": 479,
+  "job_id": "db2j7c42ljfc73d4ij4g",
+  "optimization_enrichment": 0.06640625,
+  "optimum_count": 2,
+  "p_feasible": 0.3505859375,
+  "p_invalid_leakage": 0.4677734375,
+  "p_optimum": 0.001953125,
+  "p_valid": 0.5322265625,
+  "shots": 1024,
+  "slot": "SLOT-EVAL-N3-MED-01",
+  "valid_count": 545
+}

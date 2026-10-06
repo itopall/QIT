@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2 ACTIVE (Stage 1 Architecture Frozen); Gate = STAGE_8_EXPLICIT_HUMAN_APPROVAL_PENDING
+Status: M1_CLOSED; M2 ACTIVE; Gate = STAGE_9_REWORK_REQUIRED / EXECUTION_OR_PROVENANCE_FAILURE
 Date: 2026-10-06
 Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014` and `DEC-0015`.
 
@@ -86,8 +86,14 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
 - Outcome-independent N3-MED-01 anchor and N4-MED-01 scaling slots verified. Both fixed measured circuits passed read-only live `ibm_fez` ISA and faulty-qubit checks. Proposed workload: 5 × 1024 shots per slot, 10 jobs/10,240 shots total, subject to Stage 8 explicit approval.
 - M1 provenance remediation: full raw PrimitiveResult/BitArray, counts, properties/calibration, QASM/layout and job metadata required at execution time. Local synthetic persistence/reload and fail-closed tests passed. No QPU job was submitted.
 
+### Stage 8 and Stage 9: Approval and controlled execution stop
+
+- Stage 8 explicit human approval: `APPROVED / COMPLETE`, restricted to verified free IBM `open-instance`.
+- Stage 9: `REWORK_REQUIRED / EXECUTION_OR_PROVENANCE_FAILURE` (DEC-0019). Exact N3/N4 circuits and Open/free preflight passed. One N3 job, `db2j7c42ljfc73d4ij4g`, completed 1,024 shots; mandatory result-time raw persistence failed on non-JSON provider metadata. Nine planned jobs were not submitted; no retry occurred. Later raw retrieval is audit recovery only. Free quota moved from 24 to 26 consumed seconds; 574 remained at post-stop check. Evidence: `../../experiments/m2_stage9_real_qpu/`.
+- No canonical Stage 9 REAL_QPU aggregation or hardware interpretation is available. Stage 6 `WEAK_OUT_OF_SAMPLE_TRANSFER` and Quantum Advantage Claim `NONE` remain unchanged. Further hardware dispatch requires a separately reviewed rework decision.
+
 ## Current Gate and Blockers
 
-`STAGE_8_EXPLICIT_HUMAN_APPROVAL_PENDING`
+`STAGE_9_REWORK_REQUIRED / EXECUTION_OR_PROVENANCE_FAILURE`
 
-`REAL_QPU_EXECUTION_NOT_AUTHORIZED`. Stage 8 explicit human approval is required before any Stage 9 dispatch. Live target status, quota, cost plan, and exact circuit compatibility must be rechecked at that gate. Frozen Stage 5 policy and Stage 6 weak-transfer evidence cannot change.
+The Stage 7 result-time provenance contract failed on the first authorized job. No further Stage 9 dispatch is authorized under this stopped run. Frozen Stage 5 policy and Stage 6 weak-transfer evidence cannot change.

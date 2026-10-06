@@ -1,0 +1,32 @@
+{
+  "active_instance": "crn:v1:bluemix:public:quantum-computing:us-east:a/a14fe2b6cd0c423fa668957631d0b8d1:305b2145-06a2-4e37-95e6-c6f6eda5b83a::",
+  "backend_status": {
+    "name": "ibm_fez",
+    "operational": true,
+    "status_msg": "active"
+  },
+  "instances": [
+    {
+      "crn": "crn:v1:bluemix:public:quantum-computing:us-east:a/a14fe2b6cd0c423fa668957631d0b8d1:305b2145-06a2-4e37-95e6-c6f6eda5b83a::",
+      "name": "open-instance",
+      "plan": "open",
+      "pricing_type": "free",
+      "tags": []
+    }
+  ],
+  "timestamp_utc": "2026-10-06T17:45:57.193020+00:00",
+  "usage": {
+    "instance_id": "crn:v1:bluemix:public:quantum-computing:us-east:a/a14fe2b6cd0c423fa668957631d0b8d1:305b2145-06a2-4e37-95e6-c6f6eda5b83a::",
+    "plan_id": "850b21a7-71de-4e53-9441-1abdd202f35d",
+    "usage_consumed_ru": 0.3865,
+    "usage_consumed_seconds": 26,
+    "usage_limit_reached": false,
+    "usage_limit_ru": 10,
+    "usage_limit_seconds": 600,
+    "usage_period": {
+      "end_time": "2026-10-06T17:45:55.466Z",
+      "start_time": "2026-09-08T17:45:55.466Z"
+    },
+    "usage_remaining_seconds": 574
+  }
+}
