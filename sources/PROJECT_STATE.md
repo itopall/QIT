@@ -98,11 +98,11 @@ Stage 1 status: **ACCEPTED / FROZEN**.
 ## Active workstreams
 - architecture — M1 COMPLETE; M2 Stage 1 Protocol Architecture ACCEPTED / FROZEN. See `decisions/DEC-0014-m2-protocol-architecture-freeze.md`.
 - quantum-core — M1 COMPLETE; baseline encoding (`ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER`) accepted for M2.
-- benchmark — **ACTIVE** (M2 Stage 1 complete; current gate: `STAGE_2_DETERMINISTIC_INSTANCE_GENERATION_PENDING`). See `workstreams/benchmark/STATE.md`.
+- benchmark — **ACTIVE** (M2 Stage 2 complete; current gate: `STAGE_3_INSTANCE_SET_FREEZE_PENDING`). See `workstreams/benchmark/STATE.md`.
 - ibm-qpu — PRIMARY_CAMPAIGN_CLOSED for M1; physical slots `SLOT-EVAL-N3-MED-01` and `SLOT-EVAL-N4-MED-01` pre-pinned by metadata for M2, hardware execution strictly blocked until Stage 8 explicit human approval.
 - decomposition — PARKED pending M3 scoping.
 - problem-library — PARKED pending next-milestone scoping.
 - research-lab — PARKED pending next-milestone scoping.
 
 ## Immediate next gate
-`STAGE_2_DETERMINISTIC_INSTANCE_GENERATION_PENDING` (M1 = COMPLETE / CLOSED; M2 = ACTIVE; Stage 1 = FROZEN; Stage 2 instance generation has NOT executed; no accepted instance IDs or digests exist; Quantum Advantage Claim = NONE).
+`STAGE_3_INSTANCE_SET_FREEZE_PENDING` (M1 = COMPLETE / CLOSED; M2 = ACTIVE; Stage 1 = FROZEN; Stage 2 = COMPLETE; 25 matrix slots deterministically resolved and independently validated; Stage 3 instance set cryptographic sealing pending; DEV remains LOCKED; EVAL remains LOCKED; Quantum Advantage Claim = NONE).

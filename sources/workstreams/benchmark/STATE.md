@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2 ACTIVE (Stage 1 Architecture Frozen); Gate = STAGE_2_DETERMINISTIC_INSTANCE_GENERATION_PENDING
+Status: M1_CLOSED; M2 ACTIVE (Stage 1 Architecture Frozen); Gate = STAGE_3_INSTANCE_SET_FREEZE_PENDING
 Date: 2026-10-06
 Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014` and `DEC-0015`.
 
@@ -28,14 +28,31 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
 - REAL_QPU Slots: Pre-pinned by metadata (`SLOT-EVAL-N3-MED-01`, `SLOT-EVAL-N4-MED-01`). No outcome-based substitution. Execution strictly blocked pending Stage 8 explicit human approval.
 - Provenance Remediation: Mandatory execution-time capture of raw PrimitiveResults, job IDs, calibration timestamps, QASM, layouts, and backend snapshots. Post-hoc recovery prohibited.
 
+### Stage 2: Deterministic Instance Generation — COMPLETE
+- Pipeline: `sources/implementations/instance_generator/` (generator, validator, pipeline runner, test suite).
+- All 25 frozen matrix slots evaluated through gates G1–G5.
+- Total candidate attempts: 42; total rejections logged: 17 (G4: 3, G5: 14; G1, G2, G3: 0).
+- 100% of matrix slots resolved deterministically and verified with independent classical validation (exhaustive enumeration + SciPy HiGHS ILP).
+- Artifacts:
+  - Generation log: `sources/experiments/m2_stage2_generation/generation_log.json`
+  - Candidate payloads: `sources/experiments/m2_stage2_generation/candidate_accepted_payloads.json`
+  - Independent validation report: `sources/experiments/m2_stage2_generation/independent_validation_report.json`
+  - Summary report: `sources/experiments/m2_stage2_generation/STAGE_2_GENERATION_SUMMARY.md`
+- Preselected REAL_QPU slots resolved by metadata:
+  - `SLOT-EVAL-N3-MED-01`: accepted seed `20271021`, $f^* = 5$
+  - `SLOT-EVAL-N4-MED-01`: accepted seed `20271021`, $f^* = 11$
+
 ---
 
 ## Current Gate and Blockers
 
-`STAGE_2_DETERMINISTIC_INSTANCE_GENERATION_PENDING`
+`STAGE_3_INSTANCE_SET_FREEZE_PENDING`
 
-- Stage 1 is COMPLETE.
-- Stage 2 (Deterministic Instance Generation) is pending.
+- Stage 1 is COMPLETE / FROZEN.
+- Stage 2 (Deterministic Instance Generation) is COMPLETE.
+- Stage 3 (INSTANCE_SET_FREEZE) is pending cryptographic sealing of the canonical instance set.
+- DEV and EVAL remain strictly LOCKED.
+- REAL_QPU execution remains PROHIBITED.
 - Quantum Advantage Claim = NONE.
 - M2 is NOT a speedup experiment.
 - Decomposition remains PARKED for M3.

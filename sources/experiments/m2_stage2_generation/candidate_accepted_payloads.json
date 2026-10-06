@@ -1,0 +1,1819 @@
+{
+  "SLOT-DEV-N3-MED-01": {
+    "N": 3,
+    "accepted_seed": 20271011,
+    "all_drop_cost": 34,
+    "assignment_costs": {
+      "0": {
+        "DROP": 13,
+        "R1": 8,
+        "R2": 6,
+        "R3": 7
+      },
+      "1": {
+        "DROP": 10,
+        "R1": 4,
+        "R2": 4,
+        "R3": 7
+      },
+      "2": {
+        "DROP": 11,
+        "R1": 5,
+        "R2": 6,
+        "R3": 8
+      }
+    },
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 13,
+      "1": 10,
+      "2": 11
+    },
+    "exact_feasible_count": 34,
+    "exact_feasible_fraction": 0.53125,
+    "exact_optimum_assignment": [
+      "R3",
+      "R2",
+      "R1"
+    ],
+    "exact_optimum_cost": 16,
+    "initial_candidate_seed": 20261011,
+    "num_attempts": 2,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-DEV-N3-MED-01",
+    "target_pressure_band": "MEDIUM",
+    "total_states": 64,
+    "unconstrained_assignment": [
+      "R2",
+      "R1",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 1,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-DEV-N3-MED-02": {
+    "N": 3,
+    "accepted_seed": 20261012,
+    "all_drop_cost": 37,
+    "assignment_costs": {
+      "0": {
+        "DROP": 10,
+        "R1": 7,
+        "R2": 1,
+        "R3": 1
+      },
+      "1": {
+        "DROP": 17,
+        "R1": 1,
+        "R2": 9,
+        "R3": 9
+      },
+      "2": {
+        "DROP": 10,
+        "R1": 2,
+        "R2": 4,
+        "R3": 7
+      }
+    },
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 10,
+      "1": 17,
+      "2": 10
+    },
+    "exact_feasible_count": 34,
+    "exact_feasible_fraction": 0.53125,
+    "exact_optimum_assignment": [
+      "R3",
+      "R1",
+      "R2"
+    ],
+    "exact_optimum_cost": 6,
+    "initial_candidate_seed": 20261012,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-DEV-N3-MED-02",
+    "target_pressure_band": "MEDIUM",
+    "total_states": 64,
+    "unconstrained_assignment": [
+      "R2",
+      "R1",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 1,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-DEV-N4-HIGH-01": {
+    "N": 4,
+    "accepted_seed": 20261013,
+    "all_drop_cost": 57,
+    "assignment_costs": {
+      "0": {
+        "DROP": 17,
+        "R1": 10,
+        "R2": 8,
+        "R3": 4
+      },
+      "1": {
+        "DROP": 14,
+        "R1": 6,
+        "R2": 8,
+        "R3": 2
+      },
+      "2": {
+        "DROP": 13,
+        "R1": 10,
+        "R2": 10,
+        "R3": 10
+      },
+      "3": {
+        "DROP": 13,
+        "R1": 4,
+        "R2": 10,
+        "R3": 2
+      }
+    },
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 17,
+      "1": 14,
+      "2": 13,
+      "3": 13
+    },
+    "exact_feasible_count": 73,
+    "exact_feasible_fraction": 0.28515625,
+    "exact_optimum_assignment": [
+      "R2",
+      "R3",
+      "DROP",
+      "R1"
+    ],
+    "exact_optimum_cost": 27,
+    "initial_candidate_seed": 20261013,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-DEV-N4-HIGH-01",
+    "target_pressure_band": "HIGH",
+    "total_states": 256,
+    "unconstrained_assignment": [
+      "R3",
+      "R3",
+      "R1",
+      "R3"
+    ],
+    "unconstrained_violations": {
+      "R1": 0,
+      "R2": 0,
+      "R3": 2
+    }
+  },
+  "SLOT-DEV-N4-MED-01": {
+    "N": 4,
+    "accepted_seed": 20281014,
+    "all_drop_cost": 44,
+    "assignment_costs": {
+      "0": {
+        "DROP": 10,
+        "R1": 5,
+        "R2": 6,
+        "R3": 3
+      },
+      "1": {
+        "DROP": 12,
+        "R1": 5,
+        "R2": 8,
+        "R3": 5
+      },
+      "2": {
+        "DROP": 15,
+        "R1": 5,
+        "R2": 10,
+        "R3": 5
+      },
+      "3": {
+        "DROP": 7,
+        "R1": 4,
+        "R2": 4,
+        "R3": 3
+      }
+    },
+    "capacities": {
+      "R1": 2,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 10,
+      "1": 12,
+      "2": 15,
+      "3": 7
+    },
+    "exact_feasible_count": 115,
+    "exact_feasible_fraction": 0.44921875,
+    "exact_optimum_assignment": [
+      "R3",
+      "R1",
+      "R1",
+      "R2"
+    ],
+    "exact_optimum_cost": 17,
+    "initial_candidate_seed": 20261014,
+    "num_attempts": 3,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-DEV-N4-MED-01",
+    "target_pressure_band": "MEDIUM",
+    "total_states": 256,
+    "unconstrained_assignment": [
+      "R3",
+      "R1",
+      "R1",
+      "R3"
+    ],
+    "unconstrained_violations": {
+      "R1": 0,
+      "R2": 0,
+      "R3": 1
+    }
+  },
+  "SLOT-EVAL-N3-LOW-01": {
+    "N": 3,
+    "accepted_seed": 20261021,
+    "all_drop_cost": 42,
+    "assignment_costs": {
+      "0": {
+        "DROP": 13,
+        "R1": 9,
+        "R2": 7,
+        "R3": 10
+      },
+      "1": {
+        "DROP": 15,
+        "R1": 7,
+        "R2": 7,
+        "R3": 6
+      },
+      "2": {
+        "DROP": 14,
+        "R1": 4,
+        "R2": 8,
+        "R3": 7
+      }
+    },
+    "capacities": {
+      "R1": 2,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 13,
+      "1": 15,
+      "2": 14
+    },
+    "exact_feasible_count": 43,
+    "exact_feasible_fraction": 0.671875,
+    "exact_optimum_assignment": [
+      "R2",
+      "R3",
+      "R1"
+    ],
+    "exact_optimum_cost": 17,
+    "initial_candidate_seed": 20261021,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N3-LOW-01",
+    "target_pressure_band": "LOW",
+    "total_states": 64,
+    "unconstrained_assignment": [
+      "R2",
+      "R3",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 0,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N3-LOW-02": {
+    "N": 3,
+    "accepted_seed": 20261022,
+    "all_drop_cost": 34,
+    "assignment_costs": {
+      "0": {
+        "DROP": 14,
+        "R1": 6,
+        "R2": 10,
+        "R3": 5
+      },
+      "1": {
+        "DROP": 8,
+        "R1": 1,
+        "R2": 4,
+        "R3": 4
+      },
+      "2": {
+        "DROP": 12,
+        "R1": 1,
+        "R2": 9,
+        "R3": 3
+      }
+    },
+    "capacities": {
+      "R1": 2,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 14,
+      "1": 8,
+      "2": 12
+    },
+    "exact_feasible_count": 43,
+    "exact_feasible_fraction": 0.671875,
+    "exact_optimum_assignment": [
+      "R3",
+      "R1",
+      "R1"
+    ],
+    "exact_optimum_cost": 7,
+    "initial_candidate_seed": 20261022,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N3-LOW-02",
+    "target_pressure_band": "LOW",
+    "total_states": 64,
+    "unconstrained_assignment": [
+      "R3",
+      "R1",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 0,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N3-MED-01": {
+    "N": 3,
+    "accepted_seed": 20271021,
+    "all_drop_cost": 38,
+    "assignment_costs": {
+      "0": {
+        "DROP": 16,
+        "R1": 9,
+        "R2": 2,
+        "R3": 2
+      },
+      "1": {
+        "DROP": 9,
+        "R1": 4,
+        "R2": 2,
+        "R3": 3
+      },
+      "2": {
+        "DROP": 13,
+        "R1": 1,
+        "R2": 5,
+        "R3": 10
+      }
+    },
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 16,
+      "1": 9,
+      "2": 13
+    },
+    "exact_feasible_count": 34,
+    "exact_feasible_fraction": 0.53125,
+    "exact_optimum_assignment": [
+      "R3",
+      "R2",
+      "R1"
+    ],
+    "exact_optimum_cost": 5,
+    "initial_candidate_seed": 20261021,
+    "num_attempts": 2,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N3-MED-01",
+    "target_pressure_band": "MEDIUM",
+    "total_states": 64,
+    "unconstrained_assignment": [
+      "R2",
+      "R2",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 0,
+      "R2": 1,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N3-MED-02": {
+    "N": 3,
+    "accepted_seed": 20261022,
+    "all_drop_cost": 34,
+    "assignment_costs": {
+      "0": {
+        "DROP": 14,
+        "R1": 6,
+        "R2": 10,
+        "R3": 5
+      },
+      "1": {
+        "DROP": 8,
+        "R1": 1,
+        "R2": 4,
+        "R3": 4
+      },
+      "2": {
+        "DROP": 12,
+        "R1": 1,
+        "R2": 9,
+        "R3": 3
+      }
+    },
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 14,
+      "1": 8,
+      "2": 12
+    },
+    "exact_feasible_count": 34,
+    "exact_feasible_fraction": 0.53125,
+    "exact_optimum_assignment": [
+      "R3",
+      "R2",
+      "R1"
+    ],
+    "exact_optimum_cost": 10,
+    "initial_candidate_seed": 20261022,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N3-MED-02",
+    "target_pressure_band": "MEDIUM",
+    "total_states": 64,
+    "unconstrained_assignment": [
+      "R3",
+      "R1",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 1,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N4-HIGH-01": {
+    "N": 4,
+    "accepted_seed": 20261021,
+    "all_drop_cost": 49,
+    "assignment_costs": {
+      "0": {
+        "DROP": 13,
+        "R1": 9,
+        "R2": 7,
+        "R3": 10
+      },
+      "1": {
+        "DROP": 15,
+        "R1": 7,
+        "R2": 7,
+        "R3": 6
+      },
+      "2": {
+        "DROP": 14,
+        "R1": 4,
+        "R2": 8,
+        "R3": 7
+      },
+      "3": {
+        "DROP": 7,
+        "R1": 1,
+        "R2": 4,
+        "R3": 1
+      }
+    },
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 13,
+      "1": 15,
+      "2": 14,
+      "3": 7
+    },
+    "exact_feasible_count": 73,
+    "exact_feasible_fraction": 0.28515625,
+    "exact_optimum_assignment": [
+      "R2",
+      "R3",
+      "R1",
+      "DROP"
+    ],
+    "exact_optimum_cost": 24,
+    "initial_candidate_seed": 20261021,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N4-HIGH-01",
+    "target_pressure_band": "HIGH",
+    "total_states": 256,
+    "unconstrained_assignment": [
+      "R2",
+      "R3",
+      "R1",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 1,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N4-HIGH-02": {
+    "N": 4,
+    "accepted_seed": 20261022,
+    "all_drop_cost": 47,
+    "assignment_costs": {
+      "0": {
+        "DROP": 14,
+        "R1": 6,
+        "R2": 10,
+        "R3": 5
+      },
+      "1": {
+        "DROP": 8,
+        "R1": 1,
+        "R2": 4,
+        "R3": 4
+      },
+      "2": {
+        "DROP": 12,
+        "R1": 1,
+        "R2": 9,
+        "R3": 3
+      },
+      "3": {
+        "DROP": 13,
+        "R1": 4,
+        "R2": 4,
+        "R3": 5
+      }
+    },
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 14,
+      "1": 8,
+      "2": 12,
+      "3": 13
+    },
+    "exact_feasible_count": 73,
+    "exact_feasible_fraction": 0.28515625,
+    "exact_optimum_assignment": [
+      "R3",
+      "DROP",
+      "R1",
+      "R2"
+    ],
+    "exact_optimum_cost": 18,
+    "initial_candidate_seed": 20261022,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N4-HIGH-02",
+    "target_pressure_band": "HIGH",
+    "total_states": 256,
+    "unconstrained_assignment": [
+      "R3",
+      "R1",
+      "R1",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 2,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N4-LOW-01": {
+    "N": 4,
+    "accepted_seed": 20281021,
+    "all_drop_cost": 57,
+    "assignment_costs": {
+      "0": {
+        "DROP": 11,
+        "R1": 1,
+        "R2": 7,
+        "R3": 8
+      },
+      "1": {
+        "DROP": 18,
+        "R1": 9,
+        "R2": 2,
+        "R3": 10
+      },
+      "2": {
+        "DROP": 14,
+        "R1": 10,
+        "R2": 6,
+        "R3": 2
+      },
+      "3": {
+        "DROP": 14,
+        "R1": 1,
+        "R2": 8,
+        "R3": 5
+      }
+    },
+    "capacities": {
+      "R1": 2,
+      "R2": 2,
+      "R3": 2
+    },
+    "drop_penalties": {
+      "0": 11,
+      "1": 18,
+      "2": 14,
+      "3": 14
+    },
+    "exact_feasible_count": 217,
+    "exact_feasible_fraction": 0.84765625,
+    "exact_optimum_assignment": [
+      "R1",
+      "R2",
+      "R3",
+      "R1"
+    ],
+    "exact_optimum_cost": 6,
+    "initial_candidate_seed": 20261021,
+    "num_attempts": 3,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N4-LOW-01",
+    "target_pressure_band": "LOW",
+    "total_states": 256,
+    "unconstrained_assignment": [
+      "R1",
+      "R2",
+      "R3",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 0,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N4-LOW-02": {
+    "N": 4,
+    "accepted_seed": 20261022,
+    "all_drop_cost": 47,
+    "assignment_costs": {
+      "0": {
+        "DROP": 14,
+        "R1": 6,
+        "R2": 10,
+        "R3": 5
+      },
+      "1": {
+        "DROP": 8,
+        "R1": 1,
+        "R2": 4,
+        "R3": 4
+      },
+      "2": {
+        "DROP": 12,
+        "R1": 1,
+        "R2": 9,
+        "R3": 3
+      },
+      "3": {
+        "DROP": 13,
+        "R1": 4,
+        "R2": 4,
+        "R3": 5
+      }
+    },
+    "capacities": {
+      "R1": 2,
+      "R2": 2,
+      "R3": 2
+    },
+    "drop_penalties": {
+      "0": 14,
+      "1": 8,
+      "2": 12,
+      "3": 13
+    },
+    "exact_feasible_count": 217,
+    "exact_feasible_fraction": 0.84765625,
+    "exact_optimum_assignment": [
+      "R3",
+      "R1",
+      "R1",
+      "R2"
+    ],
+    "exact_optimum_cost": 11,
+    "initial_candidate_seed": 20261022,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N4-LOW-02",
+    "target_pressure_band": "LOW",
+    "total_states": 256,
+    "unconstrained_assignment": [
+      "R3",
+      "R1",
+      "R1",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 1,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N4-MED-01": {
+    "N": 4,
+    "accepted_seed": 20271021,
+    "all_drop_cost": 53,
+    "assignment_costs": {
+      "0": {
+        "DROP": 16,
+        "R1": 9,
+        "R2": 2,
+        "R3": 2
+      },
+      "1": {
+        "DROP": 9,
+        "R1": 4,
+        "R2": 2,
+        "R3": 3
+      },
+      "2": {
+        "DROP": 13,
+        "R1": 1,
+        "R2": 5,
+        "R3": 10
+      },
+      "3": {
+        "DROP": 15,
+        "R1": 6,
+        "R2": 10,
+        "R3": 10
+      }
+    },
+    "capacities": {
+      "R1": 2,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 16,
+      "1": 9,
+      "2": 13,
+      "3": 15
+    },
+    "exact_feasible_count": 115,
+    "exact_feasible_fraction": 0.44921875,
+    "exact_optimum_assignment": [
+      "R3",
+      "R2",
+      "R1",
+      "R1"
+    ],
+    "exact_optimum_cost": 11,
+    "initial_candidate_seed": 20261021,
+    "num_attempts": 2,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N4-MED-01",
+    "target_pressure_band": "MEDIUM",
+    "total_states": 256,
+    "unconstrained_assignment": [
+      "R2",
+      "R2",
+      "R1",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 0,
+      "R2": 1,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N4-MED-02": {
+    "N": 4,
+    "accepted_seed": 20261022,
+    "all_drop_cost": 47,
+    "assignment_costs": {
+      "0": {
+        "DROP": 14,
+        "R1": 6,
+        "R2": 10,
+        "R3": 5
+      },
+      "1": {
+        "DROP": 8,
+        "R1": 1,
+        "R2": 4,
+        "R3": 4
+      },
+      "2": {
+        "DROP": 12,
+        "R1": 1,
+        "R2": 9,
+        "R3": 3
+      },
+      "3": {
+        "DROP": 13,
+        "R1": 4,
+        "R2": 4,
+        "R3": 5
+      }
+    },
+    "capacities": {
+      "R1": 2,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 14,
+      "1": 8,
+      "2": 12,
+      "3": 13
+    },
+    "exact_feasible_count": 115,
+    "exact_feasible_fraction": 0.44921875,
+    "exact_optimum_assignment": [
+      "R3",
+      "R1",
+      "R1",
+      "R2"
+    ],
+    "exact_optimum_cost": 11,
+    "initial_candidate_seed": 20261022,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N4-MED-02",
+    "target_pressure_band": "MEDIUM",
+    "total_states": 256,
+    "unconstrained_assignment": [
+      "R3",
+      "R1",
+      "R1",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 1,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N5-HIGH-01": {
+    "N": 5,
+    "accepted_seed": 20261021,
+    "all_drop_cost": 62,
+    "assignment_costs": {
+      "0": {
+        "DROP": 13,
+        "R1": 9,
+        "R2": 7,
+        "R3": 10
+      },
+      "1": {
+        "DROP": 15,
+        "R1": 7,
+        "R2": 7,
+        "R3": 6
+      },
+      "2": {
+        "DROP": 14,
+        "R1": 4,
+        "R2": 8,
+        "R3": 7
+      },
+      "3": {
+        "DROP": 7,
+        "R1": 1,
+        "R2": 4,
+        "R3": 1
+      },
+      "4": {
+        "DROP": 13,
+        "R1": 10,
+        "R2": 10,
+        "R3": 1
+      }
+    },
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 13,
+      "1": 15,
+      "2": 14,
+      "3": 7,
+      "4": 13
+    },
+    "exact_feasible_count": 136,
+    "exact_feasible_fraction": 0.1328125,
+    "exact_optimum_assignment": [
+      "DROP",
+      "R2",
+      "R1",
+      "DROP",
+      "R3"
+    ],
+    "exact_optimum_cost": 32,
+    "initial_candidate_seed": 20261021,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N5-HIGH-01",
+    "target_pressure_band": "HIGH",
+    "total_states": 1024,
+    "unconstrained_assignment": [
+      "R2",
+      "R3",
+      "R1",
+      "R1",
+      "R3"
+    ],
+    "unconstrained_violations": {
+      "R1": 1,
+      "R2": 0,
+      "R3": 1
+    }
+  },
+  "SLOT-EVAL-N5-HIGH-02": {
+    "N": 5,
+    "accepted_seed": 20261022,
+    "all_drop_cost": 61,
+    "assignment_costs": {
+      "0": {
+        "DROP": 14,
+        "R1": 6,
+        "R2": 10,
+        "R3": 5
+      },
+      "1": {
+        "DROP": 8,
+        "R1": 1,
+        "R2": 4,
+        "R3": 4
+      },
+      "2": {
+        "DROP": 12,
+        "R1": 1,
+        "R2": 9,
+        "R3": 3
+      },
+      "3": {
+        "DROP": 13,
+        "R1": 4,
+        "R2": 4,
+        "R3": 5
+      },
+      "4": {
+        "DROP": 14,
+        "R1": 10,
+        "R2": 2,
+        "R3": 4
+      }
+    },
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 14,
+      "1": 8,
+      "2": 12,
+      "3": 13,
+      "4": 14
+    },
+    "exact_feasible_count": 136,
+    "exact_feasible_fraction": 0.1328125,
+    "exact_optimum_assignment": [
+      "R3",
+      "DROP",
+      "R1",
+      "DROP",
+      "R2"
+    ],
+    "exact_optimum_cost": 29,
+    "initial_candidate_seed": 20261022,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N5-HIGH-02",
+    "target_pressure_band": "HIGH",
+    "total_states": 1024,
+    "unconstrained_assignment": [
+      "R3",
+      "R1",
+      "R1",
+      "R1",
+      "R2"
+    ],
+    "unconstrained_violations": {
+      "R1": 2,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N5-LOW-01": {
+    "N": 5,
+    "accepted_seed": 20261021,
+    "all_drop_cost": 62,
+    "assignment_costs": {
+      "0": {
+        "DROP": 13,
+        "R1": 9,
+        "R2": 7,
+        "R3": 10
+      },
+      "1": {
+        "DROP": 15,
+        "R1": 7,
+        "R2": 7,
+        "R3": 6
+      },
+      "2": {
+        "DROP": 14,
+        "R1": 4,
+        "R2": 8,
+        "R3": 7
+      },
+      "3": {
+        "DROP": 7,
+        "R1": 1,
+        "R2": 4,
+        "R3": 1
+      },
+      "4": {
+        "DROP": 13,
+        "R1": 10,
+        "R2": 10,
+        "R3": 1
+      }
+    },
+    "capacities": {
+      "R1": 3,
+      "R2": 2,
+      "R3": 2
+    },
+    "drop_penalties": {
+      "0": 13,
+      "1": 15,
+      "2": 14,
+      "3": 7,
+      "4": 13
+    },
+    "exact_feasible_count": 796,
+    "exact_feasible_fraction": 0.77734375,
+    "exact_optimum_assignment": [
+      "R2",
+      "R3",
+      "R1",
+      "R1",
+      "R3"
+    ],
+    "exact_optimum_cost": 19,
+    "initial_candidate_seed": 20261021,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N5-LOW-01",
+    "target_pressure_band": "LOW",
+    "total_states": 1024,
+    "unconstrained_assignment": [
+      "R2",
+      "R3",
+      "R1",
+      "R1",
+      "R3"
+    ],
+    "unconstrained_violations": {
+      "R1": 0,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N5-LOW-02": {
+    "N": 5,
+    "accepted_seed": 20321022,
+    "all_drop_cost": 76,
+    "assignment_costs": {
+      "0": {
+        "DROP": 13,
+        "R1": 3,
+        "R2": 1,
+        "R3": 7
+      },
+      "1": {
+        "DROP": 12,
+        "R1": 1,
+        "R2": 5,
+        "R3": 5
+      },
+      "2": {
+        "DROP": 18,
+        "R1": 9,
+        "R2": 6,
+        "R3": 10
+      },
+      "3": {
+        "DROP": 17,
+        "R1": 9,
+        "R2": 4,
+        "R3": 5
+      },
+      "4": {
+        "DROP": 16,
+        "R1": 6,
+        "R2": 8,
+        "R3": 3
+      }
+    },
+    "capacities": {
+      "R1": 3,
+      "R2": 2,
+      "R3": 2
+    },
+    "drop_penalties": {
+      "0": 13,
+      "1": 12,
+      "2": 18,
+      "3": 17,
+      "4": 16
+    },
+    "exact_feasible_count": 796,
+    "exact_feasible_fraction": 0.77734375,
+    "exact_optimum_assignment": [
+      "R2",
+      "R1",
+      "R2",
+      "R3",
+      "R3"
+    ],
+    "exact_optimum_cost": 16,
+    "initial_candidate_seed": 20261022,
+    "num_attempts": 7,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N5-LOW-02",
+    "target_pressure_band": "LOW",
+    "total_states": 1024,
+    "unconstrained_assignment": [
+      "R2",
+      "R1",
+      "R2",
+      "R2",
+      "R3"
+    ],
+    "unconstrained_violations": {
+      "R1": 0,
+      "R2": 1,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N5-MED-01": {
+    "N": 5,
+    "accepted_seed": 20261021,
+    "all_drop_cost": 62,
+    "assignment_costs": {
+      "0": {
+        "DROP": 13,
+        "R1": 9,
+        "R2": 7,
+        "R3": 10
+      },
+      "1": {
+        "DROP": 15,
+        "R1": 7,
+        "R2": 7,
+        "R3": 6
+      },
+      "2": {
+        "DROP": 14,
+        "R1": 4,
+        "R2": 8,
+        "R3": 7
+      },
+      "3": {
+        "DROP": 7,
+        "R1": 1,
+        "R2": 4,
+        "R3": 1
+      },
+      "4": {
+        "DROP": 13,
+        "R1": 10,
+        "R2": 10,
+        "R3": 1
+      }
+    },
+    "capacities": {
+      "R1": 2,
+      "R2": 2,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 13,
+      "1": 15,
+      "2": 14,
+      "3": 7,
+      "4": 13
+    },
+    "exact_feasible_count": 456,
+    "exact_feasible_fraction": 0.4453125,
+    "exact_optimum_assignment": [
+      "R2",
+      "R2",
+      "R1",
+      "R1",
+      "R3"
+    ],
+    "exact_optimum_cost": 20,
+    "initial_candidate_seed": 20261021,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N5-MED-01",
+    "target_pressure_band": "MEDIUM",
+    "total_states": 1024,
+    "unconstrained_assignment": [
+      "R2",
+      "R3",
+      "R1",
+      "R1",
+      "R3"
+    ],
+    "unconstrained_violations": {
+      "R1": 0,
+      "R2": 0,
+      "R3": 1
+    }
+  },
+  "SLOT-EVAL-N5-MED-02": {
+    "N": 5,
+    "accepted_seed": 20261022,
+    "all_drop_cost": 61,
+    "assignment_costs": {
+      "0": {
+        "DROP": 14,
+        "R1": 6,
+        "R2": 10,
+        "R3": 5
+      },
+      "1": {
+        "DROP": 8,
+        "R1": 1,
+        "R2": 4,
+        "R3": 4
+      },
+      "2": {
+        "DROP": 12,
+        "R1": 1,
+        "R2": 9,
+        "R3": 3
+      },
+      "3": {
+        "DROP": 13,
+        "R1": 4,
+        "R2": 4,
+        "R3": 5
+      },
+      "4": {
+        "DROP": 14,
+        "R1": 10,
+        "R2": 2,
+        "R3": 4
+      }
+    },
+    "capacities": {
+      "R1": 2,
+      "R2": 2,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 14,
+      "1": 8,
+      "2": 12,
+      "3": 13,
+      "4": 14
+    },
+    "exact_feasible_count": 456,
+    "exact_feasible_fraction": 0.4453125,
+    "exact_optimum_assignment": [
+      "R3",
+      "R1",
+      "R1",
+      "R2",
+      "R2"
+    ],
+    "exact_optimum_cost": 13,
+    "initial_candidate_seed": 20261022,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N5-MED-02",
+    "target_pressure_band": "MEDIUM",
+    "total_states": 1024,
+    "unconstrained_assignment": [
+      "R3",
+      "R1",
+      "R1",
+      "R1",
+      "R2"
+    ],
+    "unconstrained_violations": {
+      "R1": 1,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N6-HIGH-01": {
+    "N": 6,
+    "accepted_seed": 20271021,
+    "all_drop_cost": 80,
+    "assignment_costs": {
+      "0": {
+        "DROP": 16,
+        "R1": 9,
+        "R2": 2,
+        "R3": 2
+      },
+      "1": {
+        "DROP": 9,
+        "R1": 4,
+        "R2": 2,
+        "R3": 3
+      },
+      "2": {
+        "DROP": 13,
+        "R1": 1,
+        "R2": 5,
+        "R3": 10
+      },
+      "3": {
+        "DROP": 15,
+        "R1": 6,
+        "R2": 10,
+        "R3": 10
+      },
+      "4": {
+        "DROP": 16,
+        "R1": 7,
+        "R2": 7,
+        "R3": 10
+      },
+      "5": {
+        "DROP": 11,
+        "R1": 7,
+        "R2": 3,
+        "R3": 4
+      }
+    },
+    "capacities": {
+      "R1": 2,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 16,
+      "1": 9,
+      "2": 13,
+      "3": 15,
+      "4": 16,
+      "5": 11
+    },
+    "exact_feasible_count": 544,
+    "exact_feasible_fraction": 0.1328125,
+    "exact_optimum_assignment": [
+      "R3",
+      "DROP",
+      "R1",
+      "R1",
+      "R2",
+      "DROP"
+    ],
+    "exact_optimum_cost": 36,
+    "initial_candidate_seed": 20261021,
+    "num_attempts": 2,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N6-HIGH-01",
+    "target_pressure_band": "HIGH",
+    "total_states": 4096,
+    "unconstrained_assignment": [
+      "R2",
+      "R2",
+      "R1",
+      "R1",
+      "R1",
+      "R2"
+    ],
+    "unconstrained_violations": {
+      "R1": 1,
+      "R2": 2,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N6-HIGH-02": {
+    "N": 6,
+    "accepted_seed": 20271022,
+    "all_drop_cost": 81,
+    "assignment_costs": {
+      "0": {
+        "DROP": 16,
+        "R1": 10,
+        "R2": 2,
+        "R3": 2
+      },
+      "1": {
+        "DROP": 13,
+        "R1": 8,
+        "R2": 1,
+        "R3": 7
+      },
+      "2": {
+        "DROP": 13,
+        "R1": 6,
+        "R2": 3,
+        "R3": 6
+      },
+      "3": {
+        "DROP": 12,
+        "R1": 9,
+        "R2": 6,
+        "R3": 9
+      },
+      "4": {
+        "DROP": 14,
+        "R1": 2,
+        "R2": 7,
+        "R3": 6
+      },
+      "5": {
+        "DROP": 13,
+        "R1": 2,
+        "R2": 7,
+        "R3": 7
+      }
+    },
+    "capacities": {
+      "R1": 2,
+      "R2": 1,
+      "R3": 1
+    },
+    "drop_penalties": {
+      "0": 16,
+      "1": 13,
+      "2": 13,
+      "3": 12,
+      "4": 14,
+      "5": 13
+    },
+    "exact_feasible_count": 544,
+    "exact_feasible_fraction": 0.1328125,
+    "exact_optimum_assignment": [
+      "R3",
+      "R2",
+      "DROP",
+      "DROP",
+      "R1",
+      "R1"
+    ],
+    "exact_optimum_cost": 32,
+    "initial_candidate_seed": 20261022,
+    "num_attempts": 2,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N6-HIGH-02",
+    "target_pressure_band": "HIGH",
+    "total_states": 4096,
+    "unconstrained_assignment": [
+      "R2",
+      "R2",
+      "R2",
+      "R2",
+      "R1",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 0,
+      "R2": 3,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N6-MED-01": {
+    "N": 6,
+    "accepted_seed": 20261021,
+    "all_drop_cost": 73,
+    "assignment_costs": {
+      "0": {
+        "DROP": 13,
+        "R1": 9,
+        "R2": 7,
+        "R3": 10
+      },
+      "1": {
+        "DROP": 15,
+        "R1": 7,
+        "R2": 7,
+        "R3": 6
+      },
+      "2": {
+        "DROP": 14,
+        "R1": 4,
+        "R2": 8,
+        "R3": 7
+      },
+      "3": {
+        "DROP": 7,
+        "R1": 1,
+        "R2": 4,
+        "R3": 1
+      },
+      "4": {
+        "DROP": 13,
+        "R1": 10,
+        "R2": 10,
+        "R3": 1
+      },
+      "5": {
+        "DROP": 11,
+        "R1": 8,
+        "R2": 7,
+        "R3": 2
+      }
+    },
+    "capacities": {
+      "R1": 2,
+      "R2": 2,
+      "R3": 2
+    },
+    "drop_penalties": {
+      "0": 13,
+      "1": 15,
+      "2": 14,
+      "3": 7,
+      "4": 13,
+      "5": 11
+    },
+    "exact_feasible_count": 2074,
+    "exact_feasible_fraction": 0.50634765625,
+    "exact_optimum_assignment": [
+      "R2",
+      "R2",
+      "R1",
+      "R1",
+      "R3",
+      "R3"
+    ],
+    "exact_optimum_cost": 22,
+    "initial_candidate_seed": 20261021,
+    "num_attempts": 1,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N6-MED-01",
+    "target_pressure_band": "MEDIUM",
+    "total_states": 4096,
+    "unconstrained_assignment": [
+      "R2",
+      "R3",
+      "R1",
+      "R1",
+      "R3",
+      "R3"
+    ],
+    "unconstrained_violations": {
+      "R1": 0,
+      "R2": 0,
+      "R3": 1
+    }
+  },
+  "SLOT-EVAL-N7-MED-01": {
+    "N": 7,
+    "accepted_seed": 20281021,
+    "all_drop_cost": 94,
+    "assignment_costs": {
+      "0": {
+        "DROP": 11,
+        "R1": 1,
+        "R2": 7,
+        "R3": 8
+      },
+      "1": {
+        "DROP": 18,
+        "R1": 9,
+        "R2": 2,
+        "R3": 10
+      },
+      "2": {
+        "DROP": 14,
+        "R1": 10,
+        "R2": 6,
+        "R3": 2
+      },
+      "3": {
+        "DROP": 14,
+        "R1": 1,
+        "R2": 8,
+        "R3": 5
+      },
+      "4": {
+        "DROP": 12,
+        "R1": 3,
+        "R2": 2,
+        "R3": 9
+      },
+      "5": {
+        "DROP": 11,
+        "R1": 1,
+        "R2": 1,
+        "R3": 4
+      },
+      "6": {
+        "DROP": 14,
+        "R1": 1,
+        "R2": 8,
+        "R3": 9
+      }
+    },
+    "capacities": {
+      "R1": 3,
+      "R2": 2,
+      "R3": 2
+    },
+    "drop_penalties": {
+      "0": 11,
+      "1": 18,
+      "2": 14,
+      "3": 14,
+      "4": 12,
+      "5": 11,
+      "6": 14
+    },
+    "exact_feasible_count": 7666,
+    "exact_feasible_fraction": 0.4678955078125,
+    "exact_optimum_assignment": [
+      "R1",
+      "R2",
+      "R3",
+      "R1",
+      "R2",
+      "R3",
+      "R1"
+    ],
+    "exact_optimum_cost": 13,
+    "initial_candidate_seed": 20261021,
+    "num_attempts": 3,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N7-MED-01",
+    "target_pressure_band": "MEDIUM",
+    "total_states": 16384,
+    "unconstrained_assignment": [
+      "R1",
+      "R2",
+      "R3",
+      "R1",
+      "R2",
+      "R1",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 1,
+      "R2": 0,
+      "R3": 0
+    }
+  },
+  "SLOT-EVAL-N8-MED-01": {
+    "N": 8,
+    "accepted_seed": 20271021,
+    "all_drop_cost": 106,
+    "assignment_costs": {
+      "0": {
+        "DROP": 16,
+        "R1": 9,
+        "R2": 2,
+        "R3": 2
+      },
+      "1": {
+        "DROP": 9,
+        "R1": 4,
+        "R2": 2,
+        "R3": 3
+      },
+      "2": {
+        "DROP": 13,
+        "R1": 1,
+        "R2": 5,
+        "R3": 10
+      },
+      "3": {
+        "DROP": 15,
+        "R1": 6,
+        "R2": 10,
+        "R3": 10
+      },
+      "4": {
+        "DROP": 16,
+        "R1": 7,
+        "R2": 7,
+        "R3": 10
+      },
+      "5": {
+        "DROP": 11,
+        "R1": 7,
+        "R2": 3,
+        "R3": 4
+      },
+      "6": {
+        "DROP": 10,
+        "R1": 1,
+        "R2": 6,
+        "R3": 2
+      },
+      "7": {
+        "DROP": 16,
+        "R1": 3,
+        "R2": 7,
+        "R3": 10
+      }
+    },
+    "capacities": {
+      "R1": 3,
+      "R2": 3,
+      "R3": 2
+    },
+    "drop_penalties": {
+      "0": 16,
+      "1": 9,
+      "2": 13,
+      "3": 15,
+      "4": 16,
+      "5": 11,
+      "6": 10,
+      "7": 16
+    },
+    "exact_feasible_count": 30993,
+    "exact_feasible_fraction": 0.4729156494140625,
+    "exact_optimum_assignment": [
+      "R3",
+      "R2",
+      "R1",
+      "R1",
+      "R2",
+      "R2",
+      "R3",
+      "R1"
+    ],
+    "exact_optimum_cost": 26,
+    "initial_candidate_seed": 20261021,
+    "num_attempts": 2,
+    "optimum_degeneracy": 1,
+    "slot_id": "SLOT-EVAL-N8-MED-01",
+    "target_pressure_band": "MEDIUM",
+    "total_states": 65536,
+    "unconstrained_assignment": [
+      "R2",
+      "R2",
+      "R1",
+      "R1",
+      "R1",
+      "R2",
+      "R1",
+      "R1"
+    ],
+    "unconstrained_violations": {
+      "R1": 2,
+      "R2": 0,
+      "R3": 0
+    }
+  }
+}
