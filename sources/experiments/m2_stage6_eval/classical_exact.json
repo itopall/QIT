@@ -1,0 +1,383 @@
+{
+  "backend_target_metadata": {
+    "hardware_execution": false,
+    "target": "none"
+  },
+  "deterministic_payload_sha256": "86c89238830691542047a7bd41a4ae77af8c1418df1f232d67ed6fcf6144baf6",
+  "evidence_class": "CLASSICAL_EXACT",
+  "execution_configuration": {
+    "beta": 0.3,
+    "classical_budget": "K_budget(N) = min(16 * N^2, floor(0.25 * 4^N))",
+    "encoding": "ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER",
+    "gamma": 0.7,
+    "p": 1,
+    "seed_transpiler": 20261001,
+    "seeds": [
+      20261001,
+      20261002,
+      20261003,
+      20261004,
+      20261005
+    ],
+    "shots_per_seed": 1024,
+    "transpiler_optimization_level": 3
+  },
+  "instance_manifest_digest": "3a402651b841f4f8c0374e67728b67cf6237816e0e3e473b1cf9eafdf8ebb31f",
+  "policy_id": "GLOBAL_TRANSFERABLE_P1_MAXIMIN_DEV",
+  "results": {
+    "SLOT-EVAL-N3-LOW-01": {
+      "N": 3,
+      "accepted_instance_id": "ra_n3_low_s20261021",
+      "catalog_match": true,
+      "feasible_count": 43,
+      "feasible_fraction": 0.671875,
+      "instance_digest": "ba78deb7ac04373bc73b992e74a891a4c77dd8f88cdd6a7793a4409e9fd6c1e4",
+      "optimum_assignment": [
+        "R2",
+        "R3",
+        "R1"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 17,
+      "pressure_band": "LOW",
+      "slot_id": "SLOT-EVAL-N3-LOW-01",
+      "total_states": 64
+    },
+    "SLOT-EVAL-N3-LOW-02": {
+      "N": 3,
+      "accepted_instance_id": "ra_n3_low_s20261022",
+      "catalog_match": true,
+      "feasible_count": 43,
+      "feasible_fraction": 0.671875,
+      "instance_digest": "80fd1eec1815dfd24c80e509c621a7fa8d6f516de4cee9037a93c695932ee492",
+      "optimum_assignment": [
+        "R3",
+        "R1",
+        "R1"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 7,
+      "pressure_band": "LOW",
+      "slot_id": "SLOT-EVAL-N3-LOW-02",
+      "total_states": 64
+    },
+    "SLOT-EVAL-N3-MED-01": {
+      "N": 3,
+      "accepted_instance_id": "ra_n3_medium_s20271021",
+      "catalog_match": true,
+      "feasible_count": 34,
+      "feasible_fraction": 0.53125,
+      "instance_digest": "d49652adb0dce8fae191db0d6cb677a2c34c1029db535c0176a92bd700cba4df",
+      "optimum_assignment": [
+        "R3",
+        "R2",
+        "R1"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 5,
+      "pressure_band": "MEDIUM",
+      "slot_id": "SLOT-EVAL-N3-MED-01",
+      "total_states": 64
+    },
+    "SLOT-EVAL-N3-MED-02": {
+      "N": 3,
+      "accepted_instance_id": "ra_n3_medium_s20261022",
+      "catalog_match": true,
+      "feasible_count": 34,
+      "feasible_fraction": 0.53125,
+      "instance_digest": "4ebb12b65f75c7e38b30a1eccdd28bd98bd2d261b8c35f4ae951686b83dc1448",
+      "optimum_assignment": [
+        "R3",
+        "R2",
+        "R1"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 10,
+      "pressure_band": "MEDIUM",
+      "slot_id": "SLOT-EVAL-N3-MED-02",
+      "total_states": 64
+    },
+    "SLOT-EVAL-N4-HIGH-01": {
+      "N": 4,
+      "accepted_instance_id": "ra_n4_high_s20261021",
+      "catalog_match": true,
+      "feasible_count": 73,
+      "feasible_fraction": 0.28515625,
+      "instance_digest": "2933d8be67d13d6c33e3e7ae9b4d8b2c019d84450282ce58ff728d8528c2374c",
+      "optimum_assignment": [
+        "R2",
+        "R3",
+        "R1",
+        "DROP"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 24,
+      "pressure_band": "HIGH",
+      "slot_id": "SLOT-EVAL-N4-HIGH-01",
+      "total_states": 256
+    },
+    "SLOT-EVAL-N4-HIGH-02": {
+      "N": 4,
+      "accepted_instance_id": "ra_n4_high_s20261022",
+      "catalog_match": true,
+      "feasible_count": 73,
+      "feasible_fraction": 0.28515625,
+      "instance_digest": "969fe1612503c179c9b7f9a5b7f32cea1cc3c58bb4f94eab366afa487987bb4f",
+      "optimum_assignment": [
+        "R3",
+        "DROP",
+        "R1",
+        "R2"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 18,
+      "pressure_band": "HIGH",
+      "slot_id": "SLOT-EVAL-N4-HIGH-02",
+      "total_states": 256
+    },
+    "SLOT-EVAL-N4-LOW-01": {
+      "N": 4,
+      "accepted_instance_id": "ra_n4_low_s20281021",
+      "catalog_match": true,
+      "feasible_count": 217,
+      "feasible_fraction": 0.84765625,
+      "instance_digest": "371bad859240f142ec6ebbdd39cbb634ef4d94353fab2ec48499bb11a460983c",
+      "optimum_assignment": [
+        "R1",
+        "R2",
+        "R3",
+        "R1"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 6,
+      "pressure_band": "LOW",
+      "slot_id": "SLOT-EVAL-N4-LOW-01",
+      "total_states": 256
+    },
+    "SLOT-EVAL-N4-LOW-02": {
+      "N": 4,
+      "accepted_instance_id": "ra_n4_low_s20261022",
+      "catalog_match": true,
+      "feasible_count": 217,
+      "feasible_fraction": 0.84765625,
+      "instance_digest": "12734850ef5fa7ee658c1bbe2debd5ba09eb1d75a421dbff468edfbb286e5a34",
+      "optimum_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R2"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 11,
+      "pressure_band": "LOW",
+      "slot_id": "SLOT-EVAL-N4-LOW-02",
+      "total_states": 256
+    },
+    "SLOT-EVAL-N4-MED-01": {
+      "N": 4,
+      "accepted_instance_id": "ra_n4_medium_s20271021",
+      "catalog_match": true,
+      "feasible_count": 115,
+      "feasible_fraction": 0.44921875,
+      "instance_digest": "3a1bbd7706d0733db1c4dde67f3f0ddb3042d3d5dfbd5d1a7c05e1ed812d5301",
+      "optimum_assignment": [
+        "R3",
+        "R2",
+        "R1",
+        "R1"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 11,
+      "pressure_band": "MEDIUM",
+      "slot_id": "SLOT-EVAL-N4-MED-01",
+      "total_states": 256
+    },
+    "SLOT-EVAL-N4-MED-02": {
+      "N": 4,
+      "accepted_instance_id": "ra_n4_medium_s20261022",
+      "catalog_match": true,
+      "feasible_count": 115,
+      "feasible_fraction": 0.44921875,
+      "instance_digest": "c85355a83fff815617d941552c3dfe28d54b60a5ce2c381c9ce13778761fa518",
+      "optimum_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R2"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 11,
+      "pressure_band": "MEDIUM",
+      "slot_id": "SLOT-EVAL-N4-MED-02",
+      "total_states": 256
+    },
+    "SLOT-EVAL-N5-HIGH-01": {
+      "N": 5,
+      "accepted_instance_id": "ra_n5_high_s20261021",
+      "catalog_match": true,
+      "feasible_count": 136,
+      "feasible_fraction": 0.1328125,
+      "instance_digest": "07338ba87b65cef8c3318af33eda2415e33e26cc257bcdef1c78ca29bb35f24f",
+      "optimum_assignment": [
+        "DROP",
+        "R2",
+        "R1",
+        "DROP",
+        "R3"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 32,
+      "pressure_band": "HIGH",
+      "slot_id": "SLOT-EVAL-N5-HIGH-01",
+      "total_states": 1024
+    },
+    "SLOT-EVAL-N5-HIGH-02": {
+      "N": 5,
+      "accepted_instance_id": "ra_n5_high_s20261022",
+      "catalog_match": true,
+      "feasible_count": 136,
+      "feasible_fraction": 0.1328125,
+      "instance_digest": "7ec554db12da0b67ff8db89c502d9c3ff5ddba44aa6ab67616deca00a2d39af3",
+      "optimum_assignment": [
+        "R3",
+        "DROP",
+        "R1",
+        "DROP",
+        "R2"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 29,
+      "pressure_band": "HIGH",
+      "slot_id": "SLOT-EVAL-N5-HIGH-02",
+      "total_states": 1024
+    },
+    "SLOT-EVAL-N5-LOW-01": {
+      "N": 5,
+      "accepted_instance_id": "ra_n5_low_s20261021",
+      "catalog_match": true,
+      "feasible_count": 796,
+      "feasible_fraction": 0.77734375,
+      "instance_digest": "7217656cdfaaa7810a3b7eec60612cd63cb4ae245cf4466cd94ec815b17a82a5",
+      "optimum_assignment": [
+        "R2",
+        "R3",
+        "R1",
+        "R1",
+        "R3"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 19,
+      "pressure_band": "LOW",
+      "slot_id": "SLOT-EVAL-N5-LOW-01",
+      "total_states": 1024
+    },
+    "SLOT-EVAL-N5-LOW-02": {
+      "N": 5,
+      "accepted_instance_id": "ra_n5_low_s20321022",
+      "catalog_match": true,
+      "feasible_count": 796,
+      "feasible_fraction": 0.77734375,
+      "instance_digest": "3ff229ba737da542d01b8104176a9a8cb114baf681803a69cea2a9e293640a60",
+      "optimum_assignment": [
+        "R2",
+        "R1",
+        "R2",
+        "R3",
+        "R3"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 16,
+      "pressure_band": "LOW",
+      "slot_id": "SLOT-EVAL-N5-LOW-02",
+      "total_states": 1024
+    },
+    "SLOT-EVAL-N5-MED-01": {
+      "N": 5,
+      "accepted_instance_id": "ra_n5_medium_s20261021",
+      "catalog_match": true,
+      "feasible_count": 456,
+      "feasible_fraction": 0.4453125,
+      "instance_digest": "da229d8b7088d4e79e09fb85540ea2edeac89b664d161b82261b39cb32dc297b",
+      "optimum_assignment": [
+        "R2",
+        "R2",
+        "R1",
+        "R1",
+        "R3"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 20,
+      "pressure_band": "MEDIUM",
+      "slot_id": "SLOT-EVAL-N5-MED-01",
+      "total_states": 1024
+    },
+    "SLOT-EVAL-N5-MED-02": {
+      "N": 5,
+      "accepted_instance_id": "ra_n5_medium_s20261022",
+      "catalog_match": true,
+      "feasible_count": 456,
+      "feasible_fraction": 0.4453125,
+      "instance_digest": "ecd73627df2b5c5f5f893f7c74b2016f73dbb06f6ef3c90b33da1009a0f89b8e",
+      "optimum_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R2",
+        "R2"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 13,
+      "pressure_band": "MEDIUM",
+      "slot_id": "SLOT-EVAL-N5-MED-02",
+      "total_states": 1024
+    },
+    "SLOT-EVAL-N6-HIGH-01": {
+      "N": 6,
+      "accepted_instance_id": "ra_n6_high_s20271021",
+      "catalog_match": true,
+      "feasible_count": 544,
+      "feasible_fraction": 0.1328125,
+      "instance_digest": "e5c8136481021e704e2970676dd7ad38cae61fe9cd466aff539d9baaa9e6953c",
+      "optimum_assignment": [
+        "R3",
+        "DROP",
+        "R1",
+        "R1",
+        "R2",
+        "DROP"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 36,
+      "pressure_band": "HIGH",
+      "slot_id": "SLOT-EVAL-N6-HIGH-01",
+      "total_states": 4096
+    },
+    "SLOT-EVAL-N6-HIGH-02": {
+      "N": 6,
+      "accepted_instance_id": "ra_n6_high_s20271022",
+      "catalog_match": true,
+      "feasible_count": 544,
+      "feasible_fraction": 0.1328125,
+      "instance_digest": "ce5619b2972351e9bd70950679e99b9ffa709b12dc54598afc533f547dd4a3a5",
+      "optimum_assignment": [
+        "R3",
+        "R2",
+        "DROP",
+        "DROP",
+        "R1",
+        "R1"
+      ],
+      "optimum_degeneracy": 1,
+      "optimum_objective": 32,
+      "pressure_band": "HIGH",
+      "slot_id": "SLOT-EVAL-N6-HIGH-02",
+      "total_states": 4096
+    }
+  },
+  "software": {
+    "python": "3.10.12",
+    "qiskit": "2.5.2",
+    "qiskit_aer": "0.17.2"
+  },
+  "stage5_commit": "a93a8e1d5e96141554c689ff428a54a76cd50c45"
+}

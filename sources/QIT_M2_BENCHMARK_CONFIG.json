@@ -756,11 +756,11 @@
     "distinct_from": "IDEAL_STATEVECTOR"
   },
   "stage_5_status": "COMPLETE / FROZEN",
-  "next_gate": "STAGE_6_EVAL_UNLOCK_AND_SIMULATION_PENDING",
-  "eval_status": "LOCKED_UNSEEN",
+  "next_gate": "STAGE_7_REAL_QPU_READINESS_PENDING",
+  "eval_status": "EXECUTED_EVIDENCE_READY",
   "real_qpu_status": "PROHIBITED",
   "stage_6_eval_execution_contract": {
-    "status": "PENDING_NOT_EXECUTED",
+    "status": "EXECUTED_FROZEN_CONTRACT",
     "apply_to": "every_frozen_eval_instance",
     "parameter_policy_id": "GLOBAL_TRANSFERABLE_P1_MAXIMIN_DEV",
     "p": 1,
@@ -781,5 +781,6 @@
     "independent_decoding": true,
     "independent_feasibility_validation": true,
     "eval_results_may_change_frozen_policies": false
-  }
+  },
+  "stage_6_status": "COMPLETE / EVAL_EVIDENCE_READY"
 }

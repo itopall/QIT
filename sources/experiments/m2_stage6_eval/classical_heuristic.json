@@ -1,0 +1,2243 @@
+{
+  "backend_target_metadata": {
+    "hardware_execution": false,
+    "target": "none"
+  },
+  "deterministic_payload_sha256": "8eb454097c34c7730657497a12518cdd7a61812ea103ef563665bf823dde79ae",
+  "evidence_class": "CLASSICAL_HEURISTIC",
+  "execution_configuration": {
+    "beta": 0.3,
+    "classical_budget": "K_budget(N) = min(16 * N^2, floor(0.25 * 4^N))",
+    "encoding": "ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER",
+    "gamma": 0.7,
+    "p": 1,
+    "seed_transpiler": 20261001,
+    "seeds": [
+      20261001,
+      20261002,
+      20261003,
+      20261004,
+      20261005
+    ],
+    "shots_per_seed": 1024,
+    "transpiler_optimization_level": 3
+  },
+  "instance_manifest_digest": "3a402651b841f4f8c0374e67728b67cf6237816e0e3e473b1cf9eafdf8ebb31f",
+  "policy_id": "GLOBAL_TRANSFERABLE_P1_MAXIMIN_DEV",
+  "results": {
+    "SLOT-EVAL-N3-LOW-01": {
+      "N": 3,
+      "accepted_instance_id": "ra_n3_low_s20261021",
+      "best_objective": 17,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        null,
+        null,
+        14,
+        13,
+        13
+      ],
+      "evaluations_consumed_total": 80,
+      "feasibility_rate": 1.0,
+      "instance_digest": "ba78deb7ac04373bc73b992e74a891a4c77dd8f88cdd6a7793a4409e9fd6c1e4",
+      "k_budget": 16,
+      "mean_objective_gap": 0.6,
+      "optimum_hit_rate": 0.6,
+      "pressure_band": "LOW",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N3-LOW-01",
+      "trials": [
+        {
+          "best_assignment": [
+            "R2",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 18.0,
+          "best_raw_cost": 18,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 1,
+          "reached_exact_optimum": false,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 7.90150006650947e-05
+        },
+        {
+          "best_assignment": [
+            "R1",
+            "R3",
+            "R1"
+          ],
+          "best_penalized_cost": 19.0,
+          "best_raw_cost": 19,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 2,
+          "reached_exact_optimum": false,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 5.864199920324609e-05
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "R1"
+          ],
+          "best_penalized_cost": 17.0,
+          "best_raw_cost": 17,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": 14,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 5.492500349646434e-05
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "R1"
+          ],
+          "best_penalized_cost": 17.0,
+          "best_raw_cost": 17,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": 13,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 5.313300061970949e-05
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "R1"
+          ],
+          "best_penalized_cost": 17.0,
+          "best_raw_cost": 17,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": 13,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 5.647299985866994e-05
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.00030218800384318456
+    },
+    "SLOT-EVAL-N3-LOW-02": {
+      "N": 3,
+      "accepted_instance_id": "ra_n3_low_s20261022",
+      "best_objective": 7,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        null,
+        9,
+        null,
+        null,
+        10
+      ],
+      "evaluations_consumed_total": 80,
+      "feasibility_rate": 1.0,
+      "instance_digest": "80fd1eec1815dfd24c80e509c621a7fa8d6f516de4cee9037a93c695932ee492",
+      "k_budget": 16,
+      "mean_objective_gap": 1.8,
+      "optimum_hit_rate": 0.4,
+      "pressure_band": "LOW",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N3-LOW-02",
+      "trials": [
+        {
+          "best_assignment": [
+            "R1",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 10.0,
+          "best_raw_cost": 10,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 6.207600381458178e-05
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 7.0,
+          "best_raw_cost": 7,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": 9,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 5.7568002375774086e-05
+        },
+        {
+          "best_assignment": [
+            "R1",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 10.0,
+          "best_raw_cost": 10,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 5.456899816635996e-05
+        },
+        {
+          "best_assignment": [
+            "R1",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 10.0,
+          "best_raw_cost": 10,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 5.237000004854053e-05
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 7.0,
+          "best_raw_cost": 7,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": 10,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 5.2509996748995036e-05
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.0002790930011542514
+    },
+    "SLOT-EVAL-N3-MED-01": {
+      "N": 3,
+      "accepted_instance_id": "ra_n3_medium_s20271021",
+      "best_objective": 5,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        null,
+        15,
+        null,
+        null,
+        6
+      ],
+      "evaluations_consumed_total": 80,
+      "feasibility_rate": 1.0,
+      "instance_digest": "d49652adb0dce8fae191db0d6cb677a2c34c1029db535c0176a92bd700cba4df",
+      "k_budget": 16,
+      "mean_objective_gap": 3.8,
+      "optimum_hit_rate": 0.4,
+      "pressure_band": "MEDIUM",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N3-MED-01",
+      "trials": [
+        {
+          "best_assignment": [
+            "R2",
+            "DROP",
+            "R1"
+          ],
+          "best_penalized_cost": 12.0,
+          "best_raw_cost": 12,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 7,
+          "reached_exact_optimum": false,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 5.8854006056208163e-05
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "R1"
+          ],
+          "best_penalized_cost": 5.0,
+          "best_raw_cost": 5,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": 15,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 5.569600034505129e-05
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "R1"
+          ],
+          "best_penalized_cost": 6.0,
+          "best_raw_cost": 6,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 1,
+          "reached_exact_optimum": false,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 5.5614997108932585e-05
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 16.0,
+          "best_raw_cost": 16,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 11,
+          "reached_exact_optimum": false,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 5.3465999371837825e-05
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "R1"
+          ],
+          "best_penalized_cost": 5.0,
+          "best_raw_cost": 5,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": 6,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 5.277199670672417e-05
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.00027640299958875403
+    },
+    "SLOT-EVAL-N3-MED-02": {
+      "N": 3,
+      "accepted_instance_id": "ra_n3_medium_s20261022",
+      "best_objective": 13,
+      "best_objective_gap": 3,
+      "diagnostic_k_star_values": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "evaluations_consumed_total": 80,
+      "feasibility_rate": 1.0,
+      "instance_digest": "4ebb12b65f75c7e38b30a1eccdd28bd98bd2d261b8c35f4ae951686b83dc1448",
+      "k_budget": 16,
+      "mean_objective_gap": 3.4,
+      "optimum_hit_rate": 0.0,
+      "pressure_band": "MEDIUM",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N3-MED-02",
+      "trials": [
+        {
+          "best_assignment": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "best_penalized_cost": 13.0,
+          "best_raw_cost": 13,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 6.19690035819076e-05
+        },
+        {
+          "best_assignment": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "best_penalized_cost": 13.0,
+          "best_raw_cost": 13,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 5.793599848402664e-05
+        },
+        {
+          "best_assignment": [
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "best_penalized_cost": 13.0,
+          "best_raw_cost": 13,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 5.34919963683933e-05
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 14.0,
+          "best_raw_cost": 14,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 4,
+          "reached_exact_optimum": false,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 5.4267002269625664e-05
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "DROP",
+            "R1"
+          ],
+          "best_penalized_cost": 14.0,
+          "best_raw_cost": 14,
+          "evaluations_used": 16,
+          "is_feasible": true,
+          "k_budget": 16,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 4,
+          "reached_exact_optimum": false,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 5.5105003411881626e-05
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.00028276900411583483
+    },
+    "SLOT-EVAL-N4-HIGH-01": {
+      "N": 4,
+      "accepted_instance_id": "ra_n4_high_s20261021",
+      "best_objective": 24,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        21,
+        21,
+        null,
+        null,
+        null
+      ],
+      "evaluations_consumed_total": 320,
+      "feasibility_rate": 1.0,
+      "instance_digest": "2933d8be67d13d6c33e3e7ae9b4d8b2c019d84450282ce58ff728d8528c2374c",
+      "k_budget": 64,
+      "mean_objective_gap": 2.2,
+      "optimum_hit_rate": 0.4,
+      "pressure_band": "HIGH",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N4-HIGH-01",
+      "trials": [
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "R1",
+            "DROP"
+          ],
+          "best_penalized_cost": 24.0,
+          "best_raw_cost": 24,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 21,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.00022414700652007014
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "R1",
+            "DROP"
+          ],
+          "best_penalized_cost": 24.0,
+          "best_raw_cost": 24,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 21,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.0002075020020129159
+        },
+        {
+          "best_assignment": [
+            "DROP",
+            "R3",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 27.0,
+          "best_raw_cost": 27,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.00021554699924308807
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R1",
+            "R3",
+            "DROP"
+          ],
+          "best_penalized_cost": 28.0,
+          "best_raw_cost": 28,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 4,
+          "reached_exact_optimum": false,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.00021576000290224329
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "DROP",
+            "R1"
+          ],
+          "best_penalized_cost": 28.0,
+          "best_raw_cost": 28,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 4,
+          "reached_exact_optimum": false,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.00021934499818598852
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.001082301008864306
+    },
+    "SLOT-EVAL-N4-HIGH-02": {
+      "N": 4,
+      "accepted_instance_id": "ra_n4_high_s20261022",
+      "best_objective": 18,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        null,
+        null,
+        24,
+        null,
+        18
+      ],
+      "evaluations_consumed_total": 320,
+      "feasibility_rate": 1.0,
+      "instance_digest": "969fe1612503c179c9b7f9a5b7f32cea1cc3c58bb4f94eab366afa487987bb4f",
+      "k_budget": 64,
+      "mean_objective_gap": 3,
+      "optimum_hit_rate": 0.4,
+      "pressure_band": "HIGH",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N4-HIGH-02",
+      "trials": [
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "R1",
+            "DROP"
+          ],
+          "best_penalized_cost": 23.0,
+          "best_raw_cost": 23,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 5,
+          "reached_exact_optimum": false,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.0002151969965780154
+        },
+        {
+          "best_assignment": [
+            "DROP",
+            "R2",
+            "R3",
+            "R1"
+          ],
+          "best_penalized_cost": 25.0,
+          "best_raw_cost": 25,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 7,
+          "reached_exact_optimum": false,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.00021267899865051731
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "DROP",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 18.0,
+          "best_raw_cost": 18,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 24,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.0002115419993060641
+        },
+        {
+          "best_assignment": [
+            "R1",
+            "DROP",
+            "R3",
+            "R2"
+          ],
+          "best_penalized_cost": 21.0,
+          "best_raw_cost": 21,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.0002097569959005341
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "DROP",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 18.0,
+          "best_raw_cost": 18,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 18,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.00020962800044799224
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.0010588029908831231
+    },
+    "SLOT-EVAL-N4-LOW-01": {
+      "N": 4,
+      "accepted_instance_id": "ra_n4_low_s20281021",
+      "best_objective": 6,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        7,
+        5,
+        20,
+        29,
+        22
+      ],
+      "evaluations_consumed_total": 320,
+      "feasibility_rate": 1.0,
+      "instance_digest": "371bad859240f142ec6ebbdd39cbb634ef4d94353fab2ec48499bb11a460983c",
+      "k_budget": 64,
+      "mean_objective_gap": 0,
+      "optimum_hit_rate": 1.0,
+      "pressure_band": "LOW",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N4-LOW-01",
+      "trials": [
+        {
+          "best_assignment": [
+            "R1",
+            "R2",
+            "R3",
+            "R1"
+          ],
+          "best_penalized_cost": 6.0,
+          "best_raw_cost": 6,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 7,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.00024841000413289294
+        },
+        {
+          "best_assignment": [
+            "R1",
+            "R2",
+            "R3",
+            "R1"
+          ],
+          "best_penalized_cost": 6.0,
+          "best_raw_cost": 6,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 5,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.0002184249970014207
+        },
+        {
+          "best_assignment": [
+            "R1",
+            "R2",
+            "R3",
+            "R1"
+          ],
+          "best_penalized_cost": 6.0,
+          "best_raw_cost": 6,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 20,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.00020280000171624124
+        },
+        {
+          "best_assignment": [
+            "R1",
+            "R2",
+            "R3",
+            "R1"
+          ],
+          "best_penalized_cost": 6.0,
+          "best_raw_cost": 6,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 29,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.0002038040038314648
+        },
+        {
+          "best_assignment": [
+            "R1",
+            "R2",
+            "R3",
+            "R1"
+          ],
+          "best_penalized_cost": 6.0,
+          "best_raw_cost": 6,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 22,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.00020904900156892836
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.001082488008250948
+    },
+    "SLOT-EVAL-N4-LOW-02": {
+      "N": 4,
+      "accepted_instance_id": "ra_n4_low_s20261022",
+      "best_objective": 11,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        45,
+        32,
+        8,
+        13,
+        18
+      ],
+      "evaluations_consumed_total": 320,
+      "feasibility_rate": 1.0,
+      "instance_digest": "12734850ef5fa7ee658c1bbe2debd5ba09eb1d75a421dbff468edfbb286e5a34",
+      "k_budget": 64,
+      "mean_objective_gap": 0,
+      "optimum_hit_rate": 1.0,
+      "pressure_band": "LOW",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N4-LOW-02",
+      "trials": [
+        {
+          "best_assignment": [
+            "R3",
+            "R1",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 11.0,
+          "best_raw_cost": 11,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 45,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.00022812499810243025
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R1",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 11.0,
+          "best_raw_cost": 11,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 32,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.00021235500025795773
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R1",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 11.0,
+          "best_raw_cost": 11,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 8,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.00020111699996050447
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R1",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 11.0,
+          "best_raw_cost": 11,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 13,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.00021265500254230574
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R1",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 11.0,
+          "best_raw_cost": 11,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 18,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.00020688700169557706
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.0010611390025587752
+    },
+    "SLOT-EVAL-N4-MED-01": {
+      "N": 4,
+      "accepted_instance_id": "ra_n4_medium_s20271021",
+      "best_objective": 11,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        8,
+        null,
+        59,
+        null,
+        37
+      ],
+      "evaluations_consumed_total": 320,
+      "feasibility_rate": 1.0,
+      "instance_digest": "3a1bbd7706d0733db1c4dde67f3f0ddb3042d3d5dfbd5d1a7c05e1ed812d5301",
+      "k_budget": 64,
+      "mean_objective_gap": 2.4,
+      "optimum_hit_rate": 0.6,
+      "pressure_band": "MEDIUM",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N4-MED-01",
+      "trials": [
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 11.0,
+          "best_raw_cost": 11,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 8,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.00022454099962487817
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 12.0,
+          "best_raw_cost": 12,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 1,
+          "reached_exact_optimum": false,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.000204079995455686
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 11.0,
+          "best_raw_cost": 11,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 59,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.00020379899797262624
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R1",
+            "R3",
+            "R1"
+          ],
+          "best_penalized_cost": 22.0,
+          "best_raw_cost": 22,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 11,
+          "reached_exact_optimum": false,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.00019813399558188394
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 11.0,
+          "best_raw_cost": 11,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 37,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.00021480099530890584
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.0010453549839439802
+    },
+    "SLOT-EVAL-N4-MED-02": {
+      "N": 4,
+      "accepted_instance_id": "ra_n4_medium_s20261022",
+      "best_objective": 11,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        null,
+        null,
+        59,
+        null,
+        11
+      ],
+      "evaluations_consumed_total": 320,
+      "feasibility_rate": 1.0,
+      "instance_digest": "c85355a83fff815617d941552c3dfe28d54b60a5ce2c381c9ce13778761fa518",
+      "k_budget": 64,
+      "mean_objective_gap": 1.8,
+      "optimum_hit_rate": 0.4,
+      "pressure_band": "MEDIUM",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N4-MED-02",
+      "trials": [
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 14.0,
+          "best_raw_cost": 14,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.0002166640042560175
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 14.0,
+          "best_raw_cost": 14,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.00022026299848221242
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R1",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 11.0,
+          "best_raw_cost": 11,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 59,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.00020726000366266817
+        },
+        {
+          "best_assignment": [
+            "R1",
+            "R1",
+            "R3",
+            "R2"
+          ],
+          "best_penalized_cost": 14.0,
+          "best_raw_cost": 14,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.0002145550024579279
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R1",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 11.0,
+          "best_raw_cost": 11,
+          "evaluations_used": 64,
+          "is_feasible": true,
+          "k_budget": 64,
+          "k_star_diagnostic": 11,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.0002059679973172024
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.0010647100061760284
+    },
+    "SLOT-EVAL-N5-HIGH-01": {
+      "N": 5,
+      "accepted_instance_id": "ra_n5_high_s20261021",
+      "best_objective": 32,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        null,
+        81,
+        216,
+        146,
+        78
+      ],
+      "evaluations_consumed_total": 1280,
+      "feasibility_rate": 1.0,
+      "instance_digest": "07338ba87b65cef8c3318af33eda2415e33e26cc257bcdef1c78ca29bb35f24f",
+      "k_budget": 256,
+      "mean_objective_gap": 0.8,
+      "optimum_hit_rate": 0.8,
+      "pressure_band": "HIGH",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N5-HIGH-01",
+      "trials": [
+        {
+          "best_assignment": [
+            "DROP",
+            "R1",
+            "R2",
+            "DROP",
+            "R3"
+          ],
+          "best_penalized_cost": 36.0,
+          "best_raw_cost": 36,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 4,
+          "reached_exact_optimum": false,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.0008235619970946573
+        },
+        {
+          "best_assignment": [
+            "DROP",
+            "R2",
+            "R1",
+            "DROP",
+            "R3"
+          ],
+          "best_penalized_cost": 32.0,
+          "best_raw_cost": 32,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 81,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.0008303180002258159
+        },
+        {
+          "best_assignment": [
+            "DROP",
+            "R2",
+            "R1",
+            "DROP",
+            "R3"
+          ],
+          "best_penalized_cost": 32.0,
+          "best_raw_cost": 32,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 216,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.0008525140001438558
+        },
+        {
+          "best_assignment": [
+            "DROP",
+            "R2",
+            "R1",
+            "DROP",
+            "R3"
+          ],
+          "best_penalized_cost": 32.0,
+          "best_raw_cost": 32,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 146,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.0008437189972028136
+        },
+        {
+          "best_assignment": [
+            "DROP",
+            "R2",
+            "R1",
+            "DROP",
+            "R3"
+          ],
+          "best_penalized_cost": 32.0,
+          "best_raw_cost": 32,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 78,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.0008251379986177199
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.0041752509932848625
+    },
+    "SLOT-EVAL-N5-HIGH-02": {
+      "N": 5,
+      "accepted_instance_id": "ra_n5_high_s20261022",
+      "best_objective": 29,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        209,
+        199,
+        118,
+        97,
+        176
+      ],
+      "evaluations_consumed_total": 1280,
+      "feasibility_rate": 1.0,
+      "instance_digest": "7ec554db12da0b67ff8db89c502d9c3ff5ddba44aa6ab67616deca00a2d39af3",
+      "k_budget": 256,
+      "mean_objective_gap": 0,
+      "optimum_hit_rate": 1.0,
+      "pressure_band": "HIGH",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N5-HIGH-02",
+      "trials": [
+        {
+          "best_assignment": [
+            "R3",
+            "DROP",
+            "R1",
+            "DROP",
+            "R2"
+          ],
+          "best_penalized_cost": 29.0,
+          "best_raw_cost": 29,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 209,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.0008431189999100752
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "DROP",
+            "R1",
+            "DROP",
+            "R2"
+          ],
+          "best_penalized_cost": 29.0,
+          "best_raw_cost": 29,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 199,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.0008305860028485768
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "DROP",
+            "R1",
+            "DROP",
+            "R2"
+          ],
+          "best_penalized_cost": 29.0,
+          "best_raw_cost": 29,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 118,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.0008268980018328875
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "DROP",
+            "R1",
+            "DROP",
+            "R2"
+          ],
+          "best_penalized_cost": 29.0,
+          "best_raw_cost": 29,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 97,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.0008160220022546127
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "DROP",
+            "R1",
+            "DROP",
+            "R2"
+          ],
+          "best_penalized_cost": 29.0,
+          "best_raw_cost": 29,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 176,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.000836646999232471
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.004153272006078623
+    },
+    "SLOT-EVAL-N5-LOW-01": {
+      "N": 5,
+      "accepted_instance_id": "ra_n5_low_s20261021",
+      "best_objective": 19,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        15,
+        21,
+        18,
+        29,
+        13
+      ],
+      "evaluations_consumed_total": 1280,
+      "feasibility_rate": 1.0,
+      "instance_digest": "7217656cdfaaa7810a3b7eec60612cd63cb4ae245cf4466cd94ec815b17a82a5",
+      "k_budget": 256,
+      "mean_objective_gap": 0,
+      "optimum_hit_rate": 1.0,
+      "pressure_band": "LOW",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N5-LOW-01",
+      "trials": [
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "R1",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 19.0,
+          "best_raw_cost": 19,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 15,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.0008595070030423813
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "R1",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 19.0,
+          "best_raw_cost": 19,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 21,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.0008433449984295294
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "R1",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 19.0,
+          "best_raw_cost": 19,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 18,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.0008433059992967173
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "R1",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 19.0,
+          "best_raw_cost": 19,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 29,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.0008390309958485886
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R3",
+            "R1",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 19.0,
+          "best_raw_cost": 19,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 13,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.000849379001010675
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.004234567997627892
+    },
+    "SLOT-EVAL-N5-LOW-02": {
+      "N": 5,
+      "accepted_instance_id": "ra_n5_low_s20321022",
+      "best_objective": 16,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        39,
+        19,
+        62,
+        21,
+        44
+      ],
+      "evaluations_consumed_total": 1280,
+      "feasibility_rate": 1.0,
+      "instance_digest": "3ff229ba737da542d01b8104176a9a8cb114baf681803a69cea2a9e293640a60",
+      "k_budget": 256,
+      "mean_objective_gap": 0,
+      "optimum_hit_rate": 1.0,
+      "pressure_band": "LOW",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N5-LOW-02",
+      "trials": [
+        {
+          "best_assignment": [
+            "R2",
+            "R1",
+            "R2",
+            "R3",
+            "R3"
+          ],
+          "best_penalized_cost": 16.0,
+          "best_raw_cost": 16,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 39,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.000855456994031556
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R1",
+            "R2",
+            "R3",
+            "R3"
+          ],
+          "best_penalized_cost": 16.0,
+          "best_raw_cost": 16,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 19,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.0008681670005898923
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R1",
+            "R2",
+            "R3",
+            "R3"
+          ],
+          "best_penalized_cost": 16.0,
+          "best_raw_cost": 16,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 62,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.0008675030039739795
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R1",
+            "R2",
+            "R3",
+            "R3"
+          ],
+          "best_penalized_cost": 16.0,
+          "best_raw_cost": 16,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 21,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.0008461359975626692
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R1",
+            "R2",
+            "R3",
+            "R3"
+          ],
+          "best_penalized_cost": 16.0,
+          "best_raw_cost": 16,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 44,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.0008418860015808605
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.004279148997738957
+    },
+    "SLOT-EVAL-N5-MED-01": {
+      "N": 5,
+      "accepted_instance_id": "ra_n5_medium_s20261021",
+      "best_objective": 20,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        70,
+        54,
+        256,
+        null,
+        208
+      ],
+      "evaluations_consumed_total": 1280,
+      "feasibility_rate": 1.0,
+      "instance_digest": "da229d8b7088d4e79e09fb85540ea2edeac89b664d161b82261b39cb32dc297b",
+      "k_budget": 256,
+      "mean_objective_gap": 0.6,
+      "optimum_hit_rate": 0.8,
+      "pressure_band": "MEDIUM",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N5-MED-01",
+      "trials": [
+        {
+          "best_assignment": [
+            "R2",
+            "R2",
+            "R1",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 20.0,
+          "best_raw_cost": 20,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 70,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.0008481609984301031
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R2",
+            "R1",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 20.0,
+          "best_raw_cost": 20,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 54,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.0008463320045848377
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R2",
+            "R1",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 20.0,
+          "best_raw_cost": 20,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 256,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.0008528120015398599
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R1",
+            "R1",
+            "R2",
+            "R3"
+          ],
+          "best_penalized_cost": 23.0,
+          "best_raw_cost": 23,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.0008442040052614175
+        },
+        {
+          "best_assignment": [
+            "R2",
+            "R2",
+            "R1",
+            "R1",
+            "R3"
+          ],
+          "best_penalized_cost": 20.0,
+          "best_raw_cost": 20,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 208,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.0008259759997599758
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.004217485009576194
+    },
+    "SLOT-EVAL-N5-MED-02": {
+      "N": 5,
+      "accepted_instance_id": "ra_n5_medium_s20261022",
+      "best_objective": 13,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        null,
+        162,
+        125,
+        null,
+        149
+      ],
+      "evaluations_consumed_total": 1280,
+      "feasibility_rate": 1.0,
+      "instance_digest": "ecd73627df2b5c5f5f893f7c74b2016f73dbb06f6ef3c90b33da1009a0f89b8e",
+      "k_budget": 256,
+      "mean_objective_gap": 1.2,
+      "optimum_hit_rate": 0.6,
+      "pressure_band": "MEDIUM",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N5-MED-02",
+      "trials": [
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "R1",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 16.0,
+          "best_raw_cost": 16,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.0008604019967606291
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R1",
+            "R1",
+            "R2",
+            "R2"
+          ],
+          "best_penalized_cost": 13.0,
+          "best_raw_cost": 13,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 162,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.0008540890048607253
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R1",
+            "R1",
+            "R2",
+            "R2"
+          ],
+          "best_penalized_cost": 13.0,
+          "best_raw_cost": 13,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 125,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.0008502549972035922
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "R1",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 16.0,
+          "best_raw_cost": 16,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 3,
+          "reached_exact_optimum": false,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.0008943650027504191
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R1",
+            "R1",
+            "R2",
+            "R2"
+          ],
+          "best_penalized_cost": 13.0,
+          "best_raw_cost": 13,
+          "evaluations_used": 256,
+          "is_feasible": true,
+          "k_budget": 256,
+          "k_star_diagnostic": 149,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.000842321001982782
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.004301432003558148
+    },
+    "SLOT-EVAL-N6-HIGH-01": {
+      "N": 6,
+      "accepted_instance_id": "ra_n6_high_s20271021",
+      "best_objective": 36,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        null,
+        477,
+        null,
+        197,
+        null
+      ],
+      "evaluations_consumed_total": 2880,
+      "feasibility_rate": 1.0,
+      "instance_digest": "e5c8136481021e704e2970676dd7ad38cae61fe9cd466aff539d9baaa9e6953c",
+      "k_budget": 576,
+      "mean_objective_gap": 0.8,
+      "optimum_hit_rate": 0.4,
+      "pressure_band": "HIGH",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N6-HIGH-01",
+      "trials": [
+        {
+          "best_assignment": [
+            "R3",
+            "DROP",
+            "R1",
+            "R1",
+            "DROP",
+            "R2"
+          ],
+          "best_penalized_cost": 37.0,
+          "best_raw_cost": 37,
+          "evaluations_used": 576,
+          "is_feasible": true,
+          "k_budget": 576,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 1,
+          "reached_exact_optimum": false,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.0019475189983495511
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "DROP",
+            "R1",
+            "R1",
+            "R2",
+            "DROP"
+          ],
+          "best_penalized_cost": 36.0,
+          "best_raw_cost": 36,
+          "evaluations_used": 576,
+          "is_feasible": true,
+          "k_budget": 576,
+          "k_star_diagnostic": 477,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.001945766001881566
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "R1",
+            "DROP",
+            "R1",
+            "DROP"
+          ],
+          "best_penalized_cost": 38.0,
+          "best_raw_cost": 38,
+          "evaluations_used": 576,
+          "is_feasible": true,
+          "k_budget": 576,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 2,
+          "reached_exact_optimum": false,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.0019749269995372742
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "DROP",
+            "R1",
+            "R1",
+            "R2",
+            "DROP"
+          ],
+          "best_penalized_cost": 36.0,
+          "best_raw_cost": 36,
+          "evaluations_used": 576,
+          "is_feasible": true,
+          "k_budget": 576,
+          "k_star_diagnostic": 197,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.001935127998876851
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "DROP",
+            "R1",
+            "DROP",
+            "R1",
+            "R2"
+          ],
+          "best_penalized_cost": 37.0,
+          "best_raw_cost": 37,
+          "evaluations_used": 576,
+          "is_feasible": true,
+          "k_budget": 576,
+          "k_star_diagnostic": null,
+          "objective_gap_from_exact": 1,
+          "reached_exact_optimum": false,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.001936949003720656
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.009740289002365898
+    },
+    "SLOT-EVAL-N6-HIGH-02": {
+      "N": 6,
+      "accepted_instance_id": "ra_n6_high_s20271022",
+      "best_objective": 32,
+      "best_objective_gap": 0,
+      "diagnostic_k_star_values": [
+        65,
+        74,
+        109,
+        94,
+        20
+      ],
+      "evaluations_consumed_total": 2880,
+      "feasibility_rate": 1.0,
+      "instance_digest": "ce5619b2972351e9bd70950679e99b9ffa709b12dc54598afc533f547dd4a3a5",
+      "k_budget": 576,
+      "mean_objective_gap": 0,
+      "optimum_hit_rate": 1.0,
+      "pressure_band": "HIGH",
+      "seeds": [
+        20261001,
+        20261002,
+        20261003,
+        20261004,
+        20261005
+      ],
+      "slot_id": "SLOT-EVAL-N6-HIGH-02",
+      "trials": [
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "DROP",
+            "DROP",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 32.0,
+          "best_raw_cost": 32,
+          "evaluations_used": 576,
+          "is_feasible": true,
+          "k_budget": 576,
+          "k_star_diagnostic": 65,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261001,
+          "wall_clock_seconds_telemetry": 0.0019322129955980927
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "DROP",
+            "DROP",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 32.0,
+          "best_raw_cost": 32,
+          "evaluations_used": 576,
+          "is_feasible": true,
+          "k_budget": 576,
+          "k_star_diagnostic": 74,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261002,
+          "wall_clock_seconds_telemetry": 0.0019392629983485676
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "DROP",
+            "DROP",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 32.0,
+          "best_raw_cost": 32,
+          "evaluations_used": 576,
+          "is_feasible": true,
+          "k_budget": 576,
+          "k_star_diagnostic": 109,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261003,
+          "wall_clock_seconds_telemetry": 0.0019116000039502978
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "DROP",
+            "DROP",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 32.0,
+          "best_raw_cost": 32,
+          "evaluations_used": 576,
+          "is_feasible": true,
+          "k_budget": 576,
+          "k_star_diagnostic": 94,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261004,
+          "wall_clock_seconds_telemetry": 0.0018966249990626238
+        },
+        {
+          "best_assignment": [
+            "R3",
+            "R2",
+            "DROP",
+            "DROP",
+            "R1",
+            "R1"
+          ],
+          "best_penalized_cost": 32.0,
+          "best_raw_cost": 32,
+          "evaluations_used": 576,
+          "is_feasible": true,
+          "k_budget": 576,
+          "k_star_diagnostic": 20,
+          "objective_gap_from_exact": 0,
+          "reached_exact_optimum": true,
+          "seed": 20261005,
+          "wall_clock_seconds_telemetry": 0.0019354499963810667
+        }
+      ],
+      "wall_clock_seconds_total_telemetry": 0.009615150993340649
+    }
+  },
+  "software": {
+    "python": "3.10.12",
+    "qiskit": "2.5.2",
+    "qiskit_aer": "0.17.2"
+  },
+  "stage5_commit": "a93a8e1d5e96141554c689ff428a54a76cd50c45"
+}

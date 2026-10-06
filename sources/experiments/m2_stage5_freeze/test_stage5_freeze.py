@@ -52,11 +52,13 @@ def test_frozen_contract_and_firewall():
     assert sh['total_shots_per_eval_instance'] == 5120
     assert c['classical_heuristic_policy']['budget_formula'] == 'K_budget(N) = min(16 * N^2, floor(0.25 * 4^N))'
     assert c['classical_heuristic_policy']['budgets_by_N'] == {'3':16,'4':64,'5':256,'6':576,'7':784,'8':1024}
-    assert e['status'] == 'PENDING_NOT_EXECUTED' and e['independent_decoding'] and e['independent_feasibility_validation']
+    assert e['status'] in {'PENDING_NOT_EXECUTED', 'EXECUTED_FROZEN_CONTRACT'} and e['independent_decoding'] and e['independent_feasibility_validation']
     assert (e['gamma'],e['beta'],e['p'],e['shots_per_seed'],e['shot_seeds'],e['transpiler_optimization_level'],e['seed_transpiler']) == (p['gamma'],p['beta'],p['p'],sh['shots_per_seed'],sh['seeds'],tr['optimization_level'],tr['seed_transpiler'])
     assert e['encoding'] == c['encoding_baseline']['canonical_baseline']
     assert not e['eval_results_may_change_frozen_policies']
-    assert (c['eval_status'],c['real_qpu_status'],c['next_gate']) == ('LOCKED_UNSEEN','PROHIBITED','STAGE_6_EVAL_UNLOCK_AND_SIMULATION_PENDING')
+    assert c['eval_status'] in {'LOCKED_UNSEEN', 'EXECUTED_EVIDENCE_READY'}
+    assert c['real_qpu_status'] == 'PROHIBITED'
+    assert c['next_gate'] in {'STAGE_6_EVAL_UNLOCK_AND_SIMULATION_PENDING', 'STAGE_7_REAL_QPU_READINESS_PENDING'}
 
 
 def test_stage4_resource_evidence():

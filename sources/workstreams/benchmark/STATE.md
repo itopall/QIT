@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2 ACTIVE (Stage 1 Architecture Frozen); Gate = STAGE_6_EVAL_UNLOCK_AND_SIMULATION_PENDING
+Status: M1_CLOSED; M2 ACTIVE (Stage 1 Architecture Frozen); Gate = STAGE_7_REAL_QPU_READINESS_PENDING
 Date: 2026-10-06
 Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014` and `DEC-0015`.
 
@@ -73,8 +73,15 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
 - Transpiler frozen at optimization level 3, seed 20261001. Ideal shots frozen at 1024 per seed × five deterministic seeds = 5120 per EVAL instance.
 - QOE dimensions frozen descriptively, with no advantage or speedup threshold. Classical heuristic budget unchanged.
 
+### Stage 6: EVAL Unlock and Simulation — COMPLETE / EVAL_EVIDENCE_READY
+- Executed exactly the 18 catalog EVAL slots at the Stage 5 frozen global pair; the three SCALING slots were excluded.
+- Evidence: `../../experiments/m2_stage6_eval/` with class-separated exact, heuristic, ideal statevector, ideal shots, transpiled resource, grouped analysis, and summary artifacts.
+- All exact references matched the frozen catalog; all statevectors passed normalization and one-hot validity; all 90 shot trials retained their frozen seeds and 1024-shot count; all 18 target compilations succeeded.
+- Descriptive outcome: weak transfer of this frozen pair. Mean EVAL statevector `P(optimum)=0.0023729625` and enrichment `0.18548×`; 17/18 instances were below uniform-feasible enrichment. Six instances observed zero optimum counts in 5120 ideal shots. No policy changed.
+- Noise model and REAL_QPU were not executed. No quantum advantage or speedup claim.
+
 ## Current Gate and Blockers
 
-`STAGE_6_EVAL_UNLOCK_AND_SIMULATION_PENDING`
+`STAGE_7_REAL_QPU_READINESS_PENDING`
 
-Stage 6 has not executed. EVAL performance remains unseen and cannot alter frozen policies. Instance manifest and Stage 4 evidence remain unchanged. REAL_QPU remains PROHIBITED pending explicit later approval. Quantum Advantage Claim = NONE.
+Stage 7 readiness is pending. REAL_QPU execution remains PROHIBITED; explicit Stage 8 human approval is still required before any Stage 9 dispatch. The EVAL evidence is available for review, but cannot change the Stage 5 frozen policies.
