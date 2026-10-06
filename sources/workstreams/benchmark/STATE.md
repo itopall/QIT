@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2 ACTIVE (Stage 1 Architecture Frozen); Gate = STAGE_4_DEV_EXECUTION_AND_PROFILING_PENDING
+Status: M1_CLOSED; M2 ACTIVE (Stage 1 Architecture Frozen); Gate = STAGE_6_EVAL_UNLOCK_AND_SIMULATION_PENDING
 Date: 2026-10-06
 Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014` and `DEC-0015`.
 
@@ -67,18 +67,14 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
 
 ---
 
+### Stage 5: PARAMETER_FREEZE REWORK — COMPLETE / FROZEN
+- Decision: `../../decisions/DEC-0017-m2-stage5-parameter-freeze.md`; full independent 25-point DEV maximin ranking: `../../experiments/m2_stage5_freeze/maximin_dev_ranking.json`.
+- Unique maximin winner `(gamma,beta)=(0.7,0.3)` at `p=1`, minimum DEV `P(optimum)=0.005059861935360103`; one global policy `GLOBAL_TRANSFERABLE_P1_MAXIMIN_DEV` for EVAL. Rejected pre-freeze `(0.5,0.1)` proposal ranked fourth.
+- Transpiler frozen at optimization level 3, seed 20261001. Ideal shots frozen at 1024 per seed × five deterministic seeds = 5120 per EVAL instance.
+- QOE dimensions frozen descriptively, with no advantage or speedup threshold. Classical heuristic budget unchanged.
+
 ## Current Gate and Blockers
 
-`STAGE_5_PARAMETER_FREEZE_PENDING`
+`STAGE_6_EVAL_UNLOCK_AND_SIMULATION_PENDING`
 
-- Stage 1 is COMPLETE / FROZEN.
-- Stage 2 (Deterministic Instance Generation) is COMPLETE.
-- Stage 3 (INSTANCE_SET_FREEZE) is COMPLETE / FROZEN.
-- Stage 4 (DEV Execution & Profiling) is COMPLETE / DEV_EVIDENCE_READY.
-- Stage 5 (PARAMETER_FREEZE) is PENDING human review of Stage 4 evidence.
-- Parameters, transpiler policy, shot budget, and QOE thresholds remain NOT FROZEN.
-- EVAL instances remain strictly LOCKED behind the EVAL firewall.
-- REAL_QPU execution remains PROHIBITED.
-- Quantum Advantage Claim = NONE.
-- M2 is NOT a speedup experiment.
-- Decomposition remains PARKED for M3.
+Stage 6 has not executed. EVAL performance remains unseen and cannot alter frozen policies. Instance manifest and Stage 4 evidence remain unchanged. REAL_QPU remains PROHIBITED pending explicit later approval. Quantum Advantage Claim = NONE.

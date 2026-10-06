@@ -26,7 +26,8 @@
   },
   "governing_decisions": [
     "DEC-0014-m2-protocol-architecture-freeze",
-    "DEC-0015-m2-milestone-opening"
+    "DEC-0015-m2-milestone-opening",
+    "DEC-0017-m2-stage5-parameter-freeze"
   ],
   "instance_acceptance_architecture": {
     "accepted_instances_exist": true,
@@ -646,14 +647,17 @@
       "phi_F",
       "P_valid",
       "P_feasible",
-      "E_opt",
-      "routed_cz_count",
+      "P_optimum",
+      "optimization_enrichment",
+      "expected_feasible_objective",
+      "routed_cz_or_two_qubit_count",
       "two_qubit_depth",
-      "observed_noise_degradation"
+      "noise_or_hardware_degradation_where_applicable"
     ],
     "nature": "descriptive_multidimensional_empirical_operating_region",
-    "operational_numerical_thresholds": "TO_BE_FROZEN_FROM_DEV_EVIDENCE",
-    "quantum_advantage_claim": "NONE"
+    "operational_numerical_thresholds": "NONE_DESCRIPTIVE_DIMENSIONS_ONLY",
+    "quantum_advantage_claim": "NONE",
+    "speedup_threshold": "NONE"
   },
   "real_qpu_target_slots": {
     "execution_requires_human_approval_gate": true,
@@ -709,6 +713,73 @@
       "seed_transpiler": 20261005
     },
     "selection_rule": "freeze_from_dev_evidence_only_before_eval",
-    "silent_merging_of_different_policies": "STRICTLY_PROHIBITED"
+    "silent_merging_of_different_policies": "STRICTLY_PROHIBITED",
+    "frozen": {
+      "optimization_level": 3,
+      "seed_transpiler": 20261001
+    },
+    "status": "FROZEN_FROM_DEV_ONLY"
+  },
+  "parameter_policy": {
+    "policy_id": "GLOBAL_TRANSFERABLE_P1_MAXIMIN_DEV",
+    "status": "FROZEN",
+    "p": 1,
+    "gamma": 0.7,
+    "beta": 0.3,
+    "selection_rule": "maximize min_i P_i(optimum) over exactly four frozen DEV instances",
+    "tie_break_order": [
+      "higher_mean_p_optimum",
+      "higher_mean_optimization_enrichment",
+      "lexicographic_gamma_beta_ascending"
+    ],
+    "scope": "one_global_pair_for_all_eval_instances",
+    "selected_using": "DEV_ONLY",
+    "eval_performance_observed": false,
+    "per_instance_eval_tuning": false,
+    "pressure_specific_eval_tuning": false,
+    "retuning_after_eval_unlock": false,
+    "interpretation": "robustness_oriented_transferable_policy_not_global_qaoa_optimum",
+    "ranking_file": "experiments/m2_stage5_freeze/maximin_dev_ranking.json"
+  },
+  "ideal_shot_policy": {
+    "evidence_class": "IDEAL_SHOTS",
+    "status": "FROZEN",
+    "shots_per_seed": 1024,
+    "seeds": [
+      20261001,
+      20261002,
+      20261003,
+      20261004,
+      20261005
+    ],
+    "total_shots_per_eval_instance": 5120,
+    "distinct_from": "IDEAL_STATEVECTOR"
+  },
+  "stage_5_status": "COMPLETE / FROZEN",
+  "next_gate": "STAGE_6_EVAL_UNLOCK_AND_SIMULATION_PENDING",
+  "eval_status": "LOCKED_UNSEEN",
+  "real_qpu_status": "PROHIBITED",
+  "stage_6_eval_execution_contract": {
+    "status": "PENDING_NOT_EXECUTED",
+    "apply_to": "every_frozen_eval_instance",
+    "parameter_policy_id": "GLOBAL_TRANSFERABLE_P1_MAXIMIN_DEV",
+    "p": 1,
+    "gamma": 0.7,
+    "beta": 0.3,
+    "encoding": "ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER",
+    "classical_budget": "K_budget(N) = min(16 * N^2, floor(0.25 * 4^N))",
+    "shots_per_seed": 1024,
+    "shot_seeds": [
+      20261001,
+      20261002,
+      20261003,
+      20261004,
+      20261005
+    ],
+    "transpiler_optimization_level": 3,
+    "seed_transpiler": 20261001,
+    "independent_decoding": true,
+    "independent_feasibility_validation": true,
+    "eval_results_may_change_frozen_policies": false
   }
 }

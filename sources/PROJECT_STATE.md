@@ -70,7 +70,7 @@ M1 status: **ACCEPTED / COMPLETE / CLOSED** under the bounded provenance excepti
 ## Second research milestone — M2
 
 Milestone: `M2 — Multi-Instance Generalization and Scaling Characterization`
-Status: **ACTIVE** (Stage 1 — Protocol Architecture Freeze ACCEPTED / FROZEN).
+Status: **ACTIVE** (Stage 5 PARAMETER_FREEZE rework COMPLETE / FROZEN).
 Governing decisions: `decisions/DEC-0014-m2-protocol-architecture-freeze.md`, `decisions/DEC-0015-m2-milestone-opening.md`.
 Specification: `QIT_M2_BENCHMARK_PROTOCOL.md`; configuration: `QIT_M2_BENCHMARK_CONFIG.json`.
 
@@ -90,7 +90,7 @@ Stage 1 status: **ACCEPTED / FROZEN**.
 - Pressure Bands: $\phi_F = |\mathcal{F}| / 4^N$; HIGH ($\le 0.30$), MEDIUM ($0.30 < \phi_F \le 0.60$), LOW ($> 0.60$).
 - Instance Acceptance Architecture: Gates G1–G5, deterministic reseeding $S^{(k+1)} = (S^{(k)} + 10000) \pmod{2^{31} - 1}$. Matrix slots define only initial candidate seeds. No accepted seeds, instance IDs, or instance digests exist prior to Stage 2/3.
 - Classical Heuristic Policy: Policy A pre-frozen formula $K_{\text{budget}}(N) = \min(16 N^2, \lfloor 0.25 \cdot 4^N \rfloor)$. Wall-clock is telemetry only; DEV $k^*$ profiling is diagnostic and must not alter $K_{\text{budget}}$.
-- QOE: Descriptive multidimensional empirical operating region. Numerical thresholds `TO_BE_FROZEN_FROM_DEV_EVIDENCE`.
+- QOE: Descriptive multidimensional empirical operating region; measurement dimensions frozen in Stage 5, with no advantage or speedup threshold.
 - Transpiler Policy: Probe baseline `optimization_level=1, seed_transpiler=20261005`. DEV may compare alternatives; freeze before EVAL.
 - REAL_QPU Slots: Pre-pinned by metadata (`SLOT-EVAL-N3-MED-01`, `SLOT-EVAL-N4-MED-01`). No outcome-based substitution. Hardware execution strictly blocked pending Stage 8 explicit human approval.
 - Provenance Remediation: Mandatory execution-time capture of raw PrimitiveResults, job IDs, calibration timestamps, QASM, layouts, and backend snapshots per DEC-0012 lessons.
@@ -98,11 +98,11 @@ Stage 1 status: **ACCEPTED / FROZEN**.
 ## Active workstreams
 - architecture — M1 COMPLETE; M2 Stage 1 Protocol Architecture ACCEPTED / FROZEN. See `decisions/DEC-0014-m2-protocol-architecture-freeze.md`.
 - quantum-core — M1 COMPLETE; baseline encoding (`ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER`) accepted for M2.
-- benchmark — **ACTIVE** (M2 Stage 4 complete / DEV evidence ready; current gate: `STAGE_5_PARAMETER_FREEZE_PENDING`). See `workstreams/benchmark/STATE.md`.
+- benchmark — **ACTIVE** (M2 Stage 5 COMPLETE / FROZEN; next gate: `STAGE_6_EVAL_UNLOCK_AND_SIMULATION_PENDING`). See `workstreams/benchmark/STATE.md`.
 - ibm-qpu — PRIMARY_CAMPAIGN_CLOSED for M1; physical slots `SLOT-EVAL-N3-MED-01` and `SLOT-EVAL-N4-MED-01` resolved to canonical instances `ra_n3_medium_s20271021` and `ra_n4_medium_s20271021`, hardware execution strictly blocked until Stage 8 explicit human approval.
 - decomposition — PARKED pending M3 scoping.
 - problem-library — PARKED pending next-milestone scoping.
 - research-lab — PARKED pending next-milestone scoping.
 
 ## Immediate next gate
-`STAGE_5_PARAMETER_FREEZE_PENDING` (M1 = COMPLETE / CLOSED; M2 = ACTIVE; Stage 1 = FROZEN; Stage 2 = COMPLETE; Stage 3 = COMPLETE / FROZEN; Stage 4 = COMPLETE / DEV_EVIDENCE_READY; parameters, transpiler policy, shot budget, and QOE thresholds remain NOT FROZEN pending Stage 5 human review; EVAL instances remain strictly LOCKED; REAL_QPU remains PROHIBITED; Quantum Advantage Claim = NONE).
+`STAGE_6_EVAL_UNLOCK_AND_SIMULATION_PENDING`. Stage 5 froze the unique four-DEV-instance maximin winner `(gamma,beta)=(0.7,0.3)` at `p=1` under `GLOBAL_TRANSFERABLE_P1_MAXIMIN_DEV` (DEC-0017), transpiler level 3/seed 20261001, and 1024 ideal shots × five seeds. Classical budget is unchanged. EVAL results remain unseen; Stage 6 has not executed. REAL_QPU remains PROHIBITED. Quantum Advantage Claim = NONE.

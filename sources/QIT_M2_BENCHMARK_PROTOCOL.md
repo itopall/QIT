@@ -199,11 +199,12 @@ The QOE records at minimum:
 5. Optimization enrichment relative to frozen reference: $E_{\text{opt}} = P(\text{optimum}) / P_{\text{unif}}(\text{optimum})$
 6. Routed CZ / two-qubit count
 7. Two-qubit depth
-8. Observed noise / hardware degradation
+8. Observed noise / hardware degradation where applicable
+9. $P(\text{optimum})$
+10. Expected feasible objective
 
 ### 8.3 Status of Operational Numerical Thresholds
-Operational numerical thresholds for QOE boundaries remain:
-$$\text{TO\_BE\_FROZEN\_FROM\_DEV\_EVIDENCE}$$
+Stage 5 freezes the measurement dimensions, including $P(\text{optimum})$ and expected feasible objective, as a descriptive QOE. There is no numerical advantage or speedup threshold. See `decisions/DEC-0017-m2-stage5-parameter-freeze.md`.
 
 ---
 
@@ -217,8 +218,12 @@ $$\text{optimization\_level} = 1, \quad \text{seed\_transpiler} = 20261005$$
 - M2 DEV execution may compare an alternative policy (e.g. `optimization_level = 3`, `seed_transpiler = 20261001`).
 - Any final M2 transpiler policy must be selected using **DEV evidence only** and frozen before EVAL.
 - Probe and future M2 transpilation measurements from different policies **must NOT be silently merged**.
+- Stage 5 froze `optimization_level=3`, `seed_transpiler=20261001` from DEV evidence.
 
 ---
+
+### 9.3 Stage 5 Frozen EVAL Execution Contract
+Every Stage 6 EVAL instance uses one global `p=1`, `(gamma,beta)=(0.7,0.3)` pair with `ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER`, the frozen classical budget, deterministic seeds `[20261001,20261002,20261003,20261004,20261005]`, 1024 `IDEAL_SHOTS` per seed, and the frozen transpiler policy. Independently decode each sample and validate feasibility. EVAL results may not change any policy. Stage 6 remains pending; EVAL performance is unseen. `IDEAL_SHOTS` and `IDEAL_STATEVECTOR` remain separate evidence classes.
 
 ## 10. REAL_QPU Slot Selection & Hardware Governance
 
@@ -242,7 +247,7 @@ REAL_QPU execution is blocked at Stage 7 readiness and **strictly requires an ex
 The authoritative M2 lifecycle consists of exactly nine sequential stages:
 
 ```
-Stage 1 — Protocol Architecture Freeze  <-- THIS TASK COMPLETES STAGE 1 ONLY
+Stage 1 — Protocol Architecture Freeze
 Stage 2 — Deterministic Instance Generation
 Stage 3 — INSTANCE_SET_FREEZE
 Stage 4 — DEV Execution & Profiling

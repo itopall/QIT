@@ -1,0 +1,388 @@
+{
+  "dev_slot_ids": [
+    "SLOT-DEV-N3-MED-01",
+    "SLOT-DEV-N3-MED-02",
+    "SLOT-DEV-N4-HIGH-01",
+    "SLOT-DEV-N4-MED-01"
+  ],
+  "evidence_class": "IDEAL_STATEVECTOR",
+  "ranking": [
+    {
+      "beta": 0.3,
+      "gamma": 0.7,
+      "grid_index": 16,
+      "maximin_p_optimum": 0.005059861935360103,
+      "mean_optimization_enrichment": 0.4748011028529483,
+      "mean_p_optimum": 0.009015920789241603,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.007882580839583691,
+        "SLOT-DEV-N3-MED-02": 0.016372769425336286,
+        "SLOT-DEV-N4-HIGH-01": 0.006748470956686332,
+        "SLOT-DEV-N4-MED-01": 0.005059861935360103
+      },
+      "rank": 1
+    },
+    {
+      "beta": 0.1,
+      "gamma": 0.7,
+      "grid_index": 15,
+      "maximin_p_optimum": 0.004498559660205125,
+      "mean_optimization_enrichment": 0.506731506597351,
+      "mean_p_optimum": 0.010444877047990752,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.01393330801010164,
+        "SLOT-DEV-N3-MED-02": 0.017141501665603763,
+        "SLOT-DEV-N4-HIGH-01": 0.006206138856052477,
+        "SLOT-DEV-N4-MED-01": 0.004498559660205125
+      },
+      "rank": 2
+    },
+    {
+      "beta": 0.1,
+      "gamma": 0.3,
+      "grid_index": 5,
+      "maximin_p_optimum": 0.004067524467687348,
+      "mean_optimization_enrichment": 0.4749676856590543,
+      "mean_p_optimum": 0.01026877104584789,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.013161491781352739,
+        "SLOT-DEV-N3-MED-02": 0.01959070464841199,
+        "SLOT-DEV-N4-HIGH-01": 0.004067524467687348,
+        "SLOT-DEV-N4-MED-01": 0.004255363285939477
+      },
+      "rank": 3
+    },
+    {
+      "beta": 0.1,
+      "gamma": 0.5,
+      "grid_index": 10,
+      "maximin_p_optimum": 0.0036815463171725924,
+      "mean_optimization_enrichment": 0.5555751713172956,
+      "mean_p_optimum": 0.012179213597196792,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.021549531297393905,
+        "SLOT-DEV-N3-MED-02": 0.018271612210261558,
+        "SLOT-DEV-N4-HIGH-01": 0.0036815463171725924,
+        "SLOT-DEV-N4-MED-01": 0.005214164563959108
+      },
+      "rank": 4
+    },
+    {
+      "beta": 0.1,
+      "gamma": 0.9,
+      "grid_index": 20,
+      "maximin_p_optimum": 0.00320482791137794,
+      "mean_optimization_enrichment": 0.39358946236673326,
+      "mean_p_optimum": 0.008740422486956789,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.018727300897343754,
+        "SLOT-DEV-N3-MED-02": 0.009797014205279909,
+        "SLOT-DEV-N4-HIGH-01": 0.0032325469338255527,
+        "SLOT-DEV-N4-MED-01": 0.00320482791137794
+      },
+      "rank": 5
+    },
+    {
+      "beta": 0.3,
+      "gamma": 0.3,
+      "grid_index": 6,
+      "maximin_p_optimum": 0.003194577624131543,
+      "mean_optimization_enrichment": 0.485701808942009,
+      "mean_p_optimum": 0.011130379013530946,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.011134912044210783,
+        "SLOT-DEV-N3-MED-02": 0.025824977606982165,
+        "SLOT-DEV-N4-HIGH-01": 0.0043670487787992925,
+        "SLOT-DEV-N4-MED-01": 0.003194577624131543
+      },
+      "rank": 6
+    },
+    {
+      "beta": 0.5,
+      "gamma": 0.7,
+      "grid_index": 17,
+      "maximin_p_optimum": 0.002256867471032142,
+      "mean_optimization_enrichment": 0.3531780540403332,
+      "mean_p_optimum": 0.007061361564089767,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.00494379335181757,
+        "SLOT-DEV-N3-MED-02": 0.016546647012831935,
+        "SLOT-DEV-N4-HIGH-01": 0.002256867471032142,
+        "SLOT-DEV-N4-MED-01": 0.00449813842067742
+      },
+      "rank": 7
+    },
+    {
+      "beta": 0.3,
+      "gamma": 0.5,
+      "grid_index": 11,
+      "maximin_p_optimum": 0.001816285053004195,
+      "mean_optimization_enrichment": 0.516223120222251,
+      "mean_p_optimum": 0.012197781821349162,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.022472479996500674,
+        "SLOT-DEV-N3-MED-02": 0.020364596357887402,
+        "SLOT-DEV-N4-HIGH-01": 0.001816285053004195,
+        "SLOT-DEV-N4-MED-01": 0.0041377658780043765
+      },
+      "rank": 8
+    },
+    {
+      "beta": 0.5,
+      "gamma": 0.3,
+      "grid_index": 7,
+      "maximin_p_optimum": 0.0015965630527054783,
+      "mean_optimization_enrichment": 0.3410592269923184,
+      "mean_p_optimum": 0.008560383144394668,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.004420319488850523,
+        "SLOT-DEV-N3-MED-02": 0.026411747649805865,
+        "SLOT-DEV-N4-HIGH-01": 0.0018129023862168009,
+        "SLOT-DEV-N4-MED-01": 0.0015965630527054783
+      },
+      "rank": 9
+    },
+    {
+      "beta": 0.3,
+      "gamma": 0.9,
+      "grid_index": 21,
+      "maximin_p_optimum": 0.0012798941788377594,
+      "mean_optimization_enrichment": 0.23831872348022248,
+      "mean_p_optimum": 0.005086599694576616,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.013911917533591453,
+        "SLOT-DEV-N3-MED-02": 0.002542470245089624,
+        "SLOT-DEV-N4-HIGH-01": 0.0012798941788377594,
+        "SLOT-DEV-N4-MED-01": 0.0026121168207876248
+      },
+      "rank": 10
+    },
+    {
+      "beta": 0.9,
+      "gamma": 0.3,
+      "grid_index": 9,
+      "maximin_p_optimum": 0.0012768890444478096,
+      "mean_optimization_enrichment": 0.37131314183073033,
+      "mean_p_optimum": 0.006815806263056546,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.012267044857559214,
+        "SLOT-DEV-N3-MED-02": 0.007441460992024511,
+        "SLOT-DEV-N4-HIGH-01": 0.0012768890444478096,
+        "SLOT-DEV-N4-MED-01": 0.006277830158194649
+      },
+      "rank": 11
+    },
+    {
+      "beta": 0.7,
+      "gamma": 0.1,
+      "grid_index": 3,
+      "maximin_p_optimum": 0.001194520626468239,
+      "mean_optimization_enrichment": 0.1553056159269485,
+      "mean_p_optimum": 0.0028357353593194182,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.005315350447048625,
+        "SLOT-DEV-N3-MED-02": 0.0025000314698337502,
+        "SLOT-DEV-N4-HIGH-01": 0.001194520626468239,
+        "SLOT-DEV-N4-MED-01": 0.0023330388939270586
+      },
+      "rank": 12
+    },
+    {
+      "beta": 0.7,
+      "gamma": 0.9,
+      "grid_index": 23,
+      "maximin_p_optimum": 0.0011540588260321723,
+      "mean_optimization_enrichment": 0.3546928374820565,
+      "mean_p_optimum": 0.006433537445742054,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.01028100639524841,
+        "SLOT-DEV-N3-MED-02": 0.002752123218131207,
+        "SLOT-DEV-N4-HIGH-01": 0.011546961343556426,
+        "SLOT-DEV-N4-MED-01": 0.0011540588260321723
+      },
+      "rank": 13
+    },
+    {
+      "beta": 0.7,
+      "gamma": 0.7,
+      "grid_index": 18,
+      "maximin_p_optimum": 0.0009900506957400141,
+      "mean_optimization_enrichment": 0.439361499139023,
+      "mean_p_optimum": 0.011498605222432734,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.007444186390430669,
+        "SLOT-DEV-N3-MED-02": 0.035646310850827166,
+        "SLOT-DEV-N4-HIGH-01": 0.0009900506957400141,
+        "SLOT-DEV-N4-MED-01": 0.0019138729527330835
+      },
+      "rank": 14
+    },
+    {
+      "beta": 0.1,
+      "gamma": 0.1,
+      "grid_index": 0,
+      "maximin_p_optimum": 0.0005909825342205776,
+      "mean_optimization_enrichment": 0.10000255238152463,
+      "mean_p_optimum": 0.002406566962604427,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.004592032456434279,
+        "SLOT-DEV-N3-MED-02": 0.003806137030531321,
+        "SLOT-DEV-N4-HIGH-01": 0.0006371158292315297,
+        "SLOT-DEV-N4-MED-01": 0.0005909825342205776
+      },
+      "rank": 15
+    },
+    {
+      "beta": 0.9,
+      "gamma": 0.9,
+      "grid_index": 24,
+      "maximin_p_optimum": 0.0005277231585373221,
+      "mean_optimization_enrichment": 0.791462254259191,
+      "mean_p_optimum": 0.017098426155610462,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.023041611174314802,
+        "SLOT-DEV-N3-MED-02": 0.02437007582722515,
+        "SLOT-DEV-N4-HIGH-01": 0.02045429446236457,
+        "SLOT-DEV-N4-MED-01": 0.0005277231585373221
+      },
+      "rank": 16
+    },
+    {
+      "beta": 0.5,
+      "gamma": 0.5,
+      "grid_index": 12,
+      "maximin_p_optimum": 0.0003351792129488466,
+      "mean_optimization_enrichment": 0.30721153341525675,
+      "mean_p_optimum": 0.0078327904562459,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.010854984858445783,
+        "SLOT-DEV-N3-MED-02": 0.018282792293013907,
+        "SLOT-DEV-N4-HIGH-01": 0.0003351792129488466,
+        "SLOT-DEV-N4-MED-01": 0.0018582054605750587
+      },
+      "rank": 17
+    },
+    {
+      "beta": 0.9,
+      "gamma": 0.1,
+      "grid_index": 4,
+      "maximin_p_optimum": 0.0002744496441232662,
+      "mean_optimization_enrichment": 0.3620379714260557,
+      "mean_p_optimum": 0.004957075581391204,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.0038458436295103087,
+        "SLOT-DEV-N3-MED-02": 0.006284724230768137,
+        "SLOT-DEV-N4-HIGH-01": 0.0002744496441232662,
+        "SLOT-DEV-N4-MED-01": 0.009423284821163107
+      },
+      "rank": 18
+    },
+    {
+      "beta": 0.5,
+      "gamma": 0.9,
+      "grid_index": 22,
+      "maximin_p_optimum": 0.0002479074430270642,
+      "mean_optimization_enrichment": 0.14884883955307635,
+      "mean_p_optimum": 0.002249536268241257,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.0036518520026852354,
+        "SLOT-DEV-N3-MED-02": 0.0002479074430270642,
+        "SLOT-DEV-N4-HIGH-01": 0.0029407335732375356,
+        "SLOT-DEV-N4-MED-01": 0.0021576520540151924
+      },
+      "rank": 19
+    },
+    {
+      "beta": 0.7,
+      "gamma": 0.3,
+      "grid_index": 8,
+      "maximin_p_optimum": 0.00021797007849841393,
+      "mean_optimization_enrichment": 0.3805717033201531,
+      "mean_p_optimum": 0.00804194667582523,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.009955136447573943,
+        "SLOT-DEV-N3-MED-02": 0.01680849212405643,
+        "SLOT-DEV-N4-HIGH-01": 0.00021797007849841393,
+        "SLOT-DEV-N4-MED-01": 0.0051861880531721355
+      },
+      "rank": 20
+    },
+    {
+      "beta": 0.9,
+      "gamma": 0.7,
+      "grid_index": 19,
+      "maximin_p_optimum": 0.00013249777602077894,
+      "mean_optimization_enrichment": 0.6699926064828688,
+      "mean_p_optimum": 0.018438966503246303,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.00886693865167714,
+        "SLOT-DEV-N3-MED-02": 0.06061441262035664,
+        "SLOT-DEV-N4-HIGH-01": 0.004142016964930647,
+        "SLOT-DEV-N4-MED-01": 0.00013249777602077894
+      },
+      "rank": 21
+    },
+    {
+      "beta": 0.3,
+      "gamma": 0.1,
+      "grid_index": 1,
+      "maximin_p_optimum": 7.106236445088843e-05,
+      "mean_optimization_enrichment": 0.02785963666954782,
+      "mean_p_optimum": 0.0005949171593612014,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.0017465201820624477,
+        "SLOT-DEV-N3-MED-02": 0.00021939003177735535,
+        "SLOT-DEV-N4-HIGH-01": 7.106236445088843e-05,
+        "SLOT-DEV-N4-MED-01": 0.00034269605915411414
+      },
+      "rank": 22
+    },
+    {
+      "beta": 0.9,
+      "gamma": 0.5,
+      "grid_index": 14,
+      "maximin_p_optimum": 3.660231111491934e-05,
+      "mean_optimization_enrichment": 0.15985444796530127,
+      "mean_p_optimum": 0.0032672519904297747,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.005581255621878996,
+        "SLOT-DEV-N3-MED-02": 0.005060482978981064,
+        "SLOT-DEV-N4-HIGH-01": 3.660231111491934e-05,
+        "SLOT-DEV-N4-MED-01": 0.0023906670497441207
+      },
+      "rank": 23
+    },
+    {
+      "beta": 0.7,
+      "gamma": 0.5,
+      "grid_index": 13,
+      "maximin_p_optimum": 3.376145291907195e-05,
+      "mean_optimization_enrichment": 0.1700089294808664,
+      "mean_p_optimum": 0.003964225294791077,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.003183671014715052,
+        "SLOT-DEV-N3-MED-02": 0.010916204746492712,
+        "SLOT-DEV-N4-HIGH-01": 3.376145291907195e-05,
+        "SLOT-DEV-N4-MED-01": 0.0017232639650374727
+      },
+      "rank": 24
+    },
+    {
+      "beta": 0.5,
+      "gamma": 0.1,
+      "grid_index": 2,
+      "maximin_p_optimum": 1.6730473074845865e-05,
+      "mean_optimization_enrichment": 0.06995549667988267,
+      "mean_p_optimum": 0.0018382688838912763,
+      "per_dev_p_optimum": {
+        "SLOT-DEV-N3-MED-01": 0.006682017353740289,
+        "SLOT-DEV-N3-MED-02": 1.6730473074845865e-05,
+        "SLOT-DEV-N4-HIGH-01": 0.0005519791880578689,
+        "SLOT-DEV-N4-MED-01": 0.00010234852069210147
+      },
+      "rank": 25
+    }
+  ],
+  "selection_rule": "maximize min_i P_i(optimum) across exactly four frozen DEV instances",
+  "source_stage4_landscape_sha256": "b6532d0d72d085530b8a8049aef6242171da80a7cb77a1b08f0fa8bff73b0703"
+}
