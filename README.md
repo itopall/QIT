@@ -8,15 +8,29 @@ QIT Solver provides a production-oriented optimization platform and solver servi
 
 ## Architecture
 
+```text
+Solver adapters
+        ↓
+Candidate pool
+        ↓
+Independent validation
+        ↓
+Best valid solution
+```
+
 The `qit_solver` package separates:
 
 1. **Problem Model & Parsing (`qit_solver.model`)**: Canonical dataclasses, JSON loaders, validation against malformed, duplicate, or contradictory definitions.
-2. **Candidate & Independent Validator (`qit_solver.validator`)**: Independent solution evaluator that recalculates objective values, enforces capacities, checks structural completeness and eligibility, without trusting solver-reported objectives. All solvers are subject to this identical validation boundary.
-3. **Exact Reference Solver (`qit_solver.exact_reference`)**: Exhaustive classical solver with deterministic lexicographical tie-breaking for small reference instances where guaranteed global optimum is safe to compute.
-4. **Classical Heuristic Solver (`qit_solver.classical_heuristic`)**: Scalable classical solver employing deterministic multi-start local search with bounded evaluation budgets, adaptive penalties, 1-opt local moves, and 2-opt swaps. Operates completely independently of the exact optimum.
-5. **Deterministic Solver Selector (`qit_solver.selector`)**: Explainable selection policy computing safe search-space estimates `product(len(eligible_options_for_task))`. Small instances (below threshold) route to `exact_reference`; larger instances route to `classical_heuristic`.
-6. **Service & Orchestration (`qit_solver.service`)**: High-level `solve()` API with automatic solver selection (`solver_id="auto"`), exact safety guards preventing accidental massive enumeration, and mandatory independent validation.
-7. **Command-Line Interface (`qit_solver.cli`)**: CLI tool supporting auto selection, explicit overrides (`--solver`), safety threshold tuning, and deliberate opt-in for exact enumeration (`--allow-unsafe-exact`).
+2. **Solver Adapters (`qit_solver.adapter`)**: Minimal explicit adapter contract (`SolverAdapter`) wrapping concrete solver implementations (`ExactReferenceAdapter`, `ClassicalHeuristicAdapter`). Adapters provide stable solver IDs, capability checks, and structured execution metadata.
+3. **Solver Registry (`qit_solver.registry`)**: Explicit, deterministic registry resolving production solvers without runtime module discovery or dynamic plugins.
+4. **Execution Plan (`qit_solver.execution_plan`)**: Separates solver selection from solver execution. Generates structured plans for single-solver modes (`auto`, `exact_reference`, `classical_heuristic`) and multi-solver competition (`compare`), enforcing search-space thresholds and exact safety guards.
+5. **Candidate Pool & Competition (`qit_solver.competition`)**: Manages candidate pools with immutable solver provenance. Deterministically selects the winning candidate strictly by the **lowest independently recalculated objective** among accepted feasible candidates (never ranking by solver-reported objectives). Breaks ties deterministically via explicit solver priority and sorted assignment representation.
+6. **Candidate & Independent Validator (`qit_solver.validator`)**: Independent solution evaluator that recalculates objective values, enforces capacities, checks structural completeness and eligibility, without trusting solver-reported objectives. All solvers pass through this identical independent validation boundary.
+7. **Exact Reference Solver (`qit_solver.exact_reference`)**: Exhaustive classical solver with deterministic lexicographical tie-breaking for small reference instances where guaranteed global optimum is safe to compute.
+8. **Classical Heuristic Solver (`qit_solver.classical_heuristic`)**: Scalable classical solver employing deterministic multi-start local search with bounded evaluation budgets, adaptive penalties, 1-opt local moves, and 2-opt swaps. Operates completely independently of the exact optimum.
+9. **Deterministic Solver Selector (`qit_solver.selector`)**: Explainable selection policy computing safe search-space estimates `product(len(eligible_options_for_task))`. Small instances (below threshold) route to `exact_reference`; larger instances route to `classical_heuristic`.
+10. **Service & Orchestration (`qit_solver.service`)**: High-level `solve()` and `solve_competition()` APIs with automatic solver selection (`solver_id="auto"`), multi-solver comparison (`solver_id="compare"`), failure isolation across solvers, exact safety guards preventing accidental massive enumeration, and mandatory independent validation.
+11. **Command-Line Interface (`qit_solver.cli`)**: CLI tool supporting auto selection, explicit overrides (`--solver`), multi-solver comparison (`--solver compare`), safety threshold tuning, and deliberate opt-in for exact enumeration (`--allow-unsafe-exact`).
 
 ## Quickstart
 
@@ -26,6 +40,12 @@ Solve a problem JSON file using default automatic selection:
 
 ```bash
 python3 -m qit_solver solve examples/resource_allocation_sample.json
+```
+
+Run multi-solver comparison mode:
+
+```bash
+python3 -m qit_solver solve examples/resource_allocation_sample.json --solver compare
 ```
 
 Explicitly override solver selection:
@@ -38,62 +58,131 @@ python3 -m qit_solver solve examples/resource_allocation_sample.json --solver cl
 python3 -m qit_solver solve examples/resource_allocation_sample.json --solver exact_reference
 ```
 
-If an instance exceeds the exact solver safety guard (default 50,000 combinations), accidental exhaustive enumeration is blocked. To force execution:
+If an instance exceeds the exact solver safety guard (default 50,000 combinations), accidental exhaustive enumeration is blocked. In `compare` mode on large instances, unsafe exact enumeration is safely skipped by default with an explicit skip reason. To force execution:
 
 ```bash
 python3 -m qit_solver solve large_problem.json --solver exact_reference --allow-unsafe-exact
 ```
 
-Output is emitted to `stdout` as structured JSON:
+Output is emitted to `stdout` as structured JSON. In `compare` mode, output includes the execution plan, candidate pool diagnostics, and winner:
 
 ```json
 {
   "problem_id": "example_resource_allocation_01",
   "problem_type": "constrained_resource_allocation",
-  "solver_id": "exact_reference",
-  "solver_status": "OPTIMAL",
-  "assignment": {
+  "requested_mode": "compare",
+  "execution_plan": {
+    "requested_mode": "compare",
+    "solvers_to_execute": [
+      "exact_reference",
+      "classical_heuristic"
+    ],
+    "skipped_solvers": {},
+    "reason": "Comparison mode executing both exact_reference and classical_heuristic within safety guard (36 <= 50000).",
+    "estimated_exact_search_space": 36,
+    "selection_threshold": 10000,
+    "safety_guard": 50000,
+    "allow_unsafe_exact": false
+  },
+  "candidate_count": 2,
+  "accepted_candidate_count": 2,
+  "rejected_candidate_count": 0,
+  "skipped_solver_count": 0,
+  "execution_failure_count": 0,
+  "winner_solver": "exact_reference",
+  "winner_assignment": {
     "TaskA": "Worker1",
     "TaskB": "Worker1",
     "TaskC": "Worker2",
     "TaskD": "DROP"
   },
-  "solver_reported_objective": 14.0,
-  "recalculated_objective": 14.0,
-  "is_feasible": true,
-  "resource_usage": {
-    "Worker1": 2,
-    "Worker2": 1
-  },
-  "validation_status": "VALID",
-  "validation_report": {
-    "is_structurally_valid": true,
-    "is_feasible": true,
-    "recalculated_objective": 14.0,
-    "resource_usage": {
-      "Worker1": 2,
-      "Worker2": 1
+  "winner_recalculated_objective": 14.0,
+  "winner_validation_status": "VALID",
+  "candidates": [
+    {
+      "solver_id": "exact_reference",
+      "solver_status": "OPTIMAL",
+      "assignment": {
+        "TaskA": "Worker1",
+        "TaskB": "Worker1",
+        "TaskC": "Worker2",
+        "TaskD": "DROP"
+      },
+      "solver_reported_objective": 14.0,
+      "recalculated_objective": 14.0,
+      "objective_integrity_status": "MATCH",
+      "is_accepted": true,
+      "rejection_reason": null,
+      "is_execution_failure": false,
+      "execution_error": null,
+      "solver_metadata": {
+        "method": "exhaustive_enumeration",
+        "tie_breaking": "lexicographical_ascending"
+      },
+      "validation_report": {
+        "is_structurally_valid": true,
+        "is_feasible": true,
+        "recalculated_objective": 14.0,
+        "resource_usage": {
+          "Worker1": 2,
+          "Worker2": 1
+        },
+        "capacity_violations": {
+          "Worker1": 0,
+          "Worker2": 0
+        },
+        "total_capacity_violations": 0,
+        "validation_status": "VALID",
+        "objective_integrity_status": "MATCH",
+        "is_objective_consistent": true,
+        "error_messages": []
+      }
     },
-    "capacity_violations": {
-      "Worker1": 0,
-      "Worker2": 0
-    },
-    "total_capacity_violations": 0,
-    "validation_status": "VALID",
-    "objective_integrity_status": "MATCH",
-    "is_objective_consistent": true,
-    "error_messages": []
-  },
-  "objective_integrity_status": "MATCH",
-  "is_objective_consistent": true,
-  "metadata": {
-    "method": "exhaustive_enumeration",
-    "tie_breaking": "lexicographical_ascending",
-    "requested_solver": "auto",
-    "selected_solver": "exact_reference",
-    "estimated_exact_search_space": 36,
-    "exact_selection_threshold": 10000,
-    "selection_reason": "Estimated exact search space (36) is within configured threshold (10000). Using exact_reference for global optimality."
+    {
+      "solver_id": "classical_heuristic",
+      "solver_status": "SUCCESS",
+      "assignment": {
+        "TaskA": "Worker1",
+        "TaskB": "Worker1",
+        "TaskC": "Worker2",
+        "TaskD": "DROP"
+      },
+      "solver_reported_objective": 14.0,
+      "recalculated_objective": 14.0,
+      "objective_integrity_status": "MATCH",
+      "is_accepted": true,
+      "rejection_reason": null,
+      "is_execution_failure": false,
+      "execution_error": null,
+      "solver_metadata": {
+        "method": "deterministic_multi_start_local_search",
+        "starts_executed": 5,
+        "moves_accepted": 0,
+        "evaluations_performed": 29,
+        "termination_reason": "budget_exhausted_or_local_optima_reached"
+      },
+      "validation_report": {
+        "is_structurally_valid": true,
+        "is_feasible": true,
+        "recalculated_objective": 14.0,
+        "resource_usage": {
+          "Worker1": 2,
+          "Worker2": 1
+        },
+        "capacity_violations": {
+          "Worker1": 0,
+          "Worker2": 0
+        },
+        "total_capacity_violations": 0,
+        "validation_status": "VALID",
+        "objective_integrity_status": "MATCH",
+        "is_objective_consistent": true,
+        "error_messages": []
+      }
+    }
+  ],
+  "diagnostics": {
+    "execution_notes": []
   }
 }
 ```
@@ -101,7 +190,7 @@ Output is emitted to `stdout` as structured JSON:
 ### Python API Usage
 
 ```python
-from qit_solver import load_problem_from_file, solve
+from qit_solver import load_problem_from_file, solve, solve_competition
 
 problem = load_problem_from_file("examples/resource_allocation_sample.json")
 
@@ -112,6 +201,11 @@ print("Selected solver:", result.metadata["selected_solver"])
 print("Feasible:", result.is_feasible)
 print("Objective:", result.recalculated_objective)
 print("Assignment:", result.assignment)
+
+# Multi-solver competition mode
+competition = solve_competition(problem)
+print("Winner solver:", competition.winner_solver)
+print("Winner recalculated objective:", competition.winner_recalculated_objective)
 ```
 
 ## Running Tests

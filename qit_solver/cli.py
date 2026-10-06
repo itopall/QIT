@@ -9,13 +9,15 @@ import sys
 from qit_solver.constants import (
     AUTO_SOLVER_ID,
     CLASSICAL_HEURISTIC_SOLVER_ID,
+    COMPARE_MODE,
     DEFAULT_EXACT_SAFETY_GUARD,
     DEFAULT_EXACT_SEARCH_SPACE_LIMIT,
     EXACT_REFERENCE_SOLVER_ID,
+    SUPPORTED_SOLVER_IDS,
 )
 from qit_solver.exceptions import QITSolverError
 from qit_solver.model import load_problem_from_file
-from qit_solver.service import solve
+from qit_solver.service import solve, solve_competition
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -30,8 +32,8 @@ def main(argv: list[str] | None = None) -> int:
     solve_parser.add_argument(
         "--solver",
         default=AUTO_SOLVER_ID,
-        choices=[AUTO_SOLVER_ID, EXACT_REFERENCE_SOLVER_ID, CLASSICAL_HEURISTIC_SOLVER_ID],
-        help=f"Solver engine ID (default: {AUTO_SOLVER_ID})",
+        choices=list(SUPPORTED_SOLVER_IDS),
+        help=f"Solver engine ID or mode (default: {AUTO_SOLVER_ID})",
     )
     solve_parser.add_argument(
         "--threshold",
@@ -59,16 +61,31 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         problem = load_problem_from_file(args.problem_file)
-        result = solve(
-            problem,
-            solver_id=args.solver,
-            threshold=args.threshold,
-            safety_guard=args.safety_guard,
-            allow_unsafe_exact=args.allow_unsafe_exact,
-        )
-        # Emit structured JSON to stdout
-        print(json.dumps(result.to_dict(), indent=2))
-        return 0
+
+        if args.solver == COMPARE_MODE:
+            # Produce full competition result JSON
+            comp_res = solve_competition(
+                problem,
+                requested_mode=COMPARE_MODE,
+                threshold=args.threshold,
+                safety_guard=args.safety_guard,
+                allow_unsafe_exact=args.allow_unsafe_exact,
+            )
+            print(json.dumps(comp_res.to_dict(), indent=2))
+            if comp_res.winner_solver is None:
+                return 2
+            return 0
+        else:
+            result = solve(
+                problem,
+                solver_id=args.solver,
+                threshold=args.threshold,
+                safety_guard=args.safety_guard,
+                allow_unsafe_exact=args.allow_unsafe_exact,
+            )
+            # Emit structured JSON to stdout
+            print(json.dumps(result.to_dict(), indent=2))
+            return 0
     except QITSolverError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

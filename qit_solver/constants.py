@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-# Solver IDs
+# Solver IDs and Modes
 EXACT_REFERENCE_SOLVER_ID = "exact_reference"
 CLASSICAL_HEURISTIC_SOLVER_ID = "classical_heuristic"
 AUTO_SOLVER_ID = "auto"
+COMPARE_MODE = "compare"
 
 SUPPORTED_SOLVER_IDS = (
     AUTO_SOLVER_ID,
     EXACT_REFERENCE_SOLVER_ID,
     CLASSICAL_HEURISTIC_SOLVER_ID,
+    COMPARE_MODE,
 )
 
 # Deterministic threshold for exact enumeration search space

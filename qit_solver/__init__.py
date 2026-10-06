@@ -1,12 +1,25 @@
 """QIT Solver MVP - Production-oriented optimization engine."""
 
+from qit_solver.adapter import (
+    ClassicalHeuristicAdapter,
+    ExactReferenceAdapter,
+    SolverAdapter,
+    SolverCapability,
+)
 from qit_solver.classical_heuristic import (
     DEFAULT_HEURISTIC_SEEDS,
     solve_classical_heuristic,
 )
+from qit_solver.competition import (
+    CandidatePool,
+    CandidateRecord,
+    CompetitionResult,
+    select_best_valid_candidate,
+)
 from qit_solver.constants import (
     AUTO_SOLVER_ID,
     CLASSICAL_HEURISTIC_SOLVER_ID,
+    COMPARE_MODE,
     DEFAULT_EXACT_SAFETY_GUARD,
     DEFAULT_EXACT_SEARCH_SPACE_LIMIT,
     EXACT_REFERENCE_SOLVER_ID,
@@ -19,6 +32,10 @@ from qit_solver.exceptions import (
     SolutionValidationError,
     SolverExecutionError,
 )
+from qit_solver.execution_plan import (
+    ExecutionPlan,
+    build_execution_plan,
+)
 from qit_solver.model import (
     ResourceAllocationProblem,
     is_finite_number,
@@ -26,12 +43,21 @@ from qit_solver.model import (
     load_problem_from_json,
     parse_problem_dict,
 )
+from qit_solver.registry import (
+    SolverRegistry,
+    create_default_registry,
+)
 from qit_solver.selector import (
     SolverDecision,
     compute_exact_search_space,
     select_solver,
 )
-from qit_solver.service import SolverResult, solve
+from qit_solver.service import (
+    SolverResult,
+    solve,
+    solve_competition,
+    validate_and_record_candidate,
+)
 from qit_solver.validator import (
     OBJECTIVE_INTEGRITY_MATCH,
     OBJECTIVE_INTEGRITY_MISMATCH,
@@ -55,14 +81,29 @@ __all__ = [
     "CandidateAssignment",
     "ValidationReport",
     "SolverResult",
+    "SolverAdapter",
+    "SolverCapability",
+    "ExactReferenceAdapter",
+    "ClassicalHeuristicAdapter",
+    "SolverRegistry",
+    "create_default_registry",
+    "ExecutionPlan",
+    "build_execution_plan",
+    "CandidateRecord",
+    "CandidatePool",
+    "CompetitionResult",
+    "select_best_valid_candidate",
     "EXACT_REFERENCE_SOLVER_ID",
     "CLASSICAL_HEURISTIC_SOLVER_ID",
     "AUTO_SOLVER_ID",
+    "COMPARE_MODE",
     "SUPPORTED_SOLVER_IDS",
     "DEFAULT_EXACT_SEARCH_SPACE_LIMIT",
     "DEFAULT_EXACT_SAFETY_GUARD",
     "DEFAULT_HEURISTIC_SEEDS",
     "solve",
+    "solve_competition",
+    "validate_and_record_candidate",
     "solve_exact_reference",
     "solve_classical_heuristic",
     "select_solver",
