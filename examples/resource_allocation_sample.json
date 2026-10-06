@@ -1,0 +1,43 @@
+{
+  "problem_id": "example_resource_allocation_01",
+  "problem_type": "constrained_resource_allocation",
+  "tasks": ["TaskA", "TaskB", "TaskC", "TaskD"],
+  "resources": ["Worker1", "Worker2"],
+  "capacities": {
+    "Worker1": 2,
+    "Worker2": 1
+  },
+  "cost_matrix": {
+    "TaskA": {
+      "Worker1": 3.0,
+      "Worker2": 2.0,
+      "DROP": 10.0
+    },
+    "TaskB": {
+      "Worker1": 1.0,
+      "Worker2": 5.0,
+      "DROP": 10.0
+    },
+    "TaskC": {
+      "Worker1": 4.0,
+      "Worker2": 2.0,
+      "DROP": 10.0
+    },
+    "TaskD": {
+      "Worker1": 6.0,
+      "Worker2": 7.0,
+      "DROP": 8.0
+    }
+  },
+  "drop_enabled": true,
+  "drop_option": "DROP",
+  "task_eligibility": {
+    "TaskA": ["Worker1", "Worker2", "DROP"],
+    "TaskB": ["Worker1", "Worker2", "DROP"],
+    "TaskC": ["Worker1", "Worker2"],
+    "TaskD": ["Worker1", "Worker2", "DROP"]
+  },
+  "metadata": {
+    "description": "Example 4-task, 2-worker resource allocation problem with capacities, differing costs, eligibility constraints, and DROP."
+  }
+}
