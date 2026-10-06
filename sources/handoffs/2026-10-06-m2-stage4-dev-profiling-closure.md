@@ -11,6 +11,8 @@ Subject: M2 Stage 4 DEV Evidence Generated and Firewalled; Stage 5 PARAMETER_FRE
 
 Milestone 2 Stage 4 (`M2 Stage 4 — DEV Execution & Profiling`) has completed successfully under strict EVAL firewall enforcement. All profiling objectives A through H were executed exclusively against the four canonical DEV instances (`SLOT-DEV-N3-MED-01`, `SLOT-DEV-N3-MED-02`, `SLOT-DEV-N4-HIGH-01`, `SLOT-DEV-N4-MED-01`).
 
+Canonical starting Git parent was `90916a3f6aa6d36687dca9c49af7b4bf7aa315ce` (`docs: freeze QIT M2 instance set`, tree `90c82027b631110ff299b9e61b9ea01b51af70b3`).
+
 Zero EVAL instance payloads, cost matrices, ground-truth structures, or performance indicators were inspected, evaluated, or utilized. Real QPU execution remains strictly prohibited.
 
 All parameters, transpiler policies, shot budgets, and QOE operating thresholds remain **UNFROZEN** and are delivered as objective evidence for human-reviewed Stage 5 decisions.
@@ -89,7 +91,18 @@ Location: `sources/experiments/m2_stage4_dev/`
 
 ---
 
-## 4. Next Lifecycle Gate
+## 4. Git Provenance & Starting Commit Resolution
+
+- **Canonical Starting Commit**: `90916a3f6aa6d36687dca9c49af7b4bf7aa315ce` (`docs: freeze QIT M2 instance set`)
+- **Starting Tree Hash**: `90c82027b631110ff299b9e61b9ea01b51af70b3`
+- **Stage 4 Evidence Commit**: `a741fa658498cd5025be77c0c28415f7f40b3bf4` (`exp: profile QIT M2 DEV evidence`)
+- **Parent of Stage 4 Commit**: `90916a3f6aa6d36687dca9c49af7b4bf7aa315ce` (matches canonical Stage 3 tree and commit)
+- **Provenance Discrepancy Resolution**:
+  The accepted Stage 3 completion report text cited commit hash `90916a3a492fdb2112d7b6703554ff10e057ba15`. Git forensic audit conclusively establishes that `90916a3a492fdb2112d7b6703554ff10e057ba15` does not exist and has never existed in Git history or reflog. The actual commit created at Stage 3 closure was `90916a3f6aa6d36687dca9c49af7b4bf7aa315ce` (short hash `90916a3`). The suffix in the Stage 3 completion report was a reporting transcription error (hallucinated 33-hex suffix following `git log --oneline`). Stage 4 started directly from `90916a3f6aa6d36687dca9c49af7b4bf7aa315ce` with tree `90c82027b631110ff299b9e61b9ea01b51af70b3`. The parent chain `80e9b30ce45790ef380340c000df6050af1f6936` -> `90916a3f6aa6d36687dca9c49af7b4bf7aa315ce` -> `a741fa658498cd5025be77c0c28415f7f40b3bf4` is unbroken and verified.
+
+---
+
+## 5. Next Lifecycle Gate
 
 `STAGE_5_PARAMETER_FREEZE_PENDING`
 
