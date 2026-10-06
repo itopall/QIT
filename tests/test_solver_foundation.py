@@ -276,8 +276,16 @@ def test_deliberately_incorrect_solver_reported_objective():
         solver_reported_objective=-50.0,  # bogus
     )
     report = validate_candidate_solution(prob, candidate)
-    assert report.recalculated_objective != candidate.solver_reported_objective
+    assert report.is_feasible
     assert report.recalculated_objective == 8.0
+    assert report.recalculated_objective != candidate.solver_reported_objective
+    assert report.objective_integrity_status == "MISMATCH"
+    assert report.is_objective_consistent is False
+    assert any("Objective integrity mismatch" in msg for msg in report.error_messages)
+
+    # Orchestration boundary must reject such a candidate with SolutionValidationError
+    with pytest.raises(SolutionValidationError, match="objective integrity"):
+        solve(prob, candidate=candidate)
 
 
 # 11. Infeasible candidate detection
@@ -358,3 +366,182 @@ def test_m2_style_compatibility():
     assert res.assignment["0"] == m2_inst["exact_optimum_assignment"][0]
     assert res.assignment["1"] == m2_inst["exact_optimum_assignment"][1]
     assert res.assignment["2"] == m2_inst["exact_optimum_assignment"][2]
+
+
+# 15. Strict boolean parsing regression tests
+def test_strict_boolean_parsing():
+    # "drop_enabled": "false" rejected
+    data_str_false = sample_valid_dict()
+    data_str_false["drop_enabled"] = "false"
+    with pytest.raises(ProblemValidationError, match="'drop_enabled' must be a boolean"):
+        parse_problem_dict(data_str_false)
+
+    # "drop_enabled": "true" rejected
+    data_str_true = sample_valid_dict()
+    data_str_true["drop_enabled"] = "true"
+    with pytest.raises(ProblemValidationError, match="'drop_enabled' must be a boolean"):
+        parse_problem_dict(data_str_true)
+
+    # numeric 0 rejected
+    data_zero = sample_valid_dict()
+    data_zero["drop_enabled"] = 0
+    with pytest.raises(ProblemValidationError, match="'drop_enabled' must be a boolean"):
+        parse_problem_dict(data_zero)
+
+    # numeric 1 rejected
+    data_one = sample_valid_dict()
+    data_one["drop_enabled"] = 1
+    with pytest.raises(ProblemValidationError, match="'drop_enabled' must be a boolean"):
+        parse_problem_dict(data_one)
+
+    # null / None rejected
+    data_null = sample_valid_dict()
+    data_null["drop_enabled"] = None
+    with pytest.raises(ProblemValidationError, match="'drop_enabled' must be a boolean"):
+        parse_problem_dict(data_null)
+
+    # list rejected
+    data_list = sample_valid_dict()
+    data_list["drop_enabled"] = []
+    with pytest.raises(ProblemValidationError, match="'drop_enabled' must be a boolean"):
+        parse_problem_dict(data_list)
+
+    # object rejected
+    data_obj = sample_valid_dict()
+    data_obj["drop_enabled"] = {}
+    with pytest.raises(ProblemValidationError, match="'drop_enabled' must be a boolean"):
+        parse_problem_dict(data_obj)
+
+    # Direct model construction also rejects non-boolean drop_enabled
+    with pytest.raises(ProblemValidationError, match="'drop_enabled' must be a boolean"):
+        ResourceAllocationProblem(
+            problem_id="prob_direct",
+            problem_type="constrained_resource_allocation",
+            tasks=["T0"],
+            resources=["R1"],
+            capacities={"R1": 1},
+            cost_matrix={"T0": {"R1": 1.0}},
+            drop_enabled=0,  # type: ignore
+        )
+
+    with pytest.raises(ProblemValidationError, match="'drop_enabled' must be a boolean"):
+        ResourceAllocationProblem(
+            problem_id="prob_direct",
+            problem_type="constrained_resource_allocation",
+            tasks=["T0"],
+            resources=["R1"],
+            capacities={"R1": 1},
+            cost_matrix={"T0": {"R1": 1.0}},
+            drop_enabled="false",  # type: ignore
+        )
+
+    # Valid booleans True and False are accepted
+    data_valid_true = sample_valid_dict()
+    data_valid_true["drop_enabled"] = True
+    prob_true = parse_problem_dict(data_valid_true)
+    assert prob_true.drop_enabled is True
+
+    data_valid_false = sample_valid_dict()
+    data_valid_false["drop_enabled"] = False
+    data_valid_false["capacities"]["R1"] = 3
+    prob_false = parse_problem_dict(data_valid_false)
+    assert prob_false.drop_enabled is False
+
+
+# 16. Finite numeric validation regression tests
+def test_finite_numeric_validation():
+    # NaN cost rejected
+    data_nan = sample_valid_dict()
+    data_nan["cost_matrix"]["T0"]["R1"] = float("nan")
+    with pytest.raises(ProblemValidationError, match="finite numeric value"):
+        parse_problem_dict(data_nan)
+
+    # +Infinity cost rejected
+    data_inf = sample_valid_dict()
+    data_inf["cost_matrix"]["T0"]["R1"] = float("inf")
+    with pytest.raises(ProblemValidationError, match="finite numeric value"):
+        parse_problem_dict(data_inf)
+
+    # -Infinity cost rejected
+    data_neginf = sample_valid_dict()
+    data_neginf["cost_matrix"]["T0"]["R1"] = float("-inf")
+    with pytest.raises(ProblemValidationError, match="finite numeric value"):
+        parse_problem_dict(data_neginf)
+
+    # Boolean masquerading as cost rejected
+    data_bool_cost = sample_valid_dict()
+    data_bool_cost["cost_matrix"]["T0"]["R1"] = True
+    with pytest.raises(ProblemValidationError, match="finite numeric value"):
+        parse_problem_dict(data_bool_cost)
+
+    # Non-finite DROP penalty via drop_penalties path
+    data_drop_nan = sample_valid_dict()
+    data_drop_nan["drop_penalties"] = {"T0": float("nan"), "T1": 10.0, "T2": 10.0}
+    with pytest.raises(ProblemValidationError, match="finite numeric value"):
+        parse_problem_dict(data_drop_nan)
+
+    data_drop_inf = sample_valid_dict()
+    data_drop_inf["drop_penalties"] = {"T0": float("inf"), "T1": 10.0, "T2": 10.0}
+    with pytest.raises(ProblemValidationError, match="finite numeric value"):
+        parse_problem_dict(data_drop_inf)
+
+    data_drop_neginf = sample_valid_dict()
+    data_drop_neginf["drop_penalties"] = {"T0": float("-inf"), "T1": 10.0, "T2": 10.0}
+    with pytest.raises(ProblemValidationError, match="finite numeric value"):
+        parse_problem_dict(data_drop_neginf)
+
+    data_drop_bool = sample_valid_dict()
+    data_drop_bool["drop_penalties"] = {"T0": False, "T1": 10.0, "T2": 10.0}
+    with pytest.raises(ProblemValidationError, match="finite numeric value"):
+        parse_problem_dict(data_drop_bool)
+
+    # Non-finite DROP penalty via cost_matrix DROP option path
+    data_cost_drop_nan = sample_valid_dict()
+    data_cost_drop_nan["cost_matrix"]["T0"]["DROP"] = float("nan")
+    with pytest.raises(ProblemValidationError, match="finite numeric value"):
+        parse_problem_dict(data_cost_drop_nan)
+
+    data_cost_drop_inf = sample_valid_dict()
+    data_cost_drop_inf["cost_matrix"]["T0"]["DROP"] = float("inf")
+    with pytest.raises(ProblemValidationError, match="finite numeric value"):
+        parse_problem_dict(data_cost_drop_inf)
+
+    data_cost_drop_neginf = sample_valid_dict()
+    data_cost_drop_neginf["cost_matrix"]["T0"]["DROP"] = float("-inf")
+    with pytest.raises(ProblemValidationError, match="finite numeric value"):
+        parse_problem_dict(data_cost_drop_neginf)
+
+    # Valid finite float costs still work properly
+    data_valid_floats = sample_valid_dict()
+    data_valid_floats["cost_matrix"]["T0"]["R1"] = 3.75
+    data_valid_floats["cost_matrix"]["T0"]["R2"] = 5.25
+    data_valid_floats["cost_matrix"]["T0"]["DROP"] = 10.5
+    prob_floats = parse_problem_dict(data_valid_floats)
+    assert prob_floats.get_cost("T0", "R1") == 3.75
+    result = solve(prob_floats)
+    assert result.is_feasible
+    assert result.validation_status == "VALID"
+    assert result.objective_integrity_status == "MATCH"
+    assert result.is_objective_consistent is True
+
+
+# 17. Candidate without reported objective can still be independently validated
+def test_candidate_without_reported_objective():
+    prob = parse_problem_dict(sample_valid_dict())
+    candidate = CandidateAssignment(
+        assignment={"T0": "R1", "T1": "R2", "T2": "R1"},
+        solver_reported_objective=None,
+    )
+    report = validate_candidate_solution(prob, candidate)
+    assert report.is_feasible
+    assert report.recalculated_objective == 8.0
+    assert report.objective_integrity_status == "NOT_REPORTED"
+    assert report.is_objective_consistent is None
+
+    result = solve(prob, candidate=candidate)
+    assert result.is_feasible
+    assert result.validation_status == "VALID"
+    assert result.recalculated_objective == 8.0
+    assert result.solver_reported_objective is None
+    assert result.objective_integrity_status == "NOT_REPORTED"
+    assert result.is_objective_consistent is None

@@ -8,7 +8,12 @@ from typing import Any, Dict, List, Optional
 from qit_solver.exact_reference import EXACT_REFERENCE_SOLVER_ID, solve_exact_reference
 from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import ResourceAllocationProblem
-from qit_solver.validator import CandidateAssignment, ValidationReport, validate_candidate_solution
+from qit_solver.validator import (
+    OBJECTIVE_INTEGRITY_MISMATCH,
+    CandidateAssignment,
+    ValidationReport,
+    validate_candidate_solution,
+)
 
 
 @dataclass(frozen=True)
@@ -26,6 +31,8 @@ class SolverResult:
     resource_usage: Dict[str, int]
     validation_status: str
     validation_report: ValidationReport
+    objective_integrity_status: str = "MATCH"
+    is_objective_consistent: Optional[bool] = True
     metadata: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
@@ -41,6 +48,8 @@ class SolverResult:
             "is_feasible": self.is_feasible,
             "resource_usage": dict(self.resource_usage),
             "validation_status": self.validation_status,
+            "objective_integrity_status": self.objective_integrity_status,
+            "is_objective_consistent": self.is_objective_consistent,
             "validation_report": self.validation_report.to_dict(),
         }
         if self.metadata is not None:
@@ -51,6 +60,7 @@ class SolverResult:
 def solve(
     problem: ResourceAllocationProblem,
     solver_id: str = EXACT_REFERENCE_SOLVER_ID,
+    candidate: Optional[CandidateAssignment] = None,
 ) -> SolverResult:
     """Solve a canonical problem, independently validate the candidate, and return structured result.
 
@@ -60,31 +70,41 @@ def solve(
     Args:
         problem: Canonical ResourceAllocationProblem instance.
         solver_id: Target solver identifier. In MVP Task 1, only 'exact_reference' is supported.
+        candidate: Optional precomputed candidate assignment. If omitted, the solver is invoked.
 
     Returns:
         SolverResult with independent validation and recalculated objective.
 
     Raises:
         SolverExecutionError: If solver fails or solver is unsupported.
-        SolutionValidationError: If the solver candidate fails validation.
+        SolutionValidationError: If the solver candidate fails validation (feasibility or objective integrity).
     """
-    if solver_id != EXACT_REFERENCE_SOLVER_ID:
-        raise SolverExecutionError(f"Unsupported solver_id '{solver_id}'. Supported: ['{EXACT_REFERENCE_SOLVER_ID}']")
+    if candidate is None:
+        if solver_id != EXACT_REFERENCE_SOLVER_ID:
+            raise SolverExecutionError(f"Unsupported solver_id '{solver_id}'. Supported: ['{EXACT_REFERENCE_SOLVER_ID}']")
 
-    # 1. Execute solver to obtain candidate
-    candidate: CandidateAssignment = solve_exact_reference(problem)
+        # 1. Execute solver to obtain candidate
+        candidate = solve_exact_reference(problem)
 
     # 2. Independent validation (DOES NOT trust solver-reported objective)
     report: ValidationReport = validate_candidate_solution(problem, candidate)
 
-    # 3. Guard against validation failure
+    # 3. Guard against feasibility and structural validation failure
     if not report.is_feasible or not report.is_structurally_valid:
         error_details = "; ".join(report.error_messages)
         raise SolutionValidationError(
             f"Candidate solution from solver '{solver_id}' failed independent validation: {error_details}"
         )
 
-    # 4. Construct final structured result
+    # 4. Guard against objective integrity disagreement
+    if report.objective_integrity_status == OBJECTIVE_INTEGRITY_MISMATCH:
+        raise SolutionValidationError(
+            f"Candidate solution from solver '{solver_id}' failed independent objective integrity validation: "
+            f"solver reported objective {candidate.solver_reported_objective}, "
+            f"but independently recalculated objective is {report.recalculated_objective}."
+        )
+
+    # 5. Construct final structured result
     return SolverResult(
         problem_id=problem.problem_id,
         problem_type=problem.problem_type,
@@ -97,5 +117,7 @@ def solve(
         resource_usage=dict(report.resource_usage),
         validation_status=report.validation_status,
         validation_report=report,
+        objective_integrity_status=report.objective_integrity_status,
+        is_objective_consistent=report.is_objective_consistent,
         metadata=candidate.metadata,
     )

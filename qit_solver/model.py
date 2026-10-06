@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 
@@ -10,6 +11,11 @@ from qit_solver.exceptions import ProblemValidationError
 
 SUPPORTED_PROBLEM_FAMILIES = ("constrained_resource_allocation",)
 DEFAULT_DROP_OPTION = "DROP"
+
+
+def is_finite_number(val: Any) -> bool:
+    """Return True if val is a finite real number (int or float, excluding bool, NaN, Inf)."""
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
 
 
 @dataclass(frozen=True)
@@ -127,7 +133,9 @@ def validate_resource_allocation_problem(problem: ResourceAllocationProblem) -> 
 
     # 5. drop configuration
     if not isinstance(problem.drop_enabled, bool):
-        raise ProblemValidationError("drop_enabled must be a boolean.")
+        raise ProblemValidationError(
+            f"'drop_enabled' must be a boolean, got {type(problem.drop_enabled).__name__}: {problem.drop_enabled!r}."
+        )
     if problem.drop_enabled:
         if not isinstance(problem.drop_option, str) or not problem.drop_option.strip():
             raise ProblemValidationError("drop_option must be a non-empty string.")
@@ -188,15 +196,26 @@ def validate_resource_allocation_problem(problem: ResourceAllocationProblem) -> 
     if not isinstance(problem.cost_matrix, dict):
         raise ProblemValidationError("cost_matrix must be a dictionary.")
 
+    for t, task_costs in problem.cost_matrix.items():
+        if not isinstance(task_costs, dict):
+            raise ProblemValidationError(f"cost_matrix[{t}] must be a dictionary.")
+        for opt, cost_val in task_costs.items():
+            if not is_finite_number(cost_val):
+                raise ProblemValidationError(
+                    f"Cost for task '{t}', option '{opt}' must be a finite numeric value, got {cost_val!r}."
+                )
+
     for t in problem.tasks:
         if t not in problem.cost_matrix:
             raise ProblemValidationError(f"Missing cost_matrix entry for task '{t}'.")
         task_costs = problem.cost_matrix[t]
-        if not isinstance(task_costs, dict):
-            raise ProblemValidationError(f"cost_matrix[{t}] must be a dictionary.")
 
         # Determine what options this task can take
-        allowed_opts = problem.task_eligibility[t] if problem.task_eligibility and t in problem.task_eligibility else list(all_options_set)
+        allowed_opts = (
+            problem.task_eligibility[t]
+            if problem.task_eligibility and t in problem.task_eligibility
+            else list(all_options_set)
+        )
 
         for opt in allowed_opts:
             if opt == problem.drop_option and problem.drop_enabled:
@@ -207,18 +226,11 @@ def validate_resource_allocation_problem(problem: ResourceAllocationProblem) -> 
                     raise ProblemValidationError(
                         f"Missing drop penalty/cost for task '{t}'."
                     )
-                cost_val = problem.drop_penalties[t] if has_penalty else task_costs[opt]
             else:
                 if opt not in task_costs:
                     raise ProblemValidationError(
                         f"Missing cost for task '{t}' and option '{opt}'."
                     )
-                cost_val = task_costs[opt]
-
-            if not isinstance(cost_val, (int, float)) or isinstance(cost_val, bool):
-                raise ProblemValidationError(
-                    f"Cost for task '{t}', option '{opt}' must be a numeric value, got {type(cost_val)}."
-                )
 
     # Validate drop_penalties structure if provided
     if problem.drop_penalties is not None:
@@ -227,9 +239,9 @@ def validate_resource_allocation_problem(problem: ResourceAllocationProblem) -> 
         for t, penalty in problem.drop_penalties.items():
             if t not in task_set:
                 raise ProblemValidationError(f"Unknown task '{t}' in drop_penalties.")
-            if not isinstance(penalty, (int, float)) or isinstance(penalty, bool):
+            if not is_finite_number(penalty):
                 raise ProblemValidationError(
-                    f"Drop penalty for task '{t}' must be a numeric value, got {type(penalty)}."
+                    f"Drop penalty for task '{t}' must be a finite numeric value, got {penalty!r}."
                 )
 
 
@@ -273,7 +285,15 @@ def parse_problem_dict(data: Mapping[str, Any]) -> ResourceAllocationProblem:
 
     # Resources & Drop option
     drop_option = data.get("drop_option", DEFAULT_DROP_OPTION)
-    drop_enabled = data.get("drop_enabled", True)
+    if "drop_enabled" in data:
+        raw_drop_enabled = data["drop_enabled"]
+        if not isinstance(raw_drop_enabled, bool):
+            raise ProblemValidationError(
+                f"'drop_enabled' must be a boolean, got {type(raw_drop_enabled).__name__}: {raw_drop_enabled!r}."
+            )
+        drop_enabled = raw_drop_enabled
+    else:
+        drop_enabled = True
 
     resources: List[str]
     if "resources" in data:
@@ -298,16 +318,32 @@ def parse_problem_dict(data: Mapping[str, Any]) -> ResourceAllocationProblem:
     cost_matrix_raw = data.get("cost_matrix") or data.get("assignment_cost_matrix")
     if not isinstance(cost_matrix_raw, dict):
         raise ProblemValidationError("Missing 'cost_matrix' or 'assignment_cost_matrix'.")
-    cost_matrix = {str(t): {str(opt): val for opt, val in opts.items()} for t, opts in cost_matrix_raw.items()}
+    cost_matrix = {}
+    for t, opts in cost_matrix_raw.items():
+        if not isinstance(opts, dict):
+            raise ProblemValidationError(f"cost_matrix[{t}] must be a dictionary.")
+        row: Dict[str, float] = {}
+        for opt, val in opts.items():
+            if not is_finite_number(val):
+                raise ProblemValidationError(
+                    f"Cost for task '{t}', option '{opt}' must be a finite numeric value, got {val!r}."
+                )
+            row[str(opt)] = float(val)
+        cost_matrix[str(t)] = row
 
     # Drop penalties
     drop_penalties_raw = data.get("drop_penalties")
     drop_penalties: Optional[Dict[str, float]] = None
     if drop_penalties_raw is not None:
-        if isinstance(drop_penalties_raw, dict):
-            drop_penalties = {str(t): float(val) for t, val in drop_penalties_raw.items()}
-        else:
+        if not isinstance(drop_penalties_raw, dict):
             raise ProblemValidationError("'drop_penalties' must be a dictionary.")
+        drop_penalties = {}
+        for t, val in drop_penalties_raw.items():
+            if not is_finite_number(val):
+                raise ProblemValidationError(
+                    f"Drop penalty for task '{t}' must be a finite numeric value, got {val!r}."
+                )
+            drop_penalties[str(t)] = float(val)
 
     # Task eligibility
     task_eligibility_raw = data.get("task_eligibility")
@@ -329,7 +365,7 @@ def parse_problem_dict(data: Mapping[str, Any]) -> ResourceAllocationProblem:
         resources=resources,
         capacities=capacities,
         cost_matrix=cost_matrix,
-        drop_enabled=bool(drop_enabled),
+        drop_enabled=drop_enabled,
         drop_option=str(drop_option),
         drop_penalties=drop_penalties,
         task_eligibility=task_eligibility,

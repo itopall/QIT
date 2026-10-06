@@ -2,11 +2,55 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from qit_solver.exceptions import SolutionValidationError
 from qit_solver.model import ResourceAllocationProblem
+
+OBJECTIVE_TOLERANCE_REL: float = 1e-9
+OBJECTIVE_TOLERANCE_ABS: float = 1e-12
+
+OBJECTIVE_INTEGRITY_MATCH: str = "MATCH"
+OBJECTIVE_INTEGRITY_MISMATCH: str = "MISMATCH"
+OBJECTIVE_INTEGRITY_NOT_REPORTED: str = "NOT_REPORTED"
+OBJECTIVE_INTEGRITY_UNCHECKED: str = "UNCHECKED"
+
+
+def check_objective_integrity(
+    recalculated_objective: Optional[float],
+    solver_reported_objective: Optional[float],
+    rel_tol: float = OBJECTIVE_TOLERANCE_REL,
+    abs_tol: float = OBJECTIVE_TOLERANCE_ABS,
+) -> tuple[str, Optional[bool]]:
+    """Compare candidate solver-reported objective with independently recalculated objective.
+
+    Deterministic comparison policy:
+    - If solver_reported_objective is None: returns ('NOT_REPORTED', None).
+    - If recalculated_objective is None: returns ('UNCHECKED', None).
+    - If solver_reported_objective is not a finite number: returns ('MISMATCH', False).
+    - If math.isclose(recalculated_objective, solver_reported_objective, rel_tol=rel_tol, abs_tol=abs_tol):
+        returns ('MATCH', True).
+    - Otherwise: returns ('MISMATCH', False).
+    """
+    if solver_reported_objective is None:
+        return OBJECTIVE_INTEGRITY_NOT_REPORTED, None
+
+    if recalculated_objective is None:
+        return OBJECTIVE_INTEGRITY_UNCHECKED, None
+
+    if (
+        not isinstance(solver_reported_objective, (int, float))
+        or isinstance(solver_reported_objective, bool)
+        or not math.isfinite(solver_reported_objective)
+    ):
+        return OBJECTIVE_INTEGRITY_MISMATCH, False
+
+    if math.isclose(recalculated_objective, solver_reported_objective, rel_tol=rel_tol, abs_tol=abs_tol):
+        return OBJECTIVE_INTEGRITY_MATCH, True
+
+    return OBJECTIVE_INTEGRITY_MISMATCH, False
 
 
 @dataclass(frozen=True)
@@ -31,6 +75,8 @@ class ValidationReport:
     capacity_violations: Dict[str, int]
     total_capacity_violations: int
     validation_status: str  # "VALID", "INFEASIBLE", "INVALID"
+    objective_integrity_status: str  # "MATCH", "MISMATCH", "NOT_REPORTED", "UNCHECKED"
+    is_objective_consistent: Optional[bool]
     error_messages: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -42,6 +88,8 @@ class ValidationReport:
             "capacity_violations": dict(self.capacity_violations),
             "total_capacity_violations": self.total_capacity_violations,
             "validation_status": self.validation_status,
+            "objective_integrity_status": self.objective_integrity_status,
+            "is_objective_consistent": self.is_objective_consistent,
             "error_messages": list(self.error_messages),
         }
 
@@ -65,9 +113,11 @@ def validate_candidate_solution(
 
     # Normalize candidate assignment mapping
     assignment_map: Dict[str, str] = {}
+    solver_reported_objective: Optional[float] = None
 
     if isinstance(candidate, CandidateAssignment):
         raw_assignment = candidate.assignment
+        solver_reported_objective = candidate.solver_reported_objective
     elif isinstance(candidate, Mapping):
         raw_assignment = candidate
     elif isinstance(candidate, Sequence) and not isinstance(candidate, (str, bytes)):
@@ -84,6 +134,8 @@ def validate_candidate_solution(
                 capacity_violations={r: 0 for r in problem.resources},
                 total_capacity_violations=0,
                 validation_status="INVALID",
+                objective_integrity_status=OBJECTIVE_INTEGRITY_UNCHECKED,
+                is_objective_consistent=None,
                 error_messages=errors,
             )
         raw_assignment = {problem.tasks[i]: candidate[i] for i in range(len(problem.tasks))}
@@ -97,6 +149,8 @@ def validate_candidate_solution(
             capacity_violations={r: 0 for r in problem.resources},
             total_capacity_violations=0,
             validation_status="INVALID",
+            objective_integrity_status=OBJECTIVE_INTEGRITY_UNCHECKED,
+            is_objective_consistent=None,
             error_messages=errors,
         )
 
@@ -111,6 +165,8 @@ def validate_candidate_solution(
             capacity_violations={r: 0 for r in problem.resources},
             total_capacity_violations=0,
             validation_status="INVALID",
+            objective_integrity_status=OBJECTIVE_INTEGRITY_UNCHECKED,
+            is_objective_consistent=None,
             error_messages=errors,
         )
 
@@ -146,15 +202,18 @@ def validate_candidate_solution(
             capacity_violations={r: 0 for r in problem.resources},
             total_capacity_violations=0,
             validation_status="INVALID",
+            objective_integrity_status=OBJECTIVE_INTEGRITY_UNCHECKED,
+            is_objective_consistent=None,
             error_messages=errors,
         )
 
     # 2. Check eligibility validity
+    feasibility_errors: List[str] = []
     for t in problem.tasks:
         opt = assignment_map[t]
         eligible_opts = problem.get_eligible_options(t)
         if opt not in eligible_opts:
-            errors.append(
+            feasibility_errors.append(
                 f"Task '{t}' assigned to option '{opt}' which is not in eligible options: {sorted(eligible_opts)}."
             )
 
@@ -173,7 +232,7 @@ def validate_candidate_solution(
         violations[r] = v
         total_violations += v
         if v > 0:
-            errors.append(
+            feasibility_errors.append(
                 f"Capacity violation on resource '{r}': usage {usage[r]} exceeds capacity {cap}."
             )
 
@@ -183,8 +242,21 @@ def validate_candidate_solution(
         opt = assignment_map[t]
         recalculated_objective += problem.get_cost(t, opt)
 
-    is_feasible = (len(errors) == 0)
+    is_feasible = (len(feasibility_errors) == 0)
     validation_status = "VALID" if is_feasible else "INFEASIBLE"
+
+    # 5. Objective integrity evaluation
+    obj_status, is_consistent = check_objective_integrity(
+        recalculated_objective=recalculated_objective,
+        solver_reported_objective=solver_reported_objective,
+    )
+
+    all_errors = list(feasibility_errors)
+    if obj_status == OBJECTIVE_INTEGRITY_MISMATCH:
+        all_errors.append(
+            f"Objective integrity mismatch: solver reported objective {solver_reported_objective}, "
+            f"but independently recalculated objective is {recalculated_objective}."
+        )
 
     return ValidationReport(
         is_structurally_valid=True,
@@ -194,5 +266,7 @@ def validate_candidate_solution(
         capacity_violations=violations,
         total_capacity_violations=total_violations,
         validation_status=validation_status,
-        error_messages=errors,
+        objective_integrity_status=obj_status,
+        is_objective_consistent=is_consistent,
+        error_messages=all_errors,
     )
