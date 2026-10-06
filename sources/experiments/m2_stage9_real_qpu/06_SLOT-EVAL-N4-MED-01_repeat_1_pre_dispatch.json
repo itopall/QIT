@@ -1,0 +1,29 @@
+{
+  "backend_status": {
+    "backend_version": "1.3.37",
+    "operational": true,
+    "status_msg": "active"
+  },
+  "instance": {
+    "crn": "crn:v1:bluemix:public:quantum-computing:us-east:a/a14fe2b6cd0c423fa668957631d0b8d1:305b2145-06a2-4e37-95e6-c6f6eda5b83a::",
+    "name": "open-instance",
+    "plan": "open",
+    "pricing_type": "free",
+    "tags": []
+  },
+  "timestamp_utc": "2026-10-06T18:22:47.011726+00:00",
+  "usage": {
+    "instance_id": "crn:v1:bluemix:public:quantum-computing:us-east:a/a14fe2b6cd0c423fa668957631d0b8d1:305b2145-06a2-4e37-95e6-c6f6eda5b83a::",
+    "plan_id": "850b21a7-71de-4e53-9441-1abdd202f35d",
+    "usage_consumed_ru": 0.518,
+    "usage_consumed_seconds": 34,
+    "usage_limit_reached": false,
+    "usage_limit_ru": 10,
+    "usage_limit_seconds": 600,
+    "usage_period": {
+      "end_time": "2026-10-06T18:22:46.317Z",
+      "start_time": "2026-09-08T18:22:46.317Z"
+    },
+    "usage_remaining_seconds": 566
+  }
+}

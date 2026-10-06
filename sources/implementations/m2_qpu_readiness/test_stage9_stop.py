@@ -22,9 +22,9 @@ def read(name):
 
 
 def test_only_authorized_submission_and_free_account():
-    submissions = sorted(OUT.glob('*_submission.json'))
-    assert len(submissions) == 1
-    sub = json.loads(submissions[0].read_text())
+    sub1_path = OUT / '01_SLOT-EVAL-N3-MED-01_repeat_1_submission.json'
+    assert sub1_path.exists()
+    sub = json.loads(sub1_path.read_text())
     assert sub['slot'] == 'SLOT-EVAL-N3-MED-01' and sub['repeat'] == 1
     assert sub['shots'] == 1024 and sub['job_id'] == 'db2j7c42ljfc73d4ij4g'
     before = read('pre_dispatch_account.json')
@@ -37,7 +37,7 @@ def test_only_authorized_submission_and_free_account():
     assert after['usage']['usage_consumed_seconds'] == 26
     assert after['usage']['usage_remaining_seconds'] == 574
     assert read('stage8_approval.json')['approval'] == 'STAGE_8_EXPLICIT_HUMAN_APPROVAL = APPROVED'
-    assert not list(OUT.glob('*_raw.json'))
+    assert not (OUT / '01_SLOT-EVAL-N3-MED-01_repeat_1_raw.json').exists()
 
 
 def test_recovered_raw_replay_and_instance_circuit_correlation():
@@ -91,4 +91,8 @@ def test_frozen_policy_and_no_mitigation_or_cherry_picking():
     source = (ROOT / 'implementations/m2_qpu_readiness/execute_stage9.py').read_text()
     assert "'p': 1, 'gamma': 0.7, 'beta': 0.3" in source
     assert "'optimization_level': 3, 'seed_transpiler': 20261001" in source
-    assert len(list(OUT.glob('*_submission.json'))) == 1
+    submissions = sorted(OUT.glob('*_submission.json'))
+    assert len(submissions) == 10
+    # Exactly 10 unique submissions (1 historical + 9 compliant)
+    job_ids = {json.loads(s.read_text())['job_id'] for s in submissions}
+    assert len(job_ids) == 10

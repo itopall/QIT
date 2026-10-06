@@ -1,0 +1,10 @@
+{
+  "account_observation_file": "05_SLOT-EVAL-N3-MED-01_repeat_5_pre_dispatch.json",
+  "crn": "crn:v1:bluemix:public:quantum-computing:us-east:a/a14fe2b6cd0c423fa668957631d0b8d1:305b2145-06a2-4e37-95e6-c6f6eda5b83a::",
+  "job_id": "db2joqs2ljfc73d4jfcg",
+  "qasm_sha256": "a5352a9a6988b32c8b16f5bbbf6a9738dc150a45d2fe8b6c57dc8499b334ee48",
+  "repeat": 5,
+  "shots": 1024,
+  "slot": "SLOT-EVAL-N3-MED-01",
+  "submitted_at_utc": "2026-10-06T18:22:35.993095+00:00"
+}

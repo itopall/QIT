@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2 ACTIVE; Gate = STAGE_9_REWORK_REQUIRED / EXECUTION_OR_PROVENANCE_FAILURE
+Status: M1_CLOSED; M2 ACTIVE; Gate = STAGE_9_COMPLETE / REAL_QPU_EVIDENCE_READY
 Date: 2026-10-06
 Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014` and `DEC-0015`.
 
@@ -86,14 +86,21 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
 - Outcome-independent N3-MED-01 anchor and N4-MED-01 scaling slots verified. Both fixed measured circuits passed read-only live `ibm_fez` ISA and faulty-qubit checks. Proposed workload: 5 × 1024 shots per slot, 10 jobs/10,240 shots total, subject to Stage 8 explicit approval.
 - M1 provenance remediation: full raw PrimitiveResult/BitArray, counts, properties/calibration, QASM/layout and job metadata required at execution time. Local synthetic persistence/reload and fail-closed tests passed. No QPU job was submitted.
 
-### Stage 8 and Stage 9: Approval and controlled execution stop
+### Stage 8 and Stage 9: Execution, Provenance Repair, and Hardware Completion
 
 - Stage 8 explicit human approval: `APPROVED / COMPLETE`, restricted to verified free IBM `open-instance`.
-- Stage 9: `REWORK_REQUIRED / EXECUTION_OR_PROVENANCE_FAILURE` (DEC-0019). Exact N3/N4 circuits and Open/free preflight passed. One N3 job, `db2j7c42ljfc73d4ij4g`, completed 1,024 shots; mandatory result-time raw persistence failed on non-JSON provider metadata. Nine planned jobs were not submitted; no retry occurred. Later raw retrieval is audit recovery only. Free quota moved from 24 to 26 consumed seconds; 574 remained at post-stop check. Evidence: `../../experiments/m2_stage9_real_qpu/`.
-- No canonical Stage 9 REAL_QPU aggregation or hardware interpretation is available. Stage 6 `WEAK_OUT_OF_SAMPLE_TRANSFER` and Quantum Advantage Claim `NONE` remain unchanged. Further hardware dispatch requires a separately reviewed rework decision.
+- Stage 9 initial stop: `REWORK_REQUIRED / EXECUTION_OR_PROVENANCE_FAILURE` (DEC-0019). Job 1 `db2j7c42ljfc73d4ij4g` completed on `ibm_fez` but raw persistence failed due to non-JSON provider types.
+- Stage 9 provenance repair: deterministic canonical serialization, type annotations, and atomic verification implemented in `sources/implementations/m2_qpu_readiness/provenance.py` (`ACCEPTED`).
+- Stage 9 resumption: exactly the nine remaining authorized jobs were executed sequentially on `ibm_fez` under Free-Only Open plan constraints with result-time provenance persistence and independent verification.
+- Canonical aggregation:
+  - `SLOT-EVAL-N3-MED-01` (4 jobs, 4,096 shots): $P(\text{valid})=0.528076$, $P(\text{feasible})=0.350098$, $P(\text{optimum})=0.000732$ (`degraded but measurable signal`).
+  - `SLOT-EVAL-N4-MED-01` (5 jobs, 5,120 shots): $P(\text{valid})=0.223242$, $P(\text{feasible})=0.112305$, $P(\text{optimum})=0.000000$ (`failed to preserve useful signal`).
+- Historical job `db2j7c42ljfc73d4ij4g` was not retried and remains strictly excluded as `POST_EXECUTION_PROVENANCE_RECOVERY`.
+- Free quota consumed: 18 seconds (26s -> 44s, 556s remaining). Zero paid resources used.
+- Scientific interpretation: Stage 6 remains `WEAK_OUT_OF_SAMPLE_TRANSFER`; Quantum Advantage Claim: NONE.
 
 ## Current Gate and Blockers
 
-`STAGE_9_REWORK_REQUIRED / EXECUTION_OR_PROVENANCE_FAILURE`
+`STAGE_9_COMPLETE / REAL_QPU_EVIDENCE_READY`
 
-The Stage 7 result-time provenance contract failed on the first authorized job. No further Stage 9 dispatch is authorized under this stopped run. Frozen Stage 5 policy and Stage 6 weak-transfer evidence cannot change.
+All nine authorized remaining jobs executed successfully with complete result-time provenance verification. Evidence artifacts generated in `sources/experiments/m2_stage9_real_qpu/`. Hardware campaign is closed. Zero blockers.

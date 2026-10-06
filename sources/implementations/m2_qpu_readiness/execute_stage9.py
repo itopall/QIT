@@ -78,38 +78,76 @@ def circuit_check(backend, entry):
     return circuit, qasm
 
 
+def compute_remaining_sequence(out_dir: Path = OUT) -> list[tuple[int, str, int]]:
+    full_sequence = []
+    idx = 1
+    for sid in SLOTS:
+        for repeat in range(1, 6):
+            full_sequence.append((idx, sid, repeat))
+            idx += 1
+    submitted_prefixes = {s.name.replace('_submission.json', '') for s in out_dir.glob('*_submission.json')}
+    return [
+        (idx, sid, repeat) for idx, sid, repeat in full_sequence
+        if f'{idx:02d}_{sid}_repeat_{repeat}' not in submitted_prefixes
+    ]
+
+
 def main():
-    assert not OUT.exists(), 'Stage 9 directory already exists; no automatic repeat'
     plan = json.loads((READY / 'readiness_plan.json').read_text())
     manifest = json.loads((READY / 'measured_circuit_manifest.json').read_text())
     assert plan['selected_slots'] == list(SLOTS)
     assert (plan['jobs_per_instance'], plan['shots_per_job'], plan['total_jobs']) == (5, 1024, 10)
     assert plan['failure_retry_policy'].startswith('no_automatic')
     assert manifest['deterministic_payload_sha256'] == plan['measured_circuit_manifest_digest']
+
     service = QiskitRuntimeService(instance=CRN)
-    backend, account = account_check(service, 10)
-    circuits = {}
-    for slot in SLOTS:
-        circuits[slot] = circuit_check(backend, manifest['results'][slot])
-    props = backend.properties().to_dict()
-    assert props and props.get('last_update_date')
-    write_new(OUT / 'stage8_approval.json', {'approval': 'STAGE_8_EXPLICIT_HUMAN_APPROVAL = APPROVED',
-                                             'source': 'human operator instruction for Stage 9',
-                                             'recorded_at_utc': now(), 'authorized_crn': CRN,
-                                             'constraint': 'Open/free instance only'})
-    write_new(OUT / 'pre_dispatch_account.json', account)
-    write_new(OUT / 'pre_dispatch_circuit_integrity.json', {
-        'timestamp_utc': now(), 'backend': 'ibm_fez',
-        'slots': {sid: {'qasm_sha256': manifest['results'][sid]['qasm_sha256'],
-                        'measurement_physical_to_classical': manifest['results'][sid]['measurement_physical_to_classical'],
-                        'live_isa_and_faulty_check': 'PASS'} for sid in SLOTS}})
-    sequence = [(sid, repeat) for sid in SLOTS for repeat in range(1, 6)]
-    for index, (sid, repeat) in enumerate(sequence):
-        backend, observation = account_check(service, len(sequence) - index)
+
+    if not OUT.exists():
+        backend, account = account_check(service, 10)
+        circuits = {}
+        for slot in SLOTS:
+            circuits[slot] = circuit_check(backend, manifest['results'][slot])
+        props = backend.properties().to_dict()
+        assert props and props.get('last_update_date')
+        write_new(OUT / 'stage8_approval.json', {'approval': 'STAGE_8_EXPLICIT_HUMAN_APPROVAL = APPROVED',
+                                                 'source': 'human operator instruction for Stage 9',
+                                                 'recorded_at_utc': now(), 'authorized_crn': CRN,
+                                                 'constraint': 'Open/free instance only'})
+        write_new(OUT / 'pre_dispatch_account.json', account)
+        write_new(OUT / 'pre_dispatch_circuit_integrity.json', {
+            'timestamp_utc': now(), 'backend': 'ibm_fez',
+            'slots': {sid: {'qasm_sha256': manifest['results'][sid]['qasm_sha256'],
+                            'measurement_physical_to_classical': manifest['results'][sid]['measurement_physical_to_classical'],
+                            'live_isa_and_faulty_check': 'PASS'} for sid in SLOTS}})
+
+    assert (OUT / 'stage8_approval.json').exists(), 'Stage 8 approval missing'
+    assert (OUT / 'pre_dispatch_account.json').exists(), 'Pre-dispatch account observation missing'
+    assert (OUT / 'pre_dispatch_circuit_integrity.json').exists(), 'Circuit integrity check missing'
+
+    job1_sub_file = OUT / '01_SLOT-EVAL-N3-MED-01_repeat_1_submission.json'
+    assert job1_sub_file.exists(), 'Historical job 1 submission file missing'
+    job1_sub = json.loads(job1_sub_file.read_text())
+    assert job1_sub['job_id'] == 'db2j7c42ljfc73d4ij4g'
+
+    remaining = compute_remaining_sequence(OUT)
+    if not remaining:
+        print('All authorized jobs already completed; nothing to execute.', flush=True)
+        return
+
+    assert len(remaining) == 9, f'Expected exactly 9 remaining jobs, got {len(remaining)}: {remaining}'
+    assert remaining[0] == (2, 'SLOT-EVAL-N3-MED-01', 2)
+    assert remaining[-1] == (10, 'SLOT-EVAL-N4-MED-01', 5)
+
+    backend, _ = account_check(service, len(remaining))
+
+    for step_i, (idx, sid, repeat) in enumerate(remaining):
+        backend, observation = account_check(service, len(remaining) - step_i)
         circuit, qasm = circuit_check(backend, manifest['results'][sid])
         properties = backend.properties().to_dict()
         assert properties and properties.get('last_update_date')
-        prefix = f'{index + 1:02d}_{sid}_repeat_{repeat}'
+        prefix = f'{idx:02d}_{sid}_repeat_{repeat}'
+        state_file = OUT / f'{prefix}_raw.capture_state'
+
         write_new(OUT / f'{prefix}_pre_dispatch.json', observation)
         sampler = SamplerV2(mode=backend, options={
             'max_execution_time': 50,
@@ -122,9 +160,12 @@ def main():
             'job_id': job_id, 'slot': sid, 'repeat': repeat,
             'submitted_at_utc': now(), 'account_observation_file': f'{prefix}_pre_dispatch.json',
             'shots': 1024, 'crn': CRN, 'qasm_sha256': manifest['results'][sid]['qasm_sha256']})
-        print('SUBMITTED', prefix, job_id, flush=True)
+        print(f'SUBMITTED {prefix} {job_id}', flush=True)
+
         result = job.result()
         completed = now()
+        state_file.write_text('JOB_COMPLETED_PROVIDER_SIDE\n')
+
         after_properties = backend.properties(refresh=True).to_dict()
         assert after_properties and after_properties.get('last_update_date')
         try:
@@ -160,12 +201,14 @@ def main():
         }
         path = OUT / f'{prefix}_raw.json'
         persist_record(path, result, metadata)
+        assert state_file.read_text().strip() == 'PROVENANCE_PERSISTED_AND_VERIFIED'
         record = load_record(path)
         assert sum(record['raw_counts_derived_independently'].values()) == 1024
-        print('PERSISTED', prefix, job_id, flush=True)
+        print(f'PERSISTED {prefix} {job_id}', flush=True)
+
     _, post = account_check(service, 0)
     write_new(OUT / 'post_execution_account.json', post)
-    print('COMPLETE', len(sequence), flush=True)
+    print(f'COMPLETE {len(remaining)} jobs executed and verified successfully.', flush=True)
 
 
 if __name__ == '__main__':

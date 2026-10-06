@@ -269,33 +269,32 @@ def test_historical_job_db2j7c42ljfc73d4ij4g_classification_preserved():
     assert analysis['canonical_real_qpu_evidence_ready'] is False
 
     # Ensure no raw canonical file was created for job 1
-    raw_files = list(OUT.glob('*_raw.json'))
-    assert len(raw_files) == 0
+    assert not (OUT / '01_SLOT-EVAL-N3-MED-01_repeat_1_raw.json').exists()
 
 
 def test_restart_safety_and_idempotency():
-    """Verifies that after process restart, job 1 is recognized as completed/stopped and exactly 9 remain."""
+    """Verifies that after process restart, job 1 is recognized as completed/stopped and idempotency holds."""
     submissions = sorted(OUT.glob('*_submission.json'))
-    assert len(submissions) == 1
-    sub = json.loads(submissions[0].read_text())
-    assert sub['job_id'] == 'db2j7c42ljfc73d4ij4g'
-    assert sub['slot'] == 'SLOT-EVAL-N3-MED-01'
-    assert sub['repeat'] == 1
+    assert len(submissions) == 10
+    sub1 = json.loads((OUT / '01_SLOT-EVAL-N3-MED-01_repeat_1_submission.json').read_text())
+    assert sub1['job_id'] == 'db2j7c42ljfc73d4ij4g'
+    assert sub1['slot'] == 'SLOT-EVAL-N3-MED-01'
+    assert sub1['repeat'] == 1
 
-    # Sequence logic check
-    full_sequence = [(sid, repeat) for sid in execute_stage9.SLOTS for repeat in range(1, 6)]
-    assert len(full_sequence) == 10
+    # Restart check: compute_remaining_sequence on completed directory returns 0 remaining jobs (idempotent)
+    remaining = execute_stage9.compute_remaining_sequence(OUT)
+    assert len(remaining) == 0
 
-    submitted_prefixes = {s.name.replace('_submission.json', '') for s in submissions}
-    assert '01_SLOT-EVAL-N3-MED-01_repeat_1' in submitted_prefixes
-
-    remaining_sequence = [
-        item for idx, item in enumerate(full_sequence)
-        if f'{idx + 1:02d}_{item[0]}_repeat_{item[1]}' not in submitted_prefixes
-    ]
-    assert len(remaining_sequence) == 9
-    assert remaining_sequence[0] == ('SLOT-EVAL-N3-MED-01', 2)
-    assert remaining_sequence[-1] == ('SLOT-EVAL-N4-MED-01', 5)
+    # Sequence logic check on simulated stop state (only job 1 submitted)
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        (tmp_path / '01_SLOT-EVAL-N3-MED-01_repeat_1_submission.json').write_text(
+            (OUT / '01_SLOT-EVAL-N3-MED-01_repeat_1_submission.json').read_text()
+        )
+        simulated_remaining = execute_stage9.compute_remaining_sequence(tmp_path)
+        assert len(simulated_remaining) == 9
+        assert simulated_remaining[0] == (2, 'SLOT-EVAL-N3-MED-01', 2)
+        assert simulated_remaining[-1] == (10, 'SLOT-EVAL-N4-MED-01', 5)
 
 
 def test_free_plan_guards():
