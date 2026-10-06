@@ -1,6 +1,6 @@
 # Quantum Core — canonical workstream state
 
-Status: ACTIVE (REAL_QPU readiness/freeze and completed result ACCEPTED/CANONICAL)
+Status: M1_CLOSED (REAL_QPU result ACCEPTED/CANONICAL; provenance exception ACCEPTED/DOCUMENTED)
 Date: 2026-10-06
 Basis: `../../QIT_ARCHITECTURE_M1_SPEC.md` and `../../decisions/DEC-0001-m1-architecture-contracts.md`
 
@@ -18,9 +18,11 @@ Gate-level implementation/validation gate: ACCEPTED on 2026-10-05 by main orches
 
 `REAL_QPU` completed result: ACCEPTED/CANONICAL after main-orchestration scientific and adoption reviews. The exact frozen circuit ran on `ibm_fez` in 12 independent SamplerV2 `job_mode` jobs × 256 completed shots, with no retranspilation or retuning. Pooled `(00,01,10,11)=(264,2135,558,115)`, decode errors 0; result digest `962c23307324295428b54880af46e21b975feccef9a396fc1c47ce9de4b0b12f`. Raw evidence and analysis: `../../experiments/m1-real-qpu/`; decision: `../../decisions/DEC-0011-m1-real-qpu.md`; handoff: `../../handoffs/2026-10-06-m1-real-qpu-closure.md`.
 
-Next Gate = M1 MILESTONE CLOSURE REVIEW. The physical primary campaign is closed.
+The REAL_QPU statistical reporting rework is in `../../experiments/m1-real-qpu/CLOSURE_REWORK.md`. The original full primitive result and per-job calibration timestamps were **not retained**; later recovery is post-execution provenance and does not prove exact per-job calibration. The bounded M1 auditability exception is `../../decisions/DEC-0012-m1-real-qpu-provenance-disposition.md`; separate milestone closure is `../../decisions/DEC-0013-m1-milestone-closure.md`.
 
-Gate-level circuit, equivalence results and logical/native untranspiled resource measurements remain in the accepted package. The Benchmark Protocol is ACCEPTED/FROZEN and Parameter Lock ACCEPTED/CANONICAL. Keep ideal statevector, ideal shots, noise, target-transpiled resources and real-QPU evidence separate. Exploratory Optimization Signal = PASS; Quantum Advantage Claim = NONE. M1 remains IN_PROGRESS.
+Next Gate = `NEXT_MILESTONE_REQUIRES_SCOPING`. The physical primary campaign is closed; no canonical M2 scope is defined.
+
+Gate-level circuit, equivalence results and logical/native untranspiled resource measurements remain in the accepted package. The Benchmark Protocol is ACCEPTED/FROZEN and Parameter Lock ACCEPTED/CANONICAL. Keep ideal statevector, ideal shots, noise, target-transpiled resources and real-QPU evidence separate. Exploratory Optimization Signal = PASS; Quantum Advantage Claim = NONE. M1 = ACCEPTED / COMPLETE under the documented provenance exception.
 
 Entry handoff: `../../handoffs/2026-10-05-quantum-core-start.md`.
 Accepted-instance continuation handoff: `../../handoffs/2026-10-05-quantum-core-reference-instance.md`.

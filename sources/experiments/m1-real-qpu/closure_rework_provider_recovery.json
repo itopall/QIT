@@ -1,0 +1,722 @@
+{
+  "classification": "post_execution_provenance_recovery_not_original_retention",
+  "no_job_submission": true,
+  "provider_jobs_queried": [
+    "db21e9e8v0ts73c26olg",
+    "db21e9m8v0ts73c26on0",
+    "db21e9vr11fs73964770",
+    "db21ea7r11fs7396477g",
+    "db21eae8v0ts73c26oq0",
+    "db21eak7f06c73ap75n0",
+    "db21eas7f06c73ap75og",
+    "db21eb7r11fs7396479g",
+    "db21ebe8v0ts73c26osg",
+    "db21ebm8v0ts73c26ot0",
+    "db21ebs2ljfc73d3rn20",
+    "db21ec68v0ts73c26oug"
+  ],
+  "records": [
+    {
+      "backend": "ibm_fez",
+      "historical_calibration_query": {
+        "historical_properties_last_update_utc": "2026-10-05T20:42:23+00:00",
+        "query_timestamp_utc": "2026-10-05T21:31:16.401796+00:00",
+        "retrieval_class": "post_execution_historical_backend_properties"
+      },
+      "job_id": "db21e9e8v0ts73c26olg",
+      "provider_counts_cross_check": {
+        "00": 31,
+        "01": 163,
+        "10": 51,
+        "11": 11
+      },
+      "raw_primitive_result_recovered": {
+        "metadata": {
+          "execution_spans": [
+            {
+              "pub_idxs": [
+                0
+              ],
+              "size": 256,
+              "start_provider_iso": "2026-10-05T21:32:08.580457",
+              "stop_provider_iso": "2026-10-05T21:32:09.890984",
+              "timezone_in_provider_span": null
+            }
+          ],
+          "version": 2
+        },
+        "pubs": [
+          {
+            "data": {
+              "c": {
+                "array_base64": "AQECAgIBAgIBAQIBAQEBAQEBAQEBAgEAAQEBAQEBAAEBAQIBAQEBAQIBAQEBAgEBAQICAAEBAgIDAAABAQEAAQACAQECAAABAQEAAwEBAgMBAgABAQEBAgEBAQEBAAEBAQIBAQEDAAMDAgEBAAIBAQABAAECAQIBAQABAAADAQIBAQEBAQEBAQEAAQIBAgEBAQIBAgIBAQEBAQMCAAECAQECAQIBAQEBAQEBAAEBAQECAQEBAwEBAgEBAQABAQECAgABAQEDAQEBAQEBAQEBAgECAQIBAQIBAQEBAQECAQIBAgABAAECAAABAAEBAwEBAQIBAgIAAQECAAECAQEBAQ==",
+                "array_sha256": "21b3b1110317dfa121a390bfcfd1d0777bd6e1572e8e1cd6b35d2e832d23e7b2",
+                "dtype": "uint8",
+                "num_bits": 2,
+                "num_shots": 256,
+                "shape": [
+                  256,
+                  1
+                ],
+                "type": "BitArray"
+              }
+            },
+            "metadata": {
+              "circuit_metadata": {}
+            },
+            "type": "SamplerPubResult"
+          }
+        ],
+        "type": "PrimitiveResult"
+      },
+      "retrieval_completed_at_utc": "2026-10-06T11:18:44.004228+00:00",
+      "retrieval_started_at_utc": "2026-10-06T11:18:41.462911+00:00",
+      "run_number": 1,
+      "status_at_retrieval": "DONE"
+    },
+    {
+      "backend": "ibm_fez",
+      "historical_calibration_query": {
+        "historical_properties_last_update_utc": "2026-10-05T20:42:23+00:00",
+        "query_timestamp_utc": "2026-10-05T21:31:17.933582+00:00",
+        "retrieval_class": "post_execution_historical_backend_properties"
+      },
+      "job_id": "db21e9m8v0ts73c26on0",
+      "provider_counts_cross_check": {
+        "00": 23,
+        "01": 176,
+        "10": 48,
+        "11": 9
+      },
+      "raw_primitive_result_recovered": {
+        "metadata": {
+          "execution_spans": [
+            {
+              "pub_idxs": [
+                0
+              ],
+              "size": 256,
+              "start_provider_iso": "2026-10-05T21:32:09.895378",
+              "stop_provider_iso": "2026-10-05T21:32:10.973734",
+              "timezone_in_provider_span": null
+            }
+          ],
+          "version": 2
+        },
+        "pubs": [
+          {
+            "data": {
+              "c": {
+                "array_base64": "AQEDAAECAQIAAAEBAgECAAEBAQIDAgEAAQEBAgEBAQEBAQECAQEBAQEBAwABAAEAAQIBAgEBAAEBAQABAgIAAAEAAQEBAQMBAwEBAQEBAgEAAQECAQEBAQIAAgEBAwACAQECAQEBAQEBAgIBAgEBAQEBAQECAgEAAQECAQMBAAEBAQEBAQEBAQEBAQIBAQEBAwEBAQEBAQEBAgEBAQEDAAEBAQIBAgABAQEBAQIBAQEBAQIBAAEBAQIBAQIBAAECAQEBAQEBAgEBAQIBAgIBAQIBAgIBAQIBAQEBAgEBAQICAgEBAQABAQEBAQEBAQECAQEBAQEBAQEBAQEBAgIBAQ==",
+                "array_sha256": "727ecf7ae8b6d47599332d8b9ac8c9278524b028eef5f403fdda5224c086d6e4",
+                "dtype": "uint8",
+                "num_bits": 2,
+                "num_shots": 256,
+                "shape": [
+                  256,
+                  1
+                ],
+                "type": "BitArray"
+              }
+            },
+            "metadata": {
+              "circuit_metadata": {}
+            },
+            "type": "SamplerPubResult"
+          }
+        ],
+        "type": "PrimitiveResult"
+      },
+      "retrieval_completed_at_utc": "2026-10-06T11:18:46.622041+00:00",
+      "retrieval_started_at_utc": "2026-10-06T11:18:44.004237+00:00",
+      "run_number": 2,
+      "status_at_retrieval": "DONE"
+    },
+    {
+      "backend": "ibm_fez",
+      "historical_calibration_query": {
+        "historical_properties_last_update_utc": "2026-10-05T20:42:23+00:00",
+        "query_timestamp_utc": "2026-10-05T21:31:19.114291+00:00",
+        "retrieval_class": "post_execution_historical_backend_properties"
+      },
+      "job_id": "db21e9vr11fs73964770",
+      "provider_counts_cross_check": {
+        "00": 19,
+        "01": 182,
+        "10": 42,
+        "11": 13
+      },
+      "raw_primitive_result_recovered": {
+        "metadata": {
+          "execution_spans": [
+            {
+              "pub_idxs": [
+                0
+              ],
+              "size": 256,
+              "start_provider_iso": "2026-10-05T21:32:10.978515",
+              "stop_provider_iso": "2026-10-05T21:32:12.020437",
+              "timezone_in_provider_span": null
+            }
+          ],
+          "version": 2
+        },
+        "pubs": [
+          {
+            "data": {
+              "c": {
+                "array_base64": "AgEBAQEAAAEBAgEBAgEBAQEBAQEBAQEBAQEBAQEBAAECAQECAgEBAQIAAQEBAgEBAQECAQEBAwEBAQIBAQECAQICAQEBAQEBAQEBAgIBAQECAgIBAQEAAgEAAQEBAQEAAQIBAQEBAQEBAgEBAQEDAQMBAgEBAgIDAQEBAQABAAEBAQEBAgEBAgEBAwEBAgIBAQIAAQEBAQEBAQEDAQECAAACAQEBAQEBAQEBAQEAAQEAAQEBAAEBAQEDAQMCAQECAwEBAQECAgEDAwECAgEBAQABAQEAAgEBAQECAQEBAQEBAQIBAQEBAQABAQECAQEBAQMBAwEAAQEBAQEBAQECAQ==",
+                "array_sha256": "63b6336671736bd53f1dbd3f2facf297f2275fe5f773603f618591effe0660a7",
+                "dtype": "uint8",
+                "num_bits": 2,
+                "num_shots": 256,
+                "shape": [
+                  256,
+                  1
+                ],
+                "type": "BitArray"
+              }
+            },
+            "metadata": {
+              "circuit_metadata": {}
+            },
+            "type": "SamplerPubResult"
+          }
+        ],
+        "type": "PrimitiveResult"
+      },
+      "retrieval_completed_at_utc": "2026-10-06T11:18:48.876260+00:00",
+      "retrieval_started_at_utc": "2026-10-06T11:18:46.622049+00:00",
+      "run_number": 3,
+      "status_at_retrieval": "DONE"
+    },
+    {
+      "backend": "ibm_fez",
+      "historical_calibration_query": {
+        "historical_properties_last_update_utc": "2026-10-05T20:42:23+00:00",
+        "query_timestamp_utc": "2026-10-05T21:31:20.007009+00:00",
+        "retrieval_class": "post_execution_historical_backend_properties"
+      },
+      "job_id": "db21ea7r11fs7396477g",
+      "provider_counts_cross_check": {
+        "00": 35,
+        "01": 154,
+        "10": 55,
+        "11": 12
+      },
+      "raw_primitive_result_recovered": {
+        "metadata": {
+          "execution_spans": [
+            {
+              "pub_idxs": [
+                0
+              ],
+              "size": 256,
+              "start_provider_iso": "2026-10-05T21:32:29.226933",
+              "stop_provider_iso": "2026-10-05T21:32:30.282642",
+              "timezone_in_provider_span": null
+            }
+          ],
+          "version": 2
+        },
+        "pubs": [
+          {
+            "data": {
+              "c": {
+                "array_base64": "AQECAQIBAQEBAgACAQACAgIBAgEBAAEBAQEDAQMDAQAAAAIAAQABAQIAAAIBAQIAAAABAQICAQEBAQAAAgEAAQEBAQEBAgEBAgICAQIBAgIDAgIBAwEBAQECAAEBAQICAgEBAwMBAgIBAAECAQEBAQMBAwEBAwEBAAACAQABAgADAQACAQMAAgEAAgEBAQACAQIBAQECAQEBAQIBAAEBAQEBAgEBAQEBAQIBAQIBAAEBAgEBAAEBAQEBAQEBAQICAQEBAQEBAAIBAQIBAQEBAQEBAQABAQABAQEBAQECAAICAQIBAQIBAQEBAgABAQIBAQABAQEBAQEBAQEBAQEBAQ==",
+                "array_sha256": "5db1cb4f691ff96e85ce106584c03c8c234dcdd3d05d035488eccf976b438fa6",
+                "dtype": "uint8",
+                "num_bits": 2,
+                "num_shots": 256,
+                "shape": [
+                  256,
+                  1
+                ],
+                "type": "BitArray"
+              }
+            },
+            "metadata": {
+              "circuit_metadata": {}
+            },
+            "type": "SamplerPubResult"
+          }
+        ],
+        "type": "PrimitiveResult"
+      },
+      "retrieval_completed_at_utc": "2026-10-06T11:18:51.493696+00:00",
+      "retrieval_started_at_utc": "2026-10-06T11:18:48.876267+00:00",
+      "run_number": 4,
+      "status_at_retrieval": "DONE"
+    },
+    {
+      "backend": "ibm_fez",
+      "historical_calibration_query": {
+        "historical_properties_last_update_utc": "2026-10-05T20:42:23+00:00",
+        "query_timestamp_utc": "2026-10-05T21:31:20.879233+00:00",
+        "retrieval_class": "post_execution_historical_backend_properties"
+      },
+      "job_id": "db21eae8v0ts73c26oq0",
+      "provider_counts_cross_check": {
+        "00": 22,
+        "01": 162,
+        "10": 55,
+        "11": 17
+      },
+      "raw_primitive_result_recovered": {
+        "metadata": {
+          "execution_spans": [
+            {
+              "pub_idxs": [
+                0
+              ],
+              "size": 256,
+              "start_provider_iso": "2026-10-05T21:32:30.288013",
+              "stop_provider_iso": "2026-10-05T21:32:31.399940",
+              "timezone_in_provider_span": null
+            }
+          ],
+          "version": 2
+        },
+        "pubs": [
+          {
+            "data": {
+              "c": {
+                "array_base64": "AQEBAgEBAQEBAQIBAQEBAgIBAQEDAQABAgICAQAAAAABAQMBAQMBAgIBAQABAgACAQEBAAEBAQICAQEAAgEBAgEBAgICAQMBAQIBAQIBAgMBAgEBAQIAAQEAAQEBAgEBAQEBAQECAQECAQADAgEAAgIBAQMDAgEBAQECAQIBAgEBAgECAQEBAQEBAQIBAQMBAwEBAQEBAQMBAQEAAQEBAQEAAgIBAQIBAAMAAgECAgMBAQEBAQECAQEBAQEBAgEBAAMAAQEBAQEBAgEBAQABAQECAQIBAwIBAgIBAQABAwEBAQMBAQIBAAEBAQEBAQIBAQEBAQIBAQIBAQEBAgEBAQ==",
+                "array_sha256": "f5875168a75f9d20565142fb53b556c7af2bde49ecfc3b1af212147c082ee4b5",
+                "dtype": "uint8",
+                "num_bits": 2,
+                "num_shots": 256,
+                "shape": [
+                  256,
+                  1
+                ],
+                "type": "BitArray"
+              }
+            },
+            "metadata": {
+              "circuit_metadata": {}
+            },
+            "type": "SamplerPubResult"
+          }
+        ],
+        "type": "PrimitiveResult"
+      },
+      "retrieval_completed_at_utc": "2026-10-06T11:18:54.228940+00:00",
+      "retrieval_started_at_utc": "2026-10-06T11:18:51.493702+00:00",
+      "run_number": 5,
+      "status_at_retrieval": "DONE"
+    },
+    {
+      "backend": "ibm_fez",
+      "historical_calibration_query": {
+        "historical_properties_last_update_utc": "2026-10-05T20:42:23+00:00",
+        "query_timestamp_utc": "2026-10-05T21:31:21.790969+00:00",
+        "retrieval_class": "post_execution_historical_backend_properties"
+      },
+      "job_id": "db21eak7f06c73ap75n0",
+      "provider_counts_cross_check": {
+        "00": 15,
+        "01": 192,
+        "10": 32,
+        "11": 17
+      },
+      "raw_primitive_result_recovered": {
+        "metadata": {
+          "execution_spans": [
+            {
+              "pub_idxs": [
+                0
+              ],
+              "size": 256,
+              "start_provider_iso": "2026-10-05T21:32:35.182450",
+              "stop_provider_iso": "2026-10-05T21:32:36.307269",
+              "timezone_in_provider_span": null
+            }
+          ],
+          "version": 2
+        },
+        "pubs": [
+          {
+            "data": {
+              "c": {
+                "array_base64": "AQIBAQEBAQEBAQABAQEBAQIBAQEBAQEBAQEBAQIBAQEBAQEBAQEBAQICAQEBAQMBAQEBAwEAAQABAQEBAwEBAQECAQEBAQACAQEBAwEBAwEAAQIBAwEBAQEBAQMAAQABAwEBAwIBAQIBAgIBAQEBAQIBAQMBAgEBAQEBAwIBAAIBAgIBAQEBAQEBAQEBAQABAQEBAQEBAQEBAQIBAQEDAQECAgECAQEAAQIBAQEBAgIBAQEBAQEAAgECAQEAAgEBAQEBAAMBAQACAQMBAQIBAQEBAQEBAQEBAQEBAQEBAQEBAQEDAQEBAQABAQEBAQMBAQEBAQEBAQECAQIDAQEBAQ==",
+                "array_sha256": "c05a9403e356f51f34257a04e322f92d1cf85f82956c594d3f29ff48e2f63893",
+                "dtype": "uint8",
+                "num_bits": 2,
+                "num_shots": 256,
+                "shape": [
+                  256,
+                  1
+                ],
+                "type": "BitArray"
+              }
+            },
+            "metadata": {
+              "circuit_metadata": {}
+            },
+            "type": "SamplerPubResult"
+          }
+        ],
+        "type": "PrimitiveResult"
+      },
+      "retrieval_completed_at_utc": "2026-10-06T11:18:56.097633+00:00",
+      "retrieval_started_at_utc": "2026-10-06T11:18:54.228948+00:00",
+      "run_number": 6,
+      "status_at_retrieval": "DONE"
+    },
+    {
+      "backend": "ibm_fez",
+      "historical_calibration_query": {
+        "historical_properties_last_update_utc": "2026-10-05T20:42:23+00:00",
+        "query_timestamp_utc": "2026-10-05T21:31:22.650495+00:00",
+        "retrieval_class": "post_execution_historical_backend_properties"
+      },
+      "job_id": "db21eas7f06c73ap75og",
+      "provider_counts_cross_check": {
+        "00": 17,
+        "01": 193,
+        "10": 41,
+        "11": 5
+      },
+      "raw_primitive_result_recovered": {
+        "metadata": {
+          "execution_spans": [
+            {
+              "pub_idxs": [
+                0
+              ],
+              "size": 256,
+              "start_provider_iso": "2026-10-05T21:32:43.705377",
+              "stop_provider_iso": "2026-10-05T21:32:44.762714",
+              "timezone_in_provider_span": null
+            }
+          ],
+          "version": 2
+        },
+        "pubs": [
+          {
+            "data": {
+              "c": {
+                "array_base64": "AQACAQACAgEBAwEBAQECAQABAQEBAQEBAQEBAAEBAQECAAEBAQEBAQEBAQEBAQECAQEBAQECAQEBAQEBAQEBAQECAQEBAQEBAQECAQEBAQABAgECAQEBAgEBAQEBAQEBAQIDAQEBAQEBAQEAAQMCAQEBAAIBAQIBAQEBAgEBAQEBAQEBAgEDAQECAQIBAgECAQEBAQEBAQEBAwEBAQEBAQECAQIBAQECAgABAQEBAgIBAAEBAQEBAQICAQABAQIBAQEBAQEBAQEBAQEBAQEBAQIBAgEBAQEAAAICAQEBAQEBAQEBAgEBAQECAQEBAgIBAAEAAQEBAQEAAQEBAQIAAg==",
+                "array_sha256": "c2c74811daa31a1b071d270c4752c95af7a79b26c35ba344aa700365a6028421",
+                "dtype": "uint8",
+                "num_bits": 2,
+                "num_shots": 256,
+                "shape": [
+                  256,
+                  1
+                ],
+                "type": "BitArray"
+              }
+            },
+            "metadata": {
+              "circuit_metadata": {}
+            },
+            "type": "SamplerPubResult"
+          }
+        ],
+        "type": "PrimitiveResult"
+      },
+      "retrieval_completed_at_utc": "2026-10-06T11:18:58.600588+00:00",
+      "retrieval_started_at_utc": "2026-10-06T11:18:56.097640+00:00",
+      "run_number": 7,
+      "status_at_retrieval": "DONE"
+    },
+    {
+      "backend": "ibm_fez",
+      "historical_calibration_query": {
+        "historical_properties_last_update_utc": "2026-10-05T20:42:23+00:00",
+        "query_timestamp_utc": "2026-10-05T21:31:23.686356+00:00",
+        "retrieval_class": "post_execution_historical_backend_properties"
+      },
+      "job_id": "db21eb7r11fs7396479g",
+      "provider_counts_cross_check": {
+        "00": 15,
+        "01": 186,
+        "10": 48,
+        "11": 7
+      },
+      "raw_primitive_result_recovered": {
+        "metadata": {
+          "execution_spans": [
+            {
+              "pub_idxs": [
+                0
+              ],
+              "size": 256,
+              "start_provider_iso": "2026-10-05T21:32:49.553228",
+              "stop_provider_iso": "2026-10-05T21:32:50.642611",
+              "timezone_in_provider_span": null
+            }
+          ],
+          "version": 2
+        },
+        "pubs": [
+          {
+            "data": {
+              "c": {
+                "array_base64": "AgEBAQEBAQEBAgEBAQECAQECAQEBAQIBAQEBAgIBAQEBAQECAQEBAQEBAgEAAgECAQIBAQEBAQEBAQEBAAEBAQEBAQIBAgEBAQEBAQEBAAEBAQECAgEBAQEBAQEBAQECAQIBAQIBAQECAQICAQIBAQABAQABAAACAQICAgEBAQMBAQIBAQABAQECAQEBAQEDAQEBAQEBAwECAQEBAQEBAQEBAQEBAQIBAQEBAQEBAwMCAQEDAQIAAQECAwECAQEBAQEBAQECAgIBAQIBAgEBAQEBAQEBAQIBAQEBAQEBAgEBAAACAQACAQABAQEBAgACAQEBAgECAQEAAQEBAQEBAQ==",
+                "array_sha256": "1a98ce127ad0a00c93e1a62fd6c69c4bd74e1f17169a5c3f4408cdb863fd3a62",
+                "dtype": "uint8",
+                "num_bits": 2,
+                "num_shots": 256,
+                "shape": [
+                  256,
+                  1
+                ],
+                "type": "BitArray"
+              }
+            },
+            "metadata": {
+              "circuit_metadata": {}
+            },
+            "type": "SamplerPubResult"
+          }
+        ],
+        "type": "PrimitiveResult"
+      },
+      "retrieval_completed_at_utc": "2026-10-06T11:19:00.684176+00:00",
+      "retrieval_started_at_utc": "2026-10-06T11:18:58.600596+00:00",
+      "run_number": 8,
+      "status_at_retrieval": "DONE"
+    },
+    {
+      "backend": "ibm_fez",
+      "historical_calibration_query": {
+        "historical_properties_last_update_utc": "2026-10-05T20:42:23+00:00",
+        "query_timestamp_utc": "2026-10-05T21:31:24.734719+00:00",
+        "retrieval_class": "post_execution_historical_backend_properties"
+      },
+      "job_id": "db21ebe8v0ts73c26osg",
+      "provider_counts_cross_check": {
+        "00": 20,
+        "01": 185,
+        "10": 45,
+        "11": 6
+      },
+      "raw_primitive_result_recovered": {
+        "metadata": {
+          "execution_spans": [
+            {
+              "pub_idxs": [
+                0
+              ],
+              "size": 256,
+              "start_provider_iso": "2026-10-05T21:32:50.647091",
+              "stop_provider_iso": "2026-10-05T21:32:51.741662",
+              "timezone_in_provider_span": null
+            }
+          ],
+          "version": 2
+        },
+        "pubs": [
+          {
+            "data": {
+              "c": {
+                "array_base64": "AQIBAgIBAQEBAQEBAQEAAQEBAQMBAQICAQIBAQEBAQEAAgEBAQEBAQIAAQEBAQEBAQEBAgEBAQABAQEBAQEBAQEBAQEBAgEBAQIDAgECAQADAQACAQEBAQEAAQEBAQEBAQEAAgIBAQECAQEBAQIBAQEBAQEBAgIBAQEBAAEBAgECAQEBAgECAQIBAQEBAQIBAQIBAwEBAQEBAQEBAQABAAEBAgECAQABAQABAQECAQEDAQEBAAEBAQEBAgEBAQEBAQEBAQIBAgECAQEBAQEBAAEBAQIBAgEDAQIBAQEBAQIBAAABAgEBAQEBAQAAAAICAQEBAQIBAQICAQECAQEBAQ==",
+                "array_sha256": "dae31fe672486040aae9d883d570918d17e45b1e26c1104df23ac2743693b119",
+                "dtype": "uint8",
+                "num_bits": 2,
+                "num_shots": 256,
+                "shape": [
+                  256,
+                  1
+                ],
+                "type": "BitArray"
+              }
+            },
+            "metadata": {
+              "circuit_metadata": {}
+            },
+            "type": "SamplerPubResult"
+          }
+        ],
+        "type": "PrimitiveResult"
+      },
+      "retrieval_completed_at_utc": "2026-10-06T11:19:02.866243+00:00",
+      "retrieval_started_at_utc": "2026-10-06T11:19:00.684180+00:00",
+      "run_number": 9,
+      "status_at_retrieval": "DONE"
+    },
+    {
+      "backend": "ibm_fez",
+      "historical_calibration_query": {
+        "historical_properties_last_update_utc": "2026-10-05T20:42:23+00:00",
+        "query_timestamp_utc": "2026-10-05T21:31:25.655916+00:00",
+        "retrieval_class": "post_execution_historical_backend_properties"
+      },
+      "job_id": "db21ebm8v0ts73c26ot0",
+      "provider_counts_cross_check": {
+        "00": 18,
+        "01": 182,
+        "10": 45,
+        "11": 11
+      },
+      "raw_primitive_result_recovered": {
+        "metadata": {
+          "execution_spans": [
+            {
+              "pub_idxs": [
+                0
+              ],
+              "size": 256,
+              "start_provider_iso": "2026-10-05T21:32:51.746078",
+              "stop_provider_iso": "2026-10-05T21:32:52.802373",
+              "timezone_in_provider_span": null
+            }
+          ],
+          "version": 2
+        },
+        "pubs": [
+          {
+            "data": {
+              "c": {
+                "array_base64": "AQEBAQEBAQIBAQEBAQEBAQEBAgEBAQIBAAADAQECAAECAgIBAgEBAQEAAQEAAQECAQIBAQECAQEBAQEBAgMBAQIBAQECAQABAQEAAQEBAQIBAQIBAQEBAQEBAQMAAQEBAQIBAQIDAAEBAQABAQIBAgMBAQEBAAMCAQIBAAEBAwEBAQIBAgICAQEBAQABAQEBAQEBAQEBAQEBAAIDAQEBAQECAwEAAQEBAQEBAQMCAQEBAQEBAQEBAQEBAgEBAgEBAgEBAwECAQEBAgEBAQEBAQEBAQEBAQEBAgECAAEBAQEBAgEBAQEAAgIBAgEBAQIBAgEBAAIBAQIBAQEBAQEBAg==",
+                "array_sha256": "5ad807c82e7e179738f26346d4bc9e43409c811441c575ff1276a6b858d46cc0",
+                "dtype": "uint8",
+                "num_bits": 2,
+                "num_shots": 256,
+                "shape": [
+                  256,
+                  1
+                ],
+                "type": "BitArray"
+              }
+            },
+            "metadata": {
+              "circuit_metadata": {}
+            },
+            "type": "SamplerPubResult"
+          }
+        ],
+        "type": "PrimitiveResult"
+      },
+      "retrieval_completed_at_utc": "2026-10-06T11:19:05.802588+00:00",
+      "retrieval_started_at_utc": "2026-10-06T11:19:02.866249+00:00",
+      "run_number": 10,
+      "status_at_retrieval": "DONE"
+    },
+    {
+      "backend": "ibm_fez",
+      "historical_calibration_query": {
+        "historical_properties_last_update_utc": "2026-10-05T20:42:23+00:00",
+        "query_timestamp_utc": "2026-10-05T21:31:26.527389+00:00",
+        "retrieval_class": "post_execution_historical_backend_properties"
+      },
+      "job_id": "db21ebs2ljfc73d3rn20",
+      "provider_counts_cross_check": {
+        "00": 24,
+        "01": 168,
+        "10": 60,
+        "11": 4
+      },
+      "raw_primitive_result_recovered": {
+        "metadata": {
+          "execution_spans": [
+            {
+              "pub_idxs": [
+                0
+              ],
+              "size": 256,
+              "start_provider_iso": "2026-10-05T21:33:07.698223",
+              "stop_provider_iso": "2026-10-05T21:33:11.743179",
+              "timezone_in_provider_span": null
+            }
+          ],
+          "version": 2
+        },
+        "pubs": [
+          {
+            "data": {
+              "c": {
+                "array_base64": "AAIAAQIBAQEBAQABAgECAAICAQEBAgIAAQEBAQEBAgIBAgABAQICAgIBAQIAAQEBAQABAgEBAQEBAQECAQEBAQECAgIBAAEBAQECAQIBAQEBAAECAQEBAAEBAQEBAQEBAQIAAQEDAAEBAAACAgECAgEAAAECAQABAQEBAQEBAQEBAQEAAQIAAQECAQIBAQEBAQIBAQEAAQEBAgEBAQECAQECAgIBAQEDAgEDAQACAgABAQEBAQEBAQEBAQIBAQIBAgICAgEBAgEBAQEBAQEBAgEBAgEAAgIBAQEBAgEBAQEBAgIBAQEBAgEBAQIBAQEBAQIDAQEBAQIBAQEBAQEBAQ==",
+                "array_sha256": "77658bb18b08940f326d8c1b4042bfa4006b6e34caaa4a252e7dfc792f412065",
+                "dtype": "uint8",
+                "num_bits": 2,
+                "num_shots": 256,
+                "shape": [
+                  256,
+                  1
+                ],
+                "type": "BitArray"
+              }
+            },
+            "metadata": {
+              "circuit_metadata": {}
+            },
+            "type": "SamplerPubResult"
+          }
+        ],
+        "type": "PrimitiveResult"
+      },
+      "retrieval_completed_at_utc": "2026-10-06T11:19:08.040165+00:00",
+      "retrieval_started_at_utc": "2026-10-06T11:19:05.802597+00:00",
+      "run_number": 11,
+      "status_at_retrieval": "DONE"
+    },
+    {
+      "backend": "ibm_fez",
+      "historical_calibration_query": {
+        "historical_properties_last_update_utc": "2026-10-05T20:42:23+00:00",
+        "query_timestamp_utc": "2026-10-05T21:31:27.382493+00:00",
+        "retrieval_class": "post_execution_historical_backend_properties"
+      },
+      "job_id": "db21ec68v0ts73c26oug",
+      "provider_counts_cross_check": {
+        "00": 25,
+        "01": 192,
+        "10": 36,
+        "11": 3
+      },
+      "raw_primitive_result_recovered": {
+        "metadata": {
+          "execution_spans": [
+            {
+              "pub_idxs": [
+                0
+              ],
+              "size": 256,
+              "start_provider_iso": "2026-10-05T21:33:11.747944",
+              "stop_provider_iso": "2026-10-05T21:33:13.167415",
+              "timezone_in_provider_span": null
+            }
+          ],
+          "version": 2
+        },
+        "pubs": [
+          {
+            "data": {
+              "c": {
+                "array_base64": "AAEBAQEBAAEBAgEBAQEBAQEBAQEBAQIBAAEBAQEBAQEBAQABAQEBAwECAQECAQEBAQEBAQEBAQIAAQEBAgECAQEDAgEDAQEBAQEBAQECAQICAQABAQEBAQEBAQECAQABAQEBAQEBAQEBAQEBAgECAQABAQECAQABAQEBAAIBAQEBAQEBAAABAQEBAgABAQABAQEBAQIBAgEBAQEBAQEBAQEBAAIBAQECAQEBAQEBAQABAQABAQEAAQECAQEAAQEBAQEBAQABAQIBAQECAAEBAQECAQABAQIBAQEBAQEBAAECAQEAAgECAgEBAQIBAQIBAQEBAQECAAEBAQIBAgIBAQ==",
+                "array_sha256": "1139bc026303c2e4ad0d2afffe75ca9ecb6006a957d1e2d888bec2ef3b0db0a6",
+                "dtype": "uint8",
+                "num_bits": 2,
+                "num_shots": 256,
+                "shape": [
+                  256,
+                  1
+                ],
+                "type": "BitArray"
+              }
+            },
+            "metadata": {
+              "circuit_metadata": {}
+            },
+            "type": "SamplerPubResult"
+          }
+        ],
+        "type": "PrimitiveResult"
+      },
+      "retrieval_completed_at_utc": "2026-10-06T11:19:10.541308+00:00",
+      "retrieval_started_at_utc": "2026-10-06T11:19:08.040170+00:00",
+      "run_number": 12,
+      "status_at_retrieval": "DONE"
+    }
+  ],
+  "retrieval_methods": [
+    "QiskitRuntimeService.job(id).result()",
+    "backend.properties(datetime=known_job_submission_utc)"
+  ],
+  "schema": "qit-m1-post-execution-provider-recovery-v1",
+  "source_manifest_digest": "772477842ba706a51cd1e3ed8adb2b14818fc721e2e7f3ff4462bff15d36cef4"
+}

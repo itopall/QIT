@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: PARAMETER_LOCKED; TRANSPILED_RESOURCE, IDEAL_SHOTS, NOISE_MODEL, and REAL_QPU Readiness/Execution Freeze ACCEPTED/CANONICAL; REAL_QPU result ACCEPTED/CANONICAL
+Status: M1_CLOSED; Benchmark Protocol FROZEN; Parameter Lock, TRANSPILED_RESOURCE, IDEAL_SHOTS, NOISE_MODEL and REAL_QPU result ACCEPTED/CANONICAL; REAL_QPU provenance exception ACCEPTED/DOCUMENTED
 Date: 2026-10-06
 Basis: `../../QIT_ARCHITECTURE_M1_SPEC.md`, accepted reference instance, Quantum Core contracts, and frozen Benchmark Protocol.
 
@@ -22,6 +22,8 @@ M1 `REAL_QPU` result: ACCEPTED/CANONICAL after main-orchestration scientific and
 
 ## Current gate and blockers
 
-Next Gate = M1 MILESTONE CLOSURE REVIEW.
+The frozen REAL_QPU statistical reporting was completed offline in `../../experiments/m1-real-qpu/CLOSURE_REWORK.md`. Original full primitive results and per-job calibration timestamps were **not retained**; later read-only recovery is `POST_EXECUTION_PROVENANCE_RECOVERY`, with shot arrays matching original counts 12/12 and historical properties not proving exact per-job calibration. The M1-only auditability exception is recorded in `../../decisions/DEC-0012-m1-real-qpu-provenance-disposition.md`; separate milestone closure is `../../decisions/DEC-0013-m1-milestone-closure.md`.
 
-The parameter lock must not be retuned based on later results. The primary hardware campaign is closed, with all successful jobs retained. M1 remains IN_PROGRESS; Quantum Advantage Claim = NONE. Preserve separate evidence classes, raw counts, and provenance.
+Next Gate = `NEXT_MILESTONE_REQUIRES_SCOPING`. No canonical M2 scope is defined.
+
+The parameter lock must not be retuned based on later results. The primary hardware campaign is closed, with all successful jobs retained. M1 = ACCEPTED / COMPLETE under the documented exception; Quantum Advantage Claim = NONE. Preserve separate evidence classes, raw counts, original-retention limitations, and provenance.

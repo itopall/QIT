@@ -1,0 +1,4 @@
+ideal_statevector 95% difference interval 0.04432099958138369 0.1099506983564339 df 11
+ideal_shots 95% difference interval 0.02686181421015415 0.0955340191231791 df 14.417117515208272
+noise_model 95% difference interval 0.1302365445229976 0.2096072054770024 df 20.975851508029084
+PASS: 12 per-job Wilson intervals for five protocol rates; three optimum comparison intervals checked with independent SciPy routines

@@ -1,0 +1,5 @@
+PASS: 12 retained jobs, 3072 shots, accepted digests and raw linkage
+counts: {'00': 264, '01': 2135, '10': 558, '11': 115, 'decode_errors': 0}
+ideal_statevector p_optimum difference: {'qpu_pooled_minus_exact': 0.0771358489689088, 'qpu_repeat_mean_minus_exact': 0.0771358489689088, 'se': 0.014909164306354701, 'df': 11, 'student_t_95': [np.float64(0.04432099958138369), np.float64(0.1099506983564339)], 'exact_reference': 0.6178511301977578}
+ideal_shots p_optimum difference: {'qpu_mean': 0.6949869791666666, 'reference_mean': 0.6337890625, 'difference': 0.06119791666666663, 'se': 0.016052561381528788, 'df': 14.417117515208272, 'welch_95': [np.float64(0.02686181421015415), np.float64(0.0955340191231791)]}
+noise_model p_optimum difference: {'qpu_mean': 0.6949869791666666, 'reference_mean': 0.5250651041666666, 'difference': 0.169921875, 'se': 0.01908169089439208, 'df': 20.975851508029084, 'welch_95': [np.float64(0.1302365445229976), np.float64(0.2096072054770024)]}
