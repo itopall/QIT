@@ -29,7 +29,7 @@
     "DEC-0015-m2-milestone-opening"
   ],
   "instance_acceptance_architecture": {
-    "accepted_instances_exist": false,
+    "accepted_instances_exist": true,
     "gates": {
       "G1": "Feasible fraction phi_F strictly within slot target pressure band",
       "G2": "Resource asymmetry: sum_t |c(t, r) - c(t, r prime)| > 0 for all r != r prime",
@@ -37,6 +37,7 @@
       "G4": "Capacity contention: unconstrained optimum capacity-infeasible for HIGH and MEDIUM slots",
       "G5": "Unique feasible optimum: degeneracy g* == 1"
     },
+    "instance_set_frozen": true,
     "lifecycle_distinction": {
       "accepted_instance_id": "Assigned only at Stage 3 INSTANCE_SET_FREEZE",
       "accepted_seed": "Exact seed passing G1-G5",
@@ -47,7 +48,15 @@
       "matrix_slot": "Pre-generation abstract slot specification"
     },
     "reseeding_rule": "S_(k+1) = (S_k + 10000) mod (2^31 - 1)",
-    "stage_2_executed": false
+    "stage_2_executed": true
+  },
+  "instance_set_freeze": {
+    "canonicalization_id": "qit-m2-canonical-instances-json-v1",
+    "catalog_file": "QIT_M2_INSTANCES.json",
+    "governing_decision": "DEC-0016-m2-instance-set-freeze",
+    "manifest_digest_sha256": "3a402651b841f4f8c0374e67728b67cf6237816e0e3e473b1cf9eafdf8ebb31f",
+    "status": "SEALED_AND_FROZEN",
+    "total_sealed_instances": 25
   },
   "lifecycle_stages": [
     "Stage 1 \u2014 Protocol Architecture Freeze",
@@ -659,7 +668,9 @@
           1
         ],
         "initial_candidate_seed": 20261021,
+        "instance_digest": "d49652adb0dce8fae191db0d6cb677a2c34c1029db535c0176a92bd700cba4df",
         "replica_index": 1,
+        "resolved_accepted_instance_id": "ra_n3_medium_s20271021",
         "role": "anchor",
         "slot_id": "SLOT-EVAL-N3-MED-01",
         "target_pressure_band": "MEDIUM"
@@ -672,7 +683,9 @@
           1
         ],
         "initial_candidate_seed": 20261021,
+        "instance_digest": "3a1bbd7706d0733db1c4dde67f3f0ddb3042d3d5dfbd5d1a7c05e1ed812d5301",
         "replica_index": 1,
+        "resolved_accepted_instance_id": "ra_n4_medium_s20271021",
         "role": "scaling",
         "slot_id": "SLOT-EVAL-N4-MED-01",
         "target_pressure_band": "MEDIUM"

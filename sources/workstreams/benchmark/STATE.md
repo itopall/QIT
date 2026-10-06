@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2 ACTIVE (Stage 1 Architecture Frozen); Gate = STAGE_3_INSTANCE_SET_FREEZE_PENDING
+Status: M1_CLOSED; M2 ACTIVE (Stage 1 Architecture Frozen); Gate = STAGE_4_DEV_EXECUTION_AND_PROFILING_PENDING
 Date: 2026-10-06
 Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014` and `DEC-0015`.
 
@@ -42,16 +42,28 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
   - `SLOT-EVAL-N3-MED-01`: accepted seed `20271021`, $f^* = 5$
   - `SLOT-EVAL-N4-MED-01`: accepted seed `20271021`, $f^* = 11$
 
+### Stage 3: INSTANCE_SET_FREEZE — COMPLETE / FROZEN
+- Catalog: `QIT_M2_INSTANCES.json`
+- Serialization Format: `qit-m2-canonical-instances-json-v1`
+- Manifest Digest: `3a402651b841f4f8c0374e67728b67cf6237816e0e3e473b1cf9eafdf8ebb31f`
+- Governing Decision: `../../decisions/DEC-0016-m2-instance-set-freeze.md`
+- 25 / 25 instances sealed with unique canonical instance IDs and per-instance SHA-256 digests.
+- Physical target slot bindings sealed:
+  - `SLOT-EVAL-N3-MED-01` -> `ra_n3_medium_s20271021` (`d49652adb0dce8fae191db0d6cb677a2c34c1029db535c0176a92bd700cba4df`)
+  - `SLOT-EVAL-N4-MED-01` -> `ra_n4_medium_s20271021` (`3a1bbd7706d0733db1c4dde67f3f0ddb3042d3d5dfbd5d1a7c05e1ed812d5301`)
+- DEV/EVAL Firewall: `SLOT-DEV-*` (4 instances) unlocked for Stage 4 DEV profiling; `SLOT-EVAL-*` (21 instances) remain strictly LOCKED.
+
 ---
 
 ## Current Gate and Blockers
 
-`STAGE_3_INSTANCE_SET_FREEZE_PENDING`
+`STAGE_4_DEV_EXECUTION_AND_PROFILING_PENDING`
 
 - Stage 1 is COMPLETE / FROZEN.
 - Stage 2 (Deterministic Instance Generation) is COMPLETE.
-- Stage 3 (INSTANCE_SET_FREEZE) is pending cryptographic sealing of the canonical instance set.
-- DEV and EVAL remain strictly LOCKED.
+- Stage 3 (INSTANCE_SET_FREEZE) is COMPLETE / FROZEN.
+- Stage 4 (DEV Execution & Profiling) is pending on DEV instances ONLY.
+- EVAL instances remain strictly LOCKED behind the EVAL firewall.
 - REAL_QPU execution remains PROHIBITED.
 - Quantum Advantage Claim = NONE.
 - M2 is NOT a speedup experiment.

@@ -1,0 +1,2276 @@
+{
+  "canonicalization_id": "qit-m2-canonical-instances-json-v1",
+  "catalog_id": "qit-m2-instances-catalog/1.0.0",
+  "instances": {
+    "SLOT-DEV-N3-MED-01": {
+      "accepted_instance_id": "ra_n3_medium_s20271011",
+      "accepted_seed": 20271011,
+      "all_drop_cost": 34,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 13,
+          "R1": 8,
+          "R2": 6,
+          "R3": 7
+        },
+        "1": {
+          "DROP": 10,
+          "R1": 4,
+          "R2": 4,
+          "R3": 7
+        },
+        "2": {
+          "DROP": 11,
+          "R1": 5,
+          "R2": 6,
+          "R3": 8
+        }
+      },
+      "capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 13,
+        "1": 10,
+        "2": 11
+      },
+      "exact_feasible_count": 34,
+      "exact_feasible_fraction": 0.53125,
+      "exact_optimum_assignment": [
+        "R3",
+        "R2",
+        "R1"
+      ],
+      "exact_optimum_objective": 16,
+      "generation_attempt_count": 2,
+      "initial_candidate_seed": 20261011,
+      "instance_digest": "51c1adbccd501af0ccf238467ec3df6b57270d1974b31ee826da89cf268ef53c",
+      "logical_qubit_count": 12,
+      "num_tasks": 3,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "MEDIUM",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "DEV",
+      "slot_id": "SLOT-DEV-N3-MED-01",
+      "total_states": 64,
+      "unconstrained_assignment": [
+        "R2",
+        "R1",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 1,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-DEV-N3-MED-02": {
+      "accepted_instance_id": "ra_n3_medium_s20261012",
+      "accepted_seed": 20261012,
+      "all_drop_cost": 37,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 10,
+          "R1": 7,
+          "R2": 1,
+          "R3": 1
+        },
+        "1": {
+          "DROP": 17,
+          "R1": 1,
+          "R2": 9,
+          "R3": 9
+        },
+        "2": {
+          "DROP": 10,
+          "R1": 2,
+          "R2": 4,
+          "R3": 7
+        }
+      },
+      "capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 10,
+        "1": 17,
+        "2": 10
+      },
+      "exact_feasible_count": 34,
+      "exact_feasible_fraction": 0.53125,
+      "exact_optimum_assignment": [
+        "R3",
+        "R1",
+        "R2"
+      ],
+      "exact_optimum_objective": 6,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261012,
+      "instance_digest": "060c098dc278d5ad76cb71b0e4de990f6551d0d371bd5947fb8a120a7223d13e",
+      "logical_qubit_count": 12,
+      "num_tasks": 3,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "MEDIUM",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 2,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "DEV",
+      "slot_id": "SLOT-DEV-N3-MED-02",
+      "total_states": 64,
+      "unconstrained_assignment": [
+        "R2",
+        "R1",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 1,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-DEV-N4-HIGH-01": {
+      "accepted_instance_id": "ra_n4_high_s20261013",
+      "accepted_seed": 20261013,
+      "all_drop_cost": 57,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 17,
+          "R1": 10,
+          "R2": 8,
+          "R3": 4
+        },
+        "1": {
+          "DROP": 14,
+          "R1": 6,
+          "R2": 8,
+          "R3": 2
+        },
+        "2": {
+          "DROP": 13,
+          "R1": 10,
+          "R2": 10,
+          "R3": 10
+        },
+        "3": {
+          "DROP": 13,
+          "R1": 4,
+          "R2": 10,
+          "R3": 2
+        }
+      },
+      "capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 17,
+        "1": 14,
+        "2": 13,
+        "3": 13
+      },
+      "exact_feasible_count": 73,
+      "exact_feasible_fraction": 0.28515625,
+      "exact_optimum_assignment": [
+        "R2",
+        "R3",
+        "DROP",
+        "R1"
+      ],
+      "exact_optimum_objective": 27,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261013,
+      "instance_digest": "6b0aa80e347189d071c087cd2d61ea895cf977ae8212fc4dd9f3f2076a76f2fc",
+      "logical_qubit_count": 16,
+      "num_tasks": 4,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "HIGH",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "DEV",
+      "slot_id": "SLOT-DEV-N4-HIGH-01",
+      "total_states": 256,
+      "unconstrained_assignment": [
+        "R3",
+        "R3",
+        "R1",
+        "R3"
+      ],
+      "unconstrained_violations": {
+        "R1": 0,
+        "R2": 0,
+        "R3": 2
+      }
+    },
+    "SLOT-DEV-N4-MED-01": {
+      "accepted_instance_id": "ra_n4_medium_s20281014",
+      "accepted_seed": 20281014,
+      "all_drop_cost": 44,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 10,
+          "R1": 5,
+          "R2": 6,
+          "R3": 3
+        },
+        "1": {
+          "DROP": 12,
+          "R1": 5,
+          "R2": 8,
+          "R3": 5
+        },
+        "2": {
+          "DROP": 15,
+          "R1": 5,
+          "R2": 10,
+          "R3": 5
+        },
+        "3": {
+          "DROP": 7,
+          "R1": 4,
+          "R2": 4,
+          "R3": 3
+        }
+      },
+      "capacities": {
+        "R1": 2,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 10,
+        "1": 12,
+        "2": 15,
+        "3": 7
+      },
+      "exact_feasible_count": 115,
+      "exact_feasible_fraction": 0.44921875,
+      "exact_optimum_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R2"
+      ],
+      "exact_optimum_objective": 17,
+      "generation_attempt_count": 3,
+      "initial_candidate_seed": 20261014,
+      "instance_digest": "3474cb0904a45c2a4debadc1f18fa9fc867bcc94939ecbb6aa7addff27ad315f",
+      "logical_qubit_count": 16,
+      "num_tasks": 4,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "MEDIUM",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "DEV",
+      "slot_id": "SLOT-DEV-N4-MED-01",
+      "total_states": 256,
+      "unconstrained_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R3"
+      ],
+      "unconstrained_violations": {
+        "R1": 0,
+        "R2": 0,
+        "R3": 1
+      }
+    },
+    "SLOT-EVAL-N3-LOW-01": {
+      "accepted_instance_id": "ra_n3_low_s20261021",
+      "accepted_seed": 20261021,
+      "all_drop_cost": 42,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 13,
+          "R1": 9,
+          "R2": 7,
+          "R3": 10
+        },
+        "1": {
+          "DROP": 15,
+          "R1": 7,
+          "R2": 7,
+          "R3": 6
+        },
+        "2": {
+          "DROP": 14,
+          "R1": 4,
+          "R2": 8,
+          "R3": 7
+        }
+      },
+      "capacities": {
+        "R1": 2,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 13,
+        "1": 15,
+        "2": 14
+      },
+      "exact_feasible_count": 43,
+      "exact_feasible_fraction": 0.671875,
+      "exact_optimum_assignment": [
+        "R2",
+        "R3",
+        "R1"
+      ],
+      "exact_optimum_objective": 17,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261021,
+      "instance_digest": "ba78deb7ac04373bc73b992e74a891a4c77dd8f88cdd6a7793a4409e9fd6c1e4",
+      "logical_qubit_count": 12,
+      "num_tasks": 3,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "LOW",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N3-LOW-01",
+      "total_states": 64,
+      "unconstrained_assignment": [
+        "R2",
+        "R3",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 0,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N3-LOW-02": {
+      "accepted_instance_id": "ra_n3_low_s20261022",
+      "accepted_seed": 20261022,
+      "all_drop_cost": 34,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 14,
+          "R1": 6,
+          "R2": 10,
+          "R3": 5
+        },
+        "1": {
+          "DROP": 8,
+          "R1": 1,
+          "R2": 4,
+          "R3": 4
+        },
+        "2": {
+          "DROP": 12,
+          "R1": 1,
+          "R2": 9,
+          "R3": 3
+        }
+      },
+      "capacities": {
+        "R1": 2,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 14,
+        "1": 8,
+        "2": 12
+      },
+      "exact_feasible_count": 43,
+      "exact_feasible_fraction": 0.671875,
+      "exact_optimum_assignment": [
+        "R3",
+        "R1",
+        "R1"
+      ],
+      "exact_optimum_objective": 7,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261022,
+      "instance_digest": "80fd1eec1815dfd24c80e509c621a7fa8d6f516de4cee9037a93c695932ee492",
+      "logical_qubit_count": 12,
+      "num_tasks": 3,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "LOW",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 2,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N3-LOW-02",
+      "total_states": 64,
+      "unconstrained_assignment": [
+        "R3",
+        "R1",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 0,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N3-MED-01": {
+      "accepted_instance_id": "ra_n3_medium_s20271021",
+      "accepted_seed": 20271021,
+      "all_drop_cost": 38,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 16,
+          "R1": 9,
+          "R2": 2,
+          "R3": 2
+        },
+        "1": {
+          "DROP": 9,
+          "R1": 4,
+          "R2": 2,
+          "R3": 3
+        },
+        "2": {
+          "DROP": 13,
+          "R1": 1,
+          "R2": 5,
+          "R3": 10
+        }
+      },
+      "capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 16,
+        "1": 9,
+        "2": 13
+      },
+      "exact_feasible_count": 34,
+      "exact_feasible_fraction": 0.53125,
+      "exact_optimum_assignment": [
+        "R3",
+        "R2",
+        "R1"
+      ],
+      "exact_optimum_objective": 5,
+      "generation_attempt_count": 2,
+      "initial_candidate_seed": 20261021,
+      "instance_digest": "d49652adb0dce8fae191db0d6cb677a2c34c1029db535c0176a92bd700cba4df",
+      "logical_qubit_count": 12,
+      "num_tasks": 3,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "MEDIUM",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N3-MED-01",
+      "total_states": 64,
+      "unconstrained_assignment": [
+        "R2",
+        "R2",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 0,
+        "R2": 1,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N3-MED-02": {
+      "accepted_instance_id": "ra_n3_medium_s20261022",
+      "accepted_seed": 20261022,
+      "all_drop_cost": 34,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 14,
+          "R1": 6,
+          "R2": 10,
+          "R3": 5
+        },
+        "1": {
+          "DROP": 8,
+          "R1": 1,
+          "R2": 4,
+          "R3": 4
+        },
+        "2": {
+          "DROP": 12,
+          "R1": 1,
+          "R2": 9,
+          "R3": 3
+        }
+      },
+      "capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 14,
+        "1": 8,
+        "2": 12
+      },
+      "exact_feasible_count": 34,
+      "exact_feasible_fraction": 0.53125,
+      "exact_optimum_assignment": [
+        "R3",
+        "R2",
+        "R1"
+      ],
+      "exact_optimum_objective": 10,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261022,
+      "instance_digest": "4ebb12b65f75c7e38b30a1eccdd28bd98bd2d261b8c35f4ae951686b83dc1448",
+      "logical_qubit_count": 12,
+      "num_tasks": 3,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "MEDIUM",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 2,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N3-MED-02",
+      "total_states": 64,
+      "unconstrained_assignment": [
+        "R3",
+        "R1",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 1,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N4-HIGH-01": {
+      "accepted_instance_id": "ra_n4_high_s20261021",
+      "accepted_seed": 20261021,
+      "all_drop_cost": 49,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 13,
+          "R1": 9,
+          "R2": 7,
+          "R3": 10
+        },
+        "1": {
+          "DROP": 15,
+          "R1": 7,
+          "R2": 7,
+          "R3": 6
+        },
+        "2": {
+          "DROP": 14,
+          "R1": 4,
+          "R2": 8,
+          "R3": 7
+        },
+        "3": {
+          "DROP": 7,
+          "R1": 1,
+          "R2": 4,
+          "R3": 1
+        }
+      },
+      "capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 13,
+        "1": 15,
+        "2": 14,
+        "3": 7
+      },
+      "exact_feasible_count": 73,
+      "exact_feasible_fraction": 0.28515625,
+      "exact_optimum_assignment": [
+        "R2",
+        "R3",
+        "R1",
+        "DROP"
+      ],
+      "exact_optimum_objective": 24,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261021,
+      "instance_digest": "2933d8be67d13d6c33e3e7ae9b4d8b2c019d84450282ce58ff728d8528c2374c",
+      "logical_qubit_count": 16,
+      "num_tasks": 4,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "HIGH",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N4-HIGH-01",
+      "total_states": 256,
+      "unconstrained_assignment": [
+        "R2",
+        "R3",
+        "R1",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 1,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N4-HIGH-02": {
+      "accepted_instance_id": "ra_n4_high_s20261022",
+      "accepted_seed": 20261022,
+      "all_drop_cost": 47,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 14,
+          "R1": 6,
+          "R2": 10,
+          "R3": 5
+        },
+        "1": {
+          "DROP": 8,
+          "R1": 1,
+          "R2": 4,
+          "R3": 4
+        },
+        "2": {
+          "DROP": 12,
+          "R1": 1,
+          "R2": 9,
+          "R3": 3
+        },
+        "3": {
+          "DROP": 13,
+          "R1": 4,
+          "R2": 4,
+          "R3": 5
+        }
+      },
+      "capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 14,
+        "1": 8,
+        "2": 12,
+        "3": 13
+      },
+      "exact_feasible_count": 73,
+      "exact_feasible_fraction": 0.28515625,
+      "exact_optimum_assignment": [
+        "R3",
+        "DROP",
+        "R1",
+        "R2"
+      ],
+      "exact_optimum_objective": 18,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261022,
+      "instance_digest": "969fe1612503c179c9b7f9a5b7f32cea1cc3c58bb4f94eab366afa487987bb4f",
+      "logical_qubit_count": 16,
+      "num_tasks": 4,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "HIGH",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 2,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N4-HIGH-02",
+      "total_states": 256,
+      "unconstrained_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 2,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N4-LOW-01": {
+      "accepted_instance_id": "ra_n4_low_s20281021",
+      "accepted_seed": 20281021,
+      "all_drop_cost": 57,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 11,
+          "R1": 1,
+          "R2": 7,
+          "R3": 8
+        },
+        "1": {
+          "DROP": 18,
+          "R1": 9,
+          "R2": 2,
+          "R3": 10
+        },
+        "2": {
+          "DROP": 14,
+          "R1": 10,
+          "R2": 6,
+          "R3": 2
+        },
+        "3": {
+          "DROP": 14,
+          "R1": 1,
+          "R2": 8,
+          "R3": 5
+        }
+      },
+      "capacities": {
+        "R1": 2,
+        "R2": 2,
+        "R3": 2
+      },
+      "drop_penalties": {
+        "0": 11,
+        "1": 18,
+        "2": 14,
+        "3": 14
+      },
+      "exact_feasible_count": 217,
+      "exact_feasible_fraction": 0.84765625,
+      "exact_optimum_assignment": [
+        "R1",
+        "R2",
+        "R3",
+        "R1"
+      ],
+      "exact_optimum_objective": 6,
+      "generation_attempt_count": 3,
+      "initial_candidate_seed": 20261021,
+      "instance_digest": "371bad859240f142ec6ebbdd39cbb634ef4d94353fab2ec48499bb11a460983c",
+      "logical_qubit_count": 16,
+      "num_tasks": 4,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "LOW",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N4-LOW-01",
+      "total_states": 256,
+      "unconstrained_assignment": [
+        "R1",
+        "R2",
+        "R3",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 0,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N4-LOW-02": {
+      "accepted_instance_id": "ra_n4_low_s20261022",
+      "accepted_seed": 20261022,
+      "all_drop_cost": 47,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 14,
+          "R1": 6,
+          "R2": 10,
+          "R3": 5
+        },
+        "1": {
+          "DROP": 8,
+          "R1": 1,
+          "R2": 4,
+          "R3": 4
+        },
+        "2": {
+          "DROP": 12,
+          "R1": 1,
+          "R2": 9,
+          "R3": 3
+        },
+        "3": {
+          "DROP": 13,
+          "R1": 4,
+          "R2": 4,
+          "R3": 5
+        }
+      },
+      "capacities": {
+        "R1": 2,
+        "R2": 2,
+        "R3": 2
+      },
+      "drop_penalties": {
+        "0": 14,
+        "1": 8,
+        "2": 12,
+        "3": 13
+      },
+      "exact_feasible_count": 217,
+      "exact_feasible_fraction": 0.84765625,
+      "exact_optimum_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R2"
+      ],
+      "exact_optimum_objective": 11,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261022,
+      "instance_digest": "12734850ef5fa7ee658c1bbe2debd5ba09eb1d75a421dbff468edfbb286e5a34",
+      "logical_qubit_count": 16,
+      "num_tasks": 4,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "LOW",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 2,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N4-LOW-02",
+      "total_states": 256,
+      "unconstrained_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 1,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N4-MED-01": {
+      "accepted_instance_id": "ra_n4_medium_s20271021",
+      "accepted_seed": 20271021,
+      "all_drop_cost": 53,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 16,
+          "R1": 9,
+          "R2": 2,
+          "R3": 2
+        },
+        "1": {
+          "DROP": 9,
+          "R1": 4,
+          "R2": 2,
+          "R3": 3
+        },
+        "2": {
+          "DROP": 13,
+          "R1": 1,
+          "R2": 5,
+          "R3": 10
+        },
+        "3": {
+          "DROP": 15,
+          "R1": 6,
+          "R2": 10,
+          "R3": 10
+        }
+      },
+      "capacities": {
+        "R1": 2,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 16,
+        "1": 9,
+        "2": 13,
+        "3": 15
+      },
+      "exact_feasible_count": 115,
+      "exact_feasible_fraction": 0.44921875,
+      "exact_optimum_assignment": [
+        "R3",
+        "R2",
+        "R1",
+        "R1"
+      ],
+      "exact_optimum_objective": 11,
+      "generation_attempt_count": 2,
+      "initial_candidate_seed": 20261021,
+      "instance_digest": "3a1bbd7706d0733db1c4dde67f3f0ddb3042d3d5dfbd5d1a7c05e1ed812d5301",
+      "logical_qubit_count": 16,
+      "num_tasks": 4,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "MEDIUM",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N4-MED-01",
+      "total_states": 256,
+      "unconstrained_assignment": [
+        "R2",
+        "R2",
+        "R1",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 0,
+        "R2": 1,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N4-MED-02": {
+      "accepted_instance_id": "ra_n4_medium_s20261022",
+      "accepted_seed": 20261022,
+      "all_drop_cost": 47,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 14,
+          "R1": 6,
+          "R2": 10,
+          "R3": 5
+        },
+        "1": {
+          "DROP": 8,
+          "R1": 1,
+          "R2": 4,
+          "R3": 4
+        },
+        "2": {
+          "DROP": 12,
+          "R1": 1,
+          "R2": 9,
+          "R3": 3
+        },
+        "3": {
+          "DROP": 13,
+          "R1": 4,
+          "R2": 4,
+          "R3": 5
+        }
+      },
+      "capacities": {
+        "R1": 2,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 14,
+        "1": 8,
+        "2": 12,
+        "3": 13
+      },
+      "exact_feasible_count": 115,
+      "exact_feasible_fraction": 0.44921875,
+      "exact_optimum_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R2"
+      ],
+      "exact_optimum_objective": 11,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261022,
+      "instance_digest": "c85355a83fff815617d941552c3dfe28d54b60a5ce2c381c9ce13778761fa518",
+      "logical_qubit_count": 16,
+      "num_tasks": 4,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "MEDIUM",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 2,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N4-MED-02",
+      "total_states": 256,
+      "unconstrained_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 1,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N5-HIGH-01": {
+      "accepted_instance_id": "ra_n5_high_s20261021",
+      "accepted_seed": 20261021,
+      "all_drop_cost": 62,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 13,
+          "R1": 9,
+          "R2": 7,
+          "R3": 10
+        },
+        "1": {
+          "DROP": 15,
+          "R1": 7,
+          "R2": 7,
+          "R3": 6
+        },
+        "2": {
+          "DROP": 14,
+          "R1": 4,
+          "R2": 8,
+          "R3": 7
+        },
+        "3": {
+          "DROP": 7,
+          "R1": 1,
+          "R2": 4,
+          "R3": 1
+        },
+        "4": {
+          "DROP": 13,
+          "R1": 10,
+          "R2": 10,
+          "R3": 1
+        }
+      },
+      "capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 13,
+        "1": 15,
+        "2": 14,
+        "3": 7,
+        "4": 13
+      },
+      "exact_feasible_count": 136,
+      "exact_feasible_fraction": 0.1328125,
+      "exact_optimum_assignment": [
+        "DROP",
+        "R2",
+        "R1",
+        "DROP",
+        "R3"
+      ],
+      "exact_optimum_objective": 32,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261021,
+      "instance_digest": "07338ba87b65cef8c3318af33eda2415e33e26cc257bcdef1c78ca29bb35f24f",
+      "logical_qubit_count": 20,
+      "num_tasks": 5,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "HIGH",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N5-HIGH-01",
+      "total_states": 1024,
+      "unconstrained_assignment": [
+        "R2",
+        "R3",
+        "R1",
+        "R1",
+        "R3"
+      ],
+      "unconstrained_violations": {
+        "R1": 1,
+        "R2": 0,
+        "R3": 1
+      }
+    },
+    "SLOT-EVAL-N5-HIGH-02": {
+      "accepted_instance_id": "ra_n5_high_s20261022",
+      "accepted_seed": 20261022,
+      "all_drop_cost": 61,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 14,
+          "R1": 6,
+          "R2": 10,
+          "R3": 5
+        },
+        "1": {
+          "DROP": 8,
+          "R1": 1,
+          "R2": 4,
+          "R3": 4
+        },
+        "2": {
+          "DROP": 12,
+          "R1": 1,
+          "R2": 9,
+          "R3": 3
+        },
+        "3": {
+          "DROP": 13,
+          "R1": 4,
+          "R2": 4,
+          "R3": 5
+        },
+        "4": {
+          "DROP": 14,
+          "R1": 10,
+          "R2": 2,
+          "R3": 4
+        }
+      },
+      "capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 14,
+        "1": 8,
+        "2": 12,
+        "3": 13,
+        "4": 14
+      },
+      "exact_feasible_count": 136,
+      "exact_feasible_fraction": 0.1328125,
+      "exact_optimum_assignment": [
+        "R3",
+        "DROP",
+        "R1",
+        "DROP",
+        "R2"
+      ],
+      "exact_optimum_objective": 29,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261022,
+      "instance_digest": "7ec554db12da0b67ff8db89c502d9c3ff5ddba44aa6ab67616deca00a2d39af3",
+      "logical_qubit_count": 20,
+      "num_tasks": 5,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "HIGH",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 2,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N5-HIGH-02",
+      "total_states": 1024,
+      "unconstrained_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R1",
+        "R2"
+      ],
+      "unconstrained_violations": {
+        "R1": 2,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N5-LOW-01": {
+      "accepted_instance_id": "ra_n5_low_s20261021",
+      "accepted_seed": 20261021,
+      "all_drop_cost": 62,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 13,
+          "R1": 9,
+          "R2": 7,
+          "R3": 10
+        },
+        "1": {
+          "DROP": 15,
+          "R1": 7,
+          "R2": 7,
+          "R3": 6
+        },
+        "2": {
+          "DROP": 14,
+          "R1": 4,
+          "R2": 8,
+          "R3": 7
+        },
+        "3": {
+          "DROP": 7,
+          "R1": 1,
+          "R2": 4,
+          "R3": 1
+        },
+        "4": {
+          "DROP": 13,
+          "R1": 10,
+          "R2": 10,
+          "R3": 1
+        }
+      },
+      "capacities": {
+        "R1": 3,
+        "R2": 2,
+        "R3": 2
+      },
+      "drop_penalties": {
+        "0": 13,
+        "1": 15,
+        "2": 14,
+        "3": 7,
+        "4": 13
+      },
+      "exact_feasible_count": 796,
+      "exact_feasible_fraction": 0.77734375,
+      "exact_optimum_assignment": [
+        "R2",
+        "R3",
+        "R1",
+        "R1",
+        "R3"
+      ],
+      "exact_optimum_objective": 19,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261021,
+      "instance_digest": "7217656cdfaaa7810a3b7eec60612cd63cb4ae245cf4466cd94ec815b17a82a5",
+      "logical_qubit_count": 20,
+      "num_tasks": 5,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "LOW",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N5-LOW-01",
+      "total_states": 1024,
+      "unconstrained_assignment": [
+        "R2",
+        "R3",
+        "R1",
+        "R1",
+        "R3"
+      ],
+      "unconstrained_violations": {
+        "R1": 0,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N5-LOW-02": {
+      "accepted_instance_id": "ra_n5_low_s20321022",
+      "accepted_seed": 20321022,
+      "all_drop_cost": 76,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 13,
+          "R1": 3,
+          "R2": 1,
+          "R3": 7
+        },
+        "1": {
+          "DROP": 12,
+          "R1": 1,
+          "R2": 5,
+          "R3": 5
+        },
+        "2": {
+          "DROP": 18,
+          "R1": 9,
+          "R2": 6,
+          "R3": 10
+        },
+        "3": {
+          "DROP": 17,
+          "R1": 9,
+          "R2": 4,
+          "R3": 5
+        },
+        "4": {
+          "DROP": 16,
+          "R1": 6,
+          "R2": 8,
+          "R3": 3
+        }
+      },
+      "capacities": {
+        "R1": 3,
+        "R2": 2,
+        "R3": 2
+      },
+      "drop_penalties": {
+        "0": 13,
+        "1": 12,
+        "2": 18,
+        "3": 17,
+        "4": 16
+      },
+      "exact_feasible_count": 796,
+      "exact_feasible_fraction": 0.77734375,
+      "exact_optimum_assignment": [
+        "R2",
+        "R1",
+        "R2",
+        "R3",
+        "R3"
+      ],
+      "exact_optimum_objective": 16,
+      "generation_attempt_count": 7,
+      "initial_candidate_seed": 20261022,
+      "instance_digest": "3ff229ba737da542d01b8104176a9a8cb114baf681803a69cea2a9e293640a60",
+      "logical_qubit_count": 20,
+      "num_tasks": 5,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "LOW",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 2,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N5-LOW-02",
+      "total_states": 1024,
+      "unconstrained_assignment": [
+        "R2",
+        "R1",
+        "R2",
+        "R2",
+        "R3"
+      ],
+      "unconstrained_violations": {
+        "R1": 0,
+        "R2": 1,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N5-MED-01": {
+      "accepted_instance_id": "ra_n5_medium_s20261021",
+      "accepted_seed": 20261021,
+      "all_drop_cost": 62,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 13,
+          "R1": 9,
+          "R2": 7,
+          "R3": 10
+        },
+        "1": {
+          "DROP": 15,
+          "R1": 7,
+          "R2": 7,
+          "R3": 6
+        },
+        "2": {
+          "DROP": 14,
+          "R1": 4,
+          "R2": 8,
+          "R3": 7
+        },
+        "3": {
+          "DROP": 7,
+          "R1": 1,
+          "R2": 4,
+          "R3": 1
+        },
+        "4": {
+          "DROP": 13,
+          "R1": 10,
+          "R2": 10,
+          "R3": 1
+        }
+      },
+      "capacities": {
+        "R1": 2,
+        "R2": 2,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 13,
+        "1": 15,
+        "2": 14,
+        "3": 7,
+        "4": 13
+      },
+      "exact_feasible_count": 456,
+      "exact_feasible_fraction": 0.4453125,
+      "exact_optimum_assignment": [
+        "R2",
+        "R2",
+        "R1",
+        "R1",
+        "R3"
+      ],
+      "exact_optimum_objective": 20,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261021,
+      "instance_digest": "da229d8b7088d4e79e09fb85540ea2edeac89b664d161b82261b39cb32dc297b",
+      "logical_qubit_count": 20,
+      "num_tasks": 5,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "MEDIUM",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N5-MED-01",
+      "total_states": 1024,
+      "unconstrained_assignment": [
+        "R2",
+        "R3",
+        "R1",
+        "R1",
+        "R3"
+      ],
+      "unconstrained_violations": {
+        "R1": 0,
+        "R2": 0,
+        "R3": 1
+      }
+    },
+    "SLOT-EVAL-N5-MED-02": {
+      "accepted_instance_id": "ra_n5_medium_s20261022",
+      "accepted_seed": 20261022,
+      "all_drop_cost": 61,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 14,
+          "R1": 6,
+          "R2": 10,
+          "R3": 5
+        },
+        "1": {
+          "DROP": 8,
+          "R1": 1,
+          "R2": 4,
+          "R3": 4
+        },
+        "2": {
+          "DROP": 12,
+          "R1": 1,
+          "R2": 9,
+          "R3": 3
+        },
+        "3": {
+          "DROP": 13,
+          "R1": 4,
+          "R2": 4,
+          "R3": 5
+        },
+        "4": {
+          "DROP": 14,
+          "R1": 10,
+          "R2": 2,
+          "R3": 4
+        }
+      },
+      "capacities": {
+        "R1": 2,
+        "R2": 2,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 14,
+        "1": 8,
+        "2": 12,
+        "3": 13,
+        "4": 14
+      },
+      "exact_feasible_count": 456,
+      "exact_feasible_fraction": 0.4453125,
+      "exact_optimum_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R2",
+        "R2"
+      ],
+      "exact_optimum_objective": 13,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261022,
+      "instance_digest": "ecd73627df2b5c5f5f893f7c74b2016f73dbb06f6ef3c90b33da1009a0f89b8e",
+      "logical_qubit_count": 20,
+      "num_tasks": 5,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "MEDIUM",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 2,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N5-MED-02",
+      "total_states": 1024,
+      "unconstrained_assignment": [
+        "R3",
+        "R1",
+        "R1",
+        "R1",
+        "R2"
+      ],
+      "unconstrained_violations": {
+        "R1": 1,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N6-HIGH-01": {
+      "accepted_instance_id": "ra_n6_high_s20271021",
+      "accepted_seed": 20271021,
+      "all_drop_cost": 80,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 16,
+          "R1": 9,
+          "R2": 2,
+          "R3": 2
+        },
+        "1": {
+          "DROP": 9,
+          "R1": 4,
+          "R2": 2,
+          "R3": 3
+        },
+        "2": {
+          "DROP": 13,
+          "R1": 1,
+          "R2": 5,
+          "R3": 10
+        },
+        "3": {
+          "DROP": 15,
+          "R1": 6,
+          "R2": 10,
+          "R3": 10
+        },
+        "4": {
+          "DROP": 16,
+          "R1": 7,
+          "R2": 7,
+          "R3": 10
+        },
+        "5": {
+          "DROP": 11,
+          "R1": 7,
+          "R2": 3,
+          "R3": 4
+        }
+      },
+      "capacities": {
+        "R1": 2,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 16,
+        "1": 9,
+        "2": 13,
+        "3": 15,
+        "4": 16,
+        "5": 11
+      },
+      "exact_feasible_count": 544,
+      "exact_feasible_fraction": 0.1328125,
+      "exact_optimum_assignment": [
+        "R3",
+        "DROP",
+        "R1",
+        "R1",
+        "R2",
+        "DROP"
+      ],
+      "exact_optimum_objective": 36,
+      "generation_attempt_count": 2,
+      "initial_candidate_seed": 20261021,
+      "instance_digest": "e5c8136481021e704e2970676dd7ad38cae61fe9cd466aff539d9baaa9e6953c",
+      "logical_qubit_count": 24,
+      "num_tasks": 6,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "HIGH",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N6-HIGH-01",
+      "total_states": 4096,
+      "unconstrained_assignment": [
+        "R2",
+        "R2",
+        "R1",
+        "R1",
+        "R1",
+        "R2"
+      ],
+      "unconstrained_violations": {
+        "R1": 1,
+        "R2": 2,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N6-HIGH-02": {
+      "accepted_instance_id": "ra_n6_high_s20271022",
+      "accepted_seed": 20271022,
+      "all_drop_cost": 81,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 16,
+          "R1": 10,
+          "R2": 2,
+          "R3": 2
+        },
+        "1": {
+          "DROP": 13,
+          "R1": 8,
+          "R2": 1,
+          "R3": 7
+        },
+        "2": {
+          "DROP": 13,
+          "R1": 6,
+          "R2": 3,
+          "R3": 6
+        },
+        "3": {
+          "DROP": 12,
+          "R1": 9,
+          "R2": 6,
+          "R3": 9
+        },
+        "4": {
+          "DROP": 14,
+          "R1": 2,
+          "R2": 7,
+          "R3": 6
+        },
+        "5": {
+          "DROP": 13,
+          "R1": 2,
+          "R2": 7,
+          "R3": 7
+        }
+      },
+      "capacities": {
+        "R1": 2,
+        "R2": 1,
+        "R3": 1
+      },
+      "drop_penalties": {
+        "0": 16,
+        "1": 13,
+        "2": 13,
+        "3": 12,
+        "4": 14,
+        "5": 13
+      },
+      "exact_feasible_count": 544,
+      "exact_feasible_fraction": 0.1328125,
+      "exact_optimum_assignment": [
+        "R3",
+        "R2",
+        "DROP",
+        "DROP",
+        "R1",
+        "R1"
+      ],
+      "exact_optimum_objective": 32,
+      "generation_attempt_count": 2,
+      "initial_candidate_seed": 20261022,
+      "instance_digest": "ce5619b2972351e9bd70950679e99b9ffa709b12dc54598afc533f547dd4a3a5",
+      "logical_qubit_count": 24,
+      "num_tasks": 6,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "HIGH",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 2,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "EVAL",
+      "slot_id": "SLOT-EVAL-N6-HIGH-02",
+      "total_states": 4096,
+      "unconstrained_assignment": [
+        "R2",
+        "R2",
+        "R2",
+        "R2",
+        "R1",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 0,
+        "R2": 3,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N6-MED-01": {
+      "accepted_instance_id": "ra_n6_medium_s20261021",
+      "accepted_seed": 20261021,
+      "all_drop_cost": 73,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 13,
+          "R1": 9,
+          "R2": 7,
+          "R3": 10
+        },
+        "1": {
+          "DROP": 15,
+          "R1": 7,
+          "R2": 7,
+          "R3": 6
+        },
+        "2": {
+          "DROP": 14,
+          "R1": 4,
+          "R2": 8,
+          "R3": 7
+        },
+        "3": {
+          "DROP": 7,
+          "R1": 1,
+          "R2": 4,
+          "R3": 1
+        },
+        "4": {
+          "DROP": 13,
+          "R1": 10,
+          "R2": 10,
+          "R3": 1
+        },
+        "5": {
+          "DROP": 11,
+          "R1": 8,
+          "R2": 7,
+          "R3": 2
+        }
+      },
+      "capacities": {
+        "R1": 2,
+        "R2": 2,
+        "R3": 2
+      },
+      "drop_penalties": {
+        "0": 13,
+        "1": 15,
+        "2": 14,
+        "3": 7,
+        "4": 13,
+        "5": 11
+      },
+      "exact_feasible_count": 2074,
+      "exact_feasible_fraction": 0.50634765625,
+      "exact_optimum_assignment": [
+        "R2",
+        "R2",
+        "R1",
+        "R1",
+        "R3",
+        "R3"
+      ],
+      "exact_optimum_objective": 22,
+      "generation_attempt_count": 1,
+      "initial_candidate_seed": 20261021,
+      "instance_digest": "a5f805e488a8d5e4944fc0d78d527defd593d668abdb41fe8c0cf680f1472e3c",
+      "logical_qubit_count": 24,
+      "num_tasks": 6,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "MEDIUM",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "SCALING",
+      "slot_id": "SLOT-EVAL-N6-MED-01",
+      "total_states": 4096,
+      "unconstrained_assignment": [
+        "R2",
+        "R3",
+        "R1",
+        "R1",
+        "R3",
+        "R3"
+      ],
+      "unconstrained_violations": {
+        "R1": 0,
+        "R2": 0,
+        "R3": 1
+      }
+    },
+    "SLOT-EVAL-N7-MED-01": {
+      "accepted_instance_id": "ra_n7_medium_s20281021",
+      "accepted_seed": 20281021,
+      "all_drop_cost": 94,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 11,
+          "R1": 1,
+          "R2": 7,
+          "R3": 8
+        },
+        "1": {
+          "DROP": 18,
+          "R1": 9,
+          "R2": 2,
+          "R3": 10
+        },
+        "2": {
+          "DROP": 14,
+          "R1": 10,
+          "R2": 6,
+          "R3": 2
+        },
+        "3": {
+          "DROP": 14,
+          "R1": 1,
+          "R2": 8,
+          "R3": 5
+        },
+        "4": {
+          "DROP": 12,
+          "R1": 3,
+          "R2": 2,
+          "R3": 9
+        },
+        "5": {
+          "DROP": 11,
+          "R1": 1,
+          "R2": 1,
+          "R3": 4
+        },
+        "6": {
+          "DROP": 14,
+          "R1": 1,
+          "R2": 8,
+          "R3": 9
+        }
+      },
+      "capacities": {
+        "R1": 3,
+        "R2": 2,
+        "R3": 2
+      },
+      "drop_penalties": {
+        "0": 11,
+        "1": 18,
+        "2": 14,
+        "3": 14,
+        "4": 12,
+        "5": 11,
+        "6": 14
+      },
+      "exact_feasible_count": 7666,
+      "exact_feasible_fraction": 0.4678955078125,
+      "exact_optimum_assignment": [
+        "R1",
+        "R2",
+        "R3",
+        "R1",
+        "R2",
+        "R3",
+        "R1"
+      ],
+      "exact_optimum_objective": 13,
+      "generation_attempt_count": 3,
+      "initial_candidate_seed": 20261021,
+      "instance_digest": "81cc96434ce5b80db535333930e36550c22029ccbf328f3d024f422d3829db10",
+      "logical_qubit_count": 28,
+      "num_tasks": 7,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "MEDIUM",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "SCALING",
+      "slot_id": "SLOT-EVAL-N7-MED-01",
+      "total_states": 16384,
+      "unconstrained_assignment": [
+        "R1",
+        "R2",
+        "R3",
+        "R1",
+        "R2",
+        "R1",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 1,
+        "R2": 0,
+        "R3": 0
+      }
+    },
+    "SLOT-EVAL-N8-MED-01": {
+      "accepted_instance_id": "ra_n8_medium_s20271021",
+      "accepted_seed": 20271021,
+      "all_drop_cost": 106,
+      "assignment_cost_matrix": {
+        "0": {
+          "DROP": 16,
+          "R1": 9,
+          "R2": 2,
+          "R3": 2
+        },
+        "1": {
+          "DROP": 9,
+          "R1": 4,
+          "R2": 2,
+          "R3": 3
+        },
+        "2": {
+          "DROP": 13,
+          "R1": 1,
+          "R2": 5,
+          "R3": 10
+        },
+        "3": {
+          "DROP": 15,
+          "R1": 6,
+          "R2": 10,
+          "R3": 10
+        },
+        "4": {
+          "DROP": 16,
+          "R1": 7,
+          "R2": 7,
+          "R3": 10
+        },
+        "5": {
+          "DROP": 11,
+          "R1": 7,
+          "R2": 3,
+          "R3": 4
+        },
+        "6": {
+          "DROP": 10,
+          "R1": 1,
+          "R2": 6,
+          "R3": 2
+        },
+        "7": {
+          "DROP": 16,
+          "R1": 3,
+          "R2": 7,
+          "R3": 10
+        }
+      },
+      "capacities": {
+        "R1": 3,
+        "R2": 3,
+        "R3": 2
+      },
+      "drop_penalties": {
+        "0": 16,
+        "1": 9,
+        "2": 13,
+        "3": 15,
+        "4": 16,
+        "5": 11,
+        "6": 10,
+        "7": 16
+      },
+      "exact_feasible_count": 30993,
+      "exact_feasible_fraction": 0.4729156494140625,
+      "exact_optimum_assignment": [
+        "R3",
+        "R2",
+        "R1",
+        "R1",
+        "R2",
+        "R2",
+        "R3",
+        "R1"
+      ],
+      "exact_optimum_objective": 26,
+      "generation_attempt_count": 2,
+      "initial_candidate_seed": 20261021,
+      "instance_digest": "ef77e3feaaca5fbb6c7c46814af77d1fa00bd358f97aaebe81642730f6c2b89e",
+      "logical_qubit_count": 32,
+      "num_tasks": 8,
+      "optimum_degeneracy": 1,
+      "options": [
+        "R1",
+        "R2",
+        "R3",
+        "DROP"
+      ],
+      "pressure_band": "MEDIUM",
+      "problem_family": "constrained_resource_allocation",
+      "replica_index": 1,
+      "resources": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "schema_version": "2.0.0",
+      "set_classification": "SCALING",
+      "slot_id": "SLOT-EVAL-N8-MED-01",
+      "total_states": 65536,
+      "unconstrained_assignment": [
+        "R2",
+        "R2",
+        "R1",
+        "R1",
+        "R1",
+        "R2",
+        "R1",
+        "R1"
+      ],
+      "unconstrained_violations": {
+        "R1": 2,
+        "R2": 0,
+        "R3": 0
+      }
+    }
+  },
+  "schema_version": "2.0.0",
+  "status": "INSTANCE_SET_FROZEN",
+  "total_instances": 25
+}
