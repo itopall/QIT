@@ -1,8 +1,8 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2 ACTIVE; Gate = STAGE_9_COMPLETE / REAL_QPU_EVIDENCE_READY
+Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); Gate = M3_REQUIRES_SCOPING
 Date: 2026-10-06
-Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014` and `DEC-0015`.
+Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014`, `DEC-0015`, and `DEC-0021`.
 
 ---
 
@@ -101,6 +101,6 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
 
 ## Current Gate and Blockers
 
-`STAGE_9_COMPLETE / REAL_QPU_EVIDENCE_READY`
+`M3_REQUIRES_SCOPING`
 
-All nine authorized remaining jobs executed successfully with complete result-time provenance verification. Evidence artifacts generated in `sources/experiments/m2_stage9_real_qpu/`. Hardware campaign is closed. Zero blockers.
+Milestone M2 is formally CLOSED under DEC-0021 following complete execution and independent validation of all nine experimental stages. Quantum Advantage Claim: NONE. M3 is not active. Zero blockers.

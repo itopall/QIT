@@ -70,8 +70,8 @@ M1 status: **ACCEPTED / COMPLETE / CLOSED** under the bounded provenance excepti
 ## Second research milestone — M2
 
 Milestone: `M2 — Multi-Instance Generalization and Scaling Characterization`
-Status: **ACTIVE** (Stage 9 COMPLETE / REAL_QPU_EVIDENCE_READY).
-Governing decisions: `decisions/DEC-0014-m2-protocol-architecture-freeze.md`, `decisions/DEC-0015-m2-milestone-opening.md`, `decisions/DEC-0017-m2-stage5-parameter-freeze.md`, and `decisions/DEC-0018-m2-real-qpu-readiness.md`.
+Status: **ACCEPTED / COMPLETE / CLOSED** under formal milestone closure decision `decisions/DEC-0021-m2-milestone-closure.md`.
+Governing decisions: `decisions/DEC-0014-m2-protocol-architecture-freeze.md`, `decisions/DEC-0015-m2-milestone-opening.md`, `decisions/DEC-0016-m2-instance-set-freeze.md`, `decisions/DEC-0017-m2-stage5-parameter-freeze.md`, `decisions/DEC-0018-m2-real-qpu-readiness.md`, `decisions/DEC-0019-m2-stage9-provenance-stop.md`, `decisions/DEC-0020-m2-stage9-real-qpu-completion.md`, and `decisions/DEC-0021-m2-milestone-closure.md`.
 Specification: `QIT_M2_BENCHMARK_PROTOCOL.md`; configuration: `QIT_M2_BENCHMARK_CONFIG.json`.
 
 Scientific Structure:
@@ -80,7 +80,7 @@ Scientific Structure:
 - C — MANDATORY: Strong classical controls (exact classical reference + classical heuristic baseline).
 
 Boundary conditions:
-- Quantum Advantage Claim: **NONE**. Quantum advantage is not assumed and is not an M2 success criterion.
+- Quantum Advantage Claim: **NONE**. Quantum advantage is not assumed and was not observed.
 - M2 is NOT a speedup experiment.
 - Decomposition remains PARKED for M3.
 
@@ -92,17 +92,17 @@ Stage 1 status: **ACCEPTED / FROZEN**.
 - Classical Heuristic Policy: Policy A pre-frozen formula $K_{\text{budget}}(N) = \min(16 N^2, \lfloor 0.25 \cdot 4^N \rfloor)$. Wall-clock is telemetry only; DEV $k^*$ profiling is diagnostic and must not alter $K_{\text{budget}}$.
 - QOE: Descriptive multidimensional empirical operating region; measurement dimensions frozen in Stage 5, with no advantage or speedup threshold.
 - Transpiler Policy: Probe baseline `optimization_level=1, seed_transpiler=20261005`. DEV may compare alternatives; freeze before EVAL.
-- REAL_QPU Slots: Pre-pinned by metadata (`SLOT-EVAL-N3-MED-01`, `SLOT-EVAL-N4-MED-01`). No outcome-based substitution. Stage 8 approved only the verified free Open instance. Stage 9 resumed under repaired provenance pipeline and completed all remaining authorized jobs.
+- REAL_QPU Slots: Pre-pinned by metadata (`SLOT-EVAL-N3-MED-01`, `SLOT-EVAL-N4-MED-01`). No outcome-based substitution. Stage 8 approved only the verified free Open instance. Stage 9 executed under Free-Only Open plan constraints with full result-time provenance verification.
 - Provenance Remediation: Mandatory execution-time capture of raw PrimitiveResults, job IDs, calibration timestamps, QASM, layouts, and backend snapshots per DEC-0012 lessons. Fully validated and operational.
 
 ## Active workstreams
-- architecture — M1 COMPLETE; M2 Stage 1 Protocol Architecture ACCEPTED / FROZEN. See `decisions/DEC-0014-m2-protocol-architecture-freeze.md`.
-- quantum-core — M1 COMPLETE; baseline encoding (`ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER`) accepted for M2.
-- benchmark — **ACTIVE** (M2 Stage 9 `COMPLETE / REAL_QPU_EVIDENCE_READY`). See `workstreams/benchmark/STATE.md`.
-- ibm-qpu — M2 Stage 9 REAL_QPU hardware evaluation `COMPLETE / REAL_QPU_EVIDENCE_READY`. Nine authorized jobs completed with full verified provenance on `open-instance` `ibm_fez` (4,096 compliant shots for N3, 5,120 compliant shots for N4). Historical job 1 excluded. No further hardware campaign authorized.
+- architecture — M1 COMPLETE; M2 Stage 1 Protocol Architecture ACCEPTED / FROZEN; M2 COMPLETE / CLOSED.
+- quantum-core — M1 COMPLETE; baseline encoding (`ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER`) accepted for M2; M2 COMPLETE / CLOSED.
+- benchmark — **M1 CLOSED; M2 CLOSED / COMPLETE** (`DEC-0021`). See `workstreams/benchmark/STATE.md`.
+- ibm-qpu — PRIMARY_CAMPAIGN_CLOSED for M1 and M2. M2 hardware campaign closed with full verified provenance on `ibm_fez`. No further hardware campaign authorized.
 - decomposition — PARKED pending M3 scoping.
 - problem-library — PARKED pending next-milestone scoping.
 - research-lab — PARKED pending next-milestone scoping.
 
 ## Immediate next gate
-`M2 Stage 9 COMPLETE / REAL_QPU_EVIDENCE_READY`. Following orchestrator authorization of the provenance persistence rework, the remaining nine authorized jobs were sequentially executed on `ibm_fez` under Free-Only Open plan constraints with result-time provenance persistence and independent verification. N3 (repeats 2-5, 4,096 shots) produced $P(\text{opt})=0.000732$ (`degraded but measurable signal`). N4 (repeats 1-5, 5,120 shots) produced $P(\text{opt})=0.000000$ (`failed to preserve useful signal`). Historical failed-provenance job `db2j7c42ljfc73d4ij4g` was not retried and was strictly excluded. Free quota consumed: 18 seconds (26s -> 44s, 556s remaining). Zero paid resources used. Stage 6 remains `WEAK_OUT_OF_SAMPLE_TRANSFER`; Quantum Advantage Claim: NONE. Hardware campaign closed.
+`M3_REQUIRES_SCOPING`. Milestone M2 is **ACCEPTED / COMPLETE / CLOSED**. All nine experimental stages achieved canonical completion. Quantum Advantage Claim = **NONE**. Milestone M3 is **NOT ACTIVE**; platform research is parked pending formal scoping and charter approval.

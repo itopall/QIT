@@ -145,7 +145,7 @@ Persistence used atomic tempfile writing with `fsync`, immediate hardlinking to 
 | Leakage Probability | 0.000 | 0.000 | 0.000000 | 0.000000 | **0.776758** |
 | Optimization Enrichment | — | 46.00× | 0.0718× | 0.0898× | **0.0000×** |
 | $E[\text{obj} \mid F]$ | 32.8696 (uniform) | 13.6 (mean best) | 30.8872 | 30.8241 | **32.3791** |
-| Physical Hardware Resources | — | — | — | — | 16 qubits, 202 CZs, 2Q-depth 72 |
+| Physical Hardware Resources | — | — | — | — | 16 qubits, 275 CZs, 2Q-depth 89 |
 
 ---
 
@@ -161,7 +161,7 @@ Using only the predeclared outcome classes:
 
 2. **At $N=4$ (Scaling Slot `SLOT-EVAL-N4-MED-01`)**:
    - The observed hardware outcome is classified as **`failed to preserve useful signal`**.
-   - Due to the deeper circuit (202 physical CZ gates across 16 active qubits), cumulative noise causes 77.68% of shots to leak outside the one-hot valid subspace, leaving only 11.23% feasible samples.
+   - Due to the deeper circuit (275 physical CZ gates across 16 active qubits), cumulative noise causes 77.68% of shots to leak outside the one-hot valid subspace, leaving only 11.23% feasible samples.
    - Zero optimum counts were observed across 5,120 hardware shots ($P(\text{opt}) = 0.00\%$).
    - Given the ideal simulation rate of $0.0624\%$ (which yielded 4 counts in 5,120 ideal shots), the combination of circuit depth and hardware noise extinguished the signal below the finite detection threshold of 5,120 shots.
 
