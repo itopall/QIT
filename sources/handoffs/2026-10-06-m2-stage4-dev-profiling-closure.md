@@ -97,6 +97,9 @@ Location: `sources/experiments/m2_stage4_dev/`
 - **Starting Tree Hash**: `90c82027b631110ff299b9e61b9ea01b51af70b3`
 - **Stage 4 Evidence Commit**: `a741fa658498cd5025be77c0c28415f7f40b3bf4` (`exp: profile QIT M2 DEV evidence`)
 - **Parent of Stage 4 Commit**: `90916a3f6aa6d36687dca9c49af7b4bf7aa315ce` (matches canonical Stage 3 tree and commit)
+- **Stage 4 Provenance Correction Commit**: `c65e3b49a2858f041130ef4da2cb8a3ded7aaba7` (`docs: correct QIT M2 Stage 4 provenance`; parent `a741fa658498cd5025be77c0c28415f7f40b3bf4`)
+- **Correction Hash Discrepancy**: The previously reported `c65e3b44c688321d589f21f15309dffef04ec476` is not a local Git object. `git rev-parse --disambiguate=c65e3b4` resolves solely to `c65e3b49a2858f041130ef4da2cb8a3ded7aaba7`. Treat the old full hash as a reporting/transcription artifact; use the Git object as authority.
+- **Full-hash rule**: Full commit hashes must be obtained from git rev-parse / Git object evidence. Never expand a short hash manually or from model-generated text.
 - **Provenance Discrepancy Resolution**:
   The accepted Stage 3 completion report text cited commit hash `90916a3a492fdb2112d7b6703554ff10e057ba15`. Git forensic audit conclusively establishes that `90916a3a492fdb2112d7b6703554ff10e057ba15` does not exist and has never existed in Git history or reflog. The actual commit created at Stage 3 closure was `90916a3f6aa6d36687dca9c49af7b4bf7aa315ce` (short hash `90916a3`). The suffix in the Stage 3 completion report was a reporting transcription error (hallucinated 33-hex suffix following `git log --oneline`). Stage 4 started directly from `90916a3f6aa6d36687dca9c49af7b4bf7aa315ce` with tree `90c82027b631110ff299b9e61b9ea01b51af70b3`. The parent chain `80e9b30ce45790ef380340c000df6050af1f6936` -> `90916a3f6aa6d36687dca9c49af7b4bf7aa315ce` -> `a741fa658498cd5025be77c0c28415f7f40b3bf4` is unbroken and verified.
 
