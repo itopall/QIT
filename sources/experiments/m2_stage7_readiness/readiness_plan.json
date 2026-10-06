@@ -1,0 +1,97 @@
+{
+  "backend": "ibm_fez",
+  "baseline_bundle_digest": "e6b7c5db1ef4543bd056941080436df35a6d6c419edd7b1d6066256c844b5b49",
+  "claim_policy": "NO_QUANTUM_ADVANTAGE_OR_SPEEDUP_CLAIM; preserve Stage 6 WEAK_OUT_OF_SAMPLE_TRANSFER",
+  "comparison_metrics": [
+    "P_valid",
+    "P_feasible",
+    "P_optimum",
+    "optimization_enrichment",
+    "expected_feasible_objective",
+    "P_invalid_leakage",
+    "shot_uncertainty",
+    "statevector_to_hardware_difference",
+    "ideal_shots_to_hardware_difference"
+  ],
+  "comparison_statistics": [
+    "per_job_and_pooled_95_percent_Wilson_for_proportions",
+    "between_job_variability",
+    "cluster_bootstrap_for_feasible_conditional_objective_where_defined"
+  ],
+  "cost_exposure": {
+    "actual_account_plan": "UNVERIFIED",
+    "actual_charge": "UNKNOWN; subject to Stage 8 confirmation",
+    "illustrative_pay_as_you_go_ceiling_usd_at_500_seconds": 800,
+    "observed_quota_limit_seconds": 600,
+    "observed_remaining_quota_seconds_at_readiness": 576,
+    "public_pay_as_you_go_starting_usd_per_minute": 96,
+    "queue_time_charged": false
+  },
+  "deterministic_payload_sha256": "a7a4df5ebdadde0b71f3468aab91b14e224b129e901f5f0aef42d523b888eb57",
+  "execution_authorization": "REAL_QPU_EXECUTION_NOT_AUTHORIZED",
+  "execution_mode": "independent_job_mode",
+  "failure_retry_policy": "no_automatic_replacement_or_retry; preserve failed job metadata and stop for review",
+  "hardware_seed": null,
+  "instance_manifest_digest": "3a402651b841f4f8c0374e67728b67cf6237816e0e3e473b1cf9eafdf8ebb31f",
+  "jobs_per_instance": 5,
+  "max_execution_time_seconds_per_job": 50,
+  "maximum_aggregate_qpu_seconds_if_all_caps_reached": 500,
+  "measured_circuit_manifest_digest": "05a26805e90d74f06487238927fd7996fcc19c75a159b8b6878f20c1d4477f06",
+  "noise_model_comparison": "ABSENT_NO_CANONICAL_M2_NOISE_MODEL",
+  "options": {
+    "dynamical_decoupling": false,
+    "mitigation": "none",
+    "postselection": false,
+    "twirling_gates": false,
+    "twirling_measure": false
+  },
+  "per_job_required_artifacts": [
+    "full_raw_PrimitiveResult_BitArray",
+    "independently_derived_counts",
+    "job_id",
+    "backend_name",
+    "backend_version_metadata",
+    "execution_timestamp",
+    "backend_properties_calibration_snapshot",
+    "calibration_properties_timestamp",
+    "transpiled_circuit",
+    "physical_layout",
+    "qasm_and_digest",
+    "execution_configuration",
+    "shot_count",
+    "parameter_policy_id",
+    "instance_id_and_digest",
+    "software_runtime_versions"
+  ],
+  "policy_id": "GLOBAL_TRANSFERABLE_P1_MAXIMIN_DEV",
+  "possible_outcomes": [
+    "REPRODUCED_USEFUL_OPTIMIZATION_SIGNAL",
+    "DEGRADED_BUT_MEASURABLE_SIGNAL",
+    "FAILED_TO_PRESERVE_USEFUL_SIGNAL",
+    "EXECUTION_OR_PROVENANCE_FAILURE"
+  ],
+  "post_result_gate": "persist and reload complete per-job provenance before dispatching any next job; on failure halt and mark EXECUTION_PROVENANCE_FAILURE",
+  "pre_submission_gates": [
+    "explicit_stage8_human_approval",
+    "exact_committed_qasm_digest_and_mapping",
+    "live_backend_status_and_isa_and_faulty_check",
+    "available_quota_and_cost_cap",
+    "execution_time_full_backend_properties_and_calibration_snapshot",
+    "writable_durable_raw_result_destination",
+    "provenance_pipeline_round_trip_pass",
+    "policy_and_manifest_digest_match"
+  ],
+  "primitive": "SamplerV2",
+  "schema": "qit-m2-real-qpu-readiness-v1",
+  "selected_slots": [
+    "SLOT-EVAL-N3-MED-01",
+    "SLOT-EVAL-N4-MED-01"
+  ],
+  "shots_per_job": 1024,
+  "stage5_commit": "a93a8e1d5e96141554c689ff428a54a76cd50c45",
+  "stage6_commit": "a59a4bcfea4f2deb021ff26ea22abc21728939f4",
+  "stage7_status": "COMPLETE / REAL_QPU_READY_FOR_HUMAN_APPROVAL",
+  "total_hardware_shots": 10240,
+  "total_jobs": 10,
+  "total_shots_per_instance": 5120
+}

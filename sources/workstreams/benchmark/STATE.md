@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2 ACTIVE (Stage 1 Architecture Frozen); Gate = STAGE_7_REAL_QPU_READINESS_PENDING
+Status: M1_CLOSED; M2 ACTIVE (Stage 1 Architecture Frozen); Gate = STAGE_8_EXPLICIT_HUMAN_APPROVAL_PENDING
 Date: 2026-10-06
 Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014` and `DEC-0015`.
 
@@ -80,8 +80,14 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
 - Descriptive outcome: weak transfer of this frozen pair. Mean EVAL statevector `P(optimum)=0.0023729625` and enrichment `0.18548×`; 17/18 instances were below uniform-feasible enrichment. Six instances observed zero optimum counts in 5120 ideal shots. No policy changed.
 - Noise model and REAL_QPU were not executed. No quantum advantage or speedup claim.
 
+### Stage 7: REAL_QPU Readiness — COMPLETE / REAL_QPU_READY_FOR_HUMAN_APPROVAL
+- Decision: `../../decisions/DEC-0018-m2-real-qpu-readiness.md`; report and frozen baselines: `../../experiments/m2_stage7_readiness/`.
+- Scientific interpretation remains `WEAK_OUT_OF_SAMPLE_TRANSFER`; hardware validation has a narrower reproducibility/degradation question, not a quantum advantage claim.
+- Outcome-independent N3-MED-01 anchor and N4-MED-01 scaling slots verified. Both fixed measured circuits passed read-only live `ibm_fez` ISA and faulty-qubit checks. Proposed workload: 5 × 1024 shots per slot, 10 jobs/10,240 shots total, subject to Stage 8 explicit approval.
+- M1 provenance remediation: full raw PrimitiveResult/BitArray, counts, properties/calibration, QASM/layout and job metadata required at execution time. Local synthetic persistence/reload and fail-closed tests passed. No QPU job was submitted.
+
 ## Current Gate and Blockers
 
-`STAGE_7_REAL_QPU_READINESS_PENDING`
+`STAGE_8_EXPLICIT_HUMAN_APPROVAL_PENDING`
 
-Stage 7 readiness is pending. REAL_QPU execution remains PROHIBITED; explicit Stage 8 human approval is still required before any Stage 9 dispatch. The EVAL evidence is available for review, but cannot change the Stage 5 frozen policies.
+`REAL_QPU_EXECUTION_NOT_AUTHORIZED`. Stage 8 explicit human approval is required before any Stage 9 dispatch. Live target status, quota, cost plan, and exact circuit compatibility must be rechecked at that gate. Frozen Stage 5 policy and Stage 6 weak-transfer evidence cannot change.

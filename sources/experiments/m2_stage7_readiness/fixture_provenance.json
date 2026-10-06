@@ -1,0 +1,139 @@
+{
+  "completed_shots": 4,
+  "evidence_class": "LOCAL_PROVENANCE_FIXTURE",
+  "hardware_evidence": false,
+  "integrity": {
+    "raw_result_sha256": "68b8e519c2136a0ff5be38636f4c5a45ce2074d83bdd5f876f5d7df42bd21741",
+    "record_sha256": "31420e6ec056f7094167409ec9e4a8d0c509d8d7c011f7d3a4f3a6fa2f49757f"
+  },
+  "metadata": {
+    "backend_name": "LOCAL_SYNTHETIC",
+    "backend_properties_snapshot": {
+      "fixture": true,
+      "last_update_date": "2000-01-01T00:00:00Z"
+    },
+    "backend_version_metadata": {
+      "version": "fixture"
+    },
+    "calibration_timestamp": "2000-01-01T00:00:00Z",
+    "execution_configuration": {
+      "beta": 0.3,
+      "gamma": 0.7,
+      "mitigation": null,
+      "optimization_level": 3,
+      "p": 1,
+      "seed_transpiler": 20261001,
+      "shots_per_job": 4
+    },
+    "execution_timestamp_utc": "2000-01-01T00:00:00Z",
+    "instance_digest": "d49652adb0dce8fae191db0d6cb677a2c34c1029db535c0176a92bd700cba4df",
+    "instance_id": "ra_n3_medium_s20271021",
+    "job_id": "LOCAL-FIXTURE-ONLY",
+    "parameter_policy_id": "GLOBAL_TRANSFERABLE_P1_MAXIMIN_DEV",
+    "physical_layout": {
+      "final_logical_to_physical": {
+        "0": 105,
+        "1": 124,
+        "10": 122,
+        "11": 121,
+        "2": 125,
+        "3": 117,
+        "4": 142,
+        "5": 144,
+        "6": 143,
+        "7": 136,
+        "8": 120,
+        "9": 123
+      },
+      "measurement_physical_to_classical": [
+        [
+          105,
+          0
+        ],
+        [
+          117,
+          3
+        ],
+        [
+          120,
+          8
+        ],
+        [
+          121,
+          11
+        ],
+        [
+          122,
+          10
+        ],
+        [
+          123,
+          9
+        ],
+        [
+          124,
+          1
+        ],
+        [
+          125,
+          2
+        ],
+        [
+          136,
+          7
+        ],
+        [
+          142,
+          4
+        ],
+        [
+          143,
+          6
+        ],
+        [
+          144,
+          5
+        ]
+      ]
+    },
+    "shot_count": 4,
+    "software_runtime_versions": {
+      "qiskit": "2.5.2",
+      "qiskit_ibm_runtime": "0.49.0"
+    },
+    "transpiled_circuit_qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[156];\ncreg c[12];\nrz(-pi) q[105];\nsx q[105];\nrz(-3*pi/4) q[105];\nrz(-pi) q[117];\nsx q[117];\nrz(0.6154797086703874) q[117];\nsx q[120];\nrz(-pi/4) q[120];\nsx q[121];\nsx q[122];\nrz(2.526112944919406) q[122];\nrz(-pi) q[123];\nsx q[123];\nrz(pi/2) q[124];\nsx q[124];\nrz(-pi) q[125];\nsx q[125];\nrz(-5*pi/6) q[125];\ncz q[124],q[125];\nsx q[124];\nrz(pi/3) q[124];\nsx q[124];\nsx q[125];\nrz(pi/2) q[125];\ncz q[124],q[125];\nrz(pi/2) q[124];\nsx q[124];\nrz(-0.7336293856408229) q[124];\nx q[125];\nrz(pi) q[125];\ncz q[125],q[117];\nsx q[117];\nrz(3*pi/2) q[117];\nsx q[125];\nrz(0.9553166181245096) q[125];\nsx q[125];\ncz q[125],q[117];\ncz q[117],q[105];\nsx q[105];\nrz(pi/2) q[105];\nsx q[117];\nrz(pi/4) q[117];\nsx q[117];\ncz q[117],q[105];\nsx q[105];\nrz(2.9371669411540715) q[105];\nsx q[105];\nrz(pi/2) q[105];\nrz(pi/2) q[117];\nsx q[117];\nrz(2.5955742875642756) q[117];\nsx q[117];\nrz(-pi/2) q[125];\nsx q[125];\nrz(-0.5460183660255176) q[125];\nsx q[125];\nsx q[136];\nrz(pi/3) q[136];\ncz q[123],q[136];\nsx q[123];\nrz(pi/6) q[123];\nsx q[123];\nsx q[136];\nrz(pi/2) q[136];\ncz q[123],q[136];\nsx q[123];\ncz q[123],q[122];\nsx q[122];\nrz(pi/2) q[123];\nsx q[123];\nrz(0.9553166181245105) q[123];\nsx q[123];\ncz q[123],q[122];\nsx q[122];\nrz(pi/2) q[122];\ncz q[121],q[122];\nsx q[121];\nsx q[122];\ncz q[121],q[122];\nsx q[121];\nsx q[122];\ncz q[121],q[122];\nrz(-pi/2) q[121];\nsx q[121];\ncz q[121],q[120];\nsx q[120];\nrz(pi/2) q[120];\nsx q[121];\nrz(pi/4) q[121];\nsx q[121];\ncz q[121],q[120];\nsx q[120];\nrz(-1.2460183660255169) q[120];\nsx q[120];\nrz(pi/2) q[120];\nrz(-pi/2) q[121];\nsx q[121];\nrz(0.13716694115406902) q[121];\nsx q[121];\nsx q[122];\nrz(pi/2) q[123];\nsx q[123];\nrz(0.4955742875642768) q[123];\nsx q[123];\ncz q[123],q[122];\nsx q[122];\nsx q[123];\ncz q[123],q[122];\nsx q[122];\nsx q[123];\ncz q[123],q[122];\nrz(pi/2) q[122];\nsx q[122];\nrz(-pi) q[123];\nsx q[123];\nrz(2*pi/3) q[123];\nsx q[136];\nrz(-0.15398163397448528) q[136];\nsx q[136];\nrz(-pi/2) q[136];\nsx q[142];\nrz(-0.6154797086703878) q[142];\nsx q[143];\nrz(-3*pi/2) q[143];\ncz q[136],q[143];\nsx q[136];\nsx q[143];\ncz q[136],q[143];\nrz(-pi) q[136];\nsx q[136];\nsx q[143];\ncz q[136],q[143];\nsx q[136];\nrz(-pi/2) q[136];\ncz q[136],q[123];\nsx q[123];\nrz(pi/2) q[123];\nsx q[136];\nrz(pi/6) q[136];\nsx q[136];\ncz q[136],q[123];\nsx q[123];\nrz(1.9460183660255161) q[123];\nsx q[123];\nrz(-pi) q[123];\ncz q[124],q[123];\nsx q[123];\nrz(-0.3584073464102069) q[123];\nsx q[123];\nrz(-3*pi/2) q[123];\ncz q[124],q[123];\nsx q[123];\nrz(pi/2) q[123];\nrz(-pi/2) q[136];\nrz(pi/2) q[143];\ncz q[136],q[143];\nsx q[136];\nsx q[143];\ncz q[136],q[143];\nsx q[136];\nsx q[143];\ncz q[136],q[143];\nsx q[136];\ncz q[123],q[136];\nsx q[123];\nsx q[136];\ncz q[123],q[136];\nsx q[123];\nsx q[136];\ncz q[123],q[136];\nrz(pi/2) q[123];\nsx q[123];\ncz q[124],q[123];\nsx q[123];\nrz(-0.3584073464102069) q[123];\nsx q[123];\nrz(-pi) q[123];\ncz q[124],q[123];\nsx q[124];\ncz q[124],q[125];\nsx q[124];\nsx q[125];\ncz q[124],q[125];\nsx q[124];\nsx q[125];\ncz q[124],q[125];\nsx q[124];\nrz(-pi) q[125];\nsx q[125];\ncz q[136],q[123];\nsx q[123];\nrz(-0.3584073464102069) q[123];\nsx q[123];\nrz(-pi) q[123];\ncz q[136],q[123];\ncz q[123],q[124];\nsx q[123];\nsx q[124];\ncz q[123],q[124];\nsx q[123];\nsx q[124];\ncz q[123],q[124];\nsx q[124];\nrz(pi/2) q[136];\nsx q[136];\nrz(pi/2) q[143];\nsx q[143];\ncz q[143],q[142];\nsx q[142];\nsx q[143];\nrz(0.9553166181245123) q[143];\nsx q[143];\ncz q[143],q[142];\nsx q[142];\nrz(-pi/2) q[142];\nrz(-pi/2) q[143];\nsx q[143];\nrz(2.595574287564273) q[143];\nsx q[143];\ncz q[136],q[143];\nsx q[136];\nsx q[143];\ncz q[136],q[143];\nsx q[136];\nsx q[143];\ncz q[136],q[143];\nrz(pi/2) q[136];\nsx q[136];\ncz q[123],q[136];\nsx q[136];\nrz(-0.3584073464102069) q[136];\nsx q[136];\ncz q[123],q[136];\ncz q[123],q[122];\nsx q[122];\nrz(-0.3584073464102069) q[122];\nsx q[122];\nrz(-3*pi/2) q[122];\ncz q[123],q[122];\nsx q[122];\nrz(pi/2) q[122];\nsx q[123];\nrz(pi/2) q[123];\ncz q[124],q[123];\nsx q[123];\nsx q[124];\ncz q[124],q[123];\nsx q[123];\nsx q[124];\ncz q[124],q[123];\nsx q[123];\ncz q[123],q[122];\nsx q[122];\nsx q[123];\ncz q[123],q[122];\nsx q[122];\nsx q[123];\ncz q[123],q[122];\nrz(-pi) q[122];\nsx q[122];\nrz(pi/2) q[123];\nsx q[123];\nsx q[124];\nrz(pi) q[124];\ncz q[124],q[125];\nsx q[124];\nrz(0.3000000000000007) q[124];\nsx q[124];\nrz(-pi/2) q[125];\nsx q[125];\nrz(2.8415926535897933) q[125];\nsx q[125];\ncz q[124],q[125];\nsx q[124];\nrz(pi/2) q[124];\nrz(-pi) q[125];\nsx q[125];\ncz q[125],q[117];\nsx q[117];\nsx q[125];\ncz q[125],q[117];\nsx q[117];\nsx q[125];\ncz q[125],q[117];\nsx q[117];\ncz q[117],q[105];\nsx q[105];\nsx q[117];\ncz q[117],q[105];\nsx q[105];\nsx q[117];\ncz q[117],q[105];\nsx q[117];\nrz(pi) q[117];\nsx q[125];\ncz q[124],q[125];\nsx q[124];\nsx q[125];\ncz q[124],q[125];\nsx q[124];\nsx q[125];\ncz q[124],q[125];\nsx q[124];\nsx q[125];\nsx q[136];\nrz(pi/2) q[136];\ncz q[136],q[123];\nsx q[123];\nrz(-0.3584073464102069) q[123];\nsx q[123];\nrz(-3*pi/2) q[123];\ncz q[136],q[123];\nsx q[123];\ncz q[123],q[122];\nrz(-pi/2) q[122];\nsx q[122];\nrz(2.8415926535897933) q[122];\nsx q[122];\nsx q[123];\nrz(0.3000000000000007) q[123];\nsx q[123];\ncz q[123],q[122];\nrz(-pi) q[122];\nsx q[122];\ncz q[122],q[121];\nsx q[121];\nsx q[122];\ncz q[122],q[121];\nsx q[121];\nsx q[122];\ncz q[122],q[121];\nsx q[121];\ncz q[121],q[120];\nsx q[120];\nsx q[121];\ncz q[121],q[120];\nsx q[120];\nsx q[121];\ncz q[121],q[120];\nsx q[121];\nrz(pi) q[121];\nrz(pi/2) q[122];\nsx q[122];\nsx q[123];\nrz(pi/2) q[123];\ncz q[123],q[124];\nsx q[123];\nsx q[124];\ncz q[123],q[124];\nsx q[123];\nsx q[124];\ncz q[123],q[124];\nsx q[124];\nsx q[136];\nrz(pi/2) q[136];\nsx q[143];\ncz q[143],q[142];\nsx q[142];\nsx q[143];\ncz q[143],q[142];\nsx q[142];\nsx q[143];\ncz q[143],q[142];\nrz(-pi) q[142];\nsx q[142];\nrz(pi/2) q[143];\nsx q[143];\nsx q[144];\nrz(-pi/4) q[144];\ncz q[143],q[144];\nsx q[143];\nrz(pi/4) q[143];\nsx q[143];\nsx q[144];\nrz(pi/2) q[144];\ncz q[143],q[144];\nrz(-pi/2) q[143];\nsx q[143];\nrz(1.8955742875642754) q[143];\nsx q[143];\ncz q[136],q[143];\nsx q[136];\nsx q[143];\ncz q[136],q[143];\nsx q[136];\nsx q[143];\ncz q[136],q[143];\nrz(pi/2) q[136];\nsx q[136];\ncz q[123],q[136];\nsx q[136];\nrz(-0.3584073464102069) q[136];\nsx q[136];\ncz q[123],q[136];\ncz q[123],q[122];\nsx q[122];\nrz(-0.3584073464102069) q[122];\nsx q[122];\nrz(-3*pi/2) q[122];\ncz q[123],q[122];\nsx q[122];\nrz(pi/2) q[122];\nrz(pi/2) q[123];\nsx q[123];\ncz q[124],q[123];\nsx q[123];\nsx q[124];\ncz q[124],q[123];\nsx q[123];\nsx q[124];\ncz q[124],q[123];\nsx q[123];\ncz q[123],q[122];\nsx q[122];\nsx q[123];\ncz q[123],q[122];\nsx q[122];\nsx q[123];\ncz q[123],q[122];\nsx q[122];\nrz(pi/2) q[123];\nsx q[123];\nsx q[124];\ncz q[125],q[124];\nsx q[124];\nsx q[125];\ncz q[125],q[124];\nsx q[124];\nsx q[125];\ncz q[125],q[124];\nrz(-pi) q[124];\nsx q[124];\nrz(-pi) q[125];\nsx q[125];\ncz q[117],q[125];\nsx q[117];\nrz(0.3000000000000007) q[117];\nsx q[117];\nrz(-pi/2) q[125];\nsx q[125];\nrz(2.8415926535897933) q[125];\nsx q[125];\ncz q[117],q[125];\ncz q[105],q[117];\nsx q[105];\nrz(2.8415926535897933) q[105];\nsx q[105];\nrz(7*pi/2) q[105];\nsx q[117];\nrz(2.8415926535897933) q[117];\nsx q[117];\ncz q[105],q[117];\nsx q[105];\nrz(-pi/2) q[105];\nrz(pi/2) q[117];\nsx q[117];\nrz(-pi) q[125];\nsx q[125];\nrz(pi) q[125];\ncz q[125],q[124];\nrz(-pi/2) q[124];\nsx q[124];\nrz(2.8415926535897924) q[124];\nsx q[124];\nsx q[125];\nrz(0.30000000000000115) q[125];\nsx q[125];\ncz q[125],q[124];\nrz(-pi/2) q[124];\nsx q[124];\nrz(-pi/2) q[124];\nrz(-pi/2) q[125];\nsx q[125];\nsx q[136];\nrz(pi/2) q[136];\ncz q[136],q[123];\nsx q[123];\nrz(-0.3584073464102069) q[123];\nsx q[123];\nrz(-pi) q[123];\ncz q[136],q[123];\ncz q[122],q[123];\nsx q[122];\nsx q[123];\ncz q[122],q[123];\nsx q[122];\nsx q[123];\ncz q[122],q[123];\nrz(-pi) q[122];\nsx q[122];\ncz q[121],q[122];\nsx q[121];\nrz(0.3000000000000007) q[121];\nsx q[121];\nrz(-pi/2) q[122];\nsx q[122];\nrz(2.8415926535897933) q[122];\nsx q[122];\ncz q[121],q[122];\ncz q[120],q[121];\nsx q[120];\nrz(2.8415926535897933) q[120];\nsx q[120];\nrz(7*pi/2) q[120];\nsx q[121];\nrz(2.8415926535897933) q[121];\nsx q[121];\ncz q[120],q[121];\nsx q[120];\nrz(-pi/2) q[120];\nrz(pi/2) q[121];\nsx q[121];\nrz(-pi) q[122];\nrz(pi/2) q[123];\nsx q[123];\nrz(-pi/2) q[123];\ncz q[122],q[123];\nsx q[122];\nrz(2.8415926535897933) q[122];\nsx q[122];\nrz(7*pi/2) q[122];\nsx q[123];\nrz(2.8415926535897933) q[123];\nsx q[123];\ncz q[122],q[123];\nsx q[122];\nrz(-pi/2) q[122];\nrz(pi/2) q[123];\nsx q[123];\nsx q[136];\nrz(-3*pi/2) q[136];\nsx q[143];\nrz(pi) q[143];\ncz q[143],q[142];\nrz(-pi/2) q[142];\nsx q[142];\nrz(2.8415926535897924) q[142];\nsx q[142];\nsx q[143];\nrz(0.30000000000000115) q[143];\nsx q[143];\ncz q[143],q[142];\nrz(-pi) q[142];\nsx q[142];\nsx q[143];\nrz(pi/2) q[143];\nsx q[144];\nrz(-1.5876110196153093) q[144];\nsx q[144];\nrz(pi/2) q[144];\ncz q[143],q[144];\nsx q[143];\nsx q[144];\ncz q[143],q[144];\nsx q[143];\nsx q[144];\ncz q[143],q[144];\ncz q[143],q[136];\nsx q[136];\nrz(2.8415926535897924) q[136];\nsx q[136];\nsx q[143];\nrz(0.30000000000000115) q[143];\nsx q[143];\ncz q[143],q[136];\ncz q[142],q[143];\nsx q[142];\nrz(0.30000000000000115) q[142];\nsx q[142];\nsx q[143];\nrz(2.8415926535897924) q[143];\nsx q[143];\ncz q[142],q[143];\nrz(pi/2) q[142];\nsx q[142];\nrz(-pi) q[143];\nsx q[143];\nrz(pi/2) q[143];\ncz q[143],q[136];\nsx q[136];\nsx q[143];\ncz q[143],q[136];\nsx q[136];\nsx q[143];\ncz q[143],q[136];\nsx q[143];\nrz(pi) q[143];\nrz(-pi) q[144];\nsx q[144];\ncz q[143],q[144];\nsx q[143];\nrz(0.30000000000000115) q[143];\nsx q[143];\nrz(-pi/2) q[144];\nsx q[144];\nrz(2.8415926535897924) q[144];\nsx q[144];\ncz q[143],q[144];\nrz(-pi/2) q[143];\nsx q[143];\nrz(-pi/2) q[144];\nsx q[144];\nrz(-pi/2) q[144];\nmeasure q[105] -> c[0];\nmeasure q[124] -> c[1];\nmeasure q[125] -> c[2];\nmeasure q[117] -> c[3];\nmeasure q[142] -> c[4];\nmeasure q[144] -> c[5];\nmeasure q[143] -> c[6];\nmeasure q[136] -> c[7];\nmeasure q[120] -> c[8];\nmeasure q[123] -> c[9];\nmeasure q[122] -> c[10];\nmeasure q[121] -> c[11];"
+  },
+  "qasm_sha256": "a5352a9a6988b32c8b16f5bbbf6a9738dc150a45d2fe8b6c57dc8499b334ee48",
+  "raw_counts_derived_independently": {
+    "000000000000": 1,
+    "000100010001": 1,
+    "000100100100": 2
+  },
+  "raw_primitive_result": {
+    "metadata": {
+      "fixture_schema": "sampler-v2-compatible"
+    },
+    "pub_results": [
+      {
+        "data": {
+          "c": {
+            "array_base64": "ASQBEQAAASQ=",
+            "dtype": "uint8",
+            "num_bits": 12,
+            "num_shots": 4,
+            "shape": [
+              4,
+              2
+            ],
+            "type": "BitArray"
+          }
+        },
+        "metadata": {
+          "fixture": "local"
+        }
+      }
+    ],
+    "type": "PrimitiveResult"
+  },
+  "schema": "qit-m2-real-qpu-provenance-v1"
+}

@@ -70,8 +70,8 @@ M1 status: **ACCEPTED / COMPLETE / CLOSED** under the bounded provenance excepti
 ## Second research milestone — M2
 
 Milestone: `M2 — Multi-Instance Generalization and Scaling Characterization`
-Status: **ACTIVE** (Stage 6 EVAL execution COMPLETE / EVAL_EVIDENCE_READY).
-Governing decisions: `decisions/DEC-0014-m2-protocol-architecture-freeze.md`, `decisions/DEC-0015-m2-milestone-opening.md`.
+Status: **ACTIVE** (Stage 7 REAL_QPU readiness COMPLETE / READY_FOR_HUMAN_APPROVAL).
+Governing decisions: `decisions/DEC-0014-m2-protocol-architecture-freeze.md`, `decisions/DEC-0015-m2-milestone-opening.md`, `decisions/DEC-0017-m2-stage5-parameter-freeze.md`, and `decisions/DEC-0018-m2-real-qpu-readiness.md`.
 Specification: `QIT_M2_BENCHMARK_PROTOCOL.md`; configuration: `QIT_M2_BENCHMARK_CONFIG.json`.
 
 Scientific Structure:
@@ -98,11 +98,11 @@ Stage 1 status: **ACCEPTED / FROZEN**.
 ## Active workstreams
 - architecture — M1 COMPLETE; M2 Stage 1 Protocol Architecture ACCEPTED / FROZEN. See `decisions/DEC-0014-m2-protocol-architecture-freeze.md`.
 - quantum-core — M1 COMPLETE; baseline encoding (`ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER`) accepted for M2.
-- benchmark — **ACTIVE** (M2 Stage 6 COMPLETE / EVAL_EVIDENCE_READY; next gate: `STAGE_7_REAL_QPU_READINESS_PENDING`). See `workstreams/benchmark/STATE.md`.
+- benchmark — **ACTIVE** (M2 Stage 7 COMPLETE / REAL_QPU_READY_FOR_HUMAN_APPROVAL; next gate: `STAGE_8_EXPLICIT_HUMAN_APPROVAL_PENDING`). See `workstreams/benchmark/STATE.md`.
 - ibm-qpu — PRIMARY_CAMPAIGN_CLOSED for M1; physical slots `SLOT-EVAL-N3-MED-01` and `SLOT-EVAL-N4-MED-01` resolved to canonical instances `ra_n3_medium_s20271021` and `ra_n4_medium_s20271021`, hardware execution strictly blocked until Stage 8 explicit human approval.
 - decomposition — PARKED pending M3 scoping.
 - problem-library — PARKED pending next-milestone scoping.
 - research-lab — PARKED pending next-milestone scoping.
 
 ## Immediate next gate
-`STAGE_7_REAL_QPU_READINESS_PENDING`. Stage 6 executed exactly 18 frozen EVAL slots under the immutable Stage 5 global policy. Class-separated evidence and grouped out-of-sample analysis are in `experiments/m2_stage6_eval/`. Exact references matched catalog ground truth; all target compilations succeeded. The frozen pair shows weak transfer: mean EVAL statevector enrichment `0.18548×`, with 17/18 slots below the uniform feasible reference; six slots had zero optimum observations in 5120 ideal shots. No retuning occurred. Noise model and REAL_QPU were not executed. REAL_QPU remains PROHIBITED pending explicit Stage 8 approval. Quantum Advantage Claim = NONE; Speedup Claim = NONE.
+`STAGE_8_EXPLICIT_HUMAN_APPROVAL_PENDING`. Stage 7 read-only readiness is complete (DEC-0018; `experiments/m2_stage7_readiness/`). The Stage 6 scientific interpretation is `WEAK_OUT_OF_SAMPLE_TRANSFER`; no quantum advantage or speedup is claimed. The two outcome-independent QPU slots, immutable Stage 5 policy, pre-hardware baselines, fixed measured circuits, live target compatibility, bounded 10-job/10,240-shot proposal, and execution-time provenance contract are recorded. A local synthetic raw-result persistence round trip passed. **`REAL_QPU_EXECUTION_NOT_AUTHORIZED`**: no M2 hardware job has been submitted or paid shots consumed. Explicit Stage 8 human approval remains mandatory before Stage 9.

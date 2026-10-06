@@ -1,0 +1,154 @@
+{
+  "backend_name": "ibm_fez",
+  "backend_version": "1.3.37",
+  "circuits": {
+    "SLOT-EVAL-N3-MED-01": {
+      "live_faulty_qubit_check": "PASS",
+      "live_isa_check": "PASS",
+      "physical_measurement_mapping": [
+        [
+          105,
+          0
+        ],
+        [
+          117,
+          3
+        ],
+        [
+          120,
+          8
+        ],
+        [
+          121,
+          11
+        ],
+        [
+          122,
+          10
+        ],
+        [
+          123,
+          9
+        ],
+        [
+          124,
+          1
+        ],
+        [
+          125,
+          2
+        ],
+        [
+          136,
+          7
+        ],
+        [
+          142,
+          4
+        ],
+        [
+          143,
+          6
+        ],
+        [
+          144,
+          5
+        ]
+      ],
+      "sampler_pub_validation": "PASS"
+    },
+    "SLOT-EVAL-N4-MED-01": {
+      "live_faulty_qubit_check": "PASS",
+      "live_isa_check": "PASS",
+      "physical_measurement_mapping": [
+        [
+          91,
+          9
+        ],
+        [
+          92,
+          8
+        ],
+        [
+          93,
+          11
+        ],
+        [
+          94,
+          7
+        ],
+        [
+          95,
+          4
+        ],
+        [
+          98,
+          10
+        ],
+        [
+          99,
+          15
+        ],
+        [
+          109,
+          1
+        ],
+        [
+          110,
+          3
+        ],
+        [
+          111,
+          0
+        ],
+        [
+          112,
+          6
+        ],
+        [
+          113,
+          13
+        ],
+        [
+          114,
+          5
+        ],
+        [
+          115,
+          12
+        ],
+        [
+          118,
+          2
+        ],
+        [
+          119,
+          14
+        ]
+      ],
+      "sampler_pub_validation": "PASS"
+    }
+  },
+  "num_qubits": 156,
+  "observation_timestamp_utc": "2026-10-06T17:24:49.649636+00:00",
+  "operational": true,
+  "pending_jobs_telemetry": 4,
+  "properties_last_update": "2026-10-06T19:16:47+03:00",
+  "status_message": "active",
+  "target_operations": [
+    "cz",
+    "delay",
+    "id",
+    "if_else",
+    "measure",
+    "measure_2",
+    "measure_reset",
+    "measure_reset_2",
+    "reset",
+    "reset_2",
+    "rz",
+    "sx",
+    "x",
+    "xslow"
+  ]
+}

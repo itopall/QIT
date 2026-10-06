@@ -1,0 +1,278 @@
+{
+  "deterministic_payload_sha256": "05a26805e90d74f06487238927fd7996fcc19c75a159b8b6878f20c1d4477f06",
+  "evidence_class": "TRANSPILED_RESOURCE_READINESS",
+  "instance_manifest_digest": "3a402651b841f4f8c0374e67728b67cf6237816e0e3e473b1cf9eafdf8ebb31f",
+  "results": {
+    "SLOT-EVAL-N3-MED-01": {
+      "accepted_instance_id": "ra_n3_medium_s20271021",
+      "active_physical_qubits": [
+        105,
+        117,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        136,
+        142,
+        143,
+        144
+      ],
+      "beta": 0.3,
+      "final_layout": {
+        "0": 105,
+        "1": 124,
+        "10": 122,
+        "11": 121,
+        "2": 125,
+        "3": 117,
+        "4": 142,
+        "5": 144,
+        "6": 143,
+        "7": 136,
+        "8": 120,
+        "9": 123
+      },
+      "gamma": 0.7,
+      "initial_layout_logical_to_physical": {
+        "0": 124,
+        "1": 125,
+        "10": 122,
+        "11": 120,
+        "2": 117,
+        "3": 105,
+        "4": 143,
+        "5": 121,
+        "6": 142,
+        "7": 144,
+        "8": 123,
+        "9": 136
+      },
+      "instance_digest": "d49652adb0dce8fae191db0d6cb677a2c34c1029db535c0176a92bd700cba4df",
+      "logical_qubits": 12,
+      "measurement_physical_to_classical": [
+        [
+          105,
+          0
+        ],
+        [
+          117,
+          3
+        ],
+        [
+          120,
+          8
+        ],
+        [
+          121,
+          11
+        ],
+        [
+          122,
+          10
+        ],
+        [
+          123,
+          9
+        ],
+        [
+          124,
+          1
+        ],
+        [
+          125,
+          2
+        ],
+        [
+          136,
+          7
+        ],
+        [
+          142,
+          4
+        ],
+        [
+          143,
+          6
+        ],
+        [
+          144,
+          5
+        ]
+      ],
+      "operations": {
+        "cz": 132,
+        "measure": 12,
+        "rz": 172,
+        "sx": 298,
+        "x": 1
+      },
+      "optimization_level": 3,
+      "p": 1,
+      "physical_circuit_qubits": 156,
+      "policy_id": "GLOBAL_TRANSFERABLE_P1_MAXIMIN_DEV",
+      "qasm_file": "hardware_circuits/n3-med-01.qasm",
+      "qasm_sha256": "a5352a9a6988b32c8b16f5bbbf6a9738dc150a45d2fe8b6c57dc8499b334ee48",
+      "qiskit_version": "2.5.2",
+      "routed_cz_count": 132,
+      "seed_transpiler": 20261001,
+      "slot_id": "SLOT-EVAL-N3-MED-01",
+      "target_backend": "ibm_fez",
+      "target_snapshot_digest": "dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0",
+      "total_depth_with_measurement": 185,
+      "transpilation_success": true,
+      "two_qubit_depth": 65
+    },
+    "SLOT-EVAL-N4-MED-01": {
+      "accepted_instance_id": "ra_n4_medium_s20271021",
+      "active_physical_qubits": [
+        91,
+        92,
+        93,
+        94,
+        95,
+        98,
+        99,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        118,
+        119
+      ],
+      "beta": 0.3,
+      "final_layout": {
+        "0": 111,
+        "1": 109,
+        "10": 98,
+        "11": 93,
+        "12": 115,
+        "13": 113,
+        "14": 119,
+        "15": 99,
+        "2": 118,
+        "3": 110,
+        "4": 95,
+        "5": 114,
+        "6": 112,
+        "7": 94,
+        "8": 92,
+        "9": 91
+      },
+      "gamma": 0.7,
+      "initial_layout_logical_to_physical": {
+        "0": 94,
+        "1": 93,
+        "10": 112,
+        "11": 92,
+        "12": 99,
+        "13": 113,
+        "14": 119,
+        "15": 95,
+        "2": 109,
+        "3": 118,
+        "4": 115,
+        "5": 114,
+        "6": 110,
+        "7": 111,
+        "8": 91,
+        "9": 98
+      },
+      "instance_digest": "3a1bbd7706d0733db1c4dde67f3f0ddb3042d3d5dfbd5d1a7c05e1ed812d5301",
+      "logical_qubits": 16,
+      "measurement_physical_to_classical": [
+        [
+          91,
+          9
+        ],
+        [
+          92,
+          8
+        ],
+        [
+          93,
+          11
+        ],
+        [
+          94,
+          7
+        ],
+        [
+          95,
+          4
+        ],
+        [
+          98,
+          10
+        ],
+        [
+          99,
+          15
+        ],
+        [
+          109,
+          1
+        ],
+        [
+          110,
+          3
+        ],
+        [
+          111,
+          0
+        ],
+        [
+          112,
+          6
+        ],
+        [
+          113,
+          13
+        ],
+        [
+          114,
+          5
+        ],
+        [
+          115,
+          12
+        ],
+        [
+          118,
+          2
+        ],
+        [
+          119,
+          14
+        ]
+      ],
+      "operations": {
+        "cz": 275,
+        "measure": 16,
+        "rz": 295,
+        "sx": 585,
+        "x": 3
+      },
+      "optimization_level": 3,
+      "p": 1,
+      "physical_circuit_qubits": 156,
+      "policy_id": "GLOBAL_TRANSFERABLE_P1_MAXIMIN_DEV",
+      "qasm_file": "hardware_circuits/n4-med-01.qasm",
+      "qasm_sha256": "8b31f2b67a7403de2abd7d1524e170d031e13508de439999c59c05d9c63ae17d",
+      "qiskit_version": "2.5.2",
+      "routed_cz_count": 275,
+      "seed_transpiler": 20261001,
+      "slot_id": "SLOT-EVAL-N4-MED-01",
+      "target_backend": "ibm_fez",
+      "target_snapshot_digest": "dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0",
+      "total_depth_with_measurement": 265,
+      "transpilation_success": true,
+      "two_qubit_depth": 89
+    }
+  },
+  "stage6_commit": "a59a4bcfea4f2deb021ff26ea22abc21728939f4"
+}

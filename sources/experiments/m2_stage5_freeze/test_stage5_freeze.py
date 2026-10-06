@@ -58,7 +58,7 @@ def test_frozen_contract_and_firewall():
     assert not e['eval_results_may_change_frozen_policies']
     assert c['eval_status'] in {'LOCKED_UNSEEN', 'EXECUTED_EVIDENCE_READY'}
     assert c['real_qpu_status'] == 'PROHIBITED'
-    assert c['next_gate'] in {'STAGE_6_EVAL_UNLOCK_AND_SIMULATION_PENDING', 'STAGE_7_REAL_QPU_READINESS_PENDING'}
+    assert c['next_gate'] in {'STAGE_6_EVAL_UNLOCK_AND_SIMULATION_PENDING', 'STAGE_7_REAL_QPU_READINESS_PENDING', 'STAGE_8_EXPLICIT_HUMAN_APPROVAL_PENDING'}
 
 
 def test_stage4_resource_evidence():

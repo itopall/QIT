@@ -756,7 +756,7 @@
     "distinct_from": "IDEAL_STATEVECTOR"
   },
   "stage_5_status": "COMPLETE / FROZEN",
-  "next_gate": "STAGE_7_REAL_QPU_READINESS_PENDING",
+  "next_gate": "STAGE_8_EXPLICIT_HUMAN_APPROVAL_PENDING",
   "eval_status": "EXECUTED_EVIDENCE_READY",
   "real_qpu_status": "PROHIBITED",
   "stage_6_eval_execution_contract": {
@@ -782,5 +782,8 @@
     "independent_feasibility_validation": true,
     "eval_results_may_change_frozen_policies": false
   },
-  "stage_6_status": "COMPLETE / EVAL_EVIDENCE_READY"
+  "stage_6_status": "COMPLETE / EVAL_EVIDENCE_READY",
+  "stage_7_status": "COMPLETE / REAL_QPU_READY_FOR_HUMAN_APPROVAL",
+  "real_qpu_execution_authorization": "REAL_QPU_EXECUTION_NOT_AUTHORIZED",
+  "stage_7_readiness_artifact": "experiments/m2_stage7_readiness/readiness_plan.json"
 }
