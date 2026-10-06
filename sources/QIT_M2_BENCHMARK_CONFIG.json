@@ -1,0 +1,701 @@
+{
+  "classical_heuristic_policy": {
+    "budget_formula": "K_budget(N) = min(16 * N^2, floor(0.25 * 4^N))",
+    "budgets_by_N": {
+      "3": 16,
+      "4": 64,
+      "5": 256,
+      "6": 576,
+      "7": 784,
+      "8": 1024
+    },
+    "dev_k_star_profiling": "diagnostic_telemetry_only_must_not_alter_K_budget",
+    "policy": "POLICY_A_PRE_FROZEN_FORMULA",
+    "wall_clock": "telemetry_only"
+  },
+  "encoding_baseline": {
+    "canonical_baseline": "ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER",
+    "logical_qubits_formula": "4 * N",
+    "mixer_hamiltonian": "blockwise_xy_ring_mixer",
+    "state_preparation": "W4_ladder_tensor_N",
+    "tested_evidence_disposition": {
+      "followup_subspace_mixer_probe": "ONE_HOT_SUBSPACE_MIXER_RECOMMENDED",
+      "initial_compact_binary_vs_one_hot_probe": "ENCODING_GATE_INCONCLUSIVE",
+      "superiority_claim": "NONE"
+    }
+  },
+  "governing_decisions": [
+    "DEC-0014-m2-protocol-architecture-freeze",
+    "DEC-0015-m2-milestone-opening"
+  ],
+  "instance_acceptance_architecture": {
+    "accepted_instances_exist": false,
+    "gates": {
+      "G1": "Feasible fraction phi_F strictly within slot target pressure band",
+      "G2": "Resource asymmetry: sum_t |c(t, r) - c(t, r prime)| > 0 for all r != r prime",
+      "G3": "DROP anti-trivialization: d_t > max_r c(t, r) + Delta_t and f*(F) < sum_t d_t",
+      "G4": "Capacity contention: unconstrained optimum capacity-infeasible for HIGH and MEDIUM slots",
+      "G5": "Unique feasible optimum: degeneracy g* == 1"
+    },
+    "lifecycle_distinction": {
+      "accepted_instance_id": "Assigned only at Stage 3 INSTANCE_SET_FREEZE",
+      "accepted_seed": "Exact seed passing G1-G5",
+      "candidate_instance": "Ephemeral realization evaluated against G1-G5",
+      "generation_log": "Append-only audit trail emitted at Stage 2",
+      "initial_candidate_seed": "Starting pseudo-random seed per slot",
+      "instance_digest": "SHA-256 computed only at Stage 3 INSTANCE_SET_FREEZE",
+      "matrix_slot": "Pre-generation abstract slot specification"
+    },
+    "reseeding_rule": "S_(k+1) = (S_k + 10000) mod (2^31 - 1)",
+    "stage_2_executed": false
+  },
+  "lifecycle_stages": [
+    "Stage 1 \u2014 Protocol Architecture Freeze",
+    "Stage 2 \u2014 Deterministic Instance Generation",
+    "Stage 3 \u2014 INSTANCE_SET_FREEZE",
+    "Stage 4 \u2014 DEV Execution & Profiling",
+    "Stage 5 \u2014 PARAMETER_FREEZE",
+    "Stage 6 \u2014 EVAL Unlock & Simulation",
+    "Stage 7 \u2014 REAL_QPU Readiness",
+    "Stage 8 \u2014 Explicit Human Approval",
+    "Stage 9 \u2014 REAL_QPU Execution"
+  ],
+  "matrix_slots": [
+    {
+      "N": 3,
+      "capacities": [
+        1,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.53125,
+      "initial_candidate_seed": 20261011,
+      "replica": 1,
+      "set": "DEV",
+      "slot_id": "SLOT-DEV-N3-MED-01",
+      "target_pressure_band": "MEDIUM"
+    },
+    {
+      "N": 3,
+      "capacities": [
+        1,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.53125,
+      "initial_candidate_seed": 20261012,
+      "replica": 2,
+      "set": "DEV",
+      "slot_id": "SLOT-DEV-N3-MED-02",
+      "target_pressure_band": "MEDIUM"
+    },
+    {
+      "N": 4,
+      "capacities": [
+        1,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.28515625,
+      "initial_candidate_seed": 20261013,
+      "replica": 1,
+      "set": "DEV",
+      "slot_id": "SLOT-DEV-N4-HIGH-01",
+      "target_pressure_band": "HIGH"
+    },
+    {
+      "N": 4,
+      "capacities": [
+        2,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.44921875,
+      "initial_candidate_seed": 20261014,
+      "replica": 1,
+      "set": "DEV",
+      "slot_id": "SLOT-DEV-N4-MED-01",
+      "target_pressure_band": "MEDIUM"
+    },
+    {
+      "N": 3,
+      "capacities": [
+        1,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE",
+        "NOISE_MODEL",
+        "REAL_QPU"
+      ],
+      "exact_phi_F": 0.53125,
+      "initial_candidate_seed": 20261021,
+      "replica": 1,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N3-MED-01",
+      "target_pressure_band": "MEDIUM"
+    },
+    {
+      "N": 3,
+      "capacities": [
+        1,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.53125,
+      "initial_candidate_seed": 20261022,
+      "replica": 2,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N3-MED-02",
+      "target_pressure_band": "MEDIUM"
+    },
+    {
+      "N": 3,
+      "capacities": [
+        2,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.671875,
+      "initial_candidate_seed": 20261021,
+      "replica": 1,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N3-LOW-01",
+      "target_pressure_band": "LOW"
+    },
+    {
+      "N": 3,
+      "capacities": [
+        2,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.671875,
+      "initial_candidate_seed": 20261022,
+      "replica": 2,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N3-LOW-02",
+      "target_pressure_band": "LOW"
+    },
+    {
+      "N": 4,
+      "capacities": [
+        1,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.28515625,
+      "initial_candidate_seed": 20261021,
+      "replica": 1,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N4-HIGH-01",
+      "target_pressure_band": "HIGH"
+    },
+    {
+      "N": 4,
+      "capacities": [
+        1,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.28515625,
+      "initial_candidate_seed": 20261022,
+      "replica": 2,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N4-HIGH-02",
+      "target_pressure_band": "HIGH"
+    },
+    {
+      "N": 4,
+      "capacities": [
+        2,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE",
+        "NOISE_MODEL",
+        "REAL_QPU"
+      ],
+      "exact_phi_F": 0.44921875,
+      "initial_candidate_seed": 20261021,
+      "replica": 1,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N4-MED-01",
+      "target_pressure_band": "MEDIUM"
+    },
+    {
+      "N": 4,
+      "capacities": [
+        2,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.44921875,
+      "initial_candidate_seed": 20261022,
+      "replica": 2,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N4-MED-02",
+      "target_pressure_band": "MEDIUM"
+    },
+    {
+      "N": 4,
+      "capacities": [
+        2,
+        2,
+        2
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.84765625,
+      "initial_candidate_seed": 20261021,
+      "replica": 1,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N4-LOW-01",
+      "target_pressure_band": "LOW"
+    },
+    {
+      "N": 4,
+      "capacities": [
+        2,
+        2,
+        2
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.84765625,
+      "initial_candidate_seed": 20261022,
+      "replica": 2,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N4-LOW-02",
+      "target_pressure_band": "LOW"
+    },
+    {
+      "N": 5,
+      "capacities": [
+        1,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.1328125,
+      "initial_candidate_seed": 20261021,
+      "replica": 1,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N5-HIGH-01",
+      "target_pressure_band": "HIGH"
+    },
+    {
+      "N": 5,
+      "capacities": [
+        1,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.1328125,
+      "initial_candidate_seed": 20261022,
+      "replica": 2,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N5-HIGH-02",
+      "target_pressure_band": "HIGH"
+    },
+    {
+      "N": 5,
+      "capacities": [
+        2,
+        2,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.4453125,
+      "initial_candidate_seed": 20261021,
+      "replica": 1,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N5-MED-01",
+      "target_pressure_band": "MEDIUM"
+    },
+    {
+      "N": 5,
+      "capacities": [
+        2,
+        2,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.4453125,
+      "initial_candidate_seed": 20261022,
+      "replica": 2,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N5-MED-02",
+      "target_pressure_band": "MEDIUM"
+    },
+    {
+      "N": 5,
+      "capacities": [
+        3,
+        2,
+        2
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.77734375,
+      "initial_candidate_seed": 20261021,
+      "replica": 1,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N5-LOW-01",
+      "target_pressure_band": "LOW"
+    },
+    {
+      "N": 5,
+      "capacities": [
+        3,
+        2,
+        2
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "IDEAL_STATEVECTOR",
+        "IDEAL_SHOTS",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.77734375,
+      "initial_candidate_seed": 20261022,
+      "replica": 2,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N5-LOW-02",
+      "target_pressure_band": "LOW"
+    },
+    {
+      "N": 6,
+      "capacities": [
+        2,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.1328125,
+      "initial_candidate_seed": 20261021,
+      "replica": 1,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N6-HIGH-01",
+      "target_pressure_band": "HIGH"
+    },
+    {
+      "N": 6,
+      "capacities": [
+        2,
+        1,
+        1
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.1328125,
+      "initial_candidate_seed": 20261022,
+      "replica": 2,
+      "set": "EVAL",
+      "slot_id": "SLOT-EVAL-N6-HIGH-02",
+      "target_pressure_band": "HIGH"
+    },
+    {
+      "N": 6,
+      "capacities": [
+        2,
+        2,
+        2
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.50634765625,
+      "initial_candidate_seed": 20261021,
+      "replica": 1,
+      "set": "SCALING",
+      "slot_id": "SLOT-EVAL-N6-MED-01",
+      "target_pressure_band": "MEDIUM"
+    },
+    {
+      "N": 7,
+      "capacities": [
+        3,
+        2,
+        2
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.4678955078125,
+      "initial_candidate_seed": 20261021,
+      "replica": 1,
+      "set": "SCALING",
+      "slot_id": "SLOT-EVAL-N7-MED-01",
+      "target_pressure_band": "MEDIUM"
+    },
+    {
+      "N": 8,
+      "capacities": [
+        3,
+        3,
+        2
+      ],
+      "evidence_classes": [
+        "CLASSICAL_EXACT",
+        "CLASSICAL_HEURISTIC",
+        "TRANSPILED_RESOURCE"
+      ],
+      "exact_phi_F": 0.4729156494140625,
+      "initial_candidate_seed": 20261021,
+      "replica": 1,
+      "set": "SCALING",
+      "slot_id": "SLOT-EVAL-N8-MED-01",
+      "target_pressure_band": "MEDIUM"
+    }
+  ],
+  "milestone": "M2 \u2014 Multi-Instance Generalization and Scaling Characterization",
+  "pressure_bands": {
+    "HIGH": {
+      "definition": "phi_F <= 0.30"
+    },
+    "LOW": {
+      "definition": "phi_F > 0.60"
+    },
+    "MEDIUM": {
+      "definition": "0.30 < phi_F <= 0.60"
+    },
+    "formula": "phi_F = |F| / 4^N"
+  },
+  "problem_family": {
+    "alternatives": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "cost_ranges": {
+      "assignment_costs": "[1, 10]",
+      "delta_t_range": "[3, 8]",
+      "drop_penalty_formula": "max_r c(t, r) + Delta_t"
+    },
+    "drop_capacity": "infinity",
+    "family_id": "constrained_resource_allocation",
+    "hard_capacities_rule": "C(r) >= 1 for all real resources",
+    "num_resources": 3,
+    "resources": [
+      "R1",
+      "R2",
+      "R3"
+    ],
+    "validator_id": "resource_allocation_validator_v2"
+  },
+  "protocol_id": "m2-benchmark-protocol/1.0.0",
+  "provenance_remediation_contract": {
+    "post_hoc_recovery_prohibited": true,
+    "required_execution_capture": [
+      "provider_job_ids",
+      "full_raw_primitive_results",
+      "exact_circuit_and_parameter_identity",
+      "transpiled_circuit_and_qasm",
+      "physical_qubit_mapping",
+      "backend_identity_and_snapshot",
+      "calibration_and_provenance_timestamps",
+      "immutable_artifacts_and_hashes"
+    ]
+  },
+  "quantum_operating_envelope": {
+    "dimensions": [
+      "N",
+      "phi_F",
+      "P_valid",
+      "P_feasible",
+      "E_opt",
+      "routed_cz_count",
+      "two_qubit_depth",
+      "observed_noise_degradation"
+    ],
+    "nature": "descriptive_multidimensional_empirical_operating_region",
+    "operational_numerical_thresholds": "TO_BE_FROZEN_FROM_DEV_EVIDENCE",
+    "quantum_advantage_claim": "NONE"
+  },
+  "real_qpu_target_slots": {
+    "execution_requires_human_approval_gate": true,
+    "outcome_based_substitution_allowed": false,
+    "selection_mode": "METADATA_PINNED_BEFORE_INSTANCE_GENERATION",
+    "slots": [
+      {
+        "N": 3,
+        "capacities": [
+          1,
+          1,
+          1
+        ],
+        "initial_candidate_seed": 20261021,
+        "replica_index": 1,
+        "role": "anchor",
+        "slot_id": "SLOT-EVAL-N3-MED-01",
+        "target_pressure_band": "MEDIUM"
+      },
+      {
+        "N": 4,
+        "capacities": [
+          2,
+          1,
+          1
+        ],
+        "initial_candidate_seed": 20261021,
+        "replica_index": 1,
+        "role": "scaling",
+        "slot_id": "SLOT-EVAL-N4-MED-01",
+        "target_pressure_band": "MEDIUM"
+      }
+    ]
+  },
+  "schema_version": "2.0.0",
+  "scientific_scope": {
+    "decomposition_status": "PARKED_FOR_M3",
+    "limited": "Scaling and compilation resource characterization",
+    "mandatory": "Strong classical controls",
+    "primary": "Multi-instance generalization",
+    "quantum_advantage_criterion": "NONE",
+    "speedup_claim": "NONE"
+  },
+  "status": "STAGE_1_PROTOCOL_ARCHITECTURE_FROZEN",
+  "transpiler_policy": {
+    "dev_comparison_allowed": true,
+    "probe_baseline": {
+      "optimization_level": 1,
+      "seed_transpiler": 20261005
+    },
+    "selection_rule": "freeze_from_dev_evidence_only_before_eval",
+    "silent_merging_of_different_policies": "STRICTLY_PROHIBITED"
+  }
+}

@@ -65,14 +65,44 @@ M1 `REAL_QPU`: ACCEPTED/CANONICAL after main-orchestration scientific and canoni
 
 M1 closure rework: frozen per-repeat Wilson and cross-class t/Welch reporting was completed offline from retained evidence in `experiments/m1-real-qpu/CLOSURE_REWORK.md` and its machine-readable statistics. **Original full `raw_primitive_result` and per-job calibration timestamps were not retained.** Later read-only retrieval of the same 12 completed jobs recovered PrimitiveResult shot arrays that match all original counts (`POST_EXECUTION_PROVENANCE_RECOVERY`); historical backend properties give additional calibration context but do not prove exact per-job calibration. Main orchestration accepted these two **auditability deficiencies for M1 only** as `ACCEPT_WITH_DOCUMENTED_PROVENANCE_EXCEPTION` (DEC-0012). The original retention requirements remain not satisfied. DEC-0013 closes M1 with this permanent disclosure. M1 establishes a small-instance end-to-end path, not quantum advantage, speedup, scaling or production superiority.
 
+M1 status: **ACCEPTED / COMPLETE / CLOSED** under the bounded provenance exception recorded in `decisions/DEC-0012-m1-real-qpu-provenance-disposition.md` and the milestone closure decision `decisions/DEC-0013-m1-milestone-closure.md`. M1 remains closed and is not reopened.
+
+## Second research milestone — M2
+
+Milestone: `M2 — Multi-Instance Generalization and Scaling Characterization`
+Status: **ACTIVE** (Stage 1 — Protocol Architecture Freeze ACCEPTED / FROZEN).
+Governing decisions: `decisions/DEC-0014-m2-protocol-architecture-freeze.md`, `decisions/DEC-0015-m2-milestone-opening.md`.
+Specification: `QIT_M2_BENCHMARK_PROTOCOL.md`; configuration: `QIT_M2_BENCHMARK_CONFIG.json`.
+
+Scientific Structure:
+- A — PRIMARY: Multi-instance generalization of feasible-subspace QAOA across 25 matrix slots and 3 constraint pressure bands.
+- B — LIMITED: Scaling and compilation resource characterization up to $N=8$ ($32$ logical qubits).
+- C — MANDATORY: Strong classical controls (exact classical reference + classical heuristic baseline).
+
+Boundary conditions:
+- Quantum Advantage Claim: **NONE**. Quantum advantage is not assumed and is not an M2 success criterion.
+- M2 is NOT a speedup experiment.
+- Decomposition remains PARKED for M3.
+
+Stage 1 status: **ACCEPTED / FROZEN**.
+- Primary Family: Constrained Resource Allocation ($N$ tasks, 3 real resources, DROP alternative, $C(r) \ge 1$ for all real resources, independent classical validator).
+- Encoding Baseline: `ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER` (initial probe `ENCODING_GATE_INCONCLUSIVE`; follow-up `ONE_HOT_SUBSPACE_MIXER_RECOMMENDED`; zero claim of universal superiority).
+- Pressure Bands: $\phi_F = |\mathcal{F}| / 4^N$; HIGH ($\le 0.30$), MEDIUM ($0.30 < \phi_F \le 0.60$), LOW ($> 0.60$).
+- Instance Acceptance Architecture: Gates G1–G5, deterministic reseeding $S^{(k+1)} = (S^{(k)} + 10000) \pmod{2^{31} - 1}$. Matrix slots define only initial candidate seeds. No accepted seeds, instance IDs, or instance digests exist prior to Stage 2/3.
+- Classical Heuristic Policy: Policy A pre-frozen formula $K_{\text{budget}}(N) = \min(16 N^2, \lfloor 0.25 \cdot 4^N \rfloor)$. Wall-clock is telemetry only; DEV $k^*$ profiling is diagnostic and must not alter $K_{\text{budget}}$.
+- QOE: Descriptive multidimensional empirical operating region. Numerical thresholds `TO_BE_FROZEN_FROM_DEV_EVIDENCE`.
+- Transpiler Policy: Probe baseline `optimization_level=1, seed_transpiler=20261005`. DEV may compare alternatives; freeze before EVAL.
+- REAL_QPU Slots: Pre-pinned by metadata (`SLOT-EVAL-N3-MED-01`, `SLOT-EVAL-N4-MED-01`). No outcome-based substitution. Hardware execution strictly blocked pending Stage 8 explicit human approval.
+- Provenance Remediation: Mandatory execution-time capture of raw PrimitiveResults, job IDs, calibration timestamps, QASM, layouts, and backend snapshots per DEC-0012 lessons.
+
 ## Active workstreams
-- architecture — ACCEPTED: M1 contracts and evidence model frozen in `QIT_ARCHITECTURE_M1_SPEC.md`; see `workstreams/architecture/STATE.md` and `decisions/DEC-0001-m1-architecture-contracts.md`.
-- quantum-core — M1_CLOSED; specification, gate-level validation, `TRANSPILED_RESOURCE`, `NOISE_MODEL`, and `REAL_QPU` readiness/freeze ACCEPTED; `REAL_QPU` result ACCEPTED/CANONICAL with documented M1 provenance exception. See `workstreams/quantum-core/STATE.md`.
-- benchmark — M1_CLOSED; protocol ACCEPTED/FROZEN, parameter lock ACCEPTED/CANONICAL, and downstream evidence ACCEPTED/CANONICAL with documented M1 provenance exception. See `workstreams/benchmark/STATE.md`.
-- ibm-qpu — PRIMARY_CAMPAIGN_CLOSED. The frozen 12×256 campaign on `ibm_fez` completed with retained raw evidence; no additional hardware submission belongs to this campaign.
-- decomposition — PARKED pending next-milestone scoping.
+- architecture — M1 COMPLETE; M2 Stage 1 Protocol Architecture ACCEPTED / FROZEN. See `decisions/DEC-0014-m2-protocol-architecture-freeze.md`.
+- quantum-core — M1 COMPLETE; baseline encoding (`ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER`) accepted for M2.
+- benchmark — **ACTIVE** (M2 Stage 1 complete; current gate: `STAGE_2_DETERMINISTIC_INSTANCE_GENERATION_PENDING`). See `workstreams/benchmark/STATE.md`.
+- ibm-qpu — PRIMARY_CAMPAIGN_CLOSED for M1; physical slots `SLOT-EVAL-N3-MED-01` and `SLOT-EVAL-N4-MED-01` pre-pinned by metadata for M2, hardware execution strictly blocked until Stage 8 explicit human approval.
+- decomposition — PARKED pending M3 scoping.
 - problem-library — PARKED pending next-milestone scoping.
 - research-lab — PARKED pending next-milestone scoping.
 
 ## Immediate next gate
-`NEXT_MILESTONE_REQUIRES_SCOPING`. M1 = ACCEPTED / COMPLETE; Quantum Advantage Claim = NONE. No canonical M2 scope is defined.
+`STAGE_2_DETERMINISTIC_INSTANCE_GENERATION_PENDING` (M1 = COMPLETE / CLOSED; M2 = ACTIVE; Stage 1 = FROZEN; Stage 2 instance generation has NOT executed; no accepted instance IDs or digests exist; Quantum Advantage Claim = NONE).

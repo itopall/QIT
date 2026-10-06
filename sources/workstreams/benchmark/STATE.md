@@ -1,29 +1,41 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; Benchmark Protocol FROZEN; Parameter Lock, TRANSPILED_RESOURCE, IDEAL_SHOTS, NOISE_MODEL and REAL_QPU result ACCEPTED/CANONICAL; REAL_QPU provenance exception ACCEPTED/DOCUMENTED
+Status: M1_CLOSED; M2 ACTIVE (Stage 1 Architecture Frozen); Gate = STAGE_2_DETERMINISTIC_INSTANCE_GENERATION_PENDING
 Date: 2026-10-06
-Basis: `../../QIT_ARCHITECTURE_M1_SPEC.md`, accepted reference instance, Quantum Core contracts, and frozen Benchmark Protocol.
+Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014` and `DEC-0015`.
 
-Reference Instance Gate: ACCEPTED. `../../QIT_M1_REFERENCE_INSTANCE_SPEC.md` fixes `m1-reference-001`, instance digest `4ba323f0068d74562439b0c2a41b0a1b64225799d64fc2fa869bafc3098662ed`; `../../experiments/m1-reference-001/CLASSICAL_EXACT.md` proves `F={00,01,10}`, unique optimum `01`, objective `1 cost_point`. The independent Validator is `one_item_validator_v1`.
+---
 
-M1 Benchmark Protocol Gate: ACCEPTED/FROZEN. Frozen artifacts: `../../QIT_M1_BENCHMARK_PROTOCOL.md` and `../../QIT_M1_BENCHMARK_CONFIG.json`; decision `../../decisions/DEC-0004-m1-benchmark-protocol.md`. Config canonical SHA-256 `1a70b2a874a7f3360ceca1fb0057a3e812a2e462bfcd8d658abb5b61e21e3a16`.
+## M1 Status (Archived & Complete)
+M1 completed under documented provenance exception DEC-0012 and formal closure decision DEC-0013. The single-instance campaign on `ibm_fez` achieved exploratory optimization signal pass with zero quantum advantage claimed. M1 is closed.
 
-M1 Parameter Lock Gate: ACCEPTED by main orchestration review. Independent abstract ideal reference evaluated all 25 grid points under the frozen protocol (`m1-benchmark-protocol/1.0.0`). Primary winning point strictly selected: Grid Index 11, γ=π/2 (1.570796 rad, index 2), β=π/(4√2) (0.555360 rad, index 1) with exact P(optimum)=P(01)=0.6178511301977578 and E[obj|F]=1.577411 cost_point. Table canonical digest: `35d4399df4bf31c2a1b71b9d831f2c157d62c065631f6fa2efb963ea38dd61cb`; parameter lock canonical digest: `8078c3fc757fba7db8c7039bc4db97734b225f32d0dea67b52e74c131a32ba25`. Decision: `../../decisions/DEC-0005-m1-benchmark-parameter-lock.md`. Gate-level cross-check passed with d_state=5.39e-16 (consistency check only, not selection authority). Immutable evidence: `../../experiments/m1-parameter-lock/`.
+---
 
-M1 `TRANSPILED_RESOURCE` Gate: ACCEPTED by main orchestration review for the frozen `ibm_fez` target snapshot. Target digest `dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0`; corrected transpiler config digest `7515b63d27177608d37e818ba19d8173957d7824a27f351813172b131427f4e8`; result digest `2f8cb37b61138374f05343ae9d248228b35ce7babaa63ac7130db297e11425d4`. Decision: `../../decisions/DEC-0006-m1-transpiled-resource.md`; evidence: `../../experiments/m1-transpiled-resource/`.
+## M2 Status (Active)
 
-M1 `IDEAL_SHOTS` Gate: ACCEPTED/CANONICAL by main orchestration review. At accepted Grid Index 11, 12 independent seeds × 256 ideal Aer shots yielded pooled canonical counts `(00,01,10,11)=(292,1947,833,0)` over 3,072 observations. `P(optimum)=0.6337890625`, `P(feasible)=1`, and exact-count offline replay passed. Per-seed payload digest `cf3e16524fba7a6efdf7cc8548a6d45466743bbe2d5473637f6e844bcd78782a`; result payload digest `b2fb0e00158e0a5c2e81fc2c407de43a8519ff163297b2ad44a34b1fbff31fe1`. The Parameter Lock timestamp discrepancy is resolved in the retained provenance investigation: the `18:45Z` label is fixed metadata already present in the lock committed before IDEAL_SHOTS generation. Decision: `../../decisions/DEC-0007-m1-ideal-shots.md`; evidence: `../../experiments/m1-ideal-shots/`.
+### Stage 1: Protocol Architecture Freeze — ACCEPTED / FROZEN
+- Spec: `../../QIT_M2_BENCHMARK_PROTOCOL.md`
+- Config: `../../QIT_M2_BENCHMARK_CONFIG.json`
+- Decisions: `../../decisions/DEC-0014-m2-protocol-architecture-freeze.md`, `../../decisions/DEC-0015-m2-milestone-opening.md`
+- Milestone: `M2 — Multi-Instance Generalization and Scaling Characterization`
+- Primary Family: Constrained Resource Allocation ($N$ tasks, 3 real resources, DROP alternative, $C(r) \ge 1$, independent classical validator).
+- Canonical Baseline Encoding: `ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER` (initial probe `ENCODING_GATE_INCONCLUSIVE`; follow-up `ONE_HOT_SUBSPACE_MIXER_RECOMMENDED`; zero claim of universal superiority).
+- Pressure Bands: $\phi_F = |\mathcal{F}| / 4^N$; HIGH ($\le 0.30$), MEDIUM ($0.30 < \phi_F \le 0.60$), LOW ($> 0.60$).
+- Instance Acceptance: Gates G1–G5, deterministic reseeding $S^{(k+1)} = (S^{(k)} + 10000) \pmod{2^{31} - 1}$. Pre-generation slots define initial candidate seeds only. No accepted seeds, instance IDs, or instance digests exist prior to Stage 2/3.
+- Classical Heuristic Policy: Policy A pre-frozen formula $K_{\text{budget}}(N) = \min(16 N^2, \lfloor 0.25 \cdot 4^N \rfloor)$. Wall clock is telemetry only; DEV $k^*$ profiling is diagnostic and must not alter $K_{\text{budget}}$.
+- QOE: Descriptive multidimensional empirical operating region. Numerical thresholds `TO_BE_FROZEN_FROM_DEV_EVIDENCE`.
+- Transpiler Policy: Probe baseline `optimization_level=1, seed_transpiler=20261005`. Freeze from DEV before EVAL.
+- REAL_QPU Slots: Pre-pinned by metadata (`SLOT-EVAL-N3-MED-01`, `SLOT-EVAL-N4-MED-01`). No outcome-based substitution. Execution strictly blocked pending Stage 8 explicit human approval.
+- Provenance Remediation: Mandatory execution-time capture of raw PrimitiveResults, job IDs, calibration timestamps, QASM, layouts, and backend snapshots. Post-hoc recovery prohibited.
 
-M1 `NOISE_MODEL` Gate: ACCEPTED/CANONICAL by main orchestration review. Freeze established in `../../decisions/DEC-0008-m1-noise-model-freeze.md`. At locked Grid Index 11 on target-transpiled circuit (QASM SHA-256 `43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564`), 12 independent seeds × 256 density-matrix Aer shots yielded pooled canonical counts `(00,01,10,11)=(476,1613,874,109)` over 3,072 observations. `P(optimum)=0.5250651042`, `P(feasible)=0.9645182292`, `P(leakage)=0.0354817708`, and `E[f|F]=1.7769152886`. Model-predicted degradation vs. ideal statevector is `-0.0927860260`; vs. IDEAL_SHOTS is `-0.1087239583` (Welch 95% interval `[-0.136922, -0.080526]`). Exact-count offline replay passed. Per-seed payload digest `54eb48a7c2e4c8dbf07b2b906c09700460441598fa0039bc3c4ec68d1ad710e7`; result payload digest `20cbb3159783ce03b25fed0ef497e8812efcce19475fcd7a25a5d5762088ee54`. Decision: `../../decisions/DEC-0009-m1-noise-model.md`; package: `../../experiments/m1-noise-model/`; closure handoff: `../../handoffs/2026-10-05-m1-noise-model-closure.md`.
+---
 
-M1 `REAL_QPU Readiness & Pre-Execution Freeze` Gate: ACCEPTED/CANONICAL. `ibm_fez` snapshot digest `ed5129e0f6ad4c24cb2769483588722d1d692dfecfab03317388334e880105be`; target QASM SHA-256 `43163973ac8044be6b4535b09825aec13b9eb433b1b3dd4bc6ac8359ecdef564`; execution config digest `f9126de8f3b31765100177c376296bb335290ad346225107cf6092365160f3a2`. DEC-0010 and `../../handoffs/2026-10-06-m1-real-qpu-execution-freeze-closure.md` preserve the prior pre-execution state.
+## Current Gate and Blockers
 
-M1 `REAL_QPU` result: ACCEPTED/CANONICAL after main-orchestration scientific and adoption reviews. The frozen SamplerV2 `job_mode` campaign ran on `ibm_fez`: 12 independent primary jobs × 256 completed shots = 3,072 observations, zero retries. Pooled `(00,01,10,11,decode_error)=(264,2135,558,115,0)`, `P(optimum)=0.694987`, `P(feasible)=0.962565`, `E[f|F]=1.456544`. Result digest `962c23307324295428b54880af46e21b975feccef9a396fc1c47ce9de4b0b12f`; raw manifest digest `772477842ba706a51cd1e3ed8adb2b14818fc721e2e7f3ff4462bff15d36cef4`. Exploratory Optimization Signal = PASS. Evidence: `../../experiments/m1-real-qpu/`; decision: `../../decisions/DEC-0011-m1-real-qpu.md`; handoff: `../../handoffs/2026-10-06-m1-real-qpu-closure.md`.
+`STAGE_2_DETERMINISTIC_INSTANCE_GENERATION_PENDING`
 
-## Current gate and blockers
-
-The frozen REAL_QPU statistical reporting was completed offline in `../../experiments/m1-real-qpu/CLOSURE_REWORK.md`. Original full primitive results and per-job calibration timestamps were **not retained**; later read-only recovery is `POST_EXECUTION_PROVENANCE_RECOVERY`, with shot arrays matching original counts 12/12 and historical properties not proving exact per-job calibration. The M1-only auditability exception is recorded in `../../decisions/DEC-0012-m1-real-qpu-provenance-disposition.md`; separate milestone closure is `../../decisions/DEC-0013-m1-milestone-closure.md`.
-
-Next Gate = `NEXT_MILESTONE_REQUIRES_SCOPING`. No canonical M2 scope is defined.
-
-The parameter lock must not be retuned based on later results. The primary hardware campaign is closed, with all successful jobs retained. M1 = ACCEPTED / COMPLETE under the documented exception; Quantum Advantage Claim = NONE. Preserve separate evidence classes, raw counts, original-retention limitations, and provenance.
+- Stage 1 is COMPLETE.
+- Stage 2 (Deterministic Instance Generation) is pending.
+- Quantum Advantage Claim = NONE.
+- M2 is NOT a speedup experiment.
+- Decomposition remains PARKED for M3.

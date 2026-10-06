@@ -1,0 +1,255 @@
+{
+  "baseline_reused": {
+    "baseline_probe_id": "resource-allocation-encoding-probe-n3",
+    "baseline_result_digest": "da6c0355d5c7f26847be1290f257c5df859e3e3924417e76369d595bed790e53",
+    "fixture_digest": "c9a15037be5a0edece62201f17877baf22019c5906683f33f061f15d82e18255",
+    "target_snapshot_digest": "dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0"
+  },
+  "correctness_gates": {
+    "all_gates_passed": true,
+    "gate_1_subspace_invariance_proven": true,
+    "gate_2_state_prep_in_subspace": true,
+    "gate_3_ideal_sv_zero_leakage": true,
+    "gate_4_decoder_validator_unchanged": true,
+    "gate_5_classical_64_agreement": true,
+    "gate_6_reproducible": true
+  },
+  "decision": {
+    "decision_label": "ONE_HOT_SUBSPACE_MIXER_RECOMMENDED",
+    "justification": "The feasible-subspace XY ring mixer resolves 100% of structural leakage in One-Hot encoding (P_invalid drops from 0.9864 to 0.0000). All correctness gates pass. Furthermore, contrary to the initial naive expectation that 12 qubits would cause severe routing penalties, the transpiled circuit on IBM Heron (ibm_fez) actually requires FEWER routed CZ gates (159 vs 174) and less than half the routed total depth (270 vs 529) and two-qubit depth (90 vs 155) of Compact Binary, because One-Hot avoids Compact Binary's high-weight (4-body and 3-body) Pauli projector expansions. Solution quality is concurrently improved: P(feasible) increases from 0.6324 to 0.6713, and P(optimum) increases by 34.8x (from 0.0639% to 2.2214%)."
+  },
+  "fixture": {
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "cost_matrix": {
+      "0": {
+        "DROP": 10,
+        "R1": 2,
+        "R2": 5,
+        "R3": 7
+      },
+      "1": {
+        "DROP": 9,
+        "R1": 3,
+        "R2": 4,
+        "R3": 6
+      },
+      "2": {
+        "DROP": 8,
+        "R1": 5,
+        "R2": 3,
+        "R3": 2
+      }
+    },
+    "feasible_count": 34,
+    "feasible_fraction": 0.53125,
+    "fixture_digest": "c9a15037be5a0edece62201f17877baf22019c5906683f33f061f15d82e18255",
+    "infeasible_count": 30,
+    "num_tasks": 3,
+    "optimum_assignment": [
+      "R1",
+      "R2",
+      "R3"
+    ],
+    "optimum_cost": 8,
+    "options": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "p_cap": 10.0,
+    "p_struct": 15.0,
+    "problem_id": "resource-allocation-n3",
+    "resources": [
+      "R1",
+      "R2",
+      "R3"
+    ],
+    "total_assignments": 64
+  },
+  "probe_id": "resource-allocation-subspace-mixer-followup-n3",
+  "report_digest": "1175d315c069ca911a0cca45cdeb7e86b4a057a0ed3735df23019ad82a8efdad",
+  "schema_version": "1.0.0",
+  "three_way_comparison": {
+    "configuration_A_compact_binary": {
+      "cz_routing_overhead": 78,
+      "cz_routing_overhead_ratio": 0.8125,
+      "ideal_shots": {
+        "capacity_infeasible_count": 1899,
+        "capacity_infeasible_prob": 0.3708984375,
+        "feasible_count": 3221,
+        "feasible_prob": 0.6291015625,
+        "optimum_count": 4,
+        "optimum_prob": 0.00078125,
+        "structural_invalid_count": 0,
+        "structural_invalid_prob": 0.0,
+        "total_shots": 5120
+      },
+      "ideal_sv": {
+        "capacity_infeasible_prob": 0.367593868994708,
+        "feasible_prob": 0.6324061310052916,
+        "optimum_prob": 0.0006387244508214353,
+        "structural_invalid_prob": 0.0
+      },
+      "logical_qubits": 6,
+      "physical_active_qubits": 6,
+      "routed_cz": 174,
+      "routed_depth": 529,
+      "routed_two_q_depth": 155,
+      "unrouted_cz": 96,
+      "unrouted_depth": 377,
+      "unrouted_two_q_depth": 92
+    },
+    "configuration_B_one_hot_transverse_x": {
+      "cz_routing_overhead": 81,
+      "cz_routing_overhead_ratio": 1.5,
+      "ideal_shots": {
+        "capacity_infeasible_count": 28,
+        "capacity_infeasible_prob": 0.00546875,
+        "conditional_feasible_given_valid": 0.6363636363636364,
+        "feasible_count": 49,
+        "feasible_prob": 0.0095703125,
+        "optimum_count": 0,
+        "optimum_prob": 0.0,
+        "structural_invalid_count": 5043,
+        "structural_invalid_prob": 0.9849609375,
+        "total_shots": 5120
+      },
+      "ideal_sv": {
+        "capacity_infeasible_prob": 0.003994686278877678,
+        "conditional_feasible_given_valid": 0.7072064200317939,
+        "feasible_prob": 0.009648667101040872,
+        "optimum_prob": 4.216332733837703e-06,
+        "structural_invalid_prob": 0.9863566466200802
+      },
+      "logical_qubits": 12,
+      "physical_active_qubits": 12,
+      "routed_cz": 135,
+      "routed_depth": 211,
+      "routed_two_q_depth": 69,
+      "unrouted_cz": 54,
+      "unrouted_depth": 70,
+      "unrouted_two_q_depth": 16
+    },
+    "configuration_C_one_hot_subspace_natural": {
+      "active_physical_qubits": [
+        122,
+        123,
+        124,
+        125,
+        136,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147
+      ],
+      "cz_routing_overhead": 90,
+      "cz_routing_overhead_ratio": 1.3043478260869565,
+      "ideal_shots": {
+        "beta": 0.5,
+        "capacity_infeasible_count": 1650,
+        "capacity_infeasible_prob": 0.322265625,
+        "conditional_feasible_given_valid": 0.677734375,
+        "evidence_class": "IDEAL_SHOTS",
+        "feasible_count": 3470,
+        "feasible_prob": 0.677734375,
+        "gamma": 0.5,
+        "num_seeds": 5,
+        "optimum_count": 109,
+        "optimum_prob": 0.0212890625,
+        "per_seed_breakdown": {
+          "20261001": {
+            "capacity_infeasible": 342,
+            "feasible": 682,
+            "optimum": 24,
+            "shots": 1024,
+            "structural_invalid": 0
+          },
+          "20261002": {
+            "capacity_infeasible": 345,
+            "feasible": 679,
+            "optimum": 16,
+            "shots": 1024,
+            "structural_invalid": 0
+          },
+          "20261003": {
+            "capacity_infeasible": 319,
+            "feasible": 705,
+            "optimum": 20,
+            "shots": 1024,
+            "structural_invalid": 0
+          },
+          "20261004": {
+            "capacity_infeasible": 336,
+            "feasible": 688,
+            "optimum": 21,
+            "shots": 1024,
+            "structural_invalid": 0
+          },
+          "20261005": {
+            "capacity_infeasible": 308,
+            "feasible": 716,
+            "optimum": 28,
+            "shots": 1024,
+            "structural_invalid": 0
+          }
+        },
+        "shots_per_seed": 1024,
+        "structural_invalid_count": 0,
+        "structural_invalid_prob": 0.0,
+        "total_shots": 5120
+      },
+      "ideal_sv": {
+        "beta": 0.5,
+        "capacity_infeasible_prob": 0.32866761545281686,
+        "conditional_feasible_given_valid": 0.6713323845471832,
+        "evidence_class": "IDEAL_STATEVECTOR",
+        "feasible_prob": 0.6713323845471832,
+        "gamma": 0.5,
+        "optimum_prob": 0.022214038712685274,
+        "structural_invalid_prob": 0.0
+      },
+      "logical_qubits": 12,
+      "physical_active_qubits": 12,
+      "routed_cz": 159,
+      "routed_depth": 270,
+      "routed_two_q_depth": 90,
+      "unrouted_cz": 69,
+      "unrouted_depth": 81,
+      "unrouted_two_q_depth": 19
+    },
+    "configuration_C_one_hot_subspace_redundant_pstruct": {
+      "active_physical_qubits": [
+        123,
+        124,
+        136,
+        137,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147
+      ],
+      "cz_routing_overhead": 123,
+      "cz_routing_overhead_ratio": 1.1714285714285715,
+      "logical_qubits": 12,
+      "physical_active_qubits": 12,
+      "routed_cz": 228,
+      "routed_depth": 355,
+      "routed_two_q_depth": 116,
+      "unrouted_cz": 105,
+      "unrouted_depth": 112,
+      "unrouted_two_q_depth": 27
+    }
+  }
+}

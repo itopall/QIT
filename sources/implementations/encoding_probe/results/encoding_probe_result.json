@@ -1,0 +1,224 @@
+{
+  "correctness_gate": {
+    "cb_mismatches": 0,
+    "checked_valid_assignments": 64,
+    "cross_mismatches": 0,
+    "invalid_oh_states_checked": 4032,
+    "invalid_oh_violations": 0,
+    "max_cb_diff": 0.0,
+    "max_oh_diff": 0.0,
+    "oh_mismatches": 0,
+    "passed": true
+  },
+  "fixture": {
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "cost_matrix": {
+      "0": {
+        "DROP": 10,
+        "R1": 2,
+        "R2": 5,
+        "R3": 7
+      },
+      "1": {
+        "DROP": 9,
+        "R1": 3,
+        "R2": 4,
+        "R3": 6
+      },
+      "2": {
+        "DROP": 8,
+        "R1": 5,
+        "R2": 3,
+        "R3": 2
+      }
+    },
+    "feasible_count": 34,
+    "feasible_fraction": 0.53125,
+    "fixture_digest": "c9a15037be5a0edece62201f17877baf22019c5906683f33f061f15d82e18255",
+    "infeasible_count": 30,
+    "num_tasks": 3,
+    "optimum_assignment": [
+      "R1",
+      "R2",
+      "R3"
+    ],
+    "optimum_cost": 8,
+    "options": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "p_cap": 10.0,
+    "p_struct": 15.0,
+    "problem_id": "resource-allocation-n3",
+    "resources": [
+      "R1",
+      "R2",
+      "R3"
+    ],
+    "total_assignments": 64
+  },
+  "hamiltonian_pauli_structure": {
+    "compact_binary": {
+      "max_pauli_weight": 4,
+      "num_qubits": 6,
+      "total_terms": 37,
+      "weight_distribution": {
+        "0": 1,
+        "1": 6,
+        "2": 15,
+        "3": 12,
+        "4": 3
+      }
+    },
+    "one_hot": {
+      "max_pauli_weight": 2,
+      "num_qubits": 12,
+      "total_terms": 40,
+      "weight_distribution": {
+        "0": 1,
+        "1": 12,
+        "2": 27
+      }
+    }
+  },
+  "probe_id": "resource-allocation-encoding-probe-n3",
+  "probe_result_digest": "da6c0355d5c7f26847be1290f257c5df859e3e3924417e76369d595bed790e53",
+  "schema_version": "1.0.0",
+  "simulation_ideal_shots": {
+    "beta": 0.5,
+    "compact_binary": {
+      "capacity_infeasible_count": 1899,
+      "capacity_infeasible_prob": 0.3708984375,
+      "feasible_count": 3221,
+      "feasible_prob": 0.6291015625,
+      "optimum_count": 4,
+      "optimum_prob": 0.00078125,
+      "structural_invalid_count": 0,
+      "structural_invalid_prob": 0.0,
+      "total_shots": 5120
+    },
+    "evidence_class": "IDEAL_SHOTS",
+    "gamma": 0.5,
+    "num_seeds": 5,
+    "one_hot": {
+      "capacity_infeasible_count": 28,
+      "capacity_infeasible_prob": 0.00546875,
+      "conditional_feasible_given_valid": 0.6363636363636364,
+      "feasible_count": 49,
+      "feasible_prob": 0.0095703125,
+      "optimum_count": 0,
+      "optimum_prob": 0.0,
+      "structural_invalid_count": 5043,
+      "structural_invalid_prob": 0.9849609375,
+      "total_shots": 5120
+    },
+    "shots_per_seed": 1024,
+    "total_shots": 5120
+  },
+  "simulation_ideal_statevector": {
+    "beta": 0.5,
+    "compact_binary": {
+      "capacity_infeasible_prob": 0.367593868994708,
+      "feasible_prob": 0.6324061310052916,
+      "optimum_prob": 0.0006387244508214353,
+      "structural_invalid_prob": 0.0
+    },
+    "evidence_class": "IDEAL_STATEVECTOR",
+    "gamma": 0.5,
+    "one_hot": {
+      "capacity_infeasible_prob": 0.003994686278877678,
+      "conditional_feasible_given_valid": 0.7072064200317939,
+      "feasible_prob": 0.009648667101040872,
+      "optimum_prob": 4.216332733837703e-06,
+      "structural_invalid_prob": 0.9863566466200802
+    }
+  },
+  "transpilation_config": {
+    "beta": 0.5,
+    "gamma": 0.5,
+    "optimization_level": 1,
+    "seed_transpiler": 20261005,
+    "target_name": "ibm_fez",
+    "target_snapshot_digest": "dabde2558db9bf36e0292d7ad709de9e4267b0067a3702a6240b7df4332818a0"
+  },
+  "transpiled_resources": {
+    "compact_binary": {
+      "active_physical_qubits": [
+        136,
+        140,
+        141,
+        142,
+        143,
+        144
+      ],
+      "cz_routing_overhead": 78,
+      "cz_routing_overhead_ratio": 0.8125,
+      "optimization_level": 1,
+      "physical_qubit_count": 6,
+      "routed_cz_count": 174,
+      "routed_depth": 529,
+      "routed_ops": {
+        "cz": 174,
+        "measure": 6,
+        "rz": 303,
+        "sx": 299
+      },
+      "routed_two_q_depth": 155,
+      "seed_transpiler": 20261005,
+      "unrouted_cz_count": 96,
+      "unrouted_depth": 377,
+      "unrouted_ops": {
+        "cz": 96,
+        "measure": 6,
+        "rz": 247,
+        "sx": 140
+      },
+      "unrouted_two_q_depth": 92
+    },
+    "one_hot": {
+      "active_physical_qubits": [
+        122,
+        123,
+        124,
+        125,
+        136,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147
+      ],
+      "cz_routing_overhead": 81,
+      "cz_routing_overhead_ratio": 1.5,
+      "optimization_level": 1,
+      "physical_qubit_count": 12,
+      "routed_cz_count": 135,
+      "routed_depth": 211,
+      "routed_ops": {
+        "cz": 135,
+        "measure": 12,
+        "rz": 201,
+        "sx": 264
+      },
+      "routed_two_q_depth": 69,
+      "seed_transpiler": 20261005,
+      "unrouted_cz_count": 54,
+      "unrouted_depth": 70,
+      "unrouted_ops": {
+        "cz": 54,
+        "measure": 12,
+        "rz": 174,
+        "sx": 108
+      },
+      "unrouted_two_q_depth": 16
+    }
+  }
+}
