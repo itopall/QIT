@@ -10,12 +10,14 @@ from qit_solver.validator import ValidationReport
 
 # Explicit deterministic solver tie-breaking priority.
 # Lower integer means higher priority.
-# If future solvers (quantum, hybrid) are registered, they can have explicit priorities.
+# Priority: 1. exact_reference, 2. classical_heuristic, 3. quantum_local.
 SOLVER_PRIORITY: Dict[str, int] = {
     "exact_reference": 0,
     "classical_heuristic": 1,
+    "quantum_local": 2,
 }
 DEFAULT_SOLVER_PRIORITY = 99
+
 
 
 @dataclass(frozen=True)

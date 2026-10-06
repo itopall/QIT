@@ -3,6 +3,7 @@
 from qit_solver.adapter import (
     ClassicalHeuristicAdapter,
     ExactReferenceAdapter,
+    QuantumLocalAdapter,
     SolverAdapter,
     SolverCapability,
 )
@@ -22,9 +23,12 @@ from qit_solver.constants import (
     COMPARE_MODE,
     DEFAULT_EXACT_SAFETY_GUARD,
     DEFAULT_EXACT_SEARCH_SPACE_LIMIT,
+    DEFAULT_QUANTUM_MAX_QUBITS,
     EXACT_REFERENCE_SOLVER_ID,
+    QUANTUM_LOCAL_SOLVER_ID,
     SUPPORTED_SOLVER_IDS,
 )
+
 from qit_solver.exact_reference import solve_exact_reference
 from qit_solver.exceptions import (
     ProblemValidationError,
@@ -85,6 +89,7 @@ __all__ = [
     "SolverCapability",
     "ExactReferenceAdapter",
     "ClassicalHeuristicAdapter",
+    "QuantumLocalAdapter",
     "SolverRegistry",
     "create_default_registry",
     "ExecutionPlan",
@@ -95,11 +100,14 @@ __all__ = [
     "select_best_valid_candidate",
     "EXACT_REFERENCE_SOLVER_ID",
     "CLASSICAL_HEURISTIC_SOLVER_ID",
+    "QUANTUM_LOCAL_SOLVER_ID",
     "AUTO_SOLVER_ID",
     "COMPARE_MODE",
     "SUPPORTED_SOLVER_IDS",
     "DEFAULT_EXACT_SEARCH_SPACE_LIMIT",
     "DEFAULT_EXACT_SAFETY_GUARD",
+    "DEFAULT_QUANTUM_MAX_QUBITS",
+
     "DEFAULT_HEURISTIC_SEEDS",
     "solve",
     "solve_competition",

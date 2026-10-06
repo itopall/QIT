@@ -206,6 +206,51 @@ print("Assignment:", result.assignment)
 competition = solve_competition(problem)
 print("Winner solver:", competition.winner_solver)
 print("Winner recalculated objective:", competition.winner_recalculated_objective)
+
+# Quantum candidate path
+quantum_result = solve(problem, solver_id="quantum_local")
+print("Quantum solver status:", quantum_result.solver_status)
+print("Quantum recalculated objective:", quantum_result.recalculated_objective)
+
+# Quantum-inclusive competition
+quantum_competition = solve_competition(problem, include_quantum=True)
+print("Winner with quantum included:", quantum_competition.winner_solver)
+```
+
+## Local Quantum Candidate Pipeline
+
+```text
+Resource Allocation Problem
+        ↓
+Quantum-compatible encoding (binary one-hot)
+        ↓
+Local quantum/simulator execution (AerSimulator)
+        ↓
+Sampling
+        ↓
+Canonical assignment decoding
+        ↓
+CandidateAssignment
+        ↓
+Existing independent validator
+        ↓
+Candidate competition
+```
+
+The quantum pipeline operates under the standard `SolverAdapter` contract (`QuantumLocalAdapter`, solver ID `quantum_local`).
+It participates in multi-solver competition on equal terms with classical solvers, with no trust advantage or tie priority.
+The local quantum candidate pipeline is bounded to safe problem sizes (default capability limit: 16 logical qubits) and runs locally via Qiskit Aer simulation.
+
+> **Note on scientific claims**: `quantum_local` is a candidate solver path in the product multi-solver architecture; it is not evidence of quantum advantage, speedup, or physical QPU superiority.
+
+To run explicit quantum solving or quantum-inclusive comparison via CLI:
+
+```bash
+# Explicit quantum candidate
+python3 -m qit_solver solve problem.json --solver quantum_local
+
+# Quantum-inclusive competition
+python3 -m qit_solver solve problem.json --solver compare --include-quantum
 ```
 
 ## Running Tests

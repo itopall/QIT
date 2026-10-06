@@ -18,8 +18,10 @@ from qit_solver.constants import (
     DEFAULT_EXACT_SAFETY_GUARD,
     DEFAULT_EXACT_SEARCH_SPACE_LIMIT,
     EXACT_REFERENCE_SOLVER_ID,
+    QUANTUM_LOCAL_SOLVER_ID,
     SUPPORTED_SOLVER_IDS,
 )
+
 from qit_solver.exceptions import (
     ProblemValidationError,
     SolutionValidationError,
@@ -135,6 +137,7 @@ def solve_competition(
     allow_unsafe_exact: bool = False,
     registry: Optional[SolverRegistry] = None,
     candidate_pool_injected: Optional[List[CandidateAssignment]] = None,
+    include_quantum: bool = False,
 ) -> CompetitionResult:
     """Execute multi-solver competition according to structured execution plan.
 
@@ -154,7 +157,9 @@ def solve_competition(
         threshold=threshold,
         safety_guard=safety_guard,
         allow_unsafe_exact=allow_unsafe_exact,
+        include_quantum=include_quantum,
     )
+
 
     records: List[CandidateRecord] = []
     diagnostics: Dict[str, Any] = {
@@ -291,6 +296,7 @@ def solve(
     safety_guard: int = DEFAULT_EXACT_SAFETY_GUARD,
     allow_unsafe_exact: bool = False,
     registry: Optional[SolverRegistry] = None,
+    include_quantum: bool = False,
 ) -> SolverResult:
     """Solve a canonical problem, independently validate the candidate, and return structured result.
 
@@ -299,13 +305,14 @@ def solve(
 
     Args:
         problem: Canonical ResourceAllocationProblem instance.
-        solver_id: Target solver identifier ('auto', 'exact_reference', 'classical_heuristic', 'compare').
+        solver_id: Target solver identifier ('auto', 'exact_reference', 'classical_heuristic', 'quantum_local', 'compare').
                    Default is 'auto' (deterministic selection based on search space).
         candidate: Optional precomputed candidate assignment. If omitted, solver adapters are invoked.
         threshold: Search-space size limit for automatic exact_reference selection.
         safety_guard: Search-space size limit protecting against accidental massive exact runs.
         allow_unsafe_exact: Explicit opt-in flag permitting exact solving beyond safety_guard.
         registry: Optional custom SolverRegistry.
+        include_quantum: Explicit flag permitting quantum_local participation in comparison mode.
 
     Returns:
         SolverResult with independent validation and recalculated objective.
@@ -334,7 +341,7 @@ def solve(
         # do not allow silent masquerading!
         if (
             candidate.solver_id is not None
-            and solver_id in (EXACT_REFERENCE_SOLVER_ID, CLASSICAL_HEURISTIC_SOLVER_ID)
+            and solver_id in (EXACT_REFERENCE_SOLVER_ID, CLASSICAL_HEURISTIC_SOLVER_ID, QUANTUM_LOCAL_SOLVER_ID)
             and candidate.solver_id != solver_id
         ):
             raise SolverExecutionError(
@@ -396,7 +403,9 @@ def solve(
             safety_guard=safety_guard,
             allow_unsafe_exact=allow_unsafe_exact,
             registry=registry,
+            include_quantum=include_quantum,
         )
+
         if comp_res.winner_solver is None or comp_res.winner_assignment is None:
             raise SolverExecutionError(
                 f"Competition mode failed: no valid candidate solution produced across {comp_res.candidate_count} candidates "

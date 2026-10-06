@@ -52,6 +52,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Explicitly permit exact reference solver execution even when safety guard is exceeded",
     )
+    solve_parser.add_argument(
+        "--include-quantum",
+        action="store_true",
+        help="Include quantum_local candidate in comparison mode",
+    )
 
     args = parser.parse_args(argv)
 
@@ -70,6 +75,7 @@ def main(argv: list[str] | None = None) -> int:
                 threshold=args.threshold,
                 safety_guard=args.safety_guard,
                 allow_unsafe_exact=args.allow_unsafe_exact,
+                include_quantum=args.include_quantum,
             )
             print(json.dumps(comp_res.to_dict(), indent=2))
             if comp_res.winner_solver is None:
@@ -82,10 +88,12 @@ def main(argv: list[str] | None = None) -> int:
                 threshold=args.threshold,
                 safety_guard=args.safety_guard,
                 allow_unsafe_exact=args.allow_unsafe_exact,
+                include_quantum=args.include_quantum,
             )
             # Emit structured JSON to stdout
             print(json.dumps(result.to_dict(), indent=2))
             return 0
+
     except QITSolverError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

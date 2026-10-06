@@ -7,11 +7,13 @@ from typing import Dict, List, Optional
 from qit_solver.adapter import (
     ClassicalHeuristicAdapter,
     ExactReferenceAdapter,
+    QuantumLocalAdapter,
     SolverAdapter,
 )
 from qit_solver.constants import (
     CLASSICAL_HEURISTIC_SOLVER_ID,
     EXACT_REFERENCE_SOLVER_ID,
+    QUANTUM_LOCAL_SOLVER_ID,
 )
 from qit_solver.exceptions import SolverExecutionError
 
@@ -53,4 +55,5 @@ def create_default_registry() -> SolverRegistry:
     registry = SolverRegistry()
     registry.register(ExactReferenceAdapter())
     registry.register(ClassicalHeuristicAdapter())
+    registry.register(QuantumLocalAdapter())
     return registry
