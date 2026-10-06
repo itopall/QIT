@@ -98,11 +98,11 @@ Stage 1 status: **ACCEPTED / FROZEN**.
 ## Active workstreams
 - architecture — M1 COMPLETE; M2 Stage 1 Protocol Architecture ACCEPTED / FROZEN. See `decisions/DEC-0014-m2-protocol-architecture-freeze.md`.
 - quantum-core — M1 COMPLETE; baseline encoding (`ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER`) accepted for M2.
-- benchmark — **ACTIVE** (M2 Stage 3 complete / frozen; current gate: `STAGE_4_DEV_EXECUTION_AND_PROFILING_PENDING`). See `workstreams/benchmark/STATE.md` and `decisions/DEC-0016-m2-instance-set-freeze.md`.
+- benchmark — **ACTIVE** (M2 Stage 4 complete / DEV evidence ready; current gate: `STAGE_5_PARAMETER_FREEZE_PENDING`). See `workstreams/benchmark/STATE.md`.
 - ibm-qpu — PRIMARY_CAMPAIGN_CLOSED for M1; physical slots `SLOT-EVAL-N3-MED-01` and `SLOT-EVAL-N4-MED-01` resolved to canonical instances `ra_n3_medium_s20271021` and `ra_n4_medium_s20271021`, hardware execution strictly blocked until Stage 8 explicit human approval.
 - decomposition — PARKED pending M3 scoping.
 - problem-library — PARKED pending next-milestone scoping.
 - research-lab — PARKED pending next-milestone scoping.
 
 ## Immediate next gate
-`STAGE_4_DEV_EXECUTION_AND_PROFILING_PENDING` (M1 = COMPLETE / CLOSED; M2 = ACTIVE; Stage 1 = FROZEN; Stage 2 = COMPLETE; Stage 3 = COMPLETE / FROZEN; manifest digest `3a402651b841f4f8c0374e67728b67cf6237816e0e3e473b1cf9eafdf8ebb31f` cryptographically sealed in `QIT_M2_INSTANCES.json`; DEV instances unlocked for Stage 4; EVAL instances remain strictly LOCKED; REAL_QPU remains PROHIBITED; Quantum Advantage Claim = NONE).
+`STAGE_5_PARAMETER_FREEZE_PENDING` (M1 = COMPLETE / CLOSED; M2 = ACTIVE; Stage 1 = FROZEN; Stage 2 = COMPLETE; Stage 3 = COMPLETE / FROZEN; Stage 4 = COMPLETE / DEV_EVIDENCE_READY; parameters, transpiler policy, shot budget, and QOE thresholds remain NOT FROZEN pending Stage 5 human review; EVAL instances remain strictly LOCKED; REAL_QPU remains PROHIBITED; Quantum Advantage Claim = NONE).

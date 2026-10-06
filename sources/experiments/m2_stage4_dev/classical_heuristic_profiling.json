@@ -1,0 +1,448 @@
+{
+  "SLOT-DEV-N3-MED-01": {
+    "empirical_k_star_mean_diagnostic": 6.0,
+    "empirical_k_star_min_diagnostic": 6,
+    "evidence_class": "CLASSICAL_HEURISTIC",
+    "feasibility_rate": 1.0,
+    "k_budget": 16,
+    "mean_gap_from_exact": 3.0,
+    "min_gap_from_exact": 0,
+    "min_objective_found": 16,
+    "num_tasks": 3,
+    "num_trials": 5,
+    "seeds": [
+      20261001,
+      20261002,
+      20261003,
+      20261004,
+      20261005
+    ],
+    "slot_id": "SLOT-DEV-N3-MED-01",
+    "success_rate_to_exact": 0.2,
+    "total_wall_clock_seconds_telemetry": 0.00031801400473341346,
+    "trials": [
+      {
+        "best_assignment": [
+          "R2",
+          "DROP",
+          "R1"
+        ],
+        "best_penalized_cost": 21.0,
+        "best_raw_cost": 21,
+        "evaluations_used": 16,
+        "is_feasible": true,
+        "k_budget": 16,
+        "k_star_diagnostic": null,
+        "objective_gap_from_exact": 5,
+        "reached_exact_optimum": false,
+        "seed": 20261001,
+        "wall_clock_seconds_telemetry": 7.598000229336321e-05
+      },
+      {
+        "best_assignment": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "best_penalized_cost": 20.0,
+        "best_raw_cost": 20,
+        "evaluations_used": 16,
+        "is_feasible": true,
+        "k_budget": 16,
+        "k_star_diagnostic": null,
+        "objective_gap_from_exact": 4,
+        "reached_exact_optimum": false,
+        "seed": 20261002,
+        "wall_clock_seconds_telemetry": 6.787900201743469e-05
+      },
+      {
+        "best_assignment": [
+          "R2",
+          "R1",
+          "DROP"
+        ],
+        "best_penalized_cost": 21.0,
+        "best_raw_cost": 21,
+        "evaluations_used": 16,
+        "is_feasible": true,
+        "k_budget": 16,
+        "k_star_diagnostic": null,
+        "objective_gap_from_exact": 5,
+        "reached_exact_optimum": false,
+        "seed": 20261003,
+        "wall_clock_seconds_telemetry": 6.1004000599496067e-05
+      },
+      {
+        "best_assignment": [
+          "R3",
+          "R1",
+          "R2"
+        ],
+        "best_penalized_cost": 17.0,
+        "best_raw_cost": 17,
+        "evaluations_used": 16,
+        "is_feasible": true,
+        "k_budget": 16,
+        "k_star_diagnostic": null,
+        "objective_gap_from_exact": 1,
+        "reached_exact_optimum": false,
+        "seed": 20261004,
+        "wall_clock_seconds_telemetry": 5.765199603047222e-05
+      },
+      {
+        "best_assignment": [
+          "R3",
+          "R2",
+          "R1"
+        ],
+        "best_penalized_cost": 16.0,
+        "best_raw_cost": 16,
+        "evaluations_used": 16,
+        "is_feasible": true,
+        "k_budget": 16,
+        "k_star_diagnostic": 6,
+        "objective_gap_from_exact": 0,
+        "reached_exact_optimum": true,
+        "seed": 20261005,
+        "wall_clock_seconds_telemetry": 5.549900379264727e-05
+      }
+    ]
+  },
+  "SLOT-DEV-N3-MED-02": {
+    "empirical_k_star_mean_diagnostic": 13.0,
+    "empirical_k_star_min_diagnostic": 11,
+    "evidence_class": "CLASSICAL_HEURISTIC",
+    "feasibility_rate": 1.0,
+    "k_budget": 16,
+    "mean_gap_from_exact": 4.6,
+    "min_gap_from_exact": 0,
+    "min_objective_found": 6,
+    "num_tasks": 3,
+    "num_trials": 5,
+    "seeds": [
+      20261001,
+      20261002,
+      20261003,
+      20261004,
+      20261005
+    ],
+    "slot_id": "SLOT-DEV-N3-MED-02",
+    "success_rate_to_exact": 0.4,
+    "total_wall_clock_seconds_telemetry": 0.00028641000244533643,
+    "trials": [
+      {
+        "best_assignment": [
+          "R2",
+          "R1",
+          "R3"
+        ],
+        "best_penalized_cost": 9.0,
+        "best_raw_cost": 9,
+        "evaluations_used": 16,
+        "is_feasible": true,
+        "k_budget": 16,
+        "k_star_diagnostic": null,
+        "objective_gap_from_exact": 3,
+        "reached_exact_optimum": false,
+        "seed": 20261001,
+        "wall_clock_seconds_telemetry": 5.8726000133901834e-05
+      },
+      {
+        "best_assignment": [
+          "R1",
+          "R3",
+          "R2"
+        ],
+        "best_penalized_cost": 20.0,
+        "best_raw_cost": 20,
+        "evaluations_used": 16,
+        "is_feasible": true,
+        "k_budget": 16,
+        "k_star_diagnostic": null,
+        "objective_gap_from_exact": 14,
+        "reached_exact_optimum": false,
+        "seed": 20261002,
+        "wall_clock_seconds_telemetry": 6.0965001466684043e-05
+      },
+      {
+        "best_assignment": [
+          "R2",
+          "R1",
+          "DROP"
+        ],
+        "best_penalized_cost": 12.0,
+        "best_raw_cost": 12,
+        "evaluations_used": 16,
+        "is_feasible": true,
+        "k_budget": 16,
+        "k_star_diagnostic": null,
+        "objective_gap_from_exact": 6,
+        "reached_exact_optimum": false,
+        "seed": 20261003,
+        "wall_clock_seconds_telemetry": 5.643199983751401e-05
+      },
+      {
+        "best_assignment": [
+          "R3",
+          "R1",
+          "R2"
+        ],
+        "best_penalized_cost": 6.0,
+        "best_raw_cost": 6,
+        "evaluations_used": 16,
+        "is_feasible": true,
+        "k_budget": 16,
+        "k_star_diagnostic": 15,
+        "objective_gap_from_exact": 0,
+        "reached_exact_optimum": true,
+        "seed": 20261004,
+        "wall_clock_seconds_telemetry": 5.5648997658863664e-05
+      },
+      {
+        "best_assignment": [
+          "R3",
+          "R1",
+          "R2"
+        ],
+        "best_penalized_cost": 6.0,
+        "best_raw_cost": 6,
+        "evaluations_used": 16,
+        "is_feasible": true,
+        "k_budget": 16,
+        "k_star_diagnostic": 11,
+        "objective_gap_from_exact": 0,
+        "reached_exact_optimum": true,
+        "seed": 20261005,
+        "wall_clock_seconds_telemetry": 5.463800334837288e-05
+      }
+    ]
+  },
+  "SLOT-DEV-N4-HIGH-01": {
+    "empirical_k_star_mean_diagnostic": 35.333333333333336,
+    "empirical_k_star_min_diagnostic": 22,
+    "evidence_class": "CLASSICAL_HEURISTIC",
+    "feasibility_rate": 1.0,
+    "k_budget": 64,
+    "mean_gap_from_exact": 0.8,
+    "min_gap_from_exact": 0,
+    "min_objective_found": 27,
+    "num_tasks": 4,
+    "num_trials": 5,
+    "seeds": [
+      20261001,
+      20261002,
+      20261003,
+      20261004,
+      20261005
+    ],
+    "slot_id": "SLOT-DEV-N4-HIGH-01",
+    "success_rate_to_exact": 0.6,
+    "total_wall_clock_seconds_telemetry": 0.0011034190029022284,
+    "trials": [
+      {
+        "best_assignment": [
+          "R2",
+          "R3",
+          "DROP",
+          "R1"
+        ],
+        "best_penalized_cost": 27.0,
+        "best_raw_cost": 27,
+        "evaluations_used": 64,
+        "is_feasible": true,
+        "k_budget": 64,
+        "k_star_diagnostic": 22,
+        "objective_gap_from_exact": 0,
+        "reached_exact_optimum": true,
+        "seed": 20261001,
+        "wall_clock_seconds_telemetry": 0.0002297669998370111
+      },
+      {
+        "best_assignment": [
+          "R3",
+          "R2",
+          "DROP",
+          "R1"
+        ],
+        "best_penalized_cost": 29.0,
+        "best_raw_cost": 29,
+        "evaluations_used": 64,
+        "is_feasible": true,
+        "k_budget": 64,
+        "k_star_diagnostic": null,
+        "objective_gap_from_exact": 2,
+        "reached_exact_optimum": false,
+        "seed": 20261002,
+        "wall_clock_seconds_telemetry": 0.0002327129986952059
+      },
+      {
+        "best_assignment": [
+          "R2",
+          "R1",
+          "DROP",
+          "R3"
+        ],
+        "best_penalized_cost": 29.0,
+        "best_raw_cost": 29,
+        "evaluations_used": 64,
+        "is_feasible": true,
+        "k_budget": 64,
+        "k_star_diagnostic": null,
+        "objective_gap_from_exact": 2,
+        "reached_exact_optimum": false,
+        "seed": 20261003,
+        "wall_clock_seconds_telemetry": 0.00021600800391752273
+      },
+      {
+        "best_assignment": [
+          "R2",
+          "R3",
+          "DROP",
+          "R1"
+        ],
+        "best_penalized_cost": 27.0,
+        "best_raw_cost": 27,
+        "evaluations_used": 64,
+        "is_feasible": true,
+        "k_budget": 64,
+        "k_star_diagnostic": 61,
+        "objective_gap_from_exact": 0,
+        "reached_exact_optimum": true,
+        "seed": 20261004,
+        "wall_clock_seconds_telemetry": 0.0002199099981226027
+      },
+      {
+        "best_assignment": [
+          "R2",
+          "R3",
+          "DROP",
+          "R1"
+        ],
+        "best_penalized_cost": 27.0,
+        "best_raw_cost": 27,
+        "evaluations_used": 64,
+        "is_feasible": true,
+        "k_budget": 64,
+        "k_star_diagnostic": 23,
+        "objective_gap_from_exact": 0,
+        "reached_exact_optimum": true,
+        "seed": 20261005,
+        "wall_clock_seconds_telemetry": 0.00020502100232988596
+      }
+    ]
+  },
+  "SLOT-DEV-N4-MED-01": {
+    "empirical_k_star_mean_diagnostic": 36.666666666666664,
+    "empirical_k_star_min_diagnostic": 11,
+    "evidence_class": "CLASSICAL_HEURISTIC",
+    "feasibility_rate": 1.0,
+    "k_budget": 64,
+    "mean_gap_from_exact": 0.8,
+    "min_gap_from_exact": 0,
+    "min_objective_found": 17,
+    "num_tasks": 4,
+    "num_trials": 5,
+    "seeds": [
+      20261001,
+      20261002,
+      20261003,
+      20261004,
+      20261005
+    ],
+    "slot_id": "SLOT-DEV-N4-MED-01",
+    "success_rate_to_exact": 0.6,
+    "total_wall_clock_seconds_telemetry": 0.0010797300128615461,
+    "trials": [
+      {
+        "best_assignment": [
+          "R3",
+          "R1",
+          "R1",
+          "R2"
+        ],
+        "best_penalized_cost": 17.0,
+        "best_raw_cost": 17,
+        "evaluations_used": 64,
+        "is_feasible": true,
+        "k_budget": 64,
+        "k_star_diagnostic": 40,
+        "objective_gap_from_exact": 0,
+        "reached_exact_optimum": true,
+        "seed": 20261001,
+        "wall_clock_seconds_telemetry": 0.00022531300055561587
+      },
+      {
+        "best_assignment": [
+          "R1",
+          "R1",
+          "R3",
+          "R2"
+        ],
+        "best_penalized_cost": 19.0,
+        "best_raw_cost": 19,
+        "evaluations_used": 64,
+        "is_feasible": true,
+        "k_budget": 64,
+        "k_star_diagnostic": null,
+        "objective_gap_from_exact": 2,
+        "reached_exact_optimum": false,
+        "seed": 20261002,
+        "wall_clock_seconds_telemetry": 0.00021947300410829484
+      },
+      {
+        "best_assignment": [
+          "R3",
+          "R1",
+          "R1",
+          "R2"
+        ],
+        "best_penalized_cost": 17.0,
+        "best_raw_cost": 17,
+        "evaluations_used": 64,
+        "is_feasible": true,
+        "k_budget": 64,
+        "k_star_diagnostic": 59,
+        "objective_gap_from_exact": 0,
+        "reached_exact_optimum": true,
+        "seed": 20261003,
+        "wall_clock_seconds_telemetry": 0.00021444800222525373
+      },
+      {
+        "best_assignment": [
+          "R1",
+          "R1",
+          "R3",
+          "R2"
+        ],
+        "best_penalized_cost": 19.0,
+        "best_raw_cost": 19,
+        "evaluations_used": 64,
+        "is_feasible": true,
+        "k_budget": 64,
+        "k_star_diagnostic": null,
+        "objective_gap_from_exact": 2,
+        "reached_exact_optimum": false,
+        "seed": 20261004,
+        "wall_clock_seconds_telemetry": 0.00020699200103990734
+      },
+      {
+        "best_assignment": [
+          "R3",
+          "R1",
+          "R1",
+          "R2"
+        ],
+        "best_penalized_cost": 17.0,
+        "best_raw_cost": 17,
+        "evaluations_used": 64,
+        "is_feasible": true,
+        "k_budget": 64,
+        "k_star_diagnostic": 11,
+        "objective_gap_from_exact": 0,
+        "reached_exact_optimum": true,
+        "seed": 20261005,
+        "wall_clock_seconds_telemetry": 0.00021350400493247434
+      }
+    ]
+  }
+}

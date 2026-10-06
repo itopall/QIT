@@ -1,0 +1,96 @@
+{
+  "SLOT-DEV-N3-MED-01": {
+    "accepted_instance_id": "ra_n3_medium_s20271011",
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "evidence_class": "CLASSICAL_EXACT",
+    "exact_feasible_count": 34,
+    "exact_feasible_fraction": 0.53125,
+    "exact_optimum_assignment": [
+      "R3",
+      "R2",
+      "R1"
+    ],
+    "exact_optimum_objective": 16,
+    "num_tasks": 3,
+    "optimum_degeneracy": 1,
+    "pressure_band": "MEDIUM",
+    "slot_id": "SLOT-DEV-N3-MED-01",
+    "total_states": 64,
+    "validation_status": "VERIFIED_EXACT_MATCH"
+  },
+  "SLOT-DEV-N3-MED-02": {
+    "accepted_instance_id": "ra_n3_medium_s20261012",
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "evidence_class": "CLASSICAL_EXACT",
+    "exact_feasible_count": 34,
+    "exact_feasible_fraction": 0.53125,
+    "exact_optimum_assignment": [
+      "R3",
+      "R1",
+      "R2"
+    ],
+    "exact_optimum_objective": 6,
+    "num_tasks": 3,
+    "optimum_degeneracy": 1,
+    "pressure_band": "MEDIUM",
+    "slot_id": "SLOT-DEV-N3-MED-02",
+    "total_states": 64,
+    "validation_status": "VERIFIED_EXACT_MATCH"
+  },
+  "SLOT-DEV-N4-HIGH-01": {
+    "accepted_instance_id": "ra_n4_high_s20261013",
+    "capacities": {
+      "R1": 1,
+      "R2": 1,
+      "R3": 1
+    },
+    "evidence_class": "CLASSICAL_EXACT",
+    "exact_feasible_count": 73,
+    "exact_feasible_fraction": 0.28515625,
+    "exact_optimum_assignment": [
+      "R2",
+      "R3",
+      "DROP",
+      "R1"
+    ],
+    "exact_optimum_objective": 27,
+    "num_tasks": 4,
+    "optimum_degeneracy": 1,
+    "pressure_band": "HIGH",
+    "slot_id": "SLOT-DEV-N4-HIGH-01",
+    "total_states": 256,
+    "validation_status": "VERIFIED_EXACT_MATCH"
+  },
+  "SLOT-DEV-N4-MED-01": {
+    "accepted_instance_id": "ra_n4_medium_s20281014",
+    "capacities": {
+      "R1": 2,
+      "R2": 1,
+      "R3": 1
+    },
+    "evidence_class": "CLASSICAL_EXACT",
+    "exact_feasible_count": 115,
+    "exact_feasible_fraction": 0.44921875,
+    "exact_optimum_assignment": [
+      "R3",
+      "R1",
+      "R1",
+      "R2"
+    ],
+    "exact_optimum_objective": 17,
+    "num_tasks": 4,
+    "optimum_degeneracy": 1,
+    "pressure_band": "MEDIUM",
+    "slot_id": "SLOT-DEV-N4-MED-01",
+    "total_states": 256,
+    "validation_status": "VERIFIED_EXACT_MATCH"
+  }
+}

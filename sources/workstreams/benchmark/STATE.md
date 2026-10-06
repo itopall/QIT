@@ -53,16 +53,30 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
   - `SLOT-EVAL-N4-MED-01` -> `ra_n4_medium_s20271021` (`3a1bbd7706d0733db1c4dde67f3f0ddb3042d3d5dfbd5d1a7c05e1ed812d5301`)
 - DEV/EVAL Firewall: `SLOT-DEV-*` (4 instances) unlocked for Stage 4 DEV profiling; `SLOT-EVAL-*` (21 instances) remain strictly LOCKED.
 
+### Stage 4: DEV Execution & Profiling — COMPLETE / DEV_EVIDENCE_READY
+- Pipeline: `sources/implementations/dev_profiler/` (firewall loader, exact reference, heuristic profiler, circuit builder, statevector grid, shot profiler, transpiler comparison, test suite).
+- Evaluated ONLY 4 DEV slots under strict firewall: `SLOT-DEV-N3-MED-01`, `SLOT-DEV-N3-MED-02`, `SLOT-DEV-N4-HIGH-01`, `SLOT-DEV-N4-MED-01`.
+- Verified CLASSICAL_EXACT for all 4 DEV instances (unique optimum $g^*=1$).
+- Profiling of CLASSICAL_HEURISTIC under permanently frozen budget $K_{\text{budget}}(N) = \min(16 N^2, \lfloor 0.25 \cdot 4^N \rfloor)$: 100% feasibility, empirical $k^*$ diagnostic recorded.
+- IDEAL_STATEVECTOR 25-point parameter landscape sweep evaluated for $p=1$. Best shared candidate point across DEV identified: Grid #19 ($\gamma=0.7, \beta=0.9$, mean $P(\text{opt})=1.84\%$, mean enrichment $0.67\times$). Generalization gaps from per-instance upper bounds characterized.
+- IDEAL_SHOTS multi-seed profiling executed at shared candidate point: zero structural leakage ($P(\text{valid})=1.0$), finite sampling variation characterized.
+- TRANSPILED_RESOURCE comparison on frozen IBM Heron target: Candidate (`opt_level=3, seed=20261001`) reduces routed CZ count by 14.6%–17.0% and two-qubit depth by 12.3%–27.8% relative to Baseline (`opt_level=1, seed=20261005`). Policy NOT automatically frozen.
+- Shot budget proposed: 1024 shots per seed (5,120 pooled shots); NOT frozen.
+- QOE thresholds remain `TO_BE_FROZEN_FROM_DEV_EVIDENCE`.
+- Artifacts: `sources/experiments/m2_stage4_dev/` (exact, heuristic, statevector landscape, shots, transpiler comparison, parameter policy candidates, QOE characterization, shot budget proposal, summary report).
+
 ---
 
 ## Current Gate and Blockers
 
-`STAGE_4_DEV_EXECUTION_AND_PROFILING_PENDING`
+`STAGE_5_PARAMETER_FREEZE_PENDING`
 
 - Stage 1 is COMPLETE / FROZEN.
 - Stage 2 (Deterministic Instance Generation) is COMPLETE.
 - Stage 3 (INSTANCE_SET_FREEZE) is COMPLETE / FROZEN.
-- Stage 4 (DEV Execution & Profiling) is pending on DEV instances ONLY.
+- Stage 4 (DEV Execution & Profiling) is COMPLETE / DEV_EVIDENCE_READY.
+- Stage 5 (PARAMETER_FREEZE) is PENDING human review of Stage 4 evidence.
+- Parameters, transpiler policy, shot budget, and QOE thresholds remain NOT FROZEN.
 - EVAL instances remain strictly LOCKED behind the EVAL firewall.
 - REAL_QPU execution remains PROHIBITED.
 - Quantum Advantage Claim = NONE.

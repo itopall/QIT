@@ -1,0 +1,418 @@
+{
+  "SLOT-DEV-N3-MED-01": {
+    "evidence_class": "IDEAL_SHOTS",
+    "expected_feasible_objective_statistics": {
+      "max": 26.732946298984036,
+      "mean": 26.55584929161497,
+      "min": 26.391952309985097,
+      "std": 0.1406910148830577
+    },
+    "num_tasks": 3,
+    "p_feasible_statistics": {
+      "max": 0.6767578125,
+      "mean": 0.6666015625,
+      "min": 0.65234375,
+      "std": 0.01181196649547544
+    },
+    "p_optimum_statistics": {
+      "max": 0.013671875,
+      "mean": 0.0095703125,
+      "min": 0.005859375,
+      "std": 0.0029620607203326367
+    },
+    "p_valid_statistics": {
+      "max": 1.0,
+      "mean": 1.0,
+      "min": 1.0,
+      "std": 0.0
+    },
+    "parameter_point": {
+      "beta": 0.9,
+      "gamma": 0.7
+    },
+    "seeds": [
+      20261001,
+      20261002,
+      20261003,
+      20261004,
+      20261005
+    ],
+    "shots_per_seed": 1024,
+    "slot_id": "SLOT-DEV-N3-MED-01",
+    "total_shots_pooled": 5120,
+    "trials": [
+      {
+        "expected_feasible_objective": 26.448773448773448,
+        "feasible_count": 693,
+        "optimum_count": 11,
+        "p_feasible": 0.6767578125,
+        "p_optimum": 0.0107421875,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261001,
+        "unique_bitstrings_observed": 59,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 26.732946298984036,
+        "feasible_count": 689,
+        "optimum_count": 6,
+        "p_feasible": 0.6728515625,
+        "p_optimum": 0.005859375,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261002,
+        "unique_bitstrings_observed": 59,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 26.552395209580837,
+        "feasible_count": 668,
+        "optimum_count": 8,
+        "p_feasible": 0.65234375,
+        "p_optimum": 0.0078125,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261003,
+        "unique_bitstrings_observed": 60,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 26.391952309985097,
+        "feasible_count": 671,
+        "optimum_count": 14,
+        "p_feasible": 0.6552734375,
+        "p_optimum": 0.013671875,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261004,
+        "unique_bitstrings_observed": 60,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 26.653179190751445,
+        "feasible_count": 692,
+        "optimum_count": 10,
+        "p_feasible": 0.67578125,
+        "p_optimum": 0.009765625,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261005,
+        "unique_bitstrings_observed": 60,
+        "valid_count": 1024
+      }
+    ]
+  },
+  "SLOT-DEV-N3-MED-02": {
+    "evidence_class": "IDEAL_SHOTS",
+    "expected_feasible_objective_statistics": {
+      "max": 18.705467372134038,
+      "mean": 18.4797116060608,
+      "min": 18.278745644599304,
+      "std": 0.19571051215288077
+    },
+    "num_tasks": 3,
+    "p_feasible_statistics": {
+      "max": 0.560546875,
+      "mean": 0.5470703125,
+      "min": 0.5341796875,
+      "std": 0.010504290476191294
+    },
+    "p_optimum_statistics": {
+      "max": 0.0751953125,
+      "mean": 0.0591796875,
+      "min": 0.048828125,
+      "std": 0.01009219584590923
+    },
+    "p_valid_statistics": {
+      "max": 1.0,
+      "mean": 1.0,
+      "min": 1.0,
+      "std": 0.0
+    },
+    "parameter_point": {
+      "beta": 0.9,
+      "gamma": 0.7
+    },
+    "seeds": [
+      20261001,
+      20261002,
+      20261003,
+      20261004,
+      20261005
+    ],
+    "shots_per_seed": 1024,
+    "slot_id": "SLOT-DEV-N3-MED-02",
+    "total_shots_pooled": 5120,
+    "trials": [
+      {
+        "expected_feasible_objective": 18.65535714285714,
+        "feasible_count": 560,
+        "optimum_count": 50,
+        "p_feasible": 0.546875,
+        "p_optimum": 0.048828125,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261001,
+        "unique_bitstrings_observed": 60,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 18.705467372134038,
+        "feasible_count": 567,
+        "optimum_count": 62,
+        "p_feasible": 0.5537109375,
+        "p_optimum": 0.060546875,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261002,
+        "unique_bitstrings_observed": 60,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 18.278745644599304,
+        "feasible_count": 574,
+        "optimum_count": 77,
+        "p_feasible": 0.560546875,
+        "p_optimum": 0.0751953125,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261003,
+        "unique_bitstrings_observed": 56,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 18.305605786618443,
+        "feasible_count": 553,
+        "optimum_count": 60,
+        "p_feasible": 0.5400390625,
+        "p_optimum": 0.05859375,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261004,
+        "unique_bitstrings_observed": 58,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 18.453382084095065,
+        "feasible_count": 547,
+        "optimum_count": 54,
+        "p_feasible": 0.5341796875,
+        "p_optimum": 0.052734375,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261005,
+        "unique_bitstrings_observed": 59,
+        "valid_count": 1024
+      }
+    ]
+  },
+  "SLOT-DEV-N4-HIGH-01": {
+    "evidence_class": "IDEAL_SHOTS",
+    "expected_feasible_objective_statistics": {
+      "max": 44.03551912568306,
+      "mean": 43.78126796854048,
+      "min": 43.316715542522,
+      "std": 0.2938425149573654
+    },
+    "num_tasks": 4,
+    "p_feasible_statistics": {
+      "max": 0.357421875,
+      "mean": 0.335546875,
+      "min": 0.3212890625,
+      "std": 0.014625633291243216
+    },
+    "p_optimum_statistics": {
+      "max": 0.005859375,
+      "mean": 0.00390625,
+      "min": 0.001953125,
+      "std": 0.0018269811458857135
+    },
+    "p_valid_statistics": {
+      "max": 1.0,
+      "mean": 1.0,
+      "min": 1.0,
+      "std": 0.0
+    },
+    "parameter_point": {
+      "beta": 0.9,
+      "gamma": 0.7
+    },
+    "seeds": [
+      20261001,
+      20261002,
+      20261003,
+      20261004,
+      20261005
+    ],
+    "shots_per_seed": 1024,
+    "slot_id": "SLOT-DEV-N4-HIGH-01",
+    "total_shots_pooled": 5120,
+    "trials": [
+      {
+        "expected_feasible_objective": 44.03551912568306,
+        "feasible_count": 366,
+        "optimum_count": 6,
+        "p_feasible": 0.357421875,
+        "p_optimum": 0.005859375,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261001,
+        "unique_bitstrings_observed": 171,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 43.316715542522,
+        "feasible_count": 341,
+        "optimum_count": 6,
+        "p_feasible": 0.3330078125,
+        "p_optimum": 0.005859375,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261002,
+        "unique_bitstrings_observed": 166,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 44.03313253012048,
+        "feasible_count": 332,
+        "optimum_count": 2,
+        "p_feasible": 0.32421875,
+        "p_optimum": 0.001953125,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261003,
+        "unique_bitstrings_observed": 153,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 43.77811550151976,
+        "feasible_count": 329,
+        "optimum_count": 3,
+        "p_feasible": 0.3212890625,
+        "p_optimum": 0.0029296875,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261004,
+        "unique_bitstrings_observed": 165,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 43.74285714285714,
+        "feasible_count": 350,
+        "optimum_count": 3,
+        "p_feasible": 0.341796875,
+        "p_optimum": 0.0029296875,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261005,
+        "unique_bitstrings_observed": 168,
+        "valid_count": 1024
+      }
+    ]
+  },
+  "SLOT-DEV-N4-MED-01": {
+    "evidence_class": "IDEAL_SHOTS",
+    "expected_feasible_objective_statistics": {
+      "max": 31.773333333333333,
+      "mean": 31.285976375300855,
+      "min": 30.976958525345623,
+      "std": 0.3316463683313617
+    },
+    "num_tasks": 4,
+    "p_feasible_statistics": {
+      "max": 0.24609375,
+      "mean": 0.2271484375,
+      "min": 0.2119140625,
+      "std": 0.013003324817093055
+    },
+    "p_optimum_statistics": {
+      "max": 0.0009765625,
+      "mean": 0.0001953125,
+      "min": 0.0,
+      "std": 0.0004367320268554277
+    },
+    "p_valid_statistics": {
+      "max": 1.0,
+      "mean": 1.0,
+      "min": 1.0,
+      "std": 0.0
+    },
+    "parameter_point": {
+      "beta": 0.9,
+      "gamma": 0.7
+    },
+    "seeds": [
+      20261001,
+      20261002,
+      20261003,
+      20261004,
+      20261005
+    ],
+    "shots_per_seed": 1024,
+    "slot_id": "SLOT-DEV-N4-MED-01",
+    "total_shots_pooled": 5120,
+    "trials": [
+      {
+        "expected_feasible_objective": 31.17748917748918,
+        "feasible_count": 231,
+        "optimum_count": 0,
+        "p_feasible": 0.2255859375,
+        "p_optimum": 0.0,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261001,
+        "unique_bitstrings_observed": 138,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 31.46638655462185,
+        "feasible_count": 238,
+        "optimum_count": 0,
+        "p_feasible": 0.232421875,
+        "p_optimum": 0.0,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261002,
+        "unique_bitstrings_observed": 138,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 30.976958525345623,
+        "feasible_count": 217,
+        "optimum_count": 0,
+        "p_feasible": 0.2119140625,
+        "p_optimum": 0.0,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261003,
+        "unique_bitstrings_observed": 130,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 31.035714285714285,
+        "feasible_count": 252,
+        "optimum_count": 1,
+        "p_feasible": 0.24609375,
+        "p_optimum": 0.0009765625,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261004,
+        "unique_bitstrings_observed": 142,
+        "valid_count": 1024
+      },
+      {
+        "expected_feasible_objective": 31.773333333333333,
+        "feasible_count": 225,
+        "optimum_count": 0,
+        "p_feasible": 0.2197265625,
+        "p_optimum": 0.0,
+        "p_valid": 1.0,
+        "requested_shots": 1024,
+        "seed": 20261005,
+        "unique_bitstrings_observed": 132,
+        "valid_count": 1024
+      }
+    ]
+  }
+}

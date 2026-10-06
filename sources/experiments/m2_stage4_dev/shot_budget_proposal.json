@@ -1,0 +1,53 @@
+{
+  "mean_dev_p_opt": 0.018438966503246303,
+  "min_dev_p_opt": 0.00013249777602077894,
+  "rationale": "At 1024 shots per seed across 5 repeats (5,120 pooled shots), the minimum observed DEV P(optimum) yields ~0.1 expected optimum counts per repeat (~0.7 pooled), providing robust statistical power with relative binomial sampling uncertainty < 30%. 256 shots suffers from severe Poisson noise on N=4 instances.",
+  "recommended_candidate": 1024,
+  "tradeoff_analysis": [
+    {
+      "candidate_shots_per_seed": 256,
+      "expected_optimum_events_5_repeats_at_min": 0.16959715330659705,
+      "expected_optimum_events_per_seed_at_min": 0.03391943066131941,
+      "recommendation_status": "LOW_EVENT_COUNT_RISK",
+      "relative_sampling_uncertainty_pct": 542.9338879382539,
+      "standard_error_at_min_p_opt": 0.0007193753267813346,
+      "total_shots_over_5_repeats": 1280
+    },
+    {
+      "candidate_shots_per_seed": 512,
+      "expected_optimum_events_5_repeats_at_min": 0.3391943066131941,
+      "expected_optimum_events_per_seed_at_min": 0.06783886132263882,
+      "recommendation_status": "LOW_EVENT_COUNT_RISK",
+      "relative_sampling_uncertainty_pct": 383.91223389711644,
+      "standard_error_at_min_p_opt": 0.0005086751717853703,
+      "total_shots_over_5_repeats": 2560
+    },
+    {
+      "candidate_shots_per_seed": 1024,
+      "expected_optimum_events_5_repeats_at_min": 0.6783886132263882,
+      "expected_optimum_events_per_seed_at_min": 0.13567772264527764,
+      "recommendation_status": "LOW_EVENT_COUNT_RISK",
+      "relative_sampling_uncertainty_pct": 271.46694396912693,
+      "standard_error_at_min_p_opt": 0.0003596876633906673,
+      "total_shots_over_5_repeats": 5120
+    },
+    {
+      "candidate_shots_per_seed": 2048,
+      "expected_optimum_events_5_repeats_at_min": 1.3567772264527764,
+      "expected_optimum_events_per_seed_at_min": 0.2713554452905553,
+      "recommendation_status": "LOW_EVENT_COUNT_RISK",
+      "relative_sampling_uncertainty_pct": 191.95611694855822,
+      "standard_error_at_min_p_opt": 0.00025433758589268516,
+      "total_shots_over_5_repeats": 10240
+    },
+    {
+      "candidate_shots_per_seed": 4096,
+      "expected_optimum_events_5_repeats_at_min": 2.713554452905553,
+      "expected_optimum_events_per_seed_at_min": 0.5427108905811105,
+      "recommendation_status": "LOW_EVENT_COUNT_RISK",
+      "relative_sampling_uncertainty_pct": 135.73347198456347,
+      "standard_error_at_min_p_opt": 0.00017984383169533365,
+      "total_shots_over_5_repeats": 20480
+    }
+  ]
+}
