@@ -57,6 +57,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Include quantum_local candidate in comparison mode",
     )
+    solve_parser.add_argument("--quantum-strategy", choices=("fixed", "parameter_search"), default="fixed")
+    solve_parser.add_argument("--quantum-shots", type=int, default=1024)
+    solve_parser.add_argument("--quantum-seed", type=int, default=20261005)
+    solve_parser.add_argument("--gamma-grid", type=float, nargs="+", default=None)
+    solve_parser.add_argument("--beta-grid", type=float, nargs="+", default=None)
+    solve_parser.add_argument("--max-parameter-evaluations", type=int, default=16)
+    solve_parser.add_argument("--max-total-shots", type=int, default=16384)
 
     args = parser.parse_args(argv)
 
@@ -66,6 +73,15 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         problem = load_problem_from_file(args.problem_file)
+        quantum_config = {
+            "quantum_strategy": args.quantum_strategy, "shots": args.quantum_shots,
+            "seed": args.quantum_seed, "max_parameter_evaluations": args.max_parameter_evaluations,
+            "max_total_shots": args.max_total_shots,
+        }
+        if args.gamma_grid is not None:
+            quantum_config["gamma_grid"] = args.gamma_grid
+        if args.beta_grid is not None:
+            quantum_config["beta_grid"] = args.beta_grid
 
         if args.solver == COMPARE_MODE:
             # Produce full competition result JSON
@@ -76,6 +92,7 @@ def main(argv: list[str] | None = None) -> int:
                 safety_guard=args.safety_guard,
                 allow_unsafe_exact=args.allow_unsafe_exact,
                 include_quantum=args.include_quantum,
+                quantum_config=quantum_config,
             )
             print(json.dumps(comp_res.to_dict(), indent=2))
             if comp_res.winner_solver is None:
@@ -89,6 +106,7 @@ def main(argv: list[str] | None = None) -> int:
                 safety_guard=args.safety_guard,
                 allow_unsafe_exact=args.allow_unsafe_exact,
                 include_quantum=args.include_quantum,
+                quantum_config=quantum_config,
             )
             # Emit structured JSON to stdout
             print(json.dumps(result.to_dict(), indent=2))

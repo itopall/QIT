@@ -138,6 +138,7 @@ def solve_competition(
     registry: Optional[SolverRegistry] = None,
     candidate_pool_injected: Optional[List[CandidateAssignment]] = None,
     include_quantum: bool = False,
+    quantum_config: Optional[Dict[str, Any]] = None,
 ) -> CompetitionResult:
     """Execute multi-solver competition according to structured execution plan.
 
@@ -218,7 +219,7 @@ def solve_competition(
 
             # Execute with failure isolation
             try:
-                cand = adapter.solve(problem)
+                cand = adapter.solve(problem, config=quantum_config if sid == QUANTUM_LOCAL_SOLVER_ID else None)
                 # Verify that candidate provenance matches the executed adapter
                 if cand.solver_id and cand.solver_id != sid:
                     raise SolverExecutionError(
@@ -297,6 +298,7 @@ def solve(
     allow_unsafe_exact: bool = False,
     registry: Optional[SolverRegistry] = None,
     include_quantum: bool = False,
+    quantum_config: Optional[Dict[str, Any]] = None,
 ) -> SolverResult:
     """Solve a canonical problem, independently validate the candidate, and return structured result.
 
@@ -404,6 +406,7 @@ def solve(
             allow_unsafe_exact=allow_unsafe_exact,
             registry=registry,
             include_quantum=include_quantum,
+            quantum_config=quantum_config,
         )
 
         if comp_res.winner_solver is None or comp_res.winner_assignment is None:
@@ -462,6 +465,7 @@ def solve(
         safety_guard=safety_guard,
         allow_unsafe_exact=allow_unsafe_exact,
         registry=registry,
+        quantum_config=quantum_config,
     )
 
     if comp_res.winner_solver is None or comp_res.winner_assignment is None:

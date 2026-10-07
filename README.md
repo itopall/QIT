@@ -253,6 +253,23 @@ python3 -m qit_solver solve problem.json --solver quantum_local
 python3 -m qit_solver solve problem.json --solver compare --include-quantum
 ```
 
+### Local QAOA quality gate
+
+`quantum_local` defaults to fixed depth-1 QAOA (`gamma=0.2`, `beta=0.4`). Explicitly select a bounded deterministic Cartesian grid search:
+
+```bash
+python3 -m qit_solver solve problem.json --solver quantum_local \
+  --quantum-strategy parameter_search --gamma-grid 0.2 0.7 --beta-grid 0.4 0.8 \
+  --quantum-shots 128 --quantum-seed 20261005
+python3 -m qit_solver.quantum_quality > quantum_quality.json
+```
+
+The grid uses one seeded AerSimulator execution per parameter pair. Defaults are at most 16 evaluations, 16,384 total requested shots, and 16 logical qubits. `--max-parameter-evaluations` and `--max-total-shots` can tighten these limits. The solver validates every decoded sampled assignment independently and selects the lowest recalculated feasible objective. Metadata includes the full per-configuration sample counts, failed configurations, selected parameters, shot accounting, structural and feasibility rates, and candidate provenance. A failed execution records zero sampled shots and its requested budget separately. Identical results require the same simulator version and environment as well as the same problem, grid, shots, and seed.
+
+The benchmark runs fixed and searched QAOA before calling the exact reference and existing classical heuristic adapters. It reports optimum-hit probability and optimality gap only in evaluation, after candidate generation. The searched run uses more total shots than fixed, so the comparison measures quality under stated budgets rather than equal-cost performance. The decision gate can return `PROMISING_FOR_HARDWARE_EXPERIMENT`, `EXPERIMENTAL_ONLY`, or `REWORK_REQUIRED`; these are local simulator quality judgments, not claims of quantum advantage or hardware readiness. Ordinary `auto` solving remains unchanged.
+
+The current gate requires complete searched-solver validity, at least 87.5% fixture optimum hits, no worse mean objective gap than the classical adapter, at least one fixed-to-search objective improvement, and no regression before returning `PROMISING_FOR_HARDWARE_EXPERIMENT`. Weak or unchanged quality returns `EXPERIMENTAL_ONLY`; simulator execution failures return `REWORK_REQUIRED`. The checked-in [quality report](reports/quantum_quality.json) records every fixture and the aggregate decision.
+
 ## Running Tests
 
 ```bash
