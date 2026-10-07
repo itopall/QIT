@@ -3,36 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>QIT · Yerel Optimizasyon</title>
+  <title>QIT · Optimizasyon ve Karar Destek Sistemi</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
   <main class="shell">
     <header class="hero">
-      <div class="eyebrow">YEREL OPTİMİZASYON</div>
-      <h1>QIT</h1>
-      <p>Görevleri kaynaklara atayın veya işleri makinelere çizelgeleyin. Verilerinizi doğrulayın, modeli inceleyin ve yerel çözücüyle sonuç alın.</p>
+      <div class="eyebrow">OPTİMİZASYON VE KARAR DESTEK SİSTEMİ</div>
+      <h1>Ne optimize etmek istiyorsunuz?</h1>
+      <p>QIT, verdiğiniz iş, kaynak, maliyet ve kısıtları matematiksel bir optimizasyon problemine dönüştürür. Uygun çözüm yöntemini seçer, sonucu bağımsız olarak doğrular ve kararınızın etkisini incelemenize yardımcı olur.</p>
     </header>
-    <section class="card" aria-labelledby="family-title">
-      <div class="section-head"><div><span class="step">01</span><h2 id="family-title">Problem Türü</h2></div><button id="example" type="button" class="subtle">Örnek Yükle</button></div>
+    <section class="goal-grid" aria-label="Optimizasyon hedefi">
+      <button class="goal-card" type="button" data-workflow="workforce"><strong>İşleri çalışanlara dağıt</strong><span>Görevleri uygun çalışanlara maliyet ve kapasiteyi dikkate alarak dağıt.</span></button>
+      <button class="goal-card" type="button" data-workflow="production"><strong>Üretim işlerini makinelere planla</strong><span>Üretim emirlerini uygun makinelere dağıt ve toplam tamamlanma süresini azalt.</span></button>
+      <button class="goal-card" type="button" data-workflow="advanced"><strong>Gelişmiş / Matematiksel Model</strong><span>Kaynak atama veya çizelgeleme modelini doğrudan düzenle.</span></button>
+    </section>
+    <section id="workflow-intro" class="card" hidden><h2 id="workflow-title"></h2><div id="workflow-guide"></div></section>
+    <section id="family-section" class="card" aria-labelledby="family-title">
+      <div class="section-head"><div><span class="step">01</span><h2 id="family-title">Problem Türü</h2></div></div>
       <label for="family">Çözmek istediğiniz problem</label>
       <select id="family"><option value="constrained_resource_allocation">Kaynak Atama</option><option value="parallel_machine_scheduling">Makine Çizelgeleme</option></select>
     </section>
     <section class="card" aria-labelledby="editor-title">
-      <div class="section-head"><div><span class="step">02</span><h2 id="editor-title">Problem Verileri</h2></div></div>
+      <div class="section-head"><div><span class="step">02</span><h2 id="editor-title">Problem Verileri</h2></div><button id="example" type="button" class="subtle">Örnek Yükle</button></div>
       <div class="grid two">
         <div><label for="entities" id="entities-label">Görevler</label><input id="entities" type="text" autocomplete="off" placeholder="T1,T2,T3"><small>Kimlikleri virgülle ayırın.</small></div>
         <div><label for="targets" id="targets-label">Kaynaklar</label><input id="targets" type="text" autocomplete="off" placeholder="R1,R2"><small>Kimlikleri virgülle ayırın.</small></div>
       </div>
-      <div id="ra-fields"><h3>Kapasiteler</h3><div id="capacities" class="capacity-grid"></div><label class="check"><input id="drop" type="checkbox"> Görev bırakmaya izin ver (DROP)</label><small>Etkinse her görev için bırakma cezası girin.</small></div>
+      <div id="ra-fields"><h3 id="capacity-title">Kapasiteler</h3><div id="capacities" class="capacity-grid"></div><label class="check"><input id="drop" type="checkbox"> Görev bırakmaya izin ver (DROP)</label><small>Etkinse her görev için bırakma cezası girin.</small></div>
       <h3 id="matrix-title">Atama Maliyetleri</h3>
+      <p id="matrix-help" class="muted"></p>
+      <div id="value-options" class="grid two" hidden><div id="cost-options"><label for="cost-unit">Atama değerinin anlamı</label><select id="cost-unit"><option value="Atama değeri">Atama değeri (birimsiz)</option><option value="Maliyet" selected>Maliyet</option><option value="Süre">Süre</option><option value="Ceza puanı">Ceza puanı</option><option value="Özel skor">Özel skor</option></select></div><div id="time-options"><label for="time-unit">Zaman birimi</label><select id="time-unit"><option value="zaman birimi">zaman birimi (belirtilmedi)</option><option value="dakika">dakika</option><option value="saat">saat</option><option value="özel zaman birimi">özel zaman birimi</option></select></div></div>
       <div class="table-scroll"><table id="matrix"><thead></thead><tbody></tbody></table></div>
       <p id="editor-error" class="message error" role="alert" hidden></p>
     </section>
     <section class="card" aria-labelledby="model-title">
       <div class="section-head"><div><span class="step">03</span><h2 id="model-title">Doğrulama ve Model Önizlemesi</h2></div></div>
-      <div class="actions"><button id="validate" type="button">Problemi Doğrula</button><label for="solver">Çözücü</label><select id="solver"><option value="auto">Otomatik</option><option value="exact_reference">Kesin Çözüm</option><option value="classical_heuristic">Klasik Sezgisel</option></select><button id="solve" type="button" disabled>Çöz</button></div>
+      <div class="actions"><button id="validate" type="button">Problemi Doğrula</button><button id="solve" type="button" disabled>Çöz</button></div>
+      <details id="solver-details"><summary>Çözüm yöntemi · QIT Otomatik Seçsin</summary><label for="solver">Çözücü</label><select id="solver"><option value="auto">Otomatik</option><option value="exact_reference">Kesin</option><option value="classical_heuristic">Klasik Sezgisel</option></select></details>
       <div id="work-status" class="status" role="status" aria-live="polite">Önce problemi doğrulayın.</div>
       <div id="model-preview" class="preview" aria-live="polite"></div>
     </section>

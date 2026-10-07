@@ -406,3 +406,11 @@ After validating a problem, the local web app explains each validated result wit
 **Çözücüleri Karşılaştır** runs the safe exact reference solver when its search bound permits and the classical heuristic, then compares independently recalculated objectives. Quantum is excluded by default. **What-If Analizi** changes one resource capacity or makes one scheduling machine unavailable, solves the modified canonical problem, and shows its effect beside the retained **Temel Senaryo**. An infeasible scenario is reported without discarding the baseline. **JSON İndir** exports the canonical problem, validated result, provenance, and analysis metrics to a local file.
 
 The decision endpoints are `POST /v1/decision/solve`, `/v1/decision/compare`, and `/v1/decision/scenario`. They reuse the existing solver and validator and require no OpenAI key, network service, QPU, or paid component.
+
+## Guided Real-World Workflows
+
+The local web app begins with **Ne optimize etmek istiyorsunuz?** Choose **İşleri çalışanlara dağıt** to enter employees, daily job capacities, tasks, and assignment values, or **Üretim işlerini makinelere planla** to enter machines, production orders, and processing times. The labels you enter appear in the model preview, validated result, and what-if analysis. Value meanings and time units are display choices; the canonical resource-allocation and parallel-machine-scheduling models remain authoritative.
+
+**Gelişmiş / Matematiksel Model** keeps the direct editors. QIT selects a deterministic solver automatically by default; exact and classical heuristic choices are available under **Çözüm yöntemi**. A local quantum simulation option appears only for supported small allocation models and remains `EXPERIMENTAL_ONLY`. Results include independently validated decision analysis, solver comparison, JSON export, and capacity or machine-availability scenarios. The optional deterministic **Probleminizi Anlatın** workflow still requires explicit draft approval before solving.
+
+Run locally with `unset OPENAI_API_KEY` and `python3 -m qit_solver web`. The guided workflows require no OpenAI API, external network, cloud, QPU, or paid service.
