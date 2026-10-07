@@ -22,6 +22,7 @@ from qit_solver.registry import create_default_registry
 from qit_solver.service import solve
 from qit_solver.draft import DeterministicProblemInterpreter, DraftError, preview as draft_preview, draft_to_intake
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure, configured_llm_providers
+from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
 
 app = FastAPI(title="QIT Solver", version="v1")
 _WEB = Path(__file__).resolve().parent / "web"
@@ -274,4 +275,36 @@ async def solve_from_intake(request: Request) -> JSONResponse:
         result = await run_in_threadpool(solve_intake, body["problem"], strict=body.get("strict", False), **options)
         return _result(result)
     except (IntakeError, ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
+        raise _service_error(exc) from exc
+
+
+@app.post('/v1/decision/solve')
+async def decision_solve(request: Request) -> JSONResponse:
+    body = await _envelope(request, {'problem', 'solver'})
+    try:
+        problem = parse_problem_dict(body['problem'])
+        return JSONResponse(await run_in_threadpool(solve_and_analyze, problem, body.get('solver', 'auto')))
+    except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
+        raise _service_error(exc) from exc
+
+
+@app.post('/v1/decision/compare')
+async def decision_compare(request: Request) -> JSONResponse:
+    body = await _envelope(request, {'problem'})
+    try:
+        return JSONResponse(await run_in_threadpool(compare_solvers, parse_problem_dict(body['problem'])))
+    except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
+        raise _service_error(exc) from exc
+
+
+@app.post('/v1/decision/scenario')
+async def decision_scenario(request: Request) -> JSONResponse:
+    body = await _envelope(request, {'problem', 'solver', 'operation'})
+    operation = body.get('operation')
+    if not isinstance(operation, dict) or set(operation) - {'type', 'resource', 'capacity', 'machine'}:
+        raise APIError('INVALID_REQUEST', 'Malformed scenario operation', 400)
+    try:
+        problem = parse_problem_dict(body['problem'])
+        return JSONResponse(await run_in_threadpool(scenario, problem, operation, body.get('solver', 'auto')))
+    except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc

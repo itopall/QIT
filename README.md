@@ -398,3 +398,11 @@ python3 -m qit_solver web
 ```
 
 Open http://127.0.0.1:8000. The server binds to loopback by default. Load an example or enter Resource Allocation or Parallel Machine Scheduling data, validate the canonical preview, then solve. The optional description workflow uses the deterministic local interpreter and requires explicit approval of a ready draft before solving. The solver runs locally on the CPU; no API key, QPU, cloud service, or internet connection is required. OpenAI interpretation remains optional through the existing API when configured.
+
+## Decision Support
+
+After validating a problem, the local web app explains each validated result with a cost breakdown or machine schedule, capacity or machine utilization, and a deterministic decision summary. Scheduling includes a horizontally scrollable Gantt view. The explanation is calculated by the Python service from the canonical problem and independently validated result; exact optimality language appears only for a completed exhaustive reference solve.
+
+**Çözücüleri Karşılaştır** runs the safe exact reference solver when its search bound permits and the classical heuristic, then compares independently recalculated objectives. Quantum is excluded by default. **What-If Analizi** changes one resource capacity or makes one scheduling machine unavailable, solves the modified canonical problem, and shows its effect beside the retained **Temel Senaryo**. An infeasible scenario is reported without discarding the baseline. **JSON İndir** exports the canonical problem, validated result, provenance, and analysis metrics to a local file.
+
+The decision endpoints are `POST /v1/decision/solve`, `/v1/decision/compare`, and `/v1/decision/scenario`. They reuse the existing solver and validator and require no OpenAI key, network service, QPU, or paid component.
