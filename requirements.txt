@@ -1,0 +1,6 @@
+# Runtime dependencies for the current MVP. The local quantum path is imported
+# by the public package, so Qiskit and Aer are required even for core imports.
+fastapi>=0.141,<1
+uvicorn>=0.52,<1
+qiskit>=2.5,<3
+qiskit-aer>=0.17,<1

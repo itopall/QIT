@@ -1,0 +1,670 @@
+{
+  "auto_selection": {
+    "RA-1": "exact_reference",
+    "RA-2": "exact_reference",
+    "RA-3": "exact_reference",
+    "RA-4": "exact_reference",
+    "RA-5": "exact_reference",
+    "RA-6": "classical_heuristic",
+    "RA-8": "exact_reference",
+    "SCH-1": "exact_reference",
+    "SCH-2": "exact_reference",
+    "SCH-3": "exact_reference",
+    "SCH-4": "exact_reference",
+    "SCH-5": "exact_reference",
+    "SCH-6": "exact_reference",
+    "SCH-7": "classical_heuristic",
+    "SCH-8": "exact_reference"
+  },
+  "candidate_commit": "217e9addb50b7fde41ff365d70f1ccf7bf9f1fe7",
+  "claim_audit": {
+    "matching_text": "README matches are negations or bounded historical gate descriptions; production solvers wording changed to supported solvers.",
+    "unsupported_current_claims": 0
+  },
+  "classical_quality": {
+    "constrained_resource_allocation": {
+      "cases": [
+        {
+          "absolute_gap": 0.0,
+          "case": "RA-1",
+          "hit": true,
+          "relative_gap": 0.0
+        },
+        {
+          "absolute_gap": 0.0,
+          "case": "RA-2",
+          "hit": true,
+          "relative_gap": 0.0
+        },
+        {
+          "absolute_gap": 0.0,
+          "case": "RA-3",
+          "hit": true,
+          "relative_gap": 0.0
+        },
+        {
+          "absolute_gap": 0.0,
+          "case": "RA-4",
+          "hit": true,
+          "relative_gap": 0.0
+        },
+        {
+          "absolute_gap": 0.0,
+          "case": "RA-5",
+          "hit": true,
+          "relative_gap": 0.0
+        },
+        {
+          "absolute_gap": 0.0,
+          "case": "RA-8",
+          "hit": true,
+          "relative_gap": 0.0
+        }
+      ],
+      "mean_relative_gap": 0.0,
+      "optimum_hit_rate": 1.0,
+      "valid_solution_rate": 1.0,
+      "worst_relative_gap": 0.0
+    },
+    "parallel_machine_scheduling": {
+      "cases": [
+        {
+          "absolute_gap": 0.0,
+          "case": "SCH-1",
+          "hit": true,
+          "relative_gap": 0.0
+        },
+        {
+          "absolute_gap": 0.0,
+          "case": "SCH-2",
+          "hit": true,
+          "relative_gap": 0.0
+        },
+        {
+          "absolute_gap": 0.0,
+          "case": "SCH-3",
+          "hit": true,
+          "relative_gap": 0.0
+        },
+        {
+          "absolute_gap": 0.0,
+          "case": "SCH-4",
+          "hit": true,
+          "relative_gap": 0.0
+        },
+        {
+          "absolute_gap": 0.0,
+          "case": "SCH-5",
+          "hit": true,
+          "relative_gap": 0.0
+        },
+        {
+          "absolute_gap": 0.0,
+          "case": "SCH-6",
+          "hit": true,
+          "relative_gap": 0.0
+        },
+        {
+          "absolute_gap": 0.0,
+          "case": "SCH-8",
+          "hit": true,
+          "relative_gap": 0.0
+        }
+      ],
+      "mean_relative_gap": 0.0,
+      "optimum_hit_rate": 1.0,
+      "valid_solution_rate": 1.0,
+      "worst_relative_gap": 0.0
+    }
+  },
+  "clean_checkout": {
+    "commit": "217e9addb50b7fde41ff365d70f1ccf7bf9f1fe7",
+    "http_health": "PASS",
+    "import": "PASS",
+    "limitation": "This verifies an isolated source checkout, not a clean machine or dependency installation.",
+    "method": "temporary git archive using existing host Python packages",
+    "ra_solve": "PASS",
+    "representative_tests": "63 passed",
+    "scheduling_solve": "PASS",
+    "server_stopped": true
+  },
+  "cli": {
+    "RA-1:model:auto": 0,
+    "RA-1:solve-intake:auto": 0,
+    "RA-1:solve-intake:compare": 0,
+    "RA-1:solve:auto": 0,
+    "RA-1:solve:classical_heuristic": 0,
+    "RA-1:solve:compare": 0,
+    "RA-1:solve:exact_reference": 0,
+    "SCH-2:model:auto": 0,
+    "SCH-2:solve-intake:auto": 0,
+    "SCH-2:solve-intake:compare": 0,
+    "SCH-2:solve:auto": 0,
+    "SCH-2:solve:classical_heuristic": 0,
+    "SCH-2:solve:compare": 0,
+    "SCH-2:solve:exact_reference": 0,
+    "error:ambiguous_intake": 2,
+    "error:exact_guard": 2,
+    "error:invalid_canonical": 2,
+    "error:malformed_json": 2,
+    "error:missing_intake": 2,
+    "error:quantum_scheduling": 2,
+    "error:unsupported_solver": 2
+  },
+  "compare": {
+    "constrained_resource_allocation": {
+      "accepted": 2,
+      "candidate_count": 2,
+      "winner": "exact_reference"
+    },
+    "invalid_candidate_cannot_win": true,
+    "parallel_machine_scheduling": {
+      "accepted": 2,
+      "candidate_count": 2,
+      "winner": "exact_reference"
+    }
+  },
+  "concurrency": {
+    "isolated": true,
+    "requests": 10
+  },
+  "cross_surface_equivalence": {
+    "families": [
+      "constrained_resource_allocation",
+      "parallel_machine_scheduling"
+    ],
+    "fields": [
+      "problem_id",
+      "problem_type",
+      "selected_solver",
+      "validation_status",
+      "objective_name",
+      "objective_value",
+      "solution"
+    ],
+    "result": "PASS"
+  },
+  "dependency_audit": {
+    "installed_host_conflict": "pip check reports pre-existing Typer 0.15.4 versus Click 8.5.0; unrelated to QIT imports and tested paths.",
+    "prior_declaration": "absent",
+    "remediation": "Added requirements.txt for FastAPI, Uvicorn, Qiskit and Qiskit Aer; documented install command; added fresh-process import regression test.",
+    "severity_after_remediation": "MINOR host limitation"
+  },
+  "determinism": {
+    "constrained_resource_allocation": {
+      "auto": {
+        "runs": 3,
+        "semantic_equal": true
+      },
+      "classical_heuristic": {
+        "runs": 3,
+        "semantic_equal": true
+      },
+      "compare": {
+        "runs": 3,
+        "semantic_equal": true
+      },
+      "exact_reference": {
+        "runs": 3,
+        "semantic_equal": true
+      }
+    },
+    "parallel_machine_scheduling": {
+      "auto": {
+        "runs": 3,
+        "semantic_equal": true
+      },
+      "classical_heuristic": {
+        "runs": 3,
+        "semantic_equal": true
+      },
+      "compare": {
+        "runs": 3,
+        "semantic_equal": true
+      },
+      "exact_reference": {
+        "runs": 3,
+        "semantic_equal": true
+      }
+    }
+  },
+  "documentation_reality": {
+    "api_startup": "PASS",
+    "canonical_solve": "PASS",
+    "capabilities": "PASS",
+    "health": "PASS",
+    "model": "PASS",
+    "quantum_status": "EXPERIMENTAL_ONLY",
+    "solve_intake": "PASS"
+  },
+  "environment": {
+    "installed_versions": {
+      "fastapi": "0.141.1",
+      "httpx": "0.28.1",
+      "numpy": "2.2.6",
+      "pydantic": "2.13.4",
+      "pytest": "6.2.5",
+      "qiskit": "2.5.2",
+      "qiskit-aer": "0.17.2",
+      "scipy": "1.15.3",
+      "starlette": "1.6.0",
+      "uvicorn": "0.52.1"
+    },
+    "python": "3.10.12"
+  },
+  "error_surfaces": {
+    "cli_case_count": 7,
+    "exact_guard": "PASS",
+    "http_case_count": 14,
+    "internal_exception_sanitized": true,
+    "invalid_candidate_rejected": true,
+    "raw_traceback_returned": false
+  },
+  "final_verdict": "MVP_RELEASE_CANDIDATE",
+  "findings": [
+    {
+      "fix": "requirements.txt and README setup guidance with regression test",
+      "issue": "No discoverable runtime dependency declaration",
+      "severity": "BLOCKER",
+      "status": "RESOLVED"
+    },
+    {
+      "issue": "Host pip check finds unrelated installed Typer/Click conflict; isolated checkout uses preinstalled host dependencies.",
+      "severity": "MINOR",
+      "status": "OPEN"
+    }
+  ],
+  "fresh_process": {
+    "python_import_and_both_cli_solves": "PASS",
+    "validation_status": "VALID"
+  },
+  "full_suite": {
+    "collected": 298,
+    "errors": 0,
+    "failed": 0,
+    "git_diff_check": "PASS",
+    "passed": 298,
+    "runtime_seconds": 32.26,
+    "skipped": 0,
+    "warnings": 19,
+    "xfailed": 0
+  },
+  "historical_integrity": {
+    "evidence_regenerated": false,
+    "quantum_decision": "EXPERIMENTAL_ONLY",
+    "quantum_quality_diff_from_task5": "empty",
+    "quantum_quality_git_blob": "42e2518cfc4d139da981109ec44d1509f50f60d4",
+    "sources_diff_from_task5": "empty"
+  },
+  "http": {
+    "RA-1/v1/solve": {
+      "cross_surface_equal": true,
+      "status": 200
+    },
+    "RA-1/v1/solve-intake": {
+      "cross_surface_equal": true,
+      "status": 200
+    },
+    "SCH-2/v1/solve": {
+      "cross_surface_equal": true,
+      "status": 200
+    },
+    "SCH-2/v1/solve-intake": {
+      "cross_surface_equal": true,
+      "status": 200
+    },
+    "error:ambiguous": {
+      "code": "INTAKE_AMBIGUOUS",
+      "status": 409
+    },
+    "error:bool_as_number": {
+      "code": "INVALID_PROBLEM",
+      "status": 400
+    },
+    "error:conflicting_aliases": {
+      "code": "INTAKE_INVALID",
+      "status": 422
+    },
+    "error:exact_guard": {
+      "code": "EXACT_SAFETY_BOUND",
+      "status": 422
+    },
+    "error:infinity": {
+      "code": "INVALID_REQUEST",
+      "status": 400
+    },
+    "error:invalid_canonical": {
+      "code": "INVALID_PROBLEM",
+      "status": 400
+    },
+    "error:malformed_json": {
+      "code": "INVALID_REQUEST",
+      "status": 400
+    },
+    "error:missing_info": {
+      "code": "INTAKE_NEEDS_CLARIFICATION",
+      "status": 409
+    },
+    "error:missing_problem": {
+      "code": "INVALID_REQUEST",
+      "status": 400
+    },
+    "error:nan": {
+      "code": "INVALID_REQUEST",
+      "status": 400
+    },
+    "error:scheduling_quantum": {
+      "code": "UNSUPPORTED_CAPABILITY",
+      "status": 422
+    },
+    "error:unknown_strict_field": {
+      "code": "INTAKE_INVALID",
+      "status": 422
+    },
+    "error:unsupported_objective": {
+      "code": "INTAKE_UNSUPPORTED",
+      "status": 422
+    },
+    "error:unsupported_solver": {
+      "code": "UNSUPPORTED_SOLVER",
+      "status": 422
+    },
+    "internal_exception_sanitized": true,
+    "invalid_candidate_rejected_service": true,
+    "server_stopped": true
+  },
+  "independent_oracle": {
+    "resource_allocation": "Acceptance-only assignment enumeration; separately checks disposition, eligibility, capacity, DROP and cost.",
+    "scheduling": "Acceptance-only permutation and machine enumeration; separately checks each job, eligibility, releases, durations, overlap and makespan.",
+    "small_exact_matches_all_independent_optima": true
+  },
+  "intake": {
+    "RA-2": {
+      "classification": "constrained_resource_allocation",
+      "equivalent_objective": 6.0,
+      "mappings": [
+        {
+          "from": "items",
+          "to": "tasks"
+        },
+        {
+          "from": "resource_limits",
+          "to": "capacities"
+        },
+        {
+          "from": "costs",
+          "to": "cost_matrix"
+        },
+        {
+          "from": "allow_unassigned",
+          "to": "drop_enabled"
+        }
+      ],
+      "objective": "total_cost",
+      "status": "READY"
+    },
+    "RA-4": {
+      "classification": "constrained_resource_allocation",
+      "equivalent_objective": 3.0,
+      "mappings": [
+        {
+          "from": "items",
+          "to": "tasks"
+        },
+        {
+          "from": "resource_limits",
+          "to": "capacities"
+        },
+        {
+          "from": "costs",
+          "to": "cost_matrix"
+        },
+        {
+          "from": "allow_unassigned",
+          "to": "drop_enabled"
+        },
+        {
+          "from": "unassigned_penalty",
+          "to": "drop_penalties"
+        }
+      ],
+      "objective": "total_cost",
+      "status": "READY"
+    },
+    "SCH-3": {
+      "classification": "parallel_machine_scheduling",
+      "equivalent_objective": 1.0,
+      "mappings": [
+        {
+          "from": "operations",
+          "to": "jobs"
+        },
+        {
+          "from": "workers",
+          "to": "machines"
+        },
+        {
+          "from": "durations",
+          "to": "processing_times"
+        }
+      ],
+      "objective": "makespan",
+      "status": "READY"
+    },
+    "SCH-5": {
+      "classification": "parallel_machine_scheduling",
+      "equivalent_objective": 5,
+      "mappings": [
+        {
+          "from": "operations",
+          "to": "jobs"
+        },
+        {
+          "from": "workers",
+          "to": "machines"
+        },
+        {
+          "from": "durations",
+          "to": "processing_times"
+        },
+        {
+          "from": "available_from",
+          "to": "release_times"
+        }
+      ],
+      "objective": "makespan",
+      "status": "READY"
+    },
+    "ambiguous": "AMBIGUOUS",
+    "invalid": "INVALID",
+    "missing_ra": "NEEDS_CLARIFICATION",
+    "missing_sch": "NEEDS_CLARIFICATION",
+    "unsupported": "UNSUPPORTED"
+  },
+  "performance_observations": {
+    "RA-1": 0.0001,
+    "RA-1_model_only_seconds": 0.002883,
+    "RA-6": 0.000747,
+    "SCH-1": 0.001525,
+    "SCH-2_model_only_seconds": 0.001826,
+    "SCH-7": 6.8e-05,
+    "http_health_request_seconds": 0.002254,
+    "scope": "Local wall-clock seconds only; no general performance claim"
+  },
+  "problem_families": [
+    "constrained_resource_allocation",
+    "parallel_machine_scheduling"
+  ],
+  "python_service": {
+    "both_families": true,
+    "canonical_intake_equivalence_cases": [
+      "RA-2",
+      "RA-4",
+      "SCH-3",
+      "SCH-5"
+    ],
+    "entry_points": [
+      "solve",
+      "intake",
+      "solve_intake"
+    ],
+    "non_ready_solver_calls": 0
+  },
+  "quantum_boundary": {
+    "backend": "AerSimulator (local ideal statevector)",
+    "local_simulator": true,
+    "objective": 2.0,
+    "repeat_equal": true,
+    "scheduling_rejected": true,
+    "seed": 20261005,
+    "shots": 128,
+    "solver": "quantum_local",
+    "status": "EXPERIMENTAL_ONLY"
+  },
+  "repository_integrity": {
+    "branch": "main",
+    "starting_head": "217e9addb50b7fde41ff365d70f1ccf7bf9f1fe7",
+    "starting_origin_main": "217e9addb50b7fde41ff365d70f1ccf7bf9f1fe7",
+    "starting_worktree_clean": true
+  },
+  "resource_allocation_acceptance": {
+    "RA-1": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 3.0,
+      "exact_objective": 3.0,
+      "independent_optimum": 3.0,
+      "objective": 3.0,
+      "optimal_solution_count": 1
+    },
+    "RA-2": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 6.0,
+      "exact_objective": 6.0,
+      "independent_optimum": 6.0,
+      "objective": 6.0,
+      "optimal_solution_count": 1
+    },
+    "RA-3": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 5.0,
+      "exact_objective": 5.0,
+      "independent_optimum": 5.0,
+      "objective": 5.0,
+      "optimal_solution_count": 1
+    },
+    "RA-4": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 3.0,
+      "exact_objective": 3.0,
+      "independent_optimum": 3.0,
+      "objective": 3.0,
+      "optimal_solution_count": 1
+    },
+    "RA-5": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 2.0,
+      "exact_objective": 2.0,
+      "independent_optimum": 2.0,
+      "objective": 2.0,
+      "optimal_solution_count": 1
+    },
+    "RA-6": {
+      "auto_solver": "classical_heuristic",
+      "objective": 27.0
+    },
+    "RA-7": "REJECTED",
+    "RA-8": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 2.0,
+      "exact_objective": 2.0,
+      "independent_optimum": 2.0,
+      "objective": 2.0,
+      "optimal_solution_count": 2
+    }
+  },
+  "resource_safety": {
+    "database_or_worker_used": false,
+    "http_servers_stopped": true,
+    "qpu_or_cloud_used": false
+  },
+  "scheduling_acceptance": {
+    "SCH-1": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 5.0,
+      "exact_objective": 5.0,
+      "independent_optimum": 5.0,
+      "objective": 5.0,
+      "optimal_solution_count": 2
+    },
+    "SCH-2": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 3.0,
+      "exact_objective": 3.0,
+      "independent_optimum": 3.0,
+      "objective": 3.0,
+      "optimal_solution_count": 4
+    },
+    "SCH-3": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 1.0,
+      "exact_objective": 1.0,
+      "independent_optimum": 1.0,
+      "objective": 1.0,
+      "optimal_solution_count": 2
+    },
+    "SCH-4": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 2.0,
+      "exact_objective": 2.0,
+      "independent_optimum": 2.0,
+      "objective": 2.0,
+      "optimal_solution_count": 2
+    },
+    "SCH-5": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 5,
+      "exact_objective": 5,
+      "independent_optimum": 5.0,
+      "objective": 5,
+      "optimal_solution_count": 3
+    },
+    "SCH-6": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 6.0,
+      "exact_objective": 6.0,
+      "independent_optimum": 6.0,
+      "objective": 6.0,
+      "optimal_solution_count": 24
+    },
+    "SCH-7": {
+      "auto_solver": "classical_heuristic",
+      "objective": 9.0
+    },
+    "SCH-8": {
+      "auto_solver": "exact_reference",
+      "classical_objective": 2.0,
+      "exact_objective": 2.0,
+      "independent_optimum": 2.0,
+      "objective": 2.0,
+      "optimal_solution_count": 4
+    },
+    "SCH-9": "REJECTED"
+  },
+  "test_inventory": {
+    "collection_errors": 0,
+    "current_full_collected": 298,
+    "current_product_collected": 214,
+    "deleted_or_disabled_tests": 0,
+    "deselected": 0,
+    "explanation": "Task 7 ran the full 199+84 suite; Task 8 reported only tests/ after adding 14 API tests, 199+14=213. Task 9 added one dependency regression test.",
+    "historical_collected": 84,
+    "skipped": 0,
+    "status": "TEST_INVENTORY_EXPLAINED",
+    "task7_commit": "296e031",
+    "task7_full_collected": 283,
+    "task7_product_collected": 199,
+    "task8_added_api_tests": 14,
+    "task8_product_collected": 213
+  },
+  "timestamp": "2026-10-07T10:35:35.295351+00:00"
+}

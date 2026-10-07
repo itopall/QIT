@@ -39,7 +39,7 @@ The `qit_solver` package separates:
 
 1. **Problem Model & Parsing (`qit_solver.model`)**: Canonical dataclasses, JSON loaders, validation against malformed, duplicate, or contradictory definitions.
 2. **Solver Adapters (`qit_solver.adapter`)**: Minimal explicit adapter contract (`SolverAdapter`) wrapping concrete solver implementations (`ExactReferenceAdapter`, `ClassicalHeuristicAdapter`). Adapters provide stable solver IDs, capability checks, and structured execution metadata.
-3. **Solver Registry (`qit_solver.registry`)**: Explicit, deterministic registry resolving production solvers without runtime module discovery or dynamic plugins.
+3. **Solver Registry (`qit_solver.registry`)**: Explicit, deterministic registry resolving supported solvers without runtime module discovery or dynamic plugins.
 4. **Execution Plan (`qit_solver.execution_plan`)**: Separates solver selection from solver execution. Generates structured plans for single-solver modes (`auto`, `exact_reference`, `classical_heuristic`) and multi-solver competition (`compare`), enforcing search-space thresholds and exact safety guards.
 5. **Candidate Pool & Competition (`qit_solver.competition`)**: Manages candidate pools with immutable solver provenance. Deterministically selects the winning candidate strictly by the **lowest independently recalculated objective** among accepted feasible candidates (never ranking by solver-reported objectives). Breaks ties deterministically via explicit solver priority and sorted assignment representation.
 6. **Candidate & Independent Validator (`qit_solver.validator`)**: Independent solution evaluator that recalculates objective values, enforces capacities, checks structural completeness and eligibility, without trusting solver-reported objectives. All solvers pass through this identical independent validation boundary.
@@ -50,6 +50,11 @@ The `qit_solver` package separates:
 11. **Command-Line Interface (`qit_solver.cli`)**: CLI tool supporting auto selection, explicit overrides (`--solver`), multi-solver comparison (`--solver compare`), safety threshold tuning, and deliberate opt-in for exact enumeration (`--allow-unsafe-exact`).
 
 ## Quickstart
+
+Install the runtime dependencies with `python3 -m pip install -r requirements.txt`
+before using the Python service, CLI, or local HTTP API. The experimental
+`quantum_local` path uses the local Qiskit Aer simulator; no cloud credentials
+are needed. To run the repository tests, install `pytest` separately.
 
 ### Running via CLI
 
@@ -292,6 +297,9 @@ The current gate requires complete searched-solver validity, at least 87.5% fixt
 ```bash
 python3 -m pytest tests/
 ```
+
+For the full repository regression suite, including historical research tests
+under `sources/`, run `python3 -m pytest`.
 
 ## Structured intake (Task 7)
 
