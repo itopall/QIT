@@ -59,6 +59,8 @@ def test_guided_browser_workforce_and_production():
             page.goto(f'http://127.0.0.1:{port}/')
             assert 'Ne optimize etmek istiyorsunuz?' in page.locator('h1').inner_text()
             page.locator('[data-workflow=workforce]').click()
+            assert page.locator('#business-editor').is_visible()
+            page.locator('#manual-mode').click()
             page.locator('#example').click()
             assert page.locator('#entities').input_value() == 'Paketleme,Kalite Kontrol,Montaj,Sevkiyat'
             assert page.locator('#targets').input_value() == 'Ahmet,Mehmet,Ayşe'

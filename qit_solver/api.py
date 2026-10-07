@@ -23,6 +23,7 @@ from qit_solver.service import solve
 from qit_solver.draft import DeterministicProblemInterpreter, DraftError, preview as draft_preview, draft_to_intake
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure, configured_llm_providers
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
+from qit_solver.business.workforce import WorkforceInputError, build_workforce_model
 
 app = FastAPI(title="QIT Solver", version="v1")
 _WEB = Path(__file__).resolve().parent / "web"
@@ -191,6 +192,16 @@ def capabilities() -> dict[str, Any]:
             "human_approval_required": True, "problem_draft_interpretation": "deterministic_mvp",
             "deterministic_interpreter": True, "llm_interpreter_boundary": True,
             "configured_llm_providers": configured_llm_providers()}
+
+
+@app.post('/v1/business/workforce/model')
+async def workforce_business_model(request: Request) -> JSONResponse:
+    body = await _envelope(request, {'problem'})
+    try:
+        result = await run_in_threadpool(build_workforce_model, body['problem'])
+    except WorkforceInputError as exc:
+        raise APIError(exc.code, str(exc), 422, {'recovery': exc.recovery}) from exc
+    return JSONResponse(result)
 
 
 @app.post("/v1/interpret")

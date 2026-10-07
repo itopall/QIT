@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>QIT · Optimizasyon ve Karar Destek Sistemi</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/scenario_contract.js" defer></script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/business.js" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -27,15 +29,24 @@
     </section>
     <section class="card" aria-labelledby="editor-title">
       <div class="section-head"><div><span class="step">02</span><h2 id="editor-title">Problem Verileri</h2></div><button id="example" type="button" class="subtle">Örnek Yükle</button></div>
+      <div id="workforce-modes" class="actions" hidden><button id="business-mode" type="button" class="subtle">Gerçek İşletme Verileri</button><button id="manual-mode" type="button" class="subtle">Doğrudan Atama Değerleri</button></div>
+      <div id="business-editor" hidden>
+        <p>Çalışanların saatlik maliyeti, iş kapasitesi ve yetkinlikleri ile işlerin süresini ve gerekli yetkinliğini girin. <strong>Uygunluk:</strong> Bu çalışan bu işi yapabilir mi? <strong>Maliyet:</strong> Yapabiliyorsa tahmini işçilik maliyeti nedir?</p>
+        <div class="actions"><label for="business-currency">Para birimi</label><select id="business-currency"><option>TL</option><option>USD</option><option>EUR</option><option value="custom">Özel etiket</option></select><input id="business-currency-custom" type="text" aria-label="Özel para birimi etiketi" maxlength="24" hidden></div>
+        <h3>Çalışanlar</h3><div class="table-scroll"><table id="business-employees"><thead><tr><th>Çalışan</th><th>İş kapasitesi</th><th>Saatlik maliyet</th><th>Yetkinlikler (virgülle)</th><th></th></tr></thead><tbody></tbody></table></div><button id="add-employee" type="button" class="subtle">Çalışan Ekle</button>
+        <h3>İşler</h3><p class="muted">Süreleri saat cinsinden girin. Örneğin 1,5 saat için 1.5 yazın.</p><div class="table-scroll"><table id="business-tasks"><thead><tr><th>İş / Görev</th><th>Tahmini süre (saat)</th><th>Gerekli yetkinlik</th><th></th></tr></thead><tbody></tbody></table></div><button id="add-task" type="button" class="subtle">İş Ekle</button>
+      </div>
+      <div id="manual-editor">
       <div class="grid two">
         <div><label for="entities" id="entities-label">Görevler</label><input id="entities" type="text" autocomplete="off" placeholder="T1,T2,T3"><small>Kimlikleri virgülle ayırın.</small></div>
         <div><label for="targets" id="targets-label">Kaynaklar</label><input id="targets" type="text" autocomplete="off" placeholder="R1,R2"><small>Kimlikleri virgülle ayırın.</small></div>
       </div>
-      <div id="ra-fields"><h3 id="capacity-title">Kapasiteler</h3><div id="capacities" class="capacity-grid"></div><label class="check"><input id="drop" type="checkbox"> Görev bırakmaya izin ver (DROP)</label><small>Etkinse her görev için bırakma cezası girin.</small></div>
+      <div id="ra-fields"><h3 id="capacity-title">Kapasiteler</h3><div id="capacities" class="capacity-grid"></div><label class="check"><input id="drop" type="checkbox"> Bazı işler atanmadan bırakılabilir</label><small>Etkinse her görev için bırakma cezası girin.</small></div>
       <h3 id="matrix-title">Atama Maliyetleri</h3>
       <p id="matrix-help" class="muted"></p>
       <div id="value-options" class="grid two" hidden><div id="cost-options"><label for="cost-unit">Atama değerinin anlamı</label><select id="cost-unit"><option value="Atama değeri">Atama değeri (birimsiz)</option><option value="Maliyet" selected>Maliyet</option><option value="Süre">Süre</option><option value="Ceza puanı">Ceza puanı</option><option value="Özel skor">Özel skor</option></select></div><div id="time-options"><label for="time-unit">Zaman birimi</label><select id="time-unit"><option value="zaman birimi">zaman birimi (belirtilmedi)</option><option value="dakika">dakika</option><option value="saat">saat</option><option value="özel zaman birimi">özel zaman birimi</option></select></div></div>
       <div class="table-scroll"><table id="matrix"><thead></thead><tbody></tbody></table></div>
+      </div>
       <p id="editor-error" class="message error" role="alert" hidden></p>
     </section>
     <section class="card" aria-labelledby="model-title">

@@ -148,17 +148,32 @@ def scenario(problem: Any, operation: dict[str, Any], solver_id: str = 'auto') -
     except ProblemValidationError as exc:
         if 'Impossible problem' not in str(exc):
             raise
-        return {'baseline': baseline, 'scenario': None, 'impact': {'feasible': False, 'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': str(exc)}}
+        return {'baseline': baseline, 'operation': copy.deepcopy(operation), 'scenario': None, 'impact': {'feasible': False, 'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': str(exc)}}
     if modified is None:
-        return {'baseline': baseline, 'scenario': None, 'impact': {'feasible': False, 'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': 'En az bir iş için uygun makine kalmadı.'}}
+        return {'baseline': baseline, 'operation': copy.deepcopy(operation), 'scenario': None, 'impact': {'feasible': False, 'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': 'En az bir iş için uygun makine kalmadı.'}}
     try:
         changed = solve_and_analyze(modified, solver_id)
     except SolverExecutionError as exc:
         # A scenario with no feasible assignment is a legitimate outcome.
         if 'No feasible' not in str(exc) and 'no valid candidate' not in str(exc).lower() and 'No valid' not in str(exc):
             raise
-        return {'baseline': baseline, 'scenario_problem': modified.to_dict(), 'scenario': None,
+        return {'baseline': baseline, 'operation': copy.deepcopy(operation), 'scenario_problem': modified.to_dict(), 'scenario': None,
                 'impact': {'feasible': False, 'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': str(exc)}}
+    if changed['problem'] != modified.to_dict() or changed['analysis']['validation_status'] != 'VALID':
+        raise SolutionValidationError('Scenario result does not match the modified canonical problem')
+    if isinstance(modified, ResourceAllocationProblem):
+        usage = {row['resource']: row for row in changed['analysis']['metrics']['resources']}
+        target = operation['resource']
+        if (modified.capacities[target] != operation['capacity'] or target not in usage
+                or usage[target]['capacity'] != operation['capacity']
+                or usage[target]['used'] > operation['capacity']):
+            raise SolutionValidationError('Scenario result exceeds requested capacity')
+        if (set(usage) != set(modified.resources)
+                or any(usage[r]['capacity'] != modified.capacities[r]
+                       or usage[r]['used'] > modified.capacities[r] for r in modified.resources)):
+            raise SolutionValidationError('Scenario result exceeds a canonical capacity')
+    elif operation['machine'] in changed['problem']['machines']:
+        raise SolutionValidationError('Unavailable machine remains in scenario result')
     old = baseline['analysis']; new = changed['analysis']
     delta = new['objective_value'] - old['objective_value']
     if isinstance(problem, ResourceAllocationProblem):
@@ -169,7 +184,8 @@ def scenario(problem: Any, operation: dict[str, Any], solver_id: str = 'auto') -
         old_map = {x['job']: x for x in old['metrics']['jobs']}
         new_map = {x['job']: x for x in new['metrics']['jobs']}
         differences = [{'item': j, 'before': old_map[j], 'after': new_map[j]} for j in problem.jobs if old_map[j] != new_map[j]]
-    return {'baseline': baseline, 'scenario': changed,
+    return {'baseline': baseline, 'operation': copy.deepcopy(operation),
+            'scenario_problem': modified.to_dict(), 'scenario': changed,
             'impact': {'feasible': True, 'objective_before': old['objective_value'], 'objective_after': new['objective_value'],
                        'delta': delta, 'direction': 'worsened' if delta > 0 else 'improved' if delta < 0 else 'unchanged',
                        'changed_decisions': differences}}

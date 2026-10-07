@@ -414,3 +414,13 @@ The local web app begins with **Ne optimize etmek istiyorsunuz?** Choose **İşl
 **Gelişmiş / Matematiksel Model** keeps the direct editors. QIT selects a deterministic solver automatically by default; exact and classical heuristic choices are available under **Çözüm yöntemi**. A local quantum simulation option appears only for supported small allocation models and remains `EXPERIMENTAL_ONLY`. Results include independently validated decision analysis, solver comparison, JSON export, and capacity or machine-availability scenarios. The optional deterministic **Probleminizi Anlatın** workflow still requires explicit draft approval before solving.
 
 Run locally with `unset OPENAI_API_KEY` and `python3 -m qit_solver web`. The guided workflows require no OpenAI API, external network, cloud, QPU, or paid service.
+
+## Business Data Modeling
+
+The workforce workflow defaults to **Gerçek İşletme Verileri**. Enter each employee's name, job capacity, hourly cost, and skills, plus each task's name, estimated duration in hours, and required skill. QIT deterministically derives a canonical resource-allocation problem, passes it through the existing intake and validation boundary, solves it with the existing selector and solvers, and explains the validated result. **Doğrudan Atama Değerleri** remains available for manually supplied assignment values.
+
+A worker is eligible only when a required skill matches one of that worker's skills after Unicode NFKC normalization, whitespace collapse, and case folding. Matching is exact after this normalization; there is no fuzzy matching or LLM. Ineligible pairs become `task_eligibility` constraints, not expensive assignments. For each eligible pair, **estimated labor cost = employee hourly cost × task duration in hours**. The preview includes every pair's eligibility and derivation. Currency (TL, USD, EUR, or a custom label) is display metadata; it does not change the canonical costs. Duration input is in hours only.
+
+For workforce What-If analysis, select an employee explicitly. QIT checks that the validated scenario result uses the requested canonical capacity before showing it.
+
+The current recommendation uses only the entered labor cost, duration, skill, and capacity information. It does not model quality, fatigue, travel, labor rules, fairness, preferences, overtime, shifts, or safety. This local deterministic path needs no OpenAI key, network service, cloud, QPU, or paid API. Quantum remains `EXPERIMENTAL_ONLY` when the derived allocation model is within local simulator capability.
