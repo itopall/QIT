@@ -19,6 +19,7 @@ from qit_solver.exceptions import QITSolverError
 from qit_solver.model import load_problem_from_file
 from qit_solver.intake import intake, solve_intake, IntakeError
 from qit_solver.service import solve, solve_competition
+from qit_solver.draft import DeterministicProblemInterpreter
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -73,14 +74,24 @@ def main(argv: list[str] | None = None) -> int:
     intake_parser.add_argument("problem_file")
     intake_parser.add_argument("--strict", action="store_true")
     intake_parser.add_argument("--solver", choices=list(SUPPORTED_SOLVER_IDS), default=AUTO_SOLVER_ID)
+    interpret_parser = subparsers.add_parser("interpret", help="Create an inspectable draft without solving")
+    interpret_parser.add_argument("request_file", help="JSON object with text and optional data")
 
     args = parser.parse_args(argv)
 
-    if args.command not in ("solve", "model", "solve-intake"):
+    if args.command not in ("solve", "model", "solve-intake", "interpret"):
         parser.print_help(sys.stderr)
         return 1
 
     try:
+        if args.command == "interpret":
+            with open(args.request_file, encoding="utf-8") as stream:
+                request = json.load(stream)
+            if not isinstance(request, dict) or set(request) - {"text", "data"}:
+                raise ValueError("Expected object with text and optional data")
+            draft = DeterministicProblemInterpreter().interpret(request.get("text"), request.get("data"))
+            print(json.dumps(draft.to_dict(), indent=2, allow_nan=False))
+            return 0
         if args.command in ("model", "solve-intake"):
             with open(args.problem_file, encoding="utf-8") as stream:
                 data = json.load(stream)

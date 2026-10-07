@@ -368,3 +368,17 @@ For Scheduling intake:
 Send either example to `POST /v1/solve-intake`. `POST /v1/model` accepts `problem` and optional boolean `strict`; `POST /v1/solve` requires a canonical problem and accepts `solver`. Solve routes accept `auto`, `exact_reference`, `classical_heuristic`, `compare`, and `quantum_local`. Quantum is `EXPERIMENTAL_ONLY`, available only for Resource Allocation, and uses the existing local simulator and safety bounds. Explicit quantum requests may include a bounded `quantum` object with `quantum_strategy` (`fixed` or `parameter_search`), `shots`, `seed`, `gamma`, `beta`, `gamma_grid`, `beta_grid`, `max_parameter_evaluations`, and `max_total_shots`. The HTTP API has no unsafe exact option.
 
 Errors use `{"error":{"code":"...","message":"...","details":{}}}`. Invalid envelopes and canonical problems return 400; intake states needing clarification or ambiguous classification return 409 from solve-intake; unsupported intake, capabilities, exact safety limits, and solver or validation failures return 422; unexpected internal failures return 500. The model route returns its structured Task 7 status with HTTP 200. OpenAPI is available at `/openapi.json`. This is a local MVP API, not a production deployment.
+
+## Approved problem drafts (Task 10)
+
+`qit_solver.draft` adds a JSON-serializable `ProblemDraft` above Task-7 intake. `ProblemInterpreter` is a vendor-neutral protocol; `DeterministicProblemInterpreter` is an offline fixture interpreter with a limited vocabulary. It recognizes the two supported families and objectives, combines intent with structured parameters, and reports missing, ambiguous, or unsupported requirements. It does not call a solver or invent capacities, costs, or processing times. Each represented field has `USER_STATED`, `NORMALIZED`, `INFERRED`, or `DEFAULTED` evidence. Defaults come only from Task-7 canonical behavior, such as optional eligibility and the generated draft identifier.
+
+`POST /v1/interpret` accepts `{"text":"...","data":{...}}` and returns `{ "draft": ..., "preview": ... }`. The preview is generated from draft fields. A draft begins with `approval_status: "PENDING"`; interpretation and preview cannot solve. `POST /v1/solve-draft` accepts `{"draft":{...},"approval":true,"solver":"auto"}`. It reinterprets the original text and data, compares the entire returned draft, runs strict Task-7 intake and canonical validation, then calls the existing solver and independent solution validator. Any edited draft must be interpreted again. No server-side state is retained.
+
+The CLI preview workflow reads a JSON request file and emits the draft without solving:
+
+```bash
+python3 -m qit_solver interpret request.json
+```
+
+This deterministic interpreter is deliberately limited. Unrecognized wording may need structured input or clarification; it is not a general-purpose NLP provider. Quantum behavior and exact solver guards remain with the existing solver service.

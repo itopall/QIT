@@ -17,6 +17,7 @@ from qit_solver.model import SUPPORTED_PROBLEM_FAMILIES, parse_problem_dict
 from qit_solver.quantum_search import DEFAULT_MAX_PARAMETER_EVALUATIONS, DEFAULT_MAX_TOTAL_SHOTS
 from qit_solver.registry import create_default_registry
 from qit_solver.service import solve
+from qit_solver.draft import DeterministicProblemInterpreter, DraftError, preview as draft_preview, draft_to_intake
 
 app = FastAPI(title="QIT Solver", version="v1")
 
@@ -173,7 +174,46 @@ def capabilities() -> dict[str, Any]:
     return {"api_version": "v1", "problem_families": list(SUPPORTED_PROBLEM_FAMILIES),
             "solver_modes": list(SUPPORTED_SOLVER_IDS), "family_solver_capabilities": matrix,
             "objectives": {family: sorted(set(aliases.values())) for family, aliases in OBJECTIVES.items()},
-            "intake_supported": True, "quantum_status": "EXPERIMENTAL_ONLY"}
+            "intake_supported": True, "quantum_status": "EXPERIMENTAL_ONLY",
+            "natural_language_draft": True, "natural_language_auto_solve": False,
+            "human_approval_required": True, "problem_draft_interpretation": "deterministic_mvp"}
+
+
+@app.post("/v1/interpret")
+async def interpret_request(request: Request) -> JSONResponse:
+    try:
+        body = json.loads(await request.body(), parse_constant=_reject_constant)
+        if not isinstance(body, dict) or set(body) - {"text", "data"} or not _finite(body):
+            raise ValueError("Expected finite object with text and optional data")
+        draft = DeterministicProblemInterpreter().interpret(body.get("text"), body.get("data"))
+        return JSONResponse({"draft": draft.to_dict(), "preview": draft_preview(draft)})
+    except (ValueError, UnicodeDecodeError, DraftError) as exc:
+        raise APIError("INVALID_REQUEST", str(exc), 400) from exc
+
+
+@app.post("/v1/solve-draft")
+async def solve_from_draft(request: Request) -> JSONResponse:
+    try:
+        body = json.loads(await request.body(), parse_constant=_reject_constant)
+        if not isinstance(body, dict) or set(body) - {"draft", "approval", "solver", "quantum"} or not _finite(body):
+            raise APIError("INVALID_REQUEST", "Malformed draft solve request", 400)
+        if body.get("approval") is not True:
+            raise APIError("APPROVAL_REQUIRED", "Explicit approval is required", 409)
+        if not isinstance(body.get("draft"), dict):
+            raise APIError("INVALID_REQUEST", "draft must be an object", 400)
+        solver_id = body.get("solver", "auto")
+        if solver_id not in SUPPORTED_SOLVER_IDS:
+            raise APIError("UNSUPPORTED_SOLVER", "Unsupported solver", 422)
+        modeled = draft_to_intake(body["draft"], approval=True)
+        options = _solve_options({"solver": solver_id, **({"quantum": _quantum_config(body["quantum"])} if "quantum" in body else {})}, modeled.canonical_problem)
+        if "quantum" in body and solver_id != "quantum_local":
+            raise APIError("INVALID_REQUEST", "quantum settings require solver quantum_local", 400)
+        result = await run_in_threadpool(solve, modeled.canonical_problem, **options)
+        return _result(result)
+    except (ValueError, UnicodeDecodeError, DraftError) as exc:
+        raise APIError("INVALID_DRAFT", str(exc), 422) from exc
+    except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
+        raise _service_error(exc) from exc
 
 
 @app.post("/v1/model")
