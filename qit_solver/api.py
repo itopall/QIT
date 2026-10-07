@@ -9,6 +9,9 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 
 from qit_solver.constants import SUPPORTED_SOLVER_IDS
 from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
@@ -21,6 +24,13 @@ from qit_solver.draft import DeterministicProblemInterpreter, DraftError, previe
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure, configured_llm_providers
 
 app = FastAPI(title="QIT Solver", version="v1")
+_WEB = Path(__file__).resolve().parent / "web"
+app.mount("/static", StaticFiles(directory=_WEB), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def web_app() -> FileResponse:
+    return FileResponse(_WEB / "index.html", media_type="text/html")
 
 
 class APIError(Exception):

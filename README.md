@@ -388,3 +388,13 @@ This deterministic interpreter is deliberately limited. Unrecognized wording may
 `qit_solver.llm_interpreter.LLMProvider` is a vendor-neutral protocol. A provider returns a JSON object with exactly `proposed_family`, `proposed_objective`, `extracted_fields`, `missing_information`, `ambiguities`, `unsupported_requirements`, and `evidence`. Evidence entries contain `field`, `value`, and a `source_excerpt` from the original text. Extra fields, including `approved`, `solver`, and solution claims, are rejected. The deterministic verifier checks family, objective, aliases, structured-data conflicts, finite values, textual evidence, numeric and entity grounding, unsupported requirements, and strict Task-7 intake. It produces the same `ProblemDraft` used by the deterministic interpreter. LLM drafts carry a self-contained verification representation; approved drafts are reconstructed and compared in full before intake and solving.
 
 The default for `POST /v1/interpret` and `python3 -m qit_solver interpret request.json` remains `deterministic`. Explicit LLM selection uses `{"interpreter":"llm","provider":"openai"}` in the API, or `--interpreter llm --provider openai` in the CLI. Install `requirements.txt`, set `OPENAI_API_KEY` in the environment, and optionally set `QIT_OPENAI_MODEL` (default `gpt-4.1-mini`). The OpenAI adapter uses one Responses API request, a JSON Schema proposal, a 30-second timeout, and zero SDK retries. It sends no tools or conversation state. `/v1/capabilities` lists `openai` only when the SDK and credentials are available. An explicit OpenAI failure never falls back to the deterministic interpreter. Interpretation never solves automatically; `solve-draft` still requires explicit approval and re-verifies the draft. Ordinary tests make no OpenAI calls; live acceptance requires `QIT_RUN_OPENAI_LIVE=1` as well as a key.
+
+## Local Web Application
+
+Start the Turkish local application with:
+
+```bash
+python3 -m qit_solver web
+```
+
+Open http://127.0.0.1:8000. The server binds to loopback by default. Load an example or enter Resource Allocation or Parallel Machine Scheduling data, validate the canonical preview, then solve. The optional description workflow uses the deterministic local interpreter and requires explicit approval of a ready draft before solving. The solver runs locally on the CPU; no API key, QPU, cloud service, or internet connection is required. OpenAI interpretation remains optional through the existing API when configured.

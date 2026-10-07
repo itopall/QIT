@@ -79,8 +79,17 @@ def main(argv: list[str] | None = None) -> int:
     interpret_parser.add_argument("request_file", help="JSON object with text and optional data")
     interpret_parser.add_argument("--interpreter", choices=("deterministic", "llm"), default="deterministic")
     interpret_parser.add_argument("--provider", help="Explicit configured LLM provider")
+    web_parser = subparsers.add_parser("web", help="Run the local web application")
+    web_parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
+    web_parser.add_argument("--port", type=int, default=8000, help="Port (default: 8000)")
 
     args = parser.parse_args(argv)
+
+    if args.command == "web":
+        import uvicorn
+        print(f"QIT running at http://{args.host}:{args.port}", flush=True)
+        uvicorn.run("qit_solver.api:app", host=args.host, port=args.port)
+        return 0
 
     if args.command not in ("solve", "model", "solve-intake", "interpret"):
         parser.print_help(sys.stderr)

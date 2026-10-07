@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QIT · Yerel Optimizasyon</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <div class="eyebrow">YEREL OPTİMİZASYON</div>
+      <h1>QIT</h1>
+      <p>Görevleri kaynaklara atayın veya işleri makinelere çizelgeleyin. Verilerinizi doğrulayın, modeli inceleyin ve yerel çözücüyle sonuç alın.</p>
+    </header>
+    <section class="card" aria-labelledby="family-title">
+      <div class="section-head"><div><span class="step">01</span><h2 id="family-title">Problem Türü</h2></div><button id="example" type="button" class="subtle">Örnek Yükle</button></div>
+      <label for="family">Çözmek istediğiniz problem</label>
+      <select id="family"><option value="constrained_resource_allocation">Kaynak Atama</option><option value="parallel_machine_scheduling">Makine Çizelgeleme</option></select>
+    </section>
+    <section class="card" aria-labelledby="editor-title">
+      <div class="section-head"><div><span class="step">02</span><h2 id="editor-title">Problem Verileri</h2></div></div>
+      <div class="grid two">
+        <div><label for="entities" id="entities-label">Görevler</label><input id="entities" type="text" autocomplete="off" placeholder="T1,T2,T3"><small>Kimlikleri virgülle ayırın.</small></div>
+        <div><label for="targets" id="targets-label">Kaynaklar</label><input id="targets" type="text" autocomplete="off" placeholder="R1,R2"><small>Kimlikleri virgülle ayırın.</small></div>
+      </div>
+      <div id="ra-fields"><h3>Kapasiteler</h3><div id="capacities" class="capacity-grid"></div><label class="check"><input id="drop" type="checkbox"> Görev bırakmaya izin ver (DROP)</label><small>Etkinse her görev için bırakma cezası girin.</small></div>
+      <h3 id="matrix-title">Atama Maliyetleri</h3>
+      <div class="table-scroll"><table id="matrix"><thead></thead><tbody></tbody></table></div>
+      <p id="editor-error" class="message error" role="alert" hidden></p>
+    </section>
+    <section class="card" aria-labelledby="model-title">
+      <div class="section-head"><div><span class="step">03</span><h2 id="model-title">Doğrulama ve Model Önizlemesi</h2></div></div>
+      <div class="actions"><button id="validate" type="button">Problemi Doğrula</button><label for="solver">Çözücü</label><select id="solver"><option value="auto">Otomatik</option><option value="exact_reference">Kesin Çözüm</option><option value="classical_heuristic">Klasik Sezgisel</option></select><button id="solve" type="button" disabled>Çöz</button></div>
+      <div id="work-status" class="status" role="status" aria-live="polite">Önce problemi doğrulayın.</div>
+      <div id="model-preview" class="preview" aria-live="polite"></div>
+    </section>
+    <section class="card" aria-labelledby="result-title"><div class="section-head"><div><span class="step">04</span><h2 id="result-title">Sonuç</h2></div></div><div id="result" aria-live="polite"><p class="muted">Çözüm burada görünecek.</p></div></section>
+    <section class="card description" aria-labelledby="description-title"><div class="section-head"><div><span class="step">+</span><h2 id="description-title">Probleminizi Anlatın</h2></div></div><p>Ücretsiz, yerel yorumlayıcı açıklamanızdan bir taslak çıkarır. Taslağı inceleyip açıkça onayladıktan sonra çözebilirsiniz.</p><label for="description">Açıklama</label><textarea id="description" rows="3" placeholder="İşleri çalışanlara toplam atama maliyeti en düşük olacak şekilde dağıtmak istiyorum."></textarea><label class="check"><input id="include-data" type="checkbox"> Yukarıdaki form verilerini de taslağa ekle</label><div class="actions"><button id="interpret" type="button" class="subtle">Yorumla</button><label class="check"><input id="approve" type="checkbox" disabled> Taslağı inceledim ve onaylıyorum</label><button id="solve-draft" type="button" disabled>Onaylanan Taslağı Çöz</button></div><div id="draft-status" class="status" role="status" aria-live="polite"></div><div id="draft-preview" class="preview"></div></section>
+    <footer>QIT · Veriler ve çözücü bu bilgisayarda çalışır.</footer>
+  </main>
+</body>
+</html>
