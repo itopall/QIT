@@ -1,0 +1,212 @@
+"""Stateless HTTP boundary for the accepted QIT product services."""
+
+from __future__ import annotations
+
+import json
+import math
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+
+from qit_solver.constants import SUPPORTED_SOLVER_IDS
+from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
+from qit_solver.intake import IntakeError, OBJECTIVES, intake, solve_intake
+from qit_solver.model import SUPPORTED_PROBLEM_FAMILIES, parse_problem_dict
+from qit_solver.quantum_search import DEFAULT_MAX_PARAMETER_EVALUATIONS, DEFAULT_MAX_TOTAL_SHOTS
+from qit_solver.registry import create_default_registry
+from qit_solver.service import solve
+
+app = FastAPI(title="QIT Solver", version="v1")
+
+
+class APIError(Exception):
+    def __init__(self, code: str, message: str, status: int, details: dict[str, Any] | None = None):
+        self.code, self.message, self.status, self.details = code, message, status, details or {}
+
+
+def _error(code: str, message: str, status: int, details: dict[str, Any] | None = None) -> JSONResponse:
+    return JSONResponse({"error": {"code": code, "message": message, "details": details or {}}}, status_code=status)
+
+
+@app.exception_handler(APIError)
+async def api_error_handler(_request: Request, exc: APIError) -> JSONResponse:
+    return _error(exc.code, exc.message, exc.status, exc.details)
+
+
+@app.exception_handler(Exception)
+async def unexpected_error_handler(_request: Request, _exc: Exception) -> JSONResponse:
+    return _error("INTERNAL_ERROR", "Internal service error", 500)
+
+
+def _reject_constant(value: str) -> None:
+    raise ValueError(f"Non-finite JSON value {value} is not allowed")
+
+
+def _finite(value: Any) -> bool:
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if isinstance(value, dict):
+        return all(_finite(k) and _finite(v) for k, v in value.items())
+    if isinstance(value, list):
+        return all(_finite(v) for v in value)
+    return True
+
+
+async def _envelope(request: Request, allowed: set[str]) -> dict[str, Any]:
+    try:
+        body = json.loads(await request.body(), parse_constant=_reject_constant)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise APIError("INVALID_REQUEST", f"Malformed JSON body: {exc}", 400) from exc
+    if not isinstance(body, dict) or not _finite(body):
+        raise APIError("INVALID_REQUEST", "Request must be a finite JSON object", 400)
+    unknown = sorted(set(body) - allowed)
+    if unknown:
+        raise APIError("INVALID_REQUEST", "Unknown request fields", 400, {"fields": unknown})
+    if "problem" not in body or not isinstance(body["problem"], dict):
+        raise APIError("INVALID_REQUEST", "problem must be an object", 400)
+    if "strict" in body and type(body["strict"]) is not bool:
+        raise APIError("INVALID_REQUEST", "strict must be a boolean", 400)
+    if "solver" in body:
+        if not isinstance(body["solver"], str):
+            raise APIError("INVALID_REQUEST", "solver must be a supported string ID", 400)
+        if body["solver"] not in SUPPORTED_SOLVER_IDS:
+            raise APIError("UNSUPPORTED_SOLVER", f"Unsupported solver {body['solver']!r}", 422)
+    if "quantum" in body:
+        body["quantum"] = _quantum_config(body["quantum"])
+        if body.get("solver", "auto") != "quantum_local":
+            raise APIError("INVALID_REQUEST", "quantum settings require solver quantum_local", 400)
+    return body
+
+
+def _quantum_config(value: Any) -> dict[str, Any]:
+    keys = {"quantum_strategy", "shots", "seed", "gamma", "beta", "gamma_grid", "beta_grid",
+            "max_parameter_evaluations", "max_total_shots"}
+    if not isinstance(value, dict) or set(value) - keys:
+        raise APIError("INVALID_REQUEST", "Malformed quantum configuration", 400)
+    strategy = value.get("quantum_strategy", "fixed")
+    if strategy not in ("fixed", "parameter_search"):
+        raise APIError("INVALID_REQUEST", "Invalid quantum_strategy", 400)
+    for key in ("shots", "seed", "max_parameter_evaluations", "max_total_shots"):
+        if key in value and type(value[key]) is not int:
+            raise APIError("INVALID_REQUEST", f"{key} must be an integer", 400)
+    for key in ("shots", "max_parameter_evaluations", "max_total_shots"):
+        if key in value and value[key] <= 0:
+            raise APIError("INVALID_REQUEST", f"{key} must be positive", 400)
+    if value.get("max_parameter_evaluations", 1) > DEFAULT_MAX_PARAMETER_EVALUATIONS:
+        raise APIError("INVALID_REQUEST", "parameter evaluation limit cannot exceed service bound", 400)
+    if value.get("max_total_shots", 1) > DEFAULT_MAX_TOTAL_SHOTS:
+        raise APIError("INVALID_REQUEST", "total shot limit cannot exceed service bound", 400)
+    if strategy == "fixed" and ("gamma_grid" in value or "beta_grid" in value):
+        raise APIError("INVALID_REQUEST", "Grids require parameter_search", 400)
+    if strategy == "parameter_search" and ("gamma" in value or "beta" in value):
+        raise APIError("INVALID_REQUEST", "Scalar parameters require fixed strategy", 400)
+    for key in ("gamma", "beta"):
+        if key in value and (type(value[key]) not in (int, float) or not math.isfinite(value[key])):
+            raise APIError("INVALID_REQUEST", f"{key} must be finite numeric", 400)
+    for key in ("gamma_grid", "beta_grid"):
+        if key in value and (not isinstance(value[key], list) or not value[key] or
+                             any(type(x) not in (int, float) or not math.isfinite(x) for x in value[key])):
+            raise APIError("INVALID_REQUEST", f"{key} must be a nonempty finite numeric list", 400)
+    # Enforce the hard service ceilings even when callers request a larger grid or shot count.
+    grid_size = len(value.get("gamma_grid", [0.2, 0.7])) * len(value.get("beta_grid", [0.4, 0.8])) if strategy == "parameter_search" else 1
+    if grid_size > min(value.get("max_parameter_evaluations", DEFAULT_MAX_PARAMETER_EVALUATIONS), DEFAULT_MAX_PARAMETER_EVALUATIONS):
+        raise APIError("INVALID_REQUEST", "parameter evaluation budget exceeded", 400)
+    if grid_size * value.get("shots", 1024) > min(value.get("max_total_shots", DEFAULT_MAX_TOTAL_SHOTS), DEFAULT_MAX_TOTAL_SHOTS):
+        raise APIError("INVALID_REQUEST", "total quantum shot budget exceeded", 400)
+    return dict(value)
+
+
+def _service_error(exc: Exception) -> APIError:
+    if isinstance(exc, IntakeError):
+        status = exc.result.status
+        code = {"NEEDS_CLARIFICATION": "INTAKE_NEEDS_CLARIFICATION", "AMBIGUOUS": "INTAKE_AMBIGUOUS",
+                "UNSUPPORTED": "INTAKE_UNSUPPORTED", "INVALID": "INTAKE_INVALID"}[status]
+        return APIError(code, str(exc), 409 if status in ("NEEDS_CLARIFICATION", "AMBIGUOUS") else 422,
+                        {"intake": exc.result.to_dict()})
+    if isinstance(exc, ProblemValidationError):
+        return APIError("INVALID_PROBLEM", str(exc), 400)
+    if isinstance(exc, SolutionValidationError):
+        return APIError("SOLUTION_VALIDATION_FAILED", str(exc), 422)
+    if isinstance(exc, SolverExecutionError):
+        msg = str(exc)
+        if "safety guard" in msg or "safety bound" in msg:
+            return APIError("EXACT_SAFETY_BOUND", msg, 422)
+        if "Unsupported capability" in msg or "capability limit" in msg or "Unsupported problem type" in msg:
+            return APIError("UNSUPPORTED_CAPABILITY", msg, 422)
+        return APIError("SOLVER_EXECUTION_FAILED", msg, 422)
+    return APIError("INTERNAL_ERROR", "Internal service error", 500)
+
+
+def _result(result: Any) -> JSONResponse:
+    payload = result.to_dict()
+    try:
+        json.dumps(payload, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise APIError("INTERNAL_ERROR", "Service returned non-JSON result", 500) from exc
+    if payload.get("validation_status") != "VALID":
+        raise APIError("SOLUTION_VALIDATION_FAILED", "Service returned an invalid solution", 422)
+    return JSONResponse(payload)
+
+
+def _solve_options(body: dict[str, Any], problem: Any) -> dict[str, Any]:
+    solver_id = body.get("solver", "auto")
+    if solver_id == "quantum_local":
+        capability = create_default_registry().get(solver_id).can_solve(problem)
+        if not capability.can_solve:
+            raise APIError("UNSUPPORTED_CAPABILITY", capability.reason or "Unsupported capability", 422)
+    return {"solver_id": solver_id, "quantum_config": body.get("quantum")}
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "service": "qit-solver"}
+
+
+@app.get("/v1/capabilities")
+def capabilities() -> dict[str, Any]:
+    registry = create_default_registry()
+    matrix = {family: [sid for sid in registry.list_solver_ids()
+                       if family in registry.get(sid).supported_problem_families]
+              for family in SUPPORTED_PROBLEM_FAMILIES}
+    return {"api_version": "v1", "problem_families": list(SUPPORTED_PROBLEM_FAMILIES),
+            "solver_modes": list(SUPPORTED_SOLVER_IDS), "family_solver_capabilities": matrix,
+            "objectives": {family: sorted(set(aliases.values())) for family, aliases in OBJECTIVES.items()},
+            "intake_supported": True, "quantum_status": "EXPERIMENTAL_ONLY"}
+
+
+@app.post("/v1/model")
+async def model(request: Request) -> JSONResponse:
+    body = await _envelope(request, {"problem", "strict"})
+    result = await run_in_threadpool(intake, body["problem"], strict=body.get("strict", False))
+    return JSONResponse(result.to_dict())
+
+
+@app.post("/v1/solve")
+async def solve_canonical(request: Request) -> JSONResponse:
+    body = await _envelope(request, {"problem", "solver", "quantum"})
+    try:
+        problem = parse_problem_dict(body["problem"])
+        options = _solve_options(body, problem)
+        result = await run_in_threadpool(solve, problem, **options)
+        return _result(result)
+    except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
+        raise _service_error(exc) from exc
+
+
+@app.post("/v1/solve-intake")
+async def solve_from_intake(request: Request) -> JSONResponse:
+    body = await _envelope(request, {"problem", "solver", "strict", "quantum"})
+    try:
+        # Task 7 owns classification and canonical construction. The preflight is
+        # capability-only; solve_intake still performs the authoritative intake.
+        if body.get("solver") == "quantum_local":
+            preview = intake(body["problem"], strict=body.get("strict", False))
+            if preview.status == "READY":
+                _solve_options(body, preview.canonical_problem)
+        options = {"solver_id": body.get("solver", "auto"), "quantum_config": body.get("quantum")}
+        result = await run_in_threadpool(solve_intake, body["problem"], strict=body.get("strict", False), **options)
+        return _result(result)
+    except (IntakeError, ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
+        raise _service_error(exc) from exc

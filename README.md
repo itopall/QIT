@@ -328,3 +328,35 @@ python3 -m qit_solver solve-intake examples/scheduling_intake.json
 ```
 
 `solve-intake --solver quantum_local` remains an explicit Resource Allocation request only. Scheduling has no quantum solver, and classification never routes based on solver fields.
+
+## Local HTTP API (Task 8)
+
+FastAPI exposes the existing intake and solver services without storing request state. Start locally with:
+
+```bash
+python3 -m uvicorn qit_solver.api:app --host 127.0.0.1 --port 8000
+```
+
+| Route | Behavior |
+| --- | --- |
+| `GET /health` | Process health only; no solver execution |
+| `GET /v1/capabilities` | Families, modes, objectives, and registered adapter support |
+| `POST /v1/model` | Task 7 modeling only; returns an IntakeResult, including non-ready statuses, with HTTP 200 |
+| `POST /v1/solve` | Parses a canonical problem and returns the independently validated solver result |
+| `POST /v1/solve-intake` | Uses Task 7 intake, then the existing solve service; non-ready intake returns an error |
+
+For Resource Allocation intake:
+
+```json
+{"problem":{"problem_id":"allocation-api-example","objective":"min_total_cost","items":["A"],"resources":["R1"],"resource_limits":{"R1":1},"costs":{"A":{"R1":2}},"eligible_resources":{"A":["R1"]}},"solver":"auto","strict":false}
+```
+
+For Scheduling intake:
+
+```json
+{"problem":{"problem_id":"scheduling-api-example","objective":"min_makespan","operations":["A"],"machines":["M1"],"durations":{"A":{"M1":2}}},"solver":"compare","strict":false}
+```
+
+Send either example to `POST /v1/solve-intake`. `POST /v1/model` accepts `problem` and optional boolean `strict`; `POST /v1/solve` requires a canonical problem and accepts `solver`. Solve routes accept `auto`, `exact_reference`, `classical_heuristic`, `compare`, and `quantum_local`. Quantum is `EXPERIMENTAL_ONLY`, available only for Resource Allocation, and uses the existing local simulator and safety bounds. Explicit quantum requests may include a bounded `quantum` object with `quantum_strategy` (`fixed` or `parameter_search`), `shots`, `seed`, `gamma`, `beta`, `gamma_grid`, `beta_grid`, `max_parameter_evaluations`, and `max_total_shots`. The HTTP API has no unsafe exact option.
+
+Errors use `{"error":{"code":"...","message":"...","details":{}}}`. Invalid envelopes and canonical problems return 400; intake states needing clarification or ambiguous classification return 409 from solve-intake; unsupported intake, capabilities, exact safety limits, and solver or validation failures return 422; unexpected internal failures return 500. The model route returns its structured Task 7 status with HTTP 200. OpenAPI is available at `/openapi.json`. This is a local MVP API, not a production deployment.
