@@ -61,6 +61,12 @@ from qit_solver.service import (
     solve,
     solve_competition,
     validate_and_record_candidate,
+    validate_problem_candidate,
+)
+from qit_solver.scheduling import (
+    SchedulingProblem, ScheduledJob, SchedulingCandidate, SchedulingValidationReport,
+    validate_scheduling_candidate, solve_scheduling_exact, solve_scheduling_heuristic,
+    estimate_exact_complexity,
 )
 from qit_solver.validator import (
     OBJECTIVE_INTEGRITY_MATCH,
@@ -128,4 +134,7 @@ __all__ = [
     "load_problem_from_file",
     "load_problem_from_json",
     "parse_problem_dict",
+    "SchedulingProblem", "ScheduledJob", "SchedulingCandidate", "SchedulingValidationReport",
+    "validate_scheduling_candidate", "solve_scheduling_exact", "solve_scheduling_heuristic",
+    "estimate_exact_complexity", "validate_problem_candidate",
 ]

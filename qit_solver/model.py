@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 
 from qit_solver.exceptions import ProblemValidationError
 
-SUPPORTED_PROBLEM_FAMILIES = ("constrained_resource_allocation",)
+SUPPORTED_PROBLEM_FAMILIES = ("constrained_resource_allocation", "parallel_machine_scheduling")
 DEFAULT_DROP_OPTION = "DROP"
 
 
@@ -104,7 +104,7 @@ def validate_resource_allocation_problem(problem: ResourceAllocationProblem) -> 
         raise ProblemValidationError("problem_id must be a non-empty string.")
 
     # 2. problem_type
-    if problem.problem_type not in SUPPORTED_PROBLEM_FAMILIES:
+    if problem.problem_type != "constrained_resource_allocation":
         raise ProblemValidationError(
             f"Unsupported problem_type '{problem.problem_type}'. Supported: {SUPPORTED_PROBLEM_FAMILIES}"
         )
@@ -245,7 +245,7 @@ def validate_resource_allocation_problem(problem: ResourceAllocationProblem) -> 
                 )
 
 
-def parse_problem_dict(data: Mapping[str, Any]) -> ResourceAllocationProblem:
+def _parse_resource_allocation_dict(data: Mapping[str, Any]) -> ResourceAllocationProblem:
     """Parse a problem dictionary into a ResourceAllocationProblem.
 
     Supports both standard schema and M2 benchmark instance schema.
@@ -373,7 +373,20 @@ def parse_problem_dict(data: Mapping[str, Any]) -> ResourceAllocationProblem:
     )
 
 
-def load_problem_from_json(json_content: str) -> ResourceAllocationProblem:
+def parse_problem_dict(data: Mapping[str, Any]):
+    """The single input dispatch boundary for supported problem families."""
+    if not isinstance(data, dict):
+        raise ProblemValidationError("Problem definition must be a dictionary.")
+    family = data.get("problem_type", data.get("problem_family"))
+    if family == "parallel_machine_scheduling":
+        from qit_solver.scheduling import parse_scheduling_dict
+        return parse_scheduling_dict(data)
+    if family == "constrained_resource_allocation":
+        return _parse_resource_allocation_dict(data)
+    raise ProblemValidationError(f"Unsupported problem_type {family!r}. Supported: {SUPPORTED_PROBLEM_FAMILIES}")
+
+
+def load_problem_from_json(json_content: str):
     """Parse problem from a JSON string."""
     try:
         data = json.loads(json_content)

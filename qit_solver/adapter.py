@@ -15,6 +15,8 @@ from qit_solver.constants import (
 )
 from qit_solver.exact_reference import solve_exact_reference
 from qit_solver.model import ResourceAllocationProblem
+from qit_solver.scheduling import (EXACT_SAFETY_BOUND, SchedulingProblem,
+                                   estimate_exact_complexity, solve_scheduling_exact, solve_scheduling_heuristic)
 from qit_solver.quantum_search import quantum_candidate
 from qit_solver.validator import CandidateAssignment
 
@@ -36,6 +38,10 @@ class SolverAdapter(abc.ABC):
     def solver_id(self) -> str:
         """Stable solver identifier."""
 
+    @property
+    def supported_problem_families(self) -> tuple[str, ...]:
+        return ("constrained_resource_allocation",)
+
     @abc.abstractmethod
     def can_solve(self, problem: ResourceAllocationProblem) -> SolverCapability:
         """Capability and structural feasibility check for a problem."""
@@ -56,12 +62,18 @@ class ExactReferenceAdapter(SolverAdapter):
     def solver_id(self) -> str:
         return EXACT_REFERENCE_SOLVER_ID
 
+    @property
+    def supported_problem_families(self) -> tuple[str, ...]:
+        return ("constrained_resource_allocation", "parallel_machine_scheduling")
+
     def can_solve(self, problem: ResourceAllocationProblem) -> SolverCapability:
-        if problem.problem_type != "constrained_resource_allocation":
+        if problem.problem_type not in self.supported_problem_families:
             return SolverCapability(
                 can_solve=False,
                 reason=f"Unsupported problem type '{problem.problem_type}' for exact solver.",
             )
+        if problem.problem_type == "parallel_machine_scheduling" and estimate_exact_complexity(problem) > EXACT_SAFETY_BOUND:
+            return SolverCapability(False, f"Scheduling exact safety bound {EXACT_SAFETY_BOUND} exceeded")
         return SolverCapability(can_solve=True)
 
     def solve(
@@ -69,6 +81,8 @@ class ExactReferenceAdapter(SolverAdapter):
         problem: ResourceAllocationProblem,
         config: Optional[Dict[str, Any]] = None,
     ) -> CandidateAssignment:
+        if problem.problem_type == "parallel_machine_scheduling":
+            return solve_scheduling_exact(problem)
         candidate = solve_exact_reference(problem)
         # Ensure solver provenance is explicit and immutable
         return CandidateAssignment(
@@ -87,8 +101,12 @@ class ClassicalHeuristicAdapter(SolverAdapter):
     def solver_id(self) -> str:
         return CLASSICAL_HEURISTIC_SOLVER_ID
 
+    @property
+    def supported_problem_families(self) -> tuple[str, ...]:
+        return ("constrained_resource_allocation", "parallel_machine_scheduling")
+
     def can_solve(self, problem: ResourceAllocationProblem) -> SolverCapability:
-        if problem.problem_type != "constrained_resource_allocation":
+        if problem.problem_type not in self.supported_problem_families:
             return SolverCapability(
                 can_solve=False,
                 reason=f"Unsupported problem type '{problem.problem_type}' for heuristic solver.",
@@ -100,6 +118,8 @@ class ClassicalHeuristicAdapter(SolverAdapter):
         problem: ResourceAllocationProblem,
         config: Optional[Dict[str, Any]] = None,
     ) -> CandidateAssignment:
+        if problem.problem_type == "parallel_machine_scheduling":
+            return solve_scheduling_heuristic(problem)
         cfg = config or {}
         max_restarts = cfg.get("max_restarts", 5)
         max_iterations = cfg.get("max_iterations_per_restart", 500)

@@ -1,0 +1,15 @@
+{
+  "problem_id": "scheduling-sample",
+  "problem_type": "parallel_machine_scheduling",
+  "jobs": ["A", "B", "C", "D"],
+  "machines": ["M1", "M2"],
+  "processing_times": {
+    "A": {"M1": 3, "M2": 5},
+    "B": {"M1": 4, "M2": 2},
+    "C": {"M1": 2, "M2": 3},
+    "D": {"M1": 4, "M2": 2}
+  },
+  "job_eligibility": {"D": ["M2"]},
+  "release_times": {"C": 1},
+  "due_dates": {"A": 8, "B": 8, "C": 8, "D": 8}
+}

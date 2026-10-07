@@ -23,11 +23,11 @@ from qit_solver.service import solve, solve_competition
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python3 -m qit_solver",
-        description="QIT Solver - Constrained Resource Allocation and Optimization Engine",
+        description="QIT Solver - Resource Allocation and Parallel Machine Scheduling",
     )
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
-    solve_parser = subparsers.add_parser("solve", help="Solve a resource allocation problem JSON")
+    solve_parser = subparsers.add_parser("solve", help="Solve a supported problem JSON")
     solve_parser.add_argument("problem_file", help="Path to problem JSON file")
     solve_parser.add_argument(
         "--solver",

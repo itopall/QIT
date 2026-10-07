@@ -29,6 +29,7 @@ from qit_solver.exceptions import (
 )
 from qit_solver.execution_plan import ExecutionPlan, build_execution_plan
 from qit_solver.model import ResourceAllocationProblem
+from qit_solver.scheduling import SchedulingProblem, SchedulingCandidate, validate_scheduling_candidate
 from qit_solver.registry import SolverRegistry, create_default_registry
 from qit_solver.selector import SolverDecision, compute_exact_search_space, select_solver
 from qit_solver.validator import (
@@ -78,7 +79,21 @@ class SolverResult:
         }
         if self.metadata is not None:
             d["metadata"] = dict(self.metadata)
+        d.update({"requested_solver_mode": (self.metadata or {}).get("requested_solver", self.solver_id),
+                  "selected_solver": self.solver_id, "objective_name": "total_cost",
+                  "objective_value": self.recalculated_objective, "solution": dict(self.assignment)})
         return d
+
+
+def validate_problem_candidate(problem, candidate):
+    """Single validator dispatch; candidate families cannot cross this boundary."""
+    if isinstance(problem, SchedulingProblem):
+        return validate_scheduling_candidate(problem, candidate)
+    if isinstance(problem, ResourceAllocationProblem):
+        if not isinstance(candidate, CandidateAssignment):
+            raise SolutionValidationError("Candidate belongs to another problem family")
+        return validate_candidate_solution(problem, candidate)
+    raise ProblemValidationError(f"Unsupported problem type {getattr(problem, 'problem_type', None)!r}")
 
 
 def validate_and_record_candidate(
@@ -91,7 +106,7 @@ def validate_and_record_candidate(
     Boundary rule: Never trust solver status, solver-reported objective, or claimed feasibility.
     """
     effective_solver_id = candidate.solver_id or claimed_solver_id or "unknown"
-    report = validate_candidate_solution(problem, candidate)
+    report = validate_problem_candidate(problem, candidate)
 
     is_accepted = True
     rejection_reasons: List[str] = []
@@ -149,6 +164,12 @@ def solve_competition(
     4. Select winner deterministically using recalculated objective.
     5. Handle failure isolation (one solver failure does not destroy competition).
     """
+    if isinstance(problem, SchedulingProblem):
+        from qit_solver.scheduling_service import scheduling_competition
+        return scheduling_competition(problem, requested_mode=requested_mode, threshold=threshold,
+                                      safety_guard=safety_guard, allow_unsafe_exact=allow_unsafe_exact,
+                                      registry=registry, candidate_pool_injected=candidate_pool_injected,
+                                      include_quantum=include_quantum)
     if registry is None:
         registry = create_default_registry()
 
@@ -323,6 +344,16 @@ def solve(
         SolverExecutionError: If solver execution fails, solver is unsupported, or safety guard is tripped.
         SolutionValidationError: If candidate solution fails validation (feasibility or objective integrity).
     """
+    if isinstance(problem, SchedulingProblem):
+        from qit_solver.scheduling_service import solve_scheduling
+        return solve_scheduling(problem, solver_id=solver_id, candidate=candidate,
+                                threshold=threshold, safety_guard=safety_guard,
+                                allow_unsafe_exact=allow_unsafe_exact, registry=registry,
+                                include_quantum=include_quantum)
+    if not isinstance(problem, ResourceAllocationProblem):
+        raise ProblemValidationError(f"Unsupported problem type {getattr(problem, 'problem_type', None)!r}")
+    if candidate is not None and not isinstance(candidate, CandidateAssignment):
+        raise SolutionValidationError("Candidate belongs to another problem family")
     if solver_id not in SUPPORTED_SOLVER_IDS:
         raise SolverExecutionError(
             f"Unsupported solver_id '{solver_id}'. Supported: {list(SUPPORTED_SOLVER_IDS)}"

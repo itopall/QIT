@@ -1,10 +1,27 @@
-# QIT Solver MVP — Constrained Resource Allocation Engine
+# QIT Solver MVP
 
-QIT Solver provides a production-oriented optimization platform and solver service for constrained resource allocation problems.
+QIT Solver supports two problem families through `solve(problem)` and the same CLI entry point.
 
-## Supported Problem Family
+## Supported Problem Families
 
-- `constrained_resource_allocation`
+```text
+QIT
+├── Resource Allocation
+│   ├── exact
+│   ├── classical
+│   └── experimental quantum
+└── Parallel Machine Scheduling
+    ├── exact
+    └── classical
+```
+
+Scheduling JSON uses `problem_type: "parallel_machine_scheduling"`, nonempty unique `jobs` and `machines`, and `processing_times[job][machine]` with finite positive durations. Optional `job_eligibility[job]` lists eligible machines; optional `release_times[job]` and `due_dates[job]` are finite nonnegative numbers. Every job runs once on one eligible machine after its release time. Jobs on a machine cannot overlap. The sole Scheduling objective is minimum makespan, the maximum job completion time. Due dates are retained as input data and do not change this objective.
+
+```bash
+python3 -m qit_solver solve examples/parallel_machine_scheduling_sample.json
+```
+
+`--solver auto` selects exact enumeration for small Scheduling instances and a deterministic list heuristic for larger ones. `--solver compare` runs both when exact enumeration is within its 50,000 schedule safety bound. `quantum_local` supports Resource Allocation only; its Task 5 status remains `EXPERIMENTAL_ONLY`.
 
 ## Architecture
 
