@@ -1,14 +1,12 @@
-"""Untrusted structured LLM proposals and deterministic verification.
-
-No vendor SDK is imported here. Providers may be registered by the application;
-the shipped runtime has no configured real provider.
-"""
+"""Untrusted structured LLM proposals and deterministic verification."""
 from __future__ import annotations
 
 import json
 import hashlib
 import math
 import re
+import os
+import importlib.util
 from copy import deepcopy
 from typing import Any, Protocol
 
@@ -40,7 +38,18 @@ def register_provider(name: str, provider: LLMProvider) -> None:
 
 
 def configured_llm_providers() -> list[str]:
+    _register_openai_if_available()
     return sorted(PROVIDERS)
+
+
+def _register_openai_if_available() -> None:
+    if "openai" in PROVIDERS:
+        if not os.getenv("OPENAI_API_KEY") or importlib.util.find_spec("openai") is None:
+            PROVIDERS.pop("openai")
+        return
+    if os.getenv("OPENAI_API_KEY") and importlib.util.find_spec("openai") is not None:
+        from qit_solver.providers.openai_provider import OpenAIProblemProposalProvider
+        register_provider("openai", OpenAIProblemProposalProvider())
 
 
 def _finite_json(value: Any) -> bool:
@@ -150,7 +159,8 @@ def verify_llm_proposal(text: str, data: dict[str, Any] | None, proposal: Any,
                 (e["source_excerpt"] for e in p["evidence"] if e["field"] == key), None)))
     # The deterministic interpreter independently preserves unsupported wording,
     # missing fields, aliases and contradictions. Provider analysis cannot erase it.
-    result.objective = objective
+    # An unsupported objective cannot be silently relabeled as a supported one.
+    result.objective = None if base.unsupported_requirements and base.objective is None else objective
     if base.objective is None and not base.unsupported_requirements:
         result.provenance.append(FieldEvidence("objective", objective, "INFERRED", "verified proposal"))
     required = ("tasks", "resources", "capacities", "cost_matrix") if family == RA else ("jobs", "machines", "processing_times")
@@ -174,6 +184,8 @@ def verify_llm_proposal(text: str, data: dict[str, Any] | None, proposal: Any,
 
 class LLMProblemInterpreter:
     def __init__(self, provider: str):
+        if provider == "openai":
+            _register_openai_if_available()
         if provider not in PROVIDERS:
             raise InterpretationFailure("INTERPRETER_UNAVAILABLE", "Requested LLM provider is unavailable")
         self.provider = provider
@@ -183,6 +195,6 @@ class LLMProblemInterpreter:
             raise DraftError("text must be nonempty and data must be an object")
         try:
             raw = PROVIDERS[self.provider].generate_problem_proposal(text, data or {})
-        except Exception as exc:
-            raise InterpretationFailure("PROVIDER_FAILURE", "LLM provider failed") from exc
+        except Exception:
+            raise InterpretationFailure("PROVIDER_FAILURE", "LLM provider failed") from None
         return verify_llm_proposal(text, data, raw, provider=self.provider)

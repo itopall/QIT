@@ -83,8 +83,8 @@ class DeterministicProblemInterpreter:
         digest = hashlib.sha256(json.dumps([text, data], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:20]
         d = ProblemDraft("draft-" + digest, text, data, None, None, {})
         low = text.lower()
-        ra_evidence = _has(r"\b(assign|assignment|allocat\w*)\b|\b(worker|resource)s?\b|\bcapacit\w*\b", low)
-        sched_evidence = _has(r"\b(schedul\w*|machin\w*|processing time|makespan)\b", low)
+        ra_evidence = _has(r"\b(assign|assignment|allocat\w*)\b|\b(worker|resource)s?\b|\bcapacit\w*\b|işleri?\s+çalışanlara|çalışan\w*|kaynaklara|atama\s+maliyet", low)
+        sched_evidence = _has(r"\b(schedul\w*|machin\w*|processing time|makespan)\b|makine\w*|üretim\s+iş\w*|planla", low)
         if ra_evidence and sched_evidence:
             d.ambiguities.append("Text contains both resource allocation and machine scheduling evidence")
         elif ra_evidence:
@@ -97,14 +97,14 @@ class DeterministicProblemInterpreter:
             d.ambiguities.append("No supported problem family is identified")
 
         unsupported = []
-        for pattern, label in ((r"sequence[- ]dependent|setup (?:time|cost)|cleaning setup", "sequence-dependent setup times"),
+        for pattern, label in ((r"sequence[- ]dependent|setup (?:time|cost)|cleaning setup|hazırlık\s+süre\w*|ürün\s+tipi\s+değiş", "sequence-dependent setup times"),
                                (r"energy consumption|energy cost", "energy consumption"),
-                               (r"employee satisfaction", "employee satisfaction")):
+                               (r"employee satisfaction|çalışan\s+memnuniyet", "employee satisfaction")):
             if _has(pattern, low):
                 unsupported.append(label)
         d.unsupported_requirements = unsupported
-        ra_obj = _has(r"minimi[sz]e (?:total )?(?:assignment )?cost|lowest total cost|total assignment cost|minimi[sz]ing total cost", low)
-        sched_obj = _has(r"makespan|finish (?:all )?jobs as early as possible|all jobs finish as early as possible|as quickly as possible|minimi[sz]e total schedule length", low)
+        ra_obj = _has(r"minimi[sz]e (?:total )?(?:assignment )?cost|lowest total cost|total assignment cost|minimi[sz]ing total cost|toplam\s+atama\s+maliyet\w*|atama\s+maliyet\w*\s+en\s+düşük", low)
+        sched_obj = _has(r"makespan|finish (?:all )?jobs as early as possible|all jobs finish as early as possible|as quickly as possible|minimi[sz]e total schedule length|mümkün\s+olan\s+en\s+kısa\s+(?:toplam\s+)?süre\w*|tüm\s+işler\s+mümkün\s+olan\s+en\s+kısa\s+süre\w*|toplam\s+bitiş\s+süre\w*\s+en\s+aza", low)
         text_obj = "total_cost" if ra_obj and not sched_obj else "makespan" if sched_obj and not ra_obj else None
         if ra_obj and sched_obj:
             d.ambiguities.append("Text names both supported objectives")
