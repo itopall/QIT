@@ -20,6 +20,7 @@ from qit_solver.model import load_problem_from_file
 from qit_solver.intake import intake, solve_intake, IntakeError
 from qit_solver.service import solve, solve_competition
 from qit_solver.draft import DeterministicProblemInterpreter
+from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -76,6 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     intake_parser.add_argument("--solver", choices=list(SUPPORTED_SOLVER_IDS), default=AUTO_SOLVER_ID)
     interpret_parser = subparsers.add_parser("interpret", help="Create an inspectable draft without solving")
     interpret_parser.add_argument("request_file", help="JSON object with text and optional data")
+    interpret_parser.add_argument("--interpreter", choices=("deterministic", "llm"), default="deterministic")
+    interpret_parser.add_argument("--provider", help="Explicit configured LLM provider")
 
     args = parser.parse_args(argv)
 
@@ -89,7 +92,14 @@ def main(argv: list[str] | None = None) -> int:
                 request = json.load(stream)
             if not isinstance(request, dict) or set(request) - {"text", "data"}:
                 raise ValueError("Expected object with text and optional data")
-            draft = DeterministicProblemInterpreter().interpret(request.get("text"), request.get("data"))
+            if args.interpreter == "deterministic":
+                if args.provider:
+                    raise ValueError("--provider requires --interpreter llm")
+                draft = DeterministicProblemInterpreter().interpret(request.get("text"), request.get("data"))
+            else:
+                if not args.provider:
+                    raise InterpretationFailure("INTERPRETER_UNAVAILABLE", "An available provider must be selected")
+                draft = LLMProblemInterpreter(args.provider).interpret(request.get("text"), request.get("data"))
             print(json.dumps(draft.to_dict(), indent=2, allow_nan=False))
             return 0
         if args.command in ("model", "solve-intake"):
@@ -145,6 +155,9 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(result.to_dict(), indent=2))
             return 0
 
+    except InterpretationFailure as exc:
+        print(f"Error [{exc.code}]: {exc}", file=sys.stderr)
+        return 2
     except QITSolverError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

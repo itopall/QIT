@@ -18,6 +18,7 @@ from qit_solver.quantum_search import DEFAULT_MAX_PARAMETER_EVALUATIONS, DEFAULT
 from qit_solver.registry import create_default_registry
 from qit_solver.service import solve
 from qit_solver.draft import DeterministicProblemInterpreter, DraftError, preview as draft_preview, draft_to_intake
+from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure, configured_llm_providers
 
 app = FastAPI(title="QIT Solver", version="v1")
 
@@ -176,17 +177,31 @@ def capabilities() -> dict[str, Any]:
             "objectives": {family: sorted(set(aliases.values())) for family, aliases in OBJECTIVES.items()},
             "intake_supported": True, "quantum_status": "EXPERIMENTAL_ONLY",
             "natural_language_draft": True, "natural_language_auto_solve": False,
-            "human_approval_required": True, "problem_draft_interpretation": "deterministic_mvp"}
+            "human_approval_required": True, "problem_draft_interpretation": "deterministic_mvp",
+            "deterministic_interpreter": True, "llm_interpreter_boundary": True,
+            "configured_llm_providers": configured_llm_providers()}
 
 
 @app.post("/v1/interpret")
 async def interpret_request(request: Request) -> JSONResponse:
     try:
         body = json.loads(await request.body(), parse_constant=_reject_constant)
-        if not isinstance(body, dict) or set(body) - {"text", "data"} or not _finite(body):
+        if not isinstance(body, dict) or set(body) - {"text", "data", "interpreter", "provider"} or not _finite(body):
             raise ValueError("Expected finite object with text and optional data")
-        draft = DeterministicProblemInterpreter().interpret(body.get("text"), body.get("data"))
+        interpreter = body.get("interpreter", "deterministic")
+        if interpreter == "deterministic":
+            if "provider" in body:
+                raise ValueError("provider requires llm interpreter")
+            draft = DeterministicProblemInterpreter().interpret(body.get("text"), body.get("data"))
+        elif interpreter == "llm":
+            if not isinstance(body.get("provider"), str):
+                raise APIError("INTERPRETER_UNAVAILABLE", "An available provider must be selected", 422)
+            draft = LLMProblemInterpreter(body["provider"]).interpret(body.get("text"), body.get("data"))
+        else:
+            raise APIError("INTERPRETER_UNAVAILABLE", "Requested interpreter is unavailable", 422)
         return JSONResponse({"draft": draft.to_dict(), "preview": draft_preview(draft)})
+    except InterpretationFailure as exc:
+        raise APIError(exc.code, str(exc), 422 if exc.code != "PROVIDER_FAILURE" else 502) from exc
     except (ValueError, UnicodeDecodeError, DraftError) as exc:
         raise APIError("INVALID_REQUEST", str(exc), 400) from exc
 

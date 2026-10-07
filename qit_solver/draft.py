@@ -58,9 +58,10 @@ class ProblemDraft:
     provenance: list[FieldEvidence] = field(default_factory=list)
     status: str = "INVALID"
     approval_status: str = "PENDING"
+    verification: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {**{k: v for k, v in vars(self).items() if k != "provenance"},
+        return {**{k: v for k, v in vars(self).items() if k != "provenance" and (k != "verification" or v is not None)},
                 "provenance": [item.to_dict() for item in self.provenance]}
 
 
@@ -239,7 +240,14 @@ def draft_to_intake(draft: ProblemDraft | dict[str, Any], *, approval: bool = Fa
     raw = draft.to_dict() if isinstance(draft, ProblemDraft) else draft
     if not isinstance(raw, dict) or raw.get("approval_status") not in ("PENDING", "APPROVED"):
         raise DraftError("Malformed draft approval state")
-    fresh = DeterministicProblemInterpreter().interpret(raw.get("source_text"), raw.get("structured_data"))
+    verification = raw.get("verification")
+    if verification is None:
+        fresh = DeterministicProblemInterpreter().interpret(raw.get("source_text"), raw.get("structured_data"))
+    else:
+        from qit_solver.llm_interpreter import verify_llm_proposal
+        if not isinstance(verification, dict) or set(verification) != {"interpreter", "provider", "proposal"} or verification["interpreter"] != "llm" or not isinstance(verification["provider"], str):
+            raise DraftError("Malformed LLM verification representation")
+        fresh = verify_llm_proposal(raw.get("source_text"), raw.get("structured_data"), verification["proposal"], provider=verification["provider"])
     expected = fresh.to_dict()
     received = dict(raw)
     received["approval_status"] = "PENDING"

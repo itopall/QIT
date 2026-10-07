@@ -382,3 +382,9 @@ python3 -m qit_solver interpret request.json
 ```
 
 This deterministic interpreter is deliberately limited. Unrecognized wording may need structured input or clarification; it is not a general-purpose NLP provider. Quantum behavior and exact solver guards remain with the existing solver service.
+
+### Verified LLM interpretation boundary (Task 11)
+
+`qit_solver.llm_interpreter.LLMProvider` is a vendor-neutral protocol. A provider returns a JSON object with exactly `proposed_family`, `proposed_objective`, `extracted_fields`, `missing_information`, `ambiguities`, `unsupported_requirements`, and `evidence`. Evidence entries contain `field`, `value`, and a `source_excerpt` from the original text. Extra fields, including `approved`, `solver`, and solution claims, are rejected. The deterministic verifier checks family, objective, aliases, structured-data conflicts, finite values, textual evidence, numeric and entity grounding, unsupported requirements, and strict Task-7 intake. It produces the same `ProblemDraft` used by the deterministic interpreter. LLM drafts carry a self-contained verification representation; approved drafts are reconstructed and compared in full before intake and solving.
+
+The default for `POST /v1/interpret` and `python3 -m qit_solver interpret request.json` remains `deterministic`. Explicit LLM selection uses `{"interpreter":"llm","provider":"name"}` in the API, or `--interpreter llm --provider name` in the CLI. Providers are registered explicitly with `register_provider`; unavailable names fail without fallback. No real provider SDK or credentials are configured in this repository. `/v1/capabilities` reports the available provider names, which is an empty list in the shipped runtime. Tests inject an offline fake provider and make no network calls.
