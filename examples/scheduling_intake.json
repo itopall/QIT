@@ -1,0 +1,10 @@
+{
+  "problem_id": "scheduling-intake-sample",
+  "objective": "min_makespan",
+  "operations": ["A", "B"],
+  "machines": ["M1", "M2"],
+  "durations": {"A": {"M1": 2, "M2": 4}, "B": {"M1": 3, "M2": 1}},
+  "eligible_machines": {"A": ["M1", "M2"], "B": ["M1", "M2"]},
+  "available_from": {"A": 0, "B": 0},
+  "deadlines": {"A": 5, "B": 5}
+}

@@ -1,0 +1,11 @@
+{
+  "problem_id": "allocation-intake-sample",
+  "objective": "min_total_cost",
+  "items": ["A", "B"],
+  "resources": ["R1", "R2"],
+  "resource_limits": {"R1": 1, "R2": 1},
+  "costs": {"A": {"R1": 1, "R2": 4}, "B": {"R1": 3, "R2": 2}},
+  "eligible_resources": {"A": ["R1", "R2", "DROP"], "B": ["R1", "R2", "DROP"]},
+  "allow_unassigned": true,
+  "unassigned_penalty": {"A": 10, "B": 10}
+}

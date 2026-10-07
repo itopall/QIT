@@ -17,6 +17,7 @@ from qit_solver.constants import (
 )
 from qit_solver.exceptions import QITSolverError
 from qit_solver.model import load_problem_from_file
+from qit_solver.intake import intake, solve_intake, IntakeError
 from qit_solver.service import solve, solve_competition
 
 
@@ -65,13 +66,34 @@ def main(argv: list[str] | None = None) -> int:
     solve_parser.add_argument("--max-parameter-evaluations", type=int, default=16)
     solve_parser.add_argument("--max-total-shots", type=int, default=16384)
 
+    model_parser = subparsers.add_parser("model", help="Classify and construct a canonical problem without solving")
+    model_parser.add_argument("problem_file")
+    model_parser.add_argument("--strict", action="store_true")
+    intake_parser = subparsers.add_parser("solve-intake", help="Model structured input and solve it")
+    intake_parser.add_argument("problem_file")
+    intake_parser.add_argument("--strict", action="store_true")
+    intake_parser.add_argument("--solver", choices=list(SUPPORTED_SOLVER_IDS), default=AUTO_SOLVER_ID)
+
     args = parser.parse_args(argv)
 
-    if args.command != "solve":
+    if args.command not in ("solve", "model", "solve-intake"):
         parser.print_help(sys.stderr)
         return 1
 
     try:
+        if args.command in ("model", "solve-intake"):
+            with open(args.problem_file, encoding="utf-8") as stream:
+                data = json.load(stream)
+            modeled = intake(data, strict=args.strict)
+            if args.command == "model":
+                print(json.dumps(modeled.to_dict(), indent=2, allow_nan=False))
+                return 0 if modeled.status == "READY" else 2
+            if modeled.status != "READY":
+                print(json.dumps(modeled.to_dict(), indent=2, allow_nan=False))
+                return 2
+            result = solve_intake(data, strict=args.strict, solver_id=args.solver)
+            print(json.dumps(result.to_dict(), indent=2))
+            return 0
         problem = load_problem_from_file(args.problem_file)
         quantum_config = {
             "quantum_strategy": args.quantum_strategy, "shots": args.quantum_shots,

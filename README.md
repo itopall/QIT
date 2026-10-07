@@ -292,3 +292,39 @@ The current gate requires complete searched-solver validity, at least 87.5% fixt
 ```bash
 python3 -m pytest tests/
 ```
+
+## Structured intake (Task 7)
+
+```text
+External structured data
+        ↓
+QIT Intake
+        ↓
+Canonical optimization problem
+        ↓
+QIT Solver
+```
+
+`intake(data, strict=False)` classifies and validates without running a solver. Its JSON-serializable result reports `READY`, `NEEDS_CLARIFICATION`, `AMBIGUOUS`, `UNSUPPORTED`, or `INVALID`, with classification reasons, field mappings, missing fields, unconsumed fields, warnings, normalized input, and (only when ready) the canonical problem. `solve_intake(data, solver_id="auto", strict=False)` passes a ready canonical model to the existing `solve()` service; unsuccessful intake raises `IntakeError` with the structured result at `.result`.
+
+The only objectives are `total_cost` / `min_total_cost` / `minimize_total_cost` for Resource Allocation and `makespan` / `min_makespan` / `minimize_makespan` for Scheduling. An explicitly supplied `problem_kind` or `problem_type` takes precedence when compatible. Without one, distinctive family fields determine classification; evidence for both families is ambiguous. Canonical problems with `problem_type` may omit `objective` because each canonical family fixes it. Other structured intake requires an objective. Missing capacities, processing times, or other required fields are reported; intake never estimates them. Canonical validators still check values and feasibility.
+
+| Resource Allocation alias | Canonical field | Scheduling alias | Canonical field |
+| --- | --- | --- | --- |
+| `items` | `tasks` | `operations` | `jobs` |
+| `resource_limits` | `capacities` | `workers` | `machines` |
+| `costs` | `cost_matrix` | `durations` | `processing_times` |
+| `eligible_resources` | `task_eligibility` | `eligible_machines` | `job_eligibility` |
+| `allow_unassigned` | `drop_enabled` | `available_from` | `release_times` |
+| `unassigned_penalty` | `drop_penalties` | `deadlines` | `due_dates` |
+
+`unassigned_penalty` is a per-task mapping, matching canonical `drop_penalties`. Canonical and alias fields may coexist only if their values are equal. Unknown fields appear in `unconsumed_fields` and structured warnings; `strict=True` rejects them.
+
+```bash
+python3 -m qit_solver model examples/resource_allocation_intake.json
+python3 -m qit_solver model examples/scheduling_intake.json --strict
+python3 -m qit_solver solve-intake examples/resource_allocation_intake.json
+python3 -m qit_solver solve-intake examples/scheduling_intake.json
+```
+
+`solve-intake --solver quantum_local` remains an explicit Resource Allocation request only. Scheduling has no quantum solver, and classification never routes based on solver fields.
