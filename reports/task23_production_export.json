@@ -1,0 +1,161 @@
+{
+  "problem": {
+    "problem_id": "web-local",
+    "problem_type": "parallel_machine_scheduling",
+    "jobs": [
+      "Parça-A",
+      "Parça-B",
+      "Parça-C"
+    ],
+    "machines": [
+      "CNC-1",
+      "CNC-2",
+      "Lazer-1"
+    ],
+    "processing_times": {
+      "Parça-A": {
+        "CNC-1": 10,
+        "CNC-2": 14,
+        "Lazer-1": 8
+      },
+      "Parça-B": {
+        "CNC-1": 6,
+        "CNC-2": 7,
+        "Lazer-1": 12
+      },
+      "Parça-C": {
+        "CNC-1": 15,
+        "CNC-2": 9,
+        "Lazer-1": 11
+      }
+    }
+  },
+  "result": {
+    "problem_id": "web-local",
+    "problem_type": "parallel_machine_scheduling",
+    "requested_solver_mode": "auto",
+    "selected_solver": "exact_reference",
+    "validation_status": "VALID",
+    "objective_name": "makespan",
+    "objective_value": 9,
+    "solution": [
+      {
+        "job_id": "Parça-A",
+        "machine_id": "Lazer-1",
+        "start_time": 0,
+        "completion_time": 8
+      },
+      {
+        "job_id": "Parça-B",
+        "machine_id": "CNC-1",
+        "start_time": 0,
+        "completion_time": 6
+      },
+      {
+        "job_id": "Parça-C",
+        "machine_id": "CNC-2",
+        "start_time": 0,
+        "completion_time": 9
+      }
+    ],
+    "metadata": {
+      "method": "exhaustive_order_and_machine_enumeration",
+      "estimated_complexity": 162,
+      "schedules_evaluated": 162,
+      "safety_bound": 50000,
+      "estimated_exact_complexity": 162,
+      "threshold": 10000,
+      "selection_reason": "auto: selected exact_reference from complexity 162"
+    }
+  },
+  "analysis": {
+    "problem_id": "web-local",
+    "problem_type": "parallel_machine_scheduling",
+    "solver": "exact_reference",
+    "validation_status": "VALID",
+    "objective_name": "makespan",
+    "objective_value": 9,
+    "optimality_status": "PROVEN_MODEL_OPTIMUM",
+    "quantum_status": null,
+    "summary": [
+      "Çözüm geçerli. Tüm işler 9 zaman biriminde tamamlanmaktadır.",
+      "CNC-1 kullanım oranı %66.7.",
+      "CNC-2 kullanım oranı %100.",
+      "Lazer-1 kullanım oranı %88.9.",
+      "Bu çözüm mevcut matematiksel model için optimaldir."
+    ],
+    "metrics": {
+      "jobs": [
+        {
+          "job": "Parça-A",
+          "machine": "Lazer-1",
+          "start": 0,
+          "finish": 8,
+          "duration": 8
+        },
+        {
+          "job": "Parça-B",
+          "machine": "CNC-1",
+          "start": 0,
+          "finish": 6,
+          "duration": 6
+        },
+        {
+          "job": "Parça-C",
+          "machine": "CNC-2",
+          "start": 0,
+          "finish": 9,
+          "duration": 9
+        }
+      ],
+      "machines": [
+        {
+          "machine": "CNC-1",
+          "sequence": [
+            {
+              "job": "Parça-B",
+              "machine": "CNC-1",
+              "start": 0,
+              "finish": 6,
+              "duration": 6
+            }
+          ],
+          "busy_time": 6,
+          "idle_time": 3,
+          "utilization_percent": 66.7
+        },
+        {
+          "machine": "CNC-2",
+          "sequence": [
+            {
+              "job": "Parça-C",
+              "machine": "CNC-2",
+              "start": 0,
+              "finish": 9,
+              "duration": 9
+            }
+          ],
+          "busy_time": 9,
+          "idle_time": 0,
+          "utilization_percent": 100
+        },
+        {
+          "machine": "Lazer-1",
+          "sequence": [
+            {
+              "job": "Parça-A",
+              "machine": "Lazer-1",
+              "start": 0,
+              "finish": 8,
+              "duration": 8
+            }
+          ],
+          "busy_time": 8,
+          "idle_time": 1,
+          "utilization_percent": 88.9
+        }
+      ],
+      "makespan": 9
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "baseline": [
+    200,
+    "Çözüm tamamlandı: doğrulandı.",
+    "Temel Senaryo\nDoğrulama\nVALID\nKullanılan Çözücü\nKesin Çözüm\nToplam Maliyet\n4\nOptimallik\nBu model için optimal\n\nKesin Çözüm: QIT bu model için tüm gerekli çözüm uzayını değerlendirerek optimal çözümü doğruladı.\n\nKarar Özeti\n\nÇözüm geçerli. Toplam Maliyet: 4.\n\n3/3 görev çalışanlara atanmıştır.\n\nR1, R2 kapasitesi tamamen kullanılmaktadır.\n\nBu çözüm mevcut matematiksel model için optimaldir.\n\nİşlerin çalışanlara dağılımı\nİş / Görev\tKaynak\tMaliyet\nT1\tR1\t1\nT2\tR2\t1\nT3\tR1\t2\n\nToplam: 1 + 1 + 2 = 4\n\nÇalışan Kapasitesi\nKaynak\tKullanım\tKalan kapasite\tOran\tTam dolu\nR1\t2/2\t0\t%100\tEvet\nR2\t1/1\t0\t%100\tEvet\nÇözücüleri Karşılaştır\nJSON İndir\nWhat-If Analizi\nKaynak kapasitesi\nR1\nR2\nYeni iş kapasitesi\nSenaryoyu Çöz\nTemel Senaryoya Dön"
+  ],
+  "infeasible": {
+    "http": 200,
+    "message": "Senaryo Etkisi\n\nR1 kapasitesi 2 → 0 azaltıldı.\n\nR1 bugün yalnızca 0 iş yapabilir.\n\nBu senaryoda geçerli çözüm bulunamadı.\n\nBu koşullarda tüm işler atanamıyor. Toplam çalışan kapasitesi 1, atanması gereken iş sayısı ise 3.\n\nOlası seçenekler: Bir çalışanın kapasitesini artırın. Ek çalışan ekleyin. Görev bırakmaya izin verin.",
+    "baseline_retained": true
+  },
+  "infeasible_retry": 200,
+  "invalid": {
+    "http": 200,
+    "model_status": "INVALID",
+    "message": "Bu koşullarda tüm işler atanamıyor. Toplam çalışan kapasitesi 0, atanması gereken iş sayısı ise 3.",
+    "stale_result": false
+  },
+  "disconnect": {
+    "message": "Yerel sunucuya bağlanılamadı. Sunucuyu başlatıp yeniden deneyin.",
+    "stale_result": false
+  },
+  "disconnect_recovery": [
+    200,
+    "Çözüm tamamlandı: doğrulandı.",
+    "Temel Senaryo\nDoğrulama\nVALID\nKullanılan Çözücü\nKesin Çözüm\nToplam Maliyet\n4\nOptimallik\nBu model için optimal\n\nKesin Çözüm: QIT bu model için tüm gerekli çözüm uzayını değerlendirerek optimal çözümü doğruladı.\n\nKarar Özeti\n\nÇözüm geçerli. Toplam Maliyet: 4.\n\n3/3 görev çalışanlara atanmıştır.\n\nR1, R2 kapasitesi tamamen kullanılmaktadır.\n\nBu çözüm mevcut matematiksel model için optimaldir.\n\nİşlerin çalışanlara dağılımı\nİş / Görev\tKaynak\tMaliyet\nT1\tR1\t1\nT2\tR2\t1\nT3\tR1\t2\n\nToplam: 1 + 1 + 2 = 4\n\nÇalışan Kapasitesi\nKaynak\tKullanım\tKalan kapasite\tOran\tTam dolu\nR1\t2/2\t0\t%100\tEvet\nR2\t1/1\t0\t%100\tEvet\nÇözücüleri Karşılaştır\nJSON İndir\nWhat-If Analizi\nKaynak kapasitesi\nR1\nR2\nYeni iş kapasitesi\nSenaryoyu Çöz\nTemel Senaryoya Dön"
+  ],
+  "timeout": [
+    504,
+    "Çözüm için ayrılan süre doldu. Daha küçük bir problem veya sezgisel yöntemle yeniden deneyin.",
+    "Çözüm için ayrılan süre doldu. Daha küçük bir problem veya sezgisel yöntemle yeniden deneyin."
+  ],
+  "timeout_recovery": 200,
+  "capacity": [
+    503,
+    "Çözücü kapasitesi dolu. Biraz sonra yeniden deneyin.",
+    "Çözücü kapasitesi dolu. Biraz sonra yeniden deneyin."
+  ],
+  "capacity_holder": 200,
+  "capacity_recovery": [
+    200,
+    "Çözüm tamamlandı: doğrulandı.",
+    "Temel Senaryo\nDoğrulama\nVALID\nKullanılan Çözücü\nKesin Çözüm\nToplam Maliyet\n4\nOptimallik\nBu model için optimal\n\nKesin Çözüm: QIT bu model için tüm gerekli çözüm uzayını değerlendirerek optimal çözümü doğruladı.\n\nKarar Özeti\n\nÇözüm geçerli. Toplam Maliyet: 4.\n\n3/3 görev çalışanlara atanmıştır.\n\nR1, R2 kapasitesi tamamen kullanılmaktadır.\n\nBu çözüm mevcut matematiksel model için optimaldir.\n\nİşlerin çalışanlara dağılımı\nİş / Görev\tKaynak\tMaliyet\nT1\tR1\t1\nT2\tR2\t1\nT3\tR1\t2\n\nToplam: 1 + 1 + 2 = 4\n\nÇalışan Kapasitesi\nKaynak\tKullanım\tKalan kapasite\tOran\tTam dolu\nR1\t2/2\t0\t%100\tEvet\nR2\t1/1\t0\t%100\tEvet\nÇözücüleri Karşılaştır\nJSON İndir\nWhat-If Analizi\nKaynak kapasitesi\nR1\nR2\nYeni iş kapasitesi\nSenaryoyu Çöz\nTemel Senaryoya Dön"
+  ]
+}

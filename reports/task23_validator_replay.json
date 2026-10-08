@@ -1,0 +1,31 @@
+{
+  "workforce": {
+    "is_structurally_valid": true,
+    "is_feasible": true,
+    "recalculated_objective": 1625.0,
+    "resource_usage": {
+      "Ahmet": 1,
+      "Mehmet": 2,
+      "Ayşe": 1
+    },
+    "capacity_violations": {
+      "Ahmet": 0,
+      "Mehmet": 0,
+      "Ayşe": 0
+    },
+    "total_capacity_violations": 0,
+    "validation_status": "VALID",
+    "objective_integrity_status": "MATCH",
+    "is_objective_consistent": true,
+    "error_messages": []
+  },
+  "production": {
+    "validation_status": "VALID",
+    "is_structurally_valid": true,
+    "is_feasible": true,
+    "recalculated_objective": 9,
+    "objective_integrity_status": "MATCH",
+    "is_objective_consistent": true,
+    "error_messages": []
+  }
+}

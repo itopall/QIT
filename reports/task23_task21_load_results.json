@@ -1,0 +1,1129 @@
+{
+  "config": {
+    "concurrency": [
+      1,
+      2,
+      3,
+      5,
+      10
+    ],
+    "sequential": 100,
+    "timeout_seconds": 1.5,
+    "total_budget_seconds": 150,
+    "max_active_per_worker": 2,
+    "workers_primary": 1,
+    "fixture": "examples/resource_allocation_sample.json; exact_reference"
+  },
+  "environment": {
+    "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+    "python": "3.10.12",
+    "uvicorn": "Running uvicorn 0.52.1 with CPython 3.10.12 on Linux"
+  },
+  "cgroup_v2": {
+    "v2": true,
+    "memory_controller": true,
+    "own_cgroup": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/snap.code.code-f1402f30-9b8d-42e6-9566-90bd567f9f5a.scope",
+    "writable_child_cgroup": true,
+    "status": "AVAILABLE"
+  },
+  "load": [
+    {
+      "requests": 1,
+      "started_expected": true,
+      "observed_active": 1,
+      "statuses": {
+        "200": 1
+      },
+      "success_valid": 1,
+      "busy": 0,
+      "timeout": 0,
+      "error": 0,
+      "latency_seconds": {
+        "min": 0.403,
+        "median": 0.403,
+        "max": 0.403
+      },
+      "health_during_load": true,
+      "processes_cleaned": true,
+      "recovery": {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3489
+      },
+      "requests_detail": [
+        {
+          "http": 200,
+          "code": null,
+          "validation": "VALID",
+          "seconds": 0.403
+        }
+      ]
+    },
+    {
+      "requests": 2,
+      "started_expected": true,
+      "observed_active": 2,
+      "statuses": {
+        "200": 2
+      },
+      "success_valid": 2,
+      "busy": 0,
+      "timeout": 0,
+      "error": 0,
+      "latency_seconds": {
+        "min": 0.4114,
+        "median": 0.4156,
+        "max": 0.4199
+      },
+      "health_during_load": true,
+      "processes_cleaned": true,
+      "recovery": {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3375
+      },
+      "requests_detail": [
+        {
+          "http": 200,
+          "code": null,
+          "validation": "VALID",
+          "seconds": 0.4199
+        },
+        {
+          "http": 200,
+          "code": null,
+          "validation": "VALID",
+          "seconds": 0.4114
+        }
+      ]
+    },
+    {
+      "requests": 3,
+      "started_expected": true,
+      "observed_active": 2,
+      "statuses": {
+        "200": 2,
+        "503": 1
+      },
+      "success_valid": 2,
+      "busy": 1,
+      "timeout": 0,
+      "error": 0,
+      "latency_seconds": {
+        "min": 0.0646,
+        "median": 0.4253,
+        "max": 0.4258
+      },
+      "health_during_load": true,
+      "processes_cleaned": true,
+      "recovery": {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3551
+      },
+      "requests_detail": [
+        {
+          "http": 200,
+          "code": null,
+          "validation": "VALID",
+          "seconds": 0.4258
+        },
+        {
+          "http": 200,
+          "code": null,
+          "validation": "VALID",
+          "seconds": 0.4253
+        },
+        {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.0646
+        }
+      ]
+    },
+    {
+      "requests": 5,
+      "started_expected": true,
+      "observed_active": 2,
+      "statuses": {
+        "200": 2,
+        "503": 3
+      },
+      "success_valid": 2,
+      "busy": 3,
+      "timeout": 0,
+      "error": 0,
+      "latency_seconds": {
+        "min": 0.1015,
+        "median": 0.1026,
+        "max": 0.478
+      },
+      "health_during_load": true,
+      "processes_cleaned": true,
+      "recovery": {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3672
+      },
+      "requests_detail": [
+        {
+          "http": 200,
+          "code": null,
+          "validation": "VALID",
+          "seconds": 0.4679
+        },
+        {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.1026
+        },
+        {
+          "http": 200,
+          "code": null,
+          "validation": "VALID",
+          "seconds": 0.478
+        },
+        {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.1024
+        },
+        {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.1015
+        }
+      ]
+    },
+    {
+      "requests": 10,
+      "started_expected": true,
+      "observed_active": 2,
+      "statuses": {
+        "503": 8,
+        "200": 2
+      },
+      "success_valid": 2,
+      "busy": 8,
+      "timeout": 0,
+      "error": 0,
+      "latency_seconds": {
+        "min": 0.1417,
+        "median": 0.1796,
+        "max": 0.5415
+      },
+      "health_during_load": true,
+      "processes_cleaned": true,
+      "recovery": {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3589
+      },
+      "requests_detail": [
+        {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.1718
+        },
+        {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.1596
+        },
+        {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.1425
+        },
+        {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.1894
+        },
+        {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.1884
+        },
+        {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.1874
+        },
+        {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.1417
+        },
+        {
+          "http": 200,
+          "code": null,
+          "validation": "VALID",
+          "seconds": 0.5415
+        },
+        {
+          "http": 200,
+          "code": null,
+          "validation": "VALID",
+          "seconds": 0.5086
+        },
+        {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.1661
+        }
+      ]
+    }
+  ],
+  "faults": {
+    "timeout": {
+      "result": {
+        "http": 504,
+        "code": "solver_timeout",
+        "validation": null,
+        "seconds": 1.5376
+      },
+      "pids": [
+        250297
+      ],
+      "tree_at_runtime": [],
+      "processes_cleaned": true,
+      "health": true,
+      "recovery": {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3318
+      }
+    },
+    "crash": {
+      "result": {
+        "http": 500,
+        "code": "solver_execution_failed",
+        "validation": null,
+        "seconds": 0.0741
+      },
+      "pids": [
+        250319
+      ],
+      "tree_at_runtime": [],
+      "processes_cleaned": true,
+      "health": true,
+      "recovery": {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3359
+      }
+    },
+    "tree": {
+      "result": {
+        "http": 504,
+        "code": "solver_timeout",
+        "validation": null,
+        "seconds": 1.5381
+      },
+      "pids": [
+        250333,
+        250331,
+        250334
+      ],
+      "tree_at_runtime": [
+        {
+          "pid": 250333,
+          "rlimit_as_bytes": 536870912,
+          "rss_kib": 17784
+        },
+        {
+          "pid": 250331,
+          "rlimit_as_bytes": 536870912,
+          "rss_kib": 18012
+        },
+        {
+          "pid": 250334,
+          "rlimit_as_bytes": 536870912,
+          "rss_kib": 8712
+        }
+      ],
+      "processes_cleaned": true,
+      "health": true,
+      "recovery": {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3509
+      }
+    }
+  },
+  "client_disconnect": {
+    "started": true,
+    "pids": [
+      250337
+    ],
+    "cleaned_after_disconnect": true,
+    "health": true,
+    "recovery": {
+      "http": 200,
+      "code": null,
+      "validation": "VALID",
+      "seconds": 0.3395
+    }
+  },
+  "failure_isolation": {
+    "barrier_started": true,
+    "failure": {
+      "http": 500,
+      "code": "solver_execution_failed",
+      "validation": null,
+      "seconds": 0.0747
+    },
+    "other_process_survived": true,
+    "other_result": {
+      "http": 200,
+      "code": null,
+      "validation": "VALID",
+      "seconds": 0.4382
+    },
+    "cleaned": true,
+    "recovery": {
+      "http": 200,
+      "code": null,
+      "validation": "VALID",
+      "seconds": 0.3472
+    }
+  },
+  "invalid_request": {
+    "result": {
+      "http": 400,
+      "code": "INVALID_PROBLEM",
+      "validation": null,
+      "seconds": 0.0321
+    },
+    "recovery": {
+      "http": 200,
+      "code": null,
+      "validation": "VALID",
+      "seconds": 0.3517
+    }
+  },
+  "sequential": {
+    "count": 100,
+    "statuses": {
+      "200": 100
+    },
+    "all_valid": true,
+    "latency_median": 0.3513,
+    "latency_max": 0.4107,
+    "memory": [
+      {
+        "after": 0,
+        "rss_kib": 126084
+      },
+      {
+        "after": 25,
+        "rss_kib": 126088
+      },
+      {
+        "after": 50,
+        "rss_kib": 126100
+      },
+      {
+        "after": 75,
+        "rss_kib": 126124
+      },
+      {
+        "after": 100,
+        "rss_kib": 126140
+      }
+    ],
+    "health": true,
+    "direct_solver_children_after_100": [],
+    "recovery": {
+      "http": 200,
+      "code": null,
+      "validation": "VALID",
+      "seconds": 0.3454
+    },
+    "details": [
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3383
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3405
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3514
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3544
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3543
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3636
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3647
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3672
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.4107
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3526
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3524
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3393
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3494
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3383
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3395
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3408
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3459
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3415
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.334
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3435
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3452
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3339
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3386
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3396
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3421
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.345
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3417
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3471
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3502
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3502
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3545
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3425
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3436
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3411
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3398
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3385
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3551
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3467
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3442
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3436
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3424
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3538
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3539
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3502
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3496
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3447
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3865
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3697
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3798
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.398
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3688
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.375
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3534
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3603
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3495
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3476
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3634
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3584
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3513
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3449
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3831
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3578
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3563
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3817
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3638
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3791
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3918
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3436
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.373
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3432
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3603
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3602
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3548
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3999
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3426
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3506
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.36
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3489
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3463
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3788
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3563
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3539
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3635
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.355
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3503
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3609
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.354
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3776
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3727
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3501
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3497
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3683
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3491
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3531
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3476
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3498
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.359
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3557
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.362
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.3464
+      }
+    ]
+  },
+  "multi_worker": {
+    "workers": 2,
+    "requests": 8,
+    "statuses": {
+      "503": 5,
+      "200": 3
+    },
+    "marked_active": 0,
+    "health": true,
+    "cleaned": true,
+    "details": [
+      {
+        "http": 503,
+        "code": "solver_busy",
+        "validation": null,
+        "seconds": 0.1539
+      },
+      {
+        "http": 503,
+        "code": "solver_busy",
+        "validation": null,
+        "seconds": 0.1356
+      },
+      {
+        "http": 503,
+        "code": "solver_busy",
+        "validation": null,
+        "seconds": 0.154
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.5068
+      },
+      {
+        "http": 503,
+        "code": "solver_busy",
+        "validation": null,
+        "seconds": 0.1347
+      },
+      {
+        "http": 503,
+        "code": "solver_busy",
+        "validation": null,
+        "seconds": 0.1463
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.4967
+      },
+      {
+        "http": 200,
+        "code": null,
+        "validation": "VALID",
+        "seconds": 0.504
+      }
+    ]
+  },
+  "elapsed_seconds": 48.36
+}

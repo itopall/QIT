@@ -1,0 +1,90 @@
+{
+  "workforce": [
+    {
+      "case": "valid_csv",
+      "http": 200,
+      "accepted": true,
+      "message": "Verileri inceleyin ve açıkça onaylayın. Optimizasyon başlamadı."
+    },
+    {
+      "case": "valid_xlsx",
+      "http": 200,
+      "accepted": true,
+      "message": "Verileri inceleyin ve açıkça onaylayın. Optimizasyon başlamadı."
+    },
+    {
+      "case": "missing_column",
+      "http": 422,
+      "accepted": false,
+      "message": "Çalışan sayısı: 0 · İş sayısı: 4\n\nİş\tSüre (saat)\tGerekli yetkinlik\nMontaj\t2\tMontaj\nPaketleme\t1\tPaketleme\nKalite Kontrol\t1.5\tKalite Kontrol\nSevkiyat\t1\tSevkiyat\n\nemployees.csv, satır 1: Başlıklar tam ve sırayla şu alanlar olmalıdır: name, capacity, hou"
+    },
+    {
+      "case": "bad_type",
+      "http": 422,
+      "accepted": false,
+      "message": "Çalışan sayısı: 0 · İş sayısı: 4\n\nİş\tSüre (saat)\tGerekli yetkinlik\nMontaj\t2\tMontaj\nPaketleme\t1\tPaketleme\nKalite Kontrol\t1.5\tKalite Kontrol\nSevkiyat\t1\tSevkiyat\n\nemployees.csv, satır 2, sütun capacity: Geçerli, sonlu ve izin verilen aralıkta bir sayı g"
+    },
+    {
+      "case": "empty",
+      "http": 422,
+      "accepted": false,
+      "message": "Çalışan sayısı: 0 · İş sayısı: 4\n\nİş\tSüre (saat)\tGerekli yetkinlik\nMontaj\t2\tMontaj\nPaketleme\t1\tPaketleme\nKalite Kontrol\t1.5\tKalite Kontrol\nSevkiyat\t1\tSevkiyat\n\nemployees.csv, satır 1: Başlıklar tam ve sırayla şu alanlar olmalıdır: name, capacity, hou"
+    },
+    {
+      "case": "duplicate",
+      "http": 422,
+      "accepted": false,
+      "message": "Çalışan sayısı: 2 · İş sayısı: 4\n\nÇalışan\tİş kapasitesi\tSaatlik maliyet\tYetkinlikler\nA\t1\t3\tX\na\t1\t3\tX\nİş\tSüre (saat)\tGerekli yetkinlik\nMontaj\t2\tMontaj\nPaketleme\t1\tPaketleme\nKalite Kontrol\t1.5\tKalite Kontrol\nSevkiyat\t1\tSevkiyat\n\nemployees.csv, satır 3,"
+    },
+    {
+      "case": "edit_after_upload",
+      "old": "300",
+      "new": "301",
+      "validation": "VALID"
+    }
+  ],
+  "production": [
+    {
+      "case": "valid_csv",
+      "http": 200,
+      "accepted": true,
+      "message": "Verileri inceleyip açıkça onaylayın. Çözüm başlamadı."
+    },
+    {
+      "case": "valid_xlsx",
+      "http": 200,
+      "accepted": true,
+      "message": "Verileri inceleyip açıkça onaylayın. Çözüm başlamadı."
+    },
+    {
+      "case": "missing_column",
+      "http": 422,
+      "accepted": false,
+      "message": "Makine sayısı: 3 · İş sayısı: 0\n\nMakine\nCNC-1\nCNC-2\nLazer-1\n\njobs.csv, satır 1: Başlıklar tam ve sırayla şu alanlar olmalıdır: name, processing_times, eligible_machines."
+    },
+    {
+      "case": "bad_type",
+      "http": 422,
+      "accepted": false,
+      "message": "Makine sayısı: 3 · İş sayısı: 0\n\nMakine\nCNC-1\nCNC-2\nLazer-1\n\njobs.csv, satır 2, sütun processing_times: İşlem süreleri pozitif ve sonlu sayılardan oluşan geçerli JSON nesnesi olmalıdır.\n\njobs.csv: En az bir veri satırı gereklidir."
+    },
+    {
+      "case": "empty",
+      "http": 422,
+      "accepted": false,
+      "message": "Makine sayısı: 3 · İş sayısı: 0\n\nMakine\nCNC-1\nCNC-2\nLazer-1\n\njobs.csv, satır 1: Başlıklar tam ve sırayla şu alanlar olmalıdır: name, processing_times, eligible_machines."
+    },
+    {
+      "case": "duplicate",
+      "http": 422,
+      "accepted": false,
+      "message": "Makine sayısı: 1 · İş sayısı: 3\n\nMakine\nCNC-1\nÜretim işi\tİşlem süreleri\tUygun makineler\nParça-A\tLazer-1: 9\t\nParça-B\tCNC-1: 6 · CNC-2: 6\tCNC-1\nParça-C\tCNC-1: 4 · CNC-2: 4\tCNC-1\n\nmachines.csv, satır 3, sütun name: Yinelenen ad.\n\njobs.csv, satır 2, sütu"
+    },
+    {
+      "case": "edit_after_upload",
+      "old": "",
+      "new": "11",
+      "validation": "VALID"
+    }
+  ]
+}

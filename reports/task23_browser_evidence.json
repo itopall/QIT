@@ -1,0 +1,62 @@
+{
+  "workforce": {
+    "http": [
+      {
+        "path": "/v1/business/workforce/model",
+        "status": 200
+      },
+      {
+        "path": "/v1/decision/solve",
+        "status": 200
+      },
+      {
+        "path": "/v1/decision/compare",
+        "status": 200
+      },
+      {
+        "path": "/v1/decision/scenario",
+        "status": 200
+      }
+    ],
+    "validation": "VALID",
+    "objective": 1625,
+    "scenario": "Senaryo Etkisi\n\nAhmet kapasitesi 2 → 1 azaltıldı.\n\nAhmet bugün yalnızca 1 iş yapabilir.\n\nYeni plan uygulanabilir.\n\nToplam tahmini işçilik maliyeti: 1.625 TL → 1.625 TL · Δ +0 TL · Değişmedi\n\n0 görevin ataması değişti.\n\nSenaryo Sonucu\nDoğrulama\nVALID\nKullanılan Çözücü\nKesin Çözüm\nToplam tahmini işçilik maliyeti\n1.625 TL\nOptimallik\nBu model için optimal\n\nKesin Çözüm: QIT bu model için tüm gerekli çözüm uzayını değerlendirerek optimal çözümü doğruladı.\n\nKarar Özeti\n\nÇözüm geçerli. Toplam tahmini işçilik maliyeti: 1625.\n\n4/4 görev çalışanlara atanmıştır.\n\nAhmet, Mehmet kapasitesi tamamen kullanılmaktadır.\n\nBu çözüm mevcut matematiksel model için optimaldir.\n\nİşlerin çalışanlara dağılımı\nİş / Görev\tÇalışan\tİşçilik maliyeti (TL)\nMontaj\tAhmet\t600\nPaketleme\tMehmet\t250\nKalite Kontrol\tAyşe\t525\nSevkiyat\tMehmet\t250\n\nToplam: 600 + 250 + 525 + 250 = 1.625\n\nÇalışan Kapasitesi\nÇalışan\tKullanım\tKalan kapasite\tOran\tTam dolu\nAhmet\t1/1\t0\t%100\tEvet\nMehmet\t2/2\t0\t%100\tEvet\nAyşe\t1/2\t1\t%50\tHayır\nİşçilik Maliyeti Açıklaması\nİş\tÇalışan\tTahmini işçilik maliyeti\tNeden uygun?\nMontaj\tAhmet\t300 TL/saat × 2 saat = 600 TL\tAhmet gerekli Montaj yetkinliğine sahip.\nPaketleme\tMehmet\t250 TL/saat × 1 saat = 250 TL\tMehmet gerekli Paketleme yetkinliğine sahip.\nKalite Kontrol\tAyşe\t350 TL/saat × 1,5 saat = 525 TL\tAyşe gerekli Kalite Kontrol yetkinliğine sahip.\nSevkiyat\tMehmet\t250 TL/saat × 1 saat = 250 TL\tMehmet gerekli Sevkiyat yetkinliğine sahip.\n\nToplam tahmini işçilik maliyeti: 1.625 TL\n\nBu sonuç yalnızca girilen işçilik maliyeti, süre, yetkinlik ve kapasite bilgilerine göre optimize edilmiştir.",
+    "screenshot": "task23_workforce_browser.png",
+    "export": "task23_workforce_export.json"
+  },
+  "production": {
+    "http": [
+      {
+        "path": "/v1/model",
+        "status": 200
+      },
+      {
+        "path": "/v1/decision/solve",
+        "status": 200
+      },
+      {
+        "path": "/v1/decision/compare",
+        "status": 200
+      },
+      {
+        "path": "/v1/decision/scenario",
+        "status": 200
+      }
+    ],
+    "validation": "VALID",
+    "objective": 9,
+    "scenario": "Senaryo Etkisi\n\nCNC-1 bugün kullanılamıyor.\n\nYeni plan uygulanabilir.\n\nPlanın toplam süresi: 9 zaman birimi → 16 zaman birimi · Δ +7 zaman birimi · Kötüleşti\n\n2 üretim emrinin planı değişti.\n\nDeğişen kararlar\nÖğe\tÖnce\tSonra\nParça-B\tCNC-1 0→6\tCNC-2 0→7\nParça-C\tCNC-2 0→9\tCNC-2 7→16\nSenaryo Sonucu\nDoğrulama\nVALID\nKullanılan Çözücü\nKesin Çözüm\nPlanın Toplam Süresi / Tamamlanma Süresi\n16 zaman birimi\nOptimallik\nBu model için optimal\n\nKesin Çözüm: QIT bu model için tüm gerekli çözüm uzayını değerlendirerek optimal çözümü doğruladı.\n\nKarar Özeti\n\nÇözüm geçerli. Tüm işler 16 zaman birimi içinde tamamlanmaktadır.\n\nCNC-2 kullanım oranı %100.\n\nLazer-1 kullanım oranı %50.\n\nBu çözüm mevcut matematiksel model için optimaldir.\n\nÜretim Çizelgesi\nÜretim Emri\tMakine\tBaşlangıç\tBitiş\tİşlem Süresi\nParça-A\tLazer-1\t0\t8\t8\nParça-B\tCNC-2\t0\t7\t7\nParça-C\tCNC-2\t7\t16\t9\nMakine Kullanımı\nMakine\tSıra\tMeşgul\tBoş\tOran\nCNC-2\tParça-B → Parça-C\t16\t0\t%100\nLazer-1\tParça-A\t8\t8\t%50\nGörsel Çizelge\nCNC-2\nParça-B 0→7\nParça-C 7→16\nLazer-1\nParça-A 0→8\n0 — 16 zaman birimi",
+    "screenshot": "task23_production_browser.png",
+    "export": "task23_production_export.json"
+  },
+  "solver_selection": {
+    "classical_heuristic": {
+      "http": 200,
+      "validation": "VALID"
+    },
+    "exact_reference": {
+      "http": 200,
+      "validation": "VALID"
+    }
+  }
+}

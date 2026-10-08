@@ -87,8 +87,16 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "web":
         import uvicorn
+        import socket
+        try:
+            with socket.socket() as check:
+                check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                check.bind((args.host, args.port))
+        except OSError as exc:
+            print(f"QIT başlatılamadı: {args.host}:{args.port} adresi kullanılamıyor ({exc.strerror}). Başka bir yerel port seçin.", file=sys.stderr)
+            return 2
         print(f"QIT running at http://{args.host}:{args.port}", flush=True)
-        uvicorn.run("qit_solver.api:app", host=args.host, port=args.port)
+        uvicorn.run("qit_solver.api:app", host=args.host, port=args.port, workers=1)
         return 0
 
     if args.command not in ("solve", "model", "solve-intake", "interpret"):

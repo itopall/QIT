@@ -1,5 +1,22 @@
 # QIT Solver MVP
 
+## Yerel kullanım ve ürün sınırları
+
+Linux üzerinde Python 3.10+ ile izole kurulum:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python scripts/start_local.py --port 8000
+```
+
+`http://127.0.0.1:8000/` arayüzünü açın; `GET /health` sunucunun ayakta olduğunu denetler. `--port` yerel portu değiştirir. Başlatma varsayılan olarak yalnızca `127.0.0.1` adresine bağlanır ve **tek Uvicorn worker** çalıştırır. Port kullanımda veya bağımlılık eksikse başlatıcı anlaşılır hata verir. Ctrl+C sunucuyu kapatır. Sistem servisi veya dağıtım gerekmez.
+
+Arayüz iki problem ailesini destekler: kapasite ve uygunluk kısıtlı **iş gücü/kaynak atama** ile paralel makinelerde **üretim çizelgeleme**. Otomatik seçim, güvenlik sınırı içindeki kesin çözüm ve klasik sezgisel çözüm kullanılabilir. Yerel kuantum simülasyonu yalnızca küçük kaynak atama modellerinde deneysel seçenektir; varsayılan üretim çözümü veya kanıtlanmış avantaj değildir. Her gösterilen çözüm bağımsız validator tarafından denetlenir. İki ailede CSV ve XLSX içe aktarma, dosya sonrası form düzenleme, What-If, kesin/sezgisel karşılaştırması ve doğrulanmış temel sonucun JSON dışa aktarımı vardır.
+
+Yerel HTTP çözücü aynı anda varsayılan olarak en fazla iki solver süreci çalıştırır ve doluysa kuyruğa almadan 503 döner. İstek başına varsayılan süre sınırı 30 saniye, üst sınır 120 saniyedir. Linux `RLIMIT_AS` varsayılan 512 MiB sanal adres alanını **her solver sürecine ayrı ayrı** uygular; birleşik süreç ağacı veya gerçek bellek kullanımını sınırlamaz. cgroup bellek denetimi kurulmamıştır. Çok worker, süreç başına kapasiteyi çoğaltır; küresel kapasite koordinatörü yoktur. Bu nedenle desteklenen yerel kullanım tek worker ile sınırlıdır. Ölçeklenebilirlik, performans üstünlüğü ve quantum avantajı iddia edilmez.
+
 ## HTTP solver execution safety (Task 20)
 
 Every HTTP route that starts optimization (`/v1/solve`, `/v1/solve-intake`,
@@ -441,7 +458,7 @@ import boundary. No upload is stored or sent to an external service.
 FastAPI exposes the existing intake and solver services without storing request state. Start locally with:
 
 ```bash
-python3 -m uvicorn qit_solver.api:app --host 127.0.0.1 --port 8000
+python scripts/start_local.py --port 8000
 ```
 
 | Route | Behavior |
@@ -493,7 +510,7 @@ The default for `POST /v1/interpret` and `python3 -m qit_solver interpret reques
 Start the Turkish local application with:
 
 ```bash
-python3 -m qit_solver web
+python scripts/start_local.py
 ```
 
 Open http://127.0.0.1:8000. The server binds to loopback by default. Load an example or enter Resource Allocation or Parallel Machine Scheduling data, validate the canonical preview, then solve. The optional description workflow uses the deterministic local interpreter and requires explicit approval of a ready draft before solving. The solver runs locally on the CPU; no API key, QPU, cloud service, or internet connection is required. OpenAI interpretation remains optional through the existing API when configured.
@@ -512,7 +529,7 @@ The local web app begins with **Ne optimize etmek istiyorsunuz?** Choose **İşl
 
 **Gelişmiş / Matematiksel Model** keeps the direct editors. QIT selects a deterministic solver automatically by default; exact and classical heuristic choices are available under **Çözüm yöntemi**. A local quantum simulation option appears only for supported small allocation models and remains `EXPERIMENTAL_ONLY`. Results include independently validated decision analysis, solver comparison, JSON export, and capacity or machine-availability scenarios. The optional deterministic **Probleminizi Anlatın** workflow still requires explicit draft approval before solving.
 
-Run locally with `unset OPENAI_API_KEY` and `python3 -m qit_solver web`. The guided workflows require no OpenAI API, external network, cloud, QPU, or paid service.
+Run locally with `unset OPENAI_API_KEY` and `python scripts/start_local.py`. The guided workflows require no OpenAI API, external network, cloud, QPU, or paid service.
 
 ## Business Data Modeling
 

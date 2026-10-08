@@ -1,0 +1,196 @@
+{
+  "problem": {
+    "problem_id": "workforce-business-local",
+    "problem_type": "constrained_resource_allocation",
+    "tasks": [
+      "Montaj",
+      "Paketleme",
+      "Kalite Kontrol",
+      "Sevkiyat"
+    ],
+    "resources": [
+      "Ahmet",
+      "Mehmet",
+      "Ayşe"
+    ],
+    "capacities": {
+      "Ahmet": 2,
+      "Mehmet": 2,
+      "Ayşe": 2
+    },
+    "cost_matrix": {
+      "Montaj": {
+        "Ahmet": 600
+      },
+      "Paketleme": {
+        "Ahmet": 300,
+        "Mehmet": 250,
+        "Ayşe": 350
+      },
+      "Kalite Kontrol": {
+        "Ayşe": 525
+      },
+      "Sevkiyat": {
+        "Mehmet": 250
+      }
+    },
+    "drop_enabled": false,
+    "drop_option": "DROP",
+    "task_eligibility": {
+      "Montaj": [
+        "Ahmet"
+      ],
+      "Paketleme": [
+        "Ahmet",
+        "Mehmet",
+        "Ayşe"
+      ],
+      "Kalite Kontrol": [
+        "Ayşe"
+      ],
+      "Sevkiyat": [
+        "Mehmet"
+      ]
+    }
+  },
+  "result": {
+    "problem_id": "workforce-business-local",
+    "problem_type": "constrained_resource_allocation",
+    "solver_id": "exact_reference",
+    "solver_status": "OPTIMAL",
+    "assignment": {
+      "Montaj": "Ahmet",
+      "Paketleme": "Mehmet",
+      "Kalite Kontrol": "Ayşe",
+      "Sevkiyat": "Mehmet"
+    },
+    "solver_reported_objective": 1625,
+    "recalculated_objective": 1625,
+    "is_feasible": true,
+    "resource_usage": {
+      "Ahmet": 1,
+      "Mehmet": 2,
+      "Ayşe": 1
+    },
+    "validation_status": "VALID",
+    "objective_integrity_status": "MATCH",
+    "is_objective_consistent": true,
+    "validation_report": {
+      "is_structurally_valid": true,
+      "is_feasible": true,
+      "recalculated_objective": 1625,
+      "resource_usage": {
+        "Ahmet": 1,
+        "Mehmet": 2,
+        "Ayşe": 1
+      },
+      "capacity_violations": {
+        "Ahmet": 0,
+        "Mehmet": 0,
+        "Ayşe": 0
+      },
+      "total_capacity_violations": 0,
+      "validation_status": "VALID",
+      "objective_integrity_status": "MATCH",
+      "is_objective_consistent": true,
+      "error_messages": []
+    },
+    "metadata": {
+      "method": "exhaustive_enumeration",
+      "tie_breaking": "lexicographical_ascending",
+      "requested_solver": "auto",
+      "selected_solver": "exact_reference",
+      "estimated_exact_search_space": 3,
+      "exact_selection_threshold": 10000,
+      "selection_reason": "Estimated exact search space (3) is within configured threshold (10000). Using exact_reference for global optimality."
+    },
+    "requested_solver_mode": "auto",
+    "selected_solver": "exact_reference",
+    "objective_name": "total_cost",
+    "objective_value": 1625,
+    "solution": {
+      "Montaj": "Ahmet",
+      "Paketleme": "Mehmet",
+      "Kalite Kontrol": "Ayşe",
+      "Sevkiyat": "Mehmet"
+    }
+  },
+  "analysis": {
+    "problem_id": "workforce-business-local",
+    "problem_type": "constrained_resource_allocation",
+    "solver": "exact_reference",
+    "validation_status": "VALID",
+    "objective_name": "total_cost",
+    "objective_value": 1625,
+    "optimality_status": "PROVEN_MODEL_OPTIMUM",
+    "quantum_status": null,
+    "summary": [
+      "Çözüm geçerli. Toplam maliyet: 1625.",
+      "4/4 görev kaynaklara atanmıştır.",
+      "Mehmet kapasitesi tamamen kullanılmaktadır.",
+      "Bu çözüm mevcut matematiksel model için optimaldir."
+    ],
+    "metrics": {
+      "assignments": [
+        {
+          "task": "Montaj",
+          "resource": "Ahmet",
+          "cost": 600,
+          "dropped": false
+        },
+        {
+          "task": "Paketleme",
+          "resource": "Mehmet",
+          "cost": 250,
+          "dropped": false
+        },
+        {
+          "task": "Kalite Kontrol",
+          "resource": "Ayşe",
+          "cost": 525,
+          "dropped": false
+        },
+        {
+          "task": "Sevkiyat",
+          "resource": "Mehmet",
+          "cost": 250,
+          "dropped": false
+        }
+      ],
+      "resources": [
+        {
+          "resource": "Ahmet",
+          "used": 1,
+          "capacity": 2,
+          "remaining": 1,
+          "utilization_percent": 50,
+          "binding": false
+        },
+        {
+          "resource": "Mehmet",
+          "used": 2,
+          "capacity": 2,
+          "remaining": 0,
+          "utilization_percent": 100,
+          "binding": true
+        },
+        {
+          "resource": "Ayşe",
+          "used": 1,
+          "capacity": 2,
+          "remaining": 1,
+          "utilization_percent": 50,
+          "binding": false
+        }
+      ],
+      "dropped_tasks": [],
+      "assigned_count": 4,
+      "cost_terms": [
+        600,
+        250,
+        525,
+        250
+      ]
+    }
+  }
+}
