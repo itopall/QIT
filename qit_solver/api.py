@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 from typing import Any
@@ -187,12 +188,32 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
     return APIError(code, message, status, {"status": result_status} if result_status else {})
 
 
-async def _execute(kind: str, problem: Any, *, solver: str = "auto", operation: dict | None = None,
+async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "auto", operation: dict | None = None,
                    quantum: dict | None = None) -> dict:
+    async def disconnected() -> None:
+        # The request body has already been read by each caller. ASGI receive
+        # now yields the connection close event without consuming request data.
+        while (await request.receive())["type"] != "http.disconnect":
+            await asyncio.sleep(0.05)
+
+    solver_task = asyncio.create_task(execute(kind, problem.to_dict(), solver=solver,
+                                              operation=operation, quantum=quantum))
+    disconnect_task = asyncio.create_task(disconnected())
     try:
-        return await execute(kind, problem.to_dict(), solver=solver, operation=operation, quantum=quantum)
+        done, _ = await asyncio.wait((solver_task, disconnect_task), return_when=asyncio.FIRST_COMPLETED)
+        if disconnect_task in done and solver_task not in done:
+            solver_task.cancel()
+            await asyncio.gather(solver_task, return_exceptions=True)
+            raise asyncio.CancelledError
+        return await solver_task
     except ExecutionFailure as exc:
         raise _execution_error(exc) from exc
+    finally:
+        if not solver_task.done():
+            solver_task.cancel()
+            await asyncio.gather(solver_task, return_exceptions=True)
+        disconnect_task.cancel()
+        await asyncio.gather(disconnect_task, return_exceptions=True)
 
 
 def _solve_options(body: dict[str, Any], problem: Any) -> dict[str, Any]:
@@ -349,7 +370,7 @@ async def solve_from_draft(request: Request) -> JSONResponse:
         options = _solve_options({"solver": solver_id, **({"quantum": _quantum_config(body["quantum"])} if "quantum" in body else {})}, modeled.canonical_problem)
         if "quantum" in body and solver_id != "quantum_local":
             raise APIError("INVALID_REQUEST", "quantum settings require solver quantum_local", 400)
-        result = await _execute("solve", modeled.canonical_problem, solver=options["solver_id"], quantum=options["quantum_config"])
+        result = await _execute(request, "solve", modeled.canonical_problem, solver=options["solver_id"], quantum=options["quantum_config"])
         return _result(result)
     except (ValueError, UnicodeDecodeError, DraftError) as exc:
         raise APIError("INVALID_DRAFT", str(exc), 422) from exc
@@ -370,7 +391,7 @@ async def solve_canonical(request: Request) -> JSONResponse:
     try:
         problem = parse_problem_dict(body["problem"])
         options = _solve_options(body, problem)
-        result = await _execute("solve", problem, solver=options["solver_id"], quantum=options["quantum_config"])
+        result = await _execute(request, "solve", problem, solver=options["solver_id"], quantum=options["quantum_config"])
         return _result(result)
     except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc
@@ -384,7 +405,7 @@ async def solve_from_intake(request: Request) -> JSONResponse:
         if modeled.status != "READY":
             raise IntakeError(modeled)
         options = _solve_options(body, modeled.canonical_problem)
-        result = await _execute("solve", modeled.canonical_problem, solver=options["solver_id"], quantum=options["quantum_config"])
+        result = await _execute(request, "solve", modeled.canonical_problem, solver=options["solver_id"], quantum=options["quantum_config"])
         return _result(result)
     except (IntakeError, ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc
@@ -396,7 +417,7 @@ async def decision_solve(request: Request) -> JSONResponse:
     try:
         problem = parse_problem_dict(body['problem'])
         _solve_options(body, problem)
-        return JSONResponse(await _execute("decision_solve", problem, solver=body.get('solver', 'auto')))
+        return JSONResponse(await _execute(request, "decision_solve", problem, solver=body.get('solver', 'auto')))
     except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc
 
@@ -405,7 +426,7 @@ async def decision_solve(request: Request) -> JSONResponse:
 async def decision_compare(request: Request) -> JSONResponse:
     body = await _envelope(request, {'problem'})
     try:
-        return JSONResponse(await _execute("decision_compare", parse_problem_dict(body['problem'])))
+        return JSONResponse(await _execute(request, "decision_compare", parse_problem_dict(body['problem'])))
     except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc
 
@@ -419,6 +440,6 @@ async def decision_scenario(request: Request) -> JSONResponse:
     try:
         problem = parse_problem_dict(body['problem'])
         _solve_options(body, problem)
-        return JSONResponse(await _execute("decision_scenario", problem, operation=operation, solver=body.get('solver', 'auto')))
+        return JSONResponse(await _execute(request, "decision_scenario", problem, operation=operation, solver=body.get('solver', 'auto')))
     except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc
