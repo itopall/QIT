@@ -1,0 +1,15 @@
+# Task 22 architecture decision
+
+Scope: feasibility evidence only. No production architecture or solver changed. The measured run and PID evidence are in [task22_multiworker_results.json](task22_multiworker_results.json).
+
+| Approach | Implementation complexity | Resource safety | Crash recovery | Operations | Performance | Testability | Fit for QIT |
+|---|---|---|---|---|---|---|---|
+| A. One Uvicorn worker | Low; retain current in-process counter | Bounds concurrent solver leaders to two in one server; RLIMIT_AS remains per process and does not bound a tree | Existing process-group cleanup and restart behavior; server worker failure interrupts all active requests | One local process topology; no new service | Two active solver slots; HTTP handling and solver admission share one worker | Strong existing Task 20–21 coverage | **Recommended for current local MVP**, with the tree-memory gap explicitly retained |
+| B. Multiple HTTP workers with shared global capacity | Medium to high; use a local Unix-domain coordinator or an interprocess semaphore with robust ownership and crash reconciliation | Can bound global admission if coordinator is correct; still needs a tree-memory mechanism | Must recover abandoned permits after worker death and identify orphan solver groups | One host, but coordinator lifecycle, socket/lock permissions, and health checks are needed | More HTTP concurrency while preserving a global solver count; coordination overhead | Requires concurrent PID, permit, crash, and recovery tests | Useful only if measured HTTP demand exceeds one worker |
+| C. Separate solver execution service or central queue | High; protocol, bounded queue, cancellation, deadlines, result handoff, and supervision | Central authority can enforce global slots and request lifecycle; tree-memory still needs cgroup delegation or equivalent host mechanism | Durable recovery requires explicit job states and worker ownership; an in-memory queue loses work on service crash | An additional local service and supervisor; external Redis/PostgreSQL/Celery/Kubernetes are not assumed | Better isolation and scheduling, with IPC and queue latency | Clear boundary but larger failure matrix | Too much infrastructure for the current local MVP |
+
+## Decision
+
+**A — continue with one Uvicorn worker for the current QIT local deployment.** Four simultaneous solver processes were directly observed with two HTTP workers and two slots per worker; the current counter is local to each worker. One worker keeps the observed admission ceiling at two without adding a coordinator. This is a concurrency decision, not a claim that total memory is bounded: RLIMIT_AS applies independently to every process, and this environment did not delegate the memory controller to a child cgroup.
+
+Task 23 should evaluate a per-request tree-memory limit only on a host with explicit cgroup v2 memory delegation, plus supervised cleanup and OOM behavior. If multi-worker HTTP throughput becomes a measured requirement, evaluate B with standard Python/Linux IPC before C. No external service is proposed as a default.

@@ -1,0 +1,464 @@
+{
+  "start": {
+    "utc": "2026-10-08T19:19:57Z",
+    "epoch_ns": 1791487197634169440
+  },
+  "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+  "commands": [
+    "python3 tests/task22_probe.py",
+    "python3 -m pytest"
+  ],
+  "multiworker": {
+    "server_parent": {
+      "pid": 200849,
+      "ppid": 200847,
+      "state": "S",
+      "pgid": 200849,
+      "start_ticks": 2860374,
+      "cmdline": "/usr/bin/python3 -m uvicorn qit_solver.api:app --host 127.0.0.1 --port 36757 --workers 2 --log-level error",
+      "rss_kib": 23376,
+      "rlimit_as_bytes": null
+    },
+    "server_parent_pid": 200849,
+    "parent_children": [
+      {
+        "pid": 200850,
+        "ppid": 200849,
+        "state": "S",
+        "pgid": 200849,
+        "start_ticks": 2860380,
+        "cmdline": "/usr/bin/python3 -c from multiprocessing.resource_tracker import main;main(6)",
+        "rss_kib": 18224,
+        "rlimit_as_bytes": null
+      },
+      {
+        "pid": 200851,
+        "ppid": 200849,
+        "state": "S",
+        "pgid": 200849,
+        "start_ticks": 2860380,
+        "cmdline": "/usr/bin/python3 -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=7, pipe_handle=9) --multiprocessing-fork",
+        "rss_kib": 123552,
+        "rlimit_as_bytes": null
+      },
+      {
+        "pid": 200852,
+        "ppid": 200849,
+        "state": "S",
+        "pgid": 200849,
+        "start_ticks": 2860380,
+        "cmdline": "/usr/bin/python3 -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=7, pipe_handle=13) --multiprocessing-fork",
+        "rss_kib": 124208,
+        "rlimit_as_bytes": null
+      }
+    ],
+    "workers": [
+      {
+        "pid": 200851,
+        "ppid": 200849,
+        "state": "S",
+        "pgid": 200849,
+        "start_ticks": 2860380,
+        "cmdline": "/usr/bin/python3 -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=7, pipe_handle=9) --multiprocessing-fork",
+        "rss_kib": 123552,
+        "rlimit_as_bytes": null
+      },
+      {
+        "pid": 200852,
+        "ppid": 200849,
+        "state": "S",
+        "pgid": 200849,
+        "start_ticks": 2860380,
+        "cmdline": "/usr/bin/python3 -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=7, pipe_handle=13) --multiprocessing-fork",
+        "rss_kib": 124208,
+        "rlimit_as_bytes": null
+      }
+    ],
+    "attempts": [
+      {
+        "attempt": 1,
+        "observation": {
+          "utc": "2026-10-08T19:19:58Z",
+          "epoch_ns": 1791487198469646412
+        },
+        "barrier_release": {
+          "utc": "2026-10-08T19:19:58Z",
+          "epoch_ns": 1791487198503875077
+        },
+        "solvers": [
+          {
+            "pid": 200920,
+            "ppid": 200851,
+            "state": "S",
+            "pgid": 200920,
+            "start_ticks": 2860452,
+            "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task21_sitecustomize/worker.py barrier",
+            "rss_kib": 17968,
+            "rlimit_as_bytes": 536870912
+          },
+          {
+            "pid": 200924,
+            "ppid": 200851,
+            "state": "S",
+            "pgid": 200924,
+            "start_ticks": 2860453,
+            "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task21_sitecustomize/worker.py barrier",
+            "rss_kib": 17968,
+            "rlimit_as_bytes": 536870912
+          },
+          {
+            "pid": 200918,
+            "ppid": 200852,
+            "state": "S",
+            "pgid": 200918,
+            "start_ticks": 2860452,
+            "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task21_sitecustomize/worker.py barrier",
+            "rss_kib": 17928,
+            "rlimit_as_bytes": 536870912
+          },
+          {
+            "pid": 200923,
+            "ppid": 200852,
+            "state": "S",
+            "pgid": 200923,
+            "start_ticks": 2860452,
+            "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task21_sitecustomize/worker.py barrier",
+            "rss_kib": 17988,
+            "rlimit_as_bytes": 536870912
+          }
+        ],
+        "worker_map": {
+          "200851": [
+            200920,
+            200924
+          ],
+          "200852": [
+            200918,
+            200923
+          ]
+        },
+        "four_simultaneous": true,
+        "fifth": {
+          "http": 503,
+          "code": "solver_busy",
+          "validation": null,
+          "seconds": 0.0333
+        },
+        "first_four": [
+          {
+            "http": 200,
+            "code": null,
+            "validation": "VALID",
+            "seconds": 0.4861
+          },
+          {
+            "http": 200,
+            "code": null,
+            "validation": "VALID",
+            "seconds": 0.463
+          },
+          {
+            "http": 200,
+            "code": null,
+            "validation": "VALID",
+            "seconds": 0.4779
+          },
+          {
+            "http": 200,
+            "code": null,
+            "validation": "VALID",
+            "seconds": 0.4626
+          }
+        ],
+        "cleaned": true
+      }
+    ],
+    "recovery": {
+      "http": 200,
+      "code": null,
+      "validation": "VALID",
+      "seconds": 0.3461
+    },
+    "workers_cleaned_after_shutdown": true,
+    "server_parent_cleaned": true
+  },
+  "cgroup": {
+    "observation": {
+      "utc": "2026-10-08T19:19:59Z",
+      "epoch_ns": 1791487199395291809
+    },
+    "mountinfo": [
+      "34 25 0:29 / /sys/fs/cgroup rw,nosuid,nodev,noexec,relatime shared:9 - cgroup2 cgroup2 rw,nsdelegate,memory_recursiveprot"
+    ],
+    "own_path": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/snap.code.code-f1402f30-9b8d-42e6-9566-90bd567f9f5a.scope",
+    "before": {
+      "cgroup.controllers": "memory pids",
+      "cgroup.subtree_control": "",
+      "cgroup.procs": "3832\n3834\n3835\n3850\n3866\n3946\n3954\n3989\n4194\n4208\n4354\n4355\n4374\n4384\n4385\n4442\n4544\n4549\n5228\n5345\n5653\n5756\n5790\n6111\n6136\n6427\n7784\n7860\n8206\n8222\n8570\n8723\n8730\n29157\n29158\n29219\n29303\n29590\n40129\n85114\n196355\n196356\n196420\n200847\n200913\n200914\n200919",
+      "memory.max": "max",
+      "memory.current": "11337089024",
+      "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0"
+    },
+    "directory_writable": true,
+    "subtree_control_writable": true,
+    "procs_writable": true,
+    "temporary_path": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/snap.code.code-f1402f30-9b8d-42e6-9566-90bd567f9f5a.scope/qit-task22-200847",
+    "status": "PERMISSION_UNAVAILABLE",
+    "error": "PermissionError: [Errno 13] Permission denied: '/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/snap.code.code-f1402f30-9b8d-42e6-9566-90bd567f9f5a.scope/qit-task22-200847/memory.max'",
+    "temporary_cgroup_removed": true,
+    "cleanup_observation": {
+      "utc": "2026-10-08T19:19:59Z",
+      "epoch_ns": 1791487199395676808
+    }
+  },
+  "rlimit_tree": {
+    "command": [
+      "/usr/bin/python3",
+      "/home/vest/QIT/tests/support/task22_memory_tree.py",
+      "leader_no_cgroup"
+    ],
+    "snapshots": [
+      {
+        "at": {
+          "utc": "2026-10-08T19:19:59Z",
+          "epoch_ns": 1791487199462476916
+        },
+        "leader": {
+          "pid": 200936,
+          "ppid": 200847,
+          "state": "S",
+          "pgid": 200936,
+          "start_ticks": 2860549,
+          "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py leader_no_cgroup",
+          "rss_kib": 31816,
+          "rlimit_as_bytes": 134217728
+        },
+        "children": [
+          {
+            "pid": 200942,
+            "ppid": 200936,
+            "state": "S",
+            "pgid": 200936,
+            "start_ticks": 2860553,
+            "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py child",
+            "rss_kib": 31796,
+            "rlimit_as_bytes": 134217728
+          }
+        ]
+      },
+      {
+        "at": {
+          "utc": "2026-10-08T19:19:59Z",
+          "epoch_ns": 1791487199729708745
+        },
+        "leader": {
+          "pid": 200936,
+          "ppid": 200847,
+          "state": "S",
+          "pgid": 200936,
+          "start_ticks": 2860549,
+          "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py leader_no_cgroup",
+          "rss_kib": 31816,
+          "rlimit_as_bytes": 134217728
+        },
+        "children": [
+          {
+            "pid": 200942,
+            "ppid": 200936,
+            "state": "S",
+            "pgid": 200936,
+            "start_ticks": 2860553,
+            "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py child",
+            "rss_kib": 31796,
+            "rlimit_as_bytes": 134217728
+          }
+        ]
+      },
+      {
+        "at": {
+          "utc": "2026-10-08T19:19:59Z",
+          "epoch_ns": 1791487199989608558
+        },
+        "leader": {
+          "pid": 200936,
+          "ppid": 200847,
+          "state": "S",
+          "pgid": 200936,
+          "start_ticks": 2860549,
+          "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py leader_no_cgroup",
+          "rss_kib": 31816,
+          "rlimit_as_bytes": 134217728
+        },
+        "children": [
+          {
+            "pid": 200942,
+            "ppid": 200936,
+            "state": "S",
+            "pgid": 200936,
+            "start_ticks": 2860553,
+            "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py child",
+            "rss_kib": 31796,
+            "rlimit_as_bytes": 134217728
+          }
+        ]
+      },
+      {
+        "at": {
+          "utc": "2026-10-08T19:20:00Z",
+          "epoch_ns": 1791487200253228753
+        },
+        "leader": {
+          "pid": 200936,
+          "ppid": 200847,
+          "state": "S",
+          "pgid": 200936,
+          "start_ticks": 2860549,
+          "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py leader_no_cgroup",
+          "rss_kib": 31816,
+          "rlimit_as_bytes": 134217728
+        },
+        "children": [
+          {
+            "pid": 200942,
+            "ppid": 200936,
+            "state": "S",
+            "pgid": 200936,
+            "start_ticks": 2860553,
+            "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py child",
+            "rss_kib": 31796,
+            "rlimit_as_bytes": 134217728
+          }
+        ]
+      },
+      {
+        "at": {
+          "utc": "2026-10-08T19:20:00Z",
+          "epoch_ns": 1791487200516639501
+        },
+        "leader": {
+          "pid": 200936,
+          "ppid": 200847,
+          "state": "S",
+          "pgid": 200936,
+          "start_ticks": 2860549,
+          "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py leader_no_cgroup",
+          "rss_kib": 80984,
+          "rlimit_as_bytes": 134217728
+        },
+        "children": [
+          {
+            "pid": 200942,
+            "ppid": 200936,
+            "state": "S",
+            "pgid": 200936,
+            "start_ticks": 2860553,
+            "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py child",
+            "rss_kib": 31796,
+            "rlimit_as_bytes": 134217728
+          }
+        ]
+      },
+      {
+        "at": {
+          "utc": "2026-10-08T19:20:00Z",
+          "epoch_ns": 1791487200784068558
+        },
+        "leader": {
+          "pid": 200936,
+          "ppid": 200847,
+          "state": "S",
+          "pgid": 200936,
+          "start_ticks": 2860549,
+          "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py leader_no_cgroup",
+          "rss_kib": 80984,
+          "rlimit_as_bytes": 134217728
+        },
+        "children": [
+          {
+            "pid": 200942,
+            "ppid": 200936,
+            "state": "S",
+            "pgid": 200936,
+            "start_ticks": 2860553,
+            "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py child",
+            "rss_kib": 31796,
+            "rlimit_as_bytes": 134217728
+          }
+        ]
+      },
+      {
+        "at": {
+          "utc": "2026-10-08T19:20:01Z",
+          "epoch_ns": 1791487201049998875
+        },
+        "leader": {
+          "pid": 200936,
+          "ppid": 200847,
+          "state": "S",
+          "pgid": 200936,
+          "start_ticks": 2860549,
+          "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py leader_no_cgroup",
+          "rss_kib": 80984,
+          "rlimit_as_bytes": 134217728
+        },
+        "children": [
+          {
+            "pid": 200942,
+            "ppid": 200936,
+            "state": "S",
+            "pgid": 200936,
+            "start_ticks": 2860553,
+            "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py child",
+            "rss_kib": 31796,
+            "rlimit_as_bytes": 134217728
+          }
+        ]
+      },
+      {
+        "at": {
+          "utc": "2026-10-08T19:20:01Z",
+          "epoch_ns": 1791487201315094137
+        },
+        "leader": {
+          "pid": 200936,
+          "ppid": 200847,
+          "state": "S",
+          "pgid": 200936,
+          "start_ticks": 2860549,
+          "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py leader_no_cgroup",
+          "rss_kib": 80984,
+          "rlimit_as_bytes": 134217728
+        },
+        "children": [
+          {
+            "pid": 200942,
+            "ppid": 200936,
+            "state": "S",
+            "pgid": 200936,
+            "start_ticks": 2860553,
+            "cmdline": "/usr/bin/python3 /home/vest/QIT/tests/support/task22_memory_tree.py child",
+            "rss_kib": 31796,
+            "rlimit_as_bytes": 134217728
+          }
+        ]
+      }
+    ],
+    "stdout_lines": [
+      "{\"label\": \"leader_joined\", \"pid\": 200936, \"ppid\": 200847, \"time_ns\": 1791487199426885677, \"rss_kib\": 11256, \"rlimit_as\": 134217728}",
+      "{\"label\": \"leader_allocated\", \"pid\": 200936, \"ppid\": 200847, \"time_ns\": 1791487199434083396, \"rss_kib\": 31816, \"rlimit_as\": 134217728}",
+      "{\"label\": \"child_allocated\", \"pid\": 200942, \"ppid\": 200936, \"time_ns\": 1791487199455676310, \"rss_kib\": 31732, \"rlimit_as\": 134217728}",
+      "{\"label\": \"leader_extra_allocated\", \"pid\": 200936, \"ppid\": 200847, \"time_ns\": 1791487200455731597, \"rss_kib\": 80984, \"rlimit_as\": 134217728}"
+    ],
+    "stderr": "",
+    "returncode": 0,
+    "all_processes_cleaned": true,
+    "pids": [
+      200936,
+      200942
+    ]
+  },
+  "end": {
+    "utc": "2026-10-08T19:20:02Z",
+    "epoch_ns": 1791487202488066048
+  }
+}
