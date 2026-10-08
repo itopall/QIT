@@ -367,6 +367,33 @@ cell, and a bounded decompressed Excel archive. Excel formulas and unsupported
 cell types are rejected. Text that could become a spreadsheet formula is
 rejected on import; generated templates contain only fixed safe examples.
 
+### Production scheduling Excel / CSV import (Task 18)
+
+In **Üretim Planı Oluştur**, choose **Excel / CSV yükle**. Upload two UTF-8 CSV
+files (`machines` and `jobs`) or one `.xlsx` workbook with exactly `machines`
+and `jobs` worksheets. The first row uses these exact headers in order:
+
+| Table / sheet | Headers | Meaning |
+| --- | --- | --- |
+| `machines` | `name` | Unique machine name |
+| `jobs` | `name,processing_times,eligible_machines` | Unique job name, JSON map of machine-specific positive durations, comma-separated eligible machine names |
+
+For example, a job row can have `processing_times` set to
+`{"CNC-1":6,"CNC-2":7}` and `eligible_machines` set to `CNC-1,CNC-2`.
+The sets of machines in those two cells must match exactly. The downloadable
+CSV and Excel templates contain the same solvable three-machine example.
+
+`POST /v1/business/production/import` accepts `machines` and `jobs` multipart
+files or one `workbook` file. It returns counts, safe preview rows, and Turkish
+issues with file, row, and column; invalid data returns 422 and cannot be
+approved. The import only previews data. After explicit approval, the values
+enter the editable production form. **Problemi Doğrula** then uses the existing
+intake and canonical validation boundary, followed by the existing solver and
+independent validator when the user chooses **Çöz**. Machine eligibility is
+derived from nonblank duration cells in the manual form. File size, row, cell,
+Excel formula, cell type, and decompressed archive limits match the workforce
+import boundary. No upload is stored or sent to an external service.
+
 FastAPI exposes the existing intake and solver services without storing request state. Start locally with:
 
 ```bash

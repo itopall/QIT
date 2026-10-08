@@ -8,6 +8,7 @@
   <script src="/static/scenario_contract.js" defer></script>
   <script src="/static/app.js" defer></script>
   <script src="/static/business.js" defer></script>
+  <script src="/static/production_import.js" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -46,6 +47,17 @@
         <div class="actions"><label for="business-currency">Para birimi</label><select id="business-currency"><option>TL</option><option>USD</option><option>EUR</option><option value="custom">Özel etiket</option></select><input id="business-currency-custom" type="text" aria-label="Özel para birimi etiketi" maxlength="24" hidden></div>
         <h3>Çalışanlar</h3><div class="table-scroll"><table id="business-employees"><thead><tr><th>Çalışan</th><th>İş kapasitesi</th><th>Saatlik maliyet</th><th>Yetkinlikler (virgülle)</th><th></th></tr></thead><tbody></tbody></table></div><button id="add-employee" type="button" class="subtle">Çalışan Ekle</button>
         <h3>İşler</h3><p class="muted">Süreleri saat cinsinden girin. Örneğin 1,5 saat için 1.5 yazın.</p><div class="table-scroll"><table id="business-tasks"><thead><tr><th>İş / Görev</th><th>Tahmini süre (saat)</th><th>Gerekli yetkinlik</th><th></th></tr></thead><tbody></tbody></table></div><button id="add-task" type="button" class="subtle">İş Ekle</button>
+        </div>
+      </div>
+      <div id="production-entry" hidden>
+        <div class="actions"><button id="production-entry-manual" type="button" class="subtle active">Elle veri gir</button><button id="production-entry-import" type="button" class="subtle">Excel / CSV yükle</button></div>
+        <div id="production-import-editor" hidden>
+          <p>İki UTF-8 CSV dosyası veya <code>machines</code> ve <code>jobs</code> sayfaları bulunan tek .xlsx dosyası seçin. Başlıklar ilk satırda ve verilen sırada olmalıdır.</p>
+          <p><strong>Makine:</strong> <code>name</code>. <strong>Üretim işi:</strong> <code>name</code>, <code>processing_times</code> (makine adından pozitif süreye JSON eşlemesi), <code>eligible_machines</code> (virgülle ayrılmış makine adları). Her uygun makinenin işlem süresi yazılmalıdır. Ondalık ayırıcı noktadır.</p>
+          <div class="actions"><a href="/v1/business/production/template/machines" download>Makine CSV şablonunu indir</a><a href="/v1/business/production/template/jobs" download>Üretim işleri CSV şablonunu indir</a><a href="/v1/business/production/template/excel" download>Excel şablonunu indir</a></div>
+          <div class="grid two import-files"><div><label for="production-machines">Makine CSV</label><input id="production-machines" type="file" accept=".csv"></div><div><label for="production-jobs">Üretim işleri CSV</label><input id="production-jobs" type="file" accept=".csv"></div><div><label for="production-workbook">Excel dosyası</label><input id="production-workbook" type="file" accept=".xlsx"></div></div>
+          <div class="actions"><button id="production-preview-button" type="button">Dosyaları Önizle</button><button id="production-approve" type="button" disabled>Verileri İnceledim, Forma Aktar</button></div>
+          <div id="production-import-status" class="status" role="status" aria-live="polite">Dosya seçin ve önizleyin.</div><div id="production-import-preview" class="preview" aria-live="polite"></div>
         </div>
       </div>
       <div id="manual-editor">

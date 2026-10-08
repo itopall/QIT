@@ -69,7 +69,7 @@ def _csv_rows(data: bytes, filename: str) -> list[list]:
         raise ImportError([issue(filename, None, None, 'CSV UTF-8 kodlamasında ve geçerli biçimde olmalıdır.')]) from exc
 
 
-def _excel_rows(data: bytes, filename: str) -> dict[str, list[list]]:
+def _excel_rows(data: bytes, filename: str, headers: dict = HEADERS) -> dict[str, list[list]]:
     _size(data, filename)
     try:
         with ZipFile(BytesIO(data)) as archive:
@@ -80,12 +80,12 @@ def _excel_rows(data: bytes, filename: str) -> dict[str, list[list]]:
                 raise ImportError([issue(filename, None, None, 'Excel sıkıştırma oranı güvenli sınırı aşıyor.')])
         book = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
         try:
-            if set(book.sheetnames) != set(HEADERS):
-                raise ImportError([issue(filename, None, None, 'Excel yalnızca employees ve tasks sayfalarını içermelidir.')])
+            if set(book.sheetnames) != set(headers):
+                raise ImportError([issue(filename, None, None, 'Excel yalnızca ' + ' ve '.join(headers) + ' sayfalarını içermelidir.')])
             result = {}
-            for kind in HEADERS:
+            for kind in headers:
                 sheet = book[kind]
-                if (sheet.max_row or 0) > MAX_ROWS + 1 or (sheet.max_column or 0) > len(HEADERS[kind]):
+                if (sheet.max_row or 0) > MAX_ROWS + 1 or (sheet.max_column or 0) > len(headers[kind]):
                     raise ImportError([issue(f'{filename}/{kind}', None, None, 'Satır veya sütun sınırı aşıldı.')])
                 rows = []
                 for cells in sheet.iter_rows():
