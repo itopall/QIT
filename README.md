@@ -1,5 +1,11 @@
 # QIT Solver MVP
 
+## Performance benchmark (Task 19)
+
+Run the offline, sequential benchmark with `python3 -m qit_solver.benchmark --timeout 2 --total 90 --memory-mb 768 --repeats 3`. It writes `reports/task19_benchmark.json` and `reports/task19_benchmark.md`. The dataset seed defaults to `20261008`; allocation sizes are 10/5, 25/10, 50/20, 100/30 tasks/resources and scheduling sizes are 10/3, 25/5, 50/10, 100/15 jobs/machines. Each allocation task has two eligible workers and costs drawn uniformly as integers from 10 to 100. Capacities cover a validated round-robin witness plus one spare slot per worker. Scheduling jobs have two eligible machines, durations drawn uniformly as integers from 1 to 24, and release times cycling from 0 to 6. A separate allocation dataset is canonically valid but infeasible because all ten tasks require one worker with capacity one. Valid scheduling instances with positive finite durations and nonempty eligibility are always schedulable.
+
+Each solver repetition runs in a fresh child process. The worker reports wall time and CPU time around the existing solver service and independent validation, plus process peak RSS; the parent separately records end-to-end process wall time. The Linux address-space limit (`RLIMIT_AS`) is enforced before the worker starts. BLAS thread counts are fixed to one so numerical library startup fits that limit. Timeouts terminate the process group, record `TIMEOUT`, and allow later repetitions to proceed; CPU/RSS for killed workers are unavailable. The total budget prevents unbounded campaigns. Exact execution stays behind the existing 50,000-space safety bound, with larger cases recorded as `UNSUPPORTED`. Quantum simulation is excluded by default. Objective gaps appear only after a completed, independently validated exact optimum. Dataset hashes, platform, Python version, every repetition, and repeat-output consistency are in the JSON report.
+
 QIT Solver supports two problem families through `solve(problem)` and the same CLI entry point.
 
 ## Supported Problem Families
