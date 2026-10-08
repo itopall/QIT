@@ -107,7 +107,8 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
         except asyncio.CancelledError:
             raise
         except Exception:
-            raise ExecutionFailure("resource_limit") from None
+            # A spawn/pre-exec failure does not establish that RLIMIT_AS was hit.
+            raise ExecutionFailure("crash") from None
         request = json.dumps({"kind": kind, "problem": problem, "solver": solver,
                               "operation": operation, "quantum": quantum}, allow_nan=False).encode()
         try:
@@ -116,8 +117,10 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
         except asyncio.TimeoutError:
             raise ExecutionFailure("timeout") from None
         if proc.returncode != 0:
+            # SIGKILL/SIGSEGV alone cannot identify the cause. Python's explicit
+            # allocation failure is observable resource-exhaustion evidence.
             memory_failure = b"MemoryError" in stderr or b"failed to map segment" in stderr
-            raise ExecutionFailure("resource_limit" if memory_failure or proc.returncode in (-signal.SIGKILL, -signal.SIGSEGV) else "crash")
+            raise ExecutionFailure("resource_limit" if memory_failure else "crash")
         try:
             payload = json.loads(stdout)
             if not isinstance(payload, dict) or payload.get("status") not in ("ok", "error"):

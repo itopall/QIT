@@ -131,6 +131,28 @@ def test_real_crash_is_safe_and_releases_slot(monkeypatch):
     asyncio.run(exercise())
 
 
+@pytest.mark.parametrize("exit_signal", [signal.SIGKILL, signal.SIGSEGV])
+def test_unexplained_signal_is_not_a_memory_limit(monkeypatch, exit_signal):
+    import qit_solver.http_execution as execution
+    original = asyncio.create_subprocess_exec
+
+    async def signaled(*_args, **kwargs):
+        code = ("import os,resource,signal; "
+                "resource.setrlimit(resource.RLIMIT_CORE,(0,0)); "
+                f"os.kill(os.getpid(),{int(exit_signal)})")
+        return await original(sys.executable, "-c", code, **kwargs)
+
+    monkeypatch.setattr(execution.asyncio, "create_subprocess_exec", signaled)
+
+    async def exercise():
+        with pytest.raises(ExecutionFailure) as failure:
+            await execute("solve", problem())
+        assert failure.value.kind == "crash"
+        assert capacity.active == 0
+
+    asyncio.run(exercise())
+
+
 def test_independent_validator_rejects_corrupt_result():
     canonical = parse_problem_dict(problem())
     data = solve(canonical, solver_id="exact_reference").to_dict()

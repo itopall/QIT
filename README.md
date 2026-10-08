@@ -19,6 +19,12 @@ has a 512 MiB `RLIMIT_AS` address-space limit by default, configured with
 the request. Timeouts and cancellations terminate the entire process group,
 first with SIGTERM and then SIGKILL after a short grace period. A process that
 exits without a verified result cannot produce a `VALID` response.
+Linux `RLIMIT_AS` limits virtual address space, not resident memory or the
+combined memory of descendants. A worker-reported `MemoryError` or explicit
+mapping failure is treated as resource exhaustion. A bare SIGKILL, SIGSEGV,
+or failed process launch does not prove that the address-space limit was hit
+and is reported as a solver execution failure. Supervisor-initiated deadline
+termination is always reported as `TIMEOUT`.
 
 `QIT_HTTP_SOLVER_MAX_ACTIVE` limits active solver processes to 2 by default.
 When full, the API immediately returns HTTP 503 `solver_busy`; there is no
