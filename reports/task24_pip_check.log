@@ -1,0 +1,4 @@
+$ /tmp/qit-task24-final-venv/bin/python -m pip check
+No broken requirements found.
+
+EXIT_CODE=0

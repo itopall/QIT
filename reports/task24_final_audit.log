@@ -1,0 +1,22 @@
+PASS docs/pilot_checklist_tr.md
+PASS docs/release_notes_v0.1.0.md
+PASS docs/user_guide_tr.md
+PASS qit_solver/version.py
+PASS reports/task24_acceptance.md
+PASS reports/task24_cli_version.log
+PASS reports/task24_command_status.json
+PASS reports/task24_diff_check.log
+PASS reports/task24_file_review.log
+PASS reports/task24_http_validator.log
+PASS reports/task24_install.log
+PASS reports/task24_launcher_version.log
+PASS reports/task24_pilot_validator.log
+PASS reports/task24_pip_check.log
+PASS reports/task24_pytest.log
+PASS reports/task24_server.log
+PASS reports/task24_smoke.json
+PASS reports/task24_validator.json
+PASS reports/task24_venv_create.log
+PASS reports/task24_web_cli_version.log
+TOTAL 20
+EXIT_CODE=0

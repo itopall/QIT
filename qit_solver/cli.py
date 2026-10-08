@@ -21,6 +21,7 @@ from qit_solver.intake import intake, solve_intake, IntakeError
 from qit_solver.service import solve, solve_competition
 from qit_solver.draft import DeterministicProblemInterpreter
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure
+from qit_solver.version import __version__
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
         prog="python3 -m qit_solver",
         description="QIT Solver - Resource Allocation and Parallel Machine Scheduling",
     )
+    parser.add_argument("--version", action="version", version=f"QIT Solver {__version__}")
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
     solve_parser = subparsers.add_parser("solve", help="Solve a supported problem JSON")
@@ -80,6 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     interpret_parser.add_argument("--interpreter", choices=("deterministic", "llm"), default="deterministic")
     interpret_parser.add_argument("--provider", help="Explicit configured LLM provider")
     web_parser = subparsers.add_parser("web", help="Run the local web application")
+    web_parser.add_argument("--version", action="version", version=f"QIT Solver {__version__}")
     web_parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
     web_parser.add_argument("--port", type=int, default=8000, help="Port (default: 8000)")
 

@@ -1,5 +1,7 @@
 """QIT Solver MVP - Production-oriented optimization engine."""
 
+from qit_solver.version import __version__
+
 from qit_solver.adapter import (
     ClassicalHeuristicAdapter,
     ExactReferenceAdapter,
@@ -83,6 +85,7 @@ from qit_solver.validator import (
 )
 
 __all__ = [
+    "__version__",
     "IntakeError", "IntakeResult", "intake", "solve_intake",
     "QITSolverError",
     "ProblemValidationError",

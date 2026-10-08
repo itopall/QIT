@@ -1,0 +1,17 @@
+QIT running at http://127.0.0.1:33925
+INFO:     Started server process [284647]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:33925 (Press CTRL+C to quit)
+INFO:     127.0.0.1:52420 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52422 - "GET /v1/capabilities HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52434 - "GET /openapi.json HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52446 - "POST /v1/model HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52462 - "POST /v1/solve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52468 - "POST /v1/model HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52480 - "POST /v1/solve HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [284647]
+EXIT_CODE=0

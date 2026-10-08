@@ -29,8 +29,9 @@ from qit_solver.http_execution import execute, ExecutionFailure
 from qit_solver.business.workforce import WorkforceInputError, build_workforce_model
 from qit_solver.business.import_files import ImportError as WorkforceImportError, MAX_FILE_BYTES, import_workforce, template_bytes
 from qit_solver.business.production_import import import_production, template_bytes as production_template_bytes
+from qit_solver.version import __version__
 
-app = FastAPI(title="QIT Solver", version="v1")
+app = FastAPI(title="QIT Solver", version=__version__)
 _WEB = Path(__file__).resolve().parent / "web"
 app.mount("/static", StaticFiles(directory=_WEB), name="static")
 
@@ -236,7 +237,7 @@ def capabilities() -> dict[str, Any]:
     matrix = {family: [sid for sid in registry.list_solver_ids()
                        if family in registry.get(sid).supported_problem_families]
               for family in SUPPORTED_PROBLEM_FAMILIES}
-    return {"api_version": "v1", "problem_families": list(SUPPORTED_PROBLEM_FAMILIES),
+    return {"api_version": "v1", "product_version": __version__, "problem_families": list(SUPPORTED_PROBLEM_FAMILIES),
             "solver_modes": list(SUPPORTED_SOLVER_IDS), "family_solver_capabilities": matrix,
             "objectives": {family: sorted(set(aliases.values())) for family, aliases in OBJECTIVES.items()},
             "intake_supported": True, "quantum_status": "EXPERIMENTAL_ONLY",

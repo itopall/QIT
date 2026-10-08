@@ -1,0 +1,4 @@
+$ /tmp/qit-task24-final-venv/bin/python scripts/start_local.py --version
+QIT Solver 0.1.0
+
+EXIT_CODE=0

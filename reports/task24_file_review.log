@@ -1,0 +1,13 @@
+PASS README.md: UTF-8, newline, whitespace, syntax/links where applicable
+PASS qit_solver/__init__.py: UTF-8, newline, whitespace, syntax/links where applicable
+PASS qit_solver/api.py: UTF-8, newline, whitespace, syntax/links where applicable
+PASS qit_solver/cli.py: UTF-8, newline, whitespace, syntax/links where applicable
+PASS sources/PROJECT_STATE.md: UTF-8, newline, whitespace, syntax/links where applicable
+PASS docs/pilot_checklist_tr.md: UTF-8, newline, whitespace, syntax/links where applicable
+PASS docs/release_notes_v0.1.0.md: UTF-8, newline, whitespace, syntax/links where applicable
+PASS docs/user_guide_tr.md: UTF-8, newline, whitespace, syntax/links where applicable
+PASS qit_solver/version.py: UTF-8, newline, whitespace, syntax/links where applicable
+PASS reports/task24_acceptance.md: UTF-8, newline, whitespace, syntax/links where applicable
+PASS reports/task24_smoke.json: UTF-8, newline, whitespace, syntax/links where applicable
+
+EXIT_CODE=0

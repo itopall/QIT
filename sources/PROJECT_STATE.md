@@ -1,7 +1,15 @@
 # QIT — Canonical Project State
 
 Status: R&D platform bootstrap
-Canonical date: 2026-10-06
+Canonical date: 2026-10-09
+
+## Solver MVP ürün durumu
+Bu bölüm araştırma M1/M2 kilometre taşlarından ayrıdır. M1 ve M2 **ACCEPTED / COMPLETE / CLOSED** durumlarını korur; kuantum avantajı iddiası yoktur.
+
+- Task 23: **ACCEPTED**. Tek worker ve localhost üzerinde yerel ürün hazırlığı ile uçtan uca kullanıcı kabulü tamamlandı; kanıtlar `reports/task23_acceptance.md` ve `reports/task23_product_readiness.md` içindedir.
+- Task 24: **ACCEPTED / CLOSED**. `v0.1.0` yerel pilot sürümünün sürüm kimliği, kurulum, Türkçe kılavuz, sürüm notları, pilot kontrol listesi ve kabul kanıtı kullanıcı onayıyla kapatıldı. Kabul kapsamı ve açık sınırlar `reports/task24_acceptance.md` içindedir.
+- Desteklenen ürün biçimi: Linux, Python 3.10+, tek Uvicorn worker, `127.0.0.1` yerel erişimi. İş gücü atama ve üretim çizelgeleme; CSV/XLSX, çözüm karşılaştırması, What-If, bağımsız doğrulama ve JSON dışa aktarma.
+- Açık sınırlar: manuel form hataları her zaman alan yanında görünmez; toplam süreç ağacı için cgroup bellek garantisi kanıtlanmadı; çok worker desteklenmez; küçük kaynak atama kuantum simülasyonu yalnızca deneysel seçenektir. Gerçek kullanıcı verisiyle pilot başarı henüz kanıtlanmadı.
 
 ## Mission
 Build a general-purpose experimental hybrid quantum optimization platform that measures when quantum methods help, do not help, or fail for combinatorial optimization. Quantum advantage is not assumed.

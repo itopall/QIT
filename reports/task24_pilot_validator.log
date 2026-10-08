@@ -1,0 +1,7 @@
+$ documented validator command <synthetic workforce export>
+VALID MATCH
+EXIT_CODE=0
+
+$ documented validator command <synthetic production export>
+VALID MATCH
+EXIT_CODE=0

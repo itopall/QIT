@@ -1,0 +1,4 @@
+$ python3 -m venv /tmp/qit-task24-final-venv
+created isolated environment
+
+EXIT_CODE=0

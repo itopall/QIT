@@ -1,5 +1,7 @@
 # QIT Solver MVP
 
+Yerel pilot sürüm adayı: **v0.1.0**. [Türkçe kullanıcı kılavuzu](docs/user_guide_tr.md), [sürüm notları](docs/release_notes_v0.1.0.md) ve [pilot kullanım kontrol listesi](docs/pilot_checklist_tr.md). Sürüm kimliğini `python -m qit_solver --version` veya `python scripts/start_local.py --version` ile kontrol edin; HTTP API yolu `/v1` olarak kalır.
+
 ## Yerel kullanım ve ürün sınırları
 
 Linux üzerinde Python 3.10+ ile izole kurulum:
