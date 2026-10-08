@@ -1,6 +1,7 @@
 """Bounded acceptance checks against a real loopback HTTP server."""
 import csv
 import io
+import json
 import os
 import socket
 import subprocess
@@ -76,7 +77,7 @@ def test_import_sizes_limits_errors_and_server_recovery(live_server):
         assert response.status_code == 422
         scheduling = next(raw for raw, _, _ in datasets() if raw["problem_id"].startswith("scheduling-10"))
         response = client.post("/v1/solve", json={"problem": scheduling, "solver": "exact_reference"})
-        assert response.status_code == 422 and "safety bound" in response.text.lower()
+        assert response.status_code == 422 and response.json()["error"]["code"] == "EXACT_SAFETY_BOUND"
         assert client.get("/").status_code == 200
         assert client.get("/health").status_code == 200
 
@@ -113,4 +114,31 @@ def test_medium_production_browser_remains_usable(live_server, tmp_path):
         page.wait_for_function("document.querySelectorAll('.gantt-block').length === 25", timeout=15000)
         assert page.locator("#compare-solvers").is_enabled()
         assert not errors
+        browser.close()
+
+
+def test_browser_solver_error_then_retry(live_server):
+    playwright = pytest.importorskip("playwright.sync_api")
+    if not os.path.exists("/usr/bin/google-chrome"):
+        pytest.skip("local Chrome unavailable")
+    with playwright.sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path="/usr/bin/google-chrome", headless=True, args=["--no-sandbox"])
+        page = browser.new_page()
+        page.goto(live_server)
+        page.locator("[data-workflow=advanced]").click()
+        page.locator("#example").click()
+        page.locator("#validate").click()
+        page.wait_for_function("!document.querySelector('#solve').disabled")
+        page.locator("#solve").click()
+        page.wait_for_function("document.querySelector('#run-scenario') !== null")
+        page.route("**/v1/decision/solve", lambda route: route.fulfill(status=504, content_type="application/json",
+                   body=json.dumps({"error": {"code": "solver_timeout", "message": "Çözüm için ayrılan süre doldu.", "details": {}}})))
+        page.locator("#solve").click()
+        page.wait_for_function("document.querySelector('#result').textContent.includes('süre doldu')")
+        assert page.locator("#run-scenario").count() == 0
+        assert page.locator("#solve").is_enabled()
+        page.unroute("**/v1/decision/solve")
+        page.locator("#solve").click()
+        page.wait_for_function("document.querySelector('#run-scenario') !== null")
+        assert "doğrulandı" in page.locator("#work-status").inner_text()
         browser.close()

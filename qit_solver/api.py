@@ -16,7 +16,7 @@ from pathlib import Path
 
 from qit_solver.constants import SUPPORTED_SOLVER_IDS
 from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
-from qit_solver.intake import IntakeError, OBJECTIVES, intake, solve_intake
+from qit_solver.intake import IntakeError, OBJECTIVES, intake
 from qit_solver.model import SUPPORTED_PROBLEM_FAMILIES, parse_problem_dict
 from qit_solver.quantum_search import DEFAULT_MAX_PARAMETER_EVALUATIONS, DEFAULT_MAX_TOTAL_SHOTS
 from qit_solver.registry import create_default_registry
@@ -24,6 +24,7 @@ from qit_solver.service import solve
 from qit_solver.draft import DeterministicProblemInterpreter, DraftError, preview as draft_preview, draft_to_intake
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure, configured_llm_providers
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
+from qit_solver.http_execution import execute, ExecutionFailure
 from qit_solver.business.workforce import WorkforceInputError, build_workforce_model
 from qit_solver.business.import_files import ImportError as WorkforceImportError, MAX_FILE_BYTES, import_workforce, template_bytes
 from qit_solver.business.production_import import import_production, template_bytes as production_template_bytes
@@ -157,7 +158,7 @@ def _service_error(exc: Exception) -> APIError:
 
 
 def _result(result: Any) -> JSONResponse:
-    payload = result.to_dict()
+    payload = result if isinstance(result, dict) else result.to_dict()
     try:
         json.dumps(payload, allow_nan=False)
     except (TypeError, ValueError) as exc:
@@ -165,6 +166,33 @@ def _result(result: Any) -> JSONResponse:
     if payload.get("validation_status") != "VALID":
         raise APIError("SOLUTION_VALIDATION_FAILED", "Service returned an invalid solution", 422)
     return JSONResponse(payload)
+
+
+def _execution_error(exc: ExecutionFailure) -> APIError:
+    errors = {
+        "timeout": ("solver_timeout", "Çözüm için ayrılan süre doldu. Yeniden deneyin.", 504),
+        "resource_limit": ("solver_resource_limit", "Çözüm bellek sınırını aştı.", 507),
+        "busy": ("solver_busy", "Çözücü kapasitesi dolu. Lütfen tekrar deneyin.", 503),
+        "validation_failed": ("solver_validation_failed", "Çözüm bağımsız doğrulamadan geçemedi.", 422),
+        "safety_bound": ("EXACT_SAFETY_BOUND", "Kesin çözüm güvenlik sınırını aşıyor.", 422),
+        "unsupported_capability": ("UNSUPPORTED_CAPABILITY", "Seçilen çözücü bu problemi desteklemiyor.", 422),
+        "invalid_problem": ("INVALID_PROBLEM", "Problem verileri geçersiz.", 400),
+        "unsupported_platform": ("solver_execution_failed", "Bu sunucuda güvenli çözücü yürütmesi desteklenmiyor.", 503),
+        "configuration": ("solver_execution_failed", "Çözücü yapılandırması geçersiz.", 503),
+    }
+    code, message, status = errors.get(exc.kind, ("solver_execution_failed", "Çözücü işlemi tamamlanamadı.", 500))
+    result_status = {"timeout": "TIMEOUT", "resource_limit": "RESOURCE_LIMIT",
+                     "validation_failed": "VALIDATION_FAILED", "solver_error": "SOLVER_ERROR",
+                     "crash": "SOLVER_ERROR"}.get(exc.kind)
+    return APIError(code, message, status, {"status": result_status} if result_status else {})
+
+
+async def _execute(kind: str, problem: Any, *, solver: str = "auto", operation: dict | None = None,
+                   quantum: dict | None = None) -> dict:
+    try:
+        return await execute(kind, problem.to_dict(), solver=solver, operation=operation, quantum=quantum)
+    except ExecutionFailure as exc:
+        raise _execution_error(exc) from exc
 
 
 def _solve_options(body: dict[str, Any], problem: Any) -> dict[str, Any]:
@@ -321,7 +349,7 @@ async def solve_from_draft(request: Request) -> JSONResponse:
         options = _solve_options({"solver": solver_id, **({"quantum": _quantum_config(body["quantum"])} if "quantum" in body else {})}, modeled.canonical_problem)
         if "quantum" in body and solver_id != "quantum_local":
             raise APIError("INVALID_REQUEST", "quantum settings require solver quantum_local", 400)
-        result = await run_in_threadpool(solve, modeled.canonical_problem, **options)
+        result = await _execute("solve", modeled.canonical_problem, solver=options["solver_id"], quantum=options["quantum_config"])
         return _result(result)
     except (ValueError, UnicodeDecodeError, DraftError) as exc:
         raise APIError("INVALID_DRAFT", str(exc), 422) from exc
@@ -342,7 +370,7 @@ async def solve_canonical(request: Request) -> JSONResponse:
     try:
         problem = parse_problem_dict(body["problem"])
         options = _solve_options(body, problem)
-        result = await run_in_threadpool(solve, problem, **options)
+        result = await _execute("solve", problem, solver=options["solver_id"], quantum=options["quantum_config"])
         return _result(result)
     except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc
@@ -352,14 +380,11 @@ async def solve_canonical(request: Request) -> JSONResponse:
 async def solve_from_intake(request: Request) -> JSONResponse:
     body = await _envelope(request, {"problem", "solver", "strict", "quantum"})
     try:
-        # Task 7 owns classification and canonical construction. The preflight is
-        # capability-only; solve_intake still performs the authoritative intake.
-        if body.get("solver") == "quantum_local":
-            preview = intake(body["problem"], strict=body.get("strict", False))
-            if preview.status == "READY":
-                _solve_options(body, preview.canonical_problem)
-        options = {"solver_id": body.get("solver", "auto"), "quantum_config": body.get("quantum")}
-        result = await run_in_threadpool(solve_intake, body["problem"], strict=body.get("strict", False), **options)
+        modeled = intake(body["problem"], strict=body.get("strict", False))
+        if modeled.status != "READY":
+            raise IntakeError(modeled)
+        options = _solve_options(body, modeled.canonical_problem)
+        result = await _execute("solve", modeled.canonical_problem, solver=options["solver_id"], quantum=options["quantum_config"])
         return _result(result)
     except (IntakeError, ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc
@@ -370,7 +395,8 @@ async def decision_solve(request: Request) -> JSONResponse:
     body = await _envelope(request, {'problem', 'solver'})
     try:
         problem = parse_problem_dict(body['problem'])
-        return JSONResponse(await run_in_threadpool(solve_and_analyze, problem, body.get('solver', 'auto')))
+        _solve_options(body, problem)
+        return JSONResponse(await _execute("decision_solve", problem, solver=body.get('solver', 'auto')))
     except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc
 
@@ -379,7 +405,7 @@ async def decision_solve(request: Request) -> JSONResponse:
 async def decision_compare(request: Request) -> JSONResponse:
     body = await _envelope(request, {'problem'})
     try:
-        return JSONResponse(await run_in_threadpool(compare_solvers, parse_problem_dict(body['problem'])))
+        return JSONResponse(await _execute("decision_compare", parse_problem_dict(body['problem'])))
     except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc
 
@@ -392,6 +418,7 @@ async def decision_scenario(request: Request) -> JSONResponse:
         raise APIError('INVALID_REQUEST', 'Malformed scenario operation', 400)
     try:
         problem = parse_problem_dict(body['problem'])
-        return JSONResponse(await run_in_threadpool(scenario, problem, operation, body.get('solver', 'auto')))
+        _solve_options(body, problem)
+        return JSONResponse(await _execute("decision_scenario", problem, operation=operation, solver=body.get('solver', 'auto')))
     except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc

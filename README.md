@@ -1,5 +1,37 @@
 # QIT Solver MVP
 
+## HTTP solver execution safety (Task 20)
+
+Every HTTP route that starts optimization (`/v1/solve`, `/v1/solve-intake`,
+`/v1/solve-draft`, `/v1/decision/solve`, `/v1/decision/compare`, and
+`/v1/decision/scenario`) validates input first, then runs the existing solver
+and independent validator in a fresh Linux process. A What-If request includes
+both baseline and changed solves within one process and one budget. Model,
+import, interpretation, health, and capability routes do not start solvers.
+The benchmark remains a separate offline process-isolated measurement tool.
+
+The default wall-clock budget is 30 seconds, measured from subprocess launch
+through result serialization and validation. `QIT_HTTP_SOLVER_TIMEOUT_SECONDS`
+sets it up to `QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS` (default and hard ceiling:
+120 seconds). Clients cannot request a larger budget. The Linux child process
+has a 512 MiB `RLIMIT_AS` address-space limit by default, configured with
+`QIT_HTTP_SOLVER_MEMORY_MB` (minimum 128). Failure to apply isolation fails
+the request. Timeouts and cancellations terminate the entire process group,
+first with SIGTERM and then SIGKILL after a short grace period. A process that
+exits without a verified result cannot produce a `VALID` response.
+
+`QIT_HTTP_SOLVER_MAX_ACTIVE` limits active solver processes to 2 by default.
+When full, the API immediately returns HTTP 503 `solver_busy`; there is no
+queue. This limit is per Uvicorn worker process. Multiple Uvicorn workers
+multiply the possible total because there is no global coordinator.
+Solver failures use `{ "error": { "code": "...", "message": "Türkçe mesaj",
+"details": {} } }`: `solver_timeout` (504), `solver_resource_limit`
+(507), `solver_busy` (503), `solver_execution_failed` (500), and
+`solver_validation_failed` (422). Existing successful response bodies stay
+unchanged. Error details mark completed failure classes as `TIMEOUT`,
+`RESOURCE_LIMIT`, `SOLVER_ERROR`, or `VALIDATION_FAILED`. Unsupported quantum
+requests remain rejected by capability checks.
+
 ## Performance benchmark (Task 19)
 
 Run the offline, sequential benchmark with `python3 -m qit_solver.benchmark --timeout 2 --total 90 --memory-mb 768 --repeats 3`. It writes `reports/task19_benchmark.json` and `reports/task19_benchmark.md`. The dataset seed defaults to `20261008`; allocation sizes are 10/5, 25/10, 50/20, 100/30 tasks/resources and scheduling sizes are 10/3, 25/5, 50/10, 100/15 jobs/machines. Each allocation task has two eligible workers and costs drawn uniformly as integers from 10 to 100. Capacities cover a validated round-robin witness plus one spare slot per worker. Scheduling jobs have two eligible machines, durations drawn uniformly as integers from 1 to 24, and release times cycling from 0 to 6. A separate allocation dataset is canonically valid but infeasible because all ten tasks require one worker with capacity one. Valid scheduling instances with positive finite durations and nonempty eligibility are always schedulable.
