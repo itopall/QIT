@@ -339,6 +339,34 @@ python3 -m qit_solver solve-intake examples/scheduling_intake.json
 
 ## Local HTTP API (Task 8)
 
+### Workforce Excel / CSV import (Task 17)
+
+In **Gerçek İşletme Verileri**, choose **Excel / CSV yükle**. For CSV, upload
+both employee and task files encoded as UTF-8 (a UTF-8 BOM is allowed). For
+Excel, upload one `.xlsx` workbook with exactly `employees` and `tasks`
+worksheets. The first row must contain the exact English headers in this order:
+
+| Table / sheet | Required headers | Meaning |
+| --- | --- | --- |
+| `employees` | `name,capacity,hourly_cost,skills` | Employee name, nonnegative whole job capacity, nonnegative hourly cost, comma-separated skills |
+| `tasks` | `name,duration_hours,required_skill` | Task name, positive duration in hours, required skill |
+
+Use a dot for decimal values. Downloadable CSV and Excel templates contain the
+same example: three employees and four tasks. The local import endpoint
+`POST /v1/business/workforce/import` accepts either `employees` and `tasks`
+multipart files or one `workbook` file. It returns safe preview rows, counts,
+and Turkish issues with file/row/column when available; invalid uploads return
+422 with `facts: null`. No canonical model or solver result is returned by
+import. The user reviews the preview, explicitly transfers it into the
+editable workforce form, then uses **Problemi Doğrula** and **Çöz**. The
+existing Task 16 model, solver, validator, comparison, What-If, and JSON export
+remain the decision path.
+
+Files are limited to 1 MB each, 100 data rows per table, 500 characters per
+cell, and a bounded decompressed Excel archive. Excel formulas and unsupported
+cell types are rejected. Text that could become a spreadsheet formula is
+rejected on import; generated templates contain only fixed safe examples.
+
 FastAPI exposes the existing intake and solver services without storing request state. Start locally with:
 
 ```bash

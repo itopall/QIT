@@ -8,9 +8,10 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import UploadFile
 from pathlib import Path
 
 from qit_solver.constants import SUPPORTED_SOLVER_IDS
@@ -24,6 +25,7 @@ from qit_solver.draft import DeterministicProblemInterpreter, DraftError, previe
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure, configured_llm_providers
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
 from qit_solver.business.workforce import WorkforceInputError, build_workforce_model
+from qit_solver.business.import_files import ImportError as WorkforceImportError, MAX_FILE_BYTES, import_workforce, template_bytes
 
 app = FastAPI(title="QIT Solver", version="v1")
 _WEB = Path(__file__).resolve().parent / "web"
@@ -202,6 +204,44 @@ async def workforce_business_model(request: Request) -> JSONResponse:
     except WorkforceInputError as exc:
         raise APIError(exc.code, str(exc), 422, {'recovery': exc.recovery}) from exc
     return JSONResponse(result)
+
+
+@app.post('/v1/business/workforce/import')
+async def workforce_import(request: Request) -> JSONResponse:
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > 2 * MAX_FILE_BYTES + 100_000:
+            raise APIError('IMPORT_TOO_LARGE', 'Yükleme boyutu sınırı aşıldı.', 413)
+
+    async def receive() -> dict:
+        return {'type': 'http.request', 'body': bytes(body), 'more_body': False}
+
+    bounded_request = Request(request.scope, receive)
+    try:
+        async with bounded_request.form(max_files=3, max_fields=0) as form:
+            if len(form) != len(set(form.keys())) or set(form) not in ({'employees', 'tasks'}, {'workbook'}):
+                raise APIError('INVALID_IMPORT', 'İki CSV dosyası veya tek Excel dosyası seçin.', 400)
+            files = {}
+            for key, value in form.items():
+                if not isinstance(value, UploadFile):
+                    raise APIError('INVALID_IMPORT', 'Dosya alanı bekleniyor.', 400)
+                data = await value.read(MAX_FILE_BYTES + 1)
+                files[key] = (value.filename or 'dosya', data)
+        result = await run_in_threadpool(import_workforce, **files)
+    except WorkforceImportError as exc:
+        return JSONResponse({'valid': False, 'facts': None, 'employees': [], 'tasks': [],
+                             'issues': exc.issues, 'counts': {'employees': 0, 'tasks': 0}}, status_code=422)
+    return JSONResponse(result, status_code=200 if result['valid'] else 422)
+
+
+@app.get('/v1/business/workforce/template/{kind}')
+def workforce_template(kind: str) -> Response:
+    if kind not in ('employees', 'tasks', 'excel'):
+        raise APIError('INVALID_TEMPLATE', 'Şablon bulunamadı.', 404)
+    filename = f'qit-{kind}.xlsx' if kind == 'excel' else f'qit-{kind}.csv'
+    return Response(template_bytes(kind), media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' if kind == 'excel' else 'text/csv; charset=utf-8',
+                    headers={'Content-Disposition': f'attachment; filename="{filename}"', 'X-Content-Type-Options': 'nosniff'})
 
 
 @app.post("/v1/interpret")
