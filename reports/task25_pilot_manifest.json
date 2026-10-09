@@ -1,0 +1,685 @@
+{
+  "auto_exact_threshold": 10000,
+  "entries": [
+    {
+      "exact_complexity": 81,
+      "family": "constrained_resource_allocation",
+      "generation_seed": 25001,
+      "id": "W01",
+      "path": "experiments/task25/inputs/W01.json",
+      "reference_plan": {
+        "T00": "W1",
+        "T01": "W2",
+        "T02": "W3",
+        "T03": "W1"
+      },
+      "sha256": "b236410d19e16513c08460c8c3dc6bdc5c0bc93c4d6c3dbf0d79a79e89c8e2ab",
+      "tier": "small"
+    },
+    {
+      "exact_complexity": 243,
+      "family": "constrained_resource_allocation",
+      "generation_seed": 25002,
+      "id": "W02",
+      "path": "experiments/task25/inputs/W02.json",
+      "reference_plan": {
+        "T00": "W1",
+        "T01": "W2",
+        "T02": "W3",
+        "T03": "W1",
+        "T04": "W2"
+      },
+      "sha256": "5c709bbc9e88074a7179a6bfc4356495c4c22295481eea0a8494a11463f7cc11",
+      "tier": "small"
+    },
+    {
+      "exact_complexity": 243,
+      "family": "constrained_resource_allocation",
+      "generation_seed": 25003,
+      "id": "W03",
+      "path": "experiments/task25/inputs/W03.json",
+      "reference_plan": {
+        "T00": "W1",
+        "T01": "W2",
+        "T02": "W3",
+        "T03": "W1",
+        "T04": "W2"
+      },
+      "sha256": "e7f4bb01509c8c6151ac9567b753c2677a87388f502508b46782aaa1c0e32082",
+      "tier": "small"
+    },
+    {
+      "exact_complexity": 2187,
+      "family": "constrained_resource_allocation",
+      "generation_seed": 25004,
+      "id": "W04",
+      "path": "experiments/task25/inputs/W04.json",
+      "reference_plan": {
+        "T00": "W1",
+        "T01": "W2",
+        "T02": "W3",
+        "T03": "W1",
+        "T04": "W2",
+        "T05": "W3",
+        "T06": "W1"
+      },
+      "sha256": "9c778e43b3d194df25cc3fefae5cfb013fdb5eccab5ffacd64455aea99df4f24",
+      "tier": "medium"
+    },
+    {
+      "exact_complexity": 6561,
+      "family": "constrained_resource_allocation",
+      "generation_seed": 25005,
+      "id": "W05",
+      "path": "experiments/task25/inputs/W05.json",
+      "reference_plan": {
+        "T00": "W1",
+        "T01": "W2",
+        "T02": "W3",
+        "T03": "W1",
+        "T04": "W2",
+        "T05": "W3",
+        "T06": "W1",
+        "T07": "W2"
+      },
+      "sha256": "fe22e5da06771c79e1604c32effbfe714cdc0b3721d53e91bd3d09a650254f47",
+      "tier": "medium"
+    },
+    {
+      "exact_complexity": 19683,
+      "family": "constrained_resource_allocation",
+      "generation_seed": 25006,
+      "id": "W06",
+      "path": "experiments/task25/inputs/W06.json",
+      "reference_plan": {
+        "T00": "W1",
+        "T01": "W2",
+        "T02": "W3",
+        "T03": "W1",
+        "T04": "W2",
+        "T05": "W3",
+        "T06": "W1",
+        "T07": "W2",
+        "T08": "W3"
+      },
+      "sha256": "6488dd9079641d9cd8b71ae8de4c5cb526b299e31a95fc7998d0fa1433db10d1",
+      "tier": "medium"
+    },
+    {
+      "exact_complexity": 59049,
+      "family": "constrained_resource_allocation",
+      "generation_seed": 25007,
+      "id": "W07",
+      "path": "experiments/task25/inputs/W07.json",
+      "reference_plan": {
+        "T00": "W1",
+        "T01": "W2",
+        "T02": "W3",
+        "T03": "W1",
+        "T04": "W2",
+        "T05": "W3",
+        "T06": "W1",
+        "T07": "W2",
+        "T08": "W3",
+        "T09": "W1"
+      },
+      "sha256": "1afb3591be6f1ccbb92315caf590378c9c77b47d2d8eb3dc7fa66af40320d1a4",
+      "tier": "hard"
+    },
+    {
+      "exact_complexity": 177147,
+      "family": "constrained_resource_allocation",
+      "generation_seed": 25008,
+      "id": "W08",
+      "path": "experiments/task25/inputs/W08.json",
+      "reference_plan": {
+        "T00": "W1",
+        "T01": "W2",
+        "T02": "W3",
+        "T03": "W1",
+        "T04": "W2",
+        "T05": "W3",
+        "T06": "W1",
+        "T07": "W2",
+        "T08": "W3",
+        "T09": "W1",
+        "T10": "W2"
+      },
+      "sha256": "c0006281fdb48f80e77a54215891cf76bd0ccd5cbea99d35a74eb6a362819a7e",
+      "tier": "hard"
+    },
+    {
+      "exact_complexity": 531441,
+      "family": "constrained_resource_allocation",
+      "generation_seed": 25009,
+      "id": "W09",
+      "path": "experiments/task25/inputs/W09.json",
+      "reference_plan": {
+        "T00": "W1",
+        "T01": "W2",
+        "T02": "W3",
+        "T03": "W1",
+        "T04": "W2",
+        "T05": "W3",
+        "T06": "W1",
+        "T07": "W2",
+        "T08": "W3",
+        "T09": "W1",
+        "T10": "W2",
+        "T11": "W3"
+      },
+      "sha256": "9c3e52ac08c50daa184545de2fc02a62c1fc7c306c294c6d4fe32883d262d195",
+      "tier": "hard"
+    },
+    {
+      "exact_complexity": 1594323,
+      "family": "constrained_resource_allocation",
+      "generation_seed": 25010,
+      "id": "W10",
+      "path": "experiments/task25/inputs/W10.json",
+      "reference_plan": {
+        "T00": "W1",
+        "T01": "W2",
+        "T02": "W3",
+        "T03": "W1",
+        "T04": "W2",
+        "T05": "W3",
+        "T06": "W1",
+        "T07": "W2",
+        "T08": "W3",
+        "T09": "W1",
+        "T10": "W2",
+        "T11": "W3",
+        "T12": "W1"
+      },
+      "sha256": "7a616d2d439644c1c28784eb5363918ca823284647694a111f986804fddff08e",
+      "tier": "hard"
+    },
+    {
+      "exact_complexity": 48,
+      "family": "parallel_machine_scheduling",
+      "generation_seed": 26001,
+      "id": "S01",
+      "path": "experiments/task25/inputs/S01.json",
+      "reference_plan": [
+        {
+          "completion_time": 12,
+          "job_id": "J00",
+          "machine_id": "M1",
+          "start_time": 2
+        },
+        {
+          "completion_time": 6,
+          "job_id": "J01",
+          "machine_id": "M2",
+          "start_time": 2
+        },
+        {
+          "completion_time": 16,
+          "job_id": "J02",
+          "machine_id": "M1",
+          "start_time": 12
+        }
+      ],
+      "sha256": "30dc9a1102781740cf4e87ce8c2b84388ab789baa2476cc063d0801dfdaba8f3",
+      "tier": "small"
+    },
+    {
+      "exact_complexity": 384,
+      "family": "parallel_machine_scheduling",
+      "generation_seed": 26002,
+      "id": "S02",
+      "path": "experiments/task25/inputs/S02.json",
+      "reference_plan": [
+        {
+          "completion_time": 12,
+          "job_id": "J00",
+          "machine_id": "M1",
+          "start_time": 2
+        },
+        {
+          "completion_time": 13,
+          "job_id": "J01",
+          "machine_id": "M2",
+          "start_time": 2
+        },
+        {
+          "completion_time": 23,
+          "job_id": "J02",
+          "machine_id": "M1",
+          "start_time": 12
+        },
+        {
+          "completion_time": 20,
+          "job_id": "J03",
+          "machine_id": "M2",
+          "start_time": 13
+        }
+      ],
+      "sha256": "2f9810d18da7f9c4838cc4acc1a6fab1ae611222d9dbd47fecb91c91bfeaefc1",
+      "tier": "small"
+    },
+    {
+      "exact_complexity": 1944,
+      "family": "parallel_machine_scheduling",
+      "generation_seed": 26003,
+      "id": "S03",
+      "path": "experiments/task25/inputs/S03.json",
+      "reference_plan": [
+        {
+          "completion_time": 13,
+          "job_id": "J00",
+          "machine_id": "M1",
+          "start_time": 3
+        },
+        {
+          "completion_time": 11,
+          "job_id": "J01",
+          "machine_id": "M2",
+          "start_time": 3
+        },
+        {
+          "completion_time": 4,
+          "job_id": "J02",
+          "machine_id": "M3",
+          "start_time": 1
+        },
+        {
+          "completion_time": 20,
+          "job_id": "J03",
+          "machine_id": "M1",
+          "start_time": 13
+        }
+      ],
+      "sha256": "182f70119d398bf0a4721b2b8735c24c3323840ebdc6c8503f57145b023c3b39",
+      "tier": "small"
+    },
+    {
+      "exact_complexity": 3840,
+      "family": "parallel_machine_scheduling",
+      "generation_seed": 26004,
+      "id": "S04",
+      "path": "experiments/task25/inputs/S04.json",
+      "reference_plan": [
+        {
+          "completion_time": 11,
+          "job_id": "J00",
+          "machine_id": "M1",
+          "start_time": 2
+        },
+        {
+          "completion_time": 5,
+          "job_id": "J01",
+          "machine_id": "M2",
+          "start_time": 1
+        },
+        {
+          "completion_time": 18,
+          "job_id": "J02",
+          "machine_id": "M1",
+          "start_time": 11
+        },
+        {
+          "completion_time": 8,
+          "job_id": "J03",
+          "machine_id": "M2",
+          "start_time": 5
+        },
+        {
+          "completion_time": 29,
+          "job_id": "J04",
+          "machine_id": "M1",
+          "start_time": 18
+        }
+      ],
+      "sha256": "43d7dcfafecd72212aff52c0157beb8e5e5043eb0859aa0fed23647cce891b87",
+      "tier": "medium"
+    },
+    {
+      "exact_complexity": 3840,
+      "family": "parallel_machine_scheduling",
+      "generation_seed": 26005,
+      "id": "S05",
+      "path": "experiments/task25/inputs/S05.json",
+      "reference_plan": [
+        {
+          "completion_time": 11,
+          "job_id": "J00",
+          "machine_id": "M1",
+          "start_time": 0
+        },
+        {
+          "completion_time": 7,
+          "job_id": "J01",
+          "machine_id": "M2",
+          "start_time": 2
+        },
+        {
+          "completion_time": 20,
+          "job_id": "J02",
+          "machine_id": "M1",
+          "start_time": 11
+        },
+        {
+          "completion_time": 14,
+          "job_id": "J03",
+          "machine_id": "M2",
+          "start_time": 7
+        },
+        {
+          "completion_time": 26,
+          "job_id": "J04",
+          "machine_id": "M1",
+          "start_time": 20
+        }
+      ],
+      "sha256": "10685e6529d51d416e645860731c6103224c55162a2508f9f7787532ba50176a",
+      "tier": "medium"
+    },
+    {
+      "exact_complexity": 46080,
+      "family": "parallel_machine_scheduling",
+      "generation_seed": 26006,
+      "id": "S06",
+      "path": "experiments/task25/inputs/S06.json",
+      "reference_plan": [
+        {
+          "completion_time": 6,
+          "job_id": "J00",
+          "machine_id": "M1",
+          "start_time": 0
+        },
+        {
+          "completion_time": 10,
+          "job_id": "J01",
+          "machine_id": "M2",
+          "start_time": 1
+        },
+        {
+          "completion_time": 9,
+          "job_id": "J02",
+          "machine_id": "M1",
+          "start_time": 6
+        },
+        {
+          "completion_time": 14,
+          "job_id": "J03",
+          "machine_id": "M2",
+          "start_time": 10
+        },
+        {
+          "completion_time": 19,
+          "job_id": "J04",
+          "machine_id": "M1",
+          "start_time": 9
+        },
+        {
+          "completion_time": 22,
+          "job_id": "J05",
+          "machine_id": "M2",
+          "start_time": 14
+        }
+      ],
+      "sha256": "3adfe15d063f482bead9bae3e4b6ddaa2adbd0183fda3dc09318788279163dc4",
+      "tier": "medium"
+    },
+    {
+      "exact_complexity": 645120,
+      "family": "parallel_machine_scheduling",
+      "generation_seed": 26007,
+      "id": "S07",
+      "path": "experiments/task25/inputs/S07.json",
+      "reference_plan": [
+        {
+          "completion_time": 8,
+          "job_id": "J00",
+          "machine_id": "M1",
+          "start_time": 3
+        },
+        {
+          "completion_time": 4,
+          "job_id": "J01",
+          "machine_id": "M2",
+          "start_time": 0
+        },
+        {
+          "completion_time": 15,
+          "job_id": "J02",
+          "machine_id": "M1",
+          "start_time": 8
+        },
+        {
+          "completion_time": 6,
+          "job_id": "J03",
+          "machine_id": "M2",
+          "start_time": 4
+        },
+        {
+          "completion_time": 25,
+          "job_id": "J04",
+          "machine_id": "M1",
+          "start_time": 15
+        },
+        {
+          "completion_time": 8,
+          "job_id": "J05",
+          "machine_id": "M2",
+          "start_time": 6
+        },
+        {
+          "completion_time": 30,
+          "job_id": "J06",
+          "machine_id": "M1",
+          "start_time": 25
+        }
+      ],
+      "sha256": "533df78a30516d7702ffe79344fb262e9ff24e5cf26043868a2c74689e7d75a4",
+      "tier": "hard"
+    },
+    {
+      "exact_complexity": 11022480,
+      "family": "parallel_machine_scheduling",
+      "generation_seed": 26008,
+      "id": "S08",
+      "path": "experiments/task25/inputs/S08.json",
+      "reference_plan": [
+        {
+          "completion_time": 10,
+          "job_id": "J00",
+          "machine_id": "M1",
+          "start_time": 2
+        },
+        {
+          "completion_time": 13,
+          "job_id": "J01",
+          "machine_id": "M2",
+          "start_time": 3
+        },
+        {
+          "completion_time": 11,
+          "job_id": "J02",
+          "machine_id": "M3",
+          "start_time": 0
+        },
+        {
+          "completion_time": 14,
+          "job_id": "J03",
+          "machine_id": "M1",
+          "start_time": 10
+        },
+        {
+          "completion_time": 24,
+          "job_id": "J04",
+          "machine_id": "M2",
+          "start_time": 13
+        },
+        {
+          "completion_time": 21,
+          "job_id": "J05",
+          "machine_id": "M3",
+          "start_time": 11
+        },
+        {
+          "completion_time": 17,
+          "job_id": "J06",
+          "machine_id": "M1",
+          "start_time": 14
+        }
+      ],
+      "sha256": "14e544ac31cb129a84314eda268de86ded0926522269576bc51a09e22be36b3c",
+      "tier": "hard"
+    },
+    {
+      "exact_complexity": 10321920,
+      "family": "parallel_machine_scheduling",
+      "generation_seed": 26009,
+      "id": "S09",
+      "path": "experiments/task25/inputs/S09.json",
+      "reference_plan": [
+        {
+          "completion_time": 11,
+          "job_id": "J00",
+          "machine_id": "M1",
+          "start_time": 0
+        },
+        {
+          "completion_time": 6,
+          "job_id": "J01",
+          "machine_id": "M2",
+          "start_time": 0
+        },
+        {
+          "completion_time": 17,
+          "job_id": "J02",
+          "machine_id": "M1",
+          "start_time": 11
+        },
+        {
+          "completion_time": 12,
+          "job_id": "J03",
+          "machine_id": "M2",
+          "start_time": 6
+        },
+        {
+          "completion_time": 19,
+          "job_id": "J04",
+          "machine_id": "M1",
+          "start_time": 17
+        },
+        {
+          "completion_time": 17,
+          "job_id": "J05",
+          "machine_id": "M2",
+          "start_time": 12
+        },
+        {
+          "completion_time": 24,
+          "job_id": "J06",
+          "machine_id": "M1",
+          "start_time": 19
+        },
+        {
+          "completion_time": 19,
+          "job_id": "J07",
+          "machine_id": "M2",
+          "start_time": 17
+        }
+      ],
+      "sha256": "55776351e3559ebfee71ee9fd4469ee9bf4acb9360d09417649273cf8c3552ec",
+      "tier": "hard"
+    },
+    {
+      "exact_complexity": 185794560,
+      "family": "parallel_machine_scheduling",
+      "generation_seed": 26010,
+      "id": "S10",
+      "path": "experiments/task25/inputs/S10.json",
+      "reference_plan": [
+        {
+          "completion_time": 8,
+          "job_id": "J00",
+          "machine_id": "M1",
+          "start_time": 2
+        },
+        {
+          "completion_time": 14,
+          "job_id": "J01",
+          "machine_id": "M2",
+          "start_time": 3
+        },
+        {
+          "completion_time": 16,
+          "job_id": "J02",
+          "machine_id": "M1",
+          "start_time": 8
+        },
+        {
+          "completion_time": 20,
+          "job_id": "J03",
+          "machine_id": "M2",
+          "start_time": 14
+        },
+        {
+          "completion_time": 18,
+          "job_id": "J04",
+          "machine_id": "M1",
+          "start_time": 16
+        },
+        {
+          "completion_time": 25,
+          "job_id": "J05",
+          "machine_id": "M2",
+          "start_time": 20
+        },
+        {
+          "completion_time": 28,
+          "job_id": "J06",
+          "machine_id": "M1",
+          "start_time": 18
+        },
+        {
+          "completion_time": 30,
+          "job_id": "J07",
+          "machine_id": "M2",
+          "start_time": 25
+        },
+        {
+          "completion_time": 36,
+          "job_id": "J08",
+          "machine_id": "M1",
+          "start_time": 28
+        }
+      ],
+      "sha256": "ba54846dff8b9c4f78c8c02d13a99c5e0cc143218e0fce85550c1599867e6ddb",
+      "tier": "hard"
+    }
+  ],
+  "environment": {
+    "cpu_count": 20,
+    "machine": "x86_64",
+    "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+    "processor": "x86_64",
+    "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+    "python_executable": "/usr/bin/python3"
+  },
+  "exact_safety_bound": 50000,
+  "generation_command": "python3 experiments/task25/pilot.py",
+  "head": "2892ec5493c12681f0c4db4a8ec8982f6424518b",
+  "heuristic_seeds": [
+    20261001,
+    20261002,
+    20261003,
+    20261004,
+    20261005
+  ],
+  "methods": [
+    "reference",
+    "auto",
+    "exact_reference",
+    "classical_heuristic"
+  ],
+  "release": "0.1.0",
+  "schema": 1,
+  "trial_command_template": "<sys.executable> experiments/task25/pilot.py --worker <instance_id> <method>",
+  "worker_timeout_s": 15
+}

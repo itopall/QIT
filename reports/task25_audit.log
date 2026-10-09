@@ -1,0 +1,3 @@
+PASS: 20 unique canonical inputs, SHA-256 matches, 72 successful primary and 72 repeat attempts, 144 fresh VALID/MATCH checks
+counts: {"('auto', 'SUCCESS')": 20, "('classical_heuristic', 'SUCCESS')": 20, "('exact_reference', 'SKIPPED')": 8, "('exact_reference', 'SUCCESS')": 12, "('reference', 'SUCCESS')": 20}
+raw_files: 432

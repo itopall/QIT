@@ -1,0 +1,42 @@
+Task 25 evidence reconciliation — 2026-10-09 (Europe/Istanbul)
+Expected and observed HEAD: 2892ec5493c12681f0c4db4a8ec8982f6424518b
+
+The original reports/task25_final_checks.log is retained unchanged. It reports
+"new artifact formatting and JSON: PASS 460 files" but does not retain the
+counting command or the exact 460-path list. Its scope therefore cannot be
+proved directly from that log alone.
+
+Before this supplemental record was created, `git ls-files --others
+--exclude-standard` listed 461 untracked paths:
+  experiments/task25/inputs/                     20 JSON inputs
+  experiments/task25/raw/                       432 raw files
+  experiments/task25/pilot.py                     1 script
+  reports/task25_audit.log                        1
+  reports/task25_final_checks.log                 1
+  reports/task25_pilot_acceptance.md              1
+  reports/task25_pilot_manifest.json              1
+  reports/task25_pilot_protocol.md                1
+  reports/task25_pilot_results.json               1
+  reports/task25_pytest.exit                      1
+  reports/task25_pytest.log                       1
+  Total                                         461
+
+The concrete 460-path reconstruction is the above list excluding only
+reports/task25_final_checks.log: 20 + 432 + 1 + 7 = 460. The final-checks log
+has a later filesystem modification time than the seven other listed report
+artifacts. This supports the interpretation that the log itself was created
+after the 460-file check. The historical command and membership cannot be
+independently recovered, so this is a reconciliation, not a claim that the
+original check's exact scope has been independently proven.
+
+The supplemental record itself adds one further untracked file; a current
+inventory after its creation is expected to contain 462 Task 25 paths.
+No experiment or full pytest run was repeated for this reconciliation.
+
+Documentation and artifact format check after reconciliation:
+  `git diff --check`: PASS (tracked change)
+  UTF-8, final newline and trailing whitespace: PASS for 463 paths
+    (462 untracked Task 25 files plus sources/PROJECT_STATE.md)
+  JSON parse: PASS for 310 JSON paths among those files
+  Empty files: 144; accepted as empty captured stderr records
+  Current untracked breakdown: 20 inputs + 432 raw + 1 script + 9 reports = 462

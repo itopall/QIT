@@ -1,0 +1,20 @@
+{
+  "capacity_violations": {
+    "W1": 0,
+    "W2": 0,
+    "W3": 0
+  },
+  "error_messages": [],
+  "is_feasible": true,
+  "is_objective_consistent": true,
+  "is_structurally_valid": true,
+  "objective_integrity_status": "MATCH",
+  "recalculated_objective": 848.0,
+  "resource_usage": {
+    "W1": 2,
+    "W2": 4,
+    "W3": 4
+  },
+  "total_capacity_violations": 0,
+  "validation_status": "VALID"
+}

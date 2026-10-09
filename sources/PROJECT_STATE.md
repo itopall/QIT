@@ -8,6 +8,7 @@ Bu bölüm araştırma M1/M2 kilometre taşlarından ayrıdır. M1 ve M2 **ACCEP
 
 - Task 23: **ACCEPTED**. Tek worker ve localhost üzerinde yerel ürün hazırlığı ile uçtan uca kullanıcı kabulü tamamlandı; kanıtlar `reports/task23_acceptance.md` ve `reports/task23_product_readiness.md` içindedir.
 - Task 24: **ACCEPTED / CLOSED**. `v0.1.0` yerel pilot sürümünün sürüm kimliği, kurulum, Türkçe kılavuz, sürüm notları, pilot kontrol listesi ve kabul kanıtı kullanıcı onayıyla kapatıldı. Kabul kapsamı ve açık sınırlar `reports/task24_acceptance.md` içindedir.
+- Task 25: **ACCEPTED / CLOSED**. `v0.1.0` üzerinde iki aileden 20 sentetik örnekle kontrollü yerel pilot kabul edildi; 144 bağımsız doğrulama ve kabul kapsamı `reports/task25_pilot_acceptance.md` içindedir. Gerçek işletme verisiyle başarı, üretim ölçeği ve kuantum avantajı kanıtlanmadı.
 - Desteklenen ürün biçimi: Linux, Python 3.10+, tek Uvicorn worker, `127.0.0.1` yerel erişimi. İş gücü atama ve üretim çizelgeleme; CSV/XLSX, çözüm karşılaştırması, What-If, bağımsız doğrulama ve JSON dışa aktarma.
 - Açık sınırlar: manuel form hataları her zaman alan yanında görünmez; toplam süreç ağacı için cgroup bellek garantisi kanıtlanmadı; çok worker desteklenmez; küçük kaynak atama kuantum simülasyonu yalnızca deneysel seçenektir. Gerçek kullanıcı verisiyle pilot başarı henüz kanıtlanmadı.
 

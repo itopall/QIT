@@ -1,0 +1,4571 @@
+{
+  "results": [
+    {
+      "family": "constrained_resource_allocation",
+      "id": "W01",
+      "input_sha256": "b236410d19e16513c08460c8c3dc6bdc5c0bc93c4d6c3dbf0d79a79e89c8e2ab",
+      "tier": "small",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -5.0,
+          "duration_s": 0.345122298,
+          "metadata": {
+            "estimated_exact_search_space": 81,
+            "exact_selection_threshold": 10000,
+            "method": "exhaustive_enumeration",
+            "requested_solver": "auto",
+            "selected_solver": "exact_reference",
+            "selection_reason": "Estimated exact search space (81) is within configured threshold (10000). Using exact_reference for global optimality.",
+            "tie_breaking": "lexicographical_ascending"
+          },
+          "objective": 139.0,
+          "raw_stem": "W01_auto_1",
+          "repeat": {
+            "duration_s": 0.333438263,
+            "raw_stem": "W01_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": {
+            "T00": "W3",
+            "T01": "W2",
+            "T02": "W1",
+            "T03": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 139.0,
+            "resource_usage": {
+              "W1": 1,
+              "W2": 2,
+              "W3": 1
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -5.0,
+          "duration_s": 0.367984069,
+          "metadata": {
+            "estimated_exact_search_space": 81,
+            "evaluations_performed": 100,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 8,
+            "requested_solver": "classical_heuristic",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Explicitly requested solver 'classical_heuristic'.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 139.0,
+          "raw_stem": "W01_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.327008631,
+            "raw_stem": "W01_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W3",
+            "T01": "W2",
+            "T02": "W1",
+            "T03": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 139.0,
+            "resource_usage": {
+              "W1": 1,
+              "W2": 2,
+              "W3": 1
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "delta_from_reference": -5.0,
+          "duration_s": 0.384891126,
+          "metadata": {
+            "estimated_exact_search_space": 81,
+            "exact_selection_threshold": 10000,
+            "method": "exhaustive_enumeration",
+            "requested_solver": "exact_reference",
+            "selected_solver": "exact_reference",
+            "selection_reason": "Explicitly requested solver 'exact_reference'.",
+            "tie_breaking": "lexicographical_ascending"
+          },
+          "objective": 139.0,
+          "raw_stem": "W01_exact_reference_1",
+          "repeat": {
+            "duration_s": 0.385087676,
+            "raw_stem": "W01_exact_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": {
+            "T00": "W3",
+            "T01": "W2",
+            "T02": "W1",
+            "T03": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 139.0,
+            "resource_usage": {
+              "W1": 1,
+              "W2": 2,
+              "W3": 1
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "reference": {
+          "duration_s": 0.337882839,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 144.0,
+          "raw_stem": "W01_reference_1",
+          "repeat": {
+            "duration_s": 0.330101198,
+            "raw_stem": "W01_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 144.0,
+            "resource_usage": {
+              "W1": 2,
+              "W2": 1,
+              "W3": 1
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "constrained_resource_allocation",
+      "id": "W02",
+      "input_sha256": "5c709bbc9e88074a7179a6bfc4356495c4c22295481eea0a8494a11463f7cc11",
+      "tier": "small",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -33.0,
+          "duration_s": 0.341178222,
+          "metadata": {
+            "estimated_exact_search_space": 243,
+            "exact_selection_threshold": 10000,
+            "method": "exhaustive_enumeration",
+            "requested_solver": "auto",
+            "selected_solver": "exact_reference",
+            "selection_reason": "Estimated exact search space (243) is within configured threshold (10000). Using exact_reference for global optimality.",
+            "tie_breaking": "lexicographical_ascending"
+          },
+          "objective": 395.0,
+          "raw_stem": "W02_auto_1",
+          "repeat": {
+            "duration_s": 0.326775782,
+            "raw_stem": "W02_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": {
+            "T00": "W2",
+            "T01": "W1",
+            "T02": "W3",
+            "T03": "W2",
+            "T04": "W3"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 395.0,
+            "resource_usage": {
+              "W1": 1,
+              "W2": 2,
+              "W3": 2
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -33.0,
+          "duration_s": 0.334934338,
+          "metadata": {
+            "estimated_exact_search_space": 243,
+            "evaluations_performed": 245,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 16,
+            "requested_solver": "classical_heuristic",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Explicitly requested solver 'classical_heuristic'.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 395.0,
+          "raw_stem": "W02_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.364360318,
+            "raw_stem": "W02_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W2",
+            "T01": "W1",
+            "T02": "W3",
+            "T03": "W2",
+            "T04": "W3"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 395.0,
+            "resource_usage": {
+              "W1": 1,
+              "W2": 2,
+              "W3": 2
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "delta_from_reference": -33.0,
+          "duration_s": 0.333592438,
+          "metadata": {
+            "estimated_exact_search_space": 243,
+            "exact_selection_threshold": 10000,
+            "method": "exhaustive_enumeration",
+            "requested_solver": "exact_reference",
+            "selected_solver": "exact_reference",
+            "selection_reason": "Explicitly requested solver 'exact_reference'.",
+            "tie_breaking": "lexicographical_ascending"
+          },
+          "objective": 395.0,
+          "raw_stem": "W02_exact_reference_1",
+          "repeat": {
+            "duration_s": 0.352180622,
+            "raw_stem": "W02_exact_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": {
+            "T00": "W2",
+            "T01": "W1",
+            "T02": "W3",
+            "T03": "W2",
+            "T04": "W3"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 395.0,
+            "resource_usage": {
+              "W1": 1,
+              "W2": 2,
+              "W3": 2
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "reference": {
+          "duration_s": 0.367443514,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 428.0,
+          "raw_stem": "W02_reference_1",
+          "repeat": {
+            "duration_s": 0.369463843,
+            "raw_stem": "W02_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 428.0,
+            "resource_usage": {
+              "W1": 2,
+              "W2": 2,
+              "W3": 1
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "constrained_resource_allocation",
+      "id": "W03",
+      "input_sha256": "e7f4bb01509c8c6151ac9567b753c2677a87388f502508b46782aaa1c0e32082",
+      "tier": "small",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -14.0,
+          "duration_s": 0.352676945,
+          "metadata": {
+            "estimated_exact_search_space": 243,
+            "exact_selection_threshold": 10000,
+            "method": "exhaustive_enumeration",
+            "requested_solver": "auto",
+            "selected_solver": "exact_reference",
+            "selection_reason": "Estimated exact search space (243) is within configured threshold (10000). Using exact_reference for global optimality.",
+            "tie_breaking": "lexicographical_ascending"
+          },
+          "objective": 352.0,
+          "raw_stem": "W03_auto_1",
+          "repeat": {
+            "duration_s": 0.387501806,
+            "raw_stem": "W03_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": {
+            "T00": "W1",
+            "T01": "W3",
+            "T02": "W2",
+            "T03": "W2",
+            "T04": "W1"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 352.0,
+            "resource_usage": {
+              "W1": 2,
+              "W2": 2,
+              "W3": 1
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -14.0,
+          "duration_s": 0.35113569,
+          "metadata": {
+            "estimated_exact_search_space": 243,
+            "evaluations_performed": 245,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 17,
+            "requested_solver": "classical_heuristic",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Explicitly requested solver 'classical_heuristic'.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 352.0,
+          "raw_stem": "W03_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.331236742,
+            "raw_stem": "W03_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W1",
+            "T01": "W3",
+            "T02": "W2",
+            "T03": "W2",
+            "T04": "W1"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 352.0,
+            "resource_usage": {
+              "W1": 2,
+              "W2": 2,
+              "W3": 1
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "delta_from_reference": -14.0,
+          "duration_s": 0.376623517,
+          "metadata": {
+            "estimated_exact_search_space": 243,
+            "exact_selection_threshold": 10000,
+            "method": "exhaustive_enumeration",
+            "requested_solver": "exact_reference",
+            "selected_solver": "exact_reference",
+            "selection_reason": "Explicitly requested solver 'exact_reference'.",
+            "tie_breaking": "lexicographical_ascending"
+          },
+          "objective": 352.0,
+          "raw_stem": "W03_exact_reference_1",
+          "repeat": {
+            "duration_s": 0.337783802,
+            "raw_stem": "W03_exact_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": {
+            "T00": "W1",
+            "T01": "W3",
+            "T02": "W2",
+            "T03": "W2",
+            "T04": "W1"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 352.0,
+            "resource_usage": {
+              "W1": 2,
+              "W2": 2,
+              "W3": 1
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "reference": {
+          "duration_s": 0.344671548,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 366.0,
+          "raw_stem": "W03_reference_1",
+          "repeat": {
+            "duration_s": 0.360501024,
+            "raw_stem": "W03_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 366.0,
+            "resource_usage": {
+              "W1": 2,
+              "W2": 2,
+              "W3": 1
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "constrained_resource_allocation",
+      "id": "W04",
+      "input_sha256": "9c778e43b3d194df25cc3fefae5cfb013fdb5eccab5ffacd64455aea99df4f24",
+      "tier": "medium",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -33.0,
+          "duration_s": 0.37074805,
+          "metadata": {
+            "estimated_exact_search_space": 2187,
+            "exact_selection_threshold": 10000,
+            "method": "exhaustive_enumeration",
+            "requested_solver": "auto",
+            "selected_solver": "exact_reference",
+            "selection_reason": "Estimated exact search space (2187) is within configured threshold (10000). Using exact_reference for global optimality.",
+            "tie_breaking": "lexicographical_ascending"
+          },
+          "objective": 393.0,
+          "raw_stem": "W04_auto_1",
+          "repeat": {
+            "duration_s": 0.359569948,
+            "raw_stem": "W04_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": {
+            "T00": "W2",
+            "T01": "W3",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W3",
+            "T05": "W2",
+            "T06": "W1"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 393.0,
+            "resource_usage": {
+              "W1": 2,
+              "W2": 2,
+              "W3": 3
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -33.0,
+          "duration_s": 0.387005748,
+          "metadata": {
+            "estimated_exact_search_space": 2187,
+            "evaluations_performed": 410,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 25,
+            "requested_solver": "classical_heuristic",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Explicitly requested solver 'classical_heuristic'.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 393.0,
+          "raw_stem": "W04_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.357711145,
+            "raw_stem": "W04_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W2",
+            "T01": "W3",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W3",
+            "T05": "W2",
+            "T06": "W1"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 393.0,
+            "resource_usage": {
+              "W1": 2,
+              "W2": 2,
+              "W3": 3
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "delta_from_reference": -33.0,
+          "duration_s": 0.369884164,
+          "metadata": {
+            "estimated_exact_search_space": 2187,
+            "exact_selection_threshold": 10000,
+            "method": "exhaustive_enumeration",
+            "requested_solver": "exact_reference",
+            "selected_solver": "exact_reference",
+            "selection_reason": "Explicitly requested solver 'exact_reference'.",
+            "tie_breaking": "lexicographical_ascending"
+          },
+          "objective": 393.0,
+          "raw_stem": "W04_exact_reference_1",
+          "repeat": {
+            "duration_s": 0.330835092,
+            "raw_stem": "W04_exact_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": {
+            "T00": "W2",
+            "T01": "W3",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W3",
+            "T05": "W2",
+            "T06": "W1"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 393.0,
+            "resource_usage": {
+              "W1": 2,
+              "W2": 2,
+              "W3": 3
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "reference": {
+          "duration_s": 0.350669579,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 426.0,
+          "raw_stem": "W04_reference_1",
+          "repeat": {
+            "duration_s": 0.362684425,
+            "raw_stem": "W04_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W2",
+            "T05": "W3",
+            "T06": "W1"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 426.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 2,
+              "W3": 2
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "constrained_resource_allocation",
+      "id": "W05",
+      "input_sha256": "fe22e5da06771c79e1604c32effbfe714cdc0b3721d53e91bd3d09a650254f47",
+      "tier": "medium",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -7.0,
+          "duration_s": 0.33651411,
+          "metadata": {
+            "estimated_exact_search_space": 6561,
+            "exact_selection_threshold": 10000,
+            "method": "exhaustive_enumeration",
+            "requested_solver": "auto",
+            "selected_solver": "exact_reference",
+            "selection_reason": "Estimated exact search space (6561) is within configured threshold (10000). Using exact_reference for global optimality.",
+            "tie_breaking": "lexicographical_ascending"
+          },
+          "objective": 897.0,
+          "raw_stem": "W05_auto_1",
+          "repeat": {
+            "duration_s": 0.345530016,
+            "raw_stem": "W05_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W2",
+            "T05": "W2",
+            "T06": "W1",
+            "T07": "W3"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 897.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 3,
+              "W3": 2
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -7.0,
+          "duration_s": 0.353580908,
+          "metadata": {
+            "estimated_exact_search_space": 6561,
+            "evaluations_performed": 622,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 27,
+            "requested_solver": "classical_heuristic",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Explicitly requested solver 'classical_heuristic'.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 897.0,
+          "raw_stem": "W05_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.325307447,
+            "raw_stem": "W05_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W2",
+            "T05": "W2",
+            "T06": "W1",
+            "T07": "W3"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 897.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 3,
+              "W3": 2
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "delta_from_reference": -7.0,
+          "duration_s": 0.337284595,
+          "metadata": {
+            "estimated_exact_search_space": 6561,
+            "exact_selection_threshold": 10000,
+            "method": "exhaustive_enumeration",
+            "requested_solver": "exact_reference",
+            "selected_solver": "exact_reference",
+            "selection_reason": "Explicitly requested solver 'exact_reference'.",
+            "tie_breaking": "lexicographical_ascending"
+          },
+          "objective": 897.0,
+          "raw_stem": "W05_exact_reference_1",
+          "repeat": {
+            "duration_s": 0.332467698,
+            "raw_stem": "W05_exact_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W2",
+            "T05": "W2",
+            "T06": "W1",
+            "T07": "W3"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 897.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 3,
+              "W3": 2
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "reference": {
+          "duration_s": 0.339306784,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 904.0,
+          "raw_stem": "W05_reference_1",
+          "repeat": {
+            "duration_s": 0.34027957,
+            "raw_stem": "W05_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W2",
+            "T05": "W3",
+            "T06": "W1",
+            "T07": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 904.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 3,
+              "W3": 2
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "constrained_resource_allocation",
+      "id": "W06",
+      "input_sha256": "6488dd9079641d9cd8b71ae8de4c5cb526b299e31a95fc7998d0fa1433db10d1",
+      "tier": "medium",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -52.0,
+          "duration_s": 0.324576566,
+          "metadata": {
+            "estimated_exact_search_space": 19683,
+            "evaluations_performed": 834,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 29,
+            "requested_solver": "auto",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Estimated exact search space (19683) exceeds configured threshold (10000). Using classical_heuristic for scalable execution.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 766.0,
+          "raw_stem": "W06_auto_1",
+          "repeat": {
+            "duration_s": 0.376489158,
+            "raw_stem": "W06_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W1",
+            "T03": "W3",
+            "T04": "W3",
+            "T05": "W2",
+            "T06": "W1",
+            "T07": "W3",
+            "T08": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 766.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 3,
+              "W3": 3
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -52.0,
+          "duration_s": 0.330769635,
+          "metadata": {
+            "estimated_exact_search_space": 19683,
+            "evaluations_performed": 834,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 29,
+            "requested_solver": "classical_heuristic",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Explicitly requested solver 'classical_heuristic'.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 766.0,
+          "raw_stem": "W06_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.328177777,
+            "raw_stem": "W06_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W1",
+            "T03": "W3",
+            "T04": "W3",
+            "T05": "W2",
+            "T06": "W1",
+            "T07": "W3",
+            "T08": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 766.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 3,
+              "W3": 3
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "delta_from_reference": -52.0,
+          "duration_s": 0.359124864,
+          "metadata": {
+            "estimated_exact_search_space": 19683,
+            "exact_selection_threshold": 10000,
+            "method": "exhaustive_enumeration",
+            "requested_solver": "exact_reference",
+            "selected_solver": "exact_reference",
+            "selection_reason": "Explicitly requested solver 'exact_reference'.",
+            "tie_breaking": "lexicographical_ascending"
+          },
+          "objective": 766.0,
+          "raw_stem": "W06_exact_reference_1",
+          "repeat": {
+            "duration_s": 0.35466286,
+            "raw_stem": "W06_exact_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W1",
+            "T03": "W3",
+            "T04": "W3",
+            "T05": "W2",
+            "T06": "W1",
+            "T07": "W3",
+            "T08": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 766.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 3,
+              "W3": 3
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "reference": {
+          "duration_s": 0.344597696,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 818.0,
+          "raw_stem": "W06_reference_1",
+          "repeat": {
+            "duration_s": 0.323820747,
+            "raw_stem": "W06_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W2",
+            "T05": "W3",
+            "T06": "W1",
+            "T07": "W2",
+            "T08": "W3"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 818.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 3,
+              "W3": 3
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "constrained_resource_allocation",
+      "id": "W07",
+      "input_sha256": "1afb3591be6f1ccbb92315caf590378c9c77b47d2d8eb3dc7fa66af40320d1a4",
+      "tier": "hard",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -42.0,
+          "duration_s": 0.363451287,
+          "metadata": {
+            "estimated_exact_search_space": 59049,
+            "evaluations_performed": 554,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 16,
+            "requested_solver": "auto",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Estimated exact search space (59049) exceeds configured threshold (10000). Using classical_heuristic for scalable execution.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 848.0,
+          "raw_stem": "W07_auto_1",
+          "repeat": {
+            "duration_s": 0.326363079,
+            "raw_stem": "W07_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W1",
+            "T01": "W3",
+            "T02": "W2",
+            "T03": "W3",
+            "T04": "W1",
+            "T05": "W2",
+            "T06": "W2",
+            "T07": "W3",
+            "T08": "W3",
+            "T09": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 848.0,
+            "resource_usage": {
+              "W1": 2,
+              "W2": 4,
+              "W3": 4
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -42.0,
+          "duration_s": 0.333979011,
+          "metadata": {
+            "estimated_exact_search_space": 59049,
+            "evaluations_performed": 554,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 16,
+            "requested_solver": "classical_heuristic",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Explicitly requested solver 'classical_heuristic'.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 848.0,
+          "raw_stem": "W07_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.33243448,
+            "raw_stem": "W07_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W1",
+            "T01": "W3",
+            "T02": "W2",
+            "T03": "W3",
+            "T04": "W1",
+            "T05": "W2",
+            "T06": "W2",
+            "T07": "W3",
+            "T08": "W3",
+            "T09": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 848.0,
+            "resource_usage": {
+              "W1": 2,
+              "W2": 4,
+              "W3": 4
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "reason": "estimated complexity 59049 exceeds safety bound 50000",
+          "status": "SKIPPED"
+        },
+        "reference": {
+          "duration_s": 0.336255894,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 890.0,
+          "raw_stem": "W07_reference_1",
+          "repeat": {
+            "duration_s": 0.333363654,
+            "raw_stem": "W07_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W2",
+            "T05": "W3",
+            "T06": "W1",
+            "T07": "W2",
+            "T08": "W3",
+            "T09": "W1"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 890.0,
+            "resource_usage": {
+              "W1": 4,
+              "W2": 3,
+              "W3": 3
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "constrained_resource_allocation",
+      "id": "W08",
+      "input_sha256": "c0006281fdb48f80e77a54215891cf76bd0ccd5cbea99d35a74eb6a362819a7e",
+      "tier": "hard",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -22.0,
+          "duration_s": 0.365654168,
+          "metadata": {
+            "estimated_exact_search_space": 177147,
+            "evaluations_performed": 1240,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 39,
+            "requested_solver": "auto",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Estimated exact search space (177147) exceeds configured threshold (10000). Using classical_heuristic for scalable execution.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 779.0,
+          "raw_stem": "W08_auto_1",
+          "repeat": {
+            "duration_s": 0.322911319,
+            "raw_stem": "W08_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W2",
+            "T01": "W2",
+            "T02": "W1",
+            "T03": "W3",
+            "T04": "W2",
+            "T05": "W3",
+            "T06": "W3",
+            "T07": "W1",
+            "T08": "W2",
+            "T09": "W1",
+            "T10": "W3"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 779.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 4,
+              "W3": 4
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -22.0,
+          "duration_s": 0.346423765,
+          "metadata": {
+            "estimated_exact_search_space": 177147,
+            "evaluations_performed": 1240,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 39,
+            "requested_solver": "classical_heuristic",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Explicitly requested solver 'classical_heuristic'.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 779.0,
+          "raw_stem": "W08_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.323947681,
+            "raw_stem": "W08_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W2",
+            "T01": "W2",
+            "T02": "W1",
+            "T03": "W3",
+            "T04": "W2",
+            "T05": "W3",
+            "T06": "W3",
+            "T07": "W1",
+            "T08": "W2",
+            "T09": "W1",
+            "T10": "W3"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 779.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 4,
+              "W3": 4
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "reason": "estimated complexity 177147 exceeds safety bound 50000",
+          "status": "SKIPPED"
+        },
+        "reference": {
+          "duration_s": 0.338924984,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 801.0,
+          "raw_stem": "W08_reference_1",
+          "repeat": {
+            "duration_s": 0.370852537,
+            "raw_stem": "W08_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W2",
+            "T05": "W3",
+            "T06": "W1",
+            "T07": "W2",
+            "T08": "W3",
+            "T09": "W1",
+            "T10": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 801.0,
+            "resource_usage": {
+              "W1": 4,
+              "W2": 4,
+              "W3": 3
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "constrained_resource_allocation",
+      "id": "W09",
+      "input_sha256": "9c3e52ac08c50daa184545de2fc02a62c1fc7c306c294c6d4fe32883d262d195",
+      "tier": "hard",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -35.0,
+          "duration_s": 0.337638988,
+          "metadata": {
+            "estimated_exact_search_space": 531441,
+            "evaluations_performed": 1274,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 32,
+            "requested_solver": "auto",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Estimated exact search space (531441) exceeds configured threshold (10000). Using classical_heuristic for scalable execution.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 1063.0,
+          "raw_stem": "W09_auto_1",
+          "repeat": {
+            "duration_s": 0.330532905,
+            "raw_stem": "W09_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W2",
+            "T01": "W1",
+            "T02": "W3",
+            "T03": "W3",
+            "T04": "W3",
+            "T05": "W1",
+            "T06": "W2",
+            "T07": "W2",
+            "T08": "W1",
+            "T09": "W1",
+            "T10": "W3",
+            "T11": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 1063.0,
+            "resource_usage": {
+              "W1": 4,
+              "W2": 4,
+              "W3": 4
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -35.0,
+          "duration_s": 0.367865222,
+          "metadata": {
+            "estimated_exact_search_space": 531441,
+            "evaluations_performed": 1274,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 32,
+            "requested_solver": "classical_heuristic",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Explicitly requested solver 'classical_heuristic'.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 1063.0,
+          "raw_stem": "W09_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.337508007,
+            "raw_stem": "W09_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W2",
+            "T01": "W1",
+            "T02": "W3",
+            "T03": "W3",
+            "T04": "W3",
+            "T05": "W1",
+            "T06": "W2",
+            "T07": "W2",
+            "T08": "W1",
+            "T09": "W1",
+            "T10": "W3",
+            "T11": "W2"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 1063.0,
+            "resource_usage": {
+              "W1": 4,
+              "W2": 4,
+              "W3": 4
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "reason": "estimated complexity 531441 exceeds safety bound 50000",
+          "status": "SKIPPED"
+        },
+        "reference": {
+          "duration_s": 0.363258677,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 1098.0,
+          "raw_stem": "W09_reference_1",
+          "repeat": {
+            "duration_s": 0.36081887,
+            "raw_stem": "W09_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W2",
+            "T05": "W3",
+            "T06": "W1",
+            "T07": "W2",
+            "T08": "W3",
+            "T09": "W1",
+            "T10": "W2",
+            "T11": "W3"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 1098.0,
+            "resource_usage": {
+              "W1": 4,
+              "W2": 4,
+              "W3": 4
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "constrained_resource_allocation",
+      "id": "W10",
+      "input_sha256": "7a616d2d439644c1c28784eb5363918ca823284647694a111f986804fddff08e",
+      "tier": "hard",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -46.0,
+          "duration_s": 0.355821508,
+          "metadata": {
+            "estimated_exact_search_space": 1594323,
+            "evaluations_performed": 1043,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 32,
+            "requested_solver": "auto",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Estimated exact search space (1594323) exceeds configured threshold (10000). Using classical_heuristic for scalable execution.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 984.0,
+          "raw_stem": "W10_auto_1",
+          "repeat": {
+            "duration_s": 0.326742149,
+            "raw_stem": "W10_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W2",
+            "T01": "W2",
+            "T02": "W2",
+            "T03": "W1",
+            "T04": "W2",
+            "T05": "W2",
+            "T06": "W3",
+            "T07": "W3",
+            "T08": "W3",
+            "T09": "W3",
+            "T10": "W1",
+            "T11": "W1",
+            "T12": "W3"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 984.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 5,
+              "W3": 5
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -46.0,
+          "duration_s": 0.367097367,
+          "metadata": {
+            "estimated_exact_search_space": 1594323,
+            "evaluations_performed": 1043,
+            "exact_selection_threshold": 10000,
+            "method": "deterministic_multi_start_local_search",
+            "moves_accepted": 32,
+            "requested_solver": "classical_heuristic",
+            "selected_solver": "classical_heuristic",
+            "selection_reason": "Explicitly requested solver 'classical_heuristic'.",
+            "starts_executed": 5,
+            "termination_reason": "budget_exhausted_or_local_optima_reached"
+          },
+          "objective": 984.0,
+          "raw_stem": "W10_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.33142304,
+            "raw_stem": "W10_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": {
+            "T00": "W2",
+            "T01": "W2",
+            "T02": "W2",
+            "T03": "W1",
+            "T04": "W2",
+            "T05": "W2",
+            "T06": "W3",
+            "T07": "W3",
+            "T08": "W3",
+            "T09": "W3",
+            "T10": "W1",
+            "T11": "W1",
+            "T12": "W3"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 984.0,
+            "resource_usage": {
+              "W1": 3,
+              "W2": 5,
+              "W3": 5
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "reason": "estimated complexity 1594323 exceeds safety bound 50000",
+          "status": "SKIPPED"
+        },
+        "reference": {
+          "duration_s": 0.329543101,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 1030.0,
+          "raw_stem": "W10_reference_1",
+          "repeat": {
+            "duration_s": 0.325223038,
+            "raw_stem": "W10_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": {
+            "T00": "W1",
+            "T01": "W2",
+            "T02": "W3",
+            "T03": "W1",
+            "T04": "W2",
+            "T05": "W3",
+            "T06": "W1",
+            "T07": "W2",
+            "T08": "W3",
+            "T09": "W1",
+            "T10": "W2",
+            "T11": "W3",
+            "T12": "W1"
+          },
+          "status": "SUCCESS",
+          "validator": {
+            "capacity_violations": {
+              "W1": 0,
+              "W2": 0,
+              "W3": 0
+            },
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 1030.0,
+            "resource_usage": {
+              "W1": 5,
+              "W2": 4,
+              "W3": 4
+            },
+            "total_capacity_violations": 0,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "parallel_machine_scheduling",
+      "id": "S01",
+      "input_sha256": "30dc9a1102781740cf4e87ce8c2b84388ab789baa2476cc063d0801dfdaba8f3",
+      "tier": "small",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -8,
+          "duration_s": 0.324976461,
+          "metadata": {
+            "estimated_complexity": 48,
+            "estimated_exact_complexity": 48,
+            "method": "exhaustive_order_and_machine_enumeration",
+            "safety_bound": 50000,
+            "schedules_evaluated": 48,
+            "selection_reason": "auto: selected exact_reference from complexity 48",
+            "threshold": 10000
+          },
+          "objective": 8,
+          "raw_stem": "S01_auto_1",
+          "repeat": {
+            "duration_s": 0.354236467,
+            "raw_stem": "S01_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": [
+            {
+              "completion_time": 4,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 2
+            },
+            {
+              "completion_time": 8,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 4
+            },
+            {
+              "completion_time": 7,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 3
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 8,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -8,
+          "duration_s": 0.335550543,
+          "metadata": {
+            "budget": 6,
+            "estimated_exact_complexity": 48,
+            "machine_evaluations": 6,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "classical_heuristic: selected classical_heuristic from complexity 48",
+            "threshold": 10000
+          },
+          "objective": 8,
+          "raw_stem": "S01_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.367950394,
+            "raw_stem": "S01_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 6,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 2
+            },
+            {
+              "completion_time": 8,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 6
+            },
+            {
+              "completion_time": 7,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 3
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 8,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "delta_from_reference": -8,
+          "duration_s": 0.362778391,
+          "metadata": {
+            "estimated_complexity": 48,
+            "estimated_exact_complexity": 48,
+            "method": "exhaustive_order_and_machine_enumeration",
+            "safety_bound": 50000,
+            "schedules_evaluated": 48,
+            "selection_reason": "exact_reference: selected exact_reference from complexity 48",
+            "threshold": 10000
+          },
+          "objective": 8,
+          "raw_stem": "S01_exact_reference_1",
+          "repeat": {
+            "duration_s": 0.327608964,
+            "raw_stem": "S01_exact_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": [
+            {
+              "completion_time": 4,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 2
+            },
+            {
+              "completion_time": 8,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 4
+            },
+            {
+              "completion_time": 7,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 3
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 8,
+            "validation_status": "VALID"
+          }
+        },
+        "reference": {
+          "duration_s": 0.328139284,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 16,
+          "raw_stem": "S01_reference_1",
+          "repeat": {
+            "duration_s": 0.342510486,
+            "raw_stem": "S01_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": [
+            {
+              "completion_time": 12,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 2
+            },
+            {
+              "completion_time": 6,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 2
+            },
+            {
+              "completion_time": 16,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 12
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 16,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "parallel_machine_scheduling",
+      "id": "S02",
+      "input_sha256": "2f9810d18da7f9c4838cc4acc1a6fab1ae611222d9dbd47fecb91c91bfeaefc1",
+      "tier": "small",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -4,
+          "duration_s": 0.382060145,
+          "metadata": {
+            "estimated_complexity": 384,
+            "estimated_exact_complexity": 384,
+            "method": "exhaustive_order_and_machine_enumeration",
+            "safety_bound": 50000,
+            "schedules_evaluated": 384,
+            "selection_reason": "auto: selected exact_reference from complexity 384",
+            "threshold": 10000
+          },
+          "objective": 19,
+          "raw_stem": "S02_auto_1",
+          "repeat": {
+            "duration_s": 0.379421031,
+            "raw_stem": "S02_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": [
+            {
+              "completion_time": 7,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 2
+            },
+            {
+              "completion_time": 10,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 2
+            },
+            {
+              "completion_time": 13,
+              "job_id": "J02",
+              "machine_id": "M2",
+              "start_time": 7
+            },
+            {
+              "completion_time": 19,
+              "job_id": "J03",
+              "machine_id": "M1",
+              "start_time": 10
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 19,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -3,
+          "duration_s": 0.340468666,
+          "metadata": {
+            "budget": 8,
+            "estimated_exact_complexity": 384,
+            "machine_evaluations": 8,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "classical_heuristic: selected classical_heuristic from complexity 384",
+            "threshold": 10000
+          },
+          "objective": 20,
+          "raw_stem": "S02_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.345971105,
+            "raw_stem": "S02_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 10,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 2
+            },
+            {
+              "completion_time": 7,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 2
+            },
+            {
+              "completion_time": 14,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 7
+            },
+            {
+              "completion_time": 20,
+              "job_id": "J02",
+              "machine_id": "M2",
+              "start_time": 14
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 20,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "delta_from_reference": -4,
+          "duration_s": 0.339921351,
+          "metadata": {
+            "estimated_complexity": 384,
+            "estimated_exact_complexity": 384,
+            "method": "exhaustive_order_and_machine_enumeration",
+            "safety_bound": 50000,
+            "schedules_evaluated": 384,
+            "selection_reason": "exact_reference: selected exact_reference from complexity 384",
+            "threshold": 10000
+          },
+          "objective": 19,
+          "raw_stem": "S02_exact_reference_1",
+          "repeat": {
+            "duration_s": 0.360533082,
+            "raw_stem": "S02_exact_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": [
+            {
+              "completion_time": 7,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 2
+            },
+            {
+              "completion_time": 10,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 2
+            },
+            {
+              "completion_time": 13,
+              "job_id": "J02",
+              "machine_id": "M2",
+              "start_time": 7
+            },
+            {
+              "completion_time": 19,
+              "job_id": "J03",
+              "machine_id": "M1",
+              "start_time": 10
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 19,
+            "validation_status": "VALID"
+          }
+        },
+        "reference": {
+          "duration_s": 0.331389418,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 23,
+          "raw_stem": "S02_reference_1",
+          "repeat": {
+            "duration_s": 0.368040459,
+            "raw_stem": "S02_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": [
+            {
+              "completion_time": 12,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 2
+            },
+            {
+              "completion_time": 13,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 2
+            },
+            {
+              "completion_time": 23,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 12
+            },
+            {
+              "completion_time": 20,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 13
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 23,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "parallel_machine_scheduling",
+      "id": "S03",
+      "input_sha256": "182f70119d398bf0a4721b2b8735c24c3323840ebdc6c8503f57145b023c3b39",
+      "tier": "small",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -9,
+          "duration_s": 0.3520596,
+          "metadata": {
+            "estimated_complexity": 1944,
+            "estimated_exact_complexity": 1944,
+            "method": "exhaustive_order_and_machine_enumeration",
+            "safety_bound": 50000,
+            "schedules_evaluated": 1944,
+            "selection_reason": "auto: selected exact_reference from complexity 1944",
+            "threshold": 10000
+          },
+          "objective": 11,
+          "raw_stem": "S03_auto_1",
+          "repeat": {
+            "duration_s": 0.373497571,
+            "raw_stem": "S03_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": [
+            {
+              "completion_time": 5,
+              "job_id": "J00",
+              "machine_id": "M3",
+              "start_time": 3
+            },
+            {
+              "completion_time": 9,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 3
+            },
+            {
+              "completion_time": 5,
+              "job_id": "J02",
+              "machine_id": "M2",
+              "start_time": 1
+            },
+            {
+              "completion_time": 11,
+              "job_id": "J03",
+              "machine_id": "M3",
+              "start_time": 5
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 11,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -8,
+          "duration_s": 0.329689709,
+          "metadata": {
+            "budget": 12,
+            "estimated_exact_complexity": 1944,
+            "machine_evaluations": 12,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "classical_heuristic: selected classical_heuristic from complexity 1944",
+            "threshold": 10000
+          },
+          "objective": 12,
+          "raw_stem": "S03_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.368375254,
+            "raw_stem": "S03_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 4,
+              "job_id": "J02",
+              "machine_id": "M3",
+              "start_time": 1
+            },
+            {
+              "completion_time": 9,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 3
+            },
+            {
+              "completion_time": 10,
+              "job_id": "J03",
+              "machine_id": "M3",
+              "start_time": 4
+            },
+            {
+              "completion_time": 12,
+              "job_id": "J00",
+              "machine_id": "M3",
+              "start_time": 10
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 12,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "delta_from_reference": -9,
+          "duration_s": 0.366323025,
+          "metadata": {
+            "estimated_complexity": 1944,
+            "estimated_exact_complexity": 1944,
+            "method": "exhaustive_order_and_machine_enumeration",
+            "safety_bound": 50000,
+            "schedules_evaluated": 1944,
+            "selection_reason": "exact_reference: selected exact_reference from complexity 1944",
+            "threshold": 10000
+          },
+          "objective": 11,
+          "raw_stem": "S03_exact_reference_1",
+          "repeat": {
+            "duration_s": 0.359911171,
+            "raw_stem": "S03_exact_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": [
+            {
+              "completion_time": 5,
+              "job_id": "J00",
+              "machine_id": "M3",
+              "start_time": 3
+            },
+            {
+              "completion_time": 9,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 3
+            },
+            {
+              "completion_time": 5,
+              "job_id": "J02",
+              "machine_id": "M2",
+              "start_time": 1
+            },
+            {
+              "completion_time": 11,
+              "job_id": "J03",
+              "machine_id": "M3",
+              "start_time": 5
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 11,
+            "validation_status": "VALID"
+          }
+        },
+        "reference": {
+          "duration_s": 0.381252512,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 20,
+          "raw_stem": "S03_reference_1",
+          "repeat": {
+            "duration_s": 0.383099423,
+            "raw_stem": "S03_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": [
+            {
+              "completion_time": 13,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 3
+            },
+            {
+              "completion_time": 11,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 3
+            },
+            {
+              "completion_time": 4,
+              "job_id": "J02",
+              "machine_id": "M3",
+              "start_time": 1
+            },
+            {
+              "completion_time": 20,
+              "job_id": "J03",
+              "machine_id": "M1",
+              "start_time": 13
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 20,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "parallel_machine_scheduling",
+      "id": "S04",
+      "input_sha256": "43d7dcfafecd72212aff52c0157beb8e5e5043eb0859aa0fed23647cce891b87",
+      "tier": "medium",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -13.0,
+          "duration_s": 0.394534195,
+          "metadata": {
+            "estimated_complexity": 3840,
+            "estimated_exact_complexity": 3840,
+            "method": "exhaustive_order_and_machine_enumeration",
+            "safety_bound": 50000,
+            "schedules_evaluated": 3840,
+            "selection_reason": "auto: selected exact_reference from complexity 3840",
+            "threshold": 10000
+          },
+          "objective": 16.0,
+          "raw_stem": "S04_auto_1",
+          "repeat": {
+            "duration_s": 0.357924238,
+            "raw_stem": "S04_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": [
+            {
+              "completion_time": 11,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 2
+            },
+            {
+              "completion_time": 14,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 11
+            },
+            {
+              "completion_time": 7.0,
+              "job_id": "J04",
+              "machine_id": "M2",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 13.0,
+              "job_id": "J02",
+              "machine_id": "M2",
+              "start_time": 7.0
+            },
+            {
+              "completion_time": 16.0,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 13.0
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 16.0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -13.0,
+          "duration_s": 0.378523189,
+          "metadata": {
+            "budget": 10,
+            "estimated_exact_complexity": 3840,
+            "machine_evaluations": 10,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "classical_heuristic: selected classical_heuristic from complexity 3840",
+            "threshold": 10000
+          },
+          "objective": 16.0,
+          "raw_stem": "S04_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.324347224,
+            "raw_stem": "S04_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 7.0,
+              "job_id": "J04",
+              "machine_id": "M2",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 4,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 1
+            },
+            {
+              "completion_time": 8,
+              "job_id": "J03",
+              "machine_id": "M1",
+              "start_time": 4
+            },
+            {
+              "completion_time": 16.0,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 7.0
+            },
+            {
+              "completion_time": 15,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 8
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 16.0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "delta_from_reference": -13.0,
+          "duration_s": 0.36318349,
+          "metadata": {
+            "estimated_complexity": 3840,
+            "estimated_exact_complexity": 3840,
+            "method": "exhaustive_order_and_machine_enumeration",
+            "safety_bound": 50000,
+            "schedules_evaluated": 3840,
+            "selection_reason": "exact_reference: selected exact_reference from complexity 3840",
+            "threshold": 10000
+          },
+          "objective": 16.0,
+          "raw_stem": "S04_exact_reference_1",
+          "repeat": {
+            "duration_s": 0.377043995,
+            "raw_stem": "S04_exact_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": [
+            {
+              "completion_time": 11,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 2
+            },
+            {
+              "completion_time": 14,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 11
+            },
+            {
+              "completion_time": 7.0,
+              "job_id": "J04",
+              "machine_id": "M2",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 13.0,
+              "job_id": "J02",
+              "machine_id": "M2",
+              "start_time": 7.0
+            },
+            {
+              "completion_time": 16.0,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 13.0
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 16.0,
+            "validation_status": "VALID"
+          }
+        },
+        "reference": {
+          "duration_s": 0.346213332,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 29,
+          "raw_stem": "S04_reference_1",
+          "repeat": {
+            "duration_s": 0.341358168,
+            "raw_stem": "S04_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": [
+            {
+              "completion_time": 11,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 2
+            },
+            {
+              "completion_time": 5,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 1
+            },
+            {
+              "completion_time": 18,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 11
+            },
+            {
+              "completion_time": 8,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 5
+            },
+            {
+              "completion_time": 29,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 18
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 29,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "parallel_machine_scheduling",
+      "id": "S05",
+      "input_sha256": "10685e6529d51d416e645860731c6103224c55162a2508f9f7787532ba50176a",
+      "tier": "medium",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -10,
+          "duration_s": 0.379774009,
+          "metadata": {
+            "estimated_complexity": 3840,
+            "estimated_exact_complexity": 3840,
+            "method": "exhaustive_order_and_machine_enumeration",
+            "safety_bound": 50000,
+            "schedules_evaluated": 3840,
+            "selection_reason": "auto: selected exact_reference from complexity 3840",
+            "threshold": 10000
+          },
+          "objective": 16,
+          "raw_stem": "S05_auto_1",
+          "repeat": {
+            "duration_s": 0.393995385,
+            "raw_stem": "S05_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": [
+            {
+              "completion_time": 11.0,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 15.0,
+              "job_id": "J03",
+              "machine_id": "M1",
+              "start_time": 11.0
+            },
+            {
+              "completion_time": 5,
+              "job_id": "J04",
+              "machine_id": "M2",
+              "start_time": 1
+            },
+            {
+              "completion_time": 10,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 5
+            },
+            {
+              "completion_time": 16,
+              "job_id": "J02",
+              "machine_id": "M2",
+              "start_time": 10
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 16,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -9.0,
+          "duration_s": 0.322970046,
+          "metadata": {
+            "budget": 10,
+            "estimated_exact_complexity": 3840,
+            "machine_evaluations": 10,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "classical_heuristic: selected classical_heuristic from complexity 3840",
+            "threshold": 10000
+          },
+          "objective": 17.0,
+          "raw_stem": "S05_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.319637963,
+            "raw_stem": "S05_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 10.0,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 4.0,
+              "job_id": "J03",
+              "machine_id": "M1",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 10.0,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 4.0
+            },
+            {
+              "completion_time": 16.0,
+              "job_id": "J02",
+              "machine_id": "M2",
+              "start_time": 10.0
+            },
+            {
+              "completion_time": 17.0,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 10.0
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 17.0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "delta_from_reference": -10,
+          "duration_s": 0.3475853,
+          "metadata": {
+            "estimated_complexity": 3840,
+            "estimated_exact_complexity": 3840,
+            "method": "exhaustive_order_and_machine_enumeration",
+            "safety_bound": 50000,
+            "schedules_evaluated": 3840,
+            "selection_reason": "exact_reference: selected exact_reference from complexity 3840",
+            "threshold": 10000
+          },
+          "objective": 16,
+          "raw_stem": "S05_exact_reference_1",
+          "repeat": {
+            "duration_s": 0.343410156,
+            "raw_stem": "S05_exact_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": [
+            {
+              "completion_time": 11.0,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 15.0,
+              "job_id": "J03",
+              "machine_id": "M1",
+              "start_time": 11.0
+            },
+            {
+              "completion_time": 5,
+              "job_id": "J04",
+              "machine_id": "M2",
+              "start_time": 1
+            },
+            {
+              "completion_time": 10,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 5
+            },
+            {
+              "completion_time": 16,
+              "job_id": "J02",
+              "machine_id": "M2",
+              "start_time": 10
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 16,
+            "validation_status": "VALID"
+          }
+        },
+        "reference": {
+          "duration_s": 0.341335791,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 26,
+          "raw_stem": "S05_reference_1",
+          "repeat": {
+            "duration_s": 0.323266929,
+            "raw_stem": "S05_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": [
+            {
+              "completion_time": 11,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 0
+            },
+            {
+              "completion_time": 7,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 2
+            },
+            {
+              "completion_time": 20,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 11
+            },
+            {
+              "completion_time": 14,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 7
+            },
+            {
+              "completion_time": 26,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 20
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 26,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "parallel_machine_scheduling",
+      "id": "S06",
+      "input_sha256": "3adfe15d063f482bead9bae3e4b6ddaa2adbd0183fda3dc09318788279163dc4",
+      "tier": "medium",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -2.0,
+          "duration_s": 0.347291289,
+          "metadata": {
+            "budget": 12,
+            "estimated_exact_complexity": 46080,
+            "machine_evaluations": 12,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "auto: selected classical_heuristic from complexity 46080",
+            "threshold": 10000
+          },
+          "objective": 20.0,
+          "raw_stem": "S06_auto_1",
+          "repeat": {
+            "duration_s": 0.332031433,
+            "raw_stem": "S06_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 6.0,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 4.0,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 13.0,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 4.0
+            },
+            {
+              "completion_time": 16.0,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 6.0
+            },
+            {
+              "completion_time": 20.0,
+              "job_id": "J05",
+              "machine_id": "M1",
+              "start_time": 16.0
+            },
+            {
+              "completion_time": 17.0,
+              "job_id": "J02",
+              "machine_id": "M2",
+              "start_time": 13.0
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 20.0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -2.0,
+          "duration_s": 0.325573776,
+          "metadata": {
+            "budget": 12,
+            "estimated_exact_complexity": 46080,
+            "machine_evaluations": 12,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "classical_heuristic: selected classical_heuristic from complexity 46080",
+            "threshold": 10000
+          },
+          "objective": 20.0,
+          "raw_stem": "S06_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.326011804,
+            "raw_stem": "S06_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 6.0,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 4.0,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 13.0,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 4.0
+            },
+            {
+              "completion_time": 16.0,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 6.0
+            },
+            {
+              "completion_time": 20.0,
+              "job_id": "J05",
+              "machine_id": "M1",
+              "start_time": 16.0
+            },
+            {
+              "completion_time": 17.0,
+              "job_id": "J02",
+              "machine_id": "M2",
+              "start_time": 13.0
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 20.0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "delta_from_reference": -3.0,
+          "duration_s": 0.651426968,
+          "metadata": {
+            "estimated_complexity": 46080,
+            "estimated_exact_complexity": 46080,
+            "method": "exhaustive_order_and_machine_enumeration",
+            "safety_bound": 50000,
+            "schedules_evaluated": 46080,
+            "selection_reason": "exact_reference: selected exact_reference from complexity 46080",
+            "threshold": 10000
+          },
+          "objective": 19.0,
+          "raw_stem": "S06_exact_reference_1",
+          "repeat": {
+            "duration_s": 0.630522963,
+            "raw_stem": "S06_exact_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "exact_reference",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "exact_reference",
+          "solution": [
+            {
+              "completion_time": 6.0,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 16.0,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 6.0
+            },
+            {
+              "completion_time": 19.0,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 16.0
+            },
+            {
+              "completion_time": 4.0,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 11.0,
+              "job_id": "J04",
+              "machine_id": "M2",
+              "start_time": 4.0
+            },
+            {
+              "completion_time": 19.0,
+              "job_id": "J05",
+              "machine_id": "M2",
+              "start_time": 11.0
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 19.0,
+            "validation_status": "VALID"
+          }
+        },
+        "reference": {
+          "duration_s": 0.319589786,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 22,
+          "raw_stem": "S06_reference_1",
+          "repeat": {
+            "duration_s": 0.339952154,
+            "raw_stem": "S06_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": [
+            {
+              "completion_time": 6,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 0
+            },
+            {
+              "completion_time": 10,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 1
+            },
+            {
+              "completion_time": 9,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 6
+            },
+            {
+              "completion_time": 14,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 10
+            },
+            {
+              "completion_time": 19,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 9
+            },
+            {
+              "completion_time": 22,
+              "job_id": "J05",
+              "machine_id": "M2",
+              "start_time": 14
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 22,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "parallel_machine_scheduling",
+      "id": "S07",
+      "input_sha256": "533df78a30516d7702ffe79344fb262e9ff24e5cf26043868a2c74689e7d75a4",
+      "tier": "hard",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -11.0,
+          "duration_s": 0.355678902,
+          "metadata": {
+            "budget": 14,
+            "estimated_exact_complexity": 645120,
+            "machine_evaluations": 14,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "auto: selected classical_heuristic from complexity 645120",
+            "threshold": 10000
+          },
+          "objective": 19.0,
+          "raw_stem": "S07_auto_1",
+          "repeat": {
+            "duration_s": 0.346407406,
+            "raw_stem": "S07_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 6.0,
+              "job_id": "J04",
+              "machine_id": "M2",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 5.0,
+              "job_id": "J06",
+              "machine_id": "M1",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 8.0,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 5.0
+            },
+            {
+              "completion_time": 8.0,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 6.0
+            },
+            {
+              "completion_time": 15.0,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 8.0
+            },
+            {
+              "completion_time": 10.0,
+              "job_id": "J05",
+              "machine_id": "M2",
+              "start_time": 8.0
+            },
+            {
+              "completion_time": 19.0,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 10.0
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 19.0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -11.0,
+          "duration_s": 0.32799379,
+          "metadata": {
+            "budget": 14,
+            "estimated_exact_complexity": 645120,
+            "machine_evaluations": 14,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "classical_heuristic: selected classical_heuristic from complexity 645120",
+            "threshold": 10000
+          },
+          "objective": 19.0,
+          "raw_stem": "S07_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.359172063,
+            "raw_stem": "S07_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 6.0,
+              "job_id": "J04",
+              "machine_id": "M2",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 5.0,
+              "job_id": "J06",
+              "machine_id": "M1",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 8.0,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 5.0
+            },
+            {
+              "completion_time": 8.0,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 6.0
+            },
+            {
+              "completion_time": 15.0,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 8.0
+            },
+            {
+              "completion_time": 10.0,
+              "job_id": "J05",
+              "machine_id": "M2",
+              "start_time": 8.0
+            },
+            {
+              "completion_time": 19.0,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 10.0
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 19.0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "reason": "estimated complexity 645120 exceeds safety bound 50000",
+          "status": "SKIPPED"
+        },
+        "reference": {
+          "duration_s": 0.346176471,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 30,
+          "raw_stem": "S07_reference_1",
+          "repeat": {
+            "duration_s": 0.371778262,
+            "raw_stem": "S07_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": [
+            {
+              "completion_time": 8,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 3
+            },
+            {
+              "completion_time": 4,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 0
+            },
+            {
+              "completion_time": 15,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 8
+            },
+            {
+              "completion_time": 6,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 4
+            },
+            {
+              "completion_time": 25,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 15
+            },
+            {
+              "completion_time": 8,
+              "job_id": "J05",
+              "machine_id": "M2",
+              "start_time": 6
+            },
+            {
+              "completion_time": 30,
+              "job_id": "J06",
+              "machine_id": "M1",
+              "start_time": 25
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 30,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "parallel_machine_scheduling",
+      "id": "S08",
+      "input_sha256": "14e544ac31cb129a84314eda268de86ded0926522269576bc51a09e22be36b3c",
+      "tier": "hard",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -10,
+          "duration_s": 0.33254651,
+          "metadata": {
+            "budget": 21,
+            "estimated_exact_complexity": 11022480,
+            "machine_evaluations": 21,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "auto: selected classical_heuristic from complexity 11022480",
+            "threshold": 10000
+          },
+          "objective": 14,
+          "raw_stem": "S08_auto_1",
+          "repeat": {
+            "duration_s": 0.38148307,
+            "raw_stem": "S08_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 5.0,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 5.0,
+              "job_id": "J06",
+              "machine_id": "M3",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 9.0,
+              "job_id": "J04",
+              "machine_id": "M3",
+              "start_time": 5.0
+            },
+            {
+              "completion_time": 4,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 2
+            },
+            {
+              "completion_time": 14,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 4
+            },
+            {
+              "completion_time": 9.0,
+              "job_id": "J03",
+              "machine_id": "M1",
+              "start_time": 5.0
+            },
+            {
+              "completion_time": 14.0,
+              "job_id": "J05",
+              "machine_id": "M1",
+              "start_time": 9.0
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 14,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -10,
+          "duration_s": 0.362126394,
+          "metadata": {
+            "budget": 21,
+            "estimated_exact_complexity": 11022480,
+            "machine_evaluations": 21,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "classical_heuristic: selected classical_heuristic from complexity 11022480",
+            "threshold": 10000
+          },
+          "objective": 14,
+          "raw_stem": "S08_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.341264954,
+            "raw_stem": "S08_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 5.0,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 5.0,
+              "job_id": "J06",
+              "machine_id": "M3",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 9.0,
+              "job_id": "J04",
+              "machine_id": "M3",
+              "start_time": 5.0
+            },
+            {
+              "completion_time": 4,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 2
+            },
+            {
+              "completion_time": 14,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 4
+            },
+            {
+              "completion_time": 9.0,
+              "job_id": "J03",
+              "machine_id": "M1",
+              "start_time": 5.0
+            },
+            {
+              "completion_time": 14.0,
+              "job_id": "J05",
+              "machine_id": "M1",
+              "start_time": 9.0
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 14,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "reason": "estimated complexity 11022480 exceeds safety bound 50000",
+          "status": "SKIPPED"
+        },
+        "reference": {
+          "duration_s": 0.340566998,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 24,
+          "raw_stem": "S08_reference_1",
+          "repeat": {
+            "duration_s": 0.354500325,
+            "raw_stem": "S08_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": [
+            {
+              "completion_time": 10,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 2
+            },
+            {
+              "completion_time": 13,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 3
+            },
+            {
+              "completion_time": 11,
+              "job_id": "J02",
+              "machine_id": "M3",
+              "start_time": 0
+            },
+            {
+              "completion_time": 14,
+              "job_id": "J03",
+              "machine_id": "M1",
+              "start_time": 10
+            },
+            {
+              "completion_time": 24,
+              "job_id": "J04",
+              "machine_id": "M2",
+              "start_time": 13
+            },
+            {
+              "completion_time": 21,
+              "job_id": "J05",
+              "machine_id": "M3",
+              "start_time": 11
+            },
+            {
+              "completion_time": 17,
+              "job_id": "J06",
+              "machine_id": "M1",
+              "start_time": 14
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 24,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "parallel_machine_scheduling",
+      "id": "S09",
+      "input_sha256": "55776351e3559ebfee71ee9fd4469ee9bf4acb9360d09417649273cf8c3552ec",
+      "tier": "hard",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -1.0,
+          "duration_s": 0.364884615,
+          "metadata": {
+            "budget": 16,
+            "estimated_exact_complexity": 10321920,
+            "machine_evaluations": 16,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "auto: selected classical_heuristic from complexity 10321920",
+            "threshold": 10000
+          },
+          "objective": 23.0,
+          "raw_stem": "S09_auto_1",
+          "repeat": {
+            "duration_s": 0.37266998,
+            "raw_stem": "S09_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 10.0,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 8.0,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 13.0,
+              "job_id": "J06",
+              "machine_id": "M1",
+              "start_time": 8.0
+            },
+            {
+              "completion_time": 15.0,
+              "job_id": "J05",
+              "machine_id": "M2",
+              "start_time": 10.0
+            },
+            {
+              "completion_time": 15.0,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 13.0
+            },
+            {
+              "completion_time": 21.0,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 15.0
+            },
+            {
+              "completion_time": 21.0,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 15.0
+            },
+            {
+              "completion_time": 23.0,
+              "job_id": "J07",
+              "machine_id": "M2",
+              "start_time": 21.0
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 23.0,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -1.0,
+          "duration_s": 0.338997622,
+          "metadata": {
+            "budget": 16,
+            "estimated_exact_complexity": 10321920,
+            "machine_evaluations": 16,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "classical_heuristic: selected classical_heuristic from complexity 10321920",
+            "threshold": 10000
+          },
+          "objective": 23.0,
+          "raw_stem": "S09_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.360004782,
+            "raw_stem": "S09_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 10.0,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 8.0,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 0.0
+            },
+            {
+              "completion_time": 13.0,
+              "job_id": "J06",
+              "machine_id": "M1",
+              "start_time": 8.0
+            },
+            {
+              "completion_time": 15.0,
+              "job_id": "J05",
+              "machine_id": "M2",
+              "start_time": 10.0
+            },
+            {
+              "completion_time": 15.0,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 13.0
+            },
+            {
+              "completion_time": 21.0,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 15.0
+            },
+            {
+              "completion_time": 21.0,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 15.0
+            },
+            {
+              "completion_time": 23.0,
+              "job_id": "J07",
+              "machine_id": "M2",
+              "start_time": 21.0
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 23.0,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "reason": "estimated complexity 10321920 exceeds safety bound 50000",
+          "status": "SKIPPED"
+        },
+        "reference": {
+          "duration_s": 0.322383639,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 24,
+          "raw_stem": "S09_reference_1",
+          "repeat": {
+            "duration_s": 0.32888809,
+            "raw_stem": "S09_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": [
+            {
+              "completion_time": 11,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 0
+            },
+            {
+              "completion_time": 6,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 0
+            },
+            {
+              "completion_time": 17,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 11
+            },
+            {
+              "completion_time": 12,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 6
+            },
+            {
+              "completion_time": 19,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 17
+            },
+            {
+              "completion_time": 17,
+              "job_id": "J05",
+              "machine_id": "M2",
+              "start_time": 12
+            },
+            {
+              "completion_time": 24,
+              "job_id": "J06",
+              "machine_id": "M1",
+              "start_time": 19
+            },
+            {
+              "completion_time": 19,
+              "job_id": "J07",
+              "machine_id": "M2",
+              "start_time": 17
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 24,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    },
+    {
+      "family": "parallel_machine_scheduling",
+      "id": "S10",
+      "input_sha256": "ba54846dff8b9c4f78c8c02d13a99c5e0cc143218e0fce85550c1599867e6ddb",
+      "tier": "hard",
+      "trials": {
+        "auto": {
+          "delta_from_reference": -12,
+          "duration_s": 0.350138604,
+          "metadata": {
+            "budget": 18,
+            "estimated_exact_complexity": 185794560,
+            "machine_evaluations": 18,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "auto: selected classical_heuristic from complexity 185794560",
+            "threshold": 10000
+          },
+          "objective": 24,
+          "raw_stem": "S10_auto_1",
+          "repeat": {
+            "duration_s": 0.33096286,
+            "raw_stem": "S10_auto_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 6,
+              "job_id": "J05",
+              "machine_id": "M2",
+              "start_time": 1
+            },
+            {
+              "completion_time": 9,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 1
+            },
+            {
+              "completion_time": 8,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 6
+            },
+            {
+              "completion_time": 11,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 9
+            },
+            {
+              "completion_time": 14,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 8
+            },
+            {
+              "completion_time": 16,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 11
+            },
+            {
+              "completion_time": 19,
+              "job_id": "J06",
+              "machine_id": "M2",
+              "start_time": 14
+            },
+            {
+              "completion_time": 24,
+              "job_id": "J07",
+              "machine_id": "M2",
+              "start_time": 19
+            },
+            {
+              "completion_time": 24,
+              "job_id": "J08",
+              "machine_id": "M1",
+              "start_time": 16
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 24,
+            "validation_status": "VALID"
+          }
+        },
+        "classical_heuristic": {
+          "delta_from_reference": -12,
+          "duration_s": 0.322231808,
+          "metadata": {
+            "budget": 18,
+            "estimated_exact_complexity": 185794560,
+            "machine_evaluations": 18,
+            "method": "deterministic_eligibility_aware_list_scheduling",
+            "selection_reason": "classical_heuristic: selected classical_heuristic from complexity 185794560",
+            "threshold": 10000
+          },
+          "objective": 24,
+          "raw_stem": "S10_classical_heuristic_1",
+          "repeat": {
+            "duration_s": 0.321585517,
+            "raw_stem": "S10_classical_heuristic_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "classical_heuristic",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "classical_heuristic",
+          "solution": [
+            {
+              "completion_time": 6,
+              "job_id": "J05",
+              "machine_id": "M2",
+              "start_time": 1
+            },
+            {
+              "completion_time": 9,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 1
+            },
+            {
+              "completion_time": 8,
+              "job_id": "J00",
+              "machine_id": "M2",
+              "start_time": 6
+            },
+            {
+              "completion_time": 11,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 9
+            },
+            {
+              "completion_time": 14,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 8
+            },
+            {
+              "completion_time": 16,
+              "job_id": "J01",
+              "machine_id": "M1",
+              "start_time": 11
+            },
+            {
+              "completion_time": 19,
+              "job_id": "J06",
+              "machine_id": "M2",
+              "start_time": 14
+            },
+            {
+              "completion_time": 24,
+              "job_id": "J07",
+              "machine_id": "M2",
+              "start_time": 19
+            },
+            {
+              "completion_time": 24,
+              "job_id": "J08",
+              "machine_id": "M1",
+              "start_time": 16
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 24,
+            "validation_status": "VALID"
+          }
+        },
+        "exact_reference": {
+          "reason": "estimated complexity 185794560 exceeds safety bound 50000",
+          "status": "SKIPPED"
+        },
+        "reference": {
+          "duration_s": 0.33933887,
+          "metadata": {
+            "method": "fixed_round_robin"
+          },
+          "objective": 36,
+          "raw_stem": "S10_reference_1",
+          "repeat": {
+            "duration_s": 0.33423396,
+            "raw_stem": "S10_reference_2",
+            "same_objective": true,
+            "same_solution": true,
+            "selected_solver": "fixed_round_robin",
+            "status": "SUCCESS"
+          },
+          "selected_solver": "fixed_round_robin",
+          "solution": [
+            {
+              "completion_time": 8,
+              "job_id": "J00",
+              "machine_id": "M1",
+              "start_time": 2
+            },
+            {
+              "completion_time": 14,
+              "job_id": "J01",
+              "machine_id": "M2",
+              "start_time": 3
+            },
+            {
+              "completion_time": 16,
+              "job_id": "J02",
+              "machine_id": "M1",
+              "start_time": 8
+            },
+            {
+              "completion_time": 20,
+              "job_id": "J03",
+              "machine_id": "M2",
+              "start_time": 14
+            },
+            {
+              "completion_time": 18,
+              "job_id": "J04",
+              "machine_id": "M1",
+              "start_time": 16
+            },
+            {
+              "completion_time": 25,
+              "job_id": "J05",
+              "machine_id": "M2",
+              "start_time": 20
+            },
+            {
+              "completion_time": 28,
+              "job_id": "J06",
+              "machine_id": "M1",
+              "start_time": 18
+            },
+            {
+              "completion_time": 30,
+              "job_id": "J07",
+              "machine_id": "M2",
+              "start_time": 25
+            },
+            {
+              "completion_time": 36,
+              "job_id": "J08",
+              "machine_id": "M1",
+              "start_time": 28
+            }
+          ],
+          "status": "SUCCESS",
+          "validator": {
+            "error_messages": [],
+            "is_feasible": true,
+            "is_objective_consistent": true,
+            "is_structurally_valid": true,
+            "objective_integrity_status": "MATCH",
+            "recalculated_objective": 36,
+            "validation_status": "VALID"
+          }
+        }
+      }
+    }
+  ],
+  "schema": 1
+}
