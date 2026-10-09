@@ -80,6 +80,8 @@ def _excel_rows(data: bytes, filename: str, headers: dict = HEADERS) -> dict[str
                 raise ImportError([issue(filename, None, None, 'Excel sıkıştırma oranı güvenli sınırı aşıyor.')])
         book = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
         try:
+            if set(book.sheetnames) & {'calendar', 'metadata'}:
+                raise ImportError([issue(filename, None, None, 'UNSUPPORTED_CALENDAR_INPUT: takvimli XLSX v2 henüz desteklenmiyor.')])
             if set(book.sheetnames) != set(headers):
                 raise ImportError([issue(filename, None, None, 'Excel yalnızca ' + ' ve '.join(headers) + ' sayfalarını içermelidir.')])
             result = {}

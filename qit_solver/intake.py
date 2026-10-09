@@ -8,7 +8,7 @@ from typing import Any
 
 from qit_solver.exceptions import ProblemValidationError
 from qit_solver.model import ResourceAllocationProblem
-from qit_solver.scheduling import SchedulingProblem
+from qit_solver.scheduling import SchedulingProblem, is_calendar_intent_key
 
 RA = "constrained_resource_allocation"
 SCHEDULING = "parallel_machine_scheduling"
@@ -24,7 +24,8 @@ SCHED_FIELDS = {"jobs": "jobs", "operations": "jobs", "machines": "machines",
                 "durations": "processing_times", "job_eligibility": "job_eligibility",
                 "eligible_machines": "job_eligibility", "release_times": "release_times",
                 "available_from": "release_times", "due_dates": "due_dates",
-                "deadlines": "due_dates"}
+                "deadlines": "due_dates", "machine_calendars": "machine_calendars",
+                "horizon": "horizon", "time_unit": "time_unit"}
 RA_EVIDENCE = set(RA_FIELDS) - {"resources", "metadata"}
 SCHED_EVIDENCE = set(SCHED_FIELDS) - {"machines"}
 OBJECTIVES = {RA: {"total_cost": "total_cost", "min_total_cost": "total_cost", "minimize_total_cost": "total_cost"},
@@ -113,6 +114,11 @@ def intake(data: Any, *, strict: bool = False) -> IntakeResult:
         return r
 
     keys = set(data)
+    unknown_calendar = sorted(key for key in keys if is_calendar_intent_key(key) and key != 'machine_calendars')
+    if unknown_calendar:
+        r.status = "INVALID"
+        r.classification_reasons.append("Unknown calendar field(s): " + ", ".join(unknown_calendar))
+        return r
     ra = sorted(keys & RA_EVIDENCE)
     sched = sorted(keys & SCHED_EVIDENCE)
     if declared:
@@ -144,6 +150,10 @@ def intake(data: Any, *, strict: bool = False) -> IntakeResult:
             return r
 
     fields = RA_FIELDS if family == RA else SCHED_FIELDS
+    if family == RA and keys & {"machine_calendars", "horizon", "time_unit"}:
+        r.status = "INVALID"
+        r.classification_reasons.append("Scheduling calendar fields are unsupported for resource allocation")
+        return r
     for key in sorted(keys & (set(fields) | {"objective"})):
         if key == "objective":
             r.classification_reasons.append(f"objective {data[key]!r} supplied")
@@ -210,7 +220,9 @@ def intake(data: Any, *, strict: bool = False) -> IntakeResult:
                 processing_times=normalized["processing_times"],
                 job_eligibility=normalized.get("job_eligibility"),
                 release_times=normalized.get("release_times"),
-                due_dates=normalized.get("due_dates"))
+                due_dates=normalized.get("due_dates"),
+                machine_calendars=normalized.get("machine_calendars") if normalized.get("machine_calendars") is not None else _calendar_or_none(normalized),
+                horizon=normalized.get("horizon"), time_unit=normalized.get("time_unit"))
     except (ProblemValidationError, TypeError, ValueError, KeyError) as exc:
         r.status = "INVALID"
         r.classification_reasons.append(f"Canonical validation failed: {exc}")
@@ -218,6 +230,12 @@ def intake(data: Any, *, strict: bool = False) -> IntakeResult:
     r.canonical_problem = canonical
     r.status = "READY"
     return r
+
+
+def _calendar_or_none(normalized: dict[str, Any]):
+    if "machine_calendars" in normalized:
+        raise ProblemValidationError("machine_calendars cannot be null")
+    return None
 
 
 def solve_intake(data: Any, *, strict: bool = False, **solve_options: Any):

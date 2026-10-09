@@ -151,6 +151,10 @@ def _service_error(exc: Exception) -> APIError:
         return APIError("SOLUTION_VALIDATION_FAILED", str(exc), 422)
     if isinstance(exc, SolverExecutionError):
         msg = str(exc)
+        if msg.startswith('NO_FEASIBLE_SCHEDULE'):
+            return APIError('NO_FEASIBLE_SCHEDULE', msg, 422)
+        if msg.startswith('HEURISTIC_NO_SCHEDULE'):
+            return APIError('HEURISTIC_NO_SCHEDULE', msg, 422)
         if "safety guard" in msg or "safety bound" in msg:
             return APIError("EXACT_SAFETY_BOUND", msg, 422)
         if "Unsupported capability" in msg or "capability limit" in msg or "Unsupported problem type" in msg:
@@ -179,6 +183,8 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
         "safety_bound": ("EXACT_SAFETY_BOUND", "Kesin çözüm güvenlik sınırını aşıyor.", 422),
         "unsupported_capability": ("UNSUPPORTED_CAPABILITY", "Seçilen çözücü bu problemi desteklemiyor.", 422),
         "invalid_problem": ("INVALID_PROBLEM", "Problem verileri geçersiz.", 400),
+        "no_feasible_schedule": ("NO_FEASIBLE_SCHEDULE", "Tam arama uygulanabilir çizelge bulamadı.", 422),
+        "heuristic_no_schedule": ("HEURISTIC_NO_SCHEDULE", "Sezgisel yöntem çizelge bulamadı; çözümsüzlük kanıtlanmadı.", 422),
         "unsupported_platform": ("solver_execution_failed", "Bu sunucuda güvenli çözücü yürütmesi desteklenmiyor.", 503),
         "configuration": ("solver_execution_failed", "Çözücü yapılandırması geçersiz.", 503),
     }
@@ -262,7 +268,7 @@ async def workforce_import(request: Request) -> JSONResponse:
     body = bytearray()
     async for chunk in request.stream():
         body.extend(chunk)
-        if len(body) > 2 * MAX_FILE_BYTES + 100_000:
+        if len(body) > 4 * MAX_FILE_BYTES + 100_000:
             raise APIError('IMPORT_TOO_LARGE', 'Yükleme boyutu sınırı aşıldı.', 413)
 
     async def receive() -> dict:
@@ -270,7 +276,7 @@ async def workforce_import(request: Request) -> JSONResponse:
 
     bounded_request = Request(request.scope, receive)
     try:
-        async with bounded_request.form(max_files=3, max_fields=0) as form:
+        async with bounded_request.form(max_files=4, max_fields=0) as form:
             if len(form) != len(set(form.keys())) or set(form) not in ({'employees', 'tasks'}, {'workbook'}):
                 raise APIError('INVALID_IMPORT', 'İki CSV dosyası veya tek Excel dosyası seçin.', 400)
             files = {}
@@ -307,6 +313,8 @@ async def production_import(request: Request) -> JSONResponse:
     bounded_request = Request(request.scope, receive)
     try:
         async with bounded_request.form(max_files=3, max_fields=0) as form:
+            if set(form) & {'calendar', 'metadata'}:
+                raise APIError('UNSUPPORTED_CALENDAR_INPUT', 'Takvimli CSV v2 henüz desteklenmiyor.', 422)
             if len(form) != len(set(form.keys())) or set(form) not in ({'machines', 'jobs'}, {'workbook'}):
                 raise APIError('INVALID_IMPORT', 'İki CSV dosyası veya tek Excel dosyası seçin.', 400)
             files = {}
@@ -317,7 +325,10 @@ async def production_import(request: Request) -> JSONResponse:
         result = await run_in_threadpool(import_production, **files)
     except WorkforceImportError as exc:
         return JSONResponse({'valid': False, 'machines': [], 'jobs': [], 'issues': exc.issues,
-                             'counts': {'machines': 0, 'jobs': 0}}, status_code=422)
+                             'counts': {'machines': 0, 'jobs': 0},
+                             'code': 'UNSUPPORTED_CALENDAR_INPUT' if any('UNSUPPORTED_CALENDAR_INPUT' in x.get('message', '') for x in exc.issues) else 'INVALID_IMPORT'}, status_code=422)
+    if not result['valid'] and any('UNSUPPORTED_CALENDAR_INPUT' in x.get('message', '') for x in result['issues']):
+        result['code'] = 'UNSUPPORTED_CALENDAR_INPUT'
     return JSONResponse(result, status_code=200 if result['valid'] else 422)
 
 

@@ -382,6 +382,10 @@ def parse_problem_dict(data: Mapping[str, Any]):
         from qit_solver.scheduling import parse_scheduling_dict
         return parse_scheduling_dict(data)
     if family == "constrained_resource_allocation":
+        from qit_solver.scheduling import is_calendar_intent_key
+        calendar_fields = [key for key in data if is_calendar_intent_key(key) or key in ("horizon", "time_unit")]
+        if calendar_fields:
+            raise ProblemValidationError(f"Calendar fields are unsupported for constrained_resource_allocation: {calendar_fields}")
         return _parse_resource_allocation_dict(data)
     raise ProblemValidationError(f"Unsupported problem_type {family!r}. Supported: {SUPPORTED_PROBLEM_FAMILIES}")
 

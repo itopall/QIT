@@ -13,6 +13,49 @@ from qit_solver.validator import check_objective_integrity
 FAMILY = "parallel_machine_scheduling"
 EXACT_SAFETY_BOUND = 50_000
 EXACT_AUTO_THRESHOLD = 10_000
+MAX_SAFE_TIME = 2**53 - 1
+MAX_AVAILABLE = 128
+MAX_MAINTENANCE = 128
+MAX_INTERVALS = 2048
+EXACT_WINDOW_BUDGET = 1_000_000
+CALENDAR_INTENT_TERMS = ("calendar", "maintenance", "shift", "availability", "downtime",
+                         "available_window", "work_window", "working_hours", "vardiya", "bakım", "bakim")
+
+
+def is_calendar_intent_key(key: Any) -> bool:
+    return isinstance(key, str) and any(term in key.lower() for term in CALENDAR_INTENT_TERMS)
+
+
+def _safe_time(value: Any) -> bool:
+    return type(value) is int and 0 <= value <= MAX_SAFE_TIME
+
+
+def _windows(calendar: Mapping[str, Any]) -> List[Tuple[int, int]]:
+    """Solver-only subtraction; validation reconstructs windows independently."""
+    result = []
+    maintenance = calendar.get("maintenance", [])
+    for start, end in calendar["available"]:
+        cursor = start
+        for left, right in maintenance:
+            if right <= cursor or left >= end:
+                continue
+            if left > cursor:
+                result.append((cursor, left))
+            cursor = max(cursor, right)
+        if cursor < end:
+            result.append((cursor, end))
+    return result
+
+
+def _place(windows: List[Tuple[int, int]], ready: int, duration: int, budget: List[int]) -> Optional[Tuple[int, int]]:
+    for left, right in windows:
+        budget[0] += 1
+        if budget[0] > EXACT_WINDOW_BUDGET:
+            raise SolverExecutionError("Scheduling calendar window access safety bound exceeded")
+        start = max(left, ready)
+        if start + duration <= right and start + duration <= MAX_SAFE_TIME:
+            return start, start + duration
+    return None
 
 
 @dataclass(frozen=True)
@@ -25,6 +68,9 @@ class SchedulingProblem:
     job_eligibility: Optional[Dict[str, List[str]]] = None
     release_times: Optional[Dict[str, float]] = None
     due_dates: Optional[Dict[str, float]] = None
+    machine_calendars: Optional[Dict[str, Dict[str, List[List[int]]]]] = None
+    horizon: Optional[int] = None
+    time_unit: Optional[str] = None
 
     def __post_init__(self):
         validate_scheduling_problem(self)
@@ -33,7 +79,7 @@ class SchedulingProblem:
         return self.job_eligibility[job] if self.job_eligibility and job in self.job_eligibility else self.machines
 
     def release(self, job: str) -> float:
-        return self.release_times.get(job, 0.0) if self.release_times else 0.0
+        return self.release_times.get(job, 0 if self.machine_calendars is not None else 0.0) if self.release_times else (0 if self.machine_calendars is not None else 0.0)
 
     def to_dict(self) -> Dict[str, Any]:
         d = {"problem_id": self.problem_id, "problem_type": self.problem_type,
@@ -43,6 +89,11 @@ class SchedulingProblem:
             value = getattr(self, name)
             if value is not None:
                 d[name] = value
+        if self.machine_calendars is not None:
+            d["machine_calendars"] = {m: {k: [list(interval) for interval in v] for k, v in calendar.items()}
+                                      for m, calendar in self.machine_calendars.items()}
+            d["horizon"] = self.horizon
+            d["time_unit"] = self.time_unit
         return d
 
 
@@ -63,6 +114,36 @@ def validate_scheduling_problem(p: SchedulingProblem) -> None:
         raise ProblemValidationError(f"Unsupported problem_type {p.problem_type!r}")
     _ids(p.jobs, "job")
     _ids(p.machines, "machine")
+    if p.machine_calendars is not None:
+        if not _safe_time(p.horizon) or p.horizon == 0:
+            raise ProblemValidationError("horizon must be a positive safe integer")
+        if p.time_unit != "minute":
+            raise ProblemValidationError("time_unit must be 'minute'")
+        calendars = p.machine_calendars
+        if not isinstance(calendars, dict) or set(calendars) != set(p.machines):
+            raise ProblemValidationError("machine_calendars must contain exactly the known machines")
+        total = 0
+        for m, calendar in calendars.items():
+            if not isinstance(calendar, dict) or set(calendar) - {"available", "maintenance"} or "available" not in calendar:
+                raise ProblemValidationError(f"machine_calendars[{m!r}] requires available and optional maintenance")
+            for kind, limit in (("available", MAX_AVAILABLE), ("maintenance", MAX_MAINTENANCE)):
+                values = calendar.get(kind, [])
+                if not isinstance(values, list) or len(values) > limit:
+                    raise ProblemValidationError(f"machine_calendars[{m!r}].{kind} exceeds limit {limit} or is not a list")
+                total += len(values)
+                previous = -1
+                for interval in values:
+                    if (not isinstance(interval, (list, tuple)) or len(interval) != 2 or
+                            not all(_safe_time(v) for v in interval) or not previous <= interval[0] < interval[1] <= p.horizon):
+                        raise ProblemValidationError(f"Invalid machine_calendars[{m!r}].{kind} interval {interval!r}")
+                    previous = interval[1]
+            for left, right in calendar.get("maintenance", []):
+                if not any(start <= left < right <= end for start, end in calendar["available"]):
+                    raise ProblemValidationError(f"machine_calendars[{m!r}].maintenance outside one available interval")
+        if total > MAX_INTERVALS:
+            raise ProblemValidationError(f"machine_calendars total intervals exceed {MAX_INTERVALS}")
+    elif p.horizon is not None or p.time_unit is not None:
+        raise ProblemValidationError("horizon/time_unit require machine_calendars")
     if not isinstance(p.processing_times, dict) or set(p.processing_times) != set(p.jobs):
         raise ProblemValidationError("processing_times must contain exactly the known jobs")
     if p.job_eligibility is not None:
@@ -79,7 +160,7 @@ def validate_scheduling_problem(p: SchedulingProblem) -> None:
             if m not in row:
                 raise ProblemValidationError(f"Missing processing time for eligible pair {j!r}, {m!r}")
         for m, duration in row.items():
-            if not is_finite_number(duration) or duration <= 0:
+            if (not _safe_time(duration) if p.machine_calendars is not None else not is_finite_number(duration)) or duration <= 0:
                 raise ProblemValidationError(f"Processing time for {j!r}, {m!r} must be finite and positive")
     for name in ("release_times", "due_dates"):
         values = getattr(p, name)
@@ -87,13 +168,16 @@ def validate_scheduling_problem(p: SchedulingProblem) -> None:
             if not isinstance(values, dict) or set(values) - set(p.jobs):
                 raise ProblemValidationError(f"Malformed {name}")
             for j, value in values.items():
-                if not is_finite_number(value) or value < 0:
+                if (not _safe_time(value) if p.machine_calendars is not None else not is_finite_number(value)) or value < 0:
                     raise ProblemValidationError(f"{name}[{j!r}] must be finite and non-negative")
 
 
 def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
     if data.get("problem_type") != FAMILY:
         raise ProblemValidationError("Unsupported scheduling problem_type")
+    unknown_calendar = [key for key in data if is_calendar_intent_key(key) and key != "machine_calendars"]
+    if unknown_calendar:
+        raise ProblemValidationError(f"Unknown calendar field(s): {unknown_calendar}")
     for optional in ("job_eligibility", "release_times", "due_dates"):
         if optional in data and data[optional] is None:
             raise ProblemValidationError(f"Malformed {optional}: use omission for an absent optional field")
@@ -103,7 +187,13 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
         processing_times=data.get("processing_times"),
         job_eligibility=data.get("job_eligibility"),
         release_times=data.get("release_times"), due_dates=data.get("due_dates"),
+        machine_calendars=data.get("machine_calendars") if "machine_calendars" not in data or data["machine_calendars"] is not None else _invalid_calendar(),
+        horizon=data.get("horizon"), time_unit=data.get("time_unit"),
     )
+
+
+def _invalid_calendar():
+    raise ProblemValidationError("machine_calendars cannot be null")
 
 
 @dataclass(frozen=True)
@@ -165,17 +255,32 @@ def validate_scheduling_candidate(p: SchedulingProblem, candidate: Any) -> Sched
         if m not in p.eligible(j):
             errors.append(f"Ineligible machine {m!r} for job {j!r}")
             continue
-        if not is_finite_number(start) or not is_finite_number(end):
+        if (not _safe_time(start) or not _safe_time(end)) if p.machine_calendars is not None else (not is_finite_number(start) or not is_finite_number(end)):
             errors.append(f"Non-finite or non-numeric time for job {j!r}")
             continue
         if start < 0:
             errors.append(f"Negative start time for job {j!r}")
-        if start < p.release(j) and not math.isclose(start, p.release(j), rel_tol=1e-9, abs_tol=1e-12):
+        if start < p.release(j) and (p.machine_calendars is not None or not math.isclose(start, p.release(j), rel_tol=1e-9, abs_tol=1e-12)):
             errors.append(f"Release time violation for job {j!r}")
         duration = p.processing_times[j][m]
         expected_end = start + duration
-        if not math.isfinite(expected_end) or not math.isclose(end, expected_end, rel_tol=1e-9, abs_tol=1e-12):
+        if (not _safe_time(expected_end) or end != expected_end) if p.machine_calendars is not None else (not math.isfinite(expected_end) or not math.isclose(end, expected_end, rel_tol=1e-9, abs_tol=1e-12)):
             errors.append(f"Completion time inconsistency for job {j!r}")
+        if p.machine_calendars is not None:
+            if end <= start or end > p.horizon:
+                errors.append(f"Horizon or interval violation for job {j!r} on machine {m!r}")
+            # Reconstruct from original intervals without solver window helpers.
+            maintenance_overlap = any(start < right and left < end
+                                      for left, right in p.machine_calendars[m].get("maintenance", []))
+            contained = False
+            for left, right in p.machine_calendars[m]["available"]:
+                if left <= start < end <= right:
+                    contained = True
+                    break
+            if maintenance_overlap:
+                errors.append(f"MAINTENANCE_OVERLAP: job {j!r}, machine {m!r}, [{start},{end})")
+            elif not contained:
+                errors.append(f"CALENDAR_WINDOW_VIOLATION: job {j!r}, machine {m!r}, [{start},{end})")
         intervals[m].append((start, end, j))
         completions.append(end)
     missing = set(p.jobs) - seen
@@ -184,10 +289,15 @@ def validate_scheduling_candidate(p: SchedulingProblem, candidate: Any) -> Sched
     for m, jobs in intervals.items():
         jobs.sort()
         for previous, following in zip(jobs, jobs[1:]):
-            if following[0] < previous[1] and not math.isclose(following[0], previous[1], rel_tol=1e-9, abs_tol=1e-12):
+            if following[0] < previous[1] and (p.machine_calendars is not None or not math.isclose(following[0], previous[1], rel_tol=1e-9, abs_tol=1e-12)):
                 errors.append(f"Overlap on machine {m!r}: {previous[2]!r}, {following[2]!r}")
     makespan = max(completions) if completions else None
-    integrity, consistent = check_objective_integrity(makespan, candidate.reported_makespan)
+    if p.machine_calendars is not None:
+        reported = candidate.reported_makespan
+        consistent = reported is None or (_safe_time(reported) and reported == makespan)
+        integrity = "NOT_REPORTED" if reported is None else "MATCH" if consistent else "MISMATCH"
+    else:
+        integrity, consistent = check_objective_integrity(makespan, candidate.reported_makespan)
     if integrity == "MISMATCH":
         errors.append(f"Reported makespan {candidate.reported_makespan!r} differs from recalculated {makespan!r}")
     valid = not errors
@@ -221,6 +331,32 @@ def solve_scheduling_exact(p: SchedulingProblem, safety_bound: int = EXACT_SAFET
     best: Optional[List[ScheduledJob]] = None
     best_key = None
     leaves = 0
+    windows = {m: _windows(p.machine_calendars[m]) for m in p.machines} if p.machine_calendars is not None else None
+    budget = [0]
+
+    if windows is not None:
+        def calendar_visit(remaining: frozenset[str], schedule: List[ScheduledJob], available: Dict[str, int]) -> None:
+            nonlocal best, best_key, leaves
+            if not remaining:
+                leaves += 1
+                value = max(x.completion_time for x in schedule)
+                key = (value, tuple((x.job_id, x.machine_id, x.start_time) for x in schedule))
+                if best_key is None or key < best_key:
+                    best, best_key = schedule, key
+                return
+            for j in sorted(remaining):
+                for m in sorted(p.eligible(j)):
+                    placement = _place(windows[m], max(available[m], p.release(j)), p.processing_times[j][m], budget)
+                    if placement is None:
+                        continue
+                    start, end = placement
+                    calendar_visit(remaining - {j}, schedule + [ScheduledJob(j, m, start, end)], {**available, m: end})
+        calendar_visit(frozenset(p.jobs), [], {m: 0 for m in p.machines})
+        if best is None:
+            raise SolverExecutionError("NO_FEASIBLE_SCHEDULE: complete exact calendar search")
+        return SchedulingCandidate(best, "exact_reference", "OPTIMAL", best_key[0],
+                                   {"method": "exhaustive_order_and_machine_enumeration", "estimated_complexity": estimate,
+                                    "schedules_evaluated": leaves, "window_accesses": budget[0], "search_complete": True})
 
     def visit(remaining: frozenset[str], order: List[Tuple[str, str]]) -> None:
         nonlocal best, best_key, leaves
@@ -248,13 +384,23 @@ def solve_scheduling_heuristic(p: SchedulingProblem) -> SchedulingCandidate:
     schedule: List[ScheduledJob] = []
     order = sorted(p.jobs, key=lambda j: (p.release(j), len(p.eligible(j)), -min(p.processing_times[j][m] for m in p.eligible(j)), j))
     evaluations = 0
+    windows = {m: _windows(p.machine_calendars[m]) for m in p.machines} if p.machine_calendars is not None else None
+    budget = [0]
     for j in order:
         choices = []
         for m in sorted(p.eligible(j)):
-            start = max(available[m], p.release(j))
-            end = start + p.processing_times[j][m]
+            if windows is not None:
+                placement = _place(windows[m], max(available[m], p.release(j)), p.processing_times[j][m], budget)
+                if placement is None:
+                    continue
+                start, end = placement
+            else:
+                start = max(available[m], p.release(j))
+                end = start + p.processing_times[j][m]
             choices.append((end, start, m))
             evaluations += 1
+        if not choices:
+            raise SolverExecutionError("HEURISTIC_NO_SCHEDULE: no fitting window for job " + j)
         end, start, m = min(choices)
         schedule.append(ScheduledJob(j, m, start, end))
         available[m] = end

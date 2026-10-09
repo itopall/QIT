@@ -78,6 +78,8 @@ def analyze(problem: ResourceAllocationProblem | SchedulingProblem, result: Any)
     # exhaustive solver metadata is accepted as a proof signal.
     metadata = data.get('metadata') or {}
     proven = solver == 'exact_reference' and data.get('solver_status', 'OPTIMAL') == 'OPTIMAL' and metadata.get('method') in ('exhaustive_enumeration', 'exhaustive_order_and_machine_enumeration')
+    if isinstance(problem, SchedulingProblem) and problem.machine_calendars is not None:
+        proven = proven and metadata.get('search_complete') is True
     optimality = 'PROVEN_MODEL_OPTIMUM' if proven else 'NOT_PROVEN'
     summary.append('Bu çözüm mevcut matematiksel model için optimaldir.' if proven else 'Geçerli bir çözüm bulundu; global optimum olduğu kanıtlanmamıştır.')
     return {'problem_id': problem.problem_id, 'problem_type': problem.problem_type, 'solver': solver,
@@ -130,6 +132,8 @@ def scenario_problem(problem: Any, operation: dict[str, Any]) -> Any:
         if len(problem.machines) == 1:
             return None
         data['machines'].remove(machine)
+        if isinstance(problem, SchedulingProblem) and problem.machine_calendars is not None:
+            data['machine_calendars'].pop(machine)
         for row in data['processing_times'].values():
             row.pop(machine, None)
         eligibility = {j: [m for m in problem.eligible(j) if m != machine] for j in problem.jobs}
@@ -148,17 +152,19 @@ def scenario(problem: Any, operation: dict[str, Any], solver_id: str = 'auto') -
     except ProblemValidationError as exc:
         if 'Impossible problem' not in str(exc):
             raise
-        return {'baseline': baseline, 'operation': copy.deepcopy(operation), 'scenario': None, 'impact': {'feasible': False, 'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': str(exc)}}
+        return {'baseline': baseline, 'operation': copy.deepcopy(operation), 'scenario': None, 'impact': {'feasible': False, 'outcome': 'PROVEN_INFEASIBLE', 'proof': 'structural', 'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': str(exc)}}
     if modified is None:
-        return {'baseline': baseline, 'operation': copy.deepcopy(operation), 'scenario': None, 'impact': {'feasible': False, 'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': 'En az bir iş için uygun makine kalmadı.'}}
+        return {'baseline': baseline, 'operation': copy.deepcopy(operation), 'scenario': None, 'impact': {'feasible': False, 'outcome': 'PROVEN_INFEASIBLE', 'proof': 'structural', 'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': 'En az bir iş için uygun makine kalmadı.'}}
     try:
         changed = solve_and_analyze(modified, solver_id)
     except SolverExecutionError as exc:
         # A scenario with no feasible assignment is a legitimate outcome.
-        if 'No feasible' not in str(exc) and 'no valid candidate' not in str(exc).lower() and 'No valid' not in str(exc):
+        if not any(token in str(exc) for token in ('NO_FEASIBLE_SCHEDULE', 'HEURISTIC_NO_SCHEDULE', 'No feasible', 'no valid candidate', 'No valid')):
             raise
+        outcome = 'PROVEN_INFEASIBLE' if 'NO_FEASIBLE_SCHEDULE' in str(exc) else 'NO_SOLUTION_FOUND'
         return {'baseline': baseline, 'operation': copy.deepcopy(operation), 'scenario_problem': modified.to_dict(), 'scenario': None,
-                'impact': {'feasible': False, 'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': str(exc)}}
+                'impact': {'feasible': False, 'outcome': outcome, 'proof': 'complete_exact_search' if outcome == 'PROVEN_INFEASIBLE' else None,
+                           'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': str(exc)}}
     if changed['problem'] != modified.to_dict() or changed['analysis']['validation_status'] != 'VALID':
         raise SolutionValidationError('Scenario result does not match the modified canonical problem')
     if isinstance(modified, ResourceAllocationProblem):
@@ -186,6 +192,6 @@ def scenario(problem: Any, operation: dict[str, Any], solver_id: str = 'auto') -
         differences = [{'item': j, 'before': old_map[j], 'after': new_map[j]} for j in problem.jobs if old_map[j] != new_map[j]]
     return {'baseline': baseline, 'operation': copy.deepcopy(operation),
             'scenario_problem': modified.to_dict(), 'scenario': changed,
-            'impact': {'feasible': True, 'objective_before': old['objective_value'], 'objective_after': new['objective_value'],
+            'impact': {'feasible': True, 'outcome': 'FEASIBLE', 'objective_before': old['objective_value'], 'objective_after': new['objective_value'],
                        'delta': delta, 'direction': 'worsened' if delta > 0 else 'improved' if delta < 0 else 'unchanged',
                        'changed_decisions': differences}}

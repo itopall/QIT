@@ -103,6 +103,8 @@ class DeterministicProblemInterpreter:
             if _has(pattern, low):
                 unsupported.append(label)
         d.unsupported_requirements = unsupported
+        if _has(r"bakım|vardiya|çalışma\s+saat|takvim|maintenance|shift|machine\s+availability|calendar", low):
+            d.unsupported_requirements.append("machine calendar or maintenance windows")
         ra_obj = _has(r"minimi[sz]e (?:total )?(?:assignment )?cost|lowest total cost|total assignment cost|minimi[sz]ing total cost|toplam\s+atama\s+maliyet\w*|atama\s+maliyet\w*\s+en\s+düşük", low)
         sched_obj = _has(r"makespan|finish (?:all )?jobs as early as possible|all jobs finish as early as possible|as quickly as possible|minimi[sz]e total schedule length|mümkün\s+olan\s+en\s+kısa\s+(?:toplam\s+)?süre\w*|tüm\s+işler\s+mümkün\s+olan\s+en\s+kısa\s+süre\w*|toplam\s+bitiş\s+süre\w*\s+en\s+aza", low)
         text_obj = "total_cost" if ra_obj and not sched_obj else "makespan" if sched_obj and not ra_obj else None

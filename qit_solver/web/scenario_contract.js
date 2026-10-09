@@ -16,7 +16,17 @@ const QITScenario = (() => {
       throw new Error('Temel senaryo değişti; yeniden çözün.');
     if (JSON.stringify(packet.operation) !== JSON.stringify(requested))
       throw new Error('Senaryo isteği ile sunucu yanıtı uyuşmuyor.');
-    if (!packet.impact || !packet.impact.feasible) return;
+    if (!packet.impact) throw new Error('Senaryo etkisi eksik.');
+    if (baselineProblem.machine_calendars && !['FEASIBLE','NO_SOLUTION_FOUND','PROVEN_INFEASIBLE'].includes(packet.impact.outcome))
+      throw new Error('Takvimli senaryonun sonuç durumu eksik.');
+    if (baselineProblem.machine_calendars && requested.type === 'machine_unavailable' && packet.scenario_problem) {
+      const expected = {...baselineProblem.machine_calendars}; delete expected[requested.machine];
+      if (JSON.stringify(packet.scenario_problem.machine_calendars) !== JSON.stringify(expected)
+          || packet.scenario_problem.horizon !== baselineProblem.horizon
+          || packet.scenario_problem.time_unit !== baselineProblem.time_unit)
+        throw new Error('Takvim veya ufuk senaryoda korunmadı.');
+    }
+    if (!packet.impact.feasible) return;
     const problem = packet.scenario_problem;
     const solved = packet.scenario;
     if (!problem || !solved || JSON.stringify(solved.problem) !== JSON.stringify(problem)
@@ -36,6 +46,12 @@ const QITScenario = (() => {
     } else if (requested.type === 'machine_unavailable') {
       if (problem.machines?.includes(requested.machine) || solved.problem.machines?.includes(requested.machine))
         throw new Error('Kullanılamayan makine senaryo sonucunda yer alıyor.');
+      if (baselineProblem.machine_calendars) {
+        const expected = {...baselineProblem.machine_calendars}; delete expected[requested.machine];
+        if (JSON.stringify(problem.machine_calendars) !== JSON.stringify(expected)
+            || problem.horizon !== baselineProblem.horizon || problem.time_unit !== baselineProblem.time_unit)
+          throw new Error('Takvim veya ufuk senaryoda korunmadı.');
+      }
     } else throw new Error('Senaryo işlemi tanınmıyor.');
     if (packet.impact.objective_after !== solved.analysis.objective_value
         || packet.impact.objective_before !== packet.baseline.analysis.objective_value)

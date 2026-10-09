@@ -37,6 +37,8 @@ def _pairs(pairs: list[tuple]) -> dict:
 
 def _table(rows: list[list], kind: str, filename: str) -> tuple[list[dict], list[dict]]:
     headers = HEADERS[kind]
+    if rows and any(str(cell).lower() in {'calendar', 'metadata', 'schema_version', 'horizon', 'time_unit', 'release_time', 'due_date', 'machine_calendars'} for cell in rows[0]):
+        return [], [issue(filename, 1, None, 'UNSUPPORTED_CALENDAR_INPUT: takvimli CSV v2 henüz desteklenmiyor.')]
     if not rows or tuple(rows[0]) != headers:
         return [], [issue(filename, 1, None, 'Başlıklar tam ve sırayla şu alanlar olmalıdır: ' + ', '.join(headers) + '.')]
     errors = []

@@ -61,7 +61,11 @@ def main():
         output = {"status": "error", "kind": "validation_failed"}
     except SolverExecutionError as exc:
         msg = str(exc)
-        if "safety guard" in msg or "safety bound" in msg:
+        if msg.startswith('NO_FEASIBLE_SCHEDULE'):
+            kind = 'no_feasible_schedule'
+        elif msg.startswith('HEURISTIC_NO_SCHEDULE'):
+            kind = 'heuristic_no_schedule'
+        elif "safety guard" in msg or "safety bound" in msg:
             kind = "safety_bound"
         elif "Unsupported capability" in msg or "capability limit" in msg or "Unsupported problem type" in msg:
             kind = "unsupported_capability"

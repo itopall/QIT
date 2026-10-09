@@ -23,9 +23,13 @@ class SchedulingResult:
     objective_value: float
     solution: List[Dict[str, Any]]
     metadata: Dict[str, Any]
+    problem: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        return vars(self).copy()
+        data = vars(self).copy()
+        if self.problem is None:
+            data.pop("problem")
+        return data
 
 
 @dataclass(frozen=True)
@@ -41,6 +45,7 @@ class SchedulingCompetitionResult:
     winner_solution: Optional[List[Dict[str, Any]]]
     winner_validation_status: Optional[str]
     skipped_solvers: Dict[str, str]
+    problem: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         d = vars(self).copy()
@@ -50,6 +55,8 @@ class SchedulingCompetitionResult:
                   "solution": self.winner_solution,
                   "metadata": {"estimated_exact_complexity": self.estimated_exact_complexity,
                                "threshold": self.threshold, "skipped_solvers": self.skipped_solvers}})
+        if self.problem is None:
+            d.pop("problem")
         return d
 
 
@@ -99,6 +106,9 @@ def scheduling_competition(
                     raise SolverExecutionError(f"Solver {sid!r} returned wrong candidate family or provenance")
             else:
                 candidate = supplied
+            if problem.machine_calendars is not None and candidate.solver_status == "OPTIMAL" and supplied is not None:
+                candidate = SchedulingCandidate(candidate.scheduled_jobs, candidate.solver_id, "SUCCESS",
+                                                candidate.reported_makespan, {})
             report = validate_scheduling_candidate(problem, candidate)
             record = {"solver_id": sid, "solver_status": candidate.solver_status,
                       "solution": [x.to_dict() for x in candidate.scheduled_jobs if hasattr(x, "to_dict")],
@@ -113,13 +123,18 @@ def scheduling_competition(
             records.append({"solver_id": sid, "solver_status": "FAILED", "is_accepted": False,
                             "is_execution_failure": True, "execution_error": str(exc)})
     priority = {"exact_reference": 0, "classical_heuristic": 1}
+    if problem.machine_calendars is not None:
+        exact_failure = next((r.get("execution_error", "") for r in records if r.get("solver_id") == "exact_reference" and r.get("is_execution_failure")), "")
+        if exact_failure and not exact_failure.startswith("NO_FEASIBLE_SCHEDULE"):
+            raise SolverExecutionError(exact_failure)
     winner = min(successful, key=lambda r: (r["recalculated_objective"], priority.get(r["solver_id"], 99),
                                             str(r["solution"]))) if successful else None
     return SchedulingCompetitionResult(problem.problem_id, problem.problem_type, requested_mode,
                                        estimate, threshold, records, winner["solver_id"] if winner else None,
                                        winner["recalculated_objective"] if winner else None,
                                        winner["solution"] if winner else None,
-                                       "VALID" if winner else None, skipped)
+                                       "VALID" if winner else None, skipped,
+                                       problem.to_dict() if problem.machine_calendars is not None else None)
 
 
 def solve_scheduling(problem: SchedulingProblem, solver_id: str = "auto",
@@ -134,6 +149,14 @@ def solve_scheduling(problem: SchedulingProblem, solver_id: str = "auto",
         if candidate is not None:
             raise SolutionValidationError("Scheduling candidate failed independent validation: " +
                                           str(comp.candidates[0].get("validation_report", {}).get("error_messages", [])))
+        if problem.machine_calendars is not None and solver_id == "compare":
+            exact = next((r.get("execution_error", "") for r in comp.candidates if r.get("solver_id") == "exact_reference"), "")
+            if exact.startswith("NO_FEASIBLE_SCHEDULE"):
+                raise SolverExecutionError(exact)
+            for record in comp.candidates:
+                error = record.get("execution_error", "")
+                if error and not error.startswith(("NO_FEASIBLE_SCHEDULE", "HEURISTIC_NO_SCHEDULE")):
+                    raise SolverExecutionError(error)
         if solver_id != "compare" and comp.candidates and comp.candidates[0].get("is_execution_failure"):
             raise SolverExecutionError(comp.candidates[0]["execution_error"])
         raise SolverExecutionError("No valid Scheduling candidate produced")
@@ -146,4 +169,5 @@ def solve_scheduling(problem: SchedulingProblem, solver_id: str = "auto",
         metadata["competition"] = comp.to_dict()
     return SchedulingResult(problem.problem_id, problem.problem_type, solver_id, comp.winner_solver,
                             "VALID", "makespan", comp.winner_recalculated_objective,
-                            comp.winner_solution, metadata)
+                            comp.winner_solution, metadata,
+                            problem.to_dict() if problem.machine_calendars is not None else None)
