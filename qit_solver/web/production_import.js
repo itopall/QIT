@@ -1,5 +1,16 @@
 'use strict';
 let productionEntryMode='manual', productionImportRevision=0, productionPreview=null;
+let productionV2PendingInvalidation=Promise.resolve();
+const productionIsV2=()=>$('production-version').value==='v2';
+function revokeProductionV2(){
+  if(!productionIsV2()&&!productionV2Approval&&productionPreview?.schema_version!==2)return;
+  productionV2Approval=null;
+  productionV2ScenarioOperationId=null;
+  productionV2PendingInvalidation=productionV2PendingInvalidation.catch(()=>{}).then(async()=>{
+    const response=await fetch('/v1/business/production/invalidate',{method:'POST'});
+    if(!response.ok)throw new Error('Önceki onay iptal edilemedi. Yeniden yükleyin.');
+  });
+}
 function syncProductionEntry(reset=false){
   if(reset){productionEntryMode='manual';clearProductionPreview()}
   const active=workflow==='production';
@@ -12,7 +23,9 @@ function syncProductionEntry(reset=false){
 }
 function clearProductionPreview(){
   productionImportRevision++;
+  revokeProductionV2();
   productionPreview=null;
+  $('production-preview-button').disabled=false;
   $('production-approve').disabled=true;
   $('production-import-preview').replaceChildren();
   status('production-import-status','Dosya seçin ve önizleyin.');
@@ -21,32 +34,61 @@ function clearProductionPreview(){
 function productionEntry(mode){productionEntryMode=mode;clearProductionPreview();syncProductionEntry()}
 function renderProductionPreview(data){
   const node=$('production-import-preview');node.replaceChildren();
-  node.append(el('p',`Makine sayısı: ${data.counts.machines} · İş sayısı: ${data.counts.jobs}`));
-  if(data.machines.length)table(node,['Makine'],data.machines.map(x=>[x.name]));
-  if(data.jobs.length)table(node,['Üretim işi','İşlem süreleri','Uygun makineler'],data.jobs.map(x=>[x.name,Object.entries(x.processing_times||{}).map(([m,t])=>`${m}: ${t}`).join(' · '),(x.eligible_machines||[]).join(', ')]));
-  for(const problem of data.issues||[])node.append(el('p',problem.message,'message error'));
+  node.append(el('p',`Makine sayısı: ${data.counts?.machines??0} · İş sayısı: ${data.counts?.jobs??0}`));
+  if(data.machines?.length)table(node,['Makine'],data.machines.map(x=>[x.name]));
+  if(data.jobs?.length)table(node,['Üretim işi','İşlem süreleri','Uygun makineler'],data.jobs.map(x=>[x.name,Object.entries(x.processing_times||{}).map(([m,t])=>`${m}: ${t}`).join(' · '),(x.eligible_machines||[]).join(', ')]));
+  if(data.schema_version===2&&data.canonical_problem){
+    const p=data.canonical_problem;
+    node.append(el('p',`Ufuk: ${p.horizon} · Birim: ${p.time_unit} · SHA-256: ${data.canonical_sha256}`));
+    table(node,['Makine','Tür','Başlangıç','Bitiş'],Object.entries(p.machine_calendars).flatMap(([m,c])=>['available','maintenance'].flatMap(kind=>(c[kind]||[]).map(([a,b])=>[m,kind,a,b]))));
+    table(node,['İş','Release','Due'],p.jobs.map(j=>[j,p.release_times?.[j]??'—',p.due_dates?.[j]??'—']));
+  }
+  for(const problem of data.issues||[]){
+    const location=[problem.file,problem.sheet,problem.cell||[problem.row,problem.column].filter(x=>x!=null).join(':')].filter(Boolean).join(' · ');
+    node.append(el('p',`${location?location+': ':''}${problem.message}`,'message error'));
+  }
 }
 async function previewProduction(){
   const revision=++productionImportRevision;
   productionPreview=null;$('production-approve').disabled=true;
+  const v2=productionIsV2();
+  if(v2){productionV2Approval=null;invalidate()}
   const workbook=$('production-workbook').files[0],machines=$('production-machines').files[0],jobs=$('production-jobs').files[0];
-  if((workbook&&(machines||jobs))||(!workbook&&(!machines||!jobs))){status('production-import-status','İki CSV dosyası veya tek Excel dosyası seçin.',true);return}
-  const files=workbook?[['workbook',workbook]]:[['machines',machines],['jobs',jobs]];
-  if(files.some(([,file])=>file.size>1000000)){status('production-import-status','Dosya boyutu 1 MB sınırını aşıyor.',true);return}
+  const calendar=$('production-calendar').files[0],metadata=$('production-metadata').files[0];
+  if((workbook&&(machines||jobs||v2&&(calendar||metadata)))||(!workbook&&(!machines||!jobs||v2&&(!calendar||!metadata)))){status('production-import-status',v2?'Dört CSV veya tek dört sayfalı Excel seçin.':'İki CSV dosyası veya tek Excel dosyası seçin.',true);return}
+  const files=workbook?[['workbook',workbook]]:[['machines',machines],['jobs',jobs],...(v2?[['calendar',calendar],['metadata',metadata]]:[])];
+  if(files.some(([,file])=>file.size>(v2?2000000:1000000))){status('production-import-status','Dosya boyutu sınırını aşıyor.',true);return}
   const form=new FormData();for(const [key,file] of files)form.append(key,file);
   $('production-preview-button').disabled=true;status('production-import-status','Dosyalar doğrulanıyor…');
   try{
-    const response=await fetch('/v1/business/production/import',{method:'POST',body:form});
+    if(v2)await productionV2PendingInvalidation;
+    if(revision!==productionImportRevision)return;
+    const response=await fetch(v2?'/v1/business/production/preview':'/v1/business/production/import',{method:'POST',body:form});
     const data=await response.json();
     if(revision!==productionImportRevision||workflow!=='production'||productionEntryMode!=='import')return;
     renderProductionPreview(data);
     if(response.ok&&data.valid){productionPreview=data;$('production-approve').disabled=false;status('production-import-status','Verileri inceleyip açıkça onaylayın. Çözüm başlamadı.')}else status('production-import-status','Dosyalarda hata var. Hiçbir veri aktarılmadı.',true);
   }catch{if(revision===productionImportRevision)status('production-import-status','Dosya doğrulama tamamlanamadı.',true)}
-  finally{$('production-preview-button').disabled=false}
+  finally{if(revision===productionImportRevision)$('production-preview-button').disabled=false}
 }
-function approveProduction(){
+async function approveProduction(){
   if(!productionPreview||workflow!=='production'||productionEntryMode!=='import')return;
   const data=productionPreview;
+  if(data.schema_version===2){
+    const revision=productionImportRevision;
+    $('production-approve').disabled=true;
+    try{
+      const approved=await post('/v1/business/production/approve',{preview_id:data.preview_id,canonical_sha256:data.canonical_sha256});
+      if(revision!==productionImportRevision||workflow!=='production'||!productionIsV2())return;
+      productionV2Approval=approved.approval_id;
+      canonical=data.canonical_problem;
+      $('time-unit').value='dakika';
+      renderModel({canonical_problem:canonical,classification:SCHED,status:'READY'});
+      updateQuantumOption();setBusy(false);
+      status('work-status','Takvimli model onaylandı. Salt okunur; şimdi çözebilirsiniz.');
+    }catch(e){if(revision===productionImportRevision){clearProductionPreview();status('production-import-status',e.message+' Yeni önizleme oluşturun.',true)}}
+    return;
+  }
   matrixValues={};
   $('targets').value=data.machines.map(x=>x.name).join(',');
   $('entities').value=data.jobs.map(x=>x.name).join(',');
@@ -56,7 +98,8 @@ function approveProduction(){
 }
 $('production-entry-manual').addEventListener('click',()=>productionEntry('manual'));
 $('production-entry-import').addEventListener('click',()=>productionEntry('import'));
-for(const id of ['production-machines','production-jobs'])$(id).addEventListener('change',()=>{if($(id).files.length)$('production-workbook').value='';clearProductionPreview()});
-$('production-workbook').addEventListener('change',()=>{if($('production-workbook').files.length){$('production-machines').value='';$('production-jobs').value=''}clearProductionPreview()});
+$('production-version').addEventListener('change',()=>{$('production-v2-files').hidden=!productionIsV2();clearProductionPreview()});
+for(const id of ['production-machines','production-jobs','production-calendar','production-metadata'])$(id).addEventListener('change',()=>{if($(id).files.length)$('production-workbook').value='';clearProductionPreview()});
+$('production-workbook').addEventListener('change',()=>{if($('production-workbook').files.length){for(const id of ['production-machines','production-jobs','production-calendar','production-metadata'])$(id).value=''}clearProductionPreview()});
 $('production-preview-button').addEventListener('click',previewProduction);
 $('production-approve').addEventListener('click',approveProduction);

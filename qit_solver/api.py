@@ -5,6 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import secrets
+import hashlib
+import uuid
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -13,6 +16,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import UploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from pathlib import Path
 
 from qit_solver.constants import SUPPORTED_SOLVER_IDS
@@ -29,6 +33,9 @@ from qit_solver.http_execution import execute, ExecutionFailure
 from qit_solver.business.workforce import WorkforceInputError, build_workforce_model
 from qit_solver.business.import_files import ImportError as WorkforceImportError, MAX_FILE_BYTES, import_workforce, template_bytes
 from qit_solver.business.production_import import import_production, template_bytes as production_template_bytes
+from qit_solver.business.production_v2 import BODY_LIMIT, FILE_LIMIT, HEADERS as V2_HEADERS, V2Error, template_bytes_v2
+from qit_solver.business.production_v2_execution import ImportFailure, import_isolated
+from qit_solver.business.production_v2_snapshots import SnapshotError, canonical_bytes, store as v2_store
 from qit_solver.version import __version__
 
 app = FastAPI(title="QIT Solver", version=__version__)
@@ -339,6 +346,199 @@ def production_template(kind: str) -> Response:
     filename = f'qit-production-{kind}.xlsx' if kind == 'excel' else f'qit-production-{kind}.csv'
     return Response(production_template_bytes(kind), media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' if kind == 'excel' else 'text/csv; charset=utf-8',
                     headers={'Content-Disposition': f'attachment; filename="{filename}"', 'X-Content-Type-Options': 'nosniff'})
+
+
+def _v2_error(code: str, issue: dict, status: int, counts: dict | None = None) -> JSONResponse:
+    return JSONResponse({'valid': False, 'canonical_problem': None, 'code': code, 'issues': [issue],
+                         'counts': counts or {'machines': 0, 'jobs': 0, 'calendar': 0}}, status_code=status)
+
+
+@app.get('/v1/business/production/template-v2/{kind}')
+def production_v2_template(kind: str) -> Response:
+    if kind not in (*V2_HEADERS, 'excel'):
+        raise APIError('INVALID_TEMPLATE', 'Şablon bulunamadı.', 404)
+    filename = 'qit-production-v2.xlsx' if kind == 'excel' else kind + '.csv'
+    return Response(template_bytes_v2(kind),
+                    media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' if kind == 'excel' else 'text/csv; charset=utf-8',
+                    headers={'Content-Disposition': f'attachment; filename="{filename}"', 'X-Content-Type-Options': 'nosniff'})
+
+
+def _v2_exception(exc: SnapshotError) -> APIError:
+    return APIError(exc.code, exc.code, exc.status)
+
+
+def _v2_session(request: Request, *, create: bool = False) -> str | None:
+    session = request.cookies.get('qit_production_v2')
+    return session or (secrets.token_urlsafe(32) if create else None)
+
+
+def _v2_origin(request: Request) -> None:
+    origin = request.headers.get('origin')
+    host = request.headers.get('host', '')
+    if origin and origin not in (f'http://{host}', f'https://{host}'):
+        raise APIError('INVALID_REQUEST', 'Origin uyuşmuyor.', 400)
+    if host.split(':')[0] not in ('127.0.0.1', 'localhost', 'testserver'):
+        raise APIError('INVALID_REQUEST', 'Yerel host gerekli.', 400)
+
+
+async def _v2_json(request: Request, allowed: set[str]) -> dict:
+    if request.headers.get('content-type', '').split(';', 1)[0].strip().lower() != 'application/json':
+        raise APIError('INVALID_REQUEST', 'application/json gerekli.', 400)
+    try:
+        body = json.loads(await request.body(), parse_constant=_reject_constant)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise APIError('INVALID_REQUEST', 'Geçersiz JSON.', 400) from exc
+    if not isinstance(body, dict) or not _finite(body) or set(body) - allowed or 'problem' in body:
+        raise APIError('INVALID_REQUEST', 'Geçersiz v2 istek alanları.', 400)
+    if 'solver' in body and body['solver'] not in SUPPORTED_SOLVER_IDS:
+        raise APIError('UNSUPPORTED_SOLVER', 'Desteklenmeyen çözücü.', 422)
+    return body
+
+
+@app.post('/v1/business/production/preview')
+async def production_v2_preview(request: Request) -> JSONResponse:
+    _v2_origin(request)
+    session = _v2_session(request, create=True)
+    generation = v2_store.invalidate(session)
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > BODY_LIMIT:
+            return _v2_error('IMPORT_BODY_LIMIT', {'file': 'yükleme', 'row': None, 'column': None,
+                             'code': 'IMPORT_BODY_LIMIT', 'message': 'Toplam yük sınırı aşıldı.'}, 413)
+    async def receive() -> dict:
+        return {'type': 'http.request', 'body': bytes(body), 'more_body': False}
+    bounded = Request(request.scope, receive)
+    try:
+        async with bounded.form(max_files=5, max_fields=0) as form:
+            items = list(form.multi_items())
+            keys = [key for key, _ in items]
+            if len(keys) != len(set(keys)) or set(keys) not in (set(V2_HEADERS), {'workbook'}):
+                raise V2Error('INVALID_IMPORT', 'Tam dört CSV veya tek XLSX gerekli; alan tekrar edemez.', status=400)
+            files = {}
+            for key, value in items:
+                if not isinstance(value, UploadFile):
+                    raise V2Error('INVALID_IMPORT', 'Dosya alanı bekleniyor.', status=400, field=key)
+                data = await value.read(FILE_LIMIT + 1)
+                if len(data) > FILE_LIMIT:
+                    raise V2Error('IMPORT_ZIP_LIMIT' if key == 'workbook' else 'IMPORT_FILE_LIMIT',
+                                  'Tek dosya sınırı aşıldı.', status=413, file=value.filename or key)
+                files[key] = (value.filename or key, data)
+        result = await import_isolated(files)
+        saved = v2_store.create(session, result['canonical_problem'], generation=generation)
+        response = JSONResponse({**result, **saved})
+        response.set_cookie('qit_production_v2', session, httponly=True, samesite='strict',
+                            secure=request.url.scheme == 'https', path='/v1/business/production', max_age=3600)
+        return response
+    except V2Error as exc:
+        return _v2_error(exc.code, exc.issue, exc.status)
+    except StarletteHTTPException as exc:
+        return _v2_error('INVALID_IMPORT', {'file': 'yükleme', 'row': None, 'column': None,
+                         'code': 'INVALID_IMPORT', 'message': str(exc.detail)}, 400)
+    except ImportFailure as exc:
+        return _v2_error(exc.code, exc.issue, exc.status)
+    except SnapshotError as exc:
+        return _v2_error(exc.code, {'file': 'yükleme', 'row': None, 'column': None,
+                                    'code': exc.code, 'message': exc.code}, exc.status)
+
+
+@app.post('/v1/business/production/invalidate')
+async def production_v2_invalidate(request: Request) -> JSONResponse:
+    _v2_origin(request)
+    existing = _v2_session(request)
+    session = existing or _v2_session(request, create=True)
+    v2_store.invalidate(session)
+    response = JSONResponse({'invalidated': True})
+    if not existing:
+        response.set_cookie('qit_production_v2', session, httponly=True, samesite='strict',
+                            secure=request.url.scheme == 'https', path='/v1/business/production', max_age=3600)
+    return response
+
+
+@app.post('/v1/business/production/approve')
+async def production_v2_approve(request: Request) -> JSONResponse:
+    _v2_origin(request)
+    body = await _v2_json(request, {'preview_id', 'canonical_sha256'})
+    if not isinstance(body.get('preview_id'), str) or not isinstance(body.get('canonical_sha256'), str):
+        raise APIError('INVALID_REQUEST', 'Kimlik ve özet gerekli.', 400)
+    try:
+        return JSONResponse(v2_store.approve(_v2_session(request), body['preview_id'], body['canonical_sha256']))
+    except SnapshotError as exc:
+        raise _v2_exception(exc) from exc
+
+
+async def _v2_decision(request: Request, kind: str) -> JSONResponse:
+    _v2_origin(request)
+    allowed = {'approval_id', 'solver', 'operation', 'operation_id'} if kind == 'scenario' else {'approval_id', 'solver'} if kind == 'solve' else {'approval_id'}
+    body = await _v2_json(request, allowed)
+    approval_id = body.get('approval_id')
+    if not isinstance(approval_id, str):
+        raise APIError('INVALID_REQUEST', 'approval_id gerekli.', 400)
+    session = _v2_session(request)
+    try:
+        problem_data, digest = v2_store.approved(session, approval_id)
+        problem = parse_problem_dict(problem_data)
+        if hashlib.sha256(canonical_bytes(problem.to_dict())).hexdigest() != digest:
+            raise APIError('INTERNAL_ERROR', 'Snapshot özeti uyuşmuyor.', 500)
+        if kind in ('solve', 'scenario'):
+            _solve_options(body, problem)
+        operation = body.get('operation')
+        if kind == 'scenario' and (not isinstance(operation, dict) or set(operation) - {'type', 'machine'}):
+            raise APIError('INVALID_REQUEST', 'Geçersiz senaryo işlemi.', 400)
+        operation_id = body.get('operation_id')
+        if kind == 'scenario':
+            try:
+                valid_id = isinstance(operation_id, str) and str(uuid.UUID(operation_id, version=4)) == operation_id
+            except (ValueError, AttributeError):
+                valid_id = False
+            if not valid_id:
+                raise APIError('INVALID_REQUEST', 'Geçerli operation_id gerekli.', 400)
+            v2_store.begin_scenario(session, approval_id, operation_id)
+        result = await _execute(request, 'decision_' + kind, problem,
+                                solver=body.get('solver', 'auto'), operation=operation)
+        baseline = result.get('baseline') if kind == 'scenario' else result
+        if hashlib.sha256(canonical_bytes(baseline['problem'] if kind != 'compare' else result['problem'])).hexdigest() != digest:
+            raise APIError('SOLVER_VALIDATION_FAILED', 'Karar baseline özeti uyuşmuyor.', 422)
+        if kind == 'scenario':
+            result['operation_id'] = operation_id
+        if kind in ('solve', 'scenario'):
+            v2_store.save_packet(session, approval_id, result, scenario=kind == 'scenario', operation_id=operation_id)
+        return JSONResponse(result)
+    except SnapshotError as exc:
+        raise _v2_exception(exc) from exc
+    except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
+        raise _service_error(exc) from exc
+
+
+@app.post('/v1/business/production/decision/solve')
+async def production_v2_solve(request: Request) -> JSONResponse:
+    return await _v2_decision(request, 'solve')
+
+
+@app.post('/v1/business/production/decision/compare')
+async def production_v2_compare(request: Request) -> JSONResponse:
+    return await _v2_decision(request, 'compare')
+
+
+@app.post('/v1/business/production/decision/scenario')
+async def production_v2_scenario(request: Request) -> JSONResponse:
+    return await _v2_decision(request, 'scenario')
+
+
+@app.post('/v1/business/production/decision/export')
+async def production_v2_export(request: Request) -> JSONResponse:
+    _v2_origin(request)
+    body = await _v2_json(request, {'approval_id', 'scenario', 'operation_id'})
+    if not isinstance(body.get('approval_id'), str) or type(body.get('scenario', False)) is not bool:
+        raise APIError('INVALID_REQUEST', 'Geçersiz export isteği.', 400)
+    if body.get('scenario') and not isinstance(body.get('operation_id'), str) or not body.get('scenario') and 'operation_id' in body:
+        raise APIError('INVALID_REQUEST', 'Geçersiz operation_id.', 400)
+    try:
+        packet = v2_store.export(_v2_session(request), body['approval_id'], scenario=body.get('scenario', False),
+                                 operation_id=body.get('operation_id'))
+        return JSONResponse(packet)
+    except SnapshotError as exc:
+        raise _v2_exception(exc) from exc
 
 
 @app.post("/v1/interpret")
