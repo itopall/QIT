@@ -4,3 +4,11 @@
 [hidden]{display:none!important}#business-editor{margin-top:18px}#business-editor table input{min-width:105px}#business-editor table input[data-field=skills]{min-width:230px}#business-editor table input[data-field=required_skill]{min-width:165px}#business-editor table button{min-width:65px}#workforce-modes button.active{background:#126545;color:#fff}#business-currency-custom{max-width:180px}
 .scenario-intent{flex:1 1 100%;margin:2px 0 0;color:#244e38;font-weight:650}
 #business-entry-modes{margin:18px 0}#business-entry-modes button.active{background:#126545;color:white}#import-editor{padding:14px 0}.import-files{margin:20px 0}.import-files input{max-width:100%}#import-editor .actions a{color:#14543b;font-weight:650;padding:8px 0;margin-right:12px}#import-preview .message.error{margin:8px 0}
+#calendar-editor{margin:20px 0;padding:16px;border:1px solid #b9d6c3;border-radius:12px;background:#f8fbf8}
+#calendar-editor .calendar-kind{margin:18px 0;overflow-x:auto}
+#calendar-editor .calendar-kind table{width:100%}
+#calendar-editor .calendar-kind input{min-width:100px;max-width:170px}
+#calendar-editor [aria-invalid=true]{border:2px solid #b33434}
+#calendar-editor .calendar-field-error,#calendar-horizon-error{display:block;color:#a82424}
+#calendar-errors:not(:empty){padding:8px;color:#a82424}
+#calendar-rows .actions button[aria-pressed=true]{background:#126545;color:#fff}

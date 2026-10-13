@@ -106,12 +106,44 @@ def test_excel_formula_and_type():
             import_production(workbook=('production.xlsx',stream.getvalue()))
 
 
+def _template_workbook_content(data):
+    book = load_workbook(BytesIO(data), data_only=False)
+    assert book.sheetnames == ['machines', 'jobs']
+    assert book.properties.creator == 'openpyxl'
+    assert book.properties.title is None
+    assert book.properties.description is None
+    assert book.properties.subject is None
+    assert book.properties.created is not None
+    assert book.properties.modified is not None
+    content = []
+    for sheet in book:
+        assert sheet.sheet_state == 'visible'
+        assert sheet.freeze_panes == 'A2'
+        assert {column: sheet.column_dimensions[column].width for column in 'ABC'} == {
+            'A': 23, 'B': 44, 'C': 28,
+        }
+        content.append(tuple(tuple((cell.value, cell.data_type) for cell in row)
+                             for row in sheet.iter_rows()))
+    return tuple(content)
+
+
 def test_http_templates_upload_and_no_model_from_preview():
     with TestClient(app) as client:
         for kind in ('machines','jobs','excel'):
             response=client.get('/v1/business/production/template/'+kind)
             assert response.status_code==200
-            assert response.content==template_bytes(kind)
+            if kind == 'excel':
+                expected = (
+                    ((('name', 's'),), (('CNC-1', 's'),), (('CNC-2', 's'),), (('Lazer-1', 's'),)),
+                    ((('name', 's'), ('processing_times', 's'), ('eligible_machines', 's')),
+                     (('Parça-A', 's'), ('{"Lazer-1":9}', 's'), ('Lazer-1', 's')),
+                     (('Parça-B', 's'), ('{"CNC-1":6,"CNC-2":6}', 's'), ('CNC-1,CNC-2', 's')),
+                     (('Parça-C', 's'), ('{"CNC-1":4,"CNC-2":4}', 's'), ('CNC-1,CNC-2', 's'))),
+                )
+                assert _template_workbook_content(response.content) == expected
+                assert _template_workbook_content(response.content) == _template_workbook_content(template_bytes(kind))
+            else:
+                assert response.content == template_bytes(kind)
         files=sample()
         response=client.post('/v1/business/production/import',files={k:(v[0],v[1]) for k,v in files.items()})
         assert response.status_code==200 and response.json()['valid']
@@ -120,3 +152,13 @@ def test_http_templates_upload_and_no_model_from_preview():
         assert response.status_code==200 and response.json()['valid']
         response=client.post('/v1/business/production/import',files={'workbook':('bad.xlsx',b'garbage')})
         assert response.status_code==422 and not response.json()['valid']
+
+
+def test_excel_template_content_change_is_detected():
+    original = template_bytes('excel')
+    changed = load_workbook(BytesIO(original))
+    changed['jobs']['B2'] = '{"Lazer-1":10}'
+    output = BytesIO()
+    changed.save(output)
+    with pytest.raises(AssertionError):
+        assert _template_workbook_content(output.getvalue()) == _template_workbook_content(original)

@@ -9,6 +9,7 @@
   <script src="/static/app.js" defer></script>
   <script src="/static/business.js" defer></script>
   <script src="/static/production_import.js" defer></script>
+  <script src="/static/production_calendar_editor.js" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -50,7 +51,7 @@
         </div>
       </div>
       <div id="production-entry" hidden>
-        <div class="actions"><button id="production-entry-manual" type="button" class="subtle active">Elle veri gir</button><button id="production-entry-import" type="button" class="subtle">Excel / CSV yükle</button></div>
+        <div class="actions"><button id="production-entry-manual" type="button" class="subtle active">Elle veri gir</button><button id="production-entry-import" type="button" class="subtle">Excel / CSV yükle</button><button id="calendar-start-manual" type="button" class="subtle">Takvim ekle</button></div>
         <div id="production-import-editor" hidden>
           <div class="actions"><label for="production-version">Dosya biçimi</label><select id="production-version"><option value="v1">Mevcut v1</option><option value="v2">Takvimli v2</option></select></div>
           <p>İki UTF-8 CSV dosyası veya <code>machines</code> ve <code>jobs</code> sayfaları bulunan tek .xlsx dosyası seçin. Başlıklar ilk satırda ve verilen sırada olmalıdır.</p>
@@ -58,9 +59,20 @@
           <div class="actions"><a href="/v1/business/production/template/machines" download>Makine CSV şablonunu indir</a><a href="/v1/business/production/template/jobs" download>Üretim işleri CSV şablonunu indir</a><a href="/v1/business/production/template/excel" download>Excel şablonunu indir</a></div>
           <div class="grid two import-files"><div><label for="production-machines">Makine CSV</label><input id="production-machines" type="file" accept=".csv"></div><div><label for="production-jobs">Üretim işleri CSV</label><input id="production-jobs" type="file" accept=".csv"></div><div><label for="production-workbook">Excel dosyası</label><input id="production-workbook" type="file" accept=".xlsx"></div></div>
           <div id="production-v2-files" hidden><p>v2: machines.csv, jobs.csv, calendar.csv ve metadata.csv dosyalarını veya aynı adlı dört sayfalı XLSX seçin. Zaman birimi minute; takvim salt okunur.</p><div class="actions"><a href="/v1/business/production/template-v2/machines" download>v2 makine CSV</a><a href="/v1/business/production/template-v2/jobs" download>v2 iş CSV</a><a href="/v1/business/production/template-v2/calendar" download>v2 takvim CSV</a><a href="/v1/business/production/template-v2/metadata" download>v2 metadata CSV</a><a href="/v1/business/production/template-v2/excel" download>v2 Excel</a></div><div class="grid two import-files"><div><label for="production-calendar">Takvim CSV</label><input id="production-calendar" type="file" accept=".csv"></div><div><label for="production-metadata">Metadata CSV</label><input id="production-metadata" type="file" accept=".csv"></div></div></div>
-          <div class="actions"><button id="production-preview-button" type="button">Dosyaları Önizle</button><button id="production-approve" type="button" disabled>Verileri İnceledim, Forma Aktar</button></div>
+          <div class="actions"><button id="production-preview-button" type="button">Dosyaları Önizle</button><button id="production-approve" type="button" disabled>Verileri İnceledim, Forma Aktar</button><button id="calendar-edit-import" type="button" disabled>Takvimi düzenle</button></div>
           <div id="production-import-status" class="status" role="status" aria-live="polite">Dosya seçin ve önizleyin.</div><div id="production-import-preview" class="preview" aria-live="polite"></div>
         </div>
+      </div>
+      <div id="calendar-editor" hidden>
+        <h3>Makine takvimi</h3>
+        <p>Aralıklar başlangıç dahil, bitiş hariçtir. Bitişik çalışma aralıkları ayrı kalır.</p>
+        <div class="actions"><button id="calendar-edit-manual" type="button">Takvim ekle</button><label for="calendar-machine">Makine</label><select id="calendar-machine"></select></div>
+        <div class="grid two"><div><label for="calendar-horizon">Ufuk</label><input id="calendar-horizon" type="text" inputmode="numeric" aria-describedby="calendar-horizon-error"><small id="calendar-horizon-error"></small></div><div><label for="calendar-unit">Zaman birimi</label><input id="calendar-unit" type="text" value="minute" readonly></div></div>
+        <div id="calendar-rows"></div>
+        <div class="actions"><button id="calendar-validate" type="button" disabled>Değişiklikleri doğrula</button><button id="calendar-approve" type="button" disabled>Bu sürümü onayla</button><button id="calendar-cancel" type="button" disabled>Düzenlemeyi at</button></div>
+        <div id="calendar-status" role="status" aria-live="polite"></div>
+        <div id="calendar-errors" role="alert" tabindex="-1"></div>
+        <div id="calendar-summary" class="preview"></div>
       </div>
       <div id="manual-editor">
       <div class="grid two">

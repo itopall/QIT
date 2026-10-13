@@ -7,6 +7,14 @@ function revokeProductionV2(){
   productionV2Approval=null;
   productionV2ScenarioOperationId=null;
   productionV2PendingInvalidation=productionV2PendingInvalidation.catch(()=>{}).then(async()=>{
+    const editor=window.QITCalendarEditor;
+    if(editor){
+      const state=await fetch('/v1/business/production/editor/state',{method:'POST',
+        headers:{'Content-Type':'application/json','X-QIT-Tab-ID':editor.tabId},body:'{}'});
+      if(!state.ok)throw new Error('Editör durumu doğrulanamadı. Yeniden yükleyin.');
+      const live=await state.json();
+      if(live.tab_id_matches){await editor.invalidateOwned();return}
+    }
     const response=await fetch('/v1/business/production/invalidate',{method:'POST'});
     if(!response.ok)throw new Error('Önceki onay iptal edilemedi. Yeniden yükleyin.');
   });
@@ -22,16 +30,21 @@ function syncProductionEntry(reset=false){
   $('validate').disabled=active&&productionEntryMode==='import';
 }
 function clearProductionPreview(){
+  const hadEditor=window.QITCalendarEditor?.state.status!=='YOK';
+  if(hadEditor&&!window.QITCalendarEditor.beforeLeave())return false;
   productionImportRevision++;
-  revokeProductionV2();
+  if(!hadEditor)revokeProductionV2();
+  else{productionV2Approval=null;productionV2ScenarioOperationId=null}
   productionPreview=null;
   $('production-preview-button').disabled=false;
   $('production-approve').disabled=true;
+  $('calendar-edit-import').disabled=true;
   $('production-import-preview').replaceChildren();
   status('production-import-status','Dosya seçin ve önizleyin.');
   invalidate();
+  return true;
 }
-function productionEntry(mode){productionEntryMode=mode;clearProductionPreview();syncProductionEntry()}
+function productionEntry(mode){if(!clearProductionPreview())return;productionEntryMode=mode;syncProductionEntry()}
 function renderProductionPreview(data){
   const node=$('production-import-preview');node.replaceChildren();
   node.append(el('p',`Makine sayısı: ${data.counts?.machines??0} · İş sayısı: ${data.counts?.jobs??0}`));
@@ -49,6 +62,7 @@ function renderProductionPreview(data){
   }
 }
 async function previewProduction(){
+  if(window.QITCalendarEditor?.state.status!=='YOK'&&!window.QITCalendarEditor.beforeLeave())return;
   const revision=++productionImportRevision;
   productionPreview=null;$('production-approve').disabled=true;
   const v2=productionIsV2();
@@ -67,7 +81,7 @@ async function previewProduction(){
     const data=await response.json();
     if(revision!==productionImportRevision||workflow!=='production'||productionEntryMode!=='import')return;
     renderProductionPreview(data);
-    if(response.ok&&data.valid){productionPreview=data;$('production-approve').disabled=false;status('production-import-status','Verileri inceleyip açıkça onaylayın. Çözüm başlamadı.')}else status('production-import-status','Dosyalarda hata var. Hiçbir veri aktarılmadı.',true);
+    if(response.ok&&data.valid){productionPreview=data;$('production-approve').disabled=false;$('calendar-edit-import').disabled=data.schema_version!==2;status('production-import-status','Verileri inceleyip açıkça onaylayın. Çözüm başlamadı.')}else status('production-import-status','Dosyalarda hata var. Hiçbir veri aktarılmadı.',true);
   }catch{if(revision===productionImportRevision)status('production-import-status','Dosya doğrulama tamamlanamadı.',true)}
   finally{if(revision===productionImportRevision)$('production-preview-button').disabled=false}
 }
@@ -81,6 +95,7 @@ async function approveProduction(){
       const approved=await post('/v1/business/production/approve',{preview_id:data.preview_id,canonical_sha256:data.canonical_sha256});
       if(revision!==productionImportRevision||workflow!=='production'||!productionIsV2())return;
       productionV2Approval=approved.approval_id;
+      $('calendar-edit-import').disabled=false;
       canonical=data.canonical_problem;
       $('time-unit').value='dakika';
       renderModel({canonical_problem:canonical,classification:SCHED,status:'READY'});

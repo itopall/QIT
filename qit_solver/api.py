@@ -36,6 +36,7 @@ from qit_solver.business.production_import import import_production, template_by
 from qit_solver.business.production_v2 import BODY_LIMIT, FILE_LIMIT, HEADERS as V2_HEADERS, V2Error, template_bytes_v2
 from qit_solver.business.production_v2_execution import ImportFailure, import_isolated
 from qit_solver.business.production_v2_snapshots import SnapshotError, canonical_bytes, store as v2_store
+from qit_solver.business.production_editor import EditorError, manual_problem, preview_problem
 from qit_solver.version import __version__
 
 app = FastAPI(title="QIT Solver", version=__version__)
@@ -381,13 +382,141 @@ def _v2_origin(request: Request) -> None:
         raise APIError('INVALID_REQUEST', 'Yerel host gerekli.', 400)
 
 
-async def _v2_json(request: Request, allowed: set[str]) -> dict:
-    if request.headers.get('content-type', '').split(';', 1)[0].strip().lower() != 'application/json':
-        raise APIError('INVALID_REQUEST', 'application/json gerekli.', 400)
+def _editor_tab(request: Request) -> str:
+    value = request.headers.get("x-qit-tab-id")
     try:
-        body = json.loads(await request.body(), parse_constant=_reject_constant)
+        if isinstance(value, str) and str(uuid.UUID(value, version=4)) == value:
+            return value
+    except (ValueError, AttributeError):
+        pass
+    raise APIError("INVALID_REQUEST", "Geçerli sekme kimliği gerekli.", 400)
+
+
+def _editor_error(exc: EditorError) -> APIError:
+    return APIError(exc.code, exc.code, exc.status,
+                    {"issues": [exc.issue]} if exc.issue else {})
+
+
+async def _editor_json(request: Request) -> dict:
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        raise APIError("INVALID_REQUEST", "application/json gerekli.", 400)
+    limit = 2 * 1024 * 1024
+    length = request.headers.get("content-length")
+    if length and length.isdecimal() and int(length) > limit:
+        raise APIError("EDITOR_BODY_LIMIT", "Editör JSON sınırı aşıldı.", 413)
+    chunks = bytearray()
+    async for chunk in request.stream():
+        chunks.extend(chunk)
+        if len(chunks) > limit:
+            raise APIError("EDITOR_BODY_LIMIT", "Editör JSON sınırı aşıldı.", 413)
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError("Yinelenen JSON anahtarı.")
+            result[key] = value
+        return result
+    try:
+        body = json.loads(chunks, object_pairs_hook=pairs, parse_constant=_reject_constant)
     except (ValueError, UnicodeDecodeError) as exc:
-        raise APIError('INVALID_REQUEST', 'Geçersiz JSON.', 400) from exc
+        raise APIError("INVALID_REQUEST", "Geçersiz JSON.", 400) from exc
+    if not isinstance(body, dict) or not _finite(body):
+        raise APIError("INVALID_REQUEST", "JSON nesnesi gerekli.", 400)
+    return body
+
+
+def _editor_epoch(body: dict) -> int:
+    value = body.get("session_epoch")
+    if type(value) is not int or value < 0:
+        raise APIError("INVALID_REQUEST", "Geçerli session_epoch gerekli.", 400)
+    return value
+
+
+@app.post('/v1/business/production/editor/state')
+async def production_editor_state(request: Request) -> JSONResponse:
+    _v2_origin(request)
+    tab = _editor_tab(request)
+    if await _editor_json(request):
+        raise APIError("INVALID_REQUEST", "Boş JSON nesnesi gerekli.", 400)
+    return JSONResponse(v2_store.editor_state(_v2_session(request), tab))
+
+
+@app.post('/v1/business/production/editor/start')
+async def production_editor_start(request: Request) -> JSONResponse:
+    _v2_origin(request)
+    tab = _editor_tab(request)
+    body = await _editor_json(request)
+    if set(body) != {"source", "session_epoch"} or not isinstance(body["source"], dict):
+        raise APIError("INVALID_REQUEST", "Geçersiz editor/start gövdesi.", 400)
+    epoch = _editor_epoch(body)
+    source = body["source"]
+    if source.get("kind") == "manual" and set(source) == {"kind", "manual_problem"}:
+        try:
+            problem = manual_problem(source["manual_problem"])
+        except EditorError as exc:
+            raise _editor_error(exc) from exc
+        source_kind = source_id = digest = None
+    elif source.get("kind") in ("import_preview", "import_approval") and set(source) == {"kind", "id", "canonical_sha256"}:
+        if not isinstance(source["id"], str) or not isinstance(source["canonical_sha256"], str):
+            raise APIError("INVALID_REQUEST", "Kaynak kimliği/özeti gerekli.", 400)
+        problem = None
+        source_kind = source["kind"]
+        source_id, digest = source["id"], source["canonical_sha256"]
+    else:
+        raise APIError("INVALID_REQUEST", "Geçersiz editör kaynağı.", 400)
+    session = _v2_session(request, create=True)
+    try:
+        result = v2_store.editor_start(session, tab, epoch, source_kind=source_kind, source_id=source_id,
+                                       source_digest=digest, manual=problem)
+    except SnapshotError as exc:
+        raise _v2_exception(exc) from exc
+    response = JSONResponse(result)
+    response.set_cookie('qit_production_v2', session, httponly=True, samesite='strict',
+                        secure=request.url.scheme == 'https', path='/v1/business/production', max_age=3600)
+    return response
+
+
+@app.post('/v1/business/production/editor/preview')
+async def production_editor_preview(request: Request) -> JSONResponse:
+    _v2_origin(request)
+    tab = _editor_tab(request)
+    body = await _editor_json(request)
+    if type(body.get("editor_revision")) is not int or body["editor_revision"] < 0 or not isinstance(body.get("edit_id"), str):
+        raise APIError("INVALID_REQUEST", "Geçersiz editör revizyonu/kimliği.", 400)
+    epoch = _editor_epoch(body)
+    session = _v2_session(request)
+    try:
+        source = v2_store.editor_reserve(session, body["edit_id"], tab, epoch, body["editor_revision"])
+        try:
+            problem = await run_in_threadpool(preview_problem, source, body)
+            result = v2_store.editor_finish(session, body["edit_id"], tab, epoch, problem)
+            return JSONResponse(result)
+        finally:
+            v2_store.editor_release(session, body["edit_id"])
+    except EditorError as exc:
+        raise _editor_error(exc) from exc
+    except SnapshotError as exc:
+        raise _v2_exception(exc) from exc
+
+
+@app.post('/v1/business/production/editor/canonical')
+async def production_editor_canonical(request: Request) -> Response:
+    _v2_origin(request)
+    tab = _editor_tab(request)
+    body = await _editor_json(request)
+    if set(body) != {"approval_id", "session_epoch"} or not isinstance(body["approval_id"], str):
+        raise APIError("INVALID_REQUEST", "Geçersiz canonical isteği.", 400)
+    try:
+        problem, digest = v2_store.approved(_v2_session(request), body["approval_id"],
+                                             tab_id=tab, epoch=_editor_epoch(body))
+    except SnapshotError as exc:
+        raise _v2_exception(exc) from exc
+    return Response(canonical_bytes(problem), media_type="application/json",
+                    headers={"X-QIT-Canonical-SHA256": digest})
+
+
+async def _v2_json(request: Request, allowed: set[str]) -> dict:
+    body = await _editor_json(request)
     if not isinstance(body, dict) or not _finite(body) or set(body) - allowed or 'problem' in body:
         raise APIError('INVALID_REQUEST', 'Geçersiz v2 istek alanları.', 400)
     if 'solver' in body and body['solver'] not in SUPPORTED_SOLVER_IDS:
@@ -447,8 +576,26 @@ async def production_v2_invalidate(request: Request) -> JSONResponse:
     _v2_origin(request)
     existing = _v2_session(request)
     session = existing or _v2_session(request, create=True)
-    v2_store.invalidate(session)
-    response = JSONResponse({'invalidated': True})
+    if request.headers.get('content-type', '').split(';', 1)[0].strip().lower() == 'application/json':
+        body = await _editor_json(request)
+        if set(body) != {'session_epoch'}:
+            raise APIError('INVALID_REQUEST', 'Geçersiz invalidate isteği.', 400)
+        epoch = _editor_epoch(body)
+        tab = _editor_tab(request)
+        try:
+            next_epoch = v2_store.editor_invalidate(session, tab, epoch)
+        except SnapshotError as exc:
+            raise _v2_exception(exc) from exc
+    else:
+        epoch = None
+        try:
+            v2_store.legacy_invalidate(session)
+        except SnapshotError as exc:
+            raise _v2_exception(exc) from exc
+    result = {'invalidated': True}
+    if epoch is not None:
+        result['session_epoch'] = next_epoch
+    response = JSONResponse(result)
     if not existing:
         response.set_cookie('qit_production_v2', session, httponly=True, samesite='strict',
                             secure=request.url.scheme == 'https', path='/v1/business/production', max_age=3600)
@@ -458,25 +605,32 @@ async def production_v2_invalidate(request: Request) -> JSONResponse:
 @app.post('/v1/business/production/approve')
 async def production_v2_approve(request: Request) -> JSONResponse:
     _v2_origin(request)
-    body = await _v2_json(request, {'preview_id', 'canonical_sha256'})
+    body = await _v2_json(request, {'preview_id', 'canonical_sha256', 'session_epoch'})
     if not isinstance(body.get('preview_id'), str) or not isinstance(body.get('canonical_sha256'), str):
         raise APIError('INVALID_REQUEST', 'Kimlik ve özet gerekli.', 400)
     try:
-        return JSONResponse(v2_store.approve(_v2_session(request), body['preview_id'], body['canonical_sha256']))
+        return JSONResponse(v2_store.approve(_v2_session(request), body['preview_id'], body['canonical_sha256'],
+                                             tab_id=request.headers.get('x-qit-tab-id'),
+                                             epoch=_editor_epoch(body) if 'session_epoch' in body else None))
     except SnapshotError as exc:
         raise _v2_exception(exc) from exc
 
 
 async def _v2_decision(request: Request, kind: str) -> JSONResponse:
     _v2_origin(request)
-    allowed = {'approval_id', 'solver', 'operation', 'operation_id'} if kind == 'scenario' else {'approval_id', 'solver'} if kind == 'solve' else {'approval_id'}
+    allowed = ({'approval_id', 'solver', 'operation', 'operation_id'} if kind == 'scenario'
+               else {'approval_id', 'solver'} if kind == 'solve' else {'approval_id'})
+    allowed |= {'session_epoch', 'canonical_sha256'}
     body = await _v2_json(request, allowed)
     approval_id = body.get('approval_id')
     if not isinstance(approval_id, str):
         raise APIError('INVALID_REQUEST', 'approval_id gerekli.', 400)
     session = _v2_session(request)
+    epoch = _editor_epoch(body) if 'session_epoch' in body else None
+    tab = request.headers.get('x-qit-tab-id')
     try:
-        problem_data, digest = v2_store.approved(session, approval_id)
+        problem_data, digest = v2_store.approved(session, approval_id, tab_id=tab, epoch=epoch,
+                                                  digest=body.get('canonical_sha256'))
         problem = parse_problem_dict(problem_data)
         if hashlib.sha256(canonical_bytes(problem.to_dict())).hexdigest() != digest:
             raise APIError('INTERNAL_ERROR', 'Snapshot özeti uyuşmuyor.', 500)
@@ -493,7 +647,7 @@ async def _v2_decision(request: Request, kind: str) -> JSONResponse:
                 valid_id = False
             if not valid_id:
                 raise APIError('INVALID_REQUEST', 'Geçerli operation_id gerekli.', 400)
-            v2_store.begin_scenario(session, approval_id, operation_id)
+            v2_store.begin_scenario(session, approval_id, operation_id, tab_id=tab, epoch=epoch)
         result = await _execute(request, 'decision_' + kind, problem,
                                 solver=body.get('solver', 'auto'), operation=operation)
         baseline = result.get('baseline') if kind == 'scenario' else result
@@ -501,8 +655,9 @@ async def _v2_decision(request: Request, kind: str) -> JSONResponse:
             raise APIError('SOLVER_VALIDATION_FAILED', 'Karar baseline özeti uyuşmuyor.', 422)
         if kind == 'scenario':
             result['operation_id'] = operation_id
-        if kind in ('solve', 'scenario'):
-            v2_store.save_packet(session, approval_id, result, scenario=kind == 'scenario', operation_id=operation_id)
+        v2_store.decision_finish(session, approval_id, tab_id=tab, epoch=epoch, digest=digest,
+                                  packet=result if kind in ('solve', 'scenario') else None,
+                                  scenario=kind == 'scenario', operation_id=operation_id)
         return JSONResponse(result)
     except SnapshotError as exc:
         raise _v2_exception(exc) from exc
@@ -528,14 +683,17 @@ async def production_v2_scenario(request: Request) -> JSONResponse:
 @app.post('/v1/business/production/decision/export')
 async def production_v2_export(request: Request) -> JSONResponse:
     _v2_origin(request)
-    body = await _v2_json(request, {'approval_id', 'scenario', 'operation_id'})
+    body = await _v2_json(request, {'approval_id', 'scenario', 'operation_id', 'session_epoch', 'canonical_sha256'})
     if not isinstance(body.get('approval_id'), str) or type(body.get('scenario', False)) is not bool:
         raise APIError('INVALID_REQUEST', 'Geçersiz export isteği.', 400)
     if body.get('scenario') and not isinstance(body.get('operation_id'), str) or not body.get('scenario') and 'operation_id' in body:
         raise APIError('INVALID_REQUEST', 'Geçersiz operation_id.', 400)
     try:
         packet = v2_store.export(_v2_session(request), body['approval_id'], scenario=body.get('scenario', False),
-                                 operation_id=body.get('operation_id'))
+                                 operation_id=body.get('operation_id'),
+                                 tab_id=request.headers.get('x-qit-tab-id'),
+                                 epoch=_editor_epoch(body) if 'session_epoch' in body else None,
+                                 digest=body.get('canonical_sha256'))
         return JSONResponse(packet)
     except SnapshotError as exc:
         raise _v2_exception(exc) from exc
