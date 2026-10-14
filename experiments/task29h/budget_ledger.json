@@ -1,0 +1,31 @@
+{
+  "database_relpath": "experiments/task29h/budget.sqlite3",
+  "database_sha256": "2997b46d86124634cb04f04387892b103845e96ddbb773cc8d27f97947bf53d8",
+  "export_timestamp_utc": "2026-10-14T20:06:00Z",
+  "schema": [
+    {
+      "type": "table",
+      "name": "budget",
+      "sql": "CREATE TABLE budget (fixture TEXT PRIMARY KEY, used INTEGER NOT NULL, limit_count INTEGER NOT NULL)"
+    }
+  ],
+  "records": [
+    {
+      "fixture": "heldout_alpha",
+      "used": 1,
+      "limit_count": 1
+    },
+    {
+      "fixture": "heldout_beta",
+      "used": 1,
+      "limit_count": 1
+    }
+  ],
+  "summary": {
+    "heldout_alpha_status": "EXHAUSTED (1/1)",
+    "heldout_beta_status": "EXHAUSTED (1/1)",
+    "total_evaluations_used": 2,
+    "total_evaluations_limit": 2,
+    "protocol_deviation_count": 0
+  }
+}

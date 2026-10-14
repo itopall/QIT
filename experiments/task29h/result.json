@@ -1,0 +1,312 @@
+{
+  "metadata": {
+    "task": "Task 29H: Fixed-Angle Held-Out Transfer Experiment",
+    "evidence_class": "IDEAL_STATEVECTOR",
+    "starting_head": "fc9460ff72de51a8016f811a575ceef402c5ab22",
+    "python_version": "3.10.12",
+    "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+    "p": 1,
+    "gamma": 1.9634954084936207,
+    "gamma_formula": "5*pi/8",
+    "beta": 5.890486225480862,
+    "beta_formula": "15*pi/8",
+    "max_rss_ceiling_kib": 1048576,
+    "max_wall_time_ceiling_sec": 30.0,
+    "manifest_sha256": "f72e67c23b0831a06c5fcb026434c4e0316d1b08feadd121616f6b8abe41fa5a"
+  },
+  "fixtures": {
+    "heldout_alpha": {
+      "threshold": 6,
+      "n_qubits": 15,
+      "mixer_groups": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          7,
+          8,
+          9
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          12,
+          13,
+          14
+        ]
+      ],
+      "group_lengths": [
+        7,
+        3,
+        2,
+        3
+      ],
+      "mixer_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          0
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          7
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          12,
+          13
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          14,
+          12
+        ]
+      ],
+      "onehot_state_count": 126,
+      "oracle_combinations_checked": 945,
+      "oracle_feasible_count": 1,
+      "oracle_set_equality": true,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "feasibility_witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M3",
+          "start_time": 0,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M1",
+          "start_time": 1,
+          "completion_time": 4
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M3",
+          "start_time": 3,
+          "completion_time": 6
+        },
+        {
+          "job_id": "J4",
+          "machine_id": "M2",
+          "start_time": 3,
+          "completion_time": 6
+        }
+      ],
+      "p_feasible_qaoa": 0.07013464435211526,
+      "p_uniform": 0.007936507936507936,
+      "delta_p_f": 0.06219813641560733,
+      "transfer_enrichment_ratio": 8.836965188366523,
+      "expected_energy": 1.413654651057764,
+      "statevector_norm": 0.9999999999999915,
+      "onehot_leakage": 2.823755283111665e-31,
+      "transfer_verdict": "TRANSFER_OBSERVED",
+      "resources": {
+        "evolution_seconds": 0.006136568990768865,
+        "fixture_total_seconds": 0.4187817519996315,
+        "peak_rss_kib": 403704,
+        "data_memory_lower_bound_bytes": 524288
+      }
+    },
+    "heldout_beta": {
+      "threshold": 5,
+      "n_qubits": 15,
+      "mixer_groups": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          6,
+          7,
+          8
+        ],
+        [
+          9,
+          10,
+          11,
+          12
+        ],
+        [
+          13,
+          14
+        ]
+      ],
+      "group_lengths": [
+        6,
+        3,
+        4,
+        2
+      ],
+      "mixer_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          9,
+          10
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          12,
+          9
+        ],
+        [
+          13,
+          14
+        ]
+      ],
+      "onehot_state_count": 144,
+      "oracle_combinations_checked": 1200,
+      "oracle_feasible_count": 10,
+      "oracle_set_equality": true,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "feasibility_witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 2
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M3",
+          "start_time": 2,
+          "completion_time": 5
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M4",
+          "start_time": 1,
+          "completion_time": 4
+        },
+        {
+          "job_id": "J4",
+          "machine_id": "M2",
+          "start_time": 1,
+          "completion_time": 3
+        }
+      ],
+      "p_feasible_qaoa": 0.2564429893906408,
+      "p_uniform": 0.06944444444444445,
+      "delta_p_f": 0.18699854494619636,
+      "transfer_enrichment_ratio": 3.6927790472252275,
+      "expected_energy": 0.7804086958030282,
+      "statevector_norm": 0.9999999999999937,
+      "onehot_leakage": 1.0213188801274467e-31,
+      "transfer_verdict": "TRANSFER_OBSERVED",
+      "resources": {
+        "evolution_seconds": 0.005327407008735463,
+        "fixture_total_seconds": 0.3830031570105348,
+        "peak_rss_kib": 403704,
+        "data_memory_lower_bound_bytes": 524288
+      }
+    }
+  },
+  "summary": {
+    "total_wall_seconds": 0.8086275490059052,
+    "peak_rss_kib": 403704,
+    "budget_state": {
+      "heldout_alpha": {
+        "used": 1,
+        "limit": 1
+      },
+      "heldout_beta": {
+        "used": 1,
+        "limit": 1
+      }
+    },
+    "overall_transfer_verdict": "TRANSFER_OBSERVED"
+  }
+}
