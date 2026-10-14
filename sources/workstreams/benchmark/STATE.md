@@ -104,3 +104,13 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
 `M3_REQUIRES_SCOPING`
 
 Milestone M2 is formally CLOSED under DEC-0021 following complete execution and independent validation of all nine experimental stages. Quantum Advantage Claim: NONE. M3 is not active. Zero blockers.
+
+---
+
+## Solver MVP Benchmark Extension — Task 31A Status
+
+- Status: `PROTOCOL_FROZEN / NOT_EXECUTED` (Task 31B: `NOT_AUTHORIZED`).
+- Protocol: `../../../experiments/task31a/preregistration.md`, `statistical_analysis_plan.md`, `fixture_design.md`, `resource_budget.md`, `freeze_manifest.md`.
+- Scope: $N=32$ balanced held-out scheduling fixtures (Group A: $N_A=16, N_{\text{feas}}=1$; Group B: $N_B=16, 6 \le N_{\text{feas}} \le 20$; $n \le 18$), fixed-angle $p=1$ XY-QAOA ($\gamma=5\pi/8, \beta=15\pi/8$), exact one-sided sign test ($H_0: \Pr(\Delta P_F > 0) \le 0.5, \alpha=0.05, S \ge 22$).
+- Secondary family: Fisher exact ($T_1$), Mann-Whitney U ($T_2$), Spearman $\rho_s$ ($T_3$) under Holm-Bonferroni correction.
+- Execution gate: Zero QAOA execution, zero fixture generation performed. Quantum Advantage Claim: NONE. Next gate: `TASK31B_REQUIRES_HUMAN_AUTHORIZATION`.
