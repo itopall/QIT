@@ -1,0 +1,14 @@
+{
+  "heldout_alpha": {
+    "canonical_sha256": "2aa3e35289aac66abe3240eb0414c1a1128744f4039758615e7980499a7dd419",
+    "files": {
+      "canonical.json": "77d75b4519afa1acae40f8a0bf00ab2a874dafcafdf64200ea289d4d25ae7680"
+    }
+  },
+  "heldout_beta": {
+    "canonical_sha256": "ad3a5d482c1cade7e97a8076a0372791a476ea03d95742011e6fed74b55d1d8d",
+    "files": {
+      "canonical.json": "b7a86f2a53efbfa87857b6326d2b68aa990edea4e0cf90672908aa5acd3b9c40"
+    }
+  }
+}
