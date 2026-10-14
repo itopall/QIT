@@ -107,10 +107,9 @@ Milestone M2 is formally CLOSED under DEC-0021 following complete execution and 
 
 ---
 
-## Solver MVP Benchmark Extension — Task 31A Status
+## Solver MVP Benchmark Extension — Task 31A & 31B Status
 
-- Status: `PROTOCOL_FROZEN / NOT_EXECUTED` (Task 31B: `NOT_AUTHORIZED`).
-- Protocol: `../../../experiments/task31a/preregistration.md`, `statistical_analysis_plan.md`, `fixture_design.md`, `resource_budget.md`, `freeze_manifest.md`.
-- Scope: $N=32$ balanced held-out scheduling fixtures (Group A: $N_A=16, N_{\text{feas}}=1$; Group B: $N_B=16, 6 \le N_{\text{feas}} \le 20$; $n \le 18$), fixed-angle $p=1$ XY-QAOA ($\gamma=5\pi/8, \beta=15\pi/8$), exact one-sided sign test ($H_0: \Pr(\Delta P_F > 0) \le 0.5, \alpha=0.05, S \ge 22$).
-- Secondary family: Fisher exact ($T_1$), Mann-Whitney U ($T_2$), Spearman $\rho_s$ ($T_3$) under Holm-Bonferroni correction.
-- Execution gate: Zero QAOA execution, zero fixture generation performed. Quantum Advantage Claim: NONE. Next gate: `TASK31B_REQUIRES_HUMAN_AUTHORIZATION`.
+- Task 31A: `PROTOCOL_FROZEN / NOT_EXECUTED`. Protocol: `../../../experiments/task31a/preregistration.md`, `statistical_analysis_plan.md`, `fixture_design.md`, `resource_budget.md`, `freeze_manifest.md`.
+- Task 31B: `ACCEPTED / CLOSED — FIXTURE DATASET FROZEN`. 32/32 fixtures generated and independently validated (Group A: 16/16 $N_{\text{feas}}=1$; Group B: 16/16 $6 \le N_{\text{feas}} \le 20$; $n \le 18$; 0 false positive, 0 false negative, 0 shortfall). Evidence: `../../../fixtures/task31b/`, `../../../experiments/task31b/closure.md`, `fixture_manifest.json`, `generator_audit.json`. Unit tests: 6/6 PASS (`test_generator.py`). Zero QAOA execution performed.
+- Quantum Advantage Claim: NONE.
+- Next gate: `TASK31C_REQUIRES_HUMAN_AUTHORIZATION`.
