@@ -1,0 +1,1367 @@
+{
+  "metadata": {
+    "task": "Task 30D: Controlled Ideal QAOA Transfer Experiment",
+    "evidence_class": "IDEAL_STATEVECTOR",
+    "starting_head": "dc02d399dd941e9284600fc45ca7144b831fd254",
+    "python_version": "3.10.12",
+    "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+    "qiskit_version": "2.5.2",
+    "p": 1,
+    "gamma": 1.9634954084936207,
+    "gamma_formula": "5*pi/8",
+    "beta": 5.890486225480862,
+    "beta_formula": "15*pi/8",
+    "max_rss_ceiling_kib": 1048576,
+    "max_wall_time_ceiling_sec": 30.0,
+    "integrity_hashes": {
+      "protocol.md": "68d93c3b4bd80d0e28bc75c1d6dd9537b81df465edce936aa8b385e75258faa4",
+      "shortfall_addendum_v1.md": "18939daf1b51816e6be97bd4af865ce57196052edf40b85203545a930f9ccf4f",
+      "randomized_search_addendum_v1.md": "2798981c54afcfd651b865f4dc4a0c25196e1ef418fa60fd1a7055b27225239d",
+      "fixture_01_canonical_sha256": "bdf93da9b35ed3c559f53341b81ad096de7c88e67357314575d78d48bab0869f",
+      "fixture_04_canonical_sha256": "31d49442ae0fd7814c928849676bb7f59ceca633b563343e2608f7d49a66abfc",
+      "fixture_05_canonical_sha256": "a22021bfc5cb716c61e34cecdd0ba5d75c31ccdad76a1c46c347f9248263ffb5",
+      "fixture_06_canonical_sha256": "67b487cdc3ff95fd4ec30617bb57ecaa8a19b35622dec7f1b45df53841e01c5c",
+      "fixture_07_canonical_sha256": "f26d58c6d00ca29c7a30a9192f392e933a56849df75c2de8ae13ac9a1016e81c",
+      "fixture_08_canonical_sha256": "6af3c0aaad6d928eb9e7436373b216e458751af4b2c708bcc87422e441d98498",
+      "fixture_09_canonical_sha256": "c7fe45b153a963bfac23b4f160acd5c432d32a4aa5c7de17a6ecfa55143bf6a3",
+      "fixture_10_canonical_sha256": "06a4ee6258bad8623aceab6fa76ba1ef9fe35376619c9dc46922e2fe3a3652d4",
+      "fixture_11_canonical_sha256": "e96e09594c96c61489c003710fa7fd54a3ae0ca4507581a5fd7e44bfd7e2ffed",
+      "fixture_12_canonical_sha256": "517de9026e4124accf2fdc2733d7c4c57c56f24cc798bcdb4e415e5f1cfaf8ce"
+    }
+  },
+  "fixtures": {
+    "fixture_01": {
+      "slot": 1,
+      "tier": 1,
+      "threshold": 6,
+      "n_qubits": 15,
+      "mixer_groups": [
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ]
+      ],
+      "group_lengths": [
+        4,
+        4,
+        7
+      ],
+      "mixer_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          4
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          10
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          12,
+          13
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          14,
+          8
+        ]
+      ],
+      "onehot_state_count": 112,
+      "oracle_combinations_checked": 324,
+      "oracle_feasible_count": 1,
+      "oracle_set_equality": true,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "feasibility_witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 3,
+          "completion_time": 6
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M2",
+          "start_time": 0,
+          "completion_time": 4
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 3
+        }
+      ],
+      "p_feasible_qaoa": 0.00974680605464505,
+      "p_uniform": 0.008928571428571428,
+      "delta_p_f": 0.0008182346260736228,
+      "transfer_sign": "POSITIVE",
+      "transfer_enrichment_ratio": 1.0916422781202457,
+      "expected_energy": 2.112247843736476,
+      "statevector_norm": 0.9999999999999909,
+      "onehot_leakage": 2.600657449875075e-31,
+      "qiskit_numpy_max_divergence": 1.7698940800358195e-15,
+      "qaoa_evolution_wall_time_sec": 0.0058779829996638,
+      "fixture_total_wall_time_sec": 0.4786199609807227,
+      "peak_rss_kib": 460320,
+      "budget_spent": 1,
+      "budget_limit": 1
+    },
+    "fixture_04": {
+      "slot": 4,
+      "tier": 1,
+      "threshold": 5,
+      "n_qubits": 13,
+      "mixer_groups": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        [
+          10,
+          11,
+          12
+        ]
+      ],
+      "group_lengths": [
+        5,
+        5,
+        3
+      ],
+      "mixer_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          5
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          12,
+          10
+        ]
+      ],
+      "onehot_state_count": 75,
+      "oracle_combinations_checked": 144,
+      "oracle_feasible_count": 1,
+      "oracle_set_equality": true,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "feasibility_witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M2",
+          "start_time": 3,
+          "completion_time": 5
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M2",
+          "start_time": 0,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 4
+        }
+      ],
+      "p_feasible_qaoa": 0.009861940194605005,
+      "p_uniform": 0.013333333333333334,
+      "delta_p_f": -0.003471393138728329,
+      "transfer_sign": "NEGATIVE",
+      "transfer_enrichment_ratio": 0.7396455145953753,
+      "expected_energy": 2.3131359293891562,
+      "statevector_norm": 0.9999999999999944,
+      "onehot_leakage": 8.528423298727099e-32,
+      "qiskit_numpy_max_divergence": 1.357755553392238e-15,
+      "qaoa_evolution_wall_time_sec": 0.002002358000027016,
+      "fixture_total_wall_time_sec": 0.11343639099504799,
+      "peak_rss_kib": 460320,
+      "budget_spent": 1,
+      "budget_limit": 1
+    },
+    "fixture_05": {
+      "slot": 5,
+      "tier": 2,
+      "threshold": 6,
+      "n_qubits": 15,
+      "mixer_groups": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        [
+          10,
+          11,
+          12,
+          13,
+          14
+        ]
+      ],
+      "group_lengths": [
+        5,
+        5,
+        5
+      ],
+      "mixer_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          5
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          12,
+          13
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          14,
+          10
+        ]
+      ],
+      "onehot_state_count": 125,
+      "oracle_combinations_checked": 245,
+      "oracle_feasible_count": 4,
+      "oracle_set_equality": true,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "feasibility_witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 2,
+          "completion_time": 5
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M2",
+          "start_time": 4,
+          "completion_time": 6
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 0,
+          "completion_time": 4
+        }
+      ],
+      "p_feasible_qaoa": 0.0677887276694266,
+      "p_uniform": 0.032,
+      "delta_p_f": 0.035788727669426604,
+      "transfer_sign": "POSITIVE",
+      "transfer_enrichment_ratio": 2.1183977396695814,
+      "expected_energy": 2.0068211148758315,
+      "statevector_norm": 0.9999999999999911,
+      "onehot_leakage": 1.351966639227054e-31,
+      "qiskit_numpy_max_divergence": 1.4710455076283324e-15,
+      "qaoa_evolution_wall_time_sec": 0.0073432660137768835,
+      "fixture_total_wall_time_sec": 0.3932844779919833,
+      "peak_rss_kib": 460320,
+      "budget_spent": 1,
+      "budget_limit": 1
+    },
+    "fixture_06": {
+      "slot": 6,
+      "tier": 2,
+      "threshold": 5,
+      "n_qubits": 11,
+      "mixer_groups": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          7,
+          8,
+          9,
+          10
+        ]
+      ],
+      "group_lengths": [
+        5,
+        2,
+        4
+      ],
+      "mixer_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          10
+        ],
+        [
+          10,
+          7
+        ]
+      ],
+      "onehot_state_count": 40,
+      "oracle_combinations_checked": 256,
+      "oracle_feasible_count": 4,
+      "oracle_set_equality": true,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "feasibility_witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 2
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M2",
+          "start_time": 0,
+          "completion_time": 4
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M3",
+          "start_time": 0,
+          "completion_time": 4
+        }
+      ],
+      "p_feasible_qaoa": 0.29963479443423624,
+      "p_uniform": 0.1,
+      "delta_p_f": 0.19963479443423623,
+      "transfer_sign": "POSITIVE",
+      "transfer_enrichment_ratio": 2.996347944342362,
+      "expected_energy": 0.700365205565758,
+      "statevector_norm": 0.9999999999999971,
+      "onehot_leakage": 3.918974997854651e-32,
+      "qiskit_numpy_max_divergence": 9.6228224407467e-16,
+      "qaoa_evolution_wall_time_sec": 0.0013068699918221682,
+      "fixture_total_wall_time_sec": 0.040684526989934966,
+      "peak_rss_kib": 460320,
+      "budget_spent": 1,
+      "budget_limit": 1
+    },
+    "fixture_07": {
+      "slot": 7,
+      "tier": 2,
+      "threshold": 6,
+      "n_qubits": 11,
+      "mixer_groups": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3,
+          4
+        ],
+        [
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      ],
+      "group_lengths": [
+        2,
+        3,
+        6
+      ],
+      "mixer_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          10
+        ],
+        [
+          10,
+          5
+        ]
+      ],
+      "onehot_state_count": 36,
+      "oracle_combinations_checked": 120,
+      "oracle_feasible_count": 3,
+      "oracle_set_equality": true,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "feasibility_witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 3,
+          "completion_time": 6
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M2",
+          "start_time": 1,
+          "completion_time": 5
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 2
+        }
+      ],
+      "p_feasible_qaoa": 0.16423451595323466,
+      "p_uniform": 0.08333333333333333,
+      "delta_p_f": 0.08090118261990133,
+      "transfer_sign": "POSITIVE",
+      "transfer_enrichment_ratio": 1.970814191438816,
+      "expected_energy": 1.914110090220647,
+      "statevector_norm": 0.9999999999999938,
+      "onehot_leakage": 1.0150457696375821e-31,
+      "qiskit_numpy_max_divergence": 2.1757609710866278e-15,
+      "qaoa_evolution_wall_time_sec": 0.0012891909864265472,
+      "fixture_total_wall_time_sec": 0.04150054999627173,
+      "peak_rss_kib": 460320,
+      "budget_spent": 1,
+      "budget_limit": 1
+    },
+    "fixture_08": {
+      "slot": 8,
+      "tier": 2,
+      "threshold": 5,
+      "n_qubits": 14,
+      "mixer_groups": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ]
+      ],
+      "group_lengths": [
+        3,
+        5,
+        6
+      ],
+      "mixer_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          3
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          10
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          12,
+          13
+        ],
+        [
+          13,
+          8
+        ]
+      ],
+      "onehot_state_count": 90,
+      "oracle_combinations_checked": 150,
+      "oracle_feasible_count": 2,
+      "oracle_set_equality": true,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "feasibility_witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M3",
+          "start_time": 1,
+          "completion_time": 4
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M2",
+          "start_time": 2,
+          "completion_time": 5
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 0,
+          "completion_time": 2
+        }
+      ],
+      "p_feasible_qaoa": 0.029993591145848996,
+      "p_uniform": 0.022222222222222223,
+      "delta_p_f": 0.007771368923626773,
+      "transfer_sign": "POSITIVE",
+      "transfer_enrichment_ratio": 1.3497116015632047,
+      "expected_energy": 2.1065294533243994,
+      "statevector_norm": 0.9999999999999917,
+      "onehot_leakage": 1.6989841198210563e-31,
+      "qiskit_numpy_max_divergence": 2.0135260522257274e-15,
+      "qaoa_evolution_wall_time_sec": 0.004047399008413777,
+      "fixture_total_wall_time_sec": 0.2099606579868123,
+      "peak_rss_kib": 460320,
+      "budget_spent": 1,
+      "budget_limit": 1
+    },
+    "fixture_09": {
+      "slot": 9,
+      "tier": 3,
+      "threshold": 5,
+      "n_qubits": 18,
+      "mixer_groups": [
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        [
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17
+        ]
+      ],
+      "group_lengths": [
+        4,
+        6,
+        8
+      ],
+      "mixer_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          4
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          12,
+          13
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          14,
+          15
+        ],
+        [
+          15,
+          16
+        ],
+        [
+          16,
+          17
+        ],
+        [
+          17,
+          10
+        ]
+      ],
+      "onehot_state_count": 192,
+      "oracle_combinations_checked": 288,
+      "oracle_feasible_count": 14,
+      "oracle_set_equality": true,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "feasibility_witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 1,
+          "completion_time": 4
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M2",
+          "start_time": 0,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 3,
+          "completion_time": 5
+        }
+      ],
+      "p_feasible_qaoa": 0.1764460021415636,
+      "p_uniform": 0.07291666666666667,
+      "delta_p_f": 0.10352933547489694,
+      "transfer_sign": "POSITIVE",
+      "transfer_enrichment_ratio": 2.419830886512872,
+      "expected_energy": 1.5206070296530194,
+      "statevector_norm": 0.9999999999999774,
+      "onehot_leakage": 6.4524903869953845e-31,
+      "qiskit_numpy_max_divergence": 3.552822097363439e-15,
+      "qaoa_evolution_wall_time_sec": 0.2108865180052817,
+      "fixture_total_wall_time_sec": 5.835015182994539,
+      "peak_rss_kib": 460320,
+      "budget_spent": 1,
+      "budget_limit": 1
+    },
+    "fixture_10": {
+      "slot": 10,
+      "tier": 3,
+      "threshold": 7,
+      "n_qubits": 10,
+      "mixer_groups": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      ],
+      "group_lengths": [
+        3,
+        2,
+        5
+      ],
+      "mixer_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          5
+        ]
+      ],
+      "onehot_state_count": 30,
+      "oracle_combinations_checked": 891,
+      "oracle_feasible_count": 9,
+      "oracle_set_equality": true,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "feasibility_witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 4,
+          "completion_time": 7
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 4,
+          "completion_time": 7
+        }
+      ],
+      "p_feasible_qaoa": 0.6636247518108151,
+      "p_uniform": 0.3,
+      "delta_p_f": 0.36362475181081516,
+      "transfer_sign": "POSITIVE",
+      "transfer_enrichment_ratio": 2.2120825060360505,
+      "expected_energy": 0.5924550752837057,
+      "statevector_norm": 0.9999999999999974,
+      "onehot_leakage": 5.11202078850577e-32,
+      "qiskit_numpy_max_divergence": 1.0677783136387646e-15,
+      "qaoa_evolution_wall_time_sec": 0.0030166429933160543,
+      "fixture_total_wall_time_sec": 0.05769163099466823,
+      "peak_rss_kib": 460320,
+      "budget_spent": 1,
+      "budget_limit": 1
+    },
+    "fixture_11": {
+      "slot": 11,
+      "tier": 3,
+      "threshold": 5,
+      "n_qubits": 13,
+      "mixer_groups": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          5,
+          6,
+          7,
+          8
+        ],
+        [
+          9,
+          10,
+          11,
+          12
+        ]
+      ],
+      "group_lengths": [
+        5,
+        4,
+        4
+      ],
+      "mixer_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          5
+        ],
+        [
+          9,
+          10
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          12,
+          9
+        ]
+      ],
+      "onehot_state_count": 80,
+      "oracle_combinations_checked": 80,
+      "oracle_feasible_count": 6,
+      "oracle_set_equality": true,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "feasibility_witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 1,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M2",
+          "start_time": 1,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 3,
+          "completion_time": 5
+        }
+      ],
+      "p_feasible_qaoa": 0.16015804680071263,
+      "p_uniform": 0.075,
+      "delta_p_f": 0.08515804680071264,
+      "transfer_sign": "POSITIVE",
+      "transfer_enrichment_ratio": 2.135440624009502,
+      "expected_energy": 1.7943383407974596,
+      "statevector_norm": 0.9999999999999973,
+      "onehot_leakage": 4.8467222227380393e-32,
+      "qiskit_numpy_max_divergence": 6.479604369685061e-16,
+      "qaoa_evolution_wall_time_sec": 0.0019248680036980659,
+      "fixture_total_wall_time_sec": 0.09707217398681678,
+      "peak_rss_kib": 460320,
+      "budget_spent": 1,
+      "budget_limit": 1
+    },
+    "fixture_12": {
+      "slot": 12,
+      "tier": 3,
+      "threshold": 8,
+      "n_qubits": 16,
+      "mixer_groups": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        [
+          12,
+          13,
+          14,
+          15
+        ]
+      ],
+      "group_lengths": [
+        5,
+        7,
+        4
+      ],
+      "mixer_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          10
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          11,
+          5
+        ],
+        [
+          12,
+          13
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          14,
+          15
+        ],
+        [
+          15,
+          12
+        ]
+      ],
+      "onehot_state_count": 140,
+      "oracle_combinations_checked": 660,
+      "oracle_feasible_count": 11,
+      "oracle_set_equality": true,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "feasibility_witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 4,
+          "completion_time": 8
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 2
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 3,
+          "completion_time": 6
+        }
+      ],
+      "p_feasible_qaoa": 0.17680363621028644,
+      "p_uniform": 0.07857142857142857,
+      "delta_p_f": 0.09823220763885787,
+      "transfer_sign": "POSITIVE",
+      "transfer_enrichment_ratio": 2.2502280972218274,
+      "expected_energy": 1.6756452323268705,
+      "statevector_norm": 0.9999999999999885,
+      "onehot_leakage": 3.292488861475147e-31,
+      "qiskit_numpy_max_divergence": 1.934993644662231e-15,
+      "qaoa_evolution_wall_time_sec": 0.00998661300400272,
+      "fixture_total_wall_time_sec": 0.8940756109950598,
+      "peak_rss_kib": 460320,
+      "budget_spent": 1,
+      "budget_limit": 1
+    }
+  },
+  "summary": {
+    "total_fixtures": 10,
+    "total_qaoa_evaluations": 10,
+    "evaluations_per_fixture_limit": 1,
+    "total_experiment_wall_time_sec": 8.170519670995418,
+    "positive_transfer_count": 9,
+    "negative_transfer_count": 1,
+    "zero_transfer_count": 0,
+    "mean_delta_p_f": 0.09719872568598188,
+    "median_delta_p_f": 0.08302961471030698,
+    "min_delta_p_f": -0.003471393138728329,
+    "max_delta_p_f": 0.36362475181081516,
+    "budget_ledger_state": {
+      "fixture_01": {
+        "used": 1,
+        "limit": 1
+      },
+      "fixture_04": {
+        "used": 1,
+        "limit": 1
+      },
+      "fixture_05": {
+        "used": 1,
+        "limit": 1
+      },
+      "fixture_06": {
+        "used": 1,
+        "limit": 1
+      },
+      "fixture_07": {
+        "used": 1,
+        "limit": 1
+      },
+      "fixture_08": {
+        "used": 1,
+        "limit": 1
+      },
+      "fixture_09": {
+        "used": 1,
+        "limit": 1
+      },
+      "fixture_10": {
+        "used": 1,
+        "limit": 1
+      },
+      "fixture_11": {
+        "used": 1,
+        "limit": 1
+      },
+      "fixture_12": {
+        "used": 1,
+        "limit": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "task": "Task 30D: Controlled Ideal QAOA Transfer Experiment",
+  "evidence_class": "IDEAL_STATEVECTOR",
+  "protocol_version": "v1.0.0-canonical",
+  "protocol_sha256": "68d93c3b4bd80d0e28bc75c1d6dd9537b81df465edce936aa8b385e75258faa4",
+  "shortfall_addendum_sha256": "18939daf1b51816e6be97bd4af865ce57196052edf40b85203545a930f9ccf4f",
+  "randomized_search_addendum_sha256": "2798981c54afcfd651b865f4dc4a0c25196e1ef418fa60fd1a7055b27225239d",
+  "fixture_scope": [
+    "fixture_01",
+    "fixture_04",
+    "fixture_05",
+    "fixture_06",
+    "fixture_07",
+    "fixture_08",
+    "fixture_09",
+    "fixture_10",
+    "fixture_11",
+    "fixture_12"
+  ],
+  "qaoa_parameters": {
+    "p": 1,
+    "gamma": 1.9634954084936207,
+    "gamma_formula": "5*pi/8",
+    "beta": 5.890486225480862,
+    "beta_formula": "15*pi/8",
+    "initial_state": "uniform_w_state_tensor_product",
+    "mixer": "feasible_subspace_xy_ring_mixer",
+    "cost_hamiltonian": "canonical_qubo_ising"
+  },
+  "budget": {
+    "evaluations_per_fixture": 1,
+    "total_evaluations_limit": 10,
+    "sqlite_database": "experiments/task30d/budget.sqlite3",
+    "fail_closed": true
+  },
+  "resource_ceilings": {
+    "max_wall_time_sec": 30.0,
+    "max_rss_kib": 1048576,
+    "max_qubits": 18,
+    "numerical_tolerance": 1e-10
+  }
+}
