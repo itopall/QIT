@@ -1,0 +1,262 @@
+{
+  "total_fixtures": 32,
+  "all_valid": true,
+  "fixture_validations": {
+    "fixture_01": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.05478515625,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_02": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.034375,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_03": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.0424072265625,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_04": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.03369140625,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_05": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.0818603515625,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_06": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.036474609375,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_07": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.031494140625,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_08": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.0344482421875,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_09": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.05234375,
+      "rs_t_ci_contains_uniform": false
+    },
+    "fixture_10": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.0164794921875,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_11": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.051416015625,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_12": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.0146240234375,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_13": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.042626953125,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_14": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.041845703125,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_15": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.05439453125,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_16": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.030224609375,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_17": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.137890625,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_18": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.1314453125,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_19": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.0833251953125,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_20": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.0560302734375,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_21": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.154736328125,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_22": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": false,
+      "rs_mean_p_feas": 0.1427001953125,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_23": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.1666015625,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_24": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.0708740234375,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_25": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.0607421875,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_26": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.162451171875,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_27": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.1017578125,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_28": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.13115234375,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_29": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.0997314453125,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_30": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.0574951171875,
+      "rs_t_ci_contains_uniform": false
+    },
+    "fixture_31": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.10810546875,
+      "rs_t_ci_contains_uniform": true
+    },
+    "fixture_32": {
+      "valid": true,
+      "cp_sat_solved": true,
+      "dfs_solved": true,
+      "greedy_solved": true,
+      "rs_mean_p_feas": 0.074658203125,
+      "rs_t_ci_contains_uniform": true
+    }
+  }
+}

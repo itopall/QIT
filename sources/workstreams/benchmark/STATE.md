@@ -107,9 +107,10 @@ Milestone M2 is formally CLOSED under DEC-0021 following complete execution and 
 
 ---
 
-## Solver MVP Benchmark Extension — Task 31A & 31B Status
+## Solver MVP Benchmark Extension — Task 31A, 31B & 31C Status
 
 - Task 31A: `PROTOCOL_FROZEN / NOT_EXECUTED`. Protocol: `../../../experiments/task31a/preregistration.md`, `statistical_analysis_plan.md`, `fixture_design.md`, `resource_budget.md`, `freeze_manifest.md`.
 - Task 31B: `ACCEPTED / CLOSED — FIXTURE DATASET FROZEN`. 32/32 fixtures generated and independently validated (Group A: 16/16 $N_{\text{feas}}=1$; Group B: 16/16 $6 \le N_{\text{feas}} \le 20$; $n \le 18$; 0 false positive, 0 false negative, 0 shortfall). Evidence: `../../../fixtures/task31b/`, `../../../experiments/task31b/closure.md`, `fixture_manifest.json`, `generator_audit.json`. Unit tests: 6/6 PASS (`test_generator.py`). Zero QAOA execution performed.
+- Task 31C: `ACCEPTED / CLOSED — CONTROLLED CLASSICAL BENCHMARK COMPLETED`. 32 fixtures evaluated with CP-SAT (32/32 OPTIMAL, $\le 2.35$ ms), DFS (32/32 FEASIBLE, $\le 0.038$ ms), Greedy (15/32 SOLVED, 17/32 UNSOLVED), and Randomized Search (1,310,720 draws, $R_{\text{fail}}=0$, 9.37 s). 100% oracle validated. Evidence: `../../../experiments/task31c/`, `classical_results.json`, `closure.md`, `README.md`. Unit tests: 5/5 PASS (`test_classical_benchmark.py`). Zero QAOA execution performed.
 - Quantum Advantage Claim: NONE.
-- Next gate: `TASK31C_REQUIRES_HUMAN_AUTHORIZATION`.
+- Next gate: `TASK31D_REQUIRES_HUMAN_AUTHORIZATION`.
