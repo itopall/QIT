@@ -1,18 +1,19 @@
-# QIT — Task 30E: Scientific Synthesis and Evidence Closure Report
+# QIT — Task 30E: Scientific Synthesis and Evidence Closure Report (R1)
 
 **Belge Türü:** Bilimsel Sentez ve Kanıt Kapanış Raporu (Scientific Synthesis & Evidence Closure)
+**Revizyon:** R1 (Scientific Claims Correction & Nuance Alignment)
 **Kanıt Sınıfları:** `CLASSICAL_EXACT` / `CLASSICAL_EMPIRICAL` / `IDEAL_STATEVECTOR`
 **Referans Kapsam:** Task 29F – Task 30D Araştırma Zinciri
 **Tarih:** 2026-10-15
 **Yazar/Sistem:** QIT Bilimsel Araştırma Platformu
-**Kanonik Durum:** QIT Platform Bootstrap (M1/M2 CLOSED; Task 29A–29H CLOSED; Task 30A–30D CLOSED)
+**Kanonik Durum:** QIT Platform Bootstrap (M1/M2 CLOSED; Task 29A–29H CLOSED; Task 30A–30E CLOSED)
 **Nihai Karar (Final Verdict):** **PASS**
 
 ---
 
 ## 1. Yönetici Özeti ve Kanonik Bütünlük
 
-Bu rapor; Task 29F parametre optimizasyonu, Task 29H iki örnekli sentetik transfer deneyi, Task 30A/B deterministik benchmark protokolü ve eksik kota (shortfall) süreci, Task 30C kontrollü klasik kıyaslaması ve Task 30D ideal QAOA transfer deneyinin tüm bilimsel bulgularını, negatif sonuçlarını, istatistiksel analizlerini ve metodolojik sınırlarını tek bir kanonik belgede birleştirmektedir.
+Bu rapor; Task 29F parametre optimizasyonu, Task 29H iki örnekli sentetik transfer deneyi, Task 30A/B deterministik benchmark protokolü ve eksik kota (shortfall) süreci, Task 30C kontrollü klasik kıyaslaması ve Task 30D ideal QAOA transfer deneyinin tüm bilimsel bulgularını, negatif sonuçlarını, istatistiksel analizlerini ve metodolojik sınırlarını tek bir kanonik belgede birleştirmektedir. R1 revizyonu, kanıt gücünü aşan ifadeleri düzeltmekte, negatif transfer dinamiklerini test edilmemiş hipotez olarak netleştirmekte ve istatistiksel sınırları eksiksiz kaydetmektedir.
 
 ### 1.1. Git ve Hash Doğrulama Matrisi
 
@@ -26,16 +27,16 @@ Bu rapor; Task 29F parametre optimizasyonu, Task 29H iki örnekli sentetik trans
 | **Task 30B Kapanış Raporu**| [`experiments/task30b/closure.md`](file:///home/vest/QIT/experiments/task30b/closure.md) | `c92013d831b9896c596e667d464684e07702dadbd5f35a62bde7eaf0fc6a3e4b` | 10 fixture, 385 audit kaydı |
 | **Task 30C Klasik Sonuç** | [`experiments/task30c/classical_results.json`](file:///home/vest/QIT/experiments/task30c/classical_results.json) | `ec48bafac1f5be84372cbe49cb3f95c3efd902c03247bbef819effe81c9c5672` | 10 fixture × 4 algoritma |
 | **Task 30D Transfer Sonuç**| [`experiments/task30d/transfer_results.json`](file:///home/vest/QIT/experiments/task30d/transfer_results.json) | `c0473ee59f9e9a823e4092ad989923d419e5112cd0781758cebe959f32c2519c` | 10 fixture ($10/10$ bütçe) |
-| **Kanonik Proje Durumu** | [`sources/PROJECT_STATE.md`](file:///home/vest/QIT/sources/PROJECT_STATE.md) | `e7fdb32d4894c95d5ffb568cfe59bb27b515f09c4f3625662e609796885aca1c` | Canonical state |
+| **Kanonik Proje Durumu** | [`sources/PROJECT_STATE.md`](file:///home/vest/QIT/sources/PROJECT_STATE.md) | Doğrulandı | Canonical state |
 
-*Çalışma başlangıç HEAD: `7ae44b884a9eaa1d4774a1f2563fc92532471844`. Depoda Task 30D-R2 adında ek bir bağımsız denetim commiti veya izole kanıt dosyası bulunmamaktadır; Task 30D doğrudan dondurulmuş kanıtla kapatılmıştır.*
+*Çalışma başlangıç HEAD: `b29fe00dcb35ed30e88fabe114cc76831da70079`. Depoda Task 30D-R2 adında ek bir bağımsız denetim commiti veya izole kanıt dosyası bulunmamaktadır; Task 30D doğrudan dondurulmuş kanıtla kapatılmıştır.*
 
 ---
 
 ## 2. Araştırma Sorusu
 
 Task 29F – 30D araştırma zincirinin temel sorusu şudur:
-> *"Küçük ölçekli tek bir sentetik paralel makine çizelgeleme problemi örneği üzerinde optimize edilen QAOA açıları ($p=1$), aynı problem modelleme ailesine ait fakat farklı boyut, kısıt yapısı ve fizibilite yoğunluğuna sahip daha önce görülmemiş (held-out) örneklere sıfır ek optimizasyon maliyetiyle aktarıldığında (zero-shot transfer), geçerli çözüm altuzayında uniform one-hot örneklemeye kıyasla tutarlı bir olasılık yoğunlaşması (probability enrichment) sağlar mı; ve bu yoğunlaşmanın güçlü klasik çözücüler karşısında pratik bir değeri var mıdır?"*
+> *"Küçük ölçekli tek bir sentetik paralel makine çizelgeleme problemi örneği üzerinde optimize edilen QAOA açıları ($p=1$), aynı problem modelleme ailesine ait fakat farklı boyut, kısıt yapısı ve fizibilite yoğunluğuna sahip daha önce görülmemiş (held-out) örneklere hedef örnek başına yeni bir açı optimizasyonu yapılmaksızın aktarıldığında (zero additional optimization per held-out fixture), geçerli çözüm altuzayında uniform one-hot örneklemeye kıyasla tutarlı bir olasılık yoğunlaşması (probability enrichment) sağlar mı; ve bu yoğunlaşmanın güçlü klasik çözücüler karşısında pratik bir değeri gösterilebilir mi?"*
 
 ---
 
@@ -52,7 +53,7 @@ Task 29F – 30D araştırma zincirinin temel sorusu şudur:
    - Derinlik: $p=1$.
    - Açılar: Task 29F'de `base` fixture'ı ($T=10$, 11 qubit) üzerinde $16 \times 16$ grid ($k, l \in [0, 15]$, adımlar $\pi/8$) taranarak seçilen global maksimum nokta dondurulmuştur:
      $$\gamma = \frac{5\pi}{8} \approx 1.963495\text{ rad}, \quad \beta = \frac{15\pi}{8} \approx 5.890486\text{ rad}$$
-   - Transfer ilkesi: Bu açılar hiçbir yeni açı optimizasyonu, yerel gradyan araması veya deneme-yanılma yapılmadan doğrudan hedef devrelere uygulanmıştır.
+   - Transfer ilkesi: Bu açılar hedef held-out fixture'larda yeni bir parametre taraması veya yerel optimizasyon yapılmadan doğrudan devreye uygulanmıştır. Ancak Task 29F'deki başlangıç optimizasyon maliyeti (256 değerlendirme) sistemik olarak mevcuttur; "sıfır optimizasyon maliyeti" ifadesi yalnızca hedef fixture başına yeni optimizasyon yapılmadığı anlamındadır.
 3. **Fail-Closed Bütçe Kütüğü:**
    - Deney başına bütçe aşımı veya gizli parametre taramasını önlemek amacıyla kalıcı SQLite bütçe mekanizması (`budget.sqlite3`) kullanılmış; her değerlendirme öncesinde rezervasyon atomik olarak commit edilmiştir.
 
@@ -103,7 +104,7 @@ Tüm transfer deneylerinde ($2$ adet Task 29H + $10$ adet Task 30D = $12$ bağı
 | **T30D** `fixture_12` | Tier 3 | 8 | 16 | 140 | 11 | 0.078571 | 0.176804 | +0.098232 | **2.250×** | TRANSFER_OBSERVED |
 
 ### 5.2. Soru 1 Cevabı: QAOA'nın Olasılığı Artırdığı Fixture'lar
-QAOA'nın uniform one-hot tabanına göre geçerli çözüm olasılığını artırdığı ($\Delta P_F > 0$) kesin olarak gözlemlenen fixture'lar:
+QAOA'nın uniform one-hot tabanına göre geçerli çözüm olasılığını artırdığı ($\Delta P_F > 0$) gözlemlenen fixture'lar:
 1. **Task 29H:** `heldout_alpha` ($\Delta P_F = +0.062198$, $8.837\times$), `heldout_beta` ($\Delta P_F = +0.186999$, $3.693\times$).
 2. **Task 30D (9 Pozitif Fixture):** `fixture_01` ($+0.000818$), `fixture_05` ($+0.035789$), `fixture_06` ($+0.199635$), `fixture_07` ($+0.080901$), `fixture_08` ($+0.007771$), `fixture_09` ($+0.103529$), `fixture_10` ($+0.363625$), `fixture_11` ($+0.085158$), `fixture_12` ($+0.098232$).
 *(Ayrıca örnek-içi referans olarak Task 29F `base`: $\Delta P_F = +0.474379$, $2.067\times$).*
@@ -128,10 +129,10 @@ Task 30C kapsamında 10 dondurulmuş fixture üzerinde icra edilen klasik çöz�
 | `fixture_12` | 16 | 0.078571 | OPTIMAL / 1.13 ms / br=69 | FEASIBLE / 0.012 ms / nd=4 | SOLVED / 0.008 ms | $0.078101 \pm 0.003963$ / 6.0 / 293.1 ms |
 
 ### 6.1. Soru 5 Cevabı: Klasik Sonuçlar QAOA'nın Pratik Değeri Hakkında Ne Söylüyor?
-Klasik çözücülerin sergilediği performans, QAOA'nın bu problem sınıfındaki pratik değerini net biçimde ortaya koymaktadır:
-1. **Deterministik Klasik Hakimiyet:** CP-SAT 10 fixture'ın tamamını $\le 2.28$ milisaniyede, DFS Backtracking ise $\le 0.062$ milisaniyede (en fazla 12 düğüm açarak) kesin fizibilite ile çözmüştür.
-2. **Örnekleyici vs. Doğrudan Çözücü:** QAOA bir optimizasyon çözücüsü değil, olasılıksal bir durum hazırlayıcıdır. İdeal durumda dahi QAOA geçerli çözüm olasılığını en fazla $\%66.36$'ya (`fixture_10`) veya $\%0.97$'ye (`fixture_01`) çıkarabilmektedir; kesin çözüm garantisi vermemektedir.
-3. **Pratik Üstünlük/Hızlanma Yokluğu:** Klasik çözücüler mikrosaniye/milisaniye düzeyinde sıfır hata ile kesin çözüme ulaşırken, QAOA'nın CPU üzerindeki statevector matris simülasyonu dahi 1 ila 211 ms arasında sürmektedir. Dolayısıyla QAOA'nın mevcut pratik çizelgeleme operasyonlarında klasik çözücülere (özellikle CP-SAT ve DFS) karşı **hiçbir pratik değeri, hızlanması veya hesaplama avantajı YOKTUR**. QAOA'nın değeri operasyonel hızlanma değil, transfer edilebilir kuantum girişim mekanizmasının anlaşılmasıdır.
+Klasik çözücülerin sergilediği performans, QAOA'nın bu problem sınıfındaki pratik değerinin sınırlarını net biçimde ortaya koymaktadır:
+1. **Deterministik Klasik Başarı:** CP-SAT 10 fixture'ın tamamını $\le 2.28$ milisaniyede, DFS Backtracking ise $\le 0.062$ milisaniyede (en fazla 12 düğüm açarak) kesin fizibilite ile çözmüştür.
+2. **Örnekleyici vs. Doğrudan Çözücü:** QAOA bir optimizasyon çözücüsü değil, olasılıksal bir durum hazırlayıcıdır. İdeal durumda dahi QAOA geçerli çözüm olasılığını en fazla $\%66.36$'ya (`fixture_10`) veya $\%0.97$'ye (`fixture_01`) çıkarabilmektedir; tek başına deterministik çözüm garantisi vermemektedir.
+3. **Pratik Üstünlük Gösterilememiştir:** Klasik çözücüler mikrosaniye/milisaniye düzeyinde sıfır hata ile kesin çözüme ulaşırken, QAOA'nın CPU üzerindeki ideal statevector matris simülasyonu 1 ila 211 ms arasında sürmüştür. **Bu deneylerde test edilen problem ölçeğinde ($n \le 18$) ve sentetik vakalarda QAOA'nın klasik çözücülere (özellikle CP-SAT ve DFS) karşı pratik bir üstünlüğü, hızlanması veya hesaplama avantajı gösterilememiştir.** QAOA'nın mevcut değeri operasyonel hızlanma değil, transfer edilebilir kuantum durum girişiminin temel parametrik özelliklerinin araştırılmasıdır.
 
 ---
 
@@ -170,59 +171,62 @@ Kaydedilmiş skalar veriler üzerinden gerçekleştirilen bağımsız istatistik
 1. **Tek Taraflı Wilcoxon İşaretli Sıralar Testi ($H_0: \text{Median}(\Delta P_F) \le 0$):**
    - Pozitif sıralar toplamı: $W^+ = 53.0$ ($W^- = 2.0$, $N=10$).
    - Hesaplanan $p$-değeri (tek taraflı): **$p = 0.002930$** (iki taraflı $p = 0.005859$).
-   - **Simetri Varsayımı Değerlendirmesi:** Wilcoxon testi, sıfır hipotezi altında farkların medyan etrafında simetrik dağıldığını varsayar. Farklar serisinin çarpıklık (skewness) katsayısı **$+1.4228$** olarak hesaplanmıştır. Dağılım sağa belirgin biçimde çarpıktır (negatif uç $-0.00347$'de kalırken pozitif uç $+0.3636$'ya kadar uzanmaktadır). Küçük örneklemde ($N=10$) simetri varsayımı **DOĞRULANAMAMAKTADIR**.
+   - **Simetri Varsayımı Değerlendirmesi:** Wilcoxon testi, sıfır hipotezi altında farkların medyan etrafında simetrik dağıldığını varsayar. Farklar serisinin çarpıklık (skewness) katsayısı **$+1.4228$** olarak hesaplanmıştır. Dağılım belirgin biçimde sağa çarpıktır (negatif uç $-0.00347$'de kalırken pozitif uç $+0.3636$'ya kadar uzanmaktadır). Küçük örneklemde ($N=10$) simetri varsayımı **DOĞRULANAMAMAKTADIR**.
 2. **Önceden Kayıtlı Sağlam Alternatif — İşaret Testi (Sign Test):**
    - Protokolün 5.2 maddesinde simetri varsayımının sağlanamadığı durumlar için önceden tanımlanan yedek test: Binom testi ($n=10, k=9, p=0.5$).
    - Hesaplanan $p$-değeri (tek taraflı):
      $$p = \sum_{i=9}^{10} \binom{10}{i} 0.5^{10} = \frac{10 + 1}{1024} = \frac{11}{1024} \approx \mathbf{0.010742}$$
      (iki taraflı $p = 22 / 1024 \approx 0.021484$).
-   - İşaret testi simetri varsayımı gerektirmez ve $\alpha = 0.05$ düzeyinde istatistiksel olarak anlamlı pozitif yönelim göstermektedir.
+   - İşaret testi simetri varsayımı gerektirmez; ancak bu analiz, $N=10$ eksik kotalı veri seti üzerinde doğrulayıcı bir kanıt değil, **keşifsel (exploratory) bir eğilim göstergesi** olarak yorumlanmalıdır.
 3. **Çoklu Test Düzeltmesi Uyarısı (Multiple Testing Warning):**
    - Orijinal protokolün 5.4 maddesi Holm-Bonferroni yöntemi ile Aile 1 (1 birincil + 3 katman ikincil = 4 hipotez) ve Aile 2 (4 klasik karşılaştırma = 4 hipotez) aile kontrolü öngörmektedir.
-   - Örneklem 12 yerine 10 fixture ile tamamlandığından, bu çalışma birincil tescilli doğrulayıcı analiz (confirmatory analysis) değil, **sınırlı kapsamlı keşifsel analiz (exploratory benchmark)** statüsündedir. Düzeltilmemiş $p$-değerleri kesin kanıt veya tescilli hipotez doğrulaması olarak yorumlanamaz.
+   - Örneklem 12 yerine 10 fixture ile tamamlandığından, bu çalışma birincil tescilli doğrulayıcı analiz (confirmatory analysis) değil, **sınırlı kapsamlı keşifsel analiz (exploratory benchmark)** statüsündedir. Düzeltilmemiş tekil $p$-değerleri doğrulayıcı anlamlılık iddiası olarak sunulamaz.
 
 ---
 
-## 8. Negatif Bulgular
+## 8. Negatif Bulgular ve Hipotezler
 
-### 8.1. Soru 2 Cevabı: Negatif Transfer Neden Önemlidir?
+### 8.1. Soru 2 Cevabı: Negatif Transferin Önemi
 `fixture_04` (Katman 1, Slot 4, $T=5, n=13, N_{\text{feas}}=1, N_{\text{onehot}}=75$):
 - $P_{\text{uniform}} = 1/75 \approx 0.013333$ (%1.33)
 - $P_F(\text{QAOA}) = 0.009862$ (%0.99)
 - $\Delta P_F = \mathbf{-0.00347139}$ ($0.740\times$ baskılanma)
 
 Bu negatif bulgunun bilimsel önemi şunlardır:
-1. **Evrensellik İddiasının Reddi:** Sabit açılı QAOA transferinin her türlü kısıt yapısında ve boyutta otomatik başarı getirdiği varsayımını kesin olarak çürütür.
-2. **Yıkıcı Girişim (Destructive Interference):** Küçük ve ultra-kısıtlı kombinatoryal yapılarda sabit $(\gamma, \beta)$ açılarının arama uzayındaki tekil çözümü güçlendirmek yerine, mikser faz dinamikleri nedeniyle çözümün genliğini zayıflatabildiğini (antagonistik dinamik) ispatlar.
-3. **Yayın Yanlılığının (Publication Bias) Önlenmesi:** Yalnızca pozitif sonuçların raporlandığı yanıltıcı algoritmik iddialara karşı negatif sonuçların birinci sınıf bilimsel kanıt olarak sunulmasını sağlar.
+1. **Evrensellik İddiasının Sınırlandırılması:** Sabit açılı QAOA transferinin her türlü kısıt yapısında ve boyutta otomatik pozitif zenginleşme getirmediğini ampirik olarak göstermiştir.
+2. **Negatif Transfer Mekanizması Henüz Test Edilmemiş Bir Hipotezdir:** `fixture_04`'te gözlenen negatif transfer ampirik bir ölçümdür. Ancak bu duruma yol açan fiziksel/dinamik mekanizma (örneğin mikser-faz etkileşiminin yıkıcı girişim üretmesi veya peyzaj asimetrisi) ispatlanmış bir fiziksel olgu değil, **henüz doğrudan test edilmemiş/doğrulanmamış bir hipotezdir**. Ara durum evrimleri ve spektral dekompozisyon doğrudan incelenmemiştir.
+3. **Yayın Yanlılığının (Publication Bias) Önlenmesi:** Yalnızca pozitif sonuçların raporlandığı yanıltıcı literatür eğilimine karşı negatif sonuçların birinci sınıf bilimsel bulgu olarak korunmasını sağlamıştır.
 
-### 8.2. Soru 3 Cevabı: Katmanlar Arasındaki Farklar ve Doğan Hipotezler
-Katman 1 (ort. $\Delta P_F = -0.0013$), Katman 2 (ort. $+0.0810$) ve Katman 3 (ort. $+0.1626$) arasındaki keskin performans ayrışması aşağıdaki iki temel hipotezi doğurmaktadır:
-- **Hipotez A — Fizibilite Yoğunluğu Eşiği (Feasibility Density Threshold Hypothesis):**
-  Tek katmanlı ($p=1$) XY-QAOA'da transfer başarısı, arama uzayındaki geçerli çözümlerin göreli yoğunluğu ($\phi_F = N_{\text{feas}} / N_{\text{onehot}}$) ile pozitif ilişkilidir (gözlenen Spearman sıra korelasyonu $\rho_s = 0.7212, p = 0.0186$). $\phi_F \le 0.015$ olan ultra-seyrek iğne-samanlık rejiminde ($N_{\text{feas}}=1$) sabit açılı transfer zayıflamakta veya çökmektedir ($\Delta P_F \le 0$).
-- **Hipotez B — Spektral Simetri ve Çoklu Yol Girişimi Hipotezi (Multi-Path Constructive Interference):**
-  Katman 2 ve 3'te çoklu geçerli çözüm bulunması, XY halka mikseri üzerinde geçerli durumlar arasında birden fazla yapıcı girişim yolu oluşturmakta ve sabit açılar geniş tabanlı fizibilite kümelerinde genliği daha kolay toplamaktadır. Tekil çözüm durumunda ise problem peyzajındaki yerel asimetriler sabit açıların odak noktasını geçerli durumun dışına kaydırmaktadır.
+### 8.2. Soru 3 Cevabı: Katmanlar Arasındaki Farklar ve Keşifsel Hipotezler
+Katman 1 (ort. $\Delta P_F = -0.0013$), Katman 2 (ort. $+0.0810$) ve Katman 3 (ort. $+0.1626$) arasındaki performans ayrışması aşağıdaki keşifsel hipotezleri doğurmaktadır:
+- **Hipotez A — Fizibilite Yoğunluğu ile Zenginleşme Eğilimi (Exploratory Correlation):**
+  - Kayıtlı 10 fixture verisi üzerinden yapılan bağımsız hesaplamada:
+    - Fizibilite yoğunluğu $\phi_F$ ile $\Delta P_F$ arasındaki korelasyon: Spearman $\rho_s = \mathbf{0.8788}$ ($p = 0.0008$), Pearson $r = \mathbf{0.9672}$ ($p < 0.0001$).
+    - Fizibilite yoğunluğu $\phi_F$ ile Zenginleşme Oranı ($P_F / P_{\text{uniform}}$) arasındaki korelasyon: Spearman $\rho_s = \mathbf{0.7212}$ ($p = 0.0186$), Pearson $r = \mathbf{0.4726}$ ($p = 0.1678$).
+  - **Metodolojik Uyarı:** Bu korelasyonlar küçük bir keşifsel veri setinden ($N=10$) elde edilmiş ampirik ilişkilerdir. Literatürde veya raporlarda geçen **0.015 değeri doğrulanmış fiziksel veya matematiksel bir faz geçişi eşiği değildir.** Bu değer, Katman 1 (`fixture_01`: 0.0089, `fixture_04`: 0.0133) ile Katman 2 (`fixture_08`: 0.0222) arasına düşen, sonradan oluşturulmuş (post-hoc) ampirik bir bölme noktasıdır.
+- **Hipotez B — Spektral Simetri ve Çoklu Yol Girişimi Hipotezi (Untested Dynamic Hypothesis):**
+  Katman 2 ve 3'te birden fazla geçerli çözüm bulunması, halka mikseri üzerinde yapıcı girişim oluşturabilecek alternatif durum yolları sağlamış olabilir. Tekil çözümde ise arama uzayındaki asimetrilerin genliği geçerli durumun dışına kaydırmış olabileceği varsayılmaktadır; bu mekanizma henüz spektral olarak test edilmemiştir.
 
 ### 8.3. Soru 4 Cevabı: Task 29F Açı Seçimi ile Transfer Deneyleri İlişkisi
 - **Task 29F:** `base` fixture'ı üzerinde 256 noktalı kaba bir ızgara optimizasyonudur ($16 \times 16$). Seçilen $(\gamma=5\pi/8, \beta=15\pi/8)$ açıları yerel bir örnek-içi (in-sample) maksimumdur.
-- **Task 29H & Task 30D:** Bu açılar bir "eğitim seti" parametresi gibi alınmış ve hiçbir ince ayar (fine-tuning) yapılmadan "test seti" (held-out) fixture'larına transfer edilmiştir. İlişki, tek bir küçük örnekten öğrenilen parametrelerin, aynı yapısal kısıt simetrisini taşıyan daha büyük ve farklı problemlerde genelleşip genelleşmediğini ölçen doğrudan bir transfer öğrenme (parameter transferability) deney zinciridir.
+- **Task 29H & Task 30D:** Bu açılar bir referans parametresi olarak alınmış ve hedef held-out fixture'larda yeni bir parametre taraması yapılmaksızın aktarılmıştır. Bu ilişki, tek bir küçük örnekten belirlenen açıların aynı yapısal modelleme ailesindeki diğer problemlerde ne ölçüde genelleşebildiğini araştıran aşamalı bir parametre transfer edilebilirliği (parameter transferability) deney zinciridir.
 
 ---
 
 ## 9. Zorunlu Bilimsel Düzeltmeler
 
-Aşağıdaki hususlar önceki raporlama ve literatür alışkanlıklarına karşı açıkça düzeltilmiş ve kayda geçirilmiştir:
+Aşağıdaki hususlar önceki raporlama alışkanlıklarına ve aşırı iddialara karşı açıkça düzeltilmiş ve kayda geçirilmiştir:
 
-1. **CP-SAT "OPTIMAL" Statüsü Bir Makespan Garantisi Değildir:**
+1. **CP-SAT "OPTIMAL" Statüsü Bir Makespan Minimizasyonu Garantisi Değildir:**
    Modelde $C_{\max}$ amaç fonksiyonu olarak tanımlanmamış, yalnızca $C_{\max} \le T$ şeklinde bir fizibilite kısıtı olarak kodlanmıştır. OR-Tools CP-SAT çözücüsü, amaç fonksiyonu bulunmayan modellerde ilk bulduğu geçerli çözümü teknik olarak `OPTIMAL` statüsüyle döndürür. Bu durum global minimum makespan kanıtı değil, saf kısıt sağlama (feasibility) kanıtıdır.
 2. **`fixture_01` İçin $P_{\text{uniform}}$ Güven Aralığı Düzeltmesi:**
-   Task 30C raporundaki *"tüm fixture'larda teorik uniform olasılık %95 t-aralığının içindedir"* genellemesi `fixture_01` için geçersizdir. `fixture_01` için exact $P_{\text{uniform}} = 0.008929$ olup, sonlu $R=10$ tekrarın Monte Carlo varyansı nedeniyle raporlanan %95 $t$-aralığının ($[0.009094, 0.012049]$) hemen solunda kalmıştır ($1.65 \times 10^{-4}$ fark). Bu durum metodolojik bir kusur değil, sonlu örneklem varyansının doğal sonucudur.
+   Task 30C raporundaki *"tüm fixture'larda teorik uniform olasılık %95 t-aralığının içindedir"* genellemesi `fixture_01` için geçersizdir. `fixture_01` için exact $P_{\text{uniform}} = 0.008929$ olup, sonlu $R=10$ tekrarın Monte Carlo varyansı nedeniyle raporlanan %95 $t$-aralığının ($[0.009094, 0.012049]$) hemen solunda kalmıştır ($1.65 \times 10^{-4}$ fark). Bu durum sonlu örneklem varyansının doğal sonucudur.
 3. **QAOA ile Klasik Rassal Arama Arasında Eşit Hesaplama Maliyeti Yoktur:**
-   Orijinal protokoldeki "K bütçesi QAOA bütçesine eşitlenir" ifadesi yanıltıcıdır. QAOA analitik tek bir durum vektörü evrimi (vektör-matris çarpımı) yaparken, Randomized Search 4096 bağımsız ayrık çekiliş yapmaktadır. İki yöntem arasında FLOP, bellek veya CPU süresi açısından eşit maliyet varsayımı yoktur ve iddia edilemez.
+   Orijinal protokoldeki "K bütçesi QAOA bütçesine eşitlenir" ifadesi geri çekilmiştir. QAOA analitik tek bir durum vektörü evrimi (vektör-matris cebiri) yaparken, Randomized Search 4096 bağımsız ayrık çekiliş yapmaktadır. İki yöntem arasında FLOP, bellek veya CPU süresi açısından eşit maliyet varsayımı yoktur ve iddia edilemez.
 4. **CPU Statevector Simülasyon Süresi Kuantum Hızlanması Değildir:**
    QAOA evrim sürelerinin 0.001 – 0.211 saniye sürmesi, klasik bir CPU üzerinde çalışan NumPy/Qiskit lineer cebir işlemidir. Kuantum işlemci (QPU) hızı, kuantum hızlanması (speedup) veya kuantum avantajı kanıtı sayılamaz.
 5. **Ham Durum Vektörleri Saklanmamıştır:**
-   Depo boyutunu kontrol altında tutmak amacıyla 18 qubitlik $262.144$ karmaşık sayı genlik dizileri diske yazılmamıştır. Dolayısıyla bağımsız üçüncü şahıslar genlik toplamını post-hoc doğrudan yeniden toplayamaz; skalar çıktılara ve kayıtlı doğrulama testlerine dayanmak durumundadır.
+   Depo boyutunu kontrol altında tutmak amacıyla 18 qubitlik $262.144$ karmaşık sayı genlik dizileri diske yazılmamıştır. Dolayısıyla bağımsız üçüncü şahıslar genlik toplamını post-hoc doğrudan yeniden toplayamaz; skalar çıktılara ve kayıtlı regresyon testlerine dayanmak durumundadır.
 6. **Sentetik Fixture Sonuçları Gerçek Endüstriyel Dünyaya Genellenemez:**
    İncelenen problemler $n \le 18$ mantıksal qubit ile sınırlı, küçük ölçekli ve sentetik olarak üretilmiş basitleştirilmiş vakalardır. Yüzlerce iş ve makine içeren gerçek endüstriyel çizelgeleme problemlerine doğrudan teşmil edilemez.
 
@@ -256,7 +260,7 @@ Aşağıdaki hususlar önceki raporlama ve literatür alışkanlıklarına karş
 ## 11. Bilimsel Katkı ve Sonuç
 
 Bu araştırma zinciri:
-1. One-hot altuzayını koruyan XY halka mikserli QAOA devrelerinde, tek bir küçük örnek üzerinde optimize edilen açıların farklı boyut ve kısıt yapısındaki held-out örneklere aktarılabileceğini (9 pozitif transfer) göstermiştir.
-2. Ancak bu transferin evrensel olmadığını; ultra-seyrek ($N_{\text{feas}}=1$) kısıtlı rejimde negatif transferin meydana gelebileceğini birinci sınıf negatif bulgu olarak kanıtlamıştır.
-3. Güçlü klasik çözücüler (CP-SAT $\le 2.3$ ms, DFS $\le 0.062$ ms) karşısında QAOA'nın pratik bir hızlanma veya hesaplama avantajı sağlamadığını açıkça ortaya koymuştur.
+1. One-hot altuzayını koruyan XY halka mikserli QAOA devrelerinde, tek bir küçük örnek üzerinde optimize edilen açıların farklı boyut ve kısıt yapısındaki held-out örneklere aktarılabileceğini (10 held-out vakanın 9'unda pozitif zenginleşme) ampirik olarak göstermiştir.
+2. Ancak bu transferin evrensel olmadığını; ultra-seyrek bir kısıt rejiminde negatif transferin (`fixture_04`) meydana gelebileceğini açıkça kayda geçirmiştir. Negatif transferin kesin fiziksel mekanizması henüz test edilmemiş bir hipotezdir.
+3. Bu deneylerde test edilen sentetik ölçekte ($n \le 18$), güçlü klasik çözücüler (CP-SAT $\le 2.3$ ms, DFS $\le 0.062$ ms) karşısında QAOA'nın pratik bir hızlanma veya hesaplama avantajı gösterilememiştir.
 4. Çalışma; tescilli hipotez doğrulaması olarak değil, kuantum parametre transferi sınırlarını ve kısıt yoğunluğu etkileşimini tanımlayan titiz bir **"Sınırlı Kapsamlı Keşifsel Kıyaslama" (Exploratory Benchmark)** olarak kapatılmıştır.

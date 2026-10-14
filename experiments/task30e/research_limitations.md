@@ -1,6 +1,7 @@
-# QIT — Task 30E: Research Limitations (Araştırma Sınırları)
+# QIT — Task 30E: Research Limitations (Araştırma Sınırları - R1)
 
 **Belge Türü:** Bilimsel ve Metodolojik Sınırlamalar Raporu (Comprehensive Research Limitations)
+**Revizyon:** R1 (Scientific Claims Correction & Nuance Alignment)
 **Tarih:** 2026-10-15
 **Kapsam:** Task 29F – Task 30D Araştırma Zincirinin Bilimsel Sınırları, Kanıt Açıkları ve Düzeltmeleri
 **Temel İlke:** `sources/AGENTS.md` gereğince kanıt sınıfları ayrık tutulur, kuantum avantajı varsayılmaz, eksik kanıtlar ve metodolojik açıklar sansürsüz belgelenir.
@@ -23,11 +24,14 @@
 ## 2. Hesaplama ve Karşılaştırma Eşitsizliği (Computational Incommensurability)
 
 ### 2.1. QAOA ve Klasik Rassal Arama Arasındaki Maliyet Ayrışması
-- **Bütçe Eşitliği İddiasının İptali:** Orijinal Task 30A protokolündeki "K bütçesi QAOA bütçesine eşitlenir" ifadesi yanıltıcıdır. QAOA analitik $2^n$ boyutlu bir durum vektörünün tam deterministik üniter evrimidir (vektör-matris cebiri); klasik Rassal Arama (Randomized Search) ise sonlu ayrık $K=4096$ çekilişten oluşan bir Monte Carlo örneğidir.
+- **Bütçe Eşitliği İddiasının İptali:** Orijinal Task 30A protokolündeki "K bütçesi QAOA bütçesine eşitlenir" ifadesi geri çekilmiştir. QAOA analitik $2^n$ boyutlu bir durum vektörünün tam deterministik üniter evrimidir (vektör-matris cebiri); klasik Rassal Arama (Randomized Search) ise sonlu ayrık $K=4096$ çekilişten oluşan bir Monte Carlo örneğidir.
 - **Eşit Maliyet Varsayımı Yoktur:** İki yöntemin hesaplama karmaşıklığı, FLOP sayısı, bellek tüketimi veya işlemci süresi açısından doğrudan eşitlenmesi teorik olarak mümkün değildir. Task 30A Karar Eki v1 (`randomized_search_addendum_v1.md`) ile bütçe eşitliği iddiası kesin olarak geri çekilmiş, $K=4096$ bağımsız bir klasik heuristik parametresi olarak sınırlandırılmıştır.
 
 ### 2.2. CPU Statevector Süresi Kuantum Hızlanması Değildir
 - QAOA evrim sürelerinin (0.001 – 0.211 saniye) klasik çözücülerle (CP-SAT $\le 0.0023$ s, DFS $\le 0.000062$ s) karşılaştırılması bir kuantum hızlanması (speedup) veya kuantum avantajı ölçümü değildir. Statevector simülasyonu klasik x86_64 CPU üzerinde çalışan NumPy/Qiskit matris cebiridir. Gerçek bir kuantum işlemcinin (QPU) donanım saat hızı veya yürütme süresiyle doğrudan ilişkisi yoktur.
+
+### 2.3. Başlangıç Optimizasyon Maliyeti (Initial Optimization Overhead)
+- Transfer deneylerinde "sıfır optimizasyon maliyeti" ifadesi yanıltıcı biçimde yorumlanmamalıdır: Held-out fixture'larda yeni bir parametre taraması veya yerel optimizasyon yapılmamıştır (zero additional optimization per held-out fixture); ancak Task 29F'de `base` fixture'ı üzerinde harcanan 256 evaluasyonluk ızgara arama maliyeti amortize edilmemiş başlangıç yatırımı olarak sistemik mevcudiyetini korur.
 
 ---
 
@@ -74,8 +78,38 @@
 - Task 30A protokolü birincil analiz olarak tek taraflı Wilcoxon işaretli sıralar testini ($p = 0.002930$) belirlemiştir.
 - Ancak Wilcoxon testi, sıfır hipotezi altında farkların medyan etrafında simetrik dağıldığını varsayar. Farklar serisinin ($\Delta P_F$) çarpıklık katsayısı **$+1.4228$** olup belirgin sağa çarpıktır.
 - $N=10$ gibi küçük bir örneklemde simetri varsayımı **DOĞRULANAMAMAKTADIR**.
-- Bu nedenle parametrik olmayan ve simetri varsayımı gerektirmeyen önceden tescilli yedek test olan **Tek Taraflı İşaret Testi (One-Sided Sign Test, $p = 0.010742$)** esas alınmalıdır.
+- Bu nedenle parametrik olmayan ve simetri varsayımı gerektirmeyen önceden tescilli yedek test olan **Tek Taraflı İşaret Testi (One-Sided Sign Test, $p = 0.010742$)** esas alınmalıdır; ancak bu test de çoklu test düzeltmesi olmadan doğrulayıcı kanıt değil, keşifsel gösterge olarak sunulmalıdır.
 
-### 5.4. Çoklu Test Düzeltmesi (Multiple Testing Correction)
-- Protokolde tanımlanan 8 hipotezlik test ailesi (4 kuantum, 4 klasik), Holm-Bonferroni düzeltmesi gerektirmektedir.
-- Çalışma keşifsel statüde olduğundan, düzeltilmemiş tekil $p$-değerleri kesin istatistiksel anlamlılık iddiası olarak sunulamaz.
+### 5.4. Fizibilite Yoğunluğu Korelasyonu ve Eşik Değeri Sınırı
+- Kayıtlı verilerden yeniden hesaplanan korelasyon katsayıları:
+  - $\phi_F$ ile $\Delta P_F$: Spearman $\rho_s = 0.8788$ ($p = 0.0008$), Pearson $r = 0.9672$ ($p < 0.0001$).
+  - $\phi_F$ ile Zenginleşme Oranı: Spearman $\rho_s = 0.7212$ ($p = 0.0186$), Pearson $r = 0.4726$ ($p = 0.1678$).
+- Bu korelasyonlar $N=10$ küçük örneklemli keşifsel bir örüntüdür.
+- Raporlarda yer alan **0.015 değeri doğrulanmış bir fiziksel veya matematiksel faz geçişi eşiği değildir.** Yalnızca Katman 1 (`fixture_01`: 0.0089, `fixture_04`: 0.0133) ile Katman 2 (`fixture_08`: 0.0222) arasına düşen ampirik ve sonradan tanımlanmış (post-hoc) bir bölme noktasıdır.
+
+### 5.5. Negatif Transfer Mekanizması Henüz Test Edilmemiş Bir Hipotezdir
+- `fixture_04`'te gözlenen negatif transfer ($\Delta P_F = -0.003471 < 0$), ampirik bir ölçümdür.
+- Bu baskılanmanın mikser-faz etkileşiminin yıkıcı girişim (destructive interference) üretmesinden veya Hamiltonian spektrumundaki yerel asimetrilerden kaynaklandığı yönündeki iddialar **kanıtlanmış dinamik mekanizmalar değil, test edilmemiş teorik hipotezlerdir.**
+
+### 5.6. Pratik Üstünlük İddiasının Sınırlandırılması
+- "Kuantumun klasik yöntemlere karşı hiçbir pratik değeri yoktur" gibi evrensel ve mutlak ifadeler bilimsel kanıt sınırlarını aşmaktadır.
+- Doğru bilimsel sınırlandırma şudur: **Bu deneylerde test edilen problem boyutlarında ($n \le 18$) ve sentetik vakalarda, QAOA'nın klasik çözücülere (özellikle CP-SAT ve DFS) karşı pratik bir üstünlüğü, hızlanması veya hesaplama avantajı gösterilememiştir / gözlenmemiştir.**
+
+---
+
+## 6. Test Muhasebesi ve Sayı Ayrışmasının Açıklaması
+
+Task 30D raporunda 28 regresyon testinin geçtiği belirtilirken, Task 30E ilk raporunda 26 testin raporlanmış olması bir test kaybı veya dosya silinmesi değildir. Durum salt-okunur test kütüğü incelemesiyle tamamen açıklanmıştır:
+
+1. **Task 30 Test Paketi Kapsamı (28 Test):**
+   - [`experiments/task30b/test_generator.py`](file:///home/vest/QIT/experiments/task30b/test_generator.py): **6 test** (generator determinizmi, seed ilerletme, audit kütüğü).
+   - [`experiments/task30c/test_classical_benchmark.py`](file:///home/vest/QIT/experiments/task30c/test_classical_benchmark.py): **12 test** (klasik çözücüler, CP-SAT/DFS/Greedy doğrulaması, Randomized Search).
+   - [`experiments/task30d/test_qaoa_transfer.py`](file:///home/vest/QIT/experiments/task30d/test_qaoa_transfer.py): **10 test** (norm korunumu, zero-leakage, bütçe kütüğü, negatif transfer dokunulmazlığı).
+   - **Toplam:** $6 + 12 + 10 = \mathbf{28\text{ test}}$ (`28 passed in 1.05s`). Task 30D'de icra edilen tam regresyon kümesi budur.
+2. **Task 30E İlk Çalıştırmasındaki Seçim (26 Test):**
+   - Task 30E raporlama aşamasında çalıştırılan komut:
+     `pytest experiments/task29h/test_result.py experiments/task29h/test_budget.py experiments/task30c/test_classical_benchmark.py experiments/task30d/test_qaoa_transfer.py`
+   - Bu komut, Task 30B'nin 6 testini çalıştırmamış; buna karşılık Task 29H'nin 4 testini (`test_result.py`: 2 test, `test_budget.py`: 2 test) dahil etmiştir.
+   - **Sonuç:** $28 - 6 + 4 = \mathbf{26\text{ test}}$.
+3. **Bütünlük Teyidi:**
+   Depoda hiçbir test kaybı, dosya hasarı veya atlanmış test bulunmamaktadır. Tüm testler (Task 29H: 4 test, Task 30B/C/D: 28 test, toplam 32 test) depoda eksiksiz mevcuttur ve yeşil (`PASS`) durumdadır.
