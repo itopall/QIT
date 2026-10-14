@@ -1,0 +1,9 @@
+{
+  "scope": "first full-payload decision retake; performance claim withheld for groups overlapping external benchmark",
+  "full_packet_count": 140,
+  "independent_plan_count": 175,
+  "plan_rule_errors": 0,
+  "environment_deviation": "external warehouse Gazebo benchmark started 2026-10-14 03:52:22 UTC; compare and p14_scale series overlapped",
+  "process_snapshot": "P14/concurrent_load_snapshot.txt",
+  "clean_retake_needed": true
+}

@@ -1,0 +1,66 @@
+{
+  "P02": {
+    "status": "PASS",
+    "details": {
+      "http": 200,
+      "digest": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+      "solve_disabled": true,
+      "page_errors": []
+    }
+  },
+  "P06_UI": {
+    "status": "PASS",
+    "details": {
+      "digest": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+      "oracle_errors": [],
+      "page_errors": []
+    }
+  },
+  "P07_UI": {
+    "status": "PASS",
+    "details": {
+      "old_result_closed_on_edit": true,
+      "page_errors": []
+    }
+  },
+  "P12_UI": {
+    "status": "PASS",
+    "details": {
+      "browser_baseline_digest": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+      "oracle_errors": []
+    }
+  },
+  "P11": {
+    "status": "PASS",
+    "details": {
+      "route_log": [
+        {
+          "machine": "M1",
+          "server_status": 200,
+          "operation_id": "67c4aa7f927f4fbc6fd6975e5c19f8c1194bde1dee46241b6ba4b24d06a51123",
+          "delayed": true
+        },
+        {
+          "machine": "M3",
+          "server_status": 200,
+          "operation_id": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+          "delayed": false
+        }
+      ],
+      "selected_operation_sha256": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+      "download_operation_sha256": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+      "page_errors": []
+    }
+  },
+  "P13_UI": {
+    "status": "PASS",
+    "details": {
+      "error_focus": {
+        "field": "start",
+        "invalid": "true",
+        "status": "EDITING"
+      },
+      "page_errors": []
+    }
+  }
+}

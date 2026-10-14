@@ -1,0 +1,183 @@
+{
+  "P01": {
+    "status": "PASS",
+    "details": {
+      "csv_status": 200,
+      "xlsx_status": 200,
+      "digest": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9"
+    }
+  },
+  "P03": {
+    "status": "PASS",
+    "details": {
+      "wrong": {
+        "error": {
+          "code": "PREVIEW_DIGEST_MISMATCH",
+          "message": "PREVIEW_DIGEST_MISMATCH",
+          "details": {}
+        }
+      },
+      "good_status": 200,
+      "replay": {
+        "error": {
+          "code": "PREVIEW_USED",
+          "message": "PREVIEW_USED",
+          "details": {}
+        }
+      }
+    }
+  },
+  "P04": {
+    "status": "PASS",
+    "details": {
+      "status": 200,
+      "objective": 10,
+      "oracle": 10,
+      "errors": []
+    }
+  },
+  "P05": {
+    "status": "PASS",
+    "details": {
+      "base_status": 200,
+      "base_objective": 10,
+      "base_errors": [],
+      "variant_b_status": 422,
+      "variant_b_error": {
+        "error": {
+          "code": "HEURISTIC_NO_SCHEDULE",
+          "message": "Sezgisel yöntem çizelge bulamadı; çözümsüzlük kanıtlanmadı.",
+          "details": {}
+        }
+      }
+    }
+  },
+  "P09": {
+    "status": "PASS",
+    "details": {
+      "status": 200,
+      "rows": [
+        {
+          "solver": "exact_reference",
+          "valid": true,
+          "objective": 10,
+          "gap": 0,
+          "gap_percent": 0.0,
+          "status": "VALID"
+        },
+        {
+          "solver": "classical_heuristic",
+          "valid": true,
+          "objective": 10,
+          "gap": 0,
+          "gap_percent": 0.0,
+          "status": "VALID"
+        }
+      ],
+      "exact_errors": [],
+      "heuristic_errors": []
+    }
+  },
+  "P10": {
+    "status": "PASS",
+    "details": {
+      "status": 200,
+      "impact": {
+        "feasible": false,
+        "outcome": "PROVEN_INFEASIBLE",
+        "proof": "structural",
+        "message": "Bu senaryoda geçerli çözüm bulunamadı.",
+        "reason": "En az bir iş için uygun makine kalmadı."
+      },
+      "baseline_digest": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9"
+    }
+  },
+  "P12": {
+    "status": "PASS",
+    "details": {
+      "baseline_status": 200,
+      "scenario_status": 200,
+      "baseline_digest": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+      "operation_id_sha256": "0575fa63c1a812eb52eff13bbd7339c5f8a08baed7f404f0217412d13ff3f87f",
+      "oracle_errors": []
+    }
+  },
+  "P06": {
+    "status": "PASS",
+    "details": {
+      "start": 200,
+      "preview": 200,
+      "approval": 200,
+      "solve": 200,
+      "digest": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+      "oracle_errors": []
+    }
+  },
+  "P07": {
+    "status": "PASS",
+    "details": {
+      "old_approval": 409,
+      "old_export": 409,
+      "old_preview": 409,
+      "new": 200
+    }
+  },
+  "P08": {
+    "status": "PASS",
+    "details": {
+      "preview": 200,
+      "exact": {
+        "error": {
+          "code": "NO_FEASIBLE_SCHEDULE",
+          "message": "Tam arama uygulanabilir çizelge bulamadı.",
+          "details": {}
+        }
+      },
+      "heuristic": {
+        "error": {
+          "code": "HEURISTIC_NO_SCHEDULE",
+          "message": "Sezgisel yöntem çizelge bulamadı; çözümsüzlük kanıtlanmadı.",
+          "details": {}
+        }
+      },
+      "oracle_optimum": null
+    }
+  },
+  "P13": {
+    "status": "PASS",
+    "details": {
+      "csv_issue": [
+        {
+          "code": "INVALID_IMPORT_CELL",
+          "source": "calendar.csv",
+          "file": "calendar.csv",
+          "sheet": null,
+          "row": 4,
+          "column": "start",
+          "cell": null,
+          "field": "calendar",
+          "message": "Bakım tek available aralığında olmalı."
+        }
+      ],
+      "editor_issue": {
+        "code": "EDITOR_INVALID_FIELD",
+        "message": "EDITOR_INVALID_FIELD",
+        "details": {
+          "issues": [
+            {
+              "machine_id": "M1",
+              "kind": "maintenance",
+              "row_id": "2370fe38-b40d-4ef5-9792-8d5870486313",
+              "index": 0,
+              "field": "calendar",
+              "code": "EDITOR_INVALID_FIELD",
+              "message": "Bakım tek available aralığında olmalı.",
+              "previous_index": null
+            }
+          ]
+        }
+      },
+      "corrected_status": 200
+    }
+  }
+}

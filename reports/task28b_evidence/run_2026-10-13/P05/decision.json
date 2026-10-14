@@ -1,0 +1,50 @@
+{
+  "id": "P05",
+  "fixture_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "status": "PASS",
+  "observed_http": {
+    "base_status": 200,
+    "base_objective": 10,
+    "base_errors": [],
+    "variant_b_status": 422,
+    "variant_b_error": {
+      "error": {
+        "code": "HEURISTIC_NO_SCHEDULE",
+        "message": "Sezgisel yöntem çizelge bulamadı; çözümsüzlük kanıtlanmadı.",
+        "details": {}
+      }
+    }
+  },
+  "observed_ui": {
+    "scope": "API-only case; UI observation not required"
+  },
+  "oracle": {
+    "base_objective": 10
+  },
+  "duration_and_errors": {
+    "base_status": 200,
+    "base_objective": 10,
+    "base_errors": [],
+    "variant_b_status": 422,
+    "variant_b_error": {
+      "error": {
+        "code": "HEURISTIC_NO_SCHEDULE",
+        "message": "Sezgisel yöntem çizelge bulamadı; çözümsüzlük kanıtlanmadı.",
+        "details": {}
+      }
+    },
+    "request_timings_ms": {
+      "base-heuristic.json": 321.752,
+      "variant-b-approval.json": 1.718,
+      "variant-b-heuristic.json": 336.859,
+      "variant_b.json": 377.307
+    }
+  },
+  "evidence_paths": [
+    "P05/base-heuristic.json",
+    "P05/variant-b-approval.json",
+    "P05/variant-b-heuristic.json",
+    "P05/variant_b.json"
+  ],
+  "reason": "All frozen subconditions observed"
+}

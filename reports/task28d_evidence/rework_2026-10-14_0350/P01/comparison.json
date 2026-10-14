@@ -1,0 +1,15 @@
+{
+  "csv_status": 200,
+  "xlsx_status": 200,
+  "csv_valid": true,
+  "xlsx_valid": true,
+  "full_canonical_equal": true,
+  "csv_digest_recomputed": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "xlsx_digest_recomputed": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "reported_digests": [
+    "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+    "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9"
+  ],
+  "schema_version_not_in_canonical": true,
+  "session_cookies_separate": true
+}

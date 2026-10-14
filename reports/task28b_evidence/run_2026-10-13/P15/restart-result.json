@@ -1,0 +1,24 @@
+{
+  "health_status": 200,
+  "old_status": 409,
+  "old_body": {
+    "error": {
+      "code": "APPROVAL_NOT_FOUND",
+      "message": "APPROVAL_NOT_FOUND",
+      "details": {}
+    }
+  },
+  "old_approval_sha256": "0c2e7f4a1bf1c9d7d2ccfb1562270a0ac804bf3cf60f850ce45b397fd4b93458",
+  "ui": {
+    "url": "http://127.0.0.1:8018/",
+    "solve_disabled": true,
+    "export_count": 0
+  },
+  "new_preview_status": 200,
+  "new_approval_status": 200,
+  "new_solve_status": 200,
+  "new_canonical_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "new_objective": 10,
+  "oracle_errors": [],
+  "checked_utc": "2026-10-14 03:43:22 UTC"
+}

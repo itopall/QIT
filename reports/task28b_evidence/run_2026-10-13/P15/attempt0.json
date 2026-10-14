@@ -1,0 +1,1 @@
+{"status":"INTERRUPTED","reason":"Chrome lost-response harness checked productionV2Approval===null before the in-flight approval route completed, then attempted a screenshot while route.fetch/abort was still active. A browser harness race produced Route is already handled. The rerun waits for the UI recovery message; production behavior was not judged from this attempt."}

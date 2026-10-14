@@ -1,0 +1,66 @@
+{
+  "id": "P09",
+  "fixture_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "status": "PASS",
+  "observed_http": {
+    "status": 200,
+    "rows": [
+      {
+        "solver": "exact_reference",
+        "valid": true,
+        "objective": 10,
+        "gap": 0,
+        "gap_percent": 0.0,
+        "status": "VALID"
+      },
+      {
+        "solver": "classical_heuristic",
+        "valid": true,
+        "objective": 10,
+        "gap": 0,
+        "gap_percent": 0.0,
+        "status": "VALID"
+      }
+    ],
+    "exact_errors": [],
+    "heuristic_errors": []
+  },
+  "observed_ui": {
+    "scope": "API-only case; UI observation not required"
+  },
+  "oracle": {
+    "exact_schedule_errors": [],
+    "heuristic_schedule_errors": [],
+    "independent_base_optimum": 10
+  },
+  "duration_and_errors": {
+    "status": 200,
+    "rows": [
+      {
+        "solver": "exact_reference",
+        "valid": true,
+        "objective": 10,
+        "gap": 0,
+        "gap_percent": 0.0,
+        "status": "VALID"
+      },
+      {
+        "solver": "classical_heuristic",
+        "valid": true,
+        "objective": 10,
+        "gap": 0,
+        "gap_percent": 0.0,
+        "status": "VALID"
+      }
+    ],
+    "exact_errors": [],
+    "heuristic_errors": [],
+    "request_timings_ms": {
+      "compare.json": 347.267
+    }
+  },
+  "evidence_paths": [
+    "P09/compare.json"
+  ],
+  "reason": "All frozen subconditions observed"
+}

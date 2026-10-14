@@ -1,0 +1,25 @@
+{
+  "fault_server_port": 8019,
+  "configured_timeout_s": 0.01,
+  "single_worker": true,
+  "solve": {
+    "status": 504,
+    "body": {
+      "error": {
+        "code": "solver_timeout",
+        "message": "\u00c7\u00f6z\u00fcm i\u00e7in ayr\u0131lan s\u00fcre doldu. Yeniden deneyin.",
+        "details": {
+          "status": "TIMEOUT"
+        }
+      }
+    },
+    "elapsed_ms": 13.38263000070583
+  },
+  "health": {
+    "status": 200,
+    "body": {
+      "status": "ok",
+      "service": "qit-solver"
+    }
+  }
+}

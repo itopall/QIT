@@ -1,0 +1,11 @@
+{
+  "run_id": "rework_2026-10-14_0350",
+  "created_utc": "2026-10-14T03:50:27.973159+00:00",
+  "branch": "main",
+  "head": "fba5cd722761195ff85daa0545bbc97c0b2f4764",
+  "git_status_start": " M sources/PROJECT_STATE.md\n?? fixtures/\n?? reports/task28a_fixture_evidence.md\n?? reports/task28a_pilot_protocol.md\n?? reports/task28b_acceptance_evidence.md\n?? reports/task28b_evidence/\n?? reports/task28b_pilot_execution.md\n?? reports/task28d_evidence/\n?? scripts/task28a_pilot_oracle.py\n?? tests/test_task28a_fixture_oracle.py\n",
+  "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+  "python": "3.10.12",
+  "scope": "P01 P07 P09 P11 P12 P14 P15 rework only",
+  "prior_run": "reports/task28b_evidence/run_2026-10-13"
+}

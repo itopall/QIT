@@ -1,0 +1,11 @@
+{
+  "status": 409,
+  "elapsed_ms": 1.644,
+  "body": {
+    "error": {
+      "code": "APPROVAL_STALE",
+      "message": "APPROVAL_STALE",
+      "details": {}
+    }
+  }
+}

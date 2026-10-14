@@ -1,0 +1,205 @@
+{
+  "import": [
+    {
+      "index": 0,
+      "status": 429,
+      "code": "IMPORT_BUSY",
+      "elapsed_ms": 344.8181270068744
+    },
+    {
+      "index": 1,
+      "status": 200,
+      "code": null,
+      "elapsed_ms": 717.5535629939986
+    },
+    {
+      "index": 2,
+      "status": 429,
+      "code": "IMPORT_BUSY",
+      "elapsed_ms": 281.33013600017875
+    },
+    {
+      "index": 3,
+      "status": 429,
+      "code": "IMPORT_BUSY",
+      "elapsed_ms": 258.12938100716565
+    },
+    {
+      "index": 4,
+      "status": 429,
+      "code": "IMPORT_BUSY",
+      "elapsed_ms": 228.57424701214768
+    },
+    {
+      "index": 5,
+      "status": 429,
+      "code": "IMPORT_BUSY",
+      "elapsed_ms": 199.1051789955236
+    },
+    {
+      "index": 6,
+      "status": 429,
+      "code": "IMPORT_BUSY",
+      "elapsed_ms": 169.34252499777358
+    },
+    {
+      "index": 7,
+      "status": 429,
+      "code": "IMPORT_BUSY",
+      "elapsed_ms": 139.90009199187625
+    },
+    {
+      "index": 8,
+      "status": 429,
+      "code": "IMPORT_BUSY",
+      "elapsed_ms": 110.64078300842084
+    },
+    {
+      "index": 9,
+      "status": 429,
+      "code": "IMPORT_BUSY",
+      "elapsed_ms": 81.05653099482879
+    },
+    {
+      "index": 10,
+      "status": 429,
+      "code": "IMPORT_BUSY",
+      "elapsed_ms": 51.64142198918853
+    },
+    {
+      "index": 11,
+      "status": 429,
+      "code": "IMPORT_BUSY",
+      "elapsed_ms": 21.883314999286085
+    }
+  ],
+  "solver": [
+    {
+      "index": 0,
+      "status": 200,
+      "code": null,
+      "elapsed_ms": 336.3533439987805
+    },
+    {
+      "index": 1,
+      "status": 200,
+      "code": null,
+      "elapsed_ms": 348.01974800939206
+    },
+    {
+      "index": 2,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 32.468858000356704
+    },
+    {
+      "index": 3,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 32.648879001499154
+    },
+    {
+      "index": 4,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 32.9827419918729
+    },
+    {
+      "index": 5,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 33.32932200282812
+    },
+    {
+      "index": 6,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 33.17081900604535
+    },
+    {
+      "index": 7,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 33.98835699772462
+    },
+    {
+      "index": 8,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 33.886160992551595
+    },
+    {
+      "index": 9,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 33.79115399729926
+    },
+    {
+      "index": 10,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 33.5678739938885
+    },
+    {
+      "index": 11,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 34.39789600088261
+    },
+    {
+      "index": 12,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 34.33536800730508
+    },
+    {
+      "index": 13,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 34.27492099581286
+    },
+    {
+      "index": 14,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 34.24031799659133
+    },
+    {
+      "index": 15,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 35.33145699475426
+    },
+    {
+      "index": 16,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 35.31171199574601
+    },
+    {
+      "index": 17,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 35.28389499115292
+    },
+    {
+      "index": 18,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 35.26760599925183
+    },
+    {
+      "index": 19,
+      "status": 503,
+      "code": "solver_busy",
+      "elapsed_ms": 34.66715900867712
+    }
+  ],
+  "health": {
+    "status": 200,
+    "body": {
+      "status": "ok",
+      "service": "qit-solver"
+    }
+  }
+}

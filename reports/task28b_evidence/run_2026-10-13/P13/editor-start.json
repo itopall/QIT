@@ -1,0 +1,121 @@
+{
+  "status": 200,
+  "elapsed_ms": 1.941,
+  "body": {
+    "edit_id": "40f0c48c58182add5c480b0fc759c1477238823bb4a221551333eac19a3c5c38",
+    "source_sha256": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+    "source_canonical": {
+      "due_dates": {
+        "J1": 5,
+        "J2": 8,
+        "J3": 10,
+        "J4": 11
+      },
+      "horizon": 12,
+      "job_eligibility": {
+        "J1": [
+          "M1",
+          "M2"
+        ],
+        "J2": [
+          "M3"
+        ],
+        "J3": [
+          "M2",
+          "M3"
+        ],
+        "J4": [
+          "M1",
+          "M2"
+        ]
+      },
+      "jobs": [
+        "J1",
+        "J2",
+        "J3",
+        "J4"
+      ],
+      "machine_calendars": {
+        "M1": {
+          "available": [
+            [
+              0,
+              6
+            ],
+            [
+              8,
+              12
+            ]
+          ],
+          "maintenance": [
+            [
+              3,
+              5
+            ]
+          ]
+        },
+        "M2": {
+          "available": [
+            [
+              0,
+              12
+            ]
+          ],
+          "maintenance": [
+            [
+              5,
+              7
+            ]
+          ]
+        },
+        "M3": {
+          "available": [
+            [
+              2,
+              10
+            ]
+          ],
+          "maintenance": [
+            [
+              6,
+              8
+            ]
+          ]
+        }
+      },
+      "machines": [
+        "M1",
+        "M2",
+        "M3"
+      ],
+      "problem_id": "web-local",
+      "problem_type": "parallel_machine_scheduling",
+      "processing_times": {
+        "J1": {
+          "M1": 3,
+          "M2": 4
+        },
+        "J2": {
+          "M3": 3
+        },
+        "J3": {
+          "M2": 3,
+          "M3": 2
+        },
+        "J4": {
+          "M1": 2,
+          "M2": 2
+        }
+      },
+      "release_times": {
+        "J1": 0,
+        "J2": 2,
+        "J3": 4,
+        "J4": 6
+      },
+      "time_unit": "minute"
+    },
+    "session_epoch": 5,
+    "expires_in_seconds": 1800
+  }
+}

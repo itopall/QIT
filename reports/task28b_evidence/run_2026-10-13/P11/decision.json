@@ -1,0 +1,47 @@
+{
+  "id": "P11",
+  "fixture_sha256": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+  "status": "PASS",
+  "observed_http": {
+    "older_M1_server_status": 200,
+    "latest_M3_server_status": 200
+  },
+  "observed_ui": {
+    "P11": {
+      "status": "PASS",
+      "details": {
+        "route_log": [
+          {
+            "machine": "M1",
+            "server_status": 200,
+            "operation_id": "67c4aa7f927f4fbc6fd6975e5c19f8c1194bde1dee46241b6ba4b24d06a51123",
+            "delayed": true
+          },
+          {
+            "machine": "M3",
+            "server_status": 200,
+            "operation_id": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+            "delayed": false
+          }
+        ],
+        "selected_operation_sha256": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+        "download_operation_sha256": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+        "page_errors": []
+      }
+    }
+  },
+  "oracle": {
+    "download_operation_matches_latest_selected": true,
+    "download_canonical_and_plan_checked_in_P12": true
+  },
+  "duration_and_errors": {
+    "timing": "UI event not individually timed; HAR or operation record retained",
+    "errors": "see observed_http and linked evidence"
+  },
+  "evidence_paths": [
+    "P11/browser-scenario.json",
+    "P11/route-log.json",
+    "P11/scenario.png"
+  ],
+  "reason": "All frozen subconditions observed"
+}

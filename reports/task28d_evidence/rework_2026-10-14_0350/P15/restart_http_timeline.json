@@ -1,0 +1,37 @@
+{
+  "start_utc": "2026-10-14T03:53:17.895555+00:00",
+  "server_port": 8029,
+  "single_worker": true,
+  "first_pid": 1048714,
+  "first_listen_utc": "2026-10-14T03:53:18.721242+00:00",
+  "prepared_utc": "2026-10-14T03:53:19.262833+00:00",
+  "old_approval_id_sha256": "7ebafaded68b708921d1848037f3c83441fe5e863301d3051b138bc387584afa",
+  "old_preview_status": 200,
+  "old_approval_status": 200,
+  "stop_signal_utc": "2026-10-14T03:53:19.262896+00:00",
+  "first_exit_code": -15,
+  "first_exit_utc": "2026-10-14T03:53:19.426646+00:00",
+  "second_pid": 1048740,
+  "second_listen_utc": "2026-10-14T03:53:20.250805+00:00",
+  "old_after_restart": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "APPROVAL_NOT_FOUND",
+        "message": "APPROVAL_NOT_FOUND",
+        "details": {}
+      }
+    },
+    "at_utc": "2026-10-14T03:53:20.253838+00:00"
+  },
+  "fresh_preview_status": 200,
+  "fresh_approval_status": 200,
+  "fresh_solve_status": 200,
+  "fresh_canonical_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "fresh_objective": 10,
+  "fresh_oracle_errors": [],
+  "health_status": 200,
+  "second_stop_signal_utc": "2026-10-14T03:53:21.315353+00:00",
+  "second_exit_code": -15,
+  "second_exit_utc": "2026-10-14T03:53:21.479201+00:00"
+}

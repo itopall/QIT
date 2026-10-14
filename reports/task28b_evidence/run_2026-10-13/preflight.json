@@ -1,0 +1,126 @@
+{
+  "recorded_at_utc": "2026-10-13T19:53:33.641662+00:00",
+  "branch": "main",
+  "head": "fba5cd722761195ff85daa0545bbc97c0b2f4764",
+  "checks": [
+    {
+      "path": "fixtures/task28a/base/calendar.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/base/canonical.json",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/base/jobs.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/base/machines.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/base/metadata.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/base/pilot.xlsx",
+      "match": true
+    },
+    {
+      "path": "base/canonical serial",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_a/calendar.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_a/canonical.json",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_a/jobs.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_a/machines.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_a/metadata.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_a/pilot.xlsx",
+      "match": true
+    },
+    {
+      "path": "variant_a/canonical serial",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_b/calendar.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_b/canonical.json",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_b/jobs.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_b/machines.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_b/metadata.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_b/pilot.xlsx",
+      "match": true
+    },
+    {
+      "path": "variant_b/canonical serial",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/variant_c_operation.json",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/p14_scale/calendar.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/p14_scale/canonical.json",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/p14_scale/jobs.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/p14_scale/machines.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/p14_scale/metadata.csv",
+      "match": true
+    },
+    {
+      "path": "fixtures/task28a/p14_scale/pilot.xlsx",
+      "match": true
+    },
+    {
+      "path": "p14_scale/canonical serial",
+      "match": true
+    }
+  ],
+  "all_sha_match": true,
+  "oracle_preflight": "7 passed in 0.49s",
+  "initial_worktree": "Task 28A uncommitted fixtures/oracle/protocol and one PROJECT_STATE.md line preserved"
+}

@@ -1,0 +1,10 @@
+{
+  "status": 200,
+  "elapsed_ms": 1.454,
+  "body": {
+    "session_epoch": 1,
+    "status": "APPROVED",
+    "tab_id_matches": false,
+    "expires_in_seconds": 1797
+  }
+}

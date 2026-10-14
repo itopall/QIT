@@ -1,0 +1,62 @@
+{
+  "id": "P08",
+  "fixture_sha256": "961bc4b86aa1649874e3d1245c127d24400dd32dacc5bf61a6e5e22115a6275a",
+  "status": "PASS",
+  "observed_http": {
+    "preview": 200,
+    "exact": {
+      "error": {
+        "code": "NO_FEASIBLE_SCHEDULE",
+        "message": "Tam arama uygulanabilir çizelge bulamadı.",
+        "details": {}
+      }
+    },
+    "heuristic": {
+      "error": {
+        "code": "HEURISTIC_NO_SCHEDULE",
+        "message": "Sezgisel yöntem çizelge bulamadı; çözümsüzlük kanıtlanmadı.",
+        "details": {}
+      }
+    },
+    "oracle_optimum": null
+  },
+  "observed_ui": {
+    "scope": "API-only case; UI observation not required"
+  },
+  "oracle": {
+    "oracle_optimum": null,
+    "independent_optimum": null
+  },
+  "duration_and_errors": {
+    "preview": 200,
+    "exact": {
+      "error": {
+        "code": "NO_FEASIBLE_SCHEDULE",
+        "message": "Tam arama uygulanabilir çizelge bulamadı.",
+        "details": {}
+      }
+    },
+    "heuristic": {
+      "error": {
+        "code": "HEURISTIC_NO_SCHEDULE",
+        "message": "Sezgisel yöntem çizelge bulamadı; çözümsüzlük kanıtlanmadı.",
+        "details": {}
+      }
+    },
+    "oracle_optimum": null,
+    "request_timings_ms": {
+      "approval.json": 1.642,
+      "exact.json": 331.571,
+      "heuristic.json": 336.689,
+      "variant_b.json": 383.868
+    }
+  },
+  "evidence_paths": [
+    "P08/approval.json",
+    "P08/exact.json",
+    "P08/heuristic.json",
+    "P08/oracle.json",
+    "P08/variant_b.json"
+  ],
+  "reason": "All frozen subconditions observed"
+}

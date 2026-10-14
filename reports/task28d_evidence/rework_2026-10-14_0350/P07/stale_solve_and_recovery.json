@@ -1,0 +1,20 @@
+{
+  "source": "new HTTP rework run",
+  "old_approval_id_sha256": "fa1a7172be9a1f242273c862fe2f86aa8648485f2a5d394baf85155c552fe7e4",
+  "old_solve_initial_status": 200,
+  "editor_start_status": 200,
+  "old_solve_retry_status": 409,
+  "old_solve_retry_body": {
+    "error": {
+      "code": "APPROVAL_STALE",
+      "message": "APPROVAL_STALE",
+      "details": {}
+    }
+  },
+  "editor_preview_status": 200,
+  "editor_preview_digest": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+  "new_approval_status": 200,
+  "new_solve_status": 200,
+  "new_solve_objective": 10,
+  "new_solve_oracle_errors": []
+}

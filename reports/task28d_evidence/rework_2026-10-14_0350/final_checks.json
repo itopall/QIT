@@ -1,0 +1,14 @@
+{
+  "checked_at_utc": "2026-10-14T11:51:35.053272+00:00",
+  "branch": "main",
+  "head": "fba5cd722761195ff85daa0545bbc97c0b2f4764",
+  "old_manifest_entries": 106,
+  "old_manifest_failures": [],
+  "old_manifest_sha256": "f60a740896b4dfd1c1d7c9053b493480edbb47eef366432fb1d31e3a4a3a49f6",
+  "git_diff_check_exit": 0,
+  "git_diff_check_output": "",
+  "git_status_final": " M sources/PROJECT_STATE.md\n?? fixtures/\n?? reports/task28a_fixture_evidence.md\n?? reports/task28a_pilot_protocol.md\n?? reports/task28b_acceptance_evidence.md\n?? reports/task28b_evidence/\n?? reports/task28b_pilot_execution.md\n?? reports/task28d_evidence/\n?? reports/task28d_pilot_evidence_rework.md\n?? scripts/task28a_pilot_oracle.py\n?? tests/test_task28a_fixture_oracle.py\n",
+  "oracle_log_final_line": "7 passed in 0.71s",
+  "targeted_log_final_line": "178 passed, 2 warnings in 239.64s (0:03:59)",
+  "production_code_changes": []
+}

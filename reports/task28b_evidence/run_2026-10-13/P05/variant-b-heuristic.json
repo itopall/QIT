@@ -1,0 +1,11 @@
+{
+  "status": 422,
+  "elapsed_ms": 336.859,
+  "body": {
+    "error": {
+      "code": "HEURISTIC_NO_SCHEDULE",
+      "message": "Sezgisel yöntem çizelge bulamadı; çözümsüzlük kanıtlanmadı.",
+      "details": {}
+    }
+  }
+}

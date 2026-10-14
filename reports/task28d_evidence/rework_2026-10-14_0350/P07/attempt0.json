@@ -1,0 +1,13 @@
+{
+  "at_utc": "2026-10-14T03:53:01.089028+00:00",
+  "result": "initial rework preview returned 413 SNAPSHOT_CAPACITY; no case verdict taken",
+  "cause": "prior rework sessions occupied eight in-memory snapshot slots",
+  "evidence": "server_initial.log last preview status 413",
+  "action": "stopped/restarted controlled local server before P07/P12; original P14 samples preserved",
+  "preceding_harness_error": {
+    "status": 400,
+    "code": "INVALID_REQUEST",
+    "reason": "initial editor/start source omitted canonical_sha256",
+    "evidence": "P07/editor_start.json"
+  }
+}

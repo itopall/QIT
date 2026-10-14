@@ -1,0 +1,27 @@
+{
+  "status": 422,
+  "elapsed_ms": 376.968,
+  "body": {
+    "valid": false,
+    "canonical_problem": null,
+    "code": "INVALID_IMPORT_CELL",
+    "issues": [
+      {
+        "code": "INVALID_IMPORT_CELL",
+        "source": "calendar.csv",
+        "file": "calendar.csv",
+        "sheet": null,
+        "row": 4,
+        "column": "start",
+        "cell": null,
+        "field": "calendar",
+        "message": "Bakım tek available aralığında olmalı."
+      }
+    ],
+    "counts": {
+      "machines": 0,
+      "jobs": 0,
+      "calendar": 0
+    }
+  }
+}

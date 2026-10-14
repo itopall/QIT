@@ -1,0 +1,54 @@
+{
+  "id": "P06",
+  "fixture_sha256": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+  "status": "PASS",
+  "observed_http": {
+    "start": 200,
+    "preview": 200,
+    "approval": 200,
+    "solve": 200,
+    "digest": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+    "oracle_errors": []
+  },
+  "observed_ui": {
+    "P06_UI": {
+      "status": "PASS",
+      "details": {
+        "digest": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+        "oracle_errors": [],
+        "page_errors": []
+      }
+    }
+  },
+  "oracle": {
+    "oracle_errors": [],
+    "independent_variant_a_optimum": 10
+  },
+  "duration_and_errors": {
+    "start": 200,
+    "preview": 200,
+    "approval": 200,
+    "solve": 200,
+    "digest": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+    "oracle_errors": [],
+    "request_timings_ms": {
+      "editor-approval.json": 1.878,
+      "editor-preview.json": 5.625,
+      "editor-start.json": 2.215,
+      "editor-state.json": 1.454,
+      "variant-a-exact.json": 343.892
+    }
+  },
+  "evidence_paths": [
+    "P06/after.json",
+    "P06/before.json",
+    "P06/editor-approval.json",
+    "P06/editor-preview.json",
+    "P06/editor-preview.png",
+    "P06/editor-start.json",
+    "P06/editor-state.json",
+    "P06/oracle.json",
+    "P06/variant-a-exact.json"
+  ],
+  "reason": "All frozen subconditions observed"
+}

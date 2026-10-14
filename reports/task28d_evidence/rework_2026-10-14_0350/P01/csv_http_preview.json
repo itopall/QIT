@@ -1,0 +1,191 @@
+{
+  "status": 200,
+  "wall_ms": 587.457991001429,
+  "body": {
+    "valid": true,
+    "schema_version": 2,
+    "canonical_problem": {
+      "problem_id": "web-local",
+      "problem_type": "parallel_machine_scheduling",
+      "jobs": [
+        "J1",
+        "J2",
+        "J3",
+        "J4"
+      ],
+      "machines": [
+        "M1",
+        "M2",
+        "M3"
+      ],
+      "processing_times": {
+        "J1": {
+          "M1": 3,
+          "M2": 4
+        },
+        "J2": {
+          "M3": 3
+        },
+        "J3": {
+          "M2": 3,
+          "M3": 2
+        },
+        "J4": {
+          "M1": 2,
+          "M2": 2
+        }
+      },
+      "job_eligibility": {
+        "J1": [
+          "M1",
+          "M2"
+        ],
+        "J2": [
+          "M3"
+        ],
+        "J3": [
+          "M2",
+          "M3"
+        ],
+        "J4": [
+          "M1",
+          "M2"
+        ]
+      },
+      "release_times": {
+        "J1": 0,
+        "J2": 2,
+        "J3": 4,
+        "J4": 6
+      },
+      "due_dates": {
+        "J1": 5,
+        "J2": 8,
+        "J3": 10,
+        "J4": 11
+      },
+      "machine_calendars": {
+        "M1": {
+          "available": [
+            [
+              0,
+              6
+            ],
+            [
+              8,
+              12
+            ]
+          ],
+          "maintenance": [
+            [
+              3,
+              4
+            ]
+          ]
+        },
+        "M2": {
+          "available": [
+            [
+              0,
+              12
+            ]
+          ],
+          "maintenance": [
+            [
+              5,
+              7
+            ]
+          ]
+        },
+        "M3": {
+          "available": [
+            [
+              2,
+              10
+            ]
+          ],
+          "maintenance": [
+            [
+              6,
+              8
+            ]
+          ]
+        }
+      },
+      "horizon": 12,
+      "time_unit": "minute"
+    },
+    "machines": [
+      {
+        "name": "M1"
+      },
+      {
+        "name": "M2"
+      },
+      {
+        "name": "M3"
+      }
+    ],
+    "jobs": [
+      {
+        "name": "J1",
+        "processing_times": {
+          "M1": 3,
+          "M2": 4
+        },
+        "eligible_machines": [
+          "M1",
+          "M2"
+        ],
+        "release_time": 0,
+        "due_date": 5
+      },
+      {
+        "name": "J2",
+        "processing_times": {
+          "M3": 3
+        },
+        "eligible_machines": [
+          "M3"
+        ],
+        "release_time": 2,
+        "due_date": 8
+      },
+      {
+        "name": "J3",
+        "processing_times": {
+          "M2": 3,
+          "M3": 2
+        },
+        "eligible_machines": [
+          "M2",
+          "M3"
+        ],
+        "release_time": 4,
+        "due_date": 10
+      },
+      {
+        "name": "J4",
+        "processing_times": {
+          "M1": 2,
+          "M2": 2
+        },
+        "eligible_machines": [
+          "M1",
+          "M2"
+        ],
+        "release_time": 6,
+        "due_date": 11
+      }
+    ],
+    "issues": [],
+    "counts": {
+      "machines": 3,
+      "jobs": 4,
+      "calendar": 7
+    },
+    "canonical_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+    "expires_in_seconds": 300,
+    "preview_id_sha256": "f22b335cc9598c3347e06ff5aff1f3696d13096267d8edf59d521c5f622ea8c2"
+  }
+}

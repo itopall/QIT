@@ -1,0 +1,30 @@
+{
+  "optimum": 10,
+  "candidate_errors": [],
+  "witness": [
+    {
+      "job_id": "J2",
+      "machine_id": "M3",
+      "start_time": 2,
+      "completion_time": 5
+    },
+    {
+      "job_id": "J3",
+      "machine_id": "M2",
+      "start_time": 7,
+      "completion_time": 10
+    },
+    {
+      "job_id": "J1",
+      "machine_id": "M1",
+      "start_time": 0,
+      "completion_time": 3
+    },
+    {
+      "job_id": "J4",
+      "machine_id": "M1",
+      "start_time": 8,
+      "completion_time": 10
+    }
+  ]
+}

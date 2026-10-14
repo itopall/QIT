@@ -1,0 +1,76 @@
+{
+  "id": "P14",
+  "fixture_sha256": "154b2382974e8529ade6266385f8e136ba90d098902efb269a5ac4efa6634aec",
+  "status": "PASS",
+  "observed_http": {
+    "normal_groups": 8,
+    "normal_errors": 0,
+    "import_busy_status": 429,
+    "solver_busy_status": 503,
+    "timeout_status": 504,
+    "health_and_recovery_status": 200
+  },
+  "observed_ui": {
+    "real_chrome_metrics_in": "P14/chrome-ui-summary.json",
+    "max_dom_nodes": 668
+  },
+  "oracle": {
+    "normal_solve_samples_checked": true,
+    "recovery_errors": []
+  },
+  "duration_and_errors": {
+    "api_p95_ms": {
+      "import-base-csv": 399.992,
+      "import-base-xlsx": 398.731,
+      "import-p14_scale-csv": 410.509,
+      "import-p14_scale-xlsx": 526.623,
+      "decision-base-exact_reference": 317.806,
+      "decision-base-classical_heuristic": 314.998,
+      "decision-base-compare": 315.724,
+      "decision-p14_scale-classical_heuristic": 351.49
+    },
+    "chrome_p95_ms": {
+      "first_render": 3.300000011920929,
+      "machine_switch": 1.7999999970197678,
+      "page_switch": 6,
+      "add_focus": 10
+    },
+    "max_dom_nodes": 668,
+    "import_busy_count": 11,
+    "solver_busy_count": 18,
+    "timeout_status": 504,
+    "recovery": {
+      "preview": 200,
+      "approval": 200,
+      "solve": 200,
+      "objective": 10,
+      "health": 200
+    }
+  },
+  "evidence_paths": [
+    "P14/api-summary.json",
+    "P14/attempt0/chrome-interruption.json",
+    "P14/attempt0/dom-interruption.json",
+    "P14/attempt0/import-base-csv-raw-samples.json",
+    "P14/attempt0/import-base-xlsx-raw-samples.json",
+    "P14/attempt0/interruption.json",
+    "P14/busy.json",
+    "P14/chrome-ui-summary.json",
+    "P14/chrome-ui.har",
+    "P14/decision-base-classical_heuristic-raw-samples.json",
+    "P14/decision-base-compare-raw-samples.json",
+    "P14/decision-base-exact_reference-raw-samples.json",
+    "P14/decision-p14_scale-classical_heuristic-raw-samples.json",
+    "P14/dom-supplement.json",
+    "P14/import-base-csv-raw-samples.json",
+    "P14/import-base-xlsx-raw-samples.json",
+    "P14/import-p14_scale-csv-raw-samples.json",
+    "P14/import-p14_scale-xlsx-raw-samples.json",
+    "P14/recovery-oracle.json",
+    "P14/recovery.json",
+    "P14/scale-editor-first-page.png",
+    "P14/scale-editor.png",
+    "P14/timeout.json"
+  ],
+  "reason": "All frozen subconditions observed"
+}

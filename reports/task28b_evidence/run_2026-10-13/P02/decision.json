@@ -1,0 +1,32 @@
+{
+  "id": "P02",
+  "fixture_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "status": "PASS",
+  "observed_http": {
+    "browser_preview_status": 200
+  },
+  "observed_ui": {
+    "P02": {
+      "status": "PASS",
+      "details": {
+        "http": 200,
+        "digest": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+        "solve_disabled": true,
+        "page_errors": []
+      }
+    }
+  },
+  "oracle": {
+    "dom_matches_expected_canonical": true,
+    "canonical_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9"
+  },
+  "duration_and_errors": {
+    "timing": "UI event not individually timed; HAR or operation record retained",
+    "errors": "see observed_http and linked evidence"
+  },
+  "evidence_paths": [
+    "P02/dom.json",
+    "P02/preview.png"
+  ],
+  "reason": "All frozen subconditions observed"
+}

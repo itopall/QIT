@@ -1,0 +1,23 @@
+{
+  "recorded_at_utc": "2026-10-13T19:50:38.450404+00:00",
+  "branch": "main",
+  "head": "fba5cd722761195ff85daa0545bbc97c0b2f4764",
+  "git_status_start_preserved": "Task 28A uncommitted files and PROJECT_STATE.md modification were present and retained",
+  "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+  "kernel": "6.8.0-138-generic",
+  "python": "3.10.12",
+  "chrome": "Google Chrome 148.0.7778.215",
+  "cpu_model": "13th Gen Intel(R) Core(TM) i7-13650HX",
+  "logical_cpus": 20,
+  "ram_total_bytes": 24890318848,
+  "ram_available_bytes_at_record": 15937245184,
+  "service": {
+    "host": "127.0.0.1",
+    "port": 8018,
+    "workers": 1,
+    "http_solver_timeout_s": 30,
+    "http_solver_max_active": 2,
+    "import_max_active": 1
+  },
+  "synthetic_fixture_root": "fixtures/task28a"
+}

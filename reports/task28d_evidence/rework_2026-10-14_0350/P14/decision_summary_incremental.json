@@ -1,0 +1,46 @@
+{
+  "base-exact_reference": {
+    "warmup": 5,
+    "measured": 30,
+    "p95_nearest_rank_ms": 544.0435850032372,
+    "median_ms": 500.01044449891197,
+    "min_ms": 435.343011005898,
+    "max_ms": 554.2777459922945,
+    "threshold_ms": 5000,
+    "error_indices": [],
+    "within_threshold": true
+  },
+  "base-classical_heuristic": {
+    "warmup": 5,
+    "measured": 30,
+    "p95_nearest_rank_ms": 553.4972440073034,
+    "median_ms": 475.63200700096786,
+    "min_ms": 430.40478399780113,
+    "max_ms": 604.4453899958171,
+    "threshold_ms": 5000,
+    "error_indices": [],
+    "within_threshold": true
+  },
+  "base-compare": {
+    "warmup": 5,
+    "measured": 30,
+    "p95_nearest_rank_ms": 439.5511559996521,
+    "median_ms": 321.76218800304923,
+    "min_ms": 316.22286498895846,
+    "max_ms": 505.5416090035578,
+    "threshold_ms": 5000,
+    "error_indices": [],
+    "within_threshold": true
+  },
+  "p14_scale-classical_heuristic": {
+    "warmup": 5,
+    "measured": 30,
+    "p95_nearest_rank_ms": 598.2891439925879,
+    "median_ms": 500.24197050515795,
+    "min_ms": 434.19456999981776,
+    "max_ms": 624.7054629930062,
+    "threshold_ms": 10000,
+    "error_indices": [],
+    "within_threshold": true
+  }
+}

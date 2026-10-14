@@ -1,0 +1,286 @@
+{
+  "warmup": [
+    {
+      "wall_ms": 379.772,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 11.4,
+      "mem_available_bytes": 13666242560
+    },
+    {
+      "wall_ms": 379.111,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.9,
+      "mem_available_bytes": 13664591872
+    },
+    {
+      "wall_ms": 376.743,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.8,
+      "mem_available_bytes": 13675495424
+    },
+    {
+      "wall_ms": 388.135,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 9.1,
+      "mem_available_bytes": 13681889280
+    },
+    {
+      "wall_ms": 385.259,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.4,
+      "mem_available_bytes": 13760278528
+    }
+  ],
+  "measured": [
+    {
+      "wall_ms": 380.13,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.9,
+      "mem_available_bytes": 13714472960
+    },
+    {
+      "wall_ms": 393.232,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 11.5,
+      "mem_available_bytes": 13709037568
+    },
+    {
+      "wall_ms": 380.944,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 9.0,
+      "mem_available_bytes": 13703135232
+    },
+    {
+      "wall_ms": 379.18,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 9.2,
+      "mem_available_bytes": 13713461248
+    },
+    {
+      "wall_ms": 382.138,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.9,
+      "mem_available_bytes": 13680746496
+    },
+    {
+      "wall_ms": 395.361,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.8,
+      "mem_available_bytes": 13730856960
+    },
+    {
+      "wall_ms": 383.657,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 9.2,
+      "mem_available_bytes": 13748826112
+    },
+    {
+      "wall_ms": 382.824,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 11.5,
+      "mem_available_bytes": 13739880448
+    },
+    {
+      "wall_ms": 380.483,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.9,
+      "mem_available_bytes": 13752332288
+    },
+    {
+      "wall_ms": 376.879,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 9.1,
+      "mem_available_bytes": 13773869056
+    },
+    {
+      "wall_ms": 390.856,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 11.8,
+      "mem_available_bytes": 13779673088
+    },
+    {
+      "wall_ms": 381.569,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.5,
+      "mem_available_bytes": 13768704000
+    },
+    {
+      "wall_ms": 385.813,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.7,
+      "mem_available_bytes": 13724274688
+    },
+    {
+      "wall_ms": 409.516,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 13.4,
+      "mem_available_bytes": 13682704384
+    },
+    {
+      "wall_ms": 378.225,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.7,
+      "mem_available_bytes": 13687492608
+    },
+    {
+      "wall_ms": 383.138,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.6,
+      "mem_available_bytes": 13696110592
+    },
+    {
+      "wall_ms": 379.521,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 9.3,
+      "mem_available_bytes": 13691117568
+    },
+    {
+      "wall_ms": 379.669,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.6,
+      "mem_available_bytes": 13693992960
+    },
+    {
+      "wall_ms": 378.928,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 10.0,
+      "mem_available_bytes": 13692211200
+    },
+    {
+      "wall_ms": 383.218,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 11.1,
+      "mem_available_bytes": 13692317696
+    },
+    {
+      "wall_ms": 375.873,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.6,
+      "mem_available_bytes": 13690728448
+    },
+    {
+      "wall_ms": 378.535,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 9.2,
+      "mem_available_bytes": 13702123520
+    },
+    {
+      "wall_ms": 376.052,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 9.0,
+      "mem_available_bytes": 13692739584
+    },
+    {
+      "wall_ms": 377.971,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 9.2,
+      "mem_available_bytes": 13698564096
+    },
+    {
+      "wall_ms": 388.447,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 12.4,
+      "mem_available_bytes": 13723574272
+    },
+    {
+      "wall_ms": 377.928,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.7,
+      "mem_available_bytes": 13705797632
+    },
+    {
+      "wall_ms": 380.413,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 9.0,
+      "mem_available_bytes": 13703499776
+    },
+    {
+      "wall_ms": 377.112,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.7,
+      "mem_available_bytes": 13720244224
+    },
+    {
+      "wall_ms": 379.079,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.9,
+      "mem_available_bytes": 13753303040
+    },
+    {
+      "wall_ms": 379.281,
+      "status": 200,
+      "error_code": null,
+      "oracle_errors": [],
+      "cpu_percent": 8.9,
+      "mem_available_bytes": 13703102464
+    }
+  ]
+}

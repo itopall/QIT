@@ -1,0 +1,90 @@
+{
+  "import-base-csv": {
+    "n_warmup": 5,
+    "n_measured": 30,
+    "p95_ms": 399.992,
+    "median_ms": 379.96299999999997,
+    "min_ms": 374.378,
+    "max_ms": 413.644,
+    "normal_errors": [],
+    "threshold_ms": 10000,
+    "within_threshold": true
+  },
+  "import-base-xlsx": {
+    "n_warmup": 5,
+    "n_measured": 30,
+    "p95_ms": 398.731,
+    "median_ms": 381.648,
+    "min_ms": 376.346,
+    "max_ms": 400.771,
+    "normal_errors": [],
+    "threshold_ms": 10000,
+    "within_threshold": true
+  },
+  "import-p14_scale-csv": {
+    "n_warmup": 5,
+    "n_measured": 30,
+    "p95_ms": 410.509,
+    "median_ms": 393.53700000000003,
+    "min_ms": 385.403,
+    "max_ms": 432.929,
+    "normal_errors": [],
+    "threshold_ms": 10000,
+    "within_threshold": true
+  },
+  "import-p14_scale-xlsx": {
+    "n_warmup": 5,
+    "n_measured": 30,
+    "p95_ms": 526.623,
+    "median_ms": 513.1945,
+    "min_ms": 498.97,
+    "max_ms": 526.973,
+    "normal_errors": [],
+    "threshold_ms": 10000,
+    "within_threshold": true
+  },
+  "decision-base-exact_reference": {
+    "n_warmup": 5,
+    "n_measured": 30,
+    "p95_ms": 317.806,
+    "median_ms": 307.4625,
+    "min_ms": 304.453,
+    "max_ms": 322.682,
+    "normal_errors": [],
+    "threshold_ms": 5000,
+    "within_threshold": true
+  },
+  "decision-base-classical_heuristic": {
+    "n_warmup": 5,
+    "n_measured": 30,
+    "p95_ms": 314.998,
+    "median_ms": 309.31449999999995,
+    "min_ms": 303.323,
+    "max_ms": 318.311,
+    "normal_errors": [],
+    "threshold_ms": 5000,
+    "within_threshold": true
+  },
+  "decision-base-compare": {
+    "n_warmup": 5,
+    "n_measured": 30,
+    "p95_ms": 315.724,
+    "median_ms": 309.1035,
+    "min_ms": 303.608,
+    "max_ms": 332.614,
+    "normal_errors": [],
+    "threshold_ms": 5000,
+    "within_threshold": true
+  },
+  "decision-p14_scale-classical_heuristic": {
+    "n_warmup": 5,
+    "n_measured": 30,
+    "p95_ms": 351.49,
+    "median_ms": 320.8645,
+    "min_ms": 315.109,
+    "max_ms": 354.597,
+    "normal_errors": [],
+    "threshold_ms": 10000,
+    "within_threshold": true
+  }
+}

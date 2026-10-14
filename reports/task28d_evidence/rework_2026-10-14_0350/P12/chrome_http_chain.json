@@ -1,0 +1,18 @@
+{
+  "run_utc": "2026-10-14T03:53:15.339915+00:00",
+  "browser_version": "148.0.7778.215",
+  "preview_status": 200,
+  "approval_status": 200,
+  "solve_status": 200,
+  "export_status": 200,
+  "preview_id_sha256": "a92ecce842b861a6d165786ff72a4706163b38912ae1df7df732d20dfa162d43",
+  "approval_id_sha256": "a37b0741337362241544bbf76ec6b9787f2f930e799e90243d1f718f9562aa96",
+  "approval_canonical_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "download_filename": "qit-validated-result.json",
+  "download_bytes_sha256": "7c191a1fa32c1221f17c319837a5aa4ce94830f4706d6087c6a4cfbcef9a6f8d",
+  "download_equals_export_http_json": true,
+  "download_problem_equals_base_fixture": true,
+  "download_solve_equals_ui_solve": true,
+  "independent_plan_errors": [],
+  "page_errors": []
+}

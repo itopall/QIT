@@ -1,0 +1,56 @@
+{
+  "id": "P03",
+  "fixture_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "status": "PASS",
+  "observed_http": {
+    "wrong": {
+      "error": {
+        "code": "PREVIEW_DIGEST_MISMATCH",
+        "message": "PREVIEW_DIGEST_MISMATCH",
+        "details": {}
+      }
+    },
+    "good_status": 200,
+    "replay": {
+      "error": {
+        "code": "PREVIEW_USED",
+        "message": "PREVIEW_USED",
+        "details": {}
+      }
+    }
+  },
+  "observed_ui": {
+    "scope": "API-only case; UI observation not required"
+  },
+  "oracle": {
+    "approved_digest_matches_independent_canonical": true
+  },
+  "duration_and_errors": {
+    "wrong": {
+      "error": {
+        "code": "PREVIEW_DIGEST_MISMATCH",
+        "message": "PREVIEW_DIGEST_MISMATCH",
+        "details": {}
+      }
+    },
+    "good_status": 200,
+    "replay": {
+      "error": {
+        "code": "PREVIEW_USED",
+        "message": "PREVIEW_USED",
+        "details": {}
+      }
+    },
+    "request_timings_ms": {
+      "correct.json": 1.261,
+      "replay.json": 1.207,
+      "wrong-digest.json": 2.192
+    }
+  },
+  "evidence_paths": [
+    "P03/correct.json",
+    "P03/replay.json",
+    "P03/wrong-digest.json"
+  ],
+  "reason": "All frozen subconditions observed"
+}

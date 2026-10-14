@@ -1,0 +1,42 @@
+{
+  "id": "P10",
+  "fixture_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "status": "PASS",
+  "observed_http": {
+    "status": 200,
+    "impact": {
+      "feasible": false,
+      "outcome": "PROVEN_INFEASIBLE",
+      "proof": "structural",
+      "message": "Bu senaryoda geçerli çözüm bulunamadı.",
+      "reason": "En az bir iş için uygun makine kalmadı."
+    },
+    "baseline_digest": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9"
+  },
+  "observed_ui": {
+    "scope": "API-only case; UI observation not required"
+  },
+  "oracle": {
+    "J2_only_eligible_machine": "M3",
+    "after_unavailable_eligible_machines": [],
+    "baseline_digest_unchanged": true
+  },
+  "duration_and_errors": {
+    "status": 200,
+    "impact": {
+      "feasible": false,
+      "outcome": "PROVEN_INFEASIBLE",
+      "proof": "structural",
+      "message": "Bu senaryoda geçerli çözüm bulunamadı.",
+      "reason": "En az bir iş için uygun makine kalmadı."
+    },
+    "baseline_digest": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+    "request_timings_ms": {
+      "scenario.json": 324.185
+    }
+  },
+  "evidence_paths": [
+    "P10/scenario.json"
+  ],
+  "reason": "All frozen subconditions observed"
+}

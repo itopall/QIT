@@ -1,11 +1,17 @@
 # QIT — Canonical Project State
 
 Status: R&D platform bootstrap
-Canonical date: 2026-10-12
+Canonical date: 2026-10-14
 
 ## Solver MVP ürün durumu
 Bu bölüm araştırma M1/M2 kilometre taşlarından ayrıdır. M1 ve M2 **ACCEPTED / COMPLETE / CLOSED** durumlarını korur; kuantum avantajı iddiası yoktur.
 
+- Task 28 overall: **SYNTHETIC MVP PILOT ACCEPTED**. P01–P15 nihai bağımsız incelemede **15/15 VERIFIED**. Base exact optimum makespan **10**; CSV ve XLSX v2 tam canonical eşdeğer. P11'de görünür `operation_id` ayrışmasının nedeni HAR SHA-256 redaksiyonudur; geç gelen eski yanıt son seçilen M3 işlemini değiştirmedi. Task 28B ve 28D kanıt manifestleri sırasıyla **106/106** ve **50/50 SHA-256** doğrulandı. P14'te dondurulmuş performans eşikleri karşılandı ve temiz tekrardaki **175 plan** bağımsız denetimden geçti. P15'te farklı PID'lerle gerçek sunucu restart'ı, eski kimliğin reddi ve yeni zincirin kurtarılması doğrulandı. Tam regresyon **685 PASS / 1 SKIP**. Kabul yalnız `127.0.0.1` localhost, tek Uvicorn worker ve sentetik veri kapsamındadır; snapshot kalıcı değildir, çok worker desteklenmez. Gerçek işletme verisiyle başarı ve kurumsal güvenlik kabul edilmedi. Kanıtlar `reports/task28a_pilot_protocol.md`, `reports/task28a_fixture_evidence.md`, `reports/task28b_pilot_execution.md`, `reports/task28b_acceptance_evidence.md` ve `reports/task28d_pilot_evidence_rework.md` içindedir.
+- Task 28A: **ACCEPTED / CLOSED**. Dondurulmuş P01–P15 protokolü, sentetik fixture'lar ve bağımsız oracle kabul edildi.
+- Task 28B: **ACCEPTED / CLOSED**. İlk sentetik pilot yürütmesi ve korunmuş 106 dosyalık kanıt paketi kabul edildi; nihai karar Task 28E incelemesine dayanır.
+- Task 28C: **REWORK_REQUIRED — historical independent audit**. O dönemde saptanan kanıt boşlukları Task 28D ile giderildi; tarihsel inceleme sonucu korunur.
+- Task 28D: **ACCEPTED / CLOSED**. Ayrı yürütme olarak tutulan 50 dosyalık kanıt onarımı kabul edildi.
+- Task 28E: **VERIFIED_15_OF_15 — independent final review**. Eski ve yeni yürütmeler ayrı değerlendirilerek P01–P15'in tümü doğrulandı.
 - Task 23: **ACCEPTED**. Tek worker ve localhost üzerinde yerel ürün hazırlığı ile uçtan uca kullanıcı kabulü tamamlandı; kanıtlar `reports/task23_acceptance.md` ve `reports/task23_product_readiness.md` içindedir.
 - Task 24: **ACCEPTED / CLOSED**. `v0.1.0` yerel pilot sürümünün sürüm kimliği, kurulum, Türkçe kılavuz, sürüm notları, pilot kontrol listesi ve kabul kanıtı kullanıcı onayıyla kapatıldı. Kabul kapsamı ve açık sınırlar `reports/task24_acceptance.md` içindedir.
 - Task 25: **ACCEPTED / CLOSED**. `v0.1.0` üzerinde iki aileden 20 sentetik örnekle kontrollü yerel pilot kabul edildi; 144 bağımsız doğrulama ve kabul kapsamı `reports/task25_pilot_acceptance.md` içindedir. Gerçek işletme verisiyle başarı, üretim ölçeği ve kuantum avantajı kanıtlanmadı.

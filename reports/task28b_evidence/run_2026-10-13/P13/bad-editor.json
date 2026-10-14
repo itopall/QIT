@@ -1,0 +1,24 @@
+{
+  "status": 422,
+  "elapsed_ms": 2.121,
+  "body": {
+    "error": {
+      "code": "EDITOR_INVALID_FIELD",
+      "message": "EDITOR_INVALID_FIELD",
+      "details": {
+        "issues": [
+          {
+            "machine_id": "M1",
+            "kind": "maintenance",
+            "row_id": "2370fe38-b40d-4ef5-9792-8d5870486313",
+            "index": 0,
+            "field": "calendar",
+            "code": "EDITOR_INVALID_FIELD",
+            "message": "Bakım tek available aralığında olmalı.",
+            "previous_index": null
+          }
+        ]
+      }
+    }
+  }
+}

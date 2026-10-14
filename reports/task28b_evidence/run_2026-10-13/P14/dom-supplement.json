@@ -1,0 +1,8 @@
+{
+  "total_intervals": 2048,
+  "first_page_rows": 50,
+  "first_page_dom_nodes": 668,
+  "last_page_dom_nodes": 178,
+  "max_observed_dom_nodes": 668,
+  "threshold": 1200
+}

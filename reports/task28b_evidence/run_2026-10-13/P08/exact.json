@@ -1,0 +1,11 @@
+{
+  "status": 422,
+  "elapsed_ms": 331.571,
+  "body": {
+    "error": {
+      "code": "NO_FEASIBLE_SCHEDULE",
+      "message": "Tam arama uygulanabilir çizelge bulamadı.",
+      "details": {}
+    }
+  }
+}

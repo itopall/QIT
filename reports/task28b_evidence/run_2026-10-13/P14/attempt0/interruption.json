@@ -1,0 +1,1 @@
+{"status":"INTERRUPTED","reason":"Pilot harness used a new cookie session per group while earlier pilot and TTL sessions occupied the process-local eight-snapshot cap. The p14_scale CSV group returned HTTP 413 SNAPSHOT_CAPACITY at warmup sample 5. This attempt was stopped and retained; the isolated rerun reuses one session. No performance threshold was changed."}

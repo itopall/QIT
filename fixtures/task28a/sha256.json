@@ -1,0 +1,47 @@
+{
+  "base": {
+    "canonical_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+    "files": {
+      "calendar.csv": "bd3ca140df8b0cd20d0b6e8dc5510cb0e952a209fe94d8ad51cf111be422cafa",
+      "canonical.json": "aec7e3ea0af04f85cd95606e63b92a43a437a849176499ab29bbdf6a19b5c5da",
+      "jobs.csv": "5d44c75e454d1609a7263b8423a6b7dab0f41bdc3d691fd8021bb0df541107c0",
+      "machines.csv": "eeed33c58824a2f24948c1cbe957038a2160cb1cf1b20ea3e244c1e36a3e6d3e",
+      "metadata.csv": "010ca4440b4f3eb79401250df8f1f209dd0772cd2b660d0a1de1af56e2044365",
+      "pilot.xlsx": "1c3cf864259388b4756c41ccb658e2c03c2f2fc08c130f02e92367713596894c"
+    }
+  },
+  "variant_a": {
+    "canonical_sha256": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+    "files": {
+      "calendar.csv": "6a75fb0ee035867ec71228f8e5037f58b1af836b0534e162eee3abc64d3ee1e2",
+      "canonical.json": "b3a0b9bd5f464665e8dcdb81efa22b181a4f783d524a3f8434ee92bb5e5a362d",
+      "jobs.csv": "5d44c75e454d1609a7263b8423a6b7dab0f41bdc3d691fd8021bb0df541107c0",
+      "machines.csv": "eeed33c58824a2f24948c1cbe957038a2160cb1cf1b20ea3e244c1e36a3e6d3e",
+      "metadata.csv": "010ca4440b4f3eb79401250df8f1f209dd0772cd2b660d0a1de1af56e2044365",
+      "pilot.xlsx": "581ad24a6c362f254b12a4a7ed9e921532364f11db2de0f43a635d6900d44ecf"
+    }
+  },
+  "variant_b": {
+    "canonical_sha256": "961bc4b86aa1649874e3d1245c127d24400dd32dacc5bf61a6e5e22115a6275a",
+    "files": {
+      "calendar.csv": "34b15a41d358c330ced9e9f3018113dc1e0c85f3510fc0d8f5047770a0379d9d",
+      "canonical.json": "319f40b96b1c5db56b6feebe8b93d1a25b44804da2df8fd732880297cf0ee53c",
+      "jobs.csv": "5d44c75e454d1609a7263b8423a6b7dab0f41bdc3d691fd8021bb0df541107c0",
+      "machines.csv": "eeed33c58824a2f24948c1cbe957038a2160cb1cf1b20ea3e244c1e36a3e6d3e",
+      "metadata.csv": "010ca4440b4f3eb79401250df8f1f209dd0772cd2b660d0a1de1af56e2044365",
+      "pilot.xlsx": "43ca694ef105bb41969b21aae0b0dd04b32e1fdc2b8c64097fb2bc9f6f4957e0"
+    }
+  },
+  "variant_c_operation.json": "97ea6df95027fd682f4d692b6026f0a638c6f2f8d4738e7bf90a68ad71011fc2",
+  "p14_scale": {
+    "canonical_sha256": "154b2382974e8529ade6266385f8e136ba90d098902efb269a5ac4efa6634aec",
+    "files": {
+      "calendar.csv": "aec2f0a208848c25f46a78f5bdfe468789cd0d69a81a3ee53f480bbe8435a6ea",
+      "canonical.json": "f53841f5085b8eb76b3635298a8348fd5824f0b8d30f89e63d94bdb4cb3ace5d",
+      "jobs.csv": "bc8e878f3d379f6b78d14504359bd79d8dcba1225ff1655b1ac5117611675f2c",
+      "machines.csv": "a7172d8ad8f8c17c3fa30234aa3843f58090b95311410c3159018dec9f6b06ee",
+      "metadata.csv": "b3a3e9d58db0c8290bdf5d8273ee885b053c4a84ac117b8455237362cb454137",
+      "pilot.xlsx": "756693c4f3a223d9cc4cb85a5ebaab0ae715efdf622114e15a4c0960de083ad3"
+    }
+  }
+}

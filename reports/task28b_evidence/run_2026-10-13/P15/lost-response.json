@@ -1,0 +1,14 @@
+{
+  "actual_server_status": 200,
+  "old_approval_sha256": "4257d7f6a5acf9ede1d05043b7d17c280c9c4a26b1277c11906a487ea7f804fe",
+  "old_retry_status": 409,
+  "old_retry_body": {
+    "error": {
+      "code": "APPROVAL_STALE",
+      "message": "APPROVAL_STALE",
+      "details": {}
+    }
+  },
+  "ui_closed": true,
+  "page_errors": []
+}

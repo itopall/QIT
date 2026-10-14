@@ -1,0 +1,10 @@
+{
+  "status": 200,
+  "elapsed_ms": 1.878,
+  "body": {
+    "approval_id": "2f6425c80d335fa44da6105fbd3302ce24e400eb0feeaf29fdf37dd772f8a9cf",
+    "canonical_sha256": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+    "expires_in_seconds": 1800,
+    "session_epoch": 4
+  }
+}

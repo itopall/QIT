@@ -1,0 +1,43 @@
+{
+  "id": "P07",
+  "fixture_sha256": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+  "status": "PASS",
+  "observed_http": {
+    "old_approval": 409,
+    "old_export": 409,
+    "old_preview": 409,
+    "new": 200
+  },
+  "observed_ui": {
+    "P07_UI": {
+      "status": "PASS",
+      "details": {
+        "old_result_closed_on_edit": true,
+        "page_errors": []
+      }
+    }
+  },
+  "oracle": {
+    "stale_snapshot_rejected": true,
+    "new_variant_a_solution_checked_in_P06": true
+  },
+  "duration_and_errors": {
+    "old_approval": 409,
+    "old_export": 409,
+    "old_preview": 409,
+    "new": 200,
+    "request_timings_ms": {
+      "new-approval.json": 319.811,
+      "old-approval.json": 1.644,
+      "old-export.json": 1.366,
+      "old-preview.json": 1.242
+    }
+  },
+  "evidence_paths": [
+    "P07/new-approval.json",
+    "P07/old-approval.json",
+    "P07/old-export.json",
+    "P07/old-preview.json"
+  ],
+  "reason": "All frozen subconditions observed"
+}

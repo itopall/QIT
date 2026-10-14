@@ -1,0 +1,12 @@
+........................................................................ [ 40%]
+........................................................................ [ 80%]
+..................................                                       [100%]
+=============================== warnings summary ===============================
+../.local/lib/python3.10/site-packages/fastapi/testclient.py:1
+  Warning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+
+tests/test_task27ca_v2.py::test_a17_a18_real_file_body_text_zip_member_limits
+  Warning: Duplicate name: 'x'
+
+-- Docs: https://docs.pytest.org/en/stable/warnings.html
+178 passed, 2 warnings in 239.64s (0:03:59)

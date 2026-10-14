@@ -1,0 +1,11 @@
+{
+  "status": 409,
+  "elapsed_ms": 1.242,
+  "body": {
+    "error": {
+      "code": "PREVIEW_STALE",
+      "message": "PREVIEW_STALE",
+      "details": {}
+    }
+  }
+}

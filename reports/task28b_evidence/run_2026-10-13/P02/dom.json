@@ -1,0 +1,6 @@
+{
+  "preview_text": "Makine sayısı: 3 · İş sayısı: 4\n\nMakine\nM1\nM2\nM3\nÜretim işi\tİşlem süreleri\tUygun makineler\nJ1\tM1: 3 · M2: 4\tM1, M2\nJ2\tM3: 3\tM3\nJ3\tM2: 3 · M3: 2\tM2, M3\nJ4\tM1: 2 · M2: 2\tM1, M2\n\nUfuk: 12 · Birim: minute · SHA-256: 34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9\n\nMakine\tTür\tBaşlangıç\tBitiş\nM1\tavailable\t0\t6\nM1\tavailable\t8\t12\nM1\tmaintenance\t3\t4\nM2\tavailable\t0\t12\nM2\tmaintenance\t5\t7\nM3\tavailable\t2\t10\nM3\tmaintenance\t6\t8\nİş\tRelease\tDue\nJ1\t0\t5\nJ2\t2\t8\nJ3\t4\t10\nJ4\t6\t11",
+  "solve_disabled": true,
+  "response_digest": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "page_errors": []
+}

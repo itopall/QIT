@@ -1,0 +1,377 @@
+{
+  "status": 200,
+  "elapsed_ms": 316.541,
+  "body": {
+    "problem": {
+      "problem_id": "web-local",
+      "problem_type": "parallel_machine_scheduling",
+      "jobs": [
+        "J1",
+        "J2",
+        "J3",
+        "J4"
+      ],
+      "machines": [
+        "M1",
+        "M2",
+        "M3"
+      ],
+      "processing_times": {
+        "J1": {
+          "M1": 3,
+          "M2": 4
+        },
+        "J2": {
+          "M3": 3
+        },
+        "J3": {
+          "M2": 3,
+          "M3": 2
+        },
+        "J4": {
+          "M1": 2,
+          "M2": 2
+        }
+      },
+      "job_eligibility": {
+        "J1": [
+          "M1",
+          "M2"
+        ],
+        "J2": [
+          "M3"
+        ],
+        "J3": [
+          "M2",
+          "M3"
+        ],
+        "J4": [
+          "M1",
+          "M2"
+        ]
+      },
+      "release_times": {
+        "J1": 0,
+        "J2": 2,
+        "J3": 4,
+        "J4": 6
+      },
+      "due_dates": {
+        "J1": 5,
+        "J2": 8,
+        "J3": 10,
+        "J4": 11
+      },
+      "machine_calendars": {
+        "M1": {
+          "available": [
+            [
+              0,
+              6
+            ],
+            [
+              8,
+              12
+            ]
+          ],
+          "maintenance": [
+            [
+              3,
+              4
+            ]
+          ]
+        },
+        "M2": {
+          "available": [
+            [
+              0,
+              12
+            ]
+          ],
+          "maintenance": [
+            [
+              5,
+              7
+            ]
+          ]
+        },
+        "M3": {
+          "available": [
+            [
+              2,
+              10
+            ]
+          ],
+          "maintenance": [
+            [
+              6,
+              8
+            ]
+          ]
+        }
+      },
+      "horizon": 12,
+      "time_unit": "minute"
+    },
+    "result": {
+      "problem_id": "web-local",
+      "problem_type": "parallel_machine_scheduling",
+      "requested_solver_mode": "exact_reference",
+      "selected_solver": "exact_reference",
+      "validation_status": "VALID",
+      "objective_name": "makespan",
+      "objective_value": 10,
+      "solution": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M3",
+          "start_time": 2,
+          "completion_time": 5
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 7,
+          "completion_time": 10
+        },
+        {
+          "job_id": "J4",
+          "machine_id": "M1",
+          "start_time": 8,
+          "completion_time": 10
+        }
+      ],
+      "metadata": {
+        "method": "exhaustive_order_and_machine_enumeration",
+        "estimated_complexity": 192,
+        "schedules_evaluated": 92,
+        "window_accesses": 540,
+        "search_complete": true,
+        "estimated_exact_complexity": 192,
+        "threshold": 10000,
+        "selection_reason": "exact_reference: selected exact_reference from complexity 192"
+      },
+      "problem": {
+        "problem_id": "web-local",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": [
+          "J1",
+          "J2",
+          "J3",
+          "J4"
+        ],
+        "machines": [
+          "M1",
+          "M2",
+          "M3"
+        ],
+        "processing_times": {
+          "J1": {
+            "M1": 3,
+            "M2": 4
+          },
+          "J2": {
+            "M3": 3
+          },
+          "J3": {
+            "M2": 3,
+            "M3": 2
+          },
+          "J4": {
+            "M1": 2,
+            "M2": 2
+          }
+        },
+        "job_eligibility": {
+          "J1": [
+            "M1",
+            "M2"
+          ],
+          "J2": [
+            "M3"
+          ],
+          "J3": [
+            "M2",
+            "M3"
+          ],
+          "J4": [
+            "M1",
+            "M2"
+          ]
+        },
+        "release_times": {
+          "J1": 0,
+          "J2": 2,
+          "J3": 4,
+          "J4": 6
+        },
+        "due_dates": {
+          "J1": 5,
+          "J2": 8,
+          "J3": 10,
+          "J4": 11
+        },
+        "machine_calendars": {
+          "M1": {
+            "available": [
+              [
+                0,
+                6
+              ],
+              [
+                8,
+                12
+              ]
+            ],
+            "maintenance": [
+              [
+                3,
+                4
+              ]
+            ]
+          },
+          "M2": {
+            "available": [
+              [
+                0,
+                12
+              ]
+            ],
+            "maintenance": [
+              [
+                5,
+                7
+              ]
+            ]
+          },
+          "M3": {
+            "available": [
+              [
+                2,
+                10
+              ]
+            ],
+            "maintenance": [
+              [
+                6,
+                8
+              ]
+            ]
+          }
+        },
+        "horizon": 12,
+        "time_unit": "minute"
+      }
+    },
+    "analysis": {
+      "problem_id": "web-local",
+      "problem_type": "parallel_machine_scheduling",
+      "solver": "exact_reference",
+      "validation_status": "VALID",
+      "objective_name": "makespan",
+      "objective_value": 10,
+      "optimality_status": "PROVEN_MODEL_OPTIMUM",
+      "quantum_status": null,
+      "summary": [
+        "Çözüm geçerli. Tüm işler 10 zaman biriminde tamamlanmaktadır.",
+        "M1 kullanım oranı %50.",
+        "M2 kullanım oranı %30.",
+        "M3 kullanım oranı %30.",
+        "Bu çözüm mevcut matematiksel model için optimaldir."
+      ],
+      "metrics": {
+        "jobs": [
+          {
+            "job": "J1",
+            "machine": "M1",
+            "start": 0,
+            "finish": 3,
+            "duration": 3
+          },
+          {
+            "job": "J2",
+            "machine": "M3",
+            "start": 2,
+            "finish": 5,
+            "duration": 3
+          },
+          {
+            "job": "J3",
+            "machine": "M2",
+            "start": 7,
+            "finish": 10,
+            "duration": 3
+          },
+          {
+            "job": "J4",
+            "machine": "M1",
+            "start": 8,
+            "finish": 10,
+            "duration": 2
+          }
+        ],
+        "machines": [
+          {
+            "machine": "M1",
+            "sequence": [
+              {
+                "job": "J1",
+                "machine": "M1",
+                "start": 0,
+                "finish": 3,
+                "duration": 3
+              },
+              {
+                "job": "J4",
+                "machine": "M1",
+                "start": 8,
+                "finish": 10,
+                "duration": 2
+              }
+            ],
+            "busy_time": 5,
+            "idle_time": 5,
+            "utilization_percent": 50.0
+          },
+          {
+            "machine": "M2",
+            "sequence": [
+              {
+                "job": "J3",
+                "machine": "M2",
+                "start": 7,
+                "finish": 10,
+                "duration": 3
+              }
+            ],
+            "busy_time": 3,
+            "idle_time": 7,
+            "utilization_percent": 30.0
+          },
+          {
+            "machine": "M3",
+            "sequence": [
+              {
+                "job": "J2",
+                "machine": "M3",
+                "start": 2,
+                "finish": 5,
+                "duration": 3
+              }
+            ],
+            "busy_time": 3,
+            "idle_time": 7,
+            "utilization_percent": 30.0
+          }
+        ],
+        "makespan": 10
+      }
+    }
+  }
+}

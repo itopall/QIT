@@ -1,0 +1,123 @@
+{
+  "download_uuid": "6e9185e9-79ef-414c-8958-a46643603e43",
+  "sha256_of_download_uuid": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+  "har_export_operation_id_redacted": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+  "sha_matches": true,
+  "other_fields_equal": true,
+  "har_entry_index": 36,
+  "har_export_timestamp": "2026-10-13T14:54:35.756Z",
+  "related_chrome_entries": [
+    {
+      "entry_index": 28,
+      "at_utc": "2026-10-13T14:54:34.456Z",
+      "route": "decision/export",
+      "status": 200,
+      "request_scenario": false,
+      "request_operation": null,
+      "request_operation_id_redacted": null,
+      "response_operation": null,
+      "response_operation_id_redacted": null,
+      "response_end_utc": "2026-10-13T14:54:34.460400+00:00",
+      "duration_ms": 4.4
+    },
+    {
+      "entry_index": 30,
+      "at_utc": "2026-10-13T14:54:34.539Z",
+      "route": "decision/scenario",
+      "status": 200,
+      "request_scenario": null,
+      "request_operation": {
+        "type": "machine_unavailable",
+        "machine": "M1"
+      },
+      "request_operation_id_redacted": "67c4aa7f927f4fbc6fd6975e5c19f8c1194bde1dee46241b6ba4b24d06a51123",
+      "response_operation": {
+        "type": "machine_unavailable",
+        "machine": "M1"
+      },
+      "response_operation_id_redacted": "67c4aa7f927f4fbc6fd6975e5c19f8c1194bde1dee46241b6ba4b24d06a51123",
+      "response_end_utc": "2026-10-13T14:54:35.313080+00:00",
+      "duration_ms": 774.08
+    },
+    {
+      "entry_index": 31,
+      "at_utc": "2026-10-13T14:54:34.546Z",
+      "route": "decision/scenario",
+      "status": 200,
+      "request_scenario": null,
+      "request_operation": {
+        "type": "machine_unavailable",
+        "machine": "M1"
+      },
+      "request_operation_id_redacted": "67c4aa7f927f4fbc6fd6975e5c19f8c1194bde1dee46241b6ba4b24d06a51123",
+      "response_operation": {
+        "type": "machine_unavailable",
+        "machine": "M1"
+      },
+      "response_operation_id_redacted": "67c4aa7f927f4fbc6fd6975e5c19f8c1194bde1dee46241b6ba4b24d06a51123",
+      "response_end_utc": "2026-10-13T14:54:34.908402+00:00",
+      "duration_ms": 362.4019999999996
+    },
+    {
+      "entry_index": 33,
+      "at_utc": "2026-10-13T14:54:34.957Z",
+      "route": "decision/scenario",
+      "status": 200,
+      "request_scenario": null,
+      "request_operation": {
+        "type": "machine_unavailable",
+        "machine": "M3"
+      },
+      "request_operation_id_redacted": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+      "response_operation": {
+        "type": "machine_unavailable",
+        "machine": "M3"
+      },
+      "response_operation_id_redacted": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+      "response_end_utc": "2026-10-13T14:54:35.302649+00:00",
+      "duration_ms": 345.649
+    },
+    {
+      "entry_index": 34,
+      "at_utc": "2026-10-13T14:54:34.962Z",
+      "route": "decision/scenario",
+      "status": 200,
+      "request_scenario": null,
+      "request_operation": {
+        "type": "machine_unavailable",
+        "machine": "M3"
+      },
+      "request_operation_id_redacted": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+      "response_operation": {
+        "type": "machine_unavailable",
+        "machine": "M3"
+      },
+      "response_operation_id_redacted": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+      "response_end_utc": "2026-10-13T14:54:35.297308+00:00",
+      "duration_ms": 335.308
+    },
+    {
+      "entry_index": 36,
+      "at_utc": "2026-10-13T14:54:35.756Z",
+      "route": "decision/export",
+      "status": 200,
+      "request_scenario": true,
+      "request_operation": null,
+      "request_operation_id_redacted": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+      "response_operation": {
+        "type": "machine_unavailable",
+        "machine": "M3"
+      },
+      "response_operation_id_redacted": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+      "response_end_utc": "2026-10-13T14:54:35.760893+00:00",
+      "duration_ms": 4.893000000000001
+    }
+  ],
+  "conclusion": "HAR operation_id SHA256 redaction; downloaded UUID hashes to HAR value. No stale export established.",
+  "same_redacted_approval_id": true,
+  "same_tab_id": true,
+  "same_cookie_redaction_marker": true,
+  "redacted_approval_id": "4116584994b47b5c6991953d05dc7380ac2f9d4a650f0043bc7925fea58c952b",
+  "all_tagged_har_entries_same_page": true,
+  "untagged_har_entries": 2
+}

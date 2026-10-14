@@ -1,0 +1,10 @@
+{
+  "status": 400,
+  "body": {
+    "error": {
+      "code": "INVALID_REQUEST",
+      "message": "Geçersiz editör kaynağı.",
+      "details": {}
+    }
+  }
+}

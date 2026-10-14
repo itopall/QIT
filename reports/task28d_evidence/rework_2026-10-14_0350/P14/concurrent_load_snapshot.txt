@@ -1,0 +1,4 @@
+2026-10-14T03:57:50Z
+    PID                  STARTED     ELAPSED STAT %CPU CMD
+1044990 Wed Oct 14 06:52:22 2026       05:27 Sl   55.7 python3 -u tools/e2e_g0g9_runner.py
+1045146 Wed Oct 14 06:52:23 2026       05:26 Sl    212 gz sim -r -s /tmp/warehouse_conveyor_physical.sdf

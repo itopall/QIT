@@ -1,0 +1,18 @@
+{
+  "at_utc": "2026-10-14T11:49:43.034731+00:00",
+  "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+  "python": "3.10.12",
+  "cpu_model": "13th Gen Intel(R) Core(TM) i7-13650HX",
+  "logical_cpus": 20,
+  "ram_total_bytes": 24890318848,
+  "chrome_version": "Google Chrome 148.0.7778.215",
+  "service_plan": {
+    "host": "127.0.0.1",
+    "port": 8028,
+    "workers": 1,
+    "http_solver_timeout_s": 30,
+    "http_solver_max_active": 2,
+    "import_max_active": 1
+  },
+  "external_benchmark_processes": []
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "machine": "M1",
+    "server_status": 200,
+    "operation_id": "67c4aa7f927f4fbc6fd6975e5c19f8c1194bde1dee46241b6ba4b24d06a51123",
+    "delayed": true
+  },
+  {
+    "machine": "M3",
+    "server_status": 200,
+    "operation_id": "10cb958f956490d45135af9b5475747a6a4a24fe9e0e61628696b89c820b8806",
+    "delayed": false
+  }
+]

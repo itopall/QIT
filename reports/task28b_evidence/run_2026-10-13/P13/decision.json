@@ -1,0 +1,107 @@
+{
+  "id": "P13",
+  "fixture_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "status": "PASS",
+  "observed_http": {
+    "csv_issue": [
+      {
+        "code": "INVALID_IMPORT_CELL",
+        "source": "calendar.csv",
+        "file": "calendar.csv",
+        "sheet": null,
+        "row": 4,
+        "column": "start",
+        "cell": null,
+        "field": "calendar",
+        "message": "Bakım tek available aralığında olmalı."
+      }
+    ],
+    "editor_issue": {
+      "code": "EDITOR_INVALID_FIELD",
+      "message": "EDITOR_INVALID_FIELD",
+      "details": {
+        "issues": [
+          {
+            "machine_id": "M1",
+            "kind": "maintenance",
+            "row_id": "2370fe38-b40d-4ef5-9792-8d5870486313",
+            "index": 0,
+            "field": "calendar",
+            "code": "EDITOR_INVALID_FIELD",
+            "message": "Bakım tek available aralığında olmalı.",
+            "previous_index": null
+          }
+        ]
+      }
+    },
+    "corrected_status": 200
+  },
+  "observed_ui": {
+    "P13_UI": {
+      "status": "PASS",
+      "details": {
+        "error_focus": {
+          "field": "start",
+          "invalid": "true",
+          "status": "EDITING"
+        },
+        "page_errors": []
+      }
+    }
+  },
+  "oracle": {
+    "corrected_canonical_matches_variant_a": true,
+    "invalid_import_has_no_approved_snapshot": true
+  },
+  "duration_and_errors": {
+    "csv_issue": [
+      {
+        "code": "INVALID_IMPORT_CELL",
+        "source": "calendar.csv",
+        "file": "calendar.csv",
+        "sheet": null,
+        "row": 4,
+        "column": "start",
+        "cell": null,
+        "field": "calendar",
+        "message": "Bakım tek available aralığında olmalı."
+      }
+    ],
+    "editor_issue": {
+      "code": "EDITOR_INVALID_FIELD",
+      "message": "EDITOR_INVALID_FIELD",
+      "details": {
+        "issues": [
+          {
+            "machine_id": "M1",
+            "kind": "maintenance",
+            "row_id": "2370fe38-b40d-4ef5-9792-8d5870486313",
+            "index": 0,
+            "field": "calendar",
+            "code": "EDITOR_INVALID_FIELD",
+            "message": "Bakım tek available aralığında olmalı.",
+            "previous_index": null
+          }
+        ]
+      }
+    },
+    "corrected_status": 200,
+    "request_timings_ms": {
+      "bad-csv.json": 376.968,
+      "bad-editor.json": 2.121,
+      "corrected-editor.json": 2.072,
+      "editor-start.json": 1.941,
+      "state.json": 2.005
+    }
+  },
+  "evidence_paths": [
+    "P13/bad-csv.json",
+    "P13/bad-editor.json",
+    "P13/bad-xlsx.json",
+    "P13/corrected-editor.json",
+    "P13/editor-error.png",
+    "P13/editor-start.json",
+    "P13/state.json"
+  ],
+  "reason": "All frozen subconditions observed"
+}

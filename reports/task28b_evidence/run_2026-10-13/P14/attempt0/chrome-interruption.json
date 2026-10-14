@@ -1,0 +1,1 @@
+{"status":"INTERRUPTED","reason":"After 35 real Chrome editor cycles and real UI redistribution to 51 rows, the editor automatically focused the second page. The harness tried to click the disabled Next button. This was a harness page-position error; the rerun starts from page 1. No threshold or fixture changed."}

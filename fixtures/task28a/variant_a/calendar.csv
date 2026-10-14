@@ -1,0 +1,8 @@
+machine_id,window_type,start,end
+M1,available,0,6
+M1,available,8,12
+M1,maintenance,3,5
+M2,available,0,12
+M2,maintenance,5,7
+M3,available,2,10
+M3,maintenance,6,8

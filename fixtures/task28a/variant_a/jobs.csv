@@ -1,0 +1,5 @@
+name,processing_times,eligible_machines,release_time,due_date
+J1,"{""M1"":3,""M2"":4}","M1,M2",0,5
+J2,"{""M3"":3}",M3,2,8
+J3,"{""M2"":3,""M3"":2}","M2,M3",4,10
+J4,"{""M1"":2,""M2"":2}","M1,M2",6,11

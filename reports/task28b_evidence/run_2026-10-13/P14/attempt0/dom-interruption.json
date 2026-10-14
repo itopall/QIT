@@ -1,0 +1,1 @@
+{"status":"INTERRUPTED","reason":"A fresh Chrome context exceeded the process-local eight-active-snapshot cap (HTTP 413 SNAPSHOT_CAPACITY). The supplementary DOM check will reuse an already-owned synthetic pilot session; the earlier 35-sample UI timings remain retained."}

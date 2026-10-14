@@ -1,0 +1,41 @@
+{
+  "id": "P12",
+  "fixture_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "status": "PASS",
+  "observed_http": {
+    "baseline_status": 200,
+    "scenario_status": 200,
+    "baseline_digest": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+    "operation_id_sha256": "0575fa63c1a812eb52eff13bbd7339c5f8a08baed7f404f0217412d13ff3f87f",
+    "oracle_errors": []
+  },
+  "observed_ui": {
+    "P12_UI": {
+      "status": "PASS",
+      "details": {
+        "browser_baseline_digest": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+        "oracle_errors": []
+      }
+    }
+  },
+  "oracle": {
+    "oracle_errors": []
+  },
+  "duration_and_errors": {
+    "baseline_status": 200,
+    "scenario_status": 200,
+    "baseline_digest": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+    "operation_id_sha256": "0575fa63c1a812eb52eff13bbd7339c5f8a08baed7f404f0217412d13ff3f87f",
+    "oracle_errors": [],
+    "request_timings_ms": {
+      "baseline-export.json": 2.666,
+      "scenario-export.json": 1.4
+    }
+  },
+  "evidence_paths": [
+    "P12/baseline-export.json",
+    "P12/browser-baseline.json",
+    "P12/scenario-export.json"
+  ],
+  "reason": "All frozen subconditions observed"
+}

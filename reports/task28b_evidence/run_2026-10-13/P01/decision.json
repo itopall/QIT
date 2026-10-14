@@ -1,0 +1,29 @@
+{
+  "id": "P01",
+  "fixture_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+  "status": "PASS",
+  "observed_http": {
+    "csv_status": 200,
+    "xlsx_status": 200,
+    "digest": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9"
+  },
+  "observed_ui": {
+    "scope": "API-only case; UI observation not required"
+  },
+  "oracle": {
+    "canonical_matches_reference": true,
+    "csv_xlsx_full_canonical_equal": true
+  },
+  "duration_and_errors": {
+    "csv_status": 200,
+    "xlsx_status": 200,
+    "digest": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+    "request_timings_ms": {
+      "base.json": 382.775
+    }
+  },
+  "evidence_paths": [
+    "P01/base.json"
+  ],
+  "reason": "All frozen subconditions observed"
+}

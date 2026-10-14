@@ -1,0 +1,111 @@
+{
+  "problem_id": "web-local",
+  "problem_type": "parallel_machine_scheduling",
+  "jobs": [
+    "J1",
+    "J2",
+    "J3",
+    "J4"
+  ],
+  "machines": [
+    "M1",
+    "M2",
+    "M3"
+  ],
+  "processing_times": {
+    "J1": {
+      "M1": 3,
+      "M2": 4
+    },
+    "J2": {
+      "M3": 3
+    },
+    "J3": {
+      "M2": 3,
+      "M3": 2
+    },
+    "J4": {
+      "M1": 2,
+      "M2": 2
+    }
+  },
+  "job_eligibility": {
+    "J1": [
+      "M1",
+      "M2"
+    ],
+    "J2": [
+      "M3"
+    ],
+    "J3": [
+      "M2",
+      "M3"
+    ],
+    "J4": [
+      "M1",
+      "M2"
+    ]
+  },
+  "release_times": {
+    "J1": 0,
+    "J2": 2,
+    "J3": 4,
+    "J4": 6
+  },
+  "due_dates": {
+    "J1": 5,
+    "J2": 8,
+    "J3": 10,
+    "J4": 11
+  },
+  "machine_calendars": {
+    "M1": {
+      "available": [
+        [
+          0,
+          6
+        ],
+        [
+          8,
+          12
+        ]
+      ],
+      "maintenance": [
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    "M2": {
+      "available": [
+        [
+          0,
+          12
+        ]
+      ],
+      "maintenance": [
+        [
+          5,
+          7
+        ]
+      ]
+    },
+    "M3": {
+      "available": [
+        [
+          2,
+          10
+        ]
+      ],
+      "maintenance": [
+        [
+          6,
+          8
+        ]
+      ]
+    }
+  },
+  "horizon": 12,
+  "time_unit": "minute"
+}

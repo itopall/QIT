@@ -1,0 +1,420 @@
+{
+  "generated_at_utc": "2026-10-14T11:52:17.935999+00:00",
+  "files": {
+    "P01/comparison.json": {
+      "case": "P01",
+      "origin": "new live HTTP preview",
+      "collector": "api_rework.py"
+    },
+    "P01/csv_http_preview.json": {
+      "case": "P01",
+      "origin": "new live HTTP preview",
+      "collector": "api_rework.py"
+    },
+    "P01/xlsx_http_preview.json": {
+      "case": "P01",
+      "origin": "new live HTTP preview",
+      "collector": "api_rework.py"
+    },
+    "P07/attempt0.json": {
+      "case": "P07",
+      "origin": "new live HTTP stale solve/edit chain",
+      "collector": "p07_stale_solve.py",
+      "attempt_retained": true
+    },
+    "P07/editor_start.json": {
+      "case": "P07",
+      "origin": "new live HTTP stale solve/edit chain",
+      "collector": "p07_stale_solve.py"
+    },
+    "P07/server_restarted.log": {
+      "case": "P07",
+      "origin": "new live HTTP stale solve/edit chain",
+      "collector": "p07_stale_solve.py",
+      "content_kind": "captured process stdout or stderr"
+    },
+    "P07/stale_solve_and_recovery.json": {
+      "case": "P07",
+      "origin": "new live HTTP stale solve/edit chain",
+      "collector": "p07_stale_solve.py"
+    },
+    "P09/baseline_link.json": {
+      "case": "P09",
+      "origin": "new live HTTP compare and candidate solves",
+      "collector": "api_rework.py"
+    },
+    "P09/compare_http.json": {
+      "case": "P09",
+      "origin": "new live HTTP compare and candidate solves",
+      "collector": "api_rework.py"
+    },
+    "P09/exact_http.json": {
+      "case": "P09",
+      "origin": "new live HTTP compare and candidate solves",
+      "collector": "api_rework.py"
+    },
+    "P09/heuristic_http.json": {
+      "case": "P09",
+      "origin": "new live HTTP compare and candidate solves",
+      "collector": "api_rework.py"
+    },
+    "P11/root_cause.json": {
+      "case": "P11",
+      "origin": "read-only derivation from old Chrome HAR and downloaded JSON",
+      "source_paths": [
+        "reports/task28b_evidence/run_2026-10-13/chrome-main.har",
+        "reports/task28b_evidence/run_2026-10-13/P11/browser-scenario.json"
+      ]
+    },
+    "P12/base_chrome.png": {
+      "case": "P12",
+      "origin": "new real Chrome download and HTTP response",
+      "collector": "chrome_p12.py",
+      "content_kind": "real Chrome screenshot"
+    },
+    "P12/chrome_downloaded_baseline.json": {
+      "case": "P12",
+      "origin": "new real Chrome download and HTTP response",
+      "collector": "chrome_p12.py"
+    },
+    "P12/chrome_http_chain.json": {
+      "case": "P12",
+      "origin": "new real Chrome download and HTTP response",
+      "collector": "chrome_p12.py"
+    },
+    "P12/export_http_body.json": {
+      "case": "P12",
+      "origin": "new real Chrome download and HTTP response",
+      "collector": "chrome_p12.py"
+    },
+    "P14/attempt1_offline_audit.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "attempt_retained": true
+    },
+    "P14/attempt2/base-classical_heuristic_full_samples.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "attempt_retained": true
+    },
+    "P14/attempt2/base-compare_full_samples.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "attempt_retained": true
+    },
+    "P14/attempt2/base-exact_reference_full_samples.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "attempt_retained": true
+    },
+    "P14/attempt2/independent_audit.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "attempt_retained": true
+    },
+    "P14/attempt2/p14_scale-classical_heuristic_full_samples.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "attempt_retained": true
+    },
+    "P14/attempt2/postflight_processes.txt": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "attempt_retained": true,
+      "content_kind": "read-only local process listing"
+    },
+    "P14/attempt2/preflight_environment.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "attempt_retained": true
+    },
+    "P14/attempt2/preflight_processes.txt": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "attempt_retained": true,
+      "content_kind": "read-only local process listing"
+    },
+    "P14/attempt2/server.log": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "attempt_retained": true,
+      "content_kind": "captured process stdout or stderr"
+    },
+    "P14/attempt2/summary.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "attempt_retained": true
+    },
+    "P14/attempt2/summary_incremental.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "attempt_retained": true
+    },
+    "P14/base-classical_heuristic_full_samples.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ]
+    },
+    "P14/base-compare_full_samples.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ]
+    },
+    "P14/base-exact_reference_full_samples.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ]
+    },
+    "P14/concurrent_load_snapshot.txt": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ],
+      "content_kind": "read-only local process listing"
+    },
+    "P14/decision_summary.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ]
+    },
+    "P14/decision_summary_incremental.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ]
+    },
+    "P14/p14_scale-classical_heuristic_full_samples.json": {
+      "case": "P14",
+      "origin": "new live HTTP decision samples and independent oracle",
+      "collectors": [
+        "api_rework.py",
+        "p14_full_retake.py"
+      ],
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P14/api-summary.json",
+        "reports/task28b_evidence/run_2026-10-13/P14/chrome-ui-summary.json"
+      ]
+    },
+    "P15/restart_http_timeline.json": {
+      "case": "P15",
+      "origin": "new real Uvicorn process logs and HTTP restart chain",
+      "collector": "p15_restart.py",
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P15/preview-ttl-result.json",
+        "reports/task28b_evidence/run_2026-10-13/P15/approval-ttl-result.json"
+      ]
+    },
+    "P15/restart_server_after.log": {
+      "case": "P15",
+      "origin": "new real Uvicorn process logs and HTTP restart chain",
+      "collector": "p15_restart.py",
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P15/preview-ttl-result.json",
+        "reports/task28b_evidence/run_2026-10-13/P15/approval-ttl-result.json"
+      ],
+      "content_kind": "captured process stdout or stderr"
+    },
+    "P15/restart_server_before.log": {
+      "case": "P15",
+      "origin": "new real Uvicorn process logs and HTTP restart chain",
+      "collector": "p15_restart.py",
+      "reference_paths": [
+        "reports/task28b_evidence/run_2026-10-13/P15/preview-ttl-result.json",
+        "reports/task28b_evidence/run_2026-10-13/P15/approval-ttl-result.json"
+      ],
+      "content_kind": "captured process stdout or stderr"
+    },
+    "api_rework.py": {
+      "case": "rework harness",
+      "origin": "Task 28D newly authored evidence collector"
+    },
+    "chrome_p12.py": {
+      "case": "rework harness",
+      "origin": "Task 28D newly authored evidence collector"
+    },
+    "environment.json": {
+      "case": "run",
+      "origin": "start-of-run local Git and platform inspection"
+    },
+    "final_checks.json": {
+      "case": "run",
+      "origin": "Task 28D local evidence processing"
+    },
+    "finalize_evidence.py": {
+      "case": "rework harness",
+      "origin": "Task 28D newly authored evidence collector"
+    },
+    "p07_stale_solve.py": {
+      "case": "rework harness",
+      "origin": "Task 28D newly authored evidence collector"
+    },
+    "p14_full_retake.py": {
+      "case": "rework harness",
+      "origin": "Task 28D newly authored evidence collector"
+    },
+    "p15_restart.py": {
+      "case": "rework harness",
+      "origin": "Task 28D newly authored evidence collector"
+    },
+    "server_initial.log": {
+      "case": "P01/P07/P09/P14",
+      "origin": "live Uvicorn stdout for the first Task 28D server process"
+    },
+    "tests/oracle.log": {
+      "case": "tests",
+      "origin": "new pytest stdout logs",
+      "command_source": "task28d_pilot_evidence_rework.md",
+      "content_kind": "captured process stdout or stderr"
+    },
+    "tests/targeted.log": {
+      "case": "tests",
+      "origin": "new pytest stdout logs",
+      "command_source": "task28d_pilot_evidence_rework.md",
+      "content_kind": "captured process stdout or stderr"
+    },
+    "provenance.json": {
+      "case": "run",
+      "origin": "generated by finalize_evidence.py"
+    },
+    "manifest.sha256": {
+      "case": "run",
+      "origin": "generated by finalize_evidence.py"
+    }
+  }
+}

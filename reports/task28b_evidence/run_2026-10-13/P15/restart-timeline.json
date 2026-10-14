@@ -1,0 +1,11 @@
+{
+  "old_server_pid": 611509,
+  "new_server_pid": 1029351,
+  "old_process_stopped_after_preparation": true,
+  "new_process_listen": "127.0.0.1:8018",
+  "prepared_utc": "2026-10-14 03:43:13 UTC",
+  "verified_utc": "2026-10-14 03:43:22 UTC",
+  "old_approval_sha256": "0c2e7f4a1bf1c9d7d2ccfb1562270a0ac804bf3cf60f850ce45b397fd4b93458",
+  "old_approval_after_restart_status": 409,
+  "fresh_solve_after_restart_status": 200
+}

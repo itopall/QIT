@@ -1,0 +1,38 @@
+{
+  "branch": "main",
+  "head": "fba5cd722761195ff85daa0545bbc97c0b2f4764",
+  "git_diff_check": "PASS",
+  "case_statuses": {
+    "P01": "PASS",
+    "P02": "PASS",
+    "P03": "PASS",
+    "P04": "PASS",
+    "P05": "PASS",
+    "P06": "PASS",
+    "P07": "PASS",
+    "P08": "PASS",
+    "P09": "PASS",
+    "P10": "PASS",
+    "P11": "PASS",
+    "P12": "PASS",
+    "P13": "PASS",
+    "P14": "PASS",
+    "P15": "PASS"
+  },
+  "fixture_sha256_count": 29,
+  "oracle_tests": "7/7 PASS",
+  "targeted_pytest": "178 passed, 2 warnings",
+  "full_pytest": "685 passed, 1 skipped, 20 warnings",
+  "report_links": "all local links resolve",
+  "git_status": [
+    " M sources/PROJECT_STATE.md",
+    "?? fixtures/",
+    "?? reports/task28a_fixture_evidence.md",
+    "?? reports/task28a_pilot_protocol.md",
+    "?? reports/task28b_acceptance_evidence.md",
+    "?? reports/task28b_evidence/",
+    "?? reports/task28b_pilot_execution.md",
+    "?? scripts/task28a_pilot_oracle.py",
+    "?? tests/test_task28a_fixture_oracle.py"
+  ]
+}

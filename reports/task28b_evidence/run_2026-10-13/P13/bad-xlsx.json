@@ -1,0 +1,26 @@
+{
+  "status": 422,
+  "body": {
+    "valid": false,
+    "canonical_problem": null,
+    "code": "INVALID_IMPORT_CELL",
+    "issues": [
+      {
+        "code": "INVALID_IMPORT_CELL",
+        "source": "workbook.xlsx:calendar",
+        "file": "workbook.xlsx",
+        "sheet": "calendar",
+        "row": 4,
+        "column": "start",
+        "cell": null,
+        "field": "calendar",
+        "message": "Bakım tek available aralığında olmalı."
+      }
+    ],
+    "counts": {
+      "machines": 0,
+      "jobs": 0,
+      "calendar": 0
+    }
+  }
+}
