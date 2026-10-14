@@ -1,0 +1,53 @@
+{
+  "protocol_version": "v1.0.0-canonical",
+  "protocol_sha256": "68d93c3b4bd80d0e28bc75c1d6dd9537b81df465edce936aa8b385e75258faa4",
+  "shortfall_addendum_sha256": "18939daf1b51816e6be97bd4af865ce57196052edf40b85203545a930f9ccf4f",
+  "randomized_search_addendum_sha256": "2798981c54afcfd651b865f4dc4a0c25196e1ef418fa60fd1a7055b27225239d",
+  "fixture_scope": [
+    "fixture_01",
+    "fixture_04",
+    "fixture_05",
+    "fixture_06",
+    "fixture_07",
+    "fixture_08",
+    "fixture_09",
+    "fixture_10",
+    "fixture_11",
+    "fixture_12"
+  ],
+  "algorithms": [
+    "cp_sat",
+    "dfs",
+    "greedy",
+    "randomized_search"
+  ],
+  "cp_sat": {
+    "solver": "ortools.sat.python.cp_model.CpSolver",
+    "ortools_version": "9.15.6755",
+    "max_time_in_seconds": 10.0,
+    "num_search_workers": 1,
+    "random_seed": 20261015
+  },
+  "dfs": {
+    "timeout_seconds": 5.0,
+    "ordering": "canonical_fewest_candidates_then_job_id",
+    "candidate_ranking": "earliest_end_then_start_then_machine"
+  },
+  "greedy": {
+    "timeout_seconds": 5.0,
+    "single_pass": true,
+    "ordering": "canonical_fewest_candidates_then_job_id",
+    "candidate_ranking": "earliest_end_then_start_then_machine"
+  },
+  "randomized_search": {
+    "k_samples": 4096,
+    "r_repeats": 10,
+    "prng": "Python 3.10 random.Random (MT19937)",
+    "seed_base": 20261015,
+    "seed_formula": "20261015 + 10000 * slot + repeat",
+    "sampling_space": "one_hot_with_replacement",
+    "confidence_level": 0.95,
+    "z_value": 1.95996398454,
+    "t_critical_9df": 2.26215716274
+  }
+}
