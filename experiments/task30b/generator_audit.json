@@ -1,0 +1,4427 @@
+[
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 0,
+    "seed": 20271015,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 1,
+    "seed": 20278934,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 33
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 2,
+    "seed": 20286853,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 19
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 3,
+    "seed": 20294772,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 4,
+    "seed": 20302691,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 3
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 5,
+    "seed": 20310610,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 33
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 6,
+    "seed": 20318529,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 7,
+    "seed": 20326448,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 14,
+      "combinations": 96,
+      "n_feas": 20
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 8,
+    "seed": 20334367,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 63
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 9,
+    "seed": 20342286,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 10,
+    "seed": 20350205,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 9,
+      "combinations": 24,
+      "n_feas": 3
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 11,
+    "seed": 20358124,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 2
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 12,
+    "seed": 20366043,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 96,
+      "n_feas": 22
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 13,
+    "seed": 20373962,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 72,
+      "n_feas": 20
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 14,
+    "seed": 20381881,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 32
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 15,
+    "seed": 20389800,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 120,
+      "n_feas": 2
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 16,
+    "seed": 20397719,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 128,
+      "n_feas": 10
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 17,
+    "seed": 20405638,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 41
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 18,
+    "seed": 20413557,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 46
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 19,
+    "seed": 20421476,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 10
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 20,
+    "seed": 20429395,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 10,
+      "combinations": 30,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 21,
+    "seed": 20437314,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 8
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 22,
+    "seed": 20445233,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 18,
+      "combinations": 162,
+      "n_feas": 33
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 23,
+    "seed": 20453152,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 120,
+      "n_feas": 6
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 24,
+    "seed": 20461071,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 36
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 25,
+    "seed": 20468990,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 30
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 26,
+    "seed": 20476909,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 27,
+    "seed": 20484828,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 40
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 28,
+    "seed": 20492747,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 14
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 29,
+    "seed": 20500666,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 30,
+    "seed": 20508585,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 17,
+      "combinations": 168,
+      "n_feas": 48
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 31,
+    "seed": 20516504,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 32,
+    "seed": 20524423,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 33,
+    "seed": 20532342,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 34,
+    "seed": 20540261,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 35,
+    "seed": 20548180,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 36,
+    "seed": 20556099,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 22
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 37,
+    "seed": 20564018,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 32
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 38,
+    "seed": 20571937,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 37
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 39,
+    "seed": 20579856,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 5
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 40,
+    "seed": 20587775,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 30
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 41,
+    "seed": 20595694,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 35
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 42,
+    "seed": 20603613,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 43,
+    "seed": 20611532,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 22
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 44,
+    "seed": 20619451,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 12
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 45,
+    "seed": 20627370,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 46,
+    "seed": 20635289,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 37
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 47,
+    "seed": 20643208,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 48,
+    "seed": 20651127,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 49,
+    "seed": 20659046,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 30
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 50,
+    "seed": 20666965,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 37
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 51,
+    "seed": 20674884,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 52,
+    "seed": 20682803,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 53,
+    "seed": 20690722,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 54,
+    "seed": 20698641,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 55,
+    "seed": 20706560,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 56,
+    "seed": 20714479,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 18,
+      "combinations": 192,
+      "n_feas": 22
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 57,
+    "seed": 20722398,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 58,
+    "seed": 20730317,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 59,
+    "seed": 20738236,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 28
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 60,
+    "seed": 20746155,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 61,
+    "seed": 20754074,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 17,
+      "combinations": 270,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 62,
+    "seed": 20761993,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 13,
+      "combinations": 96,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 63,
+    "seed": 20769912,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 64,
+    "seed": 20777831,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 13
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 65,
+    "seed": 20785750,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 128,
+      "n_feas": 8
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 66,
+    "seed": 20793669,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 67,
+    "seed": 20801588,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 68,
+    "seed": 20809507,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 69,
+    "seed": 20817426,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 70,
+    "seed": 20825345,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 105,
+      "n_feas": 16
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 71,
+    "seed": 20833264,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 30
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 72,
+    "seed": 20841183,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 31
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 73,
+    "seed": 20849102,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 74,
+    "seed": 20857021,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 10,
+      "combinations": 32,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 75,
+    "seed": 20864940,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 28
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 76,
+    "seed": 20872859,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 128,
+      "n_feas": 34
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 77,
+    "seed": 20880778,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 31
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 78,
+    "seed": 20888697,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 30
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 79,
+    "seed": 20896616,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 200,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 80,
+    "seed": 20904535,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 81,
+    "seed": 20912454,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 12,
+      "combinations": 60,
+      "n_feas": 4
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 82,
+    "seed": 20920373,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 120,
+      "n_feas": 26
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 83,
+    "seed": 20928292,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 13,
+      "combinations": 90,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 84,
+    "seed": 20936211,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 49
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 85,
+    "seed": 20944130,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 36
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 86,
+    "seed": 20952049,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 87,
+    "seed": 20959968,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 19
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 88,
+    "seed": 20967887,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 9,
+      "combinations": 20,
+      "n_feas": 3
+    }
+  },
+  {
+    "slot": 1,
+    "tier": 1,
+    "attempt": 89,
+    "seed": 20975806,
+    "status": "ACCEPTED",
+    "fixture_id": "fixture_01",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 112,
+      "n_feas": 1,
+      "qubo_zero_energy_count": 1,
+      "threshold_T": 6
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 0,
+    "seed": 20281015,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 10
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 1,
+    "seed": 20288934,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 2,
+    "seed": 20296853,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 17,
+      "combinations": 135,
+      "n_feas": 18
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 3,
+    "seed": 20304772,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 4,
+    "seed": 20312691,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 32
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 5,
+    "seed": 20320610,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 19
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 6,
+    "seed": 20328529,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 11
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 7,
+    "seed": 20336448,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 8,
+    "seed": 20344367,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 34
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 9,
+    "seed": 20352286,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 10,
+    "seed": 20360205,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 11,
+    "seed": 20368124,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 17,
+      "combinations": 300,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 12,
+    "seed": 20376043,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 13,
+    "seed": 20383962,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 14,
+    "seed": 20391881,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 15,
+    "seed": 20399800,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 10
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 16,
+    "seed": 20407719,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 17,
+    "seed": 20415638,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 34
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 18,
+    "seed": 20423557,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 19,
+    "seed": 20431476,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 20,
+    "seed": 20439395,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 21,
+    "seed": 20447314,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 22,
+    "seed": 20455233,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 23,
+    "seed": 20463152,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 11
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 24,
+    "seed": 20471071,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 11,
+      "combinations": 28,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 25,
+    "seed": 20478990,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 17,
+      "combinations": 180,
+      "n_feas": 22
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 26,
+    "seed": 20486909,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 27,
+    "seed": 20494828,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 19
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 28,
+    "seed": 20502747,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 29,
+    "seed": 20510666,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 120,
+      "n_feas": 4
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 30,
+    "seed": 20518585,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 31,
+    "seed": 20526504,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 35
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 32,
+    "seed": 20534423,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 33,
+    "seed": 20542342,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 13,
+      "combinations": 75,
+      "n_feas": 8
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 34,
+    "seed": 20550261,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 50
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 35,
+    "seed": 20558180,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 36,
+    "seed": 20566099,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 51
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 37,
+    "seed": 20574018,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 38,
+    "seed": 20581937,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 39,
+    "seed": 20589856,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 40,
+    "seed": 20597775,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 41,
+    "seed": 20605694,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 44
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 42,
+    "seed": 20613613,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 43,
+    "seed": 20621532,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 36
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 44,
+    "seed": 20629451,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 45,
+    "seed": 20637370,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 46,
+    "seed": 20645289,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 17,
+      "combinations": 108,
+      "n_feas": 15
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 47,
+    "seed": 20653208,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 8,
+      "combinations": 16,
+      "n_feas": 4
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 48,
+    "seed": 20661127,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 49,
+    "seed": 20669046,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 50,
+    "seed": 20676965,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 51,
+    "seed": 20684884,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 22
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 52,
+    "seed": 20692803,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 112,
+      "n_feas": 35
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 53,
+    "seed": 20700722,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 54,
+    "seed": 20708641,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 55,
+    "seed": 20716560,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 56,
+    "seed": 20724479,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 57,
+    "seed": 20732398,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 58,
+    "seed": 20740317,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 38
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 59,
+    "seed": 20748236,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 60,
+    "seed": 20756155,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 8,
+      "combinations": 18,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 61,
+    "seed": 20764074,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 22
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 62,
+    "seed": 20771993,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 63,
+    "seed": 20779912,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 64,
+    "seed": 20787831,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 80,
+      "n_feas": 9
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 65,
+    "seed": 20795750,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 66,
+    "seed": 20803669,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 47
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 67,
+    "seed": 20811588,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 68,
+    "seed": 20819507,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 69,
+    "seed": 20827426,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 70,
+    "seed": 20835345,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 71,
+    "seed": 20843264,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 32
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 72,
+    "seed": 20851183,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 62
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 73,
+    "seed": 20859102,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 74,
+    "seed": 20867021,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 45
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 75,
+    "seed": 20874940,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 30
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 76,
+    "seed": 20882859,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 17,
+      "combinations": 240,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 77,
+    "seed": 20890778,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 33
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 78,
+    "seed": 20898697,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 79,
+    "seed": 20906616,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 39
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 80,
+    "seed": 20914535,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 81,
+    "seed": 20922454,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 82,
+    "seed": 20930373,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 28
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 83,
+    "seed": 20938292,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 12,
+      "combinations": 72,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 84,
+    "seed": 20946211,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 54
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 85,
+    "seed": 20954130,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 34
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 86,
+    "seed": 20962049,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 13
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 87,
+    "seed": 20969968,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 47
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 88,
+    "seed": 20977887,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 108,
+      "n_feas": 4
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 89,
+    "seed": 20985806,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 37
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 90,
+    "seed": 20993725,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 91,
+    "seed": 21001644,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 200,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 92,
+    "seed": 21009563,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 93,
+    "seed": 21017482,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 12,
+      "combinations": 42,
+      "n_feas": 4
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 94,
+    "seed": 21025401,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 28
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 95,
+    "seed": 21033320,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 96,
+    "seed": 21041239,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 9
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 97,
+    "seed": 21049158,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 28
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 98,
+    "seed": 21057077,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 32
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "attempt": 99,
+    "seed": 21064996,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 5
+    }
+  },
+  {
+    "slot": 2,
+    "tier": 1,
+    "status": "SHORTFALL_REPORTED",
+    "attempts_exhausted": 100
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 0,
+    "seed": 20291015,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 12,
+      "combinations": 64,
+      "n_feas": 4
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 1,
+    "seed": 20298934,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 2,
+    "seed": 20306853,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 45
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 3,
+    "seed": 20314772,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 7
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 4,
+    "seed": 20322691,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 8
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 5,
+    "seed": 20330610,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 14,
+      "combinations": 72,
+      "n_feas": 37
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 6,
+    "seed": 20338529,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 41
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 7,
+    "seed": 20346448,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 8,
+    "seed": 20354367,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 9,
+    "seed": 20362286,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 14,
+      "combinations": 120,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 10,
+    "seed": 20370205,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 11,
+    "seed": 20378124,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 35
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 12,
+    "seed": 20386043,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 28
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 13,
+    "seed": 20393962,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 14,
+    "seed": 20401881,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 15,
+    "seed": 20409800,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 4
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 16,
+    "seed": 20417719,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 13,
+      "combinations": 72,
+      "n_feas": 2
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 17,
+    "seed": 20425638,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 18,
+    "seed": 20433557,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 17,
+      "combinations": 210,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 19,
+    "seed": 20441476,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 20,
+    "seed": 20449395,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 21,
+    "seed": 20457314,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 18,
+      "combinations": 160,
+      "n_feas": 28
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 22,
+    "seed": 20465233,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 4
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 23,
+    "seed": 20473152,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 24,
+    "seed": 20481071,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 25,
+    "seed": 20488990,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 6
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 26,
+    "seed": 20496909,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 105,
+      "n_feas": 43
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 27,
+    "seed": 20504828,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 8
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 28,
+    "seed": 20512747,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 29,
+    "seed": 20520666,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 140,
+      "n_feas": 6
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 30,
+    "seed": 20528585,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 32
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 31,
+    "seed": 20536504,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 39
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 32,
+    "seed": 20544423,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 43
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 33,
+    "seed": 20552342,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 9
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 34,
+    "seed": 20560261,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 35,
+    "seed": 20568180,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 32
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 36,
+    "seed": 20576099,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 37,
+    "seed": 20584018,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 11,
+      "combinations": 48,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 38,
+    "seed": 20591937,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 14
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 39,
+    "seed": 20599856,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 13,
+      "combinations": 72,
+      "n_feas": 11
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 40,
+    "seed": 20607775,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 41,
+    "seed": 20615694,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 42,
+    "seed": 20623613,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 28
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 43,
+    "seed": 20631532,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 44,
+    "seed": 20639451,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 15
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 45,
+    "seed": 20647370,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 46,
+    "seed": 20655289,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 47,
+    "seed": 20663208,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 48,
+    "seed": 20671127,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 49,
+    "seed": 20679046,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 50,
+    "seed": 20686965,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 22
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 51,
+    "seed": 20694884,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 41
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 52,
+    "seed": 20702803,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 13,
+      "combinations": 63,
+      "n_feas": 21
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 53,
+    "seed": 20710722,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 30
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 54,
+    "seed": 20718641,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 120,
+      "n_feas": 25
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 55,
+    "seed": 20726560,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 56,
+    "seed": 20734479,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 30
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 57,
+    "seed": 20742398,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 58,
+    "seed": 20750317,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 150,
+      "n_feas": 6
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 59,
+    "seed": 20758236,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 19
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 60,
+    "seed": 20766155,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 61,
+    "seed": 20774074,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 28
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 62,
+    "seed": 20781993,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 14,
+      "combinations": 84,
+      "n_feas": 2
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 63,
+    "seed": 20789912,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 13,
+      "combinations": 72,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 64,
+    "seed": 20797831,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 42
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 65,
+    "seed": 20805750,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 66,
+    "seed": 20813669,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 32
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 67,
+    "seed": 20821588,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 16
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 68,
+    "seed": 20829507,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 34
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 69,
+    "seed": 20837426,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 70,
+    "seed": 20845345,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 36
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 71,
+    "seed": 20853264,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 31
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 72,
+    "seed": 20861183,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 8
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 73,
+    "seed": 20869102,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 35
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 74,
+    "seed": 20877021,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 14,
+      "combinations": 90,
+      "n_feas": 3
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 75,
+    "seed": 20884940,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 76,
+    "seed": 20892859,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 28
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 77,
+    "seed": 20900778,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 78,
+    "seed": 20908697,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 9
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 79,
+    "seed": 20916616,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 34
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 80,
+    "seed": 20924535,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 12,
+      "combinations": 42,
+      "n_feas": 6
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 81,
+    "seed": 20932454,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 32
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 82,
+    "seed": 20940373,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 83,
+    "seed": 20948292,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 84,
+    "seed": 20956211,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 47
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 85,
+    "seed": 20964130,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 86,
+    "seed": 20972049,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 30
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 87,
+    "seed": 20979968,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 12,
+      "combinations": 48,
+      "n_feas": 16
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 88,
+    "seed": 20987887,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 15
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 89,
+    "seed": 20995806,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 90,
+    "seed": 21003725,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 13,
+      "combinations": 72,
+      "n_feas": 5
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 91,
+    "seed": 21011644,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 92,
+    "seed": 21019563,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 17,
+      "combinations": 162,
+      "n_feas": 9
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 93,
+    "seed": 21027482,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 19
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 94,
+    "seed": 21035401,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 17,
+      "combinations": 180,
+      "n_feas": 68
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 95,
+    "seed": 21043320,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 200,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 96,
+    "seed": 21051239,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 1
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 97,
+    "seed": 21059158,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 18,
+      "combinations": 210,
+      "n_feas": 57
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 98,
+    "seed": 21067077,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 18,
+      "combinations": 280,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "attempt": 99,
+    "seed": 21074996,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 3,
+    "tier": 1,
+    "status": "SHORTFALL_REPORTED",
+    "attempts_exhausted": 100
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 0,
+    "seed": 20301015,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 1,
+    "seed": 20308934,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 2,
+    "seed": 20316853,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 3,
+    "seed": 20324772,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 4,
+    "seed": 20332691,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 28
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 5,
+    "seed": 20340610,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 10,
+      "combinations": 30,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 6,
+    "seed": 20348529,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 7,
+    "seed": 20356448,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 8,
+    "seed": 20364367,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 9,
+    "seed": 20372286,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 31
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 10,
+    "seed": 20380205,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 6
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 11,
+    "seed": 20388124,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 120,
+      "n_feas": 9
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 12,
+    "seed": 20396043,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 13,
+    "seed": 20403962,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 13,
+      "combinations": 60,
+      "n_feas": 2
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 14,
+    "seed": 20411881,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 10,
+      "combinations": 24,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 15,
+    "seed": 20419800,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 19
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 16,
+    "seed": 20427719,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 17,
+    "seed": 20435638,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 6
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 18,
+    "seed": 20443557,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 71
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 19,
+    "seed": 20451476,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 20,
+    "seed": 20459395,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 22
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 21,
+    "seed": 20467314,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 47
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 22,
+    "seed": 20475233,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 47
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 23,
+    "seed": 20483152,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 7
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 24,
+    "seed": 20491071,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 60
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 25,
+    "seed": 20498990,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 80,
+      "n_feas": 2
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 26,
+    "seed": 20506909,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 18,
+      "combinations": 110,
+      "n_feas": 10
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 27,
+    "seed": 20514828,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 19
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 28,
+    "seed": 20522747,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 28
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 29,
+    "seed": 20530666,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 22
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 30,
+    "seed": 20538585,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 105,
+      "n_feas": 46
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 31,
+    "seed": 20546504,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 32,
+    "seed": 20554423,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 33,
+    "seed": 20562342,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 48
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 34,
+    "seed": 20570261,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 21
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 35,
+    "seed": 20578180,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 9
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 36,
+    "seed": 20586099,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 23
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 37,
+    "seed": 20594018,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 22
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 38,
+    "seed": 20601937,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 39,
+    "seed": 20609856,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 11,
+      "combinations": 48,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 40,
+    "seed": 20617775,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 41,
+    "seed": 20625694,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 5
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 42,
+    "seed": 20633613,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 8
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 43,
+    "seed": 20641532,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 44,
+    "seed": 20649451,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 28
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 45,
+    "seed": 20657370,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 40
+    }
+  },
+  {
+    "slot": 4,
+    "tier": 1,
+    "attempt": 46,
+    "seed": 20665289,
+    "status": "ACCEPTED",
+    "fixture_id": "fixture_04",
+    "metrics": {
+      "n_qubits": 13,
+      "combinations": 75,
+      "n_feas": 1,
+      "qubo_zero_energy_count": 1,
+      "threshold_T": 5
+    }
+  },
+  {
+    "slot": 5,
+    "tier": 2,
+    "attempt": 0,
+    "seed": 20311015,
+    "status": "ACCEPTED",
+    "fixture_id": "fixture_05",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 125,
+      "n_feas": 4,
+      "qubo_zero_energy_count": 4,
+      "threshold_T": 6
+    }
+  },
+  {
+    "slot": 6,
+    "tier": 2,
+    "attempt": 0,
+    "seed": 20321015,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 6,
+    "tier": 2,
+    "attempt": 1,
+    "seed": 20328934,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 39
+    }
+  },
+  {
+    "slot": 6,
+    "tier": 2,
+    "attempt": 2,
+    "seed": 20336853,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 200,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 6,
+    "tier": 2,
+    "attempt": 3,
+    "seed": 20344772,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 180,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 6,
+    "tier": 2,
+    "attempt": 4,
+    "seed": 20352691,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 5
+    }
+  },
+  {
+    "slot": 6,
+    "tier": 2,
+    "attempt": 5,
+    "seed": 20360610,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 108,
+      "n_feas": 7
+    }
+  },
+  {
+    "slot": 6,
+    "tier": 2,
+    "attempt": 6,
+    "seed": 20368529,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 6,
+    "tier": 2,
+    "attempt": 7,
+    "seed": 20376448,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 36
+    }
+  },
+  {
+    "slot": 6,
+    "tier": 2,
+    "attempt": 8,
+    "seed": 20384367,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 18
+    }
+  },
+  {
+    "slot": 6,
+    "tier": 2,
+    "attempt": 9,
+    "seed": 20392286,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 80,
+      "n_feas": 8
+    }
+  },
+  {
+    "slot": 6,
+    "tier": 2,
+    "attempt": 10,
+    "seed": 20400205,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 32
+    }
+  },
+  {
+    "slot": 6,
+    "tier": 2,
+    "attempt": 11,
+    "seed": 20408124,
+    "status": "ACCEPTED",
+    "fixture_id": "fixture_06",
+    "metrics": {
+      "n_qubits": 11,
+      "combinations": 40,
+      "n_feas": 4,
+      "qubo_zero_energy_count": 4,
+      "threshold_T": 5
+    }
+  },
+  {
+    "slot": 7,
+    "tier": 2,
+    "attempt": 0,
+    "seed": 20331015,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 7,
+    "tier": 2,
+    "attempt": 1,
+    "seed": 20338934,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 17,
+      "combinations": 168,
+      "n_feas": 17
+    }
+  },
+  {
+    "slot": 7,
+    "tier": 2,
+    "attempt": 2,
+    "seed": 20346853,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 19
+    }
+  },
+  {
+    "slot": 7,
+    "tier": 2,
+    "attempt": 3,
+    "seed": 20354772,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 49
+    }
+  },
+  {
+    "slot": 7,
+    "tier": 2,
+    "attempt": 4,
+    "seed": 20362691,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 19
+    }
+  },
+  {
+    "slot": 7,
+    "tier": 2,
+    "attempt": 5,
+    "seed": 20370610,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 41
+    }
+  },
+  {
+    "slot": 7,
+    "tier": 2,
+    "attempt": 6,
+    "seed": 20378529,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 7,
+    "tier": 2,
+    "attempt": 7,
+    "seed": 20386448,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 34
+    }
+  },
+  {
+    "slot": 7,
+    "tier": 2,
+    "attempt": 8,
+    "seed": 20394367,
+    "status": "ACCEPTED",
+    "fixture_id": "fixture_07",
+    "metrics": {
+      "n_qubits": 11,
+      "combinations": 36,
+      "n_feas": 3,
+      "qubo_zero_energy_count": 3,
+      "threshold_T": 6
+    }
+  },
+  {
+    "slot": 8,
+    "tier": 2,
+    "attempt": 0,
+    "seed": 20341015,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 15,
+      "combinations": 112,
+      "n_feas": 27
+    }
+  },
+  {
+    "slot": 8,
+    "tier": 2,
+    "attempt": 1,
+    "seed": 20348934,
+    "status": "ACCEPTED",
+    "fixture_id": "fixture_08",
+    "metrics": {
+      "n_qubits": 14,
+      "combinations": 90,
+      "n_feas": 2,
+      "qubo_zero_energy_count": 2,
+      "threshold_T": 5
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 0,
+    "seed": 20351015,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 36
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 1,
+    "seed": 20358934,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 30
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 2,
+    "seed": 20366853,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 25
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 3,
+    "seed": 20374772,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 27
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 4,
+    "seed": 20382691,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 17,
+      "combinations": 250,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 5,
+    "seed": 20390610,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 35
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 6,
+    "seed": 20398529,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 20
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 7,
+    "seed": 20406448,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 26
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 8,
+    "seed": 20414367,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 15
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 9,
+    "seed": 20422286,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 43
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 10,
+    "seed": 20430205,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 240,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 11,
+    "seed": 20438124,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 36
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 12,
+    "seed": 20446043,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 18,
+      "combinations": 192,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 13,
+    "seed": 20453962,
+    "status": "REJECTED",
+    "reason": "REJECT_N_FEAS_OUT_OF_TIER",
+    "metrics": {
+      "n_qubits": 14,
+      "combinations": 144,
+      "n_feas": 0
+    }
+  },
+  {
+    "slot": 9,
+    "tier": 3,
+    "attempt": 14,
+    "seed": 20461881,
+    "status": "ACCEPTED",
+    "fixture_id": "fixture_09",
+    "metrics": {
+      "n_qubits": 18,
+      "combinations": 192,
+      "n_feas": 14,
+      "qubo_zero_energy_count": 14,
+      "threshold_T": 5
+    }
+  },
+  {
+    "slot": 10,
+    "tier": 3,
+    "attempt": 0,
+    "seed": 20361015,
+    "status": "ACCEPTED",
+    "fixture_id": "fixture_10",
+    "metrics": {
+      "n_qubits": 10,
+      "combinations": 30,
+      "n_feas": 9,
+      "qubo_zero_energy_count": 9,
+      "threshold_T": 7
+    }
+  },
+  {
+    "slot": 11,
+    "tier": 3,
+    "attempt": 0,
+    "seed": 20371015,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 22
+    }
+  },
+  {
+    "slot": 11,
+    "tier": 3,
+    "attempt": 1,
+    "seed": 20378934,
+    "status": "ACCEPTED",
+    "fixture_id": "fixture_11",
+    "metrics": {
+      "n_qubits": 13,
+      "combinations": 80,
+      "n_feas": 6,
+      "qubo_zero_energy_count": 6,
+      "threshold_T": 5
+    }
+  },
+  {
+    "slot": 12,
+    "tier": 3,
+    "attempt": 0,
+    "seed": 20381015,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 24
+    }
+  },
+  {
+    "slot": 12,
+    "tier": 3,
+    "attempt": 1,
+    "seed": 20388934,
+    "status": "REJECTED",
+    "reason": "REJECT_UNDERCONSTRAINED_SINGLE_CANDIDATE",
+    "metrics": {
+      "n_qubits": 17
+    }
+  },
+  {
+    "slot": 12,
+    "tier": 3,
+    "attempt": 2,
+    "seed": 20396853,
+    "status": "REJECTED",
+    "reason": "REJECT_QUBIT_BOUND_EXCEEDED",
+    "metrics": {
+      "n_qubits": 29
+    }
+  },
+  {
+    "slot": 12,
+    "tier": 3,
+    "attempt": 3,
+    "seed": 20404772,
+    "status": "ACCEPTED",
+    "fixture_id": "fixture_12",
+    "metrics": {
+      "n_qubits": 16,
+      "combinations": 140,
+      "n_feas": 11,
+      "qubo_zero_energy_count": 11,
+      "threshold_T": 8
+    }
+  }
+]

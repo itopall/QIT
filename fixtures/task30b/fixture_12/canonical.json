@@ -1,0 +1,83 @@
+{
+  "problem_id": "fixture_12",
+  "problem_type": "parallel_machine_scheduling",
+  "jobs": [
+    "J1",
+    "J2",
+    "J3"
+  ],
+  "machines": [
+    "M1",
+    "M2"
+  ],
+  "processing_times": {
+    "J1": {
+      "M1": 4,
+      "M2": 3
+    },
+    "J2": {
+      "M1": 2,
+      "M2": 4
+    },
+    "J3": {
+      "M1": 4,
+      "M2": 3
+    }
+  },
+  "job_eligibility": {
+    "J1": [
+      "M1",
+      "M2"
+    ],
+    "J2": [
+      "M1",
+      "M2"
+    ],
+    "J3": [
+      "M1",
+      "M2"
+    ]
+  },
+  "release_times": {
+    "J1": 0,
+    "J2": 0,
+    "J3": 3
+  },
+  "due_dates": {
+    "J1": 8,
+    "J2": 10,
+    "J3": 8
+  },
+  "machine_calendars": {
+    "M1": {
+      "available": [
+        [
+          0,
+          11
+        ]
+      ],
+      "maintenance": [
+        [
+          2,
+          4
+        ]
+      ]
+    },
+    "M2": {
+      "available": [
+        [
+          0,
+          11
+        ]
+      ],
+      "maintenance": [
+        [
+          1,
+          2
+        ]
+      ]
+    }
+  },
+  "horizon": 11,
+  "time_unit": "minute"
+}
