@@ -1,0 +1,495 @@
+{
+  "start_head": "2f8d06d28559a2a0e066847a0e1bb0f962144675",
+  "python": "3.10.12",
+  "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+  "seed": null,
+  "randomness": false,
+  "runs": [
+    {
+      "fixture": "base",
+      "threshold": 9,
+      "fixture_file_sha256": "aec7e3ea0af04f85cd95606e63b92a43a437a849176499ab29bbdf6a19b5c5da",
+      "fixture_canonical_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+      "variables": 7,
+      "binary_states": 128,
+      "linear_terms": 7,
+      "quadratic_terms": 6,
+      "onehot_pairs": 4,
+      "conflict_pairs": 2,
+      "oracle_combinations": 1820,
+      "oracle_feasible": 0,
+      "zero_energy_states": 0,
+      "minimum_energy": 1,
+      "false_positive": 0,
+      "false_negative": 0,
+      "witness": null,
+      "controls": {
+        "greedy_feasible": false,
+        "backtracking_feasible": false,
+        "backtracking_nodes": 3
+      },
+      "wall_seconds": 0.013990854,
+      "process_user_seconds": 0.013980000000000003,
+      "process_system_seconds": 1.1000000000000593e-05,
+      "process_max_rss_kib": 15168
+    },
+    {
+      "fixture": "base",
+      "threshold": 10,
+      "fixture_file_sha256": "aec7e3ea0af04f85cd95606e63b92a43a437a849176499ab29bbdf6a19b5c5da",
+      "fixture_canonical_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+      "variables": 11,
+      "binary_states": 2048,
+      "linear_terms": 11,
+      "quadratic_terms": 14,
+      "onehot_pairs": 10,
+      "conflict_pairs": 4,
+      "oracle_combinations": 4860,
+      "oracle_feasible": 24,
+      "zero_energy_states": 24,
+      "minimum_energy": 0,
+      "false_positive": 0,
+      "false_negative": 0,
+      "witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M3",
+          "start_time": 2,
+          "completion_time": 5
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 7,
+          "completion_time": 10
+        },
+        {
+          "job_id": "J4",
+          "machine_id": "M1",
+          "start_time": 8,
+          "completion_time": 10
+        }
+      ],
+      "controls": {
+        "greedy_feasible": true,
+        "backtracking_feasible": true,
+        "backtracking_nodes": 5
+      },
+      "wall_seconds": 0.040881164,
+      "process_user_seconds": 0.040878000000000005,
+      "process_system_seconds": 5.000000000000664e-06,
+      "process_max_rss_kib": 15168
+    },
+    {
+      "fixture": "base",
+      "threshold": 11,
+      "fixture_file_sha256": "aec7e3ea0af04f85cd95606e63b92a43a437a849176499ab29bbdf6a19b5c5da",
+      "fixture_canonical_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+      "variables": 16,
+      "binary_states": 65536,
+      "linear_terms": 16,
+      "quadratic_terms": 42,
+      "onehot_pairs": 27,
+      "conflict_pairs": 15,
+      "oracle_combinations": 10472,
+      "oracle_feasible": 64,
+      "zero_energy_states": 64,
+      "minimum_energy": 0,
+      "false_positive": 0,
+      "false_negative": 0,
+      "witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M3",
+          "start_time": 2,
+          "completion_time": 5
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 7,
+          "completion_time": 10
+        },
+        {
+          "job_id": "J4",
+          "machine_id": "M1",
+          "start_time": 8,
+          "completion_time": 10
+        }
+      ],
+      "controls": {
+        "greedy_feasible": true,
+        "backtracking_feasible": true,
+        "backtracking_nodes": 5
+      },
+      "wall_seconds": 0.346351331,
+      "process_user_seconds": 0.345312,
+      "process_system_seconds": 0.0010260000000000009,
+      "process_max_rss_kib": 15328
+    },
+    {
+      "fixture": "base",
+      "threshold": 12,
+      "fixture_file_sha256": "aec7e3ea0af04f85cd95606e63b92a43a437a849176499ab29bbdf6a19b5c5da",
+      "fixture_canonical_sha256": "34c1d9ac19e2f7faef9d9ea3c8b039fe765479ff66c23ddcced68545997c6ce9",
+      "variables": 21,
+      "binary_states": 2097152,
+      "linear_terms": 21,
+      "quadratic_terms": 85,
+      "onehot_pairs": 53,
+      "conflict_pairs": 32,
+      "oracle_combinations": 19760,
+      "oracle_feasible": 144,
+      "zero_energy_states": 144,
+      "minimum_energy": 0,
+      "false_positive": 0,
+      "false_negative": 0,
+      "witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M3",
+          "start_time": 2,
+          "completion_time": 5
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 7,
+          "completion_time": 10
+        },
+        {
+          "job_id": "J4",
+          "machine_id": "M1",
+          "start_time": 8,
+          "completion_time": 10
+        }
+      ],
+      "controls": {
+        "greedy_feasible": true,
+        "backtracking_feasible": true,
+        "backtracking_nodes": 5
+      },
+      "wall_seconds": 15.171457325,
+      "process_user_seconds": 15.170207,
+      "process_system_seconds": 0.0,
+      "process_max_rss_kib": 15328
+    },
+    {
+      "fixture": "variant_a",
+      "threshold": 9,
+      "fixture_file_sha256": "b3a0b9bd5f464665e8dcdb81efa22b181a4f783d524a3f8434ee92bb5e5a362d",
+      "fixture_canonical_sha256": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+      "variables": 7,
+      "binary_states": 128,
+      "linear_terms": 7,
+      "quadratic_terms": 6,
+      "onehot_pairs": 4,
+      "conflict_pairs": 2,
+      "oracle_combinations": 1820,
+      "oracle_feasible": 0,
+      "zero_energy_states": 0,
+      "minimum_energy": 1,
+      "false_positive": 0,
+      "false_negative": 0,
+      "witness": null,
+      "controls": {
+        "greedy_feasible": false,
+        "backtracking_feasible": false,
+        "backtracking_nodes": 3
+      },
+      "wall_seconds": 0.013809324,
+      "process_user_seconds": 0.013809999999999434,
+      "process_system_seconds": 0.0,
+      "process_max_rss_kib": 15328
+    },
+    {
+      "fixture": "variant_a",
+      "threshold": 10,
+      "fixture_file_sha256": "b3a0b9bd5f464665e8dcdb81efa22b181a4f783d524a3f8434ee92bb5e5a362d",
+      "fixture_canonical_sha256": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+      "variables": 11,
+      "binary_states": 2048,
+      "linear_terms": 11,
+      "quadratic_terms": 14,
+      "onehot_pairs": 10,
+      "conflict_pairs": 4,
+      "oracle_combinations": 4860,
+      "oracle_feasible": 24,
+      "zero_energy_states": 24,
+      "minimum_energy": 0,
+      "false_positive": 0,
+      "false_negative": 0,
+      "witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M3",
+          "start_time": 2,
+          "completion_time": 5
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 7,
+          "completion_time": 10
+        },
+        {
+          "job_id": "J4",
+          "machine_id": "M1",
+          "start_time": 8,
+          "completion_time": 10
+        }
+      ],
+      "controls": {
+        "greedy_feasible": true,
+        "backtracking_feasible": true,
+        "backtracking_nodes": 5
+      },
+      "wall_seconds": 0.046972739,
+      "process_user_seconds": 0.04697499999999977,
+      "process_system_seconds": 0.0,
+      "process_max_rss_kib": 15328
+    },
+    {
+      "fixture": "variant_a",
+      "threshold": 11,
+      "fixture_file_sha256": "b3a0b9bd5f464665e8dcdb81efa22b181a4f783d524a3f8434ee92bb5e5a362d",
+      "fixture_canonical_sha256": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+      "variables": 16,
+      "binary_states": 65536,
+      "linear_terms": 16,
+      "quadratic_terms": 42,
+      "onehot_pairs": 27,
+      "conflict_pairs": 15,
+      "oracle_combinations": 10472,
+      "oracle_feasible": 64,
+      "zero_energy_states": 64,
+      "minimum_energy": 0,
+      "false_positive": 0,
+      "false_negative": 0,
+      "witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M3",
+          "start_time": 2,
+          "completion_time": 5
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 7,
+          "completion_time": 10
+        },
+        {
+          "job_id": "J4",
+          "machine_id": "M1",
+          "start_time": 8,
+          "completion_time": 10
+        }
+      ],
+      "controls": {
+        "greedy_feasible": true,
+        "backtracking_feasible": true,
+        "backtracking_nodes": 5
+      },
+      "wall_seconds": 0.344291196,
+      "process_user_seconds": 0.3442879999999988,
+      "process_system_seconds": 0.0,
+      "process_max_rss_kib": 15328
+    },
+    {
+      "fixture": "variant_a",
+      "threshold": 12,
+      "fixture_file_sha256": "b3a0b9bd5f464665e8dcdb81efa22b181a4f783d524a3f8434ee92bb5e5a362d",
+      "fixture_canonical_sha256": "53155a3f74e1babe1afe4ffd5e83a77d24f9c6e02599110d2e164ab858f54d1d",
+      "variables": 21,
+      "binary_states": 2097152,
+      "linear_terms": 21,
+      "quadratic_terms": 85,
+      "onehot_pairs": 53,
+      "conflict_pairs": 32,
+      "oracle_combinations": 19760,
+      "oracle_feasible": 144,
+      "zero_energy_states": 144,
+      "minimum_energy": 0,
+      "false_positive": 0,
+      "false_negative": 0,
+      "witness": [
+        {
+          "job_id": "J1",
+          "machine_id": "M1",
+          "start_time": 0,
+          "completion_time": 3
+        },
+        {
+          "job_id": "J2",
+          "machine_id": "M3",
+          "start_time": 2,
+          "completion_time": 5
+        },
+        {
+          "job_id": "J3",
+          "machine_id": "M2",
+          "start_time": 7,
+          "completion_time": 10
+        },
+        {
+          "job_id": "J4",
+          "machine_id": "M1",
+          "start_time": 8,
+          "completion_time": 10
+        }
+      ],
+      "controls": {
+        "greedy_feasible": true,
+        "backtracking_feasible": true,
+        "backtracking_nodes": 5
+      },
+      "wall_seconds": 15.057085691,
+      "process_user_seconds": 15.055473,
+      "process_system_seconds": 0.0009989999999999999,
+      "process_max_rss_kib": 15328
+    },
+    {
+      "fixture": "variant_b",
+      "threshold": 9,
+      "fixture_file_sha256": "319f40b96b1c5db56b6feebe8b93d1a25b44804da2df8fd732880297cf0ee53c",
+      "fixture_canonical_sha256": "961bc4b86aa1649874e3d1245c127d24400dd32dacc5bf61a6e5e22115a6275a",
+      "variables": 5,
+      "binary_states": 32,
+      "linear_terms": 5,
+      "quadratic_terms": 3,
+      "onehot_pairs": 3,
+      "conflict_pairs": 0,
+      "oracle_combinations": 1820,
+      "oracle_feasible": 0,
+      "zero_energy_states": 0,
+      "minimum_energy": 1,
+      "false_positive": 0,
+      "false_negative": 0,
+      "witness": null,
+      "controls": {
+        "greedy_feasible": false,
+        "backtracking_feasible": false,
+        "backtracking_nodes": 1
+      },
+      "wall_seconds": 0.013714669,
+      "process_user_seconds": 0.013715000000001254,
+      "process_system_seconds": 0.0,
+      "process_max_rss_kib": 15328
+    },
+    {
+      "fixture": "variant_b",
+      "threshold": 10,
+      "fixture_file_sha256": "319f40b96b1c5db56b6feebe8b93d1a25b44804da2df8fd732880297cf0ee53c",
+      "fixture_canonical_sha256": "961bc4b86aa1649874e3d1245c127d24400dd32dacc5bf61a6e5e22115a6275a",
+      "variables": 8,
+      "binary_states": 256,
+      "linear_terms": 8,
+      "quadratic_terms": 9,
+      "onehot_pairs": 7,
+      "conflict_pairs": 2,
+      "oracle_combinations": 4860,
+      "oracle_feasible": 0,
+      "zero_energy_states": 0,
+      "minimum_energy": 1,
+      "false_positive": 0,
+      "false_negative": 0,
+      "witness": null,
+      "controls": {
+        "greedy_feasible": false,
+        "backtracking_feasible": false,
+        "backtracking_nodes": 1
+      },
+      "wall_seconds": 0.036258464,
+      "process_user_seconds": 0.03625999999999863,
+      "process_system_seconds": 0.0,
+      "process_max_rss_kib": 15328
+    },
+    {
+      "fixture": "variant_b",
+      "threshold": 11,
+      "fixture_file_sha256": "319f40b96b1c5db56b6feebe8b93d1a25b44804da2df8fd732880297cf0ee53c",
+      "fixture_canonical_sha256": "961bc4b86aa1649874e3d1245c127d24400dd32dacc5bf61a6e5e22115a6275a",
+      "variables": 13,
+      "binary_states": 8192,
+      "linear_terms": 13,
+      "quadratic_terms": 36,
+      "onehot_pairs": 23,
+      "conflict_pairs": 13,
+      "oracle_combinations": 10472,
+      "oracle_feasible": 0,
+      "zero_energy_states": 0,
+      "minimum_energy": 1,
+      "false_positive": 0,
+      "false_negative": 0,
+      "witness": null,
+      "controls": {
+        "greedy_feasible": false,
+        "backtracking_feasible": false,
+        "backtracking_nodes": 1
+      },
+      "wall_seconds": 0.105301615,
+      "process_user_seconds": 0.10530100000000076,
+      "process_system_seconds": 0.0,
+      "process_max_rss_kib": 15328
+    },
+    {
+      "fixture": "variant_b",
+      "threshold": 12,
+      "fixture_file_sha256": "319f40b96b1c5db56b6feebe8b93d1a25b44804da2df8fd732880297cf0ee53c",
+      "fixture_canonical_sha256": "961bc4b86aa1649874e3d1245c127d24400dd32dacc5bf61a6e5e22115a6275a",
+      "variables": 18,
+      "binary_states": 262144,
+      "linear_terms": 18,
+      "quadratic_terms": 78,
+      "onehot_pairs": 48,
+      "conflict_pairs": 30,
+      "oracle_combinations": 19760,
+      "oracle_feasible": 0,
+      "zero_energy_states": 0,
+      "minimum_energy": 1,
+      "false_positive": 0,
+      "false_negative": 0,
+      "witness": null,
+      "controls": {
+        "greedy_feasible": false,
+        "backtracking_feasible": false,
+        "backtracking_nodes": 1
+      },
+      "wall_seconds": 1.838601074,
+      "process_user_seconds": 1.8385040000000004,
+      "process_system_seconds": 0.0,
+      "process_max_rss_kib": 15328
+    }
+  ]
+}
