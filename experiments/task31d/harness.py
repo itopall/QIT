@@ -5,7 +5,18 @@ Provides CLI interface with three strict execution modes:
            Zero SQLite writes, zero statevector simulations.
 - test: non-consuming synthetic/mock test mode targeting an isolated temporary database.
 - execute: production mode; strictly disabled and fail-closed without separate,
-           cryptographically verified Task 31D-E authorization artifact.
+           cryptographically verified Task 31D-E2 authorization artifact.
+
+Production Execution Ordering Contract:
+1. Validate authorization artifact and HMAC signature against human key.
+2. Validate frozen protocol and fixture hashes.
+3. Validate classical oracle and scientific configuration.
+4. Check static resource requirements.
+5. Atomically reserve and commit fixture credit in SQLite.
+6. Invoke statevector evaluator.
+7. Validate numerical result.
+8. Persist result transactionally to SQLite.
+9. Export derived JSON from SQLite and execute preregistered statistical analysis.
 """
 
 from __future__ import annotations
@@ -23,20 +34,31 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from experiments.task31d.analysis import (
+    analyze_transfer_results,
+)
 from experiments.task31d.authorization import (
+    DEFAULT_AUTH_PATH,
     UnauthorizedExecutionError,
     validate_authorization,
 )
 from experiments.task31d.budget import (
+    AUTHORIZED_FIXTURES,
+    PRODUCTION_LEDGER_PATH,
     TransferBudget,
     TransferBudgetExceeded,
 )
+from experiments.task31d.evaluator import (
+    execute_quantum_evolution,
+    get_evaluator_metadata,
+    prepare_classical_structures,
+)
 from experiments.task31d.loader import (
-    AUTHORIZED_FIXTURES,
     FixtureIntegrityError,
     load_all_fixtures,
 )
 from experiments.task31d.schema import (
+    validate_campaign_results,
     validate_fixture_result,
 )
 from experiments.task31d.verifier import (
@@ -48,8 +70,6 @@ from experiments.task31d.verifier import (
     verify_scientific_configuration,
 )
 
-PRODUCTION_BUDGET_PATH = ROOT / "experiments/task31d/budget.sqlite3"
-
 
 class MockEvaluator:
     """Mock statevector evaluator for testing harness flow without quantum simulations."""
@@ -58,20 +78,25 @@ class MockEvaluator:
         self.name = name
         self.invocations: list[str] = []
 
-    def evaluate(self, fixture_id: str, struct: dict[str, Any]) -> dict[str, Any]:
-        self.invocations.append(fixture_id)
-        # Synthetic mock probability: slightly above uniform for testing
-        p_unif = struct["p_uniform"]
+    def evaluate(self, prepared: dict[str, Any], reservation_id: str) -> dict[str, Any]:
+        fix_id = prepared.get("problem_id", "unknown")
+        self.invocations.append(fix_id)
+        p_unif = prepared["p_uniform"]
+        # Synthetic mock probability slightly above uniform
         mock_pf = min(1.0, p_unif + 0.05)
         delta_p_f = mock_pf - p_unif
         return {
             "p_feasible_qaoa": mock_pf,
             "delta_p_f": delta_p_f,
+            "transfer_sign": "POSITIVE" if delta_p_f > 0 else "NEGATIVE",
+            "enrichment_ratio": mock_pf / p_unif if p_unif > 0 else 0.0,
             "statevector_norm": 1.0,
             "onehot_leakage": 0.0,
             "qiskit_numpy_max_divergence": 0.0,
             "wall_time_sec": 0.001,
             "peak_rss_kib": 1024,
+            "evaluator_metadata": prepared["metadata"],
+            "reservation_token": reservation_id,
         }
 
 
@@ -125,10 +150,16 @@ def run_test(
         raise ValueError(f"Unknown fixture: {fixture_id}")
 
     fix_data = fixtures[fixture_id]
-    struct = verify_fixture_structure(fix_data["problem"], fix_data["threshold_T"])
+    prepared = prepare_classical_structures(
+        fix_data["problem"],
+        fix_data["threshold_T"],
+        gamma=FROZEN_GAMMA,
+        beta=FROZEN_BETA,
+        p=FROZEN_P,
+    )
 
-    def compute():
-        return evaluator.evaluate(fixture_id, struct)
+    def compute(res_id: str):
+        return evaluator.evaluate(prepared, res_id)
 
     ev_result = budget.evaluate(fixture_id, compute)
 
@@ -138,14 +169,14 @@ def run_test(
         "group": fix_data["group"],
         "canonical_sha256": fix_data["canonical_sha256"],
         "threshold_t": fix_data["threshold_T"],
-        "n_qubits": struct["n_qubits"],
-        "n_onehot": struct["n_onehot"],
-        "n_feas": struct["n_feas"],
-        "p_uniform": struct["p_uniform"],
+        "n_qubits": prepared["n_qubits"],
+        "n_onehot": prepared["n_onehot"],
+        "n_feas": prepared["n_feas"],
+        "p_uniform": prepared["p_uniform"],
         "p_feasible_qaoa": ev_result["p_feasible_qaoa"],
         "delta_p_f": ev_result["delta_p_f"],
         "transfer_sign": "POSITIVE" if ev_result["delta_p_f"] > 0 else "NEGATIVE",
-        "enrichment_ratio": ev_result["p_feasible_qaoa"] / struct["p_uniform"] if struct["p_uniform"] > 0 else 0.0,
+        "enrichment_ratio": ev_result["p_feasible_qaoa"] / prepared["p_uniform"] if prepared["p_uniform"] > 0 else 0.0,
         "statevector_norm": ev_result["statevector_norm"],
         "onehot_leakage": ev_result["onehot_leakage"],
         "qiskit_numpy_max_divergence": ev_result["qiskit_numpy_max_divergence"],
@@ -160,18 +191,111 @@ def run_test(
     return record
 
 
+def execute_campaign(
+    budget_path: Path,
+    auth_claims: dict[str, Any],
+    evaluator_callable: Callable[[dict[str, Any], str], dict[str, Any]],
+    export_json_path: Path | None = None,
+) -> dict[str, Any]:
+    """Execute a guarded 32-fixture campaign following the mandatory production ordering.
+
+    Fails closed if authorization is invalid or parameters diverge.
+    """
+    verify_scientific_configuration(FROZEN_GAMMA, FROZEN_BETA, FROZEN_P)
+    fixtures = load_all_fixtures()
+
+    budget = TransferBudget(
+        path=budget_path,
+        allow_production=True,
+        authorization_claims=auth_claims,
+    )
+
+    results: dict[str, dict[str, Any]] = {}
+
+    for fix_id in AUTHORIZED_FIXTURES:
+        fix_data = fixtures[fix_id]
+
+        # Check if already completed in authoritative SQLite store
+        existing = budget.get_completed_result(fix_id)
+        if existing:
+            results[fix_id] = existing
+            continue
+
+        # Classical preparation (zero quantum evolution)
+        prepared = prepare_classical_structures(
+            fix_data["problem"],
+            fix_data["threshold_T"],
+            gamma=FROZEN_GAMMA,
+            beta=FROZEN_BETA,
+            p=FROZEN_P,
+        )
+
+        # Budget reservation commit followed by computation and result commit
+        def compute_callback(res_id: str):
+            ev_res = evaluator_callable(prepared, res_id)
+            record = {
+                "fixture_id": fix_id,
+                "slot": fix_data["slot"],
+                "group": fix_data["group"],
+                "canonical_sha256": fix_data["canonical_sha256"],
+                "threshold_t": fix_data["threshold_T"],
+                "n_qubits": prepared["n_qubits"],
+                "n_onehot": prepared["n_onehot"],
+                "n_feas": prepared["n_feas"],
+                "p_uniform": prepared["p_uniform"],
+                "p_feasible_qaoa": ev_res["p_feasible_qaoa"],
+                "delta_p_f": ev_res["delta_p_f"],
+                "transfer_sign": ev_res["transfer_sign"],
+                "enrichment_ratio": ev_res["enrichment_ratio"],
+                "statevector_norm": ev_res["statevector_norm"],
+                "onehot_leakage": ev_res["onehot_leakage"],
+                "qiskit_numpy_max_divergence": ev_res["qiskit_numpy_max_divergence"],
+                "wall_time_sec": ev_res["wall_time_sec"],
+                "peak_rss_kib": ev_res["peak_rss_kib"],
+                "budget_spent": 1,
+                "budget_limit": 1,
+                "terminal_status": "COMPLETED",
+                "evaluator_metadata": ev_res.get("evaluator_metadata", {}),
+            }
+            validate_fixture_result(record)
+            return record
+
+        completed_record = budget.evaluate(fix_id, compute_callback)
+        results[fix_id] = completed_record
+
+    # Derived JSON export from SQLite
+    if export_json_path:
+        budget.export_results_json(
+            output_path=export_json_path,
+            metadata={
+                "experiment_id": auth_claims.get("experiment_id", "unknown"),
+                "evaluator_id": auth_claims.get("evaluator_id", "unknown"),
+                "export_time": time.time(),
+            },
+        )
+
+    # Preregistered statistical analysis
+    analysis_report = analyze_transfer_results(results)
+
+    return {
+        "status": "PASS",
+        "fixtures": results,
+        "statistical_analysis": analysis_report,
+    }
+
+
 def run_execute(auth_path: Path | None = None, secret: bytes | None = None) -> None:
     """Execute production QAOA transfer experiment.
 
-    Fails closed immediately if Task 31D-E authorization artifact is missing,
+    Fails closed immediately if Task 31D-E2 authorization artifact is missing,
     unverified, stale, or forged.
     """
-    print("[EXECUTE] Validating human authorization barrier for Task 31D-E...")
-    # This call terminates execution before any SQLite database is touched or any circuit evaluated
-    validate_authorization(auth_path=auth_path, secret=secret)
+    print("[EXECUTE] Validating human authorization barrier for Task 31D-E2...")
+    claims = validate_authorization(auth_path=auth_path, secret=secret)
+    # Even if authorization passes, real statevector execution remains deferred to Task 31D-E2
     raise NotImplementedError(
-        "Production QAOA statevector executor is NOT implemented in Task 31D-I. "
-        "Task 31D-E requires separate authorization."
+        "Production QAOA statevector executor is wired but production execution remains unauthorized. "
+        "Task 31D-E2 requires separate explicit human authorization."
     )
 
 

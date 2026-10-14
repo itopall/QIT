@@ -28,6 +28,8 @@ FROZEN_GAMMA = 5 * math.pi / 8
 FROZEN_BETA = 15 * math.pi / 8
 FROZEN_P = 1
 FROZEN_EVALUATOR_ID = "ideal_statevector_qaoa_p1"
+EXPECTED_EXPERIMENT_ID = "Task 31D-E2"
+EXPECTED_SCOPE = "production_experiment_execution"
 
 
 class UnauthorizedExecutionError(RuntimeError):
@@ -63,7 +65,7 @@ def validate_authorization(
     Fails closed if:
     - Artifact does not exist
     - Malformed JSON
-    - Experiment ID != 'Task 31D-E'
+    - Experiment ID != 'Task 31D-E2'
     - Task 31A protocol manifest digest mismatch
     - Task 31B fixture inventory digest mismatch
     - Evaluator identity mismatch
@@ -77,7 +79,7 @@ def validate_authorization(
     if not path.exists():
         raise UnauthorizedExecutionError(
             f"Execution authorization artifact missing at {path}. "
-            "Task 31D-E requires separate explicit human authorization."
+            f"{EXPECTED_EXPERIMENT_ID} requires separate explicit human authorization."
         )
 
     try:
@@ -96,10 +98,14 @@ def validate_authorization(
             "Authorization artifact must contain 'claims' dictionary and 'signature' string."
         )
 
-    # 2. Experiment ID
-    if claims.get("experiment_id") != "Task 31D-E":
+    # 2. Experiment ID and scope
+    if claims.get("experiment_id") != EXPECTED_EXPERIMENT_ID:
         raise UnauthorizedExecutionError(
-            f"Invalid experiment_id: {claims.get('experiment_id')} != 'Task 31D-E'"
+            f"Invalid experiment_id: {claims.get('experiment_id')} != '{EXPECTED_EXPERIMENT_ID}'"
+        )
+    if claims.get("scope") != EXPECTED_SCOPE:
+        raise UnauthorizedExecutionError(
+            f"Invalid scope: {claims.get('scope')} != '{EXPECTED_SCOPE}'"
         )
 
     # 3. Protocol and dataset bindings
