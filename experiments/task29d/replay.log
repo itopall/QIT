@@ -1,0 +1,6 @@
+PASS: both ordered 4096-shot arrays, counts, statistics and circuit exactly repeat
+PASS: counts reconstruct both ordered arrays
+PASS: independent oracle, first-hit and energy replay for both methods
+result_sha256=ef469ef454fff69b84e96f1fb60d4f684506d684886cca7f6c6f6c80348a0162
+run_py_sha256=fd9a9cb5b671eb1cdea488587fcf69d1f1afd68eb92ba3a458dca8642185457b
+compiled_qasm2_sha256=d1b991bda6cbe251ddb4e596e37861a772ba15f489dbec1c9d4aa8c6f1181ea6

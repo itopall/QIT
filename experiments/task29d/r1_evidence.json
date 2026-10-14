@@ -1,0 +1,43 @@
+{
+  "task": "29D-R1 OpenQASM2 evidence repair",
+  "baseline_result_sha256": "ef469ef454fff69b84e96f1fb60d4f684506d684886cca7f6c6f6c80348a0162",
+  "repaired_result_sha256": "7c3289499d293c51fd34ace0df5c5e2ef004bd743c5b2e2d5e8f16f9cc677bb2",
+  "run_py_sha256": "0cabcc6bb9a81d18ce67a8f18241594c39d2073f7ee4ab5ee48020627298e088",
+  "test_roundtrip_py_sha256": "bd9728e70acb10c7af937ea443f64a45b6d775f8f0e69ebd97e4a7fb26e93d96",
+  "qasm2_sha256": "ac05f66fd3919fe8bab9c68de159a91b6a7a4d73d6983935ba24f25427ac1fb3",
+  "commands": [
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m experiments.task29d.run > experiments/task29d/result.json",
+      "exit_code": 0
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m pytest -q -p no:cacheprovider experiments/task29d/test_roundtrip.py",
+      "exit_code": 0,
+      "result": "2 passed in 1.08s"
+    }
+  ],
+  "versions": {
+    "python": "3.10.12",
+    "qiskit": "2.5.2",
+    "qiskit_aer": "0.17.2"
+  },
+  "direct_qasm2_parse": true,
+  "roundtrip_statevector_max_error": 2.706168622523819e-16,
+  "qasm2_omitted_global_phase_radians": 5.4977871437821335,
+  "compiled_gate_counts": {
+    "u3": 182,
+    "cx": 93,
+    "measure": 11,
+    "barrier": 1
+  },
+  "compiled_depth": 73,
+  "baseline_qaoa_ordered_shots_exact_match": true,
+  "baseline_uniform_ordered_draws_exact_match": true,
+  "qaoa_ordered_sha256": "f3bf22bd02a56220a62b7d0cf8597358389e0e39d066ddadada1437fd762c8de",
+  "uniform_ordered_sha256": "486b404b64142b1bc2cd3ef0059003dca66106dd1ec48c018c6927e0969fb71d",
+  "qaoa_valid": 403,
+  "uniform_valid": 1833,
+  "math_basis_states": 2048,
+  "mixer_basis_states": 54,
+  "research_outcome": "NOT SUPPORTED"
+}
