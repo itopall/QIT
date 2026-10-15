@@ -353,6 +353,14 @@ def run_guarded_computation(
     - Captures and re-raises child exceptions with appropriate terminal statuses.
     - Full process reaping (zero zombie or orphaned processes).
     """
+    # Production-mode invariant: real quantum evolution requires hard cgroup enforcement
+    if getattr(target_fn, "__name__", "") == "execute_quantum_evolution":
+        if not enforce_hard_limit and cgroup_manager is None:
+            raise ResourceMonitorError(
+                "Real quantum evolution cannot be executed without enforce_hard_limit=True; sampled-RSS fallback is forbidden.",
+                terminal_status="RESOURCE_MONITOR_ERROR",
+            )
+
     kwargs = kwargs or {}
     read_fd, write_fd = os.pipe()
     barrier_read_fd, barrier_write_fd = os.pipe()
@@ -368,10 +376,43 @@ def run_guarded_computation(
             os.setpgrp()
 
             # Startup barrier: wait until parent attaches process to cgroup and releases
+            barrier_authorized = False
+            barrier_byte = b""
             try:
-                os.read(barrier_read_fd, 1)
+                while True:
+                    try:
+                        barrier_byte = os.read(barrier_read_fd, 1)
+                        break
+                    except InterruptedError:
+                        continue
+                if barrier_byte == b"1":
+                    barrier_authorized = True
             finally:
-                os.close(barrier_read_fd)
+                try:
+                    os.close(barrier_read_fd)
+                except Exception:
+                    pass
+
+            if not barrier_authorized:
+                # Barrier failed: EOF (parent died/aborted) or unexpected release byte
+                # Target computation MUST NEVER be invoked.
+                try:
+                    err_payload = pickle.dumps(
+                        {
+                            "status": "FATAL",
+                            "msg": f"Startup barrier authorization failed: received {barrier_byte!r}, expected b'1'",
+                        },
+                        protocol=pickle.HIGHEST_PROTOCOL,
+                    )
+                    os.write(write_fd, err_payload)
+                except Exception:
+                    pass
+                finally:
+                    try:
+                        os.close(write_fd)
+                    except Exception:
+                        pass
+                    os._exit(1)
 
             # Execute payload
             try:
@@ -550,6 +591,21 @@ def run_guarded_computation(
             f"Worker process killed by signal {termsig}.",
             terminal_status="WORKER_TERMINATED",
         )
+
+    # Check if worker sent fatal initialization error or exception before exit
+    if raw_bytes:
+        try:
+            data = pickle.loads(raw_bytes)
+            if data.get("status") == "FATAL":
+                raise WorkerTerminatedError(
+                    f"Worker encountered fatal initialization error: {data.get('msg')}",
+                    terminal_status="WORKER_TERMINATED",
+                )
+            if data.get("status") == "EXCEPTION":
+                exc = data["exc"]
+                raise exc
+        except (pickle.PickleError, KeyError):
+            pass
 
     if os.WIFEXITED(exit_status):
         exit_code = os.WEXITSTATUS(exit_status)

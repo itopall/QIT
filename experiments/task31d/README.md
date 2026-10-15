@@ -30,7 +30,7 @@ The infrastructure consists of eight modular components:
 2. **Scientific Pre-Execution Verifier ([`verifier.py`](verifier.py)):**
    - Validates candidate structures and combinatorial one-hot size $N_{\text{onehot}} = \prod |\text{candidates}(j)|$.
    - Confirms QUBO zero-energy ground state equality against independent classical oracle with 0 false positives and 0 false negatives.
-   - Observation `OBS-ORACLE-SCALE`: Production Task 31B fixtures feature scheduling instances with $n \in \{28, 32\}$ binary decision variables (earlier prototype subsets used $n \le 18$); classical backtracking oracle runtime scales accordingly.
+   - Observation `OBS-ORACLE-SCALE`: Across all 32 frozen production Task 31B fixtures, the number of binary QUBO variables and qubits is strictly bounded by $7 \le n \le 18$ ($n \le 18$, Gate C1). The total number of fixtures is $N = 32$ (with missing data shortfall threshold $N \ge 28$). Dense statevector allocation requires $2^n \times 16\text{ bytes} \le 2^{18} \times 16 = 4\text{ MiB}$ of raw amplitudes, well within the 1024 MiB resource limit. The classical backtracking oracle verified all 32 fixtures in Task 31B (0 false positives, 0 false negatives).
    - Locks quantum parameters: $p = 1$, $\gamma = 5\pi/8$, $\beta = 15\pi/8$.
 
 3. **Guarded Statevector Evaluator ([`evaluator.py`](evaluator.py)):**

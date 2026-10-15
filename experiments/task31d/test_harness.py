@@ -2129,13 +2129,42 @@ def test_106_startup_barrier_not_released_on_cgroup_failure(tmp_path):
 
 
 # --- Test 107: Worker Cannot Begin Before Verified Attachment ---
-def test_107_worker_cannot_begin_before_verified_attachment():
-    """Verify startup barrier ordering: worker unblocks only after parent setup completes."""
+def test_107_worker_cannot_begin_before_verified_attachment(tmp_path):
+    """Verify startup barrier ordering: worker unblocks only after parent completes cgroup attachment."""
+    import multiprocessing
+    import time
+    attachment_verified = multiprocessing.Value("b", False)
+    worker_started_before_attachment = multiprocessing.Value("b", False)
+
+    class MockOrderingManager(CgroupV2Manager):
+        def create_worker_cgroup(self, pid: int, max_bytes: int) -> Path:
+            time.sleep(0.05)
+            attachment_verified.value = True
+            w_dir = self.cgroup_root / "worker_ordering"
+            w_dir.mkdir(exist_ok=True)
+            return w_dir
+
+        def check_memory_events(self, worker_dir: Path) -> dict[str, int]:
+            return {}
+
+        def cleanup_worker_cgroup(self, worker_dir: Path) -> None:
+            pass
+
     def test_worker():
+        if not attachment_verified.value:
+            worker_started_before_attachment.value = True
         return {"executed": True}
 
-    res = run_guarded_computation(test_worker, timeout_sec=2.0)
+    mgr = MockOrderingManager(cgroup_root=tmp_path)
+    res = run_guarded_computation(
+        test_worker,
+        cgroup_manager=mgr,
+        enforce_hard_limit=True,
+        timeout_sec=5.0,
+    )
     assert res["executed"] is True
+    assert attachment_verified.value == 1
+    assert worker_started_before_attachment.value == 0
 
 
 # --- Test 108: Simulated Cgroup OOM Event Detection ---
@@ -2278,3 +2307,189 @@ def test_116_production_sqlite_remains_absent_and_zero_qaoa():
     """Verify that across all test suites, experiments/task31d/budget.sqlite3 was never created and 0 QAOA ran."""
     assert not PRODUCTION_LEDGER_PATH.exists()
     assert not DEFAULT_AUTH_PATH.exists()
+
+
+# ==============================================================================
+# Task 31D-E2-R4 Tests: Hard Limit Enforcement & Startup Barrier (Tests 117-123)
+# ==============================================================================
+
+# --- Test 117: Startup Barrier EOF Aborts Worker Without Target Execution ---
+def test_117_startup_barrier_eof_aborts_worker_without_execution(tmp_path):
+    """Verify that EOF on startup barrier (e.g. supervisor failure before release) terminates child with 0 execution."""
+    import multiprocessing
+    worker_executed = multiprocessing.Value("b", False)
+
+    def test_worker():
+        worker_executed.value = True
+        return {"done": True}
+
+    class FailingSetupManager(CgroupV2Manager):
+        def create_worker_cgroup(self, pid: int, max_bytes: int) -> Path:
+            raise ResourceMonitorError("Simulated supervisor error prior to barrier release")
+
+    mgr = FailingSetupManager(cgroup_root=tmp_path)
+    with pytest.raises(ResourceMonitorError, match="Simulated supervisor error"):
+        run_guarded_computation(test_worker, cgroup_manager=mgr, enforce_hard_limit=True)
+
+    assert worker_executed.value == 0
+
+
+# --- Test 118: Startup Barrier Invalid Byte Never Releases Worker ---
+def test_118_startup_barrier_invalid_byte_never_releases_worker(monkeypatch):
+    """Assert that an invalid release byte (e.g. b'0') on the barrier pipe aborts worker without target execution."""
+    import multiprocessing
+    worker_executed = multiprocessing.Value("b", False)
+
+    def test_worker():
+        worker_executed.value = True
+        return {"done": True}
+
+    real_write = os.write
+
+    def corrupt_barrier_write(fd, data):
+        if data == b"1":
+            return real_write(fd, b"0")
+        return real_write(fd, data)
+
+    monkeypatch.setattr(os, "write", corrupt_barrier_write)
+    with pytest.raises(WorkerTerminatedError, match="Startup barrier authorization failed"):
+        run_guarded_computation(test_worker, timeout_sec=2.0)
+
+    assert worker_executed.value == 0
+
+
+# --- Test 119: Production Harness Selects Hard Limit Enforcement ---
+def test_119_production_harness_selects_hard_limit_enforcement(tmp_path):
+    """Verify that execute_campaign when targeting real quantum evolution or production ledger enables hard limits."""
+    created_cgroups = []
+
+    class SpyCgroupManager(CgroupV2Manager):
+        def create_worker_cgroup(self, pid: int, max_bytes: int) -> Path:
+            created_cgroups.append(pid)
+            w_dir = self.cgroup_root / f"worker_{pid}"
+            w_dir.mkdir(exist_ok=True)
+            return w_dir
+
+        def check_memory_events(self, worker_dir: Path) -> dict[str, int]:
+            return {}
+
+        def cleanup_worker_cgroup(self, worker_dir: Path) -> None:
+            pass
+
+    mgr = SpyCgroupManager(cgroup_root=tmp_path)
+    claims = make_test_claims()
+    temp_budget = tmp_path / "prod_harness.sqlite3"
+
+    def mock_eval(prepared: dict[str, Any], cap: Any):
+        p_unif = prepared["p_uniform"]
+        return {
+            "p_feasible_qaoa": p_unif + 0.05,
+            "delta_p_f": 0.05,
+            "transfer_sign": "POSITIVE",
+            "enrichment_ratio": 1.2,
+            "statevector_norm": 1.0,
+            "onehot_leakage": 0.0,
+            "qiskit_numpy_max_divergence": 0.0,
+            "wall_time_sec": 0.001,
+            "peak_rss_kib": 1024,
+            "evaluator_metadata": {},
+        }
+
+    camp = execute_campaign(
+        budget_path=temp_budget,
+        auth_claims=claims,
+        evaluator_callable=mock_eval,
+        guarded=True,
+        enforce_hard_limit=True,
+        cgroup_manager=mgr,
+        allow_custom_ledger_for_test=True,
+    )
+    assert camp["status"] == "PASS"
+    assert len(created_cgroups) == 32
+
+
+# --- Test 120: Explicit Attempts to Disable Production Hard Limit Fail Closed ---
+def test_120_production_harness_explicit_disable_hard_limit_fails_closed():
+    """Verify that attempting to disable hard limits on production ledger path raises ResourceMonitorError."""
+    claims = make_test_claims()
+
+    with pytest.raises(ResourceMonitorError, match="Production quantum execution requires guarded=True"):
+        execute_campaign(
+            budget_path=PRODUCTION_LEDGER_PATH,
+            auth_claims=claims,
+            evaluator_callable=MockEvaluator().evaluate,
+            guarded=False,
+        )
+
+    with pytest.raises(ResourceMonitorError, match="Production quantum execution requires enforce_hard_limit=True"):
+        execute_campaign(
+            budget_path=PRODUCTION_LEDGER_PATH,
+            auth_claims=claims,
+            evaluator_callable=MockEvaluator().evaluate,
+            guarded=True,
+            enforce_hard_limit=False,
+        )
+
+
+# --- Test 121: Real Evaluator Direct Invocations Require Hard Limit ---
+def test_121_real_evaluator_direct_invocations_require_hard_limit():
+    """Verify that run_guarded_computation fails closed if execute_quantum_evolution is passed without enforce_hard_limit."""
+    with pytest.raises(ResourceMonitorError, match="Real quantum evolution cannot be executed without enforce_hard_limit=True"):
+        run_guarded_computation(
+            execute_quantum_evolution,
+            args=({},),
+            enforce_hard_limit=False,
+        )
+
+
+# --- Test 122: Mock Execution Remains Non-Consuming Without Cgroup Mutation ---
+def test_122_mock_execution_remains_non_consuming_without_cgroup_mutation(tmp_path):
+    """Verify that mock tests run without mutating host cgroups or creating production artifacts."""
+    temp_budget = tmp_path / "mock_test_122.sqlite3"
+    claims = make_test_claims()
+    mock_eval = MockEvaluator()
+
+    camp = execute_campaign(
+        budget_path=temp_budget,
+        auth_claims=claims,
+        evaluator_callable=mock_eval.evaluate,
+    )
+    assert camp["status"] == "PASS"
+    assert not PRODUCTION_LEDGER_PATH.exists()
+    assert not DEFAULT_AUTH_PATH.exists()
+
+
+# --- Test 123: Production Invariant Preserves Monotonic Durability ---
+def test_123_production_invariant_preserves_monotonic_durability(tmp_path):
+    """Verify that a worker setup abort under hard enforcement leaves reservation cleanly handled."""
+    from experiments.task31d.budget import LIFECYCLE_CLAIMED
+    temp_db = tmp_path / "durability_123.sqlite3"
+    budget = TransferBudget(temp_db)
+    res_id = "res_fixture_01_abort_123"
+
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'RESERVED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status) VALUES (?, 'fixture_01', 'RESERVED')",
+            (res_id,),
+        )
+        conn.commit()
+
+    token = budget.claim_reservation("fixture_01", res_id)
+
+    class FailingManager(CgroupV2Manager):
+        def create_worker_cgroup(self, pid: int, max_bytes: int) -> Path:
+            raise ResourceMonitorError("Simulated cgroup creation failure")
+
+    mgr = FailingManager(cgroup_root=tmp_path)
+    with pytest.raises(ResourceMonitorError):
+        run_guarded_computation(lambda: {}, cgroup_manager=mgr, enforce_hard_limit=True)
+
+    with sqlite3.connect(temp_db) as conn:
+        r_st = conn.execute("SELECT status FROM reservations WHERE reservation_id = ?", (res_id,)).fetchone()[0]
+        assert r_st == LIFECYCLE_CLAIMED

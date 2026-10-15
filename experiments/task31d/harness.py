@@ -38,6 +38,7 @@ from experiments.task31d.analysis import (
     analyze_transfer_results,
 )
 from experiments.task31d.resource_guard import (
+    ResourceMonitorError,
     run_guarded_computation,
 )
 from experiments.task31d.authorization import (
@@ -143,6 +144,8 @@ def run_test(
     fixture_id: str = "fixture_01",
     evaluator: MockEvaluator | None = None,
     guarded: bool = False,
+    enforce_hard_limit: bool = False,
+    cgroup_manager: Any = None,
 ) -> dict[str, Any]:
     """Execute test mode: non-consuming mock evaluation using an isolated temporary ledger."""
     print(f"[TEST] Initializing non-consuming test mode using ledger: {temp_budget_path}")
@@ -164,7 +167,12 @@ def run_test(
 
     def compute(res_id: str):
         if guarded:
-            return run_guarded_computation(evaluator.evaluate, args=(prepared, res_id))
+            return run_guarded_computation(
+                evaluator.evaluate,
+                args=(prepared, res_id),
+                enforce_hard_limit=enforce_hard_limit,
+                cgroup_manager=cgroup_manager,
+            )
         return evaluator.evaluate(prepared, res_id)
 
     ev_result = budget.evaluate(fixture_id, compute)
@@ -202,15 +210,39 @@ def execute_campaign(
     auth_claims: dict[str, Any],
     evaluator_callable: Callable[[dict[str, Any], Any], dict[str, Any]],
     export_json_path: Path | None = None,
-    guarded: bool = False,
+    guarded: bool | None = None,
+    enforce_hard_limit: bool | None = None,
+    cgroup_manager: Any = None,
     allow_custom_ledger_for_test: bool = False,
 ) -> dict[str, Any]:
     """Execute a guarded 32-fixture campaign following the mandatory production ordering.
 
     Fails closed if authorization is invalid or parameters diverge.
+    Production QAOA execution strictly requires hard cgroup limits (enforce_hard_limit=True).
     """
     verify_scientific_configuration(FROZEN_GAMMA, FROZEN_BETA, FROZEN_P)
     fixtures = load_all_fixtures()
+
+    is_real_evaluator = (evaluator_callable is execute_quantum_evolution)
+    is_production_ledger = (Path(budget_path).resolve() == PRODUCTION_LEDGER_PATH.resolve())
+
+    # Production-mode invariant: real quantum evolution or production ledger MUST enforce hard limits
+    if is_real_evaluator or is_production_ledger:
+        if guarded is False:
+            raise ResourceMonitorError(
+                "Production quantum execution requires guarded=True; un-guarded execution is forbidden.",
+                terminal_status="RESOURCE_MONITOR_ERROR",
+            )
+        if enforce_hard_limit is False and cgroup_manager is None:
+            raise ResourceMonitorError(
+                "Production quantum execution requires enforce_hard_limit=True; sampled-RSS fallback is forbidden.",
+                terminal_status="RESOURCE_MONITOR_ERROR",
+            )
+        effective_guarded = True
+        effective_hard_limit = True
+    else:
+        effective_guarded = bool(guarded) if guarded is not None else False
+        effective_hard_limit = bool(enforce_hard_limit) if enforce_hard_limit is not None else False
 
     budget = TransferBudget(
         path=budget_path,
@@ -257,8 +289,13 @@ def execute_campaign(
                 # Mock testing path with mock evaluator
                 eval_arg = res_id
 
-            if guarded:
-                ev_res = run_guarded_computation(evaluator_callable, args=(prepared, eval_arg))
+            if effective_guarded:
+                ev_res = run_guarded_computation(
+                    evaluator_callable,
+                    args=(prepared, eval_arg),
+                    enforce_hard_limit=effective_hard_limit,
+                    cgroup_manager=cgroup_manager,
+                )
             else:
                 ev_res = evaluator_callable(prepared, eval_arg)
             record = {
