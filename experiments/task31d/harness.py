@@ -39,6 +39,7 @@ from experiments.task31d.analysis import (
 )
 from experiments.task31d.resource_guard import (
     ResourceMonitorError,
+    is_real_quantum_evaluator,
     run_guarded_computation,
 )
 from experiments.task31d.authorization import (
@@ -223,17 +224,22 @@ def execute_campaign(
     verify_scientific_configuration(FROZEN_GAMMA, FROZEN_BETA, FROZEN_P)
     fixtures = load_all_fixtures()
 
-    is_real_evaluator = (evaluator_callable is execute_quantum_evolution)
+    is_real_evaluator = is_real_quantum_evaluator(evaluator_callable)
     is_production_ledger = (Path(budget_path).resolve() == PRODUCTION_LEDGER_PATH.resolve())
 
-    # Production-mode invariant: real quantum evolution or production ledger MUST enforce hard limits
+    # Production-mode invariant: real quantum evolution or production ledger MUST enforce hard limits with trusted manager
     if is_real_evaluator or is_production_ledger:
+        if cgroup_manager is not None:
+            raise ResourceMonitorError(
+                "Custom cgroup_manager injection is strictly forbidden for real quantum execution or production ledger.",
+                terminal_status="RESOURCE_MONITOR_ERROR",
+            )
         if guarded is False:
             raise ResourceMonitorError(
                 "Production quantum execution requires guarded=True; un-guarded execution is forbidden.",
                 terminal_status="RESOURCE_MONITOR_ERROR",
             )
-        if enforce_hard_limit is False and cgroup_manager is None:
+        if enforce_hard_limit is False:
             raise ResourceMonitorError(
                 "Production quantum execution requires enforce_hard_limit=True; sampled-RSS fallback is forbidden.",
                 terminal_status="RESOURCE_MONITOR_ERROR",
@@ -280,7 +286,7 @@ def execute_campaign(
                     allow_custom_ledger_for_test=allow_custom_ledger_for_test,
                 )
                 eval_arg = capability
-            elif evaluator_callable is execute_quantum_evolution:
+            elif is_real_evaluator:
                 # Real evaluator attempted on temporary ledger without test authorization
                 # Must not pass raw string; attempting capability claim will fail closed
                 capability = budget.claim_execution_capability(fix_id, res_id)
@@ -294,7 +300,7 @@ def execute_campaign(
                     evaluator_callable,
                     args=(prepared, eval_arg),
                     enforce_hard_limit=effective_hard_limit,
-                    cgroup_manager=cgroup_manager,
+                    cgroup_manager=cgroup_manager if not (is_real_evaluator or is_production_ledger) else None,
                 )
             else:
                 ev_res = evaluator_callable(prepared, eval_arg)

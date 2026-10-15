@@ -36,7 +36,7 @@ The infrastructure consists of eight modular components:
 3. **Guarded Statevector Evaluator ([`evaluator.py`](evaluator.py)):**
    - Decouples classical preparation from quantum evolution.
    - `prepare_classical_structures()`: Pure classical validation, QUBO construction, and static memory estimation. Permitted pre-reservation.
-   - `execute_quantum_evolution()`: Evolving initial $W$-state circuit, diagonal cost phase, and XY ring mixer with independent NumPy cross-verification ($< 10^{-12}$ divergence). Requires a verified, authenticated `QuantumExecutionCapability`.
+   - `execute_quantum_evolution()`: Evolving initial $W$-state circuit, diagonal cost phase, and XY ring mixer with independent NumPy cross-verification ($< 10^{-12}$ divergence). Requires a verified, authenticated `QuantumExecutionCapability` AND verified kernel-enforced execution containment (`verify_execution_boundary()`). Direct host-process calls fail closed before any statevector allocation.
    - Evaluator identity: `ideal_statevector_qaoa_p1` (v1.0.0).
 
 4. **Authoritative SQLite Budget & Result Store ([`budget.py`](budget.py)):**
@@ -175,6 +175,28 @@ The infrastructure consists of eight modular components:
 - Secondary T1 reporting schema compliance (F-03, Test 114)
 - Bootstrap administrative erratum v1 consistency (F-03, Test 115)
 - Production SQLite database remains absent & 0 QAOA ran (Test 116)
+- Startup barrier EOF terminates child with zero execution (Test 117)
+- Startup barrier invalid release byte terminates child without target execution (Test 118)
+- Production harness selects hard cgroup enforcement (Test 119)
+- Explicit attempts to disable hard limits on production ledger fail closed (Test 120)
+- Real evaluator direct invocation requires hard limit (Test 121)
+- Mock execution remains non-consuming without cgroup mutation (Test 122)
+- Production invariant preserves monotonic durability (Test 123)
+- Custom cgroup manager injection rejected on production ledger (R4-01, Test 124)
+- Custom cgroup manager injection rejected with real evaluator (R4-01, Test 125)
+- Test-only flag cannot override manager safety (R4-01, Test 126)
+- Test-only flag cannot override hard limit requirement (R4-01, Test 127)
+- Test-only flag cannot override guarded requirement (R4-01, Test 128)
+- Trusted manager selection enforced; introspection unwraps wrappers (R4-01, Test 129)
+- Direct evaluator call outside guarded worker fails before statevector (R4-02, Test 130)
+- Valid capability does not bypass resource isolation (R4-02, Test 131)
+- Incorrect cgroup identity fails closed (R4-02, Test 132)
+- Missing memory.max in cgroup hierarchy fails closed (R4-02, Test 133)
+- Incorrect memory.max fails closed (R4-02, Test 134)
+- Failed worker attachment prevents computation (R4-02, Test 135)
+- Single-use admission preserved and no second evaluation after failure (R4-02, Test 136)
+- Conforming worker cgroup hierarchy satisfies execution boundary check (Test 137)
+- Zero real QAOA and zero production artifacts after suite (Test 138)
 
 Run the complete test suite:
 ```bash
@@ -185,6 +207,6 @@ python3 -m pytest experiments/task31d/test_harness.py -v
 
 ## 4. Next Gate
 
-**`TASK31D_E2_FINAL_READ_ONLY_REAUDIT_REQUIRES_HUMAN_AUTHORIZATION`**
+**`TASK31D_E2_R5_FINAL_READ_ONLY_ACCEPTANCE_AUDIT`**
 
-Findings F-01 through F-06 are fully resolved and verified by 116 non-consuming tests. Real QAOA execution remains strictly unauthorized. Production execution of Task 31D-E2 requires separate human authorization and cryptographic signing.
+Findings R4-01 and R4-02 are fully resolved and verified by 138 non-consuming tests. Real QAOA execution remains strictly unauthorized. Production execution of Task 31D-E2 requires separate human authorization and cryptographic signing.

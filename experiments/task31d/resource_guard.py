@@ -328,6 +328,154 @@ def inspect_cgroup_environment(fs_prefix: Path | str = "/sys/fs/cgroup") -> dict
     return report
 
 
+def is_real_quantum_evaluator(fn: Any) -> bool:
+    """Identify if callable is or wraps the real quantum evolution evaluator.
+
+    Checks function identity, unwrapped attributes, module name, and qualname
+    to prevent evasion via aliases, wrappers, or string renames.
+    """
+    if fn is None:
+        return False
+
+    current = fn
+    seen = set()
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+
+        # Check object identity against evaluator module if loaded
+        evaluator_mod = sys.modules.get("experiments.task31d.evaluator")
+        if evaluator_mod is not None:
+            real_fn = getattr(evaluator_mod, "execute_quantum_evolution", None)
+            if real_fn is not None and current is real_fn:
+                return True
+
+        name = getattr(current, "__name__", "")
+        if name == "execute_quantum_evolution":
+            return True
+
+        qualname = getattr(current, "__qualname__", "")
+        if "execute_quantum_evolution" in qualname:
+            return True
+
+        mod = getattr(current, "__module__", "")
+        if "evaluator" in mod and "quantum" in name:
+            return True
+
+        next_fn = getattr(current, "__wrapped__", None)
+        if next_fn is None:
+            next_fn = getattr(current, "func", None)
+        current = next_fn
+
+    return False
+
+
+def verify_execution_boundary(
+    *,
+    proc_cgroup_path: Path | str = "/proc/self/cgroup",
+    fs_prefix: Path | str = "/sys/fs/cgroup",
+    expected_max_bytes: int = DEFAULT_MAX_RSS_BYTES,
+) -> None:
+    """Verify kernel-enforced execution containment of the current worker process.
+
+    Fails closed before any statevector allocation if:
+    - /proc/self/cgroup is missing, inaccessible, or does not contain cgroup v2.
+    - Process is not in a dedicated worker cgroup (leaf directory must start with 'qit_worker_').
+    - Dedicated worker cgroup directory does not exist on disk.
+    - Current process PID is not verified in cgroup.procs.
+    - memory.max is missing, unreadable, or does not match expected_max_bytes (1024 MiB).
+
+    Direct calls from an ordinary host process or uncontained worker are immediately rejected.
+    """
+    proc_file = Path(proc_cgroup_path)
+    if not proc_file.exists():
+        raise ResourceMonitorError(
+            f"Execution boundary violation: cgroup file '{proc_file}' does not exist; process is uncontained.",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        )
+
+    try:
+        proc_content = proc_file.read_text()
+    except Exception as exc:
+        raise ResourceMonitorError(
+            f"Execution boundary violation: failed to read '{proc_file}': {exc}",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        ) from exc
+
+    cgroup_rel = None
+    for line in proc_content.splitlines():
+        parts = line.strip().split(":")
+        if len(parts) >= 3 and parts[0] in ("0", ""):
+            cgroup_rel = parts[2].lstrip("/")
+            break
+
+    if not cgroup_rel:
+        raise ResourceMonitorError(
+            "Execution boundary violation: no cgroup v2 entry found in process cgroup table.",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        )
+
+    rel_path = Path(cgroup_rel)
+    if not rel_path.name.startswith("qit_worker_"):
+        raise ResourceMonitorError(
+            f"Execution boundary violation: process is running in cgroup '{cgroup_rel}', "
+            f"which is not a dedicated worker cgroup (expected 'qit_worker_*'). Ordinary host calls forbidden.",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        )
+
+    fs_dir = Path(fs_prefix)
+    worker_dir = fs_dir / cgroup_rel
+    if not worker_dir.exists() or not worker_dir.is_dir():
+        raise ResourceMonitorError(
+            f"Execution boundary violation: worker cgroup directory '{worker_dir}' does not exist.",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        )
+
+    procs_file = worker_dir / "cgroup.procs"
+    if not procs_file.exists():
+        raise ResourceMonitorError(
+            f"Execution boundary violation: 'cgroup.procs' missing in worker cgroup '{worker_dir}'.",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        )
+
+    try:
+        attached_pids = procs_file.read_text().split()
+    except Exception as exc:
+        raise ResourceMonitorError(
+            f"Execution boundary violation: failed to read '{procs_file}': {exc}",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        ) from exc
+
+    current_pid = str(os.getpid())
+    if current_pid not in attached_pids:
+        raise ResourceMonitorError(
+            f"Execution boundary violation: current pid {current_pid} is not attached to worker cgroup "
+            f"'{worker_dir}' (attached: {attached_pids}).",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        )
+
+    max_file = worker_dir / "memory.max"
+    if not max_file.exists():
+        raise ResourceMonitorError(
+            f"Execution boundary violation: 'memory.max' missing in worker cgroup '{worker_dir}'.",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        )
+
+    try:
+        max_str = max_file.read_text().strip()
+    except Exception as exc:
+        raise ResourceMonitorError(
+            f"Execution boundary violation: failed to read '{max_file}': {exc}",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        ) from exc
+
+    if max_str != str(expected_max_bytes):
+        raise ResourceMonitorError(
+            f"Execution boundary violation: memory.max limit mismatch: '{max_str}' != '{expected_max_bytes}'. "
+            f"1024 MiB kernel hard limit is required.",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        )
+
+
 def run_guarded_computation(
     target_fn: Callable[..., Any],
     args: tuple[Any, ...] = (),
@@ -353,9 +501,14 @@ def run_guarded_computation(
     - Captures and re-raises child exceptions with appropriate terminal statuses.
     - Full process reaping (zero zombie or orphaned processes).
     """
-    # Production-mode invariant: real quantum evolution requires hard cgroup enforcement
-    if getattr(target_fn, "__name__", "") == "execute_quantum_evolution":
-        if not enforce_hard_limit and cgroup_manager is None:
+    # Production-mode invariant: real quantum evolution requires hard cgroup enforcement and trusted manager
+    if is_real_quantum_evaluator(target_fn):
+        if cgroup_manager is not None:
+            raise ResourceMonitorError(
+                "Custom cgroup_manager injection is strictly forbidden for real quantum evolution.",
+                terminal_status="RESOURCE_MONITOR_ERROR",
+            )
+        if not enforce_hard_limit:
             raise ResourceMonitorError(
                 "Real quantum evolution cannot be executed without enforce_hard_limit=True; sampled-RSS fallback is forbidden.",
                 terminal_status="RESOURCE_MONITOR_ERROR",
@@ -450,7 +603,10 @@ def run_guarded_computation(
 
     # 1. Setup Cgroup v2 hard limit barrier
     if enforce_hard_limit or cgroup_manager is not None:
-        mgr = cgroup_manager or CgroupV2Manager()
+        if is_real_quantum_evaluator(target_fn):
+            mgr = CgroupV2Manager()
+        else:
+            mgr = cgroup_manager or CgroupV2Manager()
         try:
             worker_cgroup_dir = mgr.create_worker_cgroup(pid, max_rss_bytes)
             cgroup_active = True

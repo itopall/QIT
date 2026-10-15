@@ -35,6 +35,7 @@ from experiments.task31d.authorization import (
     QuantumExecutionCapability,
     verify_execution_capability,
 )
+from experiments.task31d.resource_guard import verify_execution_boundary
 from experiments.task31d.verifier import (
     FROZEN_BETA,
     FROZEN_GAMMA,
@@ -218,6 +219,9 @@ def execute_quantum_evolution(
 
     # Full security verification of capability, authorization claims, fixture binding, and SQLite state
     verify_execution_capability(capability, prepared, allow_custom_ledger_for_test=allow_custom_ledger_for_test)
+
+    # Independent kernel-enforced execution boundary check: fails closed before any statevector allocation
+    verify_execution_boundary()
 
     ev_start = time.perf_counter()
     n = prepared["n_qubits"]

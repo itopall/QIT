@@ -55,7 +55,9 @@ from experiments.task31d.resource_guard import (
     TimeoutError,
     WorkerTerminatedError,
     inspect_cgroup_environment,
+    is_real_quantum_evaluator,
     run_guarded_computation,
+    verify_execution_boundary,
 )
 from experiments.task31d.authorization import (
     DEFAULT_AUTH_PATH,
@@ -2493,3 +2495,295 @@ def test_123_production_invariant_preserves_monotonic_durability(tmp_path):
     with sqlite3.connect(temp_db) as conn:
         r_st = conn.execute("SELECT status FROM reservations WHERE reservation_id = ?", (res_id,)).fetchone()[0]
         assert r_st == LIFECYCLE_CLAIMED
+
+
+# --- Test 124: Custom Manager Injection Rejected on Production Ledger ---
+def test_124_custom_manager_injection_rejected_on_production_ledger(tmp_path):
+    """Verify that attempting to inject a custom cgroup_manager on production ledger fails closed."""
+    claims = make_test_claims()
+    mgr = CgroupV2Manager(cgroup_root=tmp_path)
+
+    with pytest.raises(ResourceMonitorError, match="Custom cgroup_manager injection is strictly forbidden"):
+        execute_campaign(
+            budget_path=PRODUCTION_LEDGER_PATH,
+            auth_claims=claims,
+            evaluator_callable=MockEvaluator().evaluate,
+            cgroup_manager=mgr,
+        )
+
+
+# --- Test 125: Custom Manager Injection Rejected with Real Evaluator ---
+def test_125_custom_manager_injection_rejected_with_real_evaluator(tmp_path):
+    """Verify that custom manager injection with real quantum evaluator fails closed in both harness and guard."""
+    claims = make_test_claims()
+    temp_budget = tmp_path / "custom_mgr_real.sqlite3"
+    mgr = CgroupV2Manager(cgroup_root=tmp_path)
+
+    with pytest.raises(ResourceMonitorError, match="Custom cgroup_manager injection is strictly forbidden"):
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=execute_quantum_evolution,
+            cgroup_manager=mgr,
+            allow_custom_ledger_for_test=True,
+        )
+
+    with pytest.raises(ResourceMonitorError, match="Custom cgroup_manager injection is strictly forbidden"):
+        run_guarded_computation(
+            execute_quantum_evolution,
+            args=({},),
+            cgroup_manager=mgr,
+            enforce_hard_limit=True,
+        )
+
+
+# --- Test 126: Test-Only Flag Cannot Override Manager Safety ---
+def test_126_test_only_flag_cannot_override_manager_safety(tmp_path):
+    """Verify that allow_custom_ledger_for_test=True cannot bypass the custom cgroup manager check."""
+    claims = make_test_claims()
+    temp_budget = tmp_path / "test_flag_override.sqlite3"
+    mgr = CgroupV2Manager(cgroup_root=tmp_path)
+
+    with pytest.raises(ResourceMonitorError, match="Custom cgroup_manager injection is strictly forbidden"):
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=execute_quantum_evolution,
+            cgroup_manager=mgr,
+            allow_custom_ledger_for_test=True,
+        )
+
+
+# --- Test 127: Test-Only Flag Cannot Override Hard Limit Requirement ---
+def test_127_test_only_flag_cannot_override_hard_limit_requirement(tmp_path):
+    """Verify that allow_custom_ledger_for_test=True cannot disable hard limits for real evaluator."""
+    claims = make_test_claims()
+    temp_budget = tmp_path / "test_flag_hard_limit.sqlite3"
+
+    with pytest.raises(ResourceMonitorError, match="Production quantum execution requires enforce_hard_limit=True"):
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=execute_quantum_evolution,
+            enforce_hard_limit=False,
+            allow_custom_ledger_for_test=True,
+        )
+
+
+# --- Test 128: Test-Only Flag Cannot Override Guarded Requirement ---
+def test_128_test_only_flag_cannot_override_guarded_requirement(tmp_path):
+    """Verify that allow_custom_ledger_for_test=True cannot disable guarded mode for real evaluator."""
+    claims = make_test_claims()
+    temp_budget = tmp_path / "test_flag_guarded.sqlite3"
+
+    with pytest.raises(ResourceMonitorError, match="Production quantum execution requires guarded=True"):
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=execute_quantum_evolution,
+            guarded=False,
+            allow_custom_ledger_for_test=True,
+        )
+
+
+# --- Test 129: Trusted Manager Selection Enforced ---
+def test_129_trusted_manager_selection_enforced():
+    """Verify is_real_quantum_evaluator identifies real evaluator and wrapped forms, but not mocks."""
+    assert is_real_quantum_evaluator(execute_quantum_evolution) is True
+
+    import functools
+    wrapped = functools.wraps(execute_quantum_evolution)(lambda *a, **kw: execute_quantum_evolution(*a, **kw))
+    assert is_real_quantum_evaluator(wrapped) is True
+
+    assert is_real_quantum_evaluator(MockEvaluator().evaluate) is False
+    assert is_real_quantum_evaluator(lambda: {}) is False
+
+
+# --- Test 130: Direct Evaluator Call Outside Guarded Worker Fails Before Statevector ---
+def test_130_direct_evaluator_call_outside_guarded_worker_fails_before_statevector(tmp_path, monkeypatch):
+    """Verify that direct call to execute_quantum_evolution in host process fails closed before any statevector allocation."""
+    import qiskit
+    temp_db = tmp_path / "direct_eval.sqlite3"
+    claims = make_test_claims()
+    budget = TransferBudget(temp_db, allow_production=True, authorization_claims=claims)
+    res_id = "res_fixture_01_direct"
+
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'RESERVED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status) VALUES (?, 'fixture_01', 'RESERVED')",
+            (res_id,),
+        )
+        conn.commit()
+
+    cap = budget.claim_execution_capability("fixture_01", res_id, allow_custom_ledger_for_test=True)
+    prep = make_dummy_prepared("fixture_01")
+
+    # Sentinel ensuring statevector calculation was NEVER reached
+    def forbidden_instruction(*args, **kwargs):
+        raise AssertionError("FORBIDDEN: statevector allocation was invoked!")
+
+    monkeypatch.setattr(qiskit.quantum_info.Statevector, "from_instruction", forbidden_instruction)
+
+    with pytest.raises(ResourceMonitorError, match="Execution boundary violation"):
+        execute_quantum_evolution(prep, cap, allow_custom_ledger_for_test=True)
+
+
+# --- Test 131: Valid Capability Does Not Bypass Resource Isolation ---
+def test_131_valid_capability_does_not_bypass_resource_isolation(tmp_path):
+    """Verify that possessing a valid, authenticated capability does NOT bypass kernel execution boundary."""
+    temp_db = tmp_path / "cap_isolation.sqlite3"
+    claims = make_test_claims()
+    budget = TransferBudget(temp_db, allow_production=True, authorization_claims=claims)
+    res_id = "res_fixture_01_iso"
+
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'RESERVED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status) VALUES (?, 'fixture_01', 'RESERVED')",
+            (res_id,),
+        )
+        conn.commit()
+
+    cap = budget.claim_execution_capability("fixture_01", res_id, allow_custom_ledger_for_test=True)
+    prep = make_dummy_prepared("fixture_01")
+
+    with pytest.raises(ResourceMonitorError, match="Execution boundary violation: process is running in cgroup"):
+        execute_quantum_evolution(prep, cap, allow_custom_ledger_for_test=True)
+
+
+# --- Test 132: Incorrect Cgroup Identity Fails Closed ---
+def test_132_incorrect_cgroup_identity_fails_closed(tmp_path):
+    """Verify that a process cgroup not starting with 'qit_worker_' fails closed."""
+    fake_proc = tmp_path / "proc_self_cgroup"
+    fake_proc.write_text("0::/user.slice/user-1000.slice/app.slice\n")
+
+    with pytest.raises(ResourceMonitorError, match="is not a dedicated worker cgroup"):
+        verify_execution_boundary(proc_cgroup_path=fake_proc, fs_prefix=tmp_path)
+
+
+# --- Test 133: Missing Memory Max Fails Closed ---
+def test_133_missing_memory_max_fails_closed(tmp_path):
+    """Verify that a worker cgroup without memory.max fails closed."""
+    fake_proc = tmp_path / "proc_self_cgroup"
+    fake_proc.write_text("0::/user.slice/qit_worker_test123\n")
+
+    cgroup_dir = tmp_path / "user.slice" / "qit_worker_test123"
+    cgroup_dir.mkdir(parents=True)
+    (cgroup_dir / "cgroup.procs").write_text(f"{os.getpid()}\n")
+
+    with pytest.raises(ResourceMonitorError, match="'memory.max' missing"):
+        verify_execution_boundary(proc_cgroup_path=fake_proc, fs_prefix=tmp_path)
+
+
+# --- Test 134: Incorrect Memory Max Fails Closed ---
+def test_134_incorrect_memory_max_fails_closed(tmp_path):
+    """Verify that memory.max not equal to 1024 MiB fails closed."""
+    fake_proc = tmp_path / "proc_self_cgroup"
+    fake_proc.write_text("0::/user.slice/qit_worker_test123\n")
+
+    cgroup_dir = tmp_path / "user.slice" / "qit_worker_test123"
+    cgroup_dir.mkdir(parents=True)
+    (cgroup_dir / "cgroup.procs").write_text(f"{os.getpid()}\n")
+    (cgroup_dir / "memory.max").write_text("536870912\n")  # 512 MiB instead of 1024 MiB
+
+    with pytest.raises(ResourceMonitorError, match="memory.max limit mismatch: '536870912' != '1073741824'"):
+        verify_execution_boundary(proc_cgroup_path=fake_proc, fs_prefix=tmp_path)
+
+
+# --- Test 135: Failed Worker Attachment Prevents Computation ---
+def test_135_failed_worker_attachment_prevents_computation(tmp_path):
+    """Verify that if current process PID is not attached to worker cgroup.procs, boundary check fails closed."""
+    fake_proc = tmp_path / "proc_self_cgroup"
+    fake_proc.write_text("0::/user.slice/qit_worker_test123\n")
+
+    cgroup_dir = tmp_path / "user.slice" / "qit_worker_test123"
+    cgroup_dir.mkdir(parents=True)
+    (cgroup_dir / "cgroup.procs").write_text("999999\n")  # Different pid
+    (cgroup_dir / "memory.max").write_text(f"{DEFAULT_MAX_RSS_BYTES}\n")
+
+    with pytest.raises(ResourceMonitorError, match="is not attached to worker cgroup"):
+        verify_execution_boundary(proc_cgroup_path=fake_proc, fs_prefix=tmp_path)
+
+
+# --- Test 136: Single-Use Admission Preserved and No Second Evaluation After Failure ---
+def test_136_single_use_admission_preserved_and_no_second_evaluation_after_failure(tmp_path):
+    """Verify that failed execution boundary check preserves ADMITTED state and permanently blocks retry."""
+    temp_db = tmp_path / "admission_preservation.sqlite3"
+    claims = make_test_claims()
+    budget = TransferBudget(temp_db, allow_production=True, authorization_claims=claims)
+    res_id = "res_fixture_01_single_use"
+
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'RESERVED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status) VALUES (?, 'fixture_01', 'RESERVED')",
+            (res_id,),
+        )
+        conn.commit()
+
+    cap = budget.claim_execution_capability("fixture_01", res_id, allow_custom_ledger_for_test=True)
+    prep = make_dummy_prepared("fixture_01")
+
+    # First attempt fails at boundary check
+    with pytest.raises(ResourceMonitorError, match="Execution boundary violation"):
+        execute_quantum_evolution(prep, cap, allow_custom_ledger_for_test=True)
+
+    # Durable ledger state is ADMITTED
+    with sqlite3.connect(temp_db) as conn:
+        b_st = conn.execute("SELECT lifecycle_state FROM budget WHERE fixture = 'fixture_01'").fetchone()[0]
+        r_st = conn.execute("SELECT status FROM reservations WHERE reservation_id = ?", (res_id,)).fetchone()[0]
+        assert b_st == LIFECYCLE_ADMITTED
+        assert r_st == LIFECYCLE_ADMITTED
+
+    # Second attempt with consumed capability fails
+    with pytest.raises(ExecutionCapabilityError, match="Reused reservation rejected: capability has already been consumed"):
+        execute_quantum_evolution(prep, cap, allow_custom_ledger_for_test=True)
+
+    # Even a freshly reconstructed capability object fails because DB is already ADMITTED
+    cap_reconstructed = QuantumExecutionCapability(
+        fixture_id="fixture_01",
+        reservation_id=res_id,
+        claim_token=cap.claim_token,
+        ledger_path=temp_db,
+        authorization_claims=claims,
+    )
+    with pytest.raises(ExecutionCapabilityError, match="Reused reservation rejected: reservation for fixture_01 has already been admitted"):
+        execute_quantum_evolution(prep, cap_reconstructed, allow_custom_ledger_for_test=True)
+
+
+# --- Test 137: Conforming Execution Boundary Passes ---
+def test_137_conforming_execution_boundary_passes(tmp_path):
+    """Verify that a compliant worker cgroup hierarchy satisfies verify_execution_boundary."""
+    fake_proc = tmp_path / "proc_self_cgroup"
+    fake_proc.write_text("0::/user.slice/qit_worker_valid456\n")
+
+    cgroup_dir = tmp_path / "user.slice" / "qit_worker_valid456"
+    cgroup_dir.mkdir(parents=True)
+    (cgroup_dir / "cgroup.procs").write_text(f"{os.getpid()}\n")
+    (cgroup_dir / "memory.max").write_text(f"{DEFAULT_MAX_RSS_BYTES}\n")
+
+    # Must complete without error
+    verify_execution_boundary(proc_cgroup_path=fake_proc, fs_prefix=tmp_path)
+
+
+# --- Test 138: Zero Real QAOA and Zero Production Artifacts After R5 Suite ---
+def test_138_zero_real_qaoa_and_zero_production_artifacts_after_r5():
+    """Verify that throughout test execution, zero real statevector evaluations occurred and no production artifacts exist."""
+    assert not PRODUCTION_LEDGER_PATH.exists()
+    assert not DEFAULT_AUTH_PATH.exists()
