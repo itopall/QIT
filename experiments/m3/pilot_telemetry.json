@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "meta": {
+    "task": "Task 1B Pilot: Aer Finite-Shot Simulation Execution",
+    "gate": "G-M3-1B-PILOT / SIMULATION_EXECUTION",
+    "verdict": "PASS",
+    "git_head": "246516eb2fea76327399704777464ff56c148c11",
+    "qiskit_version": "2.5.2",
+    "aer_version": "0.17.2",
+    "python_version": "3.10.12",
+    "linux_kernel": "6.8.0-138-generic",
+    "timestamp_iso": "2026-10-15T20:27:30+03:00"
+  },
+  "authorization": {
+    "authority": "HUMAN_APPROVED \u2014 LIMITED LOCAL AER PILOT",
+    "fixtures": [
+      "fixture_05",
+      "fixture_18",
+      "fixture_29"
+    ],
+    "shot_budgets": [
+      256,
+      4096
+    ],
+    "allowed_repeat": 0,
+    "max_runs": 6,
+    "max_total_shots": 13056,
+    "actual_runs": 6,
+    "actual_total_shots": 13056
+  },
+  "input_integrity": {
+    "task31d_results_sha256": "207f06b2b3e304671691d68666585dbae89a089607cb643d860bdca322d8f470",
+    "fixtures_verified": {
+      "fixture_05": "8ee3e69d9e0bf2373f6e18ffe666d0af6ab1c3bad4bccb81e32bade58ccfe41b",
+      "fixture_18": "d4c0973126cce673dbc4120f9bea9cf4888b924f558d587959f8652893418c2b",
+      "fixture_29": "80410bd3bf6d1b517af45853729aac8989358e784b8c69ccb402d198635abe85"
+    }
+  },
+  "campaign_telemetry": {
+    "total_wall_time_sec": 0.6296421510051005,
+    "watchdog_limit_sec": 180.0,
+    "peak_rss_kib_across_runs": 90276,
+    "all_runs_clean_exit": true
+  },
+  "run_telemetry": [
+    {
+      "run_id": "run_01",
+      "fixture_id": "fixture_05",
+      "slot": 5,
+      "n_qubits": 7,
+      "shot_budget_K": 256,
+      "seed": 20311815,
+      "telemetry": {
+        "wall_time_sec": 0.08578272498562,
+        "peak_rss_bytes": 78798848,
+        "peak_rss_kib": 76952,
+        "exit_code": 0,
+        "termination_signal": null,
+        "terminal_status": "COMPLETED"
+      },
+      "circuit_depth": 42,
+      "circuit_num_gates": 86
+    },
+    {
+      "run_id": "run_02",
+      "fixture_id": "fixture_05",
+      "slot": 5,
+      "n_qubits": 7,
+      "shot_budget_K": 4096,
+      "seed": 20312215,
+      "telemetry": {
+        "wall_time_sec": 0.05571624098229222,
+        "peak_rss_bytes": 78614528,
+        "peak_rss_kib": 76772,
+        "exit_code": 0,
+        "termination_signal": null,
+        "terminal_status": "COMPLETED"
+      },
+      "circuit_depth": 42,
+      "circuit_num_gates": 86
+    },
+    {
+      "run_id": "run_03",
+      "fixture_id": "fixture_18",
+      "slot": 18,
+      "n_qubits": 12,
+      "shot_budget_K": 256,
+      "seed": 20441815,
+      "telemetry": {
+        "wall_time_sec": 0.04100076199392788,
+        "peak_rss_bytes": 79446016,
+        "peak_rss_kib": 77584,
+        "exit_code": 0,
+        "termination_signal": null,
+        "terminal_status": "COMPLETED"
+      },
+      "circuit_depth": 75,
+      "circuit_num_gates": 220
+    },
+    {
+      "run_id": "run_04",
+      "fixture_id": "fixture_18",
+      "slot": 18,
+      "n_qubits": 12,
+      "shot_budget_K": 4096,
+      "seed": 20442215,
+      "telemetry": {
+        "wall_time_sec": 0.05777215099078603,
+        "peak_rss_bytes": 79933440,
+        "peak_rss_kib": 78060,
+        "exit_code": 0,
+        "termination_signal": null,
+        "terminal_status": "COMPLETED"
+      },
+      "circuit_depth": 75,
+      "circuit_num_gates": 220
+    },
+    {
+      "run_id": "run_05",
+      "fixture_id": "fixture_29",
+      "slot": 29,
+      "n_qubits": 18,
+      "shot_budget_K": 256,
+      "seed": 20551815,
+      "telemetry": {
+        "wall_time_sec": 0.15079034797963686,
+        "peak_rss_bytes": 91742208,
+        "peak_rss_kib": 89592,
+        "exit_code": 0,
+        "termination_signal": null,
+        "terminal_status": "COMPLETED"
+      },
+      "circuit_depth": 108,
+      "circuit_num_gates": 498
+    },
+    {
+      "run_id": "run_06",
+      "fixture_id": "fixture_29",
+      "slot": 29,
+      "n_qubits": 18,
+      "shot_budget_K": 4096,
+      "seed": 20552215,
+      "telemetry": {
+        "wall_time_sec": 0.13994458099477924,
+        "peak_rss_bytes": 92442624,
+        "peak_rss_kib": 90276,
+        "exit_code": 0,
+        "termination_signal": null,
+        "terminal_status": "COMPLETED"
+      },
+      "circuit_depth": 108,
+      "circuit_num_gates": 498
+    }
+  ]
+}
