@@ -52,6 +52,7 @@ from experiments.task31d.budget import (
     PRODUCTION_LEDGER_PATH,
     TransferBudget,
     TransferBudgetExceeded,
+    validate_safe_export_path,
 )
 from experiments.task31d.evaluator import (
     execute_quantum_evolution,
@@ -250,6 +251,9 @@ def execute_campaign(
         effective_guarded = bool(guarded) if guarded is not None else False
         effective_hard_limit = bool(enforce_hard_limit) if enforce_hard_limit is not None else False
 
+    if export_json_path is not None:
+        validate_safe_export_path(export_json_path, budget_path)
+
     budget = TransferBudget(
         path=budget_path,
         allow_production=True,
@@ -391,6 +395,8 @@ def run_execute(
             "Production quantum execution requires enforce_hard_limit=True; sampled-RSS fallback is forbidden.",
             terminal_status="RESOURCE_MONITOR_ERROR",
         )
+    if export_json_path is not None:
+        validate_safe_export_path(export_json_path, PRODUCTION_LEDGER_PATH)
 
     print("[EXECUTE] Validating human authorization barrier for Task 31D-E2...")
     claims = validate_authorization(auth_path=auth_path, secret=secret)
@@ -420,6 +426,49 @@ def run_execute(
         term_status = getattr(exc, "terminal_status", type(exc).__name__)
         print(f"[EXECUTE] Production execution terminated with status: {term_status}: {exc}", file=sys.stderr)
         raise
+
+
+def prompt_authorization_secret() -> bytes:
+    """Prompt securely for the Task 31D authorization secret via terminal getpass.
+
+    Fails closed if:
+    - Terminal is non-interactive (stdin not a tty)
+    - getpass falls back to visible terminal input (GetPassWarning)
+    - Input is aborted via EOFError or KeyboardInterrupt
+    - Secret is empty or whitespace-only
+    """
+    import getpass
+    import warnings
+
+    if not hasattr(sys.stdin, "isatty") or not sys.stdin.isatty():
+        raise UnauthorizedExecutionError(
+            "Interactive terminal required for secure authorization secret entry. "
+            "Non-interactive execution is forbidden."
+        )
+
+    try:
+        with warnings.catch_warnings():
+            warnings.filterwarnings("error", category=getpass.GetPassWarning)
+            raw_secret = getpass.getpass("Enter Task 31D authorization secret: ")
+    except getpass.GetPassWarning as warn:
+        raise UnauthorizedExecutionError(
+            f"Secure terminal input unavailable (echo fallback forbidden): {warn}"
+        ) from warn
+    except (EOFError, KeyboardInterrupt) as err:
+        raise UnauthorizedExecutionError(
+            f"Authorization secret entry aborted: {type(err).__name__}"
+        ) from err
+    except Exception as exc:
+        raise UnauthorizedExecutionError(
+            f"Failed to read authorization secret: {exc}"
+        ) from exc
+
+    if not raw_secret or not raw_secret.strip():
+        raise UnauthorizedExecutionError(
+            "Empty authorization secret rejected. Valid human authorization required."
+        )
+
+    return raw_secret.encode("utf-8")
 
 
 def main() -> None:
@@ -462,7 +511,8 @@ def main() -> None:
             parser.error("--temp-budget is required when --mode test is specified.")
         run_test(temp_budget_path=args.temp_budget, fixture_id=args.fixture)
     elif args.mode == "execute":
-        run_execute(auth_path=args.auth_path, export_json_path=args.export_json)
+        secret = prompt_authorization_secret()
+        run_execute(auth_path=args.auth_path, secret=secret, export_json_path=args.export_json)
 
 
 if __name__ == "__main__":

@@ -47,6 +47,73 @@ FORBIDDEN_HISTORICAL_PATHS: tuple[Path, ...] = (
     (ROOT / "experiments/task29h/budget.sqlite3").resolve(),
     (ROOT / "experiments/task30d/budget.sqlite3").resolve(),
 )
+PRODUCTION_AUTH_PATH = (ROOT / "experiments/task31d/authorization.json").resolve()
+PROTECTED_EXPORT_DIRECTORIES: tuple[Path, ...] = (
+    (ROOT / "experiments/task31a").resolve(),
+    (ROOT / "fixtures/task31b").resolve(),
+    (ROOT / "experiments/task31c").resolve(),
+)
+
+
+def get_sqlite_sidecars(db_path: Path | str) -> set[Path]:
+    """Return set of resolved paths for a SQLite database and its journal/WAL/SHM sidecars."""
+    p = Path(db_path).resolve()
+    return {
+        p,
+        Path(f"{p}-journal").resolve(),
+        Path(f"{p}-wal").resolve(),
+        Path(f"{p}-shm").resolve(),
+    }
+
+
+def validate_safe_export_path(
+    output_path: Path | str,
+    current_ledger_path: Path | str | None = None,
+) -> Path:
+    """Validate that an export destination does not collide with protected scientific or ledger files.
+
+    Guarantees:
+    - Resolves destination path consistently, including symlinks.
+    - Rejects destination colliding with current ledger or its sidecars (-journal, -wal, -shm).
+    - Rejects destination colliding with canonical production ledger or its sidecars.
+    - Rejects destination colliding with production authorization artifact.
+    - Rejects destination colliding with historical ledgers (Task 29H, 30D) or their sidecars.
+    - Rejects destination inside protected directories:
+        experiments/task31a/, fixtures/task31b/, experiments/task31c/
+    - Rejects symlink targets resolving into any protected path or directory.
+    - Rejects collisions even if the target file does not yet exist.
+    - Fails closed by raising BudgetSecurityError before any file or directory write.
+    """
+    raw_path = Path(output_path)
+    resolved = raw_path.resolve()
+    abs_path = Path(os.path.abspath(raw_path))
+
+    # Collect all protected single-file targets (ledgers, sidecars, auth artifact)
+    protected_files: set[Path] = {
+        PRODUCTION_AUTH_PATH,
+        *get_sqlite_sidecars(PRODUCTION_LEDGER_PATH),
+    }
+    if current_ledger_path is not None:
+        protected_files.update(get_sqlite_sidecars(current_ledger_path))
+    for hist in FORBIDDEN_HISTORICAL_PATHS:
+        protected_files.update(get_sqlite_sidecars(hist))
+
+    for candidate in (resolved, abs_path):
+        if candidate in protected_files:
+            raise BudgetSecurityError(
+                f"Security violation: export destination collides with protected artifact or ledger sidecar: {candidate}"
+            )
+        for prot_dir in PROTECTED_EXPORT_DIRECTORIES:
+            try:
+                candidate.relative_to(prot_dir)
+                raise BudgetSecurityError(
+                    f"Security violation: export destination is inside protected directory: {candidate} (protected: {prot_dir})"
+                )
+            except ValueError:
+                pass
+
+    return resolved
+
 
 LIFECYCLE_UNUSED = "UNUSED"
 LIFECYCLE_RESERVED = "RESERVED"
@@ -568,7 +635,7 @@ class TransferBudget:
 
         Uses write-to-temp and atomic replace. SQLite remains the authoritative store.
         """
-        dest_path = Path(output_path).resolve()
+        dest_path = validate_safe_export_path(output_path, self.path)
         completed = self.get_completed_results()
         payload = {
             "metadata": metadata or {},

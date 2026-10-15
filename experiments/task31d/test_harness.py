@@ -87,11 +87,15 @@ from experiments.task31d.budget import (
     LIFECYCLE_COMPLETED,
     LIFECYCLE_FAILED,
     LIFECYCLE_RESERVED,
+    PRODUCTION_AUTH_PATH,
     PRODUCTION_LEDGER_PATH,
+    PROTECTED_EXPORT_DIRECTORIES,
     BudgetSecurityError,
     TransferBudget,
     TransferBudgetExceeded,
     admit_execution_reservation,
+    get_sqlite_sidecars,
+    validate_safe_export_path,
 )
 from experiments.task31d.evaluator import (
     execute_quantum_evolution,
@@ -101,6 +105,8 @@ from experiments.task31d.evaluator import (
 from experiments.task31d.harness import (
     MockEvaluator,
     execute_campaign,
+    main,
+    prompt_authorization_secret,
     run_execute,
     run_inspect,
     run_test,
@@ -3184,3 +3190,322 @@ def test_155_zero_actual_cgroup_mutation_and_zero_qaoa():
         assert len(worker_dirs) == 0, f"Host cgroup leaked: {worker_dirs}"
     assert not PRODUCTION_LEDGER_PATH.exists()
     assert not DEFAULT_AUTH_PATH.exists()
+
+
+# ============================================================================
+# TASK 31D-E4.1: TARGETED PRE-PRODUCTION CLOSURE TESTS (156-175)
+# ============================================================================
+
+# --- Test 156: Canonical Production SQLite Destination Rejected ---
+def test_156_export_canonical_production_sqlite_destination_rejected(tmp_path):
+    """Verify that export to canonical production ledger path is strictly rejected."""
+    budget = TransferBudget(tmp_path / "temp_ledger.sqlite3")
+    with pytest.raises(BudgetSecurityError, match="collides with protected artifact or ledger sidecar"):
+        budget.export_results_json(PRODUCTION_LEDGER_PATH)
+
+
+# --- Test 157: Production authorization.json Destination Rejected ---
+def test_157_export_production_authorization_json_destination_rejected(tmp_path):
+    """Verify that export to production authorization.json path is strictly rejected."""
+    budget = TransferBudget(tmp_path / "temp_ledger.sqlite3")
+    with pytest.raises(BudgetSecurityError, match="collides with protected artifact or ledger sidecar"):
+        budget.export_results_json(PRODUCTION_AUTH_PATH)
+
+
+# --- Test 158: Historical SQLite Destinations Rejected ---
+def test_158_export_historical_sqlite_destinations_rejected(tmp_path):
+    """Verify that export to historical Task 29H and Task 30D ledgers is strictly rejected."""
+    budget = TransferBudget(tmp_path / "temp_ledger.sqlite3")
+    for historical in FORBIDDEN_HISTORICAL_PATHS:
+        with pytest.raises(BudgetSecurityError, match="collides with protected artifact or ledger sidecar"):
+            budget.export_results_json(historical)
+
+
+# --- Test 159: Frozen Task 31A Directory Destination Rejected ---
+def test_159_export_frozen_task31a_directory_destination_rejected(tmp_path):
+    """Verify that export to any existing or new file in experiments/task31a/ is rejected."""
+    budget = TransferBudget(tmp_path / "temp_ledger.sqlite3")
+    target_existing = ROOT / "experiments/task31a/preregistration.md"
+    target_new = ROOT / "experiments/task31a/nonexistent_test_export.json"
+
+    with pytest.raises(BudgetSecurityError, match="inside protected directory"):
+        budget.export_results_json(target_existing)
+
+    with pytest.raises(BudgetSecurityError, match="inside protected directory"):
+        budget.export_results_json(target_new)
+
+
+# --- Test 160: Task 31B Fixture Directory Destination Rejected ---
+def test_160_export_task31b_fixture_directory_destination_rejected(tmp_path):
+    """Verify that export to any file in fixtures/task31b/ is rejected."""
+    budget = TransferBudget(tmp_path / "temp_ledger.sqlite3")
+    target_manifest = ROOT / "fixtures/task31b/sha256.json"
+    target_fixture = ROOT / "fixtures/task31b/fixture_01/canonical.json"
+    target_new = ROOT / "fixtures/task31b/new_fixture_file.json"
+
+    with pytest.raises(BudgetSecurityError, match="inside protected directory"):
+        budget.export_results_json(target_manifest)
+
+    with pytest.raises(BudgetSecurityError, match="inside protected directory"):
+        budget.export_results_json(target_fixture)
+
+    with pytest.raises(BudgetSecurityError, match="inside protected directory"):
+        budget.export_results_json(target_new)
+
+
+# --- Test 161: Task 31C Directory Destination Rejected ---
+def test_161_export_task31c_directory_destination_rejected(tmp_path):
+    """Verify that export to any file in experiments/task31c/ is rejected."""
+    budget = TransferBudget(tmp_path / "temp_ledger.sqlite3")
+    target_baseline = ROOT / "experiments/task31c/classical_results.json"
+    target_new = ROOT / "experiments/task31c/derived_output.json"
+
+    with pytest.raises(BudgetSecurityError, match="inside protected directory"):
+        budget.export_results_json(target_baseline)
+
+    with pytest.raises(BudgetSecurityError, match="inside protected directory"):
+        budget.export_results_json(target_new)
+
+
+# --- Test 162: Symlink-Based Protected Path Rejected ---
+def test_162_export_symlink_based_protected_path_rejected(tmp_path):
+    """Verify that export paths resolving via symlinks to protected targets are rejected."""
+    budget = TransferBudget(tmp_path / "temp_ledger.sqlite3")
+
+    # 1. Symlink pointing to production authorization path
+    symlink_auth = tmp_path / "symlink_auth.json"
+    try:
+        symlink_auth.symlink_to(PRODUCTION_AUTH_PATH)
+        with pytest.raises(BudgetSecurityError, match="collides with protected artifact"):
+            budget.export_results_json(symlink_auth)
+    except OSError:
+        pass  # Skip if symlink creation not permitted by OS
+
+    # 2. Symlink directory pointing into experiments/task31a/
+    symlink_dir = tmp_path / "sym_task31a"
+    try:
+        symlink_dir.symlink_to(ROOT / "experiments/task31a")
+        with pytest.raises(BudgetSecurityError, match="inside protected directory"):
+            budget.export_results_json(symlink_dir / "overwritten.json")
+    except OSError:
+        pass
+
+
+# --- Test 163: SQLite Sidecar Destination Rejected ---
+def test_163_export_sqlite_sidecar_destination_rejected(tmp_path):
+    """Verify that export to journal, WAL, or SHM sidecars of ledgers is rejected."""
+    ledger_path = tmp_path / "active_ledger.sqlite3"
+    budget = TransferBudget(ledger_path)
+
+    # Check sidecars of current ledger
+    for sidecar in (f"{ledger_path}-wal", f"{ledger_path}-journal", f"{ledger_path}-shm"):
+        with pytest.raises(BudgetSecurityError, match="collides with protected artifact or ledger sidecar"):
+            budget.export_results_json(Path(sidecar))
+
+    # Check sidecars of production ledger
+    for sidecar in (f"{PRODUCTION_LEDGER_PATH}-wal", f"{PRODUCTION_LEDGER_PATH}-journal", f"{PRODUCTION_LEDGER_PATH}-shm"):
+        with pytest.raises(BudgetSecurityError, match="collides with protected artifact or ledger sidecar"):
+            budget.export_results_json(Path(sidecar))
+
+
+# --- Test 164: Rejected Export Destination Performs No Writes ---
+def test_164_export_rejected_destination_performs_no_writes(tmp_path):
+    """Verify that rejected export destinations cause zero writes or side effects on disk."""
+    ledger_path = tmp_path / "active_ledger.sqlite3"
+    budget = TransferBudget(ledger_path)
+    target = ROOT / "experiments/task31a/unwritten_probe.json"
+
+    assert not target.exists()
+    with pytest.raises(BudgetSecurityError):
+        budget.export_results_json(target)
+
+    assert not target.exists()
+    # Confirm no temp files leaked into task31a
+    leaked_temps = list((ROOT / "experiments/task31a").glob("*.tmp_*"))
+    assert len(leaked_temps) == 0
+
+
+# --- Test 165: Allowed Temporary-Directory JSON Export Remains Atomic ---
+def test_165_export_allowed_destination_remains_atomic(tmp_path):
+    """Verify that safe destination in temporary directory exports correctly and atomically."""
+    ledger_path = tmp_path / "active_ledger.sqlite3"
+    budget = TransferBudget(ledger_path)
+    budget.evaluate("fixture_01", lambda r: {"p_feasible_qaoa": 0.5, "delta_p_f": 0.1})
+
+    export_path = tmp_path / "safe_exports" / "campaign_results.json"
+    dest = budget.export_results_json(export_path, metadata={"run_id": "test_165"})
+
+    assert dest == export_path.resolve()
+    assert export_path.exists()
+    content = json.loads(export_path.read_text(encoding="utf-8"))
+    assert content["metadata"]["run_id"] == "test_165"
+    assert "fixture_01" in content["fixtures"]
+    assert content["total_completed"] == 1
+
+
+# --- Test 166: Direct API Export Cannot Bypass Protection ---
+def test_166_export_direct_api_cannot_bypass_protection(tmp_path):
+    """Verify that validate_safe_export_path and TransferBudget.export_results_json cannot be bypassed directly."""
+    with pytest.raises(BudgetSecurityError):
+        validate_safe_export_path(PRODUCTION_AUTH_PATH)
+
+    with pytest.raises(BudgetSecurityError):
+        validate_safe_export_path(ROOT / "experiments/task31a/preregistration.md")
+
+    # In execute_campaign early validation
+    claims = make_test_claims()
+    with pytest.raises(BudgetSecurityError):
+        execute_campaign(
+            budget_path=tmp_path / "temp.sqlite3",
+            auth_claims=claims,
+            evaluator_callable=lambda p, c: {},
+            export_json_path=PRODUCTION_AUTH_PATH,
+        )
+
+    # In run_execute early validation
+    with pytest.raises(BudgetSecurityError):
+        run_execute(export_json_path=PRODUCTION_AUTH_PATH)
+
+
+# --- Test 167: Execute Mode Requests Hidden Secret Input ---
+def test_167_cli_execute_mode_requests_hidden_secret_input(tmp_path, monkeypatch):
+    """Verify that CLI execute mode securely prompts for authorization secret using getpass."""
+    prompt_called = []
+    fake_secret = "test_synthetic_secret_12345"
+
+    def mock_getpass(prompt=""):
+        prompt_called.append(prompt)
+        return fake_secret
+
+    monkeypatch.setattr("getpass.getpass", mock_getpass)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+
+    captured_args = {}
+
+    def mock_run_execute(**kwargs):
+        captured_args.update(kwargs)
+        return {"status": "PASS"}
+
+    monkeypatch.setattr("experiments.task31d.harness.run_execute", mock_run_execute)
+    monkeypatch.setattr(sys, "argv", ["harness.py", "--mode", "execute"])
+
+    main()
+
+    assert len(prompt_called) == 1
+    assert "authorization secret" in prompt_called[0].lower()
+    assert captured_args.get("secret") == fake_secret.encode("utf-8")
+
+
+# --- Test 168: CLI Secret Passed as Bytes to Authorization ---
+def test_168_cli_secret_passed_as_bytes_to_authorization(monkeypatch):
+    """Verify that prompt_authorization_secret returns bytes representation of input."""
+    raw = "sample_secret_key_bytes_1234"
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": raw)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+
+    secret = prompt_authorization_secret()
+    assert isinstance(secret, bytes)
+    assert secret == raw.encode("utf-8")
+
+
+# --- Test 169: CLI Empty Secret Fails Closed ---
+def test_169_cli_empty_secret_fails_closed(monkeypatch):
+    """Verify that empty or whitespace-only secret raises UnauthorizedExecutionError."""
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+
+    for empty_input in ("", "   ", "\t\n"):
+        monkeypatch.setattr("getpass.getpass", lambda prompt="", val=empty_input: val)
+        with pytest.raises(UnauthorizedExecutionError, match="Empty authorization secret rejected"):
+            prompt_authorization_secret()
+
+
+# --- Test 170: CLI EOF Fails Closed ---
+def test_170_cli_eof_fails_closed(monkeypatch):
+    """Verify that EOF or interruption during getpass fails closed immediately."""
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+
+    def raise_eof(prompt=""):
+        raise EOFError("Simulated EOF on terminal")
+
+    monkeypatch.setattr("getpass.getpass", raise_eof)
+    with pytest.raises(UnauthorizedExecutionError, match="Authorization secret entry aborted: EOFError"):
+        prompt_authorization_secret()
+
+    def raise_interrupt(prompt=""):
+        raise KeyboardInterrupt("Simulated Ctrl+C")
+
+    monkeypatch.setattr("getpass.getpass", raise_interrupt)
+    with pytest.raises(UnauthorizedExecutionError, match="Authorization secret entry aborted: KeyboardInterrupt"):
+        prompt_authorization_secret()
+
+
+# --- Test 171: CLI Non-Interactive Terminal Fails Closed ---
+def test_171_cli_non_interactive_terminal_fails_closed(monkeypatch):
+    """Verify that non-interactive terminal (stdin not a tty) fails closed before getpass."""
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
+
+    with pytest.raises(UnauthorizedExecutionError, match="Interactive terminal required"):
+        prompt_authorization_secret()
+
+
+# --- Test 172: CLI Inspect Mode Never Requests Secret ---
+def test_172_cli_inspect_mode_never_requests_secret(monkeypatch):
+    """Verify that inspect mode never prompts for or requires an authorization secret."""
+    def forbidden_getpass(prompt=""):
+        raise AssertionError("getpass MUST NOT be called in inspect mode!")
+
+    monkeypatch.setattr("getpass.getpass", forbidden_getpass)
+    monkeypatch.setattr(sys, "argv", ["harness.py", "--mode", "inspect"])
+
+    # Must complete cleanly without invoking getpass
+    main()
+
+
+# --- Test 173: CLI Secret Never Appears in Output or Exceptions ---
+def test_173_cli_secret_never_appears_in_output_or_exceptions(tmp_path, monkeypatch, capsys):
+    """Verify that secret value is never printed to stdout/stderr or leaked in exception strings."""
+    canary_secret = "CANARY_SECRET_LEAK_TEST_VALUE_998877"
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": canary_secret)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+
+    def failing_run_execute(**kwargs):
+        raise UnauthorizedExecutionError("Authorization signature verification failed.")
+
+    monkeypatch.setattr("experiments.task31d.harness.run_execute", failing_run_execute)
+    monkeypatch.setattr(sys, "argv", ["harness.py", "--mode", "execute"])
+
+    with pytest.raises(UnauthorizedExecutionError) as exc_info:
+        main()
+
+    captured = capsys.readouterr()
+    assert canary_secret not in captured.out
+    assert canary_secret not in captured.err
+    assert canary_secret not in str(exc_info.value)
+
+
+# --- Test 174: CLI Exposes No Plaintext Secret Argument ---
+def test_174_cli_exposes_no_plaintext_secret_argument(monkeypatch):
+    """Verify that --secret flag is not accepted by CLI argparse."""
+    monkeypatch.setattr(sys, "argv", ["harness.py", "--mode", "execute", "--secret", "exposed_secret"])
+    with pytest.raises(SystemExit):
+        main()
+
+
+# --- Test 175: Zero Real QAOA and Zero Production Artifacts After E4.1 ---
+def test_175_zero_real_qaoa_and_zero_production_artifacts_after_e4_1():
+    """Verify that no production SQLite ledger, auth artifact, or cgroup mutation occurred."""
+    assert not PRODUCTION_LEDGER_PATH.exists()
+    assert not DEFAULT_AUTH_PATH.exists()
+
+    prefix = Path("/sys/fs/cgroup")
+    if prefix.exists():
+        worker_dirs = list(prefix.glob("**/qit_worker_*"))
+        assert len(worker_dirs) == 0, f"Host cgroup leaked: {worker_dirs}"
+
+    for path, expected in [
+        (ROOT / "experiments/task29h/budget.sqlite3", "2997b46d86124634cb04f04387892b103845e96ddbb773cc8d27f97947bf53d8"),
+        (ROOT / "experiments/task30d/budget.sqlite3", "bf8f802cffeee7d82cdaecd390aa9716540c84d9ad9c57a8cac6767a87e16303"),
+    ]:
+        with open(path, "rb") as f:
+            actual = hashlib.sha256(f.read()).hexdigest()
+        assert actual == expected, f"Historical ledger modified: {path}"

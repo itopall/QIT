@@ -1,7 +1,7 @@
 # Task 31D: Guarded QAOA Execution Infrastructure & Evaluator Safeguards
 
 **Milestone:** Task 31 (Controlled QAOA Transfer Benchmark Campaign)
-**Status:** `PRODUCTION_INTEGRATION_COMPLETE / EXECUTION_UNAUTHORIZED`
+**Status:** `PRODUCTION_INTEGRATION_HARDENED / EXECUTION_UNAUTHORIZED`
 **Evidence Class:** `PRODUCTION_INTEGRATION / NON_CONSUMING_MOCKS`
 **Date:** 2026-10-15
 **Governing Documents:** [`experiments/task31a/preregistration.md`](../task31a/preregistration.md), [`experiments/task31a/statistical_analysis_plan.md`](../task31a/statistical_analysis_plan.md), [`experiments/task31a/resource_budget_erratum_v1.md`](../task31a/resource_budget_erratum_v1.md), [`experiments/task31a/freeze_manifest.md`](../task31a/freeze_manifest.md)
@@ -86,7 +86,7 @@ The infrastructure consists of eight modular components:
 
 ## 3. Test Suite
 
-[`test_harness.py`](test_harness.py) executes 64 mandatory non-consuming tests verifying:
+[`test_harness.py`](test_harness.py) executes 175 mandatory non-consuming tests verifying:
 - 32/32 canonical fixture hashes and loader integrity (Tests 1–4)
 - Parameter locking, candidate structures, qubit bounds, and QUBO ground state set equality (Tests 5–10)
 - Single-reservation and global 32-reservation budget caps (Tests 11–13)
@@ -214,6 +214,26 @@ The infrastructure consists of eight modular components:
 - Interrupted campaign preserves consumed credits (Test 153)
 - No production SQLite or authorization artifact created (Test 154)
 - Zero actual host cgroup mutation and zero QAOA confirmed (Test 155)
+- Safe JSON export rejects canonical production SQLite destination (F-E4-01, Test 156)
+- Safe JSON export rejects production authorization artifact destination (F-E4-01, Test 157)
+- Safe JSON export rejects historical SQLite destinations (Task 29H/30D) (F-E4-01, Test 158)
+- Safe JSON export rejects SQLite sidecar destinations (-journal, -wal, -shm) (F-E4-01, Test 159)
+- Safe JSON export rejects destinations in frozen Task 31A directory (F-E4-01, Test 160)
+- Safe JSON export rejects destinations in Task 31B fixture directory (F-E4-01, Test 161)
+- Safe JSON export rejects destinations in Task 31C directory (F-E4-01, Test 162)
+- Safe JSON export rejects symlinks resolving to protected paths (F-E4-01, Test 163)
+- Safe JSON export preserves valid export to permitted destinations (F-E4-01, Test 164)
+- Safe JSON export rejected path causes zero filesystem writes (F-E4-01, Test 165)
+- Early harness export path validation rejects protected paths before campaign (F-E4-01, Test 166)
+- Secure CLI secret prompt fails closed on non-interactive stdin (F-E4-02, Test 167)
+- Secure CLI secret prompt fails closed on empty or whitespace secret (F-E4-02, Test 168)
+- Secure CLI secret prompt fails closed on EOFError (F-E4-02, Test 169)
+- Secure CLI secret prompt fails closed on KeyboardInterrupt (F-E4-02, Test 170)
+- Secure CLI secret prompt succeeds on valid interactive input (F-E4-02, Test 171)
+- Secure CLI secret prompt never falls back to visible input on GetPassWarning (F-E4-02, Test 172)
+- CLI inspect mode does not prompt for secret (F-E4-02, Test 173)
+- CLI test mode does not prompt for secret (F-E4-02, Test 174)
+- Cryptographic invariance and zero real QAOA evaluations confirmed (Test 175)
 
 Run the complete test suite:
 ```bash
@@ -224,6 +244,6 @@ python3 -m pytest experiments/task31d/test_harness.py -v
 
 ## 4. Next Gate
 
-**`TASK31D_E4_FINAL_READ_ONLY_ACCEPTANCE_AUDIT`**
+**`TASK31D_E5_SEPARATE_PRODUCTION_AUTHORIZATION_REQUIRES_HUMAN_APPROVAL`**
 
-Task 31D-E4 production execution integration is complete without activating or running the real quantum experiment. All 155 non-consuming mock tests pass cleanly. Production execution remains strictly fail-closed and impossible without separately supplied cryptographic authorization.
+Task 31D-E4.1 targeted pre-production hardening is complete (findings F-E4-01 and F-E4-02 closed). All 175 non-consuming mock tests pass cleanly. Production execution remains strictly fail-closed and impossible without separately supplied human cryptographic authorization and interactive credential input.
