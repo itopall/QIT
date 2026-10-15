@@ -355,19 +355,71 @@ def execute_campaign(
     }
 
 
-def run_execute(auth_path: Path | None = None, secret: bytes | None = None) -> None:
-    """Execute production QAOA transfer experiment.
+def run_execute(
+    auth_path: Path | None = None,
+    secret: bytes | None = None,
+    export_json_path: Path | None = None,
+    cgroup_manager: Any = None,
+    guarded: bool | None = None,
+    enforce_hard_limit: bool | None = None,
+    campaign_runner: Callable[..., dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Execute production QAOA transfer experiment under cryptographic authorization.
 
     Fails closed immediately if Task 31D-E2 authorization artifact is missing,
-    unverified, stale, or forged.
+    unverified, stale, forged, or scope is unapproved.
+    Strictly enforces production invariants:
+    - Real quantum evaluator (execute_quantum_evolution) bound to authorized capability
+    - Canonical production SQLite ledger (experiments/task31d/budget.sqlite3)
+    - Kernel-enforced cgroup v2 hard limit (enforce_hard_limit=True)
+    - Subprocess isolation (guarded=True)
+    - Rejection of caller-supplied cgroup managers
+    - Zero retry on consumed reservations
     """
+    if cgroup_manager is not None:
+        raise ResourceMonitorError(
+            "Custom cgroup_manager injection is strictly forbidden for production execution.",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        )
+    if guarded is False:
+        raise ResourceMonitorError(
+            "Production quantum execution requires guarded=True; un-guarded execution is forbidden.",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        )
+    if enforce_hard_limit is False:
+        raise ResourceMonitorError(
+            "Production quantum execution requires enforce_hard_limit=True; sampled-RSS fallback is forbidden.",
+            terminal_status="RESOURCE_MONITOR_ERROR",
+        )
+
     print("[EXECUTE] Validating human authorization barrier for Task 31D-E2...")
     claims = validate_authorization(auth_path=auth_path, secret=secret)
-    # Even if authorization passes, real statevector execution remains deferred to Task 31D-E2
-    raise NotImplementedError(
-        "Production QAOA statevector executor is wired but production execution remains unauthorized. "
-        "Task 31D-E2 requires separate explicit human authorization."
-    )
+
+    if claims.get("scope") != "production_experiment_execution" or claims.get("production_execution_approved", True) is not True:
+        raise UnauthorizedExecutionError(
+            "Explicit production execution approval ('production_experiment_execution') is required."
+        )
+
+    approved_rev = claims.get("approved_revision", "unknown")
+    rev_display = approved_rev[:12] if len(approved_rev) >= 12 else approved_rev
+    print(f"[EXECUTE] Cryptographic authorization verified for revision {rev_display}.")
+    print("[EXECUTE] Wiring production campaign with real quantum evaluator and hard limits...")
+
+    runner = campaign_runner or execute_campaign
+    try:
+        return runner(
+            budget_path=PRODUCTION_LEDGER_PATH,
+            auth_claims=claims,
+            evaluator_callable=execute_quantum_evolution,
+            export_json_path=export_json_path,
+            guarded=True,
+            enforce_hard_limit=True,
+            cgroup_manager=None,
+        )
+    except Exception as exc:
+        term_status = getattr(exc, "terminal_status", type(exc).__name__)
+        print(f"[EXECUTE] Production execution terminated with status: {term_status}: {exc}", file=sys.stderr)
+        raise
 
 
 def main() -> None:
@@ -389,6 +441,18 @@ def main() -> None:
         default=None,
         help="Path to temporary SQLite budget ledger for test mode",
     )
+    parser.add_argument(
+        "--auth-path",
+        type=Path,
+        default=None,
+        help="Path to authorization JSON artifact for execute mode (default: experiments/task31d/authorization.json)",
+    )
+    parser.add_argument(
+        "--export-json",
+        type=Path,
+        default=None,
+        help="Path to export derived campaign results JSON",
+    )
     args = parser.parse_args()
 
     if args.mode == "inspect":
@@ -398,7 +462,7 @@ def main() -> None:
             parser.error("--temp-budget is required when --mode test is specified.")
         run_test(temp_budget_path=args.temp_budget, fixture_id=args.fixture)
     elif args.mode == "execute":
-        run_execute()
+        run_execute(auth_path=args.auth_path, export_json_path=args.export_json)
 
 
 if __name__ == "__main__":

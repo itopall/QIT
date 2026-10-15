@@ -101,6 +101,7 @@ from experiments.task31d.evaluator import (
 from experiments.task31d.harness import (
     MockEvaluator,
     execute_campaign,
+    run_execute,
     run_inspect,
     run_test,
 )
@@ -894,6 +895,12 @@ def make_test_claims(
         "max_evaluations": 32,
         "approved_revision": approved_revision or get_current_git_head(),
     }
+
+
+def make_signed_auth_payload(claims: dict[str, Any], secret: bytes) -> dict[str, Any]:
+    """Construct signed authorization artifact payload for synthetic testing."""
+    sig = compute_authorization_digest(claims, secret)
+    return {"claims": claims, "signature": sig}
 
 
 # --- Test 45: Arbitrary Non-Empty Reservation String Rejected ---
@@ -2785,5 +2792,395 @@ def test_137_conforming_execution_boundary_passes(tmp_path):
 # --- Test 138: Zero Real QAOA and Zero Production Artifacts After R5 Suite ---
 def test_138_zero_real_qaoa_and_zero_production_artifacts_after_r5():
     """Verify that throughout test execution, zero real statevector evaluations occurred and no production artifacts exist."""
+    assert not PRODUCTION_LEDGER_PATH.exists()
+    assert not DEFAULT_AUTH_PATH.exists()
+
+
+# ============================================================================
+# TASK 31D-E4: PRODUCTION EXECUTION INTEGRATION MOCK TESTS (139-155)
+# ============================================================================
+
+# --- Test 139: Missing Authorization Rejects Before Campaign Invocation ---
+def test_139_missing_authorization_rejects_before_campaign_invocation(tmp_path):
+    """Verify that run_execute with missing authorization fails closed before invoking campaign."""
+    nonexistent = tmp_path / "nonexistent_auth.json"
+    called = []
+
+    def mock_campaign(*args, **kwargs):
+        called.append(True)
+        return {"status": "PASS"}
+
+    with pytest.raises(UnauthorizedExecutionError, match="missing"):
+        run_execute(auth_path=nonexistent, secret=b"test_secret_32bytes_1234567890ab", campaign_runner=mock_campaign)
+
+    assert len(called) == 0
+    assert not PRODUCTION_LEDGER_PATH.exists()
+
+
+# --- Test 140: Invalid Signature Rejects Before Campaign Invocation ---
+def test_140_invalid_signature_rejects_before_campaign_invocation(tmp_path):
+    """Verify that run_execute with invalid/forged signature fails closed before invoking campaign."""
+    claims = make_test_claims()
+    bad_payload = {"claims": claims, "signature": "0" * 64}
+    auth_file = tmp_path / "bad_sig_auth.json"
+    auth_file.write_text(json.dumps(bad_payload))
+    called = []
+
+    def mock_campaign(*args, **kwargs):
+        called.append(True)
+        return {"status": "PASS"}
+
+    with pytest.raises(UnauthorizedExecutionError, match="signature verification failed"):
+        run_execute(auth_path=auth_file, secret=b"test_secret_32bytes_1234567890ab", campaign_runner=mock_campaign)
+
+    assert len(called) == 0
+    assert not PRODUCTION_LEDGER_PATH.exists()
+
+
+# --- Test 141: Valid Synthetic Authorization Reaches Only Mocked Campaign ---
+def test_141_valid_synthetic_authorization_reaches_mocked_campaign(tmp_path):
+    """Verify that valid synthetic authorization wires production path and reaches only the mocked campaign."""
+    secret = b"synthetic_secret_for_mock_test_1"
+    claims = make_test_claims(approved_revision=get_current_git_head())
+    payload = make_signed_auth_payload(claims, secret)
+    auth_file = tmp_path / "valid_synthetic_auth.json"
+    auth_file.write_text(json.dumps(payload))
+
+    captured = {}
+
+    def mock_campaign(**kwargs):
+        captured.update(kwargs)
+        return {"status": "PASS", "mocked": True}
+
+    res = run_execute(auth_path=auth_file, secret=secret, campaign_runner=mock_campaign)
+
+    assert res["status"] == "PASS"
+    assert res["mocked"] is True
+    assert captured["budget_path"] == PRODUCTION_LEDGER_PATH
+    assert captured["auth_claims"] == claims
+    assert captured["evaluator_callable"] is execute_quantum_evolution
+    assert captured["guarded"] is True
+    assert captured["enforce_hard_limit"] is True
+    assert captured["cgroup_manager"] is None
+    assert not PRODUCTION_LEDGER_PATH.exists()
+
+
+# --- Test 142: Exact Revision and Fixture Binding Enforced ---
+def test_142_exact_revision_and_fixture_binding_enforced(tmp_path):
+    """Verify that run_execute rejects stale revisions and mismatched fixture sets before campaign invocation."""
+    secret = b"synthetic_secret_for_mock_test_1"
+    called = []
+
+    def mock_campaign(**kwargs):
+        called.append(True)
+        return {"status": "PASS"}
+
+    # 1. Stale revision
+    stale_claims = make_test_claims(approved_revision="0" * 40)
+    auth_file = tmp_path / "stale_rev.json"
+    auth_file.write_text(json.dumps(make_signed_auth_payload(stale_claims, secret)))
+
+    with pytest.raises(UnauthorizedExecutionError, match="Stale revision"):
+        run_execute(auth_path=auth_file, secret=secret, campaign_runner=mock_campaign)
+
+    # 2. Missing fixture in inventory
+    bad_fixtures = list(AUTHORIZED_FIXTURES[:-1])
+    bad_fix_claims = make_test_claims(authorized_fixtures=bad_fixtures)
+    auth_file_fix = tmp_path / "bad_fix.json"
+    auth_file_fix.write_text(json.dumps(make_signed_auth_payload(bad_fix_claims, secret)))
+
+    with pytest.raises(UnauthorizedExecutionError, match="Authorized fixture set mismatch"):
+        run_execute(auth_path=auth_file_fix, secret=secret, campaign_runner=mock_campaign)
+
+    assert len(called) == 0
+    assert not PRODUCTION_LEDGER_PATH.exists()
+
+
+# --- Test 143: Production Path Rejects Custom Cgroup Managers ---
+def test_143_production_path_rejects_custom_cgroup_managers(tmp_path):
+    """Verify that run_execute rejects custom cgroup managers immediately before authorization or execution."""
+    mgr = CgroupV2Manager(cgroup_root=tmp_path)
+    called = []
+
+    def mock_campaign(**kwargs):
+        called.append(True)
+        return {"status": "PASS"}
+
+    with pytest.raises(ResourceMonitorError, match="Custom cgroup_manager injection is strictly forbidden"):
+        run_execute(cgroup_manager=mgr, campaign_runner=mock_campaign)
+
+    assert len(called) == 0
+
+
+# --- Test 144: Production Path Cannot Disable Hard Limits ---
+def test_144_production_path_cannot_disable_hard_limits():
+    """Verify that run_execute rejects attempts to set enforce_hard_limit=False."""
+    with pytest.raises(ResourceMonitorError, match="Production quantum execution requires enforce_hard_limit=True"):
+        run_execute(enforce_hard_limit=False)
+
+
+# --- Test 145: Production Path Cannot Disable Guarded Execution ---
+def test_145_production_path_cannot_disable_guarded_execution():
+    """Verify that run_execute rejects attempts to set guarded=False."""
+    with pytest.raises(ResourceMonitorError, match="Production quantum execution requires guarded=True"):
+        run_execute(guarded=False)
+
+
+# --- Test 146: Production Path Uses Expected Canonical Ledger ---
+def test_146_production_path_uses_expected_canonical_ledger(tmp_path):
+    """Verify that run_execute targets only the canonical production ledger path."""
+    secret = b"synthetic_secret_for_mock_test_1"
+    claims = make_test_claims()
+    auth_file = tmp_path / "canonical_ledger_auth.json"
+    auth_file.write_text(json.dumps(make_signed_auth_payload(claims, secret)))
+
+    captured_path = []
+
+    def mock_campaign(**kwargs):
+        captured_path.append(kwargs.get("budget_path"))
+        return {"status": "PASS"}
+
+    run_execute(auth_path=auth_file, secret=secret, campaign_runner=mock_campaign)
+    assert len(captured_path) == 1
+    assert captured_path[0] == PRODUCTION_LEDGER_PATH
+    assert not PRODUCTION_LEDGER_PATH.exists()
+
+
+# --- Test 147: Production Path Selects Real Evaluator Without Executing It ---
+def test_147_production_path_selects_real_evaluator_without_executing_it(tmp_path):
+    """Verify that run_execute selects execute_quantum_evolution, while mock campaign prevents invocation."""
+    secret = b"synthetic_secret_for_mock_test_1"
+    claims = make_test_claims()
+    auth_file = tmp_path / "real_eval_auth.json"
+    auth_file.write_text(json.dumps(make_signed_auth_payload(claims, secret)))
+
+    captured_evaluator = []
+
+    def mock_campaign(**kwargs):
+        captured_evaluator.append(kwargs.get("evaluator_callable"))
+        return {"status": "PASS"}
+
+    run_execute(auth_path=auth_file, secret=secret, campaign_runner=mock_campaign)
+    assert len(captured_evaluator) == 1
+    assert captured_evaluator[0] is execute_quantum_evolution
+
+
+# --- Test 148: Test Doubles Cannot Accidentally Execute Real Quantum Evolution ---
+def test_148_test_doubles_cannot_accidentally_execute_real_quantum_evolution(tmp_path, monkeypatch):
+    """Verify that test doubles attempting to invoke execute_quantum_evolution fail closed before Qiskit allocation."""
+    import qiskit
+    prep = make_dummy_prepared("fixture_01")
+
+    # Sentinel: Qiskit Statevector allocation MUST NEVER be reached
+    def forbidden_alloc(*args, **kwargs):
+        raise AssertionError("FORBIDDEN: Qiskit Statevector allocation was invoked!")
+
+    monkeypatch.setattr(qiskit.quantum_info.Statevector, "from_instruction", forbidden_alloc)
+
+    # 1. String token
+    with pytest.raises(ExecutionCapabilityError, match="Arbitrary reservation string rejected"):
+        execute_quantum_evolution(prep, reservation_token="mock_token_123")
+
+    # 2. Mock capability with invalid ledger
+    fake_cap = QuantumExecutionCapability(
+        fixture_id="fixture_01",
+        reservation_id="res_01",
+        claim_token="tok_01",
+        ledger_path=tmp_path / "fake.sqlite3",
+        authorization_claims=make_test_claims(),
+    )
+    with pytest.raises(ExecutionCapabilityError):
+        execute_quantum_evolution(prep, fake_cap)
+
+
+# --- Test 149: One-Time Budget Transitions Remain Atomic ---
+def test_149_one_time_budget_transitions_remain_atomic(tmp_path):
+    """Verify that reservation claiming and admission are strictly serialized and atomic."""
+    temp_db = tmp_path / "atomic_transitions.sqlite3"
+    claims = make_test_claims()
+    budget = TransferBudget(temp_db, allow_production=True, authorization_claims=claims)
+    res_id = "res_fixture_01_atomic"
+
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'RESERVED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status) VALUES (?, 'fixture_01', 'RESERVED')",
+            (res_id,),
+        )
+        conn.commit()
+
+    # Claim reservation
+    token = budget.claim_reservation("fixture_01", res_id)
+    assert token is not None
+
+    # Second claim fails
+    with pytest.raises(ExecutionCapabilityError, match="Reservation has already been claimed"):
+        budget.claim_reservation("fixture_01", res_id)
+
+    # Admit execution
+    admit_execution_reservation(temp_db, "fixture_01", res_id, token)
+
+    # Second admission fails
+    with pytest.raises(ExecutionCapabilityError, match="already been admitted"):
+        admit_execution_reservation(temp_db, "fixture_01", res_id, token)
+
+
+# --- Test 150: No Retry After Irreversible Credit Consumption ---
+def test_150_no_retry_after_irreversible_credit_consumption(tmp_path):
+    """Verify that once a reservation credit is committed, any failure prevents retries on that fixture."""
+    temp_db = tmp_path / "no_retry.sqlite3"
+    budget = TransferBudget(temp_db)
+
+    def failing_compute(res_id):
+        raise TimeoutError("Simulated execution timeout", terminal_status="TIMEOUT")
+
+    # First attempt fails
+    with pytest.raises(TimeoutError):
+        budget.evaluate("fixture_01", failing_compute)
+
+    state = budget.state()
+    assert state["fixtures"]["fixture_01"]["used"] == 1
+    assert state["fixtures"]["fixture_01"]["lifecycle_state"] == "TIMEOUT"
+
+    # Retry attempt is strictly blocked
+    with pytest.raises(TransferBudgetExceeded, match="Per-fixture budget exhausted"):
+        budget.evaluate("fixture_01", lambda r: {})
+
+
+# --- Test 151: Cgroup Setup Failure Classified According to Actual Reservation Timing ---
+def test_151_cgroup_setup_failure_classified_according_to_actual_reservation_timing(tmp_path):
+    """Verify that cgroup setup failure is consuming because reservation commitment precedes resource setup."""
+    temp_db = tmp_path / "cgroup_setup_failure.sqlite3"
+    budget = TransferBudget(temp_db)
+
+    def compute_with_cgroup_failure(res_id):
+        # By the time this runs, Step 1 in budget.evaluate has ALREADY committed reservation
+        with sqlite3.connect(temp_db) as conn:
+            used = conn.execute("SELECT used FROM budget WHERE fixture = 'fixture_01'").fetchone()[0]
+            assert used == 1  # Verified: credit was ALREADY spent before cgroup setup!
+        raise ResourceMonitorError("Cgroup v2 hard limit setup failed: delegation unavailable", terminal_status="RESOURCE_MONITOR_ERROR")
+
+    with pytest.raises(ResourceMonitorError, match="Cgroup v2 hard limit setup failed"):
+        budget.evaluate("fixture_01", compute_with_cgroup_failure)
+
+    state = budget.state()
+    assert state["fixtures"]["fixture_01"]["used"] == 1
+    assert state["fixtures"]["fixture_01"]["lifecycle_state"] == "RESOURCE_MONITOR_ERROR"
+
+    # Retry is blocked
+    with pytest.raises(TransferBudgetExceeded):
+        budget.evaluate("fixture_01", lambda r: {})
+
+
+# --- Test 152: Worker Failure Before and After Admission ---
+def test_152_worker_failure_before_and_after_admission(tmp_path):
+    """Verify budget consumption and failure recording for worker failures before and after admission."""
+    temp_db = tmp_path / "worker_failures.sqlite3"
+    claims = make_test_claims()
+    budget = TransferBudget(temp_db, allow_production=True, authorization_claims=claims)
+
+    # Case A: Worker crashes before admission
+    def worker_crash_before_admission(res_id):
+        budget.claim_execution_capability("fixture_01", res_id, allow_custom_ledger_for_test=True)
+        raise WorkerTerminatedError("Worker process killed by signal 9 before admission.", terminal_status="WORKER_TERMINATED")
+
+    with pytest.raises(WorkerTerminatedError):
+        budget.evaluate("fixture_01", worker_crash_before_admission)
+
+    assert budget.state()["fixtures"]["fixture_01"]["used"] == 1
+    assert budget.state()["fixtures"]["fixture_01"]["lifecycle_state"] == "WORKER_TERMINATED"
+
+    # Case B: Worker crashes after admission
+    def worker_crash_after_admission(res_id):
+        cap = budget.claim_execution_capability("fixture_02", res_id, allow_custom_ledger_for_test=True)
+        admit_execution_reservation(temp_db, "fixture_02", res_id, cap.claim_token)
+        raise WorkerTerminatedError("Worker process killed by signal 9 after admission.", terminal_status="WORKER_TERMINATED")
+
+    with pytest.raises(WorkerTerminatedError):
+        budget.evaluate("fixture_02", worker_crash_after_admission)
+
+    assert budget.state()["fixtures"]["fixture_02"]["used"] == 1
+    assert budget.state()["fixtures"]["fixture_02"]["lifecycle_state"] == "WORKER_TERMINATED"
+
+    # Neither can be retried
+    with pytest.raises(TransferBudgetExceeded):
+        budget.evaluate("fixture_01", lambda r: {})
+    with pytest.raises(TransferBudgetExceeded):
+        budget.evaluate("fixture_02", lambda r: {})
+
+
+# --- Test 153: Interrupted Campaign Preserves Consumed Credits ---
+def test_153_interrupted_campaign_preserves_consumed_credits(tmp_path):
+    """Verify that interrupting a campaign preserves consumed credits and prevents re-evaluation."""
+    temp_db = tmp_path / "interrupted_campaign.sqlite3"
+    claims = make_test_claims()
+    mock_eval = MockEvaluator()
+
+    interrupted = False
+    count = 0
+
+    def mock_eval_with_interrupt(prepared, res_token):
+        nonlocal count, interrupted
+        count += 1
+        if count == 3:
+            interrupted = True
+            raise KeyboardInterrupt("Simulated operator interrupt on fixture 3")
+        return mock_eval.evaluate(prepared, res_token)
+
+    with pytest.raises(KeyboardInterrupt):
+        execute_campaign(
+            budget_path=temp_db,
+            auth_claims=claims,
+            evaluator_callable=mock_eval_with_interrupt,
+        )
+
+    # Fixture 1 and 2 completed; fixture 3 was reserved and interrupted
+    budget = TransferBudget(temp_db)
+    completed = budget.get_completed_results()
+    assert len(completed) == 2
+    assert "fixture_01" in completed
+    assert "fixture_02" in completed
+
+    state = budget.state()
+    assert state["fixtures"]["fixture_01"]["lifecycle_state"] == "COMPLETED"
+    assert state["fixtures"]["fixture_02"]["lifecycle_state"] == "COMPLETED"
+    assert state["fixtures"]["fixture_03"]["used"] == 1
+
+    # Incomplete reservations audit identifies fixture 3
+    incompletes = budget.audit_incomplete_reservations()
+    assert len(incompletes) == 1
+    assert incompletes[0]["fixture"] == "fixture_03"
+
+
+# --- Test 154: No Production SQLite or Authorization Artifact Created ---
+def test_154_no_production_sqlite_or_authorization_artifact_created():
+    """Verify that no production SQLite ledger or authorization artifact was created during test execution."""
+    assert not PRODUCTION_LEDGER_PATH.exists()
+    assert not DEFAULT_AUTH_PATH.exists()
+
+    # Verify historical ledgers remain untouched
+    import hashlib
+    for path, expected in [
+        (ROOT / "experiments/task29h/budget.sqlite3", "2997b46d86124634cb04f04387892b103845e96ddbb773cc8d27f97947bf53d8"),
+        (ROOT / "experiments/task30d/budget.sqlite3", "bf8f802cffeee7d82cdaecd390aa9716540c84d9ad9c57a8cac6767a87e16303"),
+    ]:
+        with open(path, "rb") as f:
+            actual = hashlib.sha256(f.read()).hexdigest()
+        assert actual == expected, f"Historical ledger modified: {path}"
+
+
+# --- Test 155: Zero Actual Cgroup Mutation and Zero QAOA Confirmation ---
+def test_155_zero_actual_cgroup_mutation_and_zero_qaoa():
+    """Verify that host cgroup filesystem was not mutated and zero real QAOA simulations ran."""
+    prefix = Path("/sys/fs/cgroup")
+    if prefix.exists():
+        # Check no qit_worker_* directory was created directly in sys/fs/cgroup or user delegated subtrees
+        worker_dirs = list(prefix.glob("**/qit_worker_*"))
+        assert len(worker_dirs) == 0, f"Host cgroup leaked: {worker_dirs}"
     assert not PRODUCTION_LEDGER_PATH.exists()
     assert not DEFAULT_AUTH_PATH.exists()

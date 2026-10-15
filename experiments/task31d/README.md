@@ -1,16 +1,16 @@
 # Task 31D: Guarded QAOA Execution Infrastructure & Evaluator Safeguards
 
 **Milestone:** Task 31 (Controlled QAOA Transfer Benchmark Campaign)
-**Status:** `INFRASTRUCTURE_VALIDATED / EXECUTION_UNAUTHORIZED`
-**Evidence Class:** `INFRASTRUCTURE / NON_CONSUMING_TESTS`
+**Status:** `PRODUCTION_INTEGRATION_COMPLETE / EXECUTION_UNAUTHORIZED`
+**Evidence Class:** `PRODUCTION_INTEGRATION / NON_CONSUMING_MOCKS`
 **Date:** 2026-10-15
-**Governing Documents:** [`experiments/task31a/preregistration.md`](../task31a/preregistration.md), [`experiments/task31a/statistical_analysis_plan.md`](../task31a/statistical_analysis_plan.md), [`experiments/task31a/resource_budget_erratum_v1.md`](../task31a/resource_budget_erratum_v1.md)
+**Governing Documents:** [`experiments/task31a/preregistration.md`](../task31a/preregistration.md), [`experiments/task31a/statistical_analysis_plan.md`](../task31a/statistical_analysis_plan.md), [`experiments/task31a/resource_budget_erratum_v1.md`](../task31a/resource_budget_erratum_v1.md), [`experiments/task31a/freeze_manifest.md`](../task31a/freeze_manifest.md)
 
 ---
 
 ## 1. Overview
 
-Task 31D-E1 implements the production-ready execution infrastructure, guarded real statevector evaluator, authoritative SQLite result store, crash-resilient monotonic lifecycle, and preregistered statistical analysis engine for the Task 31D QAOA transfer benchmark across the 32 frozen fixtures (`fixture_01`–`fixture_32`).
+Task 31D implements the production execution integration, guarded real statevector evaluator, authoritative SQLite result store, crash-resilient monotonic lifecycle, and preregistered statistical analysis engine for the Task 31D QAOA transfer benchmark across the 32 frozen fixtures (`fixture_01`–`fixture_32`).
 
 **Strict Blinding & Zero Real Evaluation Boundary:**
 Zero real QAOA evaluations and zero statevector evolutions occurred during Task 31D-E1. The production SQLite database (`experiments/task31d/budget.sqlite3`) does not exist. Real execution is strictly blocked and isolated to a future, separately authorized Task 31D-E2 phase.
@@ -197,6 +197,23 @@ The infrastructure consists of eight modular components:
 - Single-use admission preserved and no second evaluation after failure (R4-02, Test 136)
 - Conforming worker cgroup hierarchy satisfies execution boundary check (Test 137)
 - Zero real QAOA and zero production artifacts after suite (Test 138)
+- Missing authorization rejects before campaign invocation (Test 139)
+- Invalid signature rejects before campaign invocation (Test 140)
+- Valid synthetic authorization reaches only mocked campaign (Test 141)
+- Exact revision and fixture binding enforced (Test 142)
+- Production path rejects custom cgroup managers (Test 143)
+- Production path cannot disable hard limits (Test 144)
+- Production path cannot disable guarded execution (Test 145)
+- Production path uses canonical production ledger (Test 146)
+- Production path selects real evaluator without executing it (Test 147)
+- Test doubles cannot accidentally execute real quantum evolution (Test 148)
+- One-time budget transitions remain atomic (Test 149)
+- No retry after irreversible credit consumption (Test 150)
+- Cgroup setup failure classified according to actual reservation timing (Test 151)
+- Worker failure before and after admission recorded and unretryable (Test 152)
+- Interrupted campaign preserves consumed credits (Test 153)
+- No production SQLite or authorization artifact created (Test 154)
+- Zero actual host cgroup mutation and zero QAOA confirmed (Test 155)
 
 Run the complete test suite:
 ```bash
@@ -207,6 +224,6 @@ python3 -m pytest experiments/task31d/test_harness.py -v
 
 ## 4. Next Gate
 
-**`TASK31D_E2_R5_FINAL_READ_ONLY_ACCEPTANCE_AUDIT`**
+**`TASK31D_E4_FINAL_READ_ONLY_ACCEPTANCE_AUDIT`**
 
-Findings R4-01 and R4-02 are fully resolved and verified by 138 non-consuming tests. Real QAOA execution remains strictly unauthorized. Production execution of Task 31D-E2 requires separate human authorization and cryptographic signing.
+Task 31D-E4 production execution integration is complete without activating or running the real quantum experiment. All 155 non-consuming mock tests pass cleanly. Production execution remains strictly fail-closed and impossible without separately supplied cryptographic authorization.
