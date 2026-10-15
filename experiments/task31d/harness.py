@@ -76,6 +76,8 @@ from experiments.task31d.verifier import (
     verify_scientific_configuration,
 )
 
+DEFAULT_EXECUTE_EXPORT_PATH: Path = (ROOT / "experiments/task31d/transfer_results.json").resolve()
+
 
 class MockEvaluator:
     """Mock statevector evaluator for testing harness flow without quantum simulations."""
@@ -262,81 +264,104 @@ def execute_campaign(
 
     results: dict[str, dict[str, Any]] = {}
 
-    for fix_id in AUTHORIZED_FIXTURES:
-        fix_data = fixtures[fix_id]
+    try:
+        for fix_id in AUTHORIZED_FIXTURES:
+            fix_data = fixtures[fix_id]
 
-        # Check if already completed in authoritative SQLite store
-        existing = budget.get_completed_result(fix_id)
-        if existing:
-            results[fix_id] = existing
-            continue
+            # Check if already completed in authoritative SQLite store
+            existing = budget.get_completed_result(fix_id)
+            if existing:
+                results[fix_id] = existing
+                continue
 
-        # Classical preparation (zero quantum evolution)
-        prepared = prepare_classical_structures(
-            fix_data["problem"],
-            fix_data["threshold_T"],
-            gamma=FROZEN_GAMMA,
-            beta=FROZEN_BETA,
-            p=FROZEN_P,
-        )
+            # Classical preparation (zero quantum evolution)
+            prepared = prepare_classical_structures(
+                fix_data["problem"],
+                fix_data["threshold_T"],
+                gamma=FROZEN_GAMMA,
+                beta=FROZEN_BETA,
+                p=FROZEN_P,
+            )
 
-        # Budget reservation commit followed by computation and result commit
-        def compute_callback(res_id: str):
-            # F-06: Acquire capability before worker dispatch in authorized production path
-            if budget.path == PRODUCTION_LEDGER_PATH or allow_custom_ledger_for_test:
-                capability = budget.claim_execution_capability(
-                    fix_id,
-                    res_id,
-                    allow_custom_ledger_for_test=allow_custom_ledger_for_test,
+            # Budget reservation commit followed by computation and result commit
+            def compute_callback(res_id: str):
+                # F-06: Acquire capability before worker dispatch in authorized production path
+                if budget.path == PRODUCTION_LEDGER_PATH or allow_custom_ledger_for_test:
+                    capability = budget.claim_execution_capability(
+                        fix_id,
+                        res_id,
+                        allow_custom_ledger_for_test=allow_custom_ledger_for_test,
+                    )
+                    eval_arg = capability
+                elif is_real_evaluator:
+                    # Real evaluator attempted on temporary ledger without test authorization
+                    # Must not pass raw string; attempting capability claim will fail closed
+                    capability = budget.claim_execution_capability(fix_id, res_id)
+                    eval_arg = capability
+                else:
+                    # Mock testing path with mock evaluator
+                    eval_arg = res_id
+
+                if effective_guarded:
+                    ev_res = run_guarded_computation(
+                        evaluator_callable,
+                        args=(prepared, eval_arg),
+                        enforce_hard_limit=effective_hard_limit,
+                        cgroup_manager=cgroup_manager if not (is_real_evaluator or is_production_ledger) else None,
+                    )
+                else:
+                    ev_res = evaluator_callable(prepared, eval_arg)
+                record = {
+                    "fixture_id": fix_id,
+                    "slot": fix_data["slot"],
+                    "group": fix_data["group"],
+                    "canonical_sha256": fix_data["canonical_sha256"],
+                    "threshold_t": fix_data["threshold_T"],
+                    "n_qubits": prepared["n_qubits"],
+                    "n_onehot": prepared["n_onehot"],
+                    "n_feas": prepared["n_feas"],
+                    "p_uniform": prepared["p_uniform"],
+                    "p_feasible_qaoa": ev_res["p_feasible_qaoa"],
+                    "delta_p_f": ev_res["delta_p_f"],
+                    "transfer_sign": ev_res["transfer_sign"],
+                    "enrichment_ratio": ev_res["enrichment_ratio"],
+                    "statevector_norm": ev_res["statevector_norm"],
+                    "onehot_leakage": ev_res["onehot_leakage"],
+                    "qiskit_numpy_max_divergence": ev_res["qiskit_numpy_max_divergence"],
+                    "wall_time_sec": ev_res["wall_time_sec"],
+                    "peak_rss_kib": ev_res["peak_rss_kib"],
+                    "budget_spent": 1,
+                    "budget_limit": 1,
+                    "terminal_status": "COMPLETED",
+                    "evaluator_metadata": ev_res.get("evaluator_metadata", {}),
+                }
+                validate_fixture_result(record)
+                return record
+
+            completed_record = budget.evaluate(fix_id, compute_callback)
+            results[fix_id] = completed_record
+    except Exception as exc:
+        if export_json_path:
+            try:
+                budget.export_results_json(
+                    output_path=export_json_path,
+                    metadata={
+                        "experiment_id": auth_claims.get("experiment_id", "unknown"),
+                        "evaluator_id": auth_claims.get("evaluator_id", "unknown"),
+                        "export_time": time.time(),
+                        "campaign_status": "FAILED",
+                        "confirmatory_analysis": "INCOMPLETE_OR_UNAVAILABLE",
+                        "failed_fixture_id": locals().get("fix_id", "unknown"),
+                        "failure_type": type(exc).__name__,
+                    },
                 )
-                eval_arg = capability
-            elif is_real_evaluator:
-                # Real evaluator attempted on temporary ledger without test authorization
-                # Must not pass raw string; attempting capability claim will fail closed
-                capability = budget.claim_execution_capability(fix_id, res_id)
-                eval_arg = capability
-            else:
-                # Mock testing path with mock evaluator
-                eval_arg = res_id
-
-            if effective_guarded:
-                ev_res = run_guarded_computation(
-                    evaluator_callable,
-                    args=(prepared, eval_arg),
-                    enforce_hard_limit=effective_hard_limit,
-                    cgroup_manager=cgroup_manager if not (is_real_evaluator or is_production_ledger) else None,
+            except Exception as export_exc:
+                print(
+                    f"[CAMPAIGN] Partial export to {export_json_path} failed: {type(export_exc).__name__}",
+                    file=sys.stderr,
                 )
-            else:
-                ev_res = evaluator_callable(prepared, eval_arg)
-            record = {
-                "fixture_id": fix_id,
-                "slot": fix_data["slot"],
-                "group": fix_data["group"],
-                "canonical_sha256": fix_data["canonical_sha256"],
-                "threshold_t": fix_data["threshold_T"],
-                "n_qubits": prepared["n_qubits"],
-                "n_onehot": prepared["n_onehot"],
-                "n_feas": prepared["n_feas"],
-                "p_uniform": prepared["p_uniform"],
-                "p_feasible_qaoa": ev_res["p_feasible_qaoa"],
-                "delta_p_f": ev_res["delta_p_f"],
-                "transfer_sign": ev_res["transfer_sign"],
-                "enrichment_ratio": ev_res["enrichment_ratio"],
-                "statevector_norm": ev_res["statevector_norm"],
-                "onehot_leakage": ev_res["onehot_leakage"],
-                "qiskit_numpy_max_divergence": ev_res["qiskit_numpy_max_divergence"],
-                "wall_time_sec": ev_res["wall_time_sec"],
-                "peak_rss_kib": ev_res["peak_rss_kib"],
-                "budget_spent": 1,
-                "budget_limit": 1,
-                "terminal_status": "COMPLETED",
-                "evaluator_metadata": ev_res.get("evaluator_metadata", {}),
-            }
-            validate_fixture_result(record)
-            return record
-
-        completed_record = budget.evaluate(fix_id, compute_callback)
-        results[fix_id] = completed_record
+                setattr(exc, "export_error", f"{type(export_exc).__name__}: {export_exc}")
+        raise
 
     # Derived JSON export from SQLite
     if export_json_path:
@@ -395,8 +420,12 @@ def run_execute(
             "Production quantum execution requires enforce_hard_limit=True; sampled-RSS fallback is forbidden.",
             terminal_status="RESOURCE_MONITOR_ERROR",
         )
-    if export_json_path is not None:
-        validate_safe_export_path(export_json_path, PRODUCTION_LEDGER_PATH)
+    target_export_path = (
+        Path(export_json_path).resolve()
+        if export_json_path is not None
+        else DEFAULT_EXECUTE_EXPORT_PATH
+    )
+    validate_safe_export_path(target_export_path, PRODUCTION_LEDGER_PATH)
 
     print("[EXECUTE] Validating human authorization barrier for Task 31D-E2...")
     claims = validate_authorization(auth_path=auth_path, secret=secret)
@@ -417,7 +446,7 @@ def run_execute(
             budget_path=PRODUCTION_LEDGER_PATH,
             auth_claims=claims,
             evaluator_callable=execute_quantum_evolution,
-            export_json_path=export_json_path,
+            export_json_path=target_export_path,
             guarded=True,
             enforce_hard_limit=True,
             cgroup_manager=None,
@@ -500,7 +529,7 @@ def main() -> None:
         "--export-json",
         type=Path,
         default=None,
-        help="Path to export derived campaign results JSON",
+        help="Path to export derived campaign results JSON (default in execute mode: experiments/task31d/transfer_results.json)",
     )
     args = parser.parse_args()
 

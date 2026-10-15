@@ -234,6 +234,19 @@ The infrastructure consists of eight modular components:
 - CLI inspect mode does not prompt for secret (F-E4-02, Test 173)
 - CLI test mode does not prompt for secret (F-E4-02, Test 174)
 - Cryptographic invariance and zero real QAOA evaluations confirmed (Test 175)
+- First fixture failure immediately stops campaign loop (G-E5-01, Test 176)
+- No later fixture evaluation or reservation after failure (G-E5-01, Test 177)
+- Successful partial export after fixture failure (G-E5-01, Test 178)
+- Exact completed-result count in partial export JSON (G-E5-01, Test 179)
+- Original exception type and message preserved and re-raised (G-E5-01, Test 180)
+- Export failure does not mask original fixture failure (G-E5-01, Test 181)
+- No retry or refund; failed fixture permanently spent (G-E5-01, Test 182)
+- Existing failed ledger cannot restart failed fixture (G-E5-01, Test 183)
+- Execute mode defaults export destination to canonical path (G-E5-02, Test 184)
+- Execute mode honors explicit --export-json override (G-E5-02, Test 185)
+- Inspect and test modes unaffected by execute default export path (G-E5-02, Test 186)
+- No false confirmatory success on incomplete data (G-E5-01, Test 187)
+- Zero real QAOA and zero production artifacts after E5.2 suite (Test 188)
 
 Run the complete test suite:
 ```bash
@@ -244,6 +257,6 @@ python3 -m pytest experiments/task31d/test_harness.py -v
 
 ## 4. Next Gate
 
-**`TASK31D_E5_SEPARATE_PRODUCTION_AUTHORIZATION_REQUIRES_HUMAN_APPROVAL`**
+**`TASK31D_E5_FINAL_HUMAN_AUTHORIZATION_PREPARATION`**
 
-Task 31D-E4.1 targeted pre-production hardening is complete (findings F-E4-01 and F-E4-02 closed). All 175 non-consuming mock tests pass cleanly. Production execution remains strictly fail-closed and impossible without separately supplied human cryptographic authorization and interactive credential input.
+Task 31D-E5.2 targeted pre-production hardening is complete (gaps G-E5-01 and G-E5-02 closed). All 188 non-consuming mock tests pass cleanly. Production execution remains strictly fail-closed and impossible without separately supplied human cryptographic authorization and interactive credential input.

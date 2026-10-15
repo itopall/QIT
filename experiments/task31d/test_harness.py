@@ -103,6 +103,7 @@ from experiments.task31d.evaluator import (
     prepare_classical_structures,
 )
 from experiments.task31d.harness import (
+    DEFAULT_EXECUTE_EXPORT_PATH,
     MockEvaluator,
     execute_campaign,
     main,
@@ -3496,6 +3497,389 @@ def test_175_zero_real_qaoa_and_zero_production_artifacts_after_e4_1():
     """Verify that no production SQLite ledger, auth artifact, or cgroup mutation occurred."""
     assert not PRODUCTION_LEDGER_PATH.exists()
     assert not DEFAULT_AUTH_PATH.exists()
+
+    prefix = Path("/sys/fs/cgroup")
+    if prefix.exists():
+        worker_dirs = list(prefix.glob("**/qit_worker_*"))
+        assert len(worker_dirs) == 0, f"Host cgroup leaked: {worker_dirs}"
+
+    for path, expected in [
+        (ROOT / "experiments/task29h/budget.sqlite3", "2997b46d86124634cb04f04387892b103845e96ddbb773cc8d27f97947bf53d8"),
+        (ROOT / "experiments/task30d/budget.sqlite3", "bf8f802cffeee7d82cdaecd390aa9716540c84d9ad9c57a8cac6767a87e16303"),
+    ]:
+        with open(path, "rb") as f:
+            actual = hashlib.sha256(f.read()).hexdigest()
+        assert actual == expected, f"Historical ledger modified: {path}"
+
+
+# --- Test 176: First Fixture Failure Immediately Stops Campaign ---
+def test_176_first_fixture_failure_stops_campaign_immediately(tmp_path):
+    """Verify that execution stops immediately after the first fixture failure."""
+    temp_budget = tmp_path / "campaign_budget.sqlite3"
+    claims = {"experiment_id": EXPECTED_EXPERIMENT_ID, "evaluator_id": FROZEN_EVALUATOR_ID}
+    invocations = []
+
+    def failing_evaluator(prepared, res_id):
+        fix_id = prepared.get("problem_id", "unknown")
+        invocations.append(fix_id)
+        if fix_id == "fixture_03":
+            raise RuntimeError("Synthetic failure on fixture_03")
+        p_unif = prepared["p_uniform"]
+        mock_pf = min(1.0, p_unif + 0.05)
+        return {
+            "p_feasible_qaoa": mock_pf,
+            "delta_p_f": mock_pf - p_unif,
+            "transfer_sign": "POSITIVE",
+            "enrichment_ratio": 1.2,
+            "statevector_norm": 1.0,
+            "onehot_leakage": 0.0,
+            "qiskit_numpy_max_divergence": 0.0,
+            "wall_time_sec": 0.001,
+            "peak_rss_kib": 1024,
+            "evaluator_metadata": {},
+            "reservation_token": res_id,
+        }
+
+    with pytest.raises(RuntimeError, match="Synthetic failure on fixture_03"):
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=failing_evaluator,
+        )
+
+    # Invocations must stop strictly after fixture_03 failure
+    assert invocations == ["fixture_01", "fixture_02", "fixture_03"]
+
+
+# --- Test 177: No Later Fixture Evaluation or Reservation ---
+def test_177_no_later_fixture_evaluation_or_reservation(tmp_path):
+    """Verify that subsequent fixtures are never evaluated, reserved, claimed, or admitted."""
+    temp_budget = tmp_path / "campaign_budget.sqlite3"
+    claims = {"experiment_id": EXPECTED_EXPERIMENT_ID, "evaluator_id": FROZEN_EVALUATOR_ID}
+
+    def failing_evaluator(prepared, res_id):
+        fix_id = prepared.get("problem_id", "unknown")
+        if fix_id == "fixture_02":
+            raise ValueError("Failure at fixture_02")
+        p_unif = prepared["p_uniform"]
+        mock_pf = min(1.0, p_unif + 0.05)
+        return {
+            "p_feasible_qaoa": mock_pf,
+            "delta_p_f": mock_pf - p_unif,
+            "transfer_sign": "POSITIVE",
+            "enrichment_ratio": 1.2,
+            "statevector_norm": 1.0,
+            "onehot_leakage": 0.0,
+            "qiskit_numpy_max_divergence": 0.0,
+            "wall_time_sec": 0.001,
+            "peak_rss_kib": 1024,
+            "evaluator_metadata": {},
+            "reservation_token": res_id,
+        }
+
+    with pytest.raises(ValueError, match="Failure at fixture_02"):
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=failing_evaluator,
+        )
+
+    budget = TransferBudget(temp_budget)
+    b_state = budget.state()["fixtures"]
+    assert b_state["fixture_01"]["lifecycle_state"] == LIFECYCLE_COMPLETED
+    assert b_state["fixture_01"]["used"] == 1
+    assert b_state["fixture_02"]["lifecycle_state"] == LIFECYCLE_FAILED
+    assert b_state["fixture_02"]["used"] == 1
+
+    # Fixtures 03..32 must have zero reservations or usage
+    for fix_id in AUTHORIZED_FIXTURES[2:]:
+        assert fix_id not in b_state or b_state[fix_id]["used"] == 0
+    assert budget.state()["global_used"] == 2
+
+
+# --- Test 178: Successful Partial Export After Failure ---
+def test_178_successful_partial_export_after_failure(tmp_path):
+    """Verify that completed results up to the first failure are exported to JSON."""
+    temp_budget = tmp_path / "campaign_budget.sqlite3"
+    export_json = tmp_path / "partial_export.json"
+    claims = {"experiment_id": EXPECTED_EXPERIMENT_ID, "evaluator_id": FROZEN_EVALUATOR_ID}
+
+    def failing_evaluator(prepared, res_id):
+        fix_id = prepared.get("problem_id", "unknown")
+        if fix_id == "fixture_04":
+            raise RuntimeError("Failing at fixture_04")
+        p_unif = prepared["p_uniform"]
+        mock_pf = min(1.0, p_unif + 0.05)
+        return {
+            "p_feasible_qaoa": mock_pf,
+            "delta_p_f": mock_pf - p_unif,
+            "transfer_sign": "POSITIVE",
+            "enrichment_ratio": 1.2,
+            "statevector_norm": 1.0,
+            "onehot_leakage": 0.0,
+            "qiskit_numpy_max_divergence": 0.0,
+            "wall_time_sec": 0.001,
+            "peak_rss_kib": 1024,
+            "evaluator_metadata": {},
+            "reservation_token": res_id,
+        }
+
+    with pytest.raises(RuntimeError, match="Failing at fixture_04"):
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=failing_evaluator,
+            export_json_path=export_json,
+        )
+
+    assert export_json.exists()
+
+
+# --- Test 179: Exact Completed-Result Count in Partial Export ---
+def test_179_exact_completed_result_count_in_partial_export(tmp_path):
+    """Verify that partial export contains exactly the completed fixtures with failed metadata."""
+    temp_budget = tmp_path / "campaign_budget.sqlite3"
+    export_json = tmp_path / "partial_export.json"
+    claims = {"experiment_id": EXPECTED_EXPERIMENT_ID, "evaluator_id": FROZEN_EVALUATOR_ID}
+
+    def failing_evaluator(prepared, res_id):
+        fix_id = prepared.get("problem_id", "unknown")
+        if fix_id == "fixture_03":
+            raise RuntimeError("Failing at fixture_03")
+        p_unif = prepared["p_uniform"]
+        mock_pf = min(1.0, p_unif + 0.05)
+        return {
+            "p_feasible_qaoa": mock_pf,
+            "delta_p_f": mock_pf - p_unif,
+            "transfer_sign": "POSITIVE",
+            "enrichment_ratio": 1.2,
+            "statevector_norm": 1.0,
+            "onehot_leakage": 0.0,
+            "qiskit_numpy_max_divergence": 0.0,
+            "wall_time_sec": 0.001,
+            "peak_rss_kib": 1024,
+            "evaluator_metadata": {},
+            "reservation_token": res_id,
+        }
+
+    with pytest.raises(RuntimeError):
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=failing_evaluator,
+            export_json_path=export_json,
+        )
+
+    data = json.loads(export_json.read_text(encoding="utf-8"))
+    assert data["total_completed"] == 2
+    assert len(data["fixtures"]) == 2
+    assert set(data["fixtures"].keys()) == {"fixture_01", "fixture_02"}
+    assert "fixture_03" not in data["fixtures"]
+    assert data["metadata"]["campaign_status"] == "FAILED"
+    assert data["metadata"]["confirmatory_analysis"] == "INCOMPLETE_OR_UNAVAILABLE"
+    assert data["metadata"]["failed_fixture_id"] == "fixture_03"
+    assert data["metadata"]["failure_type"] == "RuntimeError"
+
+
+# --- Test 180: Original Exception Preserved ---
+def test_180_original_exception_preserved(tmp_path):
+    """Verify that the original exception type and message are re-raised after export."""
+    class CustomSpecificCampaignError(Exception):
+        pass
+
+    temp_budget = tmp_path / "campaign_budget.sqlite3"
+    export_json = tmp_path / "export.json"
+    claims = {"experiment_id": EXPECTED_EXPERIMENT_ID, "evaluator_id": FROZEN_EVALUATOR_ID}
+
+    def failing_evaluator(prepared, res_id):
+        raise CustomSpecificCampaignError("Authentic original failure reason")
+
+    with pytest.raises(CustomSpecificCampaignError, match="Authentic original failure reason") as exc_info:
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=failing_evaluator,
+            export_json_path=export_json,
+        )
+    assert isinstance(exc_info.value, CustomSpecificCampaignError)
+
+
+# --- Test 181: Export Failure Does Not Mask Original Failure ---
+def test_181_export_failure_does_not_mask_original_failure(tmp_path, monkeypatch):
+    """Verify that failure during JSON export preserves the original fixture failure."""
+    temp_budget = tmp_path / "campaign_budget.sqlite3"
+    export_json = tmp_path / "export.json"
+    claims = {"experiment_id": EXPECTED_EXPERIMENT_ID, "evaluator_id": FROZEN_EVALUATOR_ID}
+
+    def failing_evaluator(prepared, res_id):
+        raise ValueError("Primary computation error")
+
+    def failing_export(*args, **kwargs):
+        raise OSError("Synthetic disk full during export")
+
+    monkeypatch.setattr(TransferBudget, "export_results_json", failing_export)
+
+    with pytest.raises(ValueError, match="Primary computation error") as exc_info:
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=failing_evaluator,
+            export_json_path=export_json,
+        )
+
+    # Diagnostic info preserved on exception without replacing original failure
+    assert hasattr(exc_info.value, "export_error")
+    assert "OSError" in getattr(exc_info.value, "export_error")
+
+
+# --- Test 182: No Retry or Refund After Failure ---
+def test_182_no_retry_or_refund_after_failure(tmp_path):
+    """Verify that failed fixture permanently consumes credit without refund or retry."""
+    temp_budget = tmp_path / "campaign_budget.sqlite3"
+    claims = {"experiment_id": EXPECTED_EXPERIMENT_ID, "evaluator_id": FROZEN_EVALUATOR_ID}
+
+    def failing_evaluator(prepared, res_id):
+        raise RuntimeError("Immediate failure on fixture_01")
+
+    with pytest.raises(RuntimeError):
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=failing_evaluator,
+        )
+
+    budget = TransferBudget(temp_budget)
+    b_state = budget.state()["fixtures"]
+    assert b_state["fixture_01"]["used"] == 1
+    assert b_state["fixture_01"]["lifecycle_state"] == LIFECYCLE_FAILED
+    with pytest.raises(TransferBudgetExceeded):
+        budget.evaluate("fixture_01", lambda r_id: {})
+
+
+# --- Test 183: Existing Failed Ledger Cannot Restart the Campaign ---
+def test_183_existing_failed_ledger_cannot_restart_failed_fixture(tmp_path):
+    """Verify that re-running against an existing failed ledger fails closed on the failed fixture."""
+    temp_budget = tmp_path / "campaign_budget.sqlite3"
+    claims = {"experiment_id": EXPECTED_EXPERIMENT_ID, "evaluator_id": FROZEN_EVALUATOR_ID}
+
+    def failing_evaluator(prepared, res_id):
+        raise RuntimeError("Initial failure on fixture_01")
+
+    with pytest.raises(RuntimeError):
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=failing_evaluator,
+        )
+
+    mock_eval = MockEvaluator()
+    with pytest.raises(TransferBudgetExceeded):
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=mock_eval.evaluate,
+        )
+    assert len(mock_eval.invocations) == 0
+
+
+# --- Test 184: Execute-Mode Default Export Destination ---
+def test_184_execute_mode_default_export_destination(tmp_path):
+    """Verify that execute mode defaults export path to experiments/task31d/transfer_results.json."""
+    synthetic_secret = b"test_secret_for_e5_2_synthetic_12345"
+    claims = make_test_claims()
+    auth_file = tmp_path / "auth.json"
+    auth_payload = make_signed_auth_payload(claims, synthetic_secret)
+    auth_file.write_text(json.dumps(auth_payload), encoding="utf-8")
+
+    captured_export_path = []
+
+    def mock_runner(**kwargs):
+        captured_export_path.append(kwargs.get("export_json_path"))
+        return {"status": "MOCK_EXECUTED"}
+
+    run_execute(
+        auth_path=auth_file,
+        secret=synthetic_secret,
+        export_json_path=None,
+        campaign_runner=mock_runner,
+    )
+
+    assert len(captured_export_path) == 1
+    assert captured_export_path[0] == DEFAULT_EXECUTE_EXPORT_PATH
+
+
+# --- Test 185: Execute-Mode Explicit Export Override ---
+def test_185_execute_mode_explicit_export_override(tmp_path):
+    """Verify that explicit --export-json overrides the default in execute mode."""
+    synthetic_secret = b"test_secret_for_e5_2_synthetic_12345"
+    claims = make_test_claims()
+    auth_file = tmp_path / "auth.json"
+    auth_payload = make_signed_auth_payload(claims, synthetic_secret)
+    auth_file.write_text(json.dumps(auth_payload), encoding="utf-8")
+
+    custom_export = tmp_path / "custom_results.json"
+    captured_export_path = []
+
+    def mock_runner(**kwargs):
+        captured_export_path.append(kwargs.get("export_json_path"))
+        return {"status": "MOCK_EXECUTED"}
+
+    run_execute(
+        auth_path=auth_file,
+        secret=synthetic_secret,
+        export_json_path=custom_export,
+        campaign_runner=mock_runner,
+    )
+
+    assert len(captured_export_path) == 1
+    assert captured_export_path[0] == custom_export.resolve()
+
+
+# --- Test 186: Inspect and Test Modes Unaffected ---
+def test_186_inspect_and_test_modes_unaffected(tmp_path):
+    """Verify that inspect and test modes do not use the production export default."""
+    assert not DEFAULT_EXECUTE_EXPORT_PATH.exists()
+
+    rep = run_inspect()
+    assert rep["status"] == "PASS"
+    assert not DEFAULT_EXECUTE_EXPORT_PATH.exists()
+
+    t_budget = tmp_path / "test_budget.sqlite3"
+    rec = run_test(temp_budget_path=t_budget, fixture_id="fixture_01")
+    assert rec["terminal_status"] == "MOCK_SUCCESS"
+    assert not DEFAULT_EXECUTE_EXPORT_PATH.exists()
+
+
+# --- Test 187: No False Confirmatory Success on Incomplete Data ---
+def test_187_no_false_confirmatory_success_on_incomplete_data():
+    """Verify that analyzing partial results safely refuses confirmatory claims."""
+    mock_partial_results = {
+        "fixture_01": {
+            "delta_p_f": 0.15,
+            "p_uniform": 0.05,
+            "p_feasible_qaoa": 0.20,
+            "group": "A",
+        },
+        "fixture_02": {
+            "delta_p_f": 0.10,
+            "p_uniform": 0.05,
+            "p_feasible_qaoa": 0.15,
+            "group": "B",
+        },
+    }
+    analysis = analyze_transfer_results(mock_partial_results)
+    assert analysis["status"] == "INCOMPLETE_CONFIRMATORY_DATA"
+    assert "Shortfall detected: 2/32" in analysis["message"]
+    assert analysis["primary_test"]["decision"] == "INCONCLUSIVE_INCOMPLETE_DATA"
+    assert analysis["secondary_tests"]["gate_status"] == "LOCKED"
+
+
+# --- Test 188: No Production Artifact Creation and Zero Real QAOA After E5.2 ---
+def test_188_no_production_artifacts_and_zero_real_qaoa_after_e5_2():
+    """Verify that production SQLite, auth, and export artifacts are absent, and zero real QAOA was executed."""
+    assert not PRODUCTION_LEDGER_PATH.exists()
+    assert not DEFAULT_AUTH_PATH.exists()
+    assert not DEFAULT_EXECUTE_EXPORT_PATH.exists()
 
     prefix = Path("/sys/fs/cgroup")
     if prefix.exists():
