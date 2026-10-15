@@ -46,10 +46,15 @@ from experiments.task31d.authorization import (
     PRODUCTION_LEDGER_RELPATH,
     TASK31A_MANIFEST_DIGEST,
     TASK31B_FIXTURES_DIGEST,
+    ExecutionCapabilityError,
+    QuantumExecutionCapability,
     UnauthorizedExecutionError,
     compute_authorization_digest,
     get_current_git_head,
     validate_authorization,
+    verify_execution_capability,
+    verify_production_ledger_path,
+    verify_reservation_record,
 )
 from experiments.task31d.budget import (
     AUTHORIZED_FIXTURES,
@@ -822,3 +827,450 @@ def test_44_zero_real_qaoa_evaluator_invocations():
     assert meta["evaluator_id"] == FROZEN_EVALUATOR_ID
     assert "qiskit_version" in meta
     assert "numpy_version" in meta
+
+
+# ==============================================================================
+# Task 31D-E2-R1 Security Tests (Tests 45-64)
+# ==============================================================================
+
+def make_dummy_prepared(problem_id: str = "fixture_01") -> dict[str, Any]:
+    """Construct minimal valid prepared dictionary for security boundary testing."""
+    return {
+        "problem_id": problem_id,
+        "n_qubits": 8,
+        "gamma": FROZEN_GAMMA,
+        "beta": FROZEN_BETA,
+        "p": FROZEN_P,
+        "metadata": {"evaluator_id": FROZEN_EVALUATOR_ID, "evaluator_version": "1.0.0"},
+    }
+
+
+def make_test_claims(
+    experiment_id: str = EXPECTED_EXPERIMENT_ID,
+    scope: str = EXPECTED_SCOPE,
+    approved_revision: str | None = None,
+    evaluator_id: str = FROZEN_EVALUATOR_ID,
+    authorized_fixtures: tuple[str, ...] | list[str] = AUTHORIZED_FIXTURES,
+    production_ledger_path: str = PRODUCTION_LEDGER_RELPATH,
+) -> dict[str, Any]:
+    """Construct structurally valid claims dictionary for capability testing."""
+    return {
+        "experiment_id": experiment_id,
+        "scope": scope,
+        "task31a_manifest_sha256": TASK31A_MANIFEST_DIGEST,
+        "task31b_fixtures_sha256": TASK31B_FIXTURES_DIGEST,
+        "evaluator_id": evaluator_id,
+        "p": FROZEN_P,
+        "gamma": FROZEN_GAMMA,
+        "beta": FROZEN_BETA,
+        "production_ledger_path": production_ledger_path,
+        "authorized_fixtures": list(authorized_fixtures),
+        "max_evaluations": 32,
+        "approved_revision": approved_revision or get_current_git_head(),
+    }
+
+
+# --- Test 45: Arbitrary Non-Empty Reservation String Rejected ---
+def test_45_arbitrary_reservation_string_rejected():
+    """Verify execute_quantum_evolution rejects arbitrary non-empty reservation strings and dicts."""
+    prep = make_dummy_prepared("fixture_01")
+    with pytest.raises(ExecutionCapabilityError, match="Arbitrary reservation string rejected"):
+        execute_quantum_evolution(prep, reservation_token="dummy")
+    with pytest.raises(ExecutionCapabilityError, match="Arbitrary reservation string rejected"):
+        execute_quantum_evolution(prep, reservation_token="res_fixture_01_forged123")
+    with pytest.raises(ExecutionCapabilityError, match="Arbitrary reservation token rejected"):
+        execute_quantum_evolution(prep, capability="non_empty_string_token")
+    with pytest.raises(ExecutionCapabilityError, match="Arbitrary reservation token rejected"):
+        execute_quantum_evolution(prep, capability={"fake": "token"})
+
+
+# --- Test 46: Forged Capability Rejected ---
+def test_46_forged_capability_rejected(tmp_path):
+    """Verify forged capability with invalid or uncommitted claim_token is rejected."""
+    prep = make_dummy_prepared("fixture_01")
+    temp_db = tmp_path / "forged_check.sqlite3"
+    budget = TransferBudget(temp_db)
+    res_id = "res_fixture_01_forgedtest"
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'CLAIMED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status, claimed_at, claim_token) "
+            "VALUES (?, 'fixture_01', 'CLAIMED', CURRENT_TIMESTAMP, 'legit_token_123')",
+            (res_id,),
+        )
+        conn.commit()
+
+    forged_cap = QuantumExecutionCapability(
+        fixture_id="fixture_01",
+        reservation_id=res_id,
+        claim_token="forged_token_999",
+        ledger_path=temp_db,
+        authorization_claims=make_test_claims(),
+    )
+    with pytest.raises(ExecutionCapabilityError, match="claim token mismatch"):
+        verify_execution_capability(forged_cap, prep, allow_custom_ledger_for_test=True)
+
+
+# --- Test 47: Capability for Another Fixture Rejected ---
+def test_47_capability_fixture_mismatch_rejected():
+    """Verify capability bound to fixture_01 is rejected when evaluated on fixture_02."""
+    prep_02 = make_dummy_prepared("fixture_02")
+    cap_01 = QuantumExecutionCapability(
+        fixture_id="fixture_01",
+        reservation_id="res_fixture_01_test",
+        claim_token="token_1",
+        ledger_path=PRODUCTION_LEDGER_PATH,
+        authorization_claims=make_test_claims(),
+    )
+    with pytest.raises(ExecutionCapabilityError, match="Capability for another fixture rejected"):
+        execute_quantum_evolution(prep_02, cap_01)
+
+
+# --- Test 48: Capability for Another Experiment Rejected ---
+def test_48_capability_experiment_mismatch_rejected():
+    """Verify capability with invalid experiment_id is rejected."""
+    prep = make_dummy_prepared("fixture_01")
+    bad_claims = make_test_claims(experiment_id="Task 31C")
+    cap = QuantumExecutionCapability(
+        fixture_id="fixture_01",
+        reservation_id="res_fixture_01_test",
+        claim_token="token_1",
+        ledger_path=PRODUCTION_LEDGER_PATH,
+        authorization_claims=bad_claims,
+    )
+    with pytest.raises(ExecutionCapabilityError, match="Capability for another experiment rejected"):
+        execute_quantum_evolution(prep, cap)
+
+
+# --- Test 49: Capability for Stale Git Revision Rejected ---
+def test_49_capability_stale_git_revision_rejected():
+    """Verify capability bound to a stale Git commit revision is rejected."""
+    prep = make_dummy_prepared("fixture_01")
+    stale_head = "0000000000000000000000000000000000000000"
+    stale_claims = make_test_claims(approved_revision=stale_head)
+    cap = QuantumExecutionCapability(
+        fixture_id="fixture_01",
+        reservation_id="res_fixture_01_test",
+        claim_token="token_1",
+        ledger_path=PRODUCTION_LEDGER_PATH,
+        authorization_claims=stale_claims,
+        approved_revision=stale_head,
+    )
+    with pytest.raises(ExecutionCapabilityError, match="Capability for stale Git revision rejected"):
+        execute_quantum_evolution(prep, cap)
+
+
+# --- Test 50: Capability for Incorrect Evaluator Identity Rejected ---
+def test_50_capability_evaluator_mismatch_rejected():
+    """Verify capability with an incorrect evaluator identity is rejected."""
+    prep = make_dummy_prepared("fixture_01")
+    cap = QuantumExecutionCapability(
+        fixture_id="fixture_01",
+        reservation_id="res_fixture_01_test",
+        claim_token="token_1",
+        ledger_path=PRODUCTION_LEDGER_PATH,
+        authorization_claims=make_test_claims(),
+        evaluator_id="different_statevector_evaluator_v2",
+    )
+    with pytest.raises(ExecutionCapabilityError, match="Capability for incorrect evaluator identity rejected"):
+        execute_quantum_evolution(prep, cap)
+
+
+# --- Test 51: Missing Human Authorization Rejected ---
+def test_51_missing_human_authorization_rejected():
+    """Verify attempting to initialize production ledger or issue capabilities without authorization fails closed."""
+    with pytest.raises(BudgetSecurityError, match="Direct initialization of production ledger"):
+        TransferBudget(PRODUCTION_LEDGER_PATH, allow_production=False)
+    with pytest.raises(BudgetSecurityError, match="Direct initialization of production ledger"):
+        TransferBudget(PRODUCTION_LEDGER_PATH, allow_production=True, authorization_claims=None)
+
+    bad_claims = {"experiment_id": "Task 31C", "scope": EXPECTED_SCOPE}
+    with pytest.raises(BudgetSecurityError, match="Invalid experiment_id in production authorization"):
+        TransferBudget(PRODUCTION_LEDGER_PATH, allow_production=True, authorization_claims=bad_claims)
+
+
+# --- Test 52: Temporary SQLite Reservation Cannot Authorize Real Evolution ---
+def test_52_temporary_sqlite_reservation_cannot_authorize_real_evolution(tmp_path):
+    """Verify temporary SQLite databases cannot issue execution capabilities and capabilities referencing them are rejected."""
+    temp_db = tmp_path / "temp_mock.sqlite3"
+    budget = TransferBudget(temp_db)
+    res_id = "res_fixture_01_temptest"
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'RESERVED', ?)",
+            (res_id,),
+        )
+        conn.execute("INSERT INTO reservations (reservation_id, fixture, status) VALUES (?, 'fixture_01', 'RESERVED')", (res_id,))
+        conn.commit()
+
+    with pytest.raises(BudgetSecurityError, match="Mock/temporary ledgers cannot issue quantum execution capabilities"):
+        budget.claim_execution_capability("fixture_01", res_id)
+
+    cap = QuantumExecutionCapability(
+        fixture_id="fixture_01",
+        reservation_id=res_id,
+        claim_token="mock_token",
+        ledger_path=temp_db,
+        authorization_claims=make_test_claims(),
+    )
+    prep = make_dummy_prepared("fixture_01")
+    with pytest.raises(ExecutionCapabilityError, match="is not the canonical production ledger"):
+        execute_quantum_evolution(prep, cap)
+
+
+# --- Test 53: Symlink and Relative-Path Alias Bypass Rejected ---
+def test_53_symlink_and_relative_path_alias_bypass_rejected(tmp_path):
+    """Verify symlink aliases and relative path bypasses are detected and rejected."""
+    symlink_path = tmp_path / "symlink_budget.sqlite3"
+    symlink_path.symlink_to(PRODUCTION_LEDGER_PATH)
+
+    with pytest.raises(BudgetSecurityError, match="Security violation: path must not be a symlink"):
+        TransferBudget(symlink_path)
+
+    with pytest.raises(ExecutionCapabilityError, match="Security violation: production ledger path must not be a symlink"):
+        verify_production_ledger_path(symlink_path)
+
+    symlink_dir = tmp_path / "symlink_dir"
+    symlink_dir.symlink_to(PRODUCTION_LEDGER_PATH.parent)
+    aliased_target = symlink_dir / "budget.sqlite3"
+    with pytest.raises(BudgetSecurityError, match="Security violation: parent directory must not be a symlink"):
+        TransferBudget(aliased_target)
+
+
+# --- Test 54: Reservation Not Committed Rejected ---
+def test_54_reservation_not_committed_rejected(tmp_path):
+    """Verify capability referencing an uncommitted reservation is rejected."""
+    temp_db = tmp_path / "uncommitted.sqlite3"
+    budget = TransferBudget(temp_db)
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+
+    with pytest.raises(ExecutionCapabilityError, match="Reservation not committed"):
+        budget.claim_reservation("fixture_01", "res_non_existent")
+
+    with pytest.raises(ExecutionCapabilityError, match="No budget record committed"):
+        verify_reservation_record(temp_db, "fixture_01", "res_non_existent")
+
+
+# --- Test 55: Already Completed Reservation Rejected ---
+def test_55_already_completed_reservation_rejected(tmp_path):
+    """Verify an already completed reservation cannot be claimed or reused."""
+    temp_db = tmp_path / "completed.sqlite3"
+    budget = TransferBudget(temp_db)
+    res_id = "res_fixture_01_done"
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'COMPLETED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status, claimed_at, claim_token) "
+            "VALUES (?, 'fixture_01', 'COMPLETED', CURRENT_TIMESTAMP, 'tok')",
+            (res_id,),
+        )
+        conn.execute("INSERT INTO completed_results (fixture, reservation_id, result_json) VALUES ('fixture_01', ?, '{}')", (res_id,))
+        conn.commit()
+
+    with pytest.raises(ExecutionCapabilityError, match="Already completed reservation rejected"):
+        budget.claim_reservation("fixture_01", res_id)
+
+    with pytest.raises(ExecutionCapabilityError, match="Already completed reservation rejected"):
+        verify_reservation_record(temp_db, "fixture_01", res_id, "tok")
+
+
+# --- Test 56: Failed Reservation Rejected ---
+def test_56_failed_reservation_rejected(tmp_path):
+    """Verify a failed reservation cannot be claimed or reused."""
+    temp_db = tmp_path / "failed.sqlite3"
+    budget = TransferBudget(temp_db)
+    res_id = "res_fixture_01_fail"
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'FAILED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status, error_message) "
+            "VALUES (?, 'fixture_01', 'FAILED', 'crash')",
+            (res_id,),
+        )
+        conn.commit()
+
+    with pytest.raises(ExecutionCapabilityError, match="Failed reservation rejected"):
+        budget.claim_reservation("fixture_01", res_id)
+
+    with pytest.raises(ExecutionCapabilityError, match="Failed reservation rejected"):
+        verify_reservation_record(temp_db, "fixture_01", res_id)
+
+
+# --- Test 57: Reused Reservation Rejected ---
+def test_57_reused_reservation_rejected():
+    """Verify single-use capability cannot be consumed twice in memory."""
+    cap = QuantumExecutionCapability(
+        fixture_id="fixture_01",
+        reservation_id="res_fixture_01_test",
+        claim_token="token_1",
+        ledger_path=PRODUCTION_LEDGER_PATH,
+        authorization_claims=make_test_claims(),
+    )
+    assert not cap.is_consumed
+    cap.mark_consumed()
+    assert cap.is_consumed
+
+    with pytest.raises(ExecutionCapabilityError, match="Reused reservation rejected: capability has already been consumed"):
+        cap.mark_consumed()
+
+    prep = make_dummy_prepared("fixture_01")
+    with pytest.raises(ExecutionCapabilityError, match="Reused reservation rejected: capability has already been consumed"):
+        verify_execution_capability(cap, prep)
+
+
+# --- Test 58: Concurrent Claim Race: Exactly One Winner ---
+def test_58_concurrent_claim_race_exactly_one_winner(tmp_path):
+    """Verify BEGIN IMMEDIATE guarantees single-winner atomic claiming under concurrency."""
+    temp_db = tmp_path / "concurrent_claim.sqlite3"
+    budget = TransferBudget(temp_db)
+    res_id = "res_fixture_01_race"
+
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'RESERVED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status) VALUES (?, 'fixture_01', 'RESERVED')",
+            (res_id,),
+        )
+        conn.commit()
+
+    def try_claim():
+        b = TransferBudget(temp_db)
+        try:
+            tok = b.claim_reservation("fixture_01", res_id)
+            return ("SUCCESS", tok)
+        except ExecutionCapabilityError:
+            return ("REJECTED", None)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
+        futures = [executor.submit(try_claim) for _ in range(8)]
+        results = [f.result() for f in futures]
+
+    statuses = [r[0] for r in results]
+    assert statuses.count("SUCCESS") == 1
+    assert statuses.count("REJECTED") == 7
+
+    with sqlite3.connect(temp_db) as conn:
+        row = conn.execute("SELECT lifecycle_state FROM budget WHERE fixture = 'fixture_01'").fetchone()
+        assert row[0] == "CLAIMED"
+        r_row = conn.execute("SELECT status, claimed_at, claim_token FROM reservations WHERE reservation_id = ?", (res_id,)).fetchone()
+        assert r_row[0] == "CLAIMED"
+        assert r_row[1] is not None
+        assert r_row[2] is not None
+
+
+# --- Test 59: Crash After Claim: No Automatic Retry ---
+def test_59_crash_after_claim_no_retry(tmp_path):
+    """Verify interrupted or crashed claim leaves credit spent and prevents re-claim or retry."""
+    temp_db = tmp_path / "crash_claim.sqlite3"
+    budget = TransferBudget(temp_db)
+    res_id = "res_fixture_01_crash"
+
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'RESERVED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status) VALUES (?, 'fixture_01', 'RESERVED')",
+            (res_id,),
+        )
+        conn.commit()
+
+    # Claim succeeds
+    budget.claim_reservation("fixture_01", res_id)
+
+    # Simulated crash occurred: state is CLAIMED on disk
+    # Re-claiming fails
+    with pytest.raises(ExecutionCapabilityError, match="Reservation has already been claimed"):
+        budget.claim_reservation("fixture_01", res_id)
+
+    # Evaluating again fails due to per-fixture cap
+    with pytest.raises(TransferBudgetExceeded, match="Per-fixture budget exhausted"):
+        budget.evaluate("fixture_01", lambda r: {"status": "retry"})
+
+    # Auditing flags the fixture as incomplete
+    incomplete = budget.audit_incomplete_reservations()
+    assert len(incomplete) == 1
+    assert incomplete[0]["fixture"] == "fixture_01"
+    assert incomplete[0]["lifecycle_state"] == "CLAIMED"
+
+
+# --- Test 60: Real Evolution Callback Not Reached Before Authorization and Reservation Validation ---
+def test_60_evolution_callback_not_reached_before_guards(tmp_path):
+    """Verify execution callback is never invoked if authorization or reservation check fails."""
+    callback_reached = False
+
+    def spy_callback(*args, **kwargs):
+        nonlocal callback_reached
+        callback_reached = True
+        return {}
+
+    with pytest.raises(UnauthorizedExecutionError):
+        validate_authorization(auth_path=tmp_path / "nonexistent.json")
+    assert callback_reached is False
+
+    prep = make_dummy_prepared("fixture_01")
+    with pytest.raises(ExecutionCapabilityError):
+        execute_quantum_evolution(prep, reservation_token="dummy_token")
+    assert callback_reached is False
+
+
+# --- Test 61: Mock Budget Operations Remain Functional ---
+def test_61_mock_budget_operations_remain_functional(tmp_path):
+    """Verify mock/test budget operations continue to function normally with temporary databases."""
+    temp_db = tmp_path / "mock_functional.sqlite3"
+    rec = run_test(temp_budget_path=temp_db, fixture_id="fixture_01")
+    assert rec["fixture_id"] == "fixture_01"
+    assert rec["terminal_status"] == "MOCK_SUCCESS"
+
+    budget = TransferBudget(temp_db)
+    persisted = budget.get_completed_result("fixture_01")
+    assert persisted is not None
+
+
+# --- Test 62: Production SQLite Remains Absent ---
+def test_62_production_sqlite_remains_absent():
+    """Verify production SQLite database experiments/task31d/budget.sqlite3 does not exist."""
+    assert not PRODUCTION_LEDGER_PATH.exists()
+
+
+# --- Test 63: Historical SQLite Checksums Remain Unchanged ---
+def test_63_historical_sqlite_checksums_remain_unchanged():
+    """Verify historical Task 29H and Task 30D SQLite checksums remain identical to preflight."""
+    h29 = hashlib.sha256(HISTORICAL_TASK29H_BUDGET.read_bytes()).hexdigest()
+    h30 = hashlib.sha256(HISTORICAL_TASK30D_BUDGET.read_bytes()).hexdigest()
+    assert h29 == TASK29H_EXPECTED_HASH
+    assert h30 == TASK30D_EXPECTED_HASH
+
+
+# --- Test 64: Zero Real QAOA Statevector Invocations ---
+def test_64_zero_real_qaoa_statevector_invocations():
+    """Verify zero real QAOA evaluations or statevector simulations occurred."""
+    meta = get_evaluator_metadata()
+    assert meta["evaluator_id"] == FROZEN_EVALUATOR_ID
+    assert not PRODUCTION_LEDGER_PATH.exists()

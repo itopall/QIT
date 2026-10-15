@@ -43,16 +43,19 @@ The infrastructure consists of eight modular components:
    - Target production path: `experiments/task31d/budget.sqlite3`.
    - SQLite is the single authoritative store for reservations, credits, lifecycle states, and completed numerical results.
    - Monotonic lifecycle:
-     $$\text{UNUSED} \longrightarrow \text{RESERVED} \longrightarrow \begin{cases} \text{COMPLETED} \\ \text{FAILED} \\ \text{RESULT_PERSISTENCE_FAILED} \end{cases}$$
+     $$\text{UNUSED} \longrightarrow \text{RESERVED} \longrightarrow \text{CLAIMED} \longrightarrow \begin{cases} \text{COMPLETED} \\ \text{FAILED} \\ \text{RESULT_PERSISTENCE_FAILED} \end{cases}$$
    - No consumed credit may ever return to `UNUSED` (zero retries, zero refunds).
    - Atomic reservation: `BEGIN IMMEDIATE` under `PRAGMA synchronous = FULL` commits reservation to disk before quantum computation.
+   - Atomic one-time claim: `claim_reservation()` transitions `RESERVED` to `CLAIMED` and issues a unique `claim_token` under `BEGIN IMMEDIATE` serialization.
    - Dual result persistence: Completed results committed transactionally in SQLite `completed_results` table; derived JSON exports use atomic file-system rename (`.tmp` $\to$ target).
-   - Direct production instantiation protection: Rejects unauthenticated constructor calls to production database path.
+   - Direct production instantiation protection: Rejects unauthenticated constructor calls to production database path, symlink aliases, and temporary ledger execution bypasses.
 
-5. **Strong Authorization Barrier ([`authorization.py`](authorization.py)):**
+5. **Strong Authorization Barrier & Execution Capability ([`authorization.py`](authorization.py)):**
    - Prevents real execution without a cryptographically bound authorization artifact (`experiments/task31d/authorization.json`).
    - Binds experiment ID (`Task 31D-E2`), scope (`production_experiment_execution`), protocol manifest hash, fixture inventory hash, git revision HEAD, evaluator ID, parameter angles, and external human-held HMAC-SHA256 signature.
+   - Issues narrow, immutable `QuantumExecutionCapability` objects bound to the exact approved fixture, reservation ID, and atomic `claim_token`.
    - Missing, malformed, forged, or stale artifacts terminate fail-closed immediately.
+   - Arbitrary caller-controlled strings or tokens are strictly forbidden.
 
 6. **Preregistered Statistical Analysis Engine ([`analysis.py`](analysis.py)):**
    - Implements exact confirmatory testing from Task 31A Statistical Analysis Plan:
@@ -73,15 +76,15 @@ The infrastructure consists of eight modular components:
 
 ## 3. Test Suite
 
-[`test_harness.py`](test_harness.py) executes 44 mandatory non-consuming tests verifying:
+[`test_harness.py`](test_harness.py) executes 64 mandatory non-consuming tests verifying:
 - 32/32 canonical fixture hashes and loader integrity (Tests 1–4)
 - Parameter locking, candidate structures, qubit bounds, and QUBO ground state set equality (Tests 5–10)
 - Single-reservation and global 32-reservation budget caps (Tests 11–13)
 - Reservation-before-compute and fail-closed crash durability (Tests 14, 22, 25, 26)
 - Authorization security: missing, forged, stale revision, and tampered digest rejections (Tests 15, 16, 31–35)
-- Absence of production SQLite database & invariance of historical ledgers (Tests 17, 18, 42, 43)
+- Absence of production SQLite database & invariance of historical ledgers (Tests 17, 18, 42, 43, 62, 63)
 - Conforming and non-conforming result schema validation (Test 19)
-- Mock evaluator wiring, campaign execution, and zero real evaluations (Tests 20, 21, 44)
+- Mock evaluator wiring, campaign execution, and zero real evaluations (Tests 20, 21, 44, 64)
 - No statevector construction before reservation (Test 23)
 - SQLite transactional completed-result persistence and recovery without recomputation (Tests 24, 27, 28)
 - Derived JSON export regeneration and export failure isolation (Tests 29, 30)
@@ -90,6 +93,26 @@ The infrastructure consists of eight modular components:
 - Secondary test direction, Holm-Bonferroni ordering, and Gate 2 gating (Test 39)
 - Missing data shortfall reporting without fabricated values (Test 40)
 - Multi-thread concurrency serialization via `BEGIN IMMEDIATE` (Test 41)
+- Arbitrary non-empty reservation string rejection (F-01, Test 45)
+- Forged capability rejection (F-01, Test 46)
+- Capability fixture mismatch rejection (Test 47)
+- Capability experiment ID mismatch rejection (Test 48)
+- Capability stale Git revision rejection (Test 49)
+- Capability incorrect evaluator identity rejection (Test 50)
+- Missing human authorization rejection (Test 51)
+- Temporary SQLite reservation bypass rejection (F-02, Test 52)
+- Symlink and relative-path alias bypass rejection (Test 53)
+- Uncommitted reservation rejection (Test 54)
+- Already completed reservation reuse rejection (Test 55)
+- Failed reservation reuse rejection (Test 56)
+- Reused capability consumption rejection (Test 57)
+- Concurrent claim race serialization: exactly one winner (Test 58)
+- Crash after claim without retry or refund (Test 59)
+- Real evolution callback not reached before guards (Test 60)
+- Mock budget operations functionality preservation (Test 61)
+- Production SQLite database absence verification (Test 62)
+- Historical Task 29H and 30D checksum verification (Test 63)
+- Zero real QAOA evaluations verification (Test 64)
 
 Run the complete test suite:
 ```bash
@@ -100,6 +123,6 @@ python3 -m pytest experiments/task31d/test_harness.py -v
 
 ## 4. Next Gate
 
-**`TASK31D_E2_REQUIRES_SEPARATE_HUMAN_AUTHORIZATION`**
+**`TASK31D_E2_R2_REQUIRES_SEPARATE_HUMAN_AUTHORIZATION`**
 
-All production-ready execution safeguards, authoritative SQLite persistence mechanisms, evaluator modules, and statistical engines are implemented and verified by 44 non-consuming tests. Real QAOA execution is blocked until separate, explicit human authorization for Task 31D-E2 is granted.
+Findings F-01 and F-02 are resolved and verified by 64 non-consuming tests. Real QAOA execution remains strictly unauthorized. Production execution of Task 31D-E2 requires separate human authorization and cryptographic signing.

@@ -30,6 +30,11 @@ import qiskit
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import Statevector
 
+from experiments.task31d.authorization import (
+    ExecutionCapabilityError,
+    QuantumExecutionCapability,
+    verify_execution_capability,
+)
 from experiments.task31d.verifier import (
     FROZEN_BETA,
     FROZEN_GAMMA,
@@ -184,15 +189,35 @@ def prepare_classical_structures(
 
 def execute_quantum_evolution(
     prepared: dict[str, Any],
-    reservation_token: str,
+    capability: QuantumExecutionCapability | None = None,
+    *,
+    reservation_token: Any = None,
+    allow_custom_ledger_for_test: bool = False,
 ) -> dict[str, Any]:
     """Execute real ideal statevector evolution strictly post-reservation.
 
-    THIS FUNCTION MUST NEVER BE CALLED DURING TASK 31D-E1.
-    It is guarded by requiring a verified, non-empty reservation_token.
+    THIS FUNCTION MUST NEVER BE CALLED DURING TASK 31D-E1 OR 31D-E2-R1.
+    It is guarded by requiring an authenticated, cryptographically bound QuantumExecutionCapability.
+    Arbitrary caller-controlled strings or dictionaries are strictly forbidden.
     """
-    if not reservation_token or not isinstance(reservation_token, str):
-        raise RuntimeError("Guarded execution error: valid reservation_token required.")
+    if capability is None and reservation_token is None:
+        raise ExecutionCapabilityError(
+            "Guarded execution error: valid execution capability required (valid reservation_token required). "
+            "Caller-controlled reservation tokens are strictly forbidden."
+        )
+    if capability is None and reservation_token is not None:
+        raise ExecutionCapabilityError(
+            "Arbitrary reservation string rejected: caller-controlled reservation tokens are forbidden. "
+            "Valid execution capability required (valid reservation_token required)."
+        )
+    if not isinstance(capability, QuantumExecutionCapability):
+        raise ExecutionCapabilityError(
+            f"Arbitrary reservation token rejected: expected QuantumExecutionCapability, got {type(capability).__name__}. "
+            f"Valid execution capability required (valid reservation_token required)."
+        )
+
+    # Full security verification of capability, authorization claims, fixture binding, and SQLite state
+    verify_execution_capability(capability, prepared, allow_custom_ledger_for_test=allow_custom_ledger_for_test)
 
     ev_start = time.perf_counter()
     n = prepared["n_qubits"]
@@ -266,5 +291,6 @@ def execute_quantum_evolution(
         "wall_time_sec": ev_wall_time,
         "peak_rss_kib": peak_rss,
         "evaluator_metadata": prepared["metadata"],
-        "reservation_token": reservation_token,
+        "reservation_token": capability.reservation_id,
+        "capability_fixture": capability.fixture_id,
     }

@@ -20,12 +20,22 @@ Guarantees:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
 import uuid
 from pathlib import Path
 from typing import Any, Callable
+
+from experiments.task31d.authorization import (
+    EXPECTED_EXPERIMENT_ID,
+    EXPECTED_SCOPE,
+    FROZEN_EVALUATOR_ID,
+    ExecutionCapabilityError,
+    QuantumExecutionCapability,
+    verify_production_ledger_path,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 AUTHORIZED_FIXTURES: tuple[str, ...] = tuple(f"fixture_{i:02d}" for i in range(1, 33))
@@ -40,6 +50,7 @@ FORBIDDEN_HISTORICAL_PATHS: tuple[Path, ...] = (
 
 LIFECYCLE_UNUSED = "UNUSED"
 LIFECYCLE_RESERVED = "RESERVED"
+LIFECYCLE_CLAIMED = "CLAIMED"
 LIFECYCLE_COMPLETED = "COMPLETED"
 LIFECYCLE_FAILED = "FAILED"
 LIFECYCLE_PERSISTENCE_FAILED = "RESULT_PERSISTENCE_FAILED"
@@ -67,7 +78,13 @@ class TransferBudget:
         allow_production: bool = False,
         authorization_claims: dict[str, Any] | None = None,
     ):
-        self.path = Path(path).resolve()
+        raw_path = Path(path)
+        if raw_path.is_symlink():
+            raise BudgetSecurityError(f"Security violation: path must not be a symlink: {path}")
+        if raw_path.parent.is_symlink():
+            raise BudgetSecurityError(f"Security violation: parent directory must not be a symlink: {raw_path.parent}")
+
+        self.path = raw_path.resolve()
         self.authorized_fixtures = tuple(authorized_fixtures or AUTHORIZED_FIXTURES)
         self.global_cap = global_cap
         self.fixture_cap = fixture_cap
@@ -83,10 +100,24 @@ class TransferBudget:
 
         # Protect production ledger against direct unauthenticated instantiation
         if self.path == PRODUCTION_LEDGER_PATH:
+            verify_production_ledger_path(self.path)
             if not self.allow_production or not self.authorization_claims:
                 raise BudgetSecurityError(
                     "Direct initialization of production ledger without validated authorization is forbidden. "
                     "Task 31D-E2 requires separate explicit human authorization."
+                )
+            claims = self.authorization_claims
+            if claims.get("experiment_id") != EXPECTED_EXPERIMENT_ID:
+                raise BudgetSecurityError(
+                    f"Invalid experiment_id in production authorization: {claims.get('experiment_id')}"
+                )
+            if claims.get("scope") != EXPECTED_SCOPE:
+                raise BudgetSecurityError(
+                    f"Invalid scope in production authorization: {claims.get('scope')}"
+                )
+            if claims.get("evaluator_id") != FROZEN_EVALUATOR_ID:
+                raise BudgetSecurityError(
+                    f"Invalid evaluator_id in production authorization: {claims.get('evaluator_id')}"
                 )
 
     def _init_db(self, connection: sqlite3.Connection) -> None:
@@ -111,7 +142,9 @@ class TransferBudget:
                 fixture TEXT NOT NULL,
                 status TEXT NOT NULL,
                 error_message TEXT,
-                reserved_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                reserved_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                claimed_at DATETIME,
+                claim_token TEXT
             )
             """
         )
@@ -302,6 +335,152 @@ class TransferBudget:
             raise
 
         return result
+
+    def claim_reservation(
+        self,
+        fixture: str,
+        reservation_id: str,
+        claim_token: str | None = None,
+    ) -> str:
+        """Atomically claim a committed reservation for execution.
+
+        Enforces:
+        - Reservation must exist in SQLite.
+        - Must be in RESERVED state.
+        - Must not be COMPLETED, FAILED, or already CLAIMED.
+        - Concurrent claims are serialized via BEGIN IMMEDIATE; exactly one winner.
+        - Durable state transition: RESERVED -> CLAIMED.
+        - Credit remains permanently spent (no retry, no refund).
+        """
+        if not self.path.exists():
+            raise ExecutionCapabilityError(f"Ledger database does not exist: {self.path}")
+
+        token = claim_token or uuid.uuid4().hex
+
+        with sqlite3.connect(self.path, timeout=60.0) as connection:
+            self._init_db(connection)
+            connection.execute("BEGIN IMMEDIATE")
+
+            # Check budget table
+            b_row = connection.execute(
+                "SELECT used, limit_count, lifecycle_state, active_reservation_id FROM budget WHERE fixture = ?",
+                (fixture,),
+            ).fetchone()
+            if b_row is None:
+                connection.rollback()
+                raise ExecutionCapabilityError(f"Reservation not committed for fixture '{fixture}'.")
+
+            used, limit_count, b_state, active_res_id = b_row
+            if active_res_id != reservation_id:
+                connection.rollback()
+                raise ExecutionCapabilityError(
+                    f"Reservation ID mismatch: '{active_res_id}' != '{reservation_id}'."
+                )
+            if b_state == LIFECYCLE_COMPLETED:
+                connection.rollback()
+                raise ExecutionCapabilityError(f"Already completed reservation rejected for '{fixture}'.")
+            if b_state in (LIFECYCLE_FAILED, LIFECYCLE_PERSISTENCE_FAILED):
+                connection.rollback()
+                raise ExecutionCapabilityError(f"Failed reservation rejected for '{fixture}' (state={b_state}).")
+            if b_state == LIFECYCLE_CLAIMED:
+                connection.rollback()
+                raise ExecutionCapabilityError(f"Reservation has already been claimed for execution: '{fixture}'.")
+            if b_state != LIFECYCLE_RESERVED:
+                connection.rollback()
+                raise ExecutionCapabilityError(f"Invalid lifecycle state for claim: '{b_state}'.")
+
+            # Check reservations table
+            r_row = connection.execute(
+                "SELECT status, claimed_at, claim_token FROM reservations WHERE reservation_id = ? AND fixture = ?",
+                (reservation_id, fixture),
+            ).fetchone()
+            if r_row is None:
+                connection.rollback()
+                raise ExecutionCapabilityError(f"Reservation '{reservation_id}' not found.")
+
+            r_status, r_claimed_at, r_claim_token = r_row
+            if r_status == LIFECYCLE_COMPLETED:
+                connection.rollback()
+                raise ExecutionCapabilityError(f"Already completed reservation rejected: '{reservation_id}'.")
+            if r_status in (LIFECYCLE_FAILED, LIFECYCLE_PERSISTENCE_FAILED):
+                connection.rollback()
+                raise ExecutionCapabilityError(f"Failed reservation rejected: '{reservation_id}' (status={r_status}).")
+            if r_status == LIFECYCLE_CLAIMED or r_claimed_at is not None or r_claim_token is not None:
+                connection.rollback()
+                raise ExecutionCapabilityError(f"Reservation has already been claimed for execution: '{reservation_id}'.")
+            if r_status != LIFECYCLE_RESERVED:
+                connection.rollback()
+                raise ExecutionCapabilityError(f"Invalid reservation status for claim: '{r_status}'.")
+
+            # Atomic claim update
+            cur = connection.execute(
+                "UPDATE reservations SET status = ?, claimed_at = CURRENT_TIMESTAMP, claim_token = ? "
+                "WHERE reservation_id = ? AND status = ? AND claimed_at IS NULL",
+                (LIFECYCLE_CLAIMED, token, reservation_id, LIFECYCLE_RESERVED),
+            )
+            if cur.rowcount != 1:
+                connection.rollback()
+                raise ExecutionCapabilityError("Concurrent claim collision: reservation was already claimed.")
+
+            connection.execute(
+                "UPDATE budget SET lifecycle_state = ? WHERE fixture = ? AND lifecycle_state = ?",
+                (LIFECYCLE_CLAIMED, fixture, LIFECYCLE_RESERVED),
+            )
+            connection.execute(
+                "INSERT INTO audit_events (fixture, reservation_id, event_type, payload) VALUES (?, ?, 'RESERVATION_CLAIMED', ?)",
+                (fixture, reservation_id, f"claim_token_hash={hashlib.sha256(token.encode()).hexdigest()[:16]}"),
+            )
+            connection.commit()
+
+        return token
+
+    def claim_execution_capability(
+        self,
+        fixture: str,
+        reservation_id: str,
+    ) -> QuantumExecutionCapability:
+        """Issue an authenticated quantum execution capability for production QAOA evolution.
+
+        Guarantees:
+        - Rejects mock/temporary budgets (production ledger only).
+        - Requires validated Task 31D-E2 human authorization claims.
+        - Commits atomic reservation claim in SQLite before returning capability.
+        """
+        # 1. Reject temporary/mock ledgers
+        if self.path != PRODUCTION_LEDGER_PATH:
+            raise BudgetSecurityError(
+                f"Mock/temporary ledgers cannot issue quantum execution capabilities for real QAOA evolution: {self.path} != {PRODUCTION_LEDGER_PATH}"
+            )
+        verify_production_ledger_path(self.path)
+
+        # 2. Verify authorization claims
+        if not self.allow_production or not self.authorization_claims:
+            raise BudgetSecurityError(
+                "Cannot issue quantum execution capability: missing production authorization."
+            )
+        claims = self.authorization_claims
+        if claims.get("experiment_id") != EXPECTED_EXPERIMENT_ID:
+            raise BudgetSecurityError(
+                f"Capability authorization mismatch: experiment_id '{claims.get('experiment_id')}' != '{EXPECTED_EXPERIMENT_ID}'"
+            )
+        if claims.get("scope") != EXPECTED_SCOPE:
+            raise BudgetSecurityError(
+                f"Capability authorization mismatch: scope '{claims.get('scope')}' != '{EXPECTED_SCOPE}'"
+            )
+
+        # 3. Atomically claim reservation in SQLite
+        token = self.claim_reservation(fixture, reservation_id)
+
+        # 4. Return narrow execution capability
+        return QuantumExecutionCapability(
+            fixture_id=fixture,
+            reservation_id=reservation_id,
+            claim_token=token,
+            ledger_path=self.path,
+            authorization_claims=self.authorization_claims,
+            evaluator_id=FROZEN_EVALUATOR_ID,
+            approved_revision=self.authorization_claims.get("approved_revision"),
+        )
 
     def get_completed_result(self, fixture: str) -> dict[str, Any] | None:
         """Retrieve already-completed result directly from authoritative SQLite store without re-evaluating."""
