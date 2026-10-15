@@ -74,6 +74,7 @@ from experiments.task31d.authorization import (
     QuantumExecutionCapability,
     UnauthorizedExecutionError,
     compute_authorization_digest,
+    create_authorization_artifact,
     get_current_git_head,
     validate_authorization,
     verify_execution_capability,
@@ -108,6 +109,7 @@ from experiments.task31d.harness import (
     execute_campaign,
     main,
     prompt_authorization_secret,
+    run_authorize,
     run_execute,
     run_inspect,
     run_test,
@@ -3893,3 +3895,224 @@ def test_188_no_production_artifacts_and_zero_real_qaoa_after_e5_2():
         with open(path, "rb") as f:
             actual = hashlib.sha256(f.read()).hexdigest()
         assert actual == expected, f"Historical ledger modified: {path}"
+
+
+# ==============================================================================
+# Task 31D-E8.1: Authorization-Only Artifact Creation & CLI Validation Tests
+# ==============================================================================
+
+# --- Test 189: Authorize Mode Creates Valid Artifact with HMAC ---
+def test_189_authorize_creates_valid_artifact_with_hmac(tmp_path):
+    """Verify that create_authorization_artifact produces a valid, verified artifact."""
+    target = tmp_path / "valid_auth.json"
+    secret = b"test_secret_key_123"
+
+    out = create_authorization_artifact(output_path=target, secret=secret)
+    assert out == target
+    assert target.exists()
+
+    payload = json.loads(target.read_text(encoding="utf-8"))
+    assert "claims" in payload and "signature" in payload
+    claims = payload["claims"]
+    assert claims["experiment_id"] == "Task 31D-E2"
+    assert claims["scope"] == "production_experiment_execution"
+    assert claims["production_execution_approved"] is True
+    assert claims["approved_revision"] == get_current_git_head()
+    assert claims["max_evaluations"] == 32
+
+    verified_claims = validate_authorization(auth_path=target, secret=secret)
+    assert verified_claims == claims
+
+
+# --- Test 190: Authorize Artifact Restrictive Permissions 0600 ---
+def test_190_authorize_artifact_permissions_0600(tmp_path):
+    """Verify that the created artifact strictly possesses mode 0600 permissions."""
+    target = tmp_path / "perm_auth.json"
+    create_authorization_artifact(output_path=target, secret=b"test_key")
+
+    mode = target.stat().st_mode & 0o777
+    assert mode == 0o600, f"Expected 0o600, got {oct(mode)}"
+
+
+# --- Test 191: Authorize Rejects Existing Destination (No Overwrite) ---
+def test_191_authorize_rejects_existing_destination(tmp_path):
+    """Verify that attempting to create at an existing file fails closed without overwrite."""
+    target = tmp_path / "existing_auth.json"
+    target.write_text("prior_content", encoding="utf-8")
+
+    with pytest.raises(UnauthorizedExecutionError, match="already exists"):
+        create_authorization_artifact(output_path=target, secret=b"test_key")
+
+    assert target.read_text(encoding="utf-8") == "prior_content"
+
+
+# --- Test 192: Authorize Rejects Symlink Destination ---
+def test_192_authorize_rejects_symlink_destination(tmp_path):
+    """Verify that a symlink target path is strictly rejected."""
+    real_dest = tmp_path / "real_file.json"
+    sym_dest = tmp_path / "sym_auth.json"
+    sym_dest.symlink_to(real_dest)
+
+    with pytest.raises(UnauthorizedExecutionError, match="must not be a symlink"):
+        create_authorization_artifact(output_path=sym_dest, secret=b"test_key")
+
+
+# --- Test 193: Authorize Rejects Symlink Parent Directory ---
+def test_193_authorize_rejects_symlink_parent_directory(tmp_path):
+    """Verify that an authorization path under a symlinked directory is rejected."""
+    real_dir = tmp_path / "real_dir"
+    real_dir.mkdir()
+    sym_dir = tmp_path / "sym_dir"
+    sym_dir.symlink_to(real_dir)
+
+    target = sym_dir / "auth.json"
+    with pytest.raises(UnauthorizedExecutionError, match="parent directory must not be a symlink"):
+        create_authorization_artifact(output_path=target, secret=b"test_key")
+
+
+# --- Test 194: Authorize No-Clobber Concurrent Race Protection ---
+def test_194_authorize_no_clobber_concurrent_race(tmp_path, monkeypatch):
+    """Verify that if target is created concurrently during publication, fails closed and cleans up."""
+    target = tmp_path / "race_auth.json"
+    real_link = os.link
+
+    def race_link(src, dst):
+        Path(dst).write_text("concurrent_winner", encoding="utf-8")
+        return real_link(src, dst)
+
+    monkeypatch.setattr(os, "link", race_link)
+    with pytest.raises(UnauthorizedExecutionError, match="already exists; overwrite is forbidden"):
+        create_authorization_artifact(output_path=target, secret=b"test_key")
+
+    assert target.read_text(encoding="utf-8") == "concurrent_winner"
+    tmp_files = [p for p in tmp_path.iterdir() if p.name.startswith(".tmp_auth_")]
+    assert len(tmp_files) == 0, f"Temporary files leaked: {tmp_files}"
+
+
+# --- Test 195: Authorize Wrong Expected Revision Fails Closed ---
+def test_195_authorize_wrong_expected_revision_fails_closed(tmp_path):
+    """Verify that a mismatch against expected_head aborts creation fail-closed."""
+    target = tmp_path / "wrong_rev.json"
+    wrong_head = "0000000000000000000000000000000000000000"
+
+    with pytest.raises(UnauthorizedExecutionError, match="Git HEAD mismatch"):
+        create_authorization_artifact(output_path=target, secret=b"test_key", expected_head=wrong_head)
+
+    assert not target.exists()
+
+
+# --- Test 196: Authorize Missing or Empty Secret Fails Closed ---
+def test_196_authorize_missing_or_empty_secret_fails_closed(tmp_path):
+    """Verify that empty, whitespace, or missing secret fails closed."""
+    target = tmp_path / "empty_secret.json"
+
+    for invalid_secret in [None, b"", b"   ", b"\t\n"]:
+        with pytest.raises(UnauthorizedExecutionError, match="Empty or missing authorization secret"):
+            create_authorization_artifact(output_path=target, secret=invalid_secret)
+        assert not target.exists()
+
+
+# --- Test 197: Authorize Atomic Failure Cleanup on Validation Error ---
+def test_197_authorize_atomic_failure_cleanup_on_validation_error(tmp_path, monkeypatch):
+    """Verify that if post-creation validation fails, the artifact and temp files are deleted."""
+    target = tmp_path / "cleanup_on_fail.json"
+
+    import experiments.task31d.authorization as auth_mod
+    real_validate = auth_mod.validate_authorization
+
+    def failing_validate(*args, **kwargs):
+        raise RuntimeError("Simulated post-creation validation failure")
+
+    monkeypatch.setattr(auth_mod, "validate_authorization", failing_validate)
+    with pytest.raises(UnauthorizedExecutionError, match="Post-creation authorization validation failed"):
+        create_authorization_artifact(output_path=target, secret=b"test_key")
+
+    assert not target.exists()
+    tmp_files = [p for p in tmp_path.iterdir() if p.name.startswith(".tmp_auth_")]
+    assert len(tmp_files) == 0, f"Temporary files leaked: {tmp_files}"
+
+
+# --- Test 198: Authorize Mode Zero Ledger and Zero QAOA ---
+def test_198_authorize_mode_zero_ledger_and_zero_qaoa(tmp_path):
+    """Verify that run_authorize creates the artifact with zero ledger writes and zero QAOA evaluations."""
+    target = tmp_path / "run_auth.json"
+    res = run_authorize(auth_path=target, secret=b"test_secret")
+
+    assert res == target
+    assert target.exists()
+    assert not PRODUCTION_LEDGER_PATH.exists()
+
+
+# --- Test 199: Authorize Mode No Secret Leakage ---
+def test_199_authorize_mode_no_secret_leakage(tmp_path, capsys):
+    """Verify that secret text is never leaked to stdout, stderr, or exception messages."""
+    sensitive_secret = b"ULTRA_SECRET_TOKEN_DO_NOT_LEAK_777"
+    target = tmp_path / "leak_test.json"
+
+    run_authorize(auth_path=target, secret=sensitive_secret)
+    captured = capsys.readouterr()
+    assert sensitive_secret.decode("utf-8") not in captured.out
+    assert sensitive_secret.decode("utf-8") not in captured.err
+
+    # Trigger failure on duplicate
+    with pytest.raises(UnauthorizedExecutionError) as exc_info:
+        create_authorization_artifact(output_path=target, secret=sensitive_secret)
+    assert sensitive_secret.decode("utf-8") not in str(exc_info.value)
+
+
+# --- Test 200: Harness CLI Authorize Mode Dispatch ---
+def test_200_harness_cli_authorize_mode_dispatch(tmp_path, monkeypatch):
+    """Verify that harness main() dispatches --mode authorize with --auth-path."""
+    target = tmp_path / "cli_dispatched_auth.json"
+    mock_secret = b"cli_interactive_secret"
+
+    import experiments.task31d.harness as h_mod
+    monkeypatch.setattr(h_mod, "prompt_authorization_secret", lambda: mock_secret)
+    monkeypatch.setattr(sys, "argv", ["harness.py", "--mode", "authorize", "--auth-path", str(target)])
+
+    h_mod.main()
+    assert target.exists()
+    claims = validate_authorization(auth_path=target, secret=mock_secret)
+    assert claims["experiment_id"] == "Task 31D-E2"
+    assert claims["max_evaluations"] == 32
+
+
+# --- Test 201: Authorize Rejects Protected Destination Collisions ---
+def test_201_authorize_rejects_protected_destinations():
+    """Verify that destinations colliding with production ledger or protected directories are rejected."""
+    with pytest.raises(UnauthorizedExecutionError, match="collides with protected ledger"):
+        create_authorization_artifact(output_path=PRODUCTION_LEDGER_PATH, secret=b"test")
+
+    with pytest.raises(UnauthorizedExecutionError, match="inside protected directory"):
+        create_authorization_artifact(output_path=ROOT / "experiments/task31a/auth.json", secret=b"test")
+
+    with pytest.raises(UnauthorizedExecutionError, match="inside protected directory"):
+        create_authorization_artifact(output_path=ROOT / "fixtures/task31b/auth.json", secret=b"test")
+
+    with pytest.raises(UnauthorizedExecutionError, match="inside protected directory"):
+        create_authorization_artifact(output_path=ROOT / "experiments/task31c/auth.json", secret=b"test")
+
+
+# --- Test 202: Authorize Canonical 32 Fixtures and Frozen Scientific Parameters ---
+def test_202_authorize_canonical_32_fixtures_and_parameters(tmp_path):
+    """Verify all 32 fixtures and frozen scientific angles are exactly recorded in authorization."""
+    target = tmp_path / "params_auth.json"
+    create_authorization_artifact(output_path=target, secret=b"test_key")
+
+    payload = json.loads(target.read_text(encoding="utf-8"))
+    claims = payload["claims"]
+    assert claims["authorized_fixtures"] == [f"fixture_{i:02d}" for i in range(1, 33)]
+    assert claims["p"] == 1
+    assert abs(claims["gamma"] - 5 * math.pi / 8) < 1e-12
+    assert abs(claims["beta"] - 15 * math.pi / 8) < 1e-12
+    assert claims["evaluator_id"] == "ideal_statevector_qaoa_p1"
+    assert claims["production_ledger_path"] == "experiments/task31d/budget.sqlite3"
+
+
+# --- Test 203: Zero Production Artifacts After E8.1 Test Suite ---
+def test_203_zero_production_artifacts_after_e8_1():
+    """Verify that after E8.1 suite execution, zero production artifacts were created."""
+    assert not PRODUCTION_LEDGER_PATH.exists()
+    assert not DEFAULT_AUTH_PATH.exists()
+    assert not DEFAULT_EXECUTE_EXPORT_PATH.exists()
+

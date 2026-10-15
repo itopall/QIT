@@ -81,6 +81,7 @@ The infrastructure consists of eight modular components:
      - `--mode inspect`: Read-only preflight across all 32 fixtures. 0 budget writes, 0 statevector calls.
      - `--mode test`: Synthetic mock evaluation using an isolated temporary SQLite database.
      - `--mode execute`: Production evaluation; strictly blocked and inaccessible without verified Task 31D-E2 authorization. Claims `QuantumExecutionCapability` before worker dispatch.
+     - `--mode authorize`: Interactive authorization artifact generator. Prompts for operator secret via non-echoing terminal getpass, binds claims to git revision HEAD, frozen protocol digests, and authorized fixtures, writing `experiments/task31d/authorization.json` atomically with permissions `0600` and no-clobber semantics. 0 ledger writes, 0 QAOA simulations.
 
 ---
 
@@ -247,6 +248,21 @@ The infrastructure consists of eight modular components:
 - Inspect and test modes unaffected by execute default export path (G-E5-02, Test 186)
 - No false confirmatory success on incomplete data (G-E5-01, Test 187)
 - Zero real QAOA and zero production artifacts after E5.2 suite (Test 188)
+- Authorize mode creates valid artifact with HMAC signature (Test 189)
+- Authorize artifact mode 0600 permissions verified (Test 190)
+- Authorize rejects existing destination without overwrite (Test 191)
+- Authorize rejects symlink destination (Test 192)
+- Authorize rejects symlink parent directory (Test 193)
+- Authorize atomic publication no-clobber race protection (Test 194)
+- Authorize wrong expected revision fails closed (Test 195)
+- Authorize missing or empty secret fails closed (Test 196)
+- Authorize atomic failure cleanup on validation error (Test 197)
+- Authorize mode zero ledger and zero QAOA confirmed (Test 198)
+- Authorize mode no secret leakage in stdout, stderr, or exceptions (Test 199)
+- Harness CLI authorize mode dispatch verified (Test 200)
+- Authorize rejects protected destination collisions (Test 201)
+- Authorize canonical 32 fixtures and frozen scientific parameters verified (Test 202)
+- Zero real QAOA and zero production artifacts after E8.1 suite (Test 203)
 
 Run the complete test suite:
 ```bash
@@ -257,6 +273,7 @@ python3 -m pytest experiments/task31d/test_harness.py -v
 
 ## 4. Next Gate
 
-**`TASK31D_E5_FINAL_HUMAN_AUTHORIZATION_PREPARATION`**
+**`TASK31D_E8_AUTHORIZATION_ARTIFACT_CREATION_PENDING`**
 
-Task 31D-E5.2 targeted pre-production hardening is complete (gaps G-E5-01 and G-E5-02 closed). All 188 non-consuming mock tests pass cleanly. Production execution remains strictly fail-closed and impossible without separately supplied human cryptographic authorization and interactive credential input.
+Task 31D-E8.1 authorization-only CLI implementation is complete. All 203 non-consuming mock tests pass cleanly. Production execution remains strictly fail-closed and impossible without separately supplied human cryptographic authorization and interactive credential input.
+

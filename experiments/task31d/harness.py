@@ -45,6 +45,7 @@ from experiments.task31d.resource_guard import (
 from experiments.task31d.authorization import (
     DEFAULT_AUTH_PATH,
     UnauthorizedExecutionError,
+    create_authorization_artifact,
     validate_authorization,
 )
 from experiments.task31d.budget import (
@@ -457,6 +458,26 @@ def run_execute(
         raise
 
 
+def run_authorize(
+    auth_path: Path | None = None,
+    secret: bytes | None = None,
+    expected_head: str | None = None,
+) -> Path:
+    """Execute authorize mode: create and validate production authorization artifact without execution.
+
+    Zero budget ledger initialization, zero QAOA execution.
+    """
+    print("[AUTHORIZE] Validating preflight conditions and constructing authorization artifact...")
+    created_path = create_authorization_artifact(
+        output_path=auth_path,
+        secret=secret,
+        expected_head=expected_head,
+    )
+    print(f"[AUTHORIZE] Success: Cryptographically valid authorization artifact created at {created_path}")
+    print("[AUTHORIZE] Mode 0600 permissions verified. Zero scientific evaluations executed.")
+    return created_path
+
+
 def prompt_authorization_secret() -> bytes:
     """Prompt securely for the Task 31D authorization secret via terminal getpass.
 
@@ -504,9 +525,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Task 31D QAOA Execution Harness")
     parser.add_argument(
         "--mode",
-        choices=["inspect", "test", "execute"],
+        choices=["inspect", "test", "execute", "authorize"],
         required=True,
-        help="Execution mode: inspect (read-only), test (mock/temporary), execute (fail-closed production)",
+        help="Execution mode: inspect (read-only), test (mock/temporary), execute (fail-closed production), authorize (artifact creation only)",
     )
     parser.add_argument(
         "--fixture",
@@ -523,7 +544,7 @@ def main() -> None:
         "--auth-path",
         type=Path,
         default=None,
-        help="Path to authorization JSON artifact for execute mode (default: experiments/task31d/authorization.json)",
+        help="Path to authorization JSON artifact for execute/authorize mode (default: experiments/task31d/authorization.json)",
     )
     parser.add_argument(
         "--export-json",
@@ -542,7 +563,11 @@ def main() -> None:
     elif args.mode == "execute":
         secret = prompt_authorization_secret()
         run_execute(auth_path=args.auth_path, secret=secret, export_json_path=args.export_json)
+    elif args.mode == "authorize":
+        secret = prompt_authorization_secret()
+        run_authorize(auth_path=args.auth_path, secret=secret)
 
 
 if __name__ == "__main__":
     main()
+

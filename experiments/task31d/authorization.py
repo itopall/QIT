@@ -9,11 +9,14 @@ No bypass, debug flag, or environment variable override is permitted.
 from __future__ import annotations
 
 import copy
+import errno
 import hashlib
 import hmac
 import json
 import math
+import os
 import subprocess
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -432,3 +435,191 @@ def validate_authorization(
         raise UnauthorizedExecutionError("Authorization signature verification failed: signature is invalid.")
 
     return claims
+
+
+def create_authorization_artifact(
+    output_path: Path | str | None = None,
+    secret: bytes | None = None,
+    expected_head: str | None = None,
+) -> Path:
+    """Safely create and validate a production authorization artifact.
+
+    Guarantees:
+    - Preflight verification of Git revision against expected HEAD.
+    - Verification of frozen Task 31A manifest and Task 31B fixture digests.
+    - Exact 32 authorized fixture IDs.
+    - Rejection of symlinks and parent directory symlinks.
+    - Rejection of collisions with production ledger, sidecars, or frozen directories.
+    - No-clobber semantics: fails closed if target exists or is created concurrently.
+    - Avoids partial artifacts via atomic temporary file creation with link/unlink.
+    - File permissions set to restrictive 0600.
+    - Post-creation validation using canonical validate_authorization().
+    - Never logs, prints, or exposes the secret.
+    """
+    raw_path = Path(output_path) if output_path is not None else DEFAULT_AUTH_PATH
+    if raw_path.is_symlink() or os.path.islink(str(raw_path)):
+        raise UnauthorizedExecutionError(
+            f"Security violation: authorization path must not be a symlink: {raw_path}"
+        )
+    if raw_path.parent.is_symlink() or os.path.islink(str(raw_path.parent)):
+        raise UnauthorizedExecutionError(
+            f"Security violation: authorization parent directory must not be a symlink: {raw_path.parent}"
+        )
+
+    resolved = raw_path.resolve()
+    abs_path = Path(os.path.abspath(raw_path))
+
+    # Reject collisions with ledgers and protected trees
+    from experiments.task31d.budget import (
+        FORBIDDEN_HISTORICAL_PATHS,
+        PROTECTED_EXPORT_DIRECTORIES,
+        PRODUCTION_LEDGER_PATH,
+        get_sqlite_sidecars,
+    )
+    protected_files = {
+        *get_sqlite_sidecars(PRODUCTION_LEDGER_PATH),
+    }
+    for hist in FORBIDDEN_HISTORICAL_PATHS:
+        protected_files.update(get_sqlite_sidecars(hist))
+
+    for candidate in (resolved, abs_path):
+        if candidate in protected_files:
+            raise UnauthorizedExecutionError(
+                f"Security violation: authorization destination collides with protected ledger or sidecar: {candidate}"
+            )
+        for prot_dir in PROTECTED_EXPORT_DIRECTORIES:
+            try:
+                candidate.relative_to(prot_dir)
+                raise UnauthorizedExecutionError(
+                    f"Security violation: authorization destination inside protected directory: {candidate} (protected: {prot_dir})"
+                )
+            except ValueError:
+                pass
+
+    if os.path.lexists(str(raw_path)) or raw_path.exists():
+        raise UnauthorizedExecutionError(
+            f"Authorization artifact destination already exists: {raw_path}. Overwrite is forbidden."
+        )
+
+    # 1. Verify Git HEAD
+    current_head = get_current_git_head()
+    if expected_head is not None and current_head != expected_head:
+        raise UnauthorizedExecutionError(
+            f"Git HEAD mismatch: current HEAD is '{current_head}', expected '{expected_head}'"
+        )
+
+    # 2. Verify frozen Task 31A manifest digest
+    manifest_path = ROOT / "experiments/task31a/freeze_manifest.md"
+    if not manifest_path.exists():
+        raise UnauthorizedExecutionError(f"Task 31A manifest missing: {manifest_path}")
+    actual_manifest_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    if actual_manifest_sha != TASK31A_MANIFEST_DIGEST:
+        raise UnauthorizedExecutionError(
+            f"Task 31A manifest digest mismatch: {actual_manifest_sha} != {TASK31A_MANIFEST_DIGEST}"
+        )
+
+    # 3. Verify frozen Task 31B fixtures digest
+    fixtures_path = ROOT / "fixtures/task31b/sha256.json"
+    if not fixtures_path.exists():
+        raise UnauthorizedExecutionError(f"Task 31B fixtures manifest missing: {fixtures_path}")
+    actual_fixtures_sha = hashlib.sha256(fixtures_path.read_bytes()).hexdigest()
+    if actual_fixtures_sha != TASK31B_FIXTURES_DIGEST:
+        raise UnauthorizedExecutionError(
+            f"Task 31B fixtures digest mismatch: {actual_fixtures_sha} != {TASK31B_FIXTURES_DIGEST}"
+        )
+
+    # 4. Verify canonical fixture inventory
+    if len(AUTHORIZED_FIXTURES) != 32 or AUTHORIZED_FIXTURES != tuple(f"fixture_{i:02d}" for i in range(1, 33)):
+        raise UnauthorizedExecutionError("Authorized fixtures must be exactly fixture_01 through fixture_32.")
+
+    # 5. Secret validation
+    if not secret or not secret.strip():
+        raise UnauthorizedExecutionError(
+            "Empty or missing authorization secret. Authorization artifact cannot be created."
+        )
+
+    # 6. Construct canonical claims
+    claims = {
+        "experiment_id": EXPECTED_EXPERIMENT_ID,
+        "scope": EXPECTED_SCOPE,
+        "production_execution_approved": True,
+        "approved_revision": current_head,
+        "task31a_manifest_sha256": TASK31A_MANIFEST_DIGEST,
+        "task31b_fixtures_sha256": TASK31B_FIXTURES_DIGEST,
+        "evaluator_id": FROZEN_EVALUATOR_ID,
+        "p": FROZEN_P,
+        "gamma": FROZEN_GAMMA,
+        "beta": FROZEN_BETA,
+        "production_ledger_path": PRODUCTION_LEDGER_RELPATH,
+        "authorized_fixtures": list(AUTHORIZED_FIXTURES),
+        "max_evaluations": 32,
+    }
+
+    # 7. Compute signature
+    sig = compute_authorization_digest(claims, secret)
+    payload = {
+        "claims": claims,
+        "signature": sig,
+    }
+    serialized = json.dumps(payload, indent=2, ensure_ascii=True) + "\n"
+
+    # 8. Atomic publication with 0600 permissions and no-clobber semantics
+    target_dir = raw_path.parent
+    target_dir.mkdir(parents=True, exist_ok=True)
+    tmp_path = target_dir / f".tmp_auth_{uuid.uuid4().hex}"
+
+    try:
+        fd = os.open(tmp_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        try:
+            os.write(fd, serialized.encode("utf-8"))
+        finally:
+            os.close(fd)
+        os.chmod(tmp_path, 0o600)
+
+        # Atomic publication: link to raw_path fails if raw_path exists (no-clobber)
+        try:
+            os.link(tmp_path, raw_path)
+        except (FileExistsError, OSError) as link_err:
+            if isinstance(link_err, FileExistsError) or getattr(link_err, "errno", None) == errno.EEXIST:
+                raise UnauthorizedExecutionError(
+                    f"Authorization artifact destination already exists; overwrite is forbidden: {raw_path}"
+                ) from link_err
+            if getattr(link_err, "errno", None) in (errno.EOPNOTSUPP, errno.ENOSYS):
+                # Fallback for systems without hard links: O_CREAT | O_EXCL direct write
+                fd_direct = os.open(raw_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                try:
+                    os.write(fd_direct, serialized.encode("utf-8"))
+                finally:
+                    os.close(fd_direct)
+                os.chmod(raw_path, 0o600)
+            else:
+                raise UnauthorizedExecutionError(
+                    f"Failed to publish authorization artifact: {link_err}"
+                ) from link_err
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except Exception:
+                pass
+
+    # 9. Verify restrictive permissions on published artifact
+    st = raw_path.stat()
+    mode = st.st_mode & 0o777
+    if mode != 0o600:
+        raw_path.unlink(missing_ok=True)
+        raise UnauthorizedExecutionError(
+            f"Security violation: insecure artifact permissions {oct(mode)}, expected 0o600."
+        )
+
+    # 10. Post-creation validation
+    try:
+        validate_authorization(auth_path=raw_path, secret=secret, current_head=current_head)
+    except Exception as val_exc:
+        raw_path.unlink(missing_ok=True)
+        raise UnauthorizedExecutionError(
+            f"Post-creation authorization validation failed: {val_exc}"
+        ) from val_exc
+
+    return raw_path
+
