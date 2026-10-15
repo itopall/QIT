@@ -139,6 +139,102 @@ def compute_newcombe_wilson_ci(
     return [max(-1.0, low), min(1.0, high)]
 
 
+def compute_baptista_pike_or_ci(
+    x: int,
+    n1: int,
+    y: int,
+    n2: int,
+    alpha: float = PRIMARY_ALPHA,
+) -> dict[str, Any]:
+    """Calculate Baptista-Pike exact conditional confidence interval for odds ratio in a 2x2 table.
+
+    Reference: Baptista, J., & Pike, M. C. (1977). Algorithm AS 115: Exact Two-Sided Confidence
+    Limits for the Odds Ratio in a 2x2 Table. Applied Statistics, 26(2), 214-220.
+
+    2x2 Table Layout:
+        Group A: x non-positive, n1 - x positive (total n1)
+        Group B: y non-positive, n2 - y positive (total n2)
+
+    Conditional on marginal total m1 = x + y, X follows Fisher's non-central hypergeometric
+    distribution with odds ratio parameter omega.
+    Lower limit omega_L solves: P(X >= x | omega_L) = alpha / 2.
+    Upper limit omega_U solves: P(X <= x | omega_U) = alpha / 2.
+    """
+    import scipy.optimize
+    import scipy.special
+
+    m1 = x + y
+    k_min = max(0, m1 - n2)
+    k_max = min(n1, m1)
+
+    # Point estimate
+    if (n1 - x) * y == 0:
+        if x * (n2 - y) == 0:
+            point_or = 1.0 if (x == 0 and y == 0) else float("nan")
+        else:
+            point_or = float("inf")
+    else:
+        point_or = float((x * (n2 - y)) / (y * (n1 - x)))
+
+    if k_min == k_max:
+        return {
+            "odds_ratio": point_or,
+            "ci_95": [0.0, float("inf")],
+            "status": "DEGENERATE_TABLE",
+            "method": "Baptista-Pike exact conditional confidence interval (AS 115)",
+            "alpha": alpha,
+        }
+
+    ks = np.arange(k_min, k_max + 1)
+    log_c = np.array([
+        scipy.special.gammaln(n1 + 1) - scipy.special.gammaln(k + 1) - scipy.special.gammaln(n1 - k + 1) +
+        scipy.special.gammaln(n2 + 1) - scipy.special.gammaln(m1 - k + 1) - scipy.special.gammaln(n2 - (m1 - k) + 1)
+        for k in ks
+    ])
+
+    def tail_prob(log_omega: float, k_start: int, k_end: int) -> float:
+        log_terms = log_c + ks * log_omega
+        max_log = np.max(log_terms)
+        terms = np.exp(log_terms - max_log)
+        total = np.sum(terms)
+        mask = (ks >= k_start) & (ks <= k_end)
+        tail = np.sum(terms[mask])
+        return float(tail / total)
+
+    target = alpha / 2.0
+
+    # Lower limit
+    if x == k_min:
+        ci_low = 0.0
+    else:
+        f_low = lambda log_w: tail_prob(log_w, x, k_max) - target
+        try:
+            res_low = scipy.optimize.brentq(f_low, -35.0, 35.0)
+            ci_low = float(math.exp(res_low))
+        except ValueError:
+            ci_low = 0.0
+
+    # Upper limit
+    if x == k_max:
+        ci_high = float("inf")
+    else:
+        f_high = lambda log_w: tail_prob(log_w, k_min, x) - target
+        try:
+            res_high = scipy.optimize.brentq(f_high, -35.0, 35.0)
+            ci_high = float(math.exp(res_high))
+        except ValueError:
+            ci_high = float("inf")
+
+    return {
+        "odds_ratio": point_or,
+        "ci_95": [ci_low, ci_high],
+        "status": "VALID_BAPTISTA_PIKE",
+        "method": "Baptista-Pike exact conditional confidence interval (AS 115)",
+        "alpha": alpha,
+    }
+
+
+
 def compute_fisher_z_ci(
     rho: float,
     n: int,
@@ -548,6 +644,7 @@ def analyze_transfer_results(
     wilson_a = compute_wilson_score_ci(nonpos_a, len(idx_a))
     wilson_b = compute_wilson_score_ci(nonpos_b, len(idx_b))
     newcombe_ci = compute_newcombe_wilson_ci(pi_a, wilson_a, pi_b, wilson_b)
+    bp_res = compute_baptista_pike_or_ci(nonpos_a, len(idx_a), nonpos_b, len(idx_b), alpha=PRIMARY_ALPHA)
 
     # --- T2: Continuous Enrichment Difference (Mann-Whitney U) ---
     enrichment_a = [enrichment_list[i] for i in idx_a]
@@ -593,6 +690,8 @@ def analyze_transfer_results(
             "raw_p": p_value_t1,
             "stat": odds_ratio_t1,
             "odds_ratio": odds_ratio_t1,
+            "baptista_pike_or_ci_95": bp_res["ci_95"],
+            "baptista_pike_details": bp_res,
             "risk_difference": risk_diff,
             "pi_a_nonpos": pi_a,
             "pi_b_nonpos": pi_b,

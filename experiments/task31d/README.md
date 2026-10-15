@@ -28,25 +28,26 @@ The infrastructure consists of eight modular components:
    - Enforces unique slot ordering and group balance ($N_A = 16, N_B = 16$).
 
 2. **Scientific Pre-Execution Verifier ([`verifier.py`](verifier.py)):**
-   - Validates candidate structures ($|\text{candidates}(j)| \ge 2$, $n \le 18$).
-   - Calculates exact combinatorial one-hot size $N_{\text{onehot}} = \prod |\text{candidates}(j)|$.
+   - Validates candidate structures and combinatorial one-hot size $N_{\text{onehot}} = \prod |\text{candidates}(j)|$.
    - Confirms QUBO zero-energy ground state equality against independent classical oracle with 0 false positives and 0 false negatives.
+   - Observation `OBS-ORACLE-SCALE`: Production Task 31B fixtures feature scheduling instances with $n \in \{28, 32\}$ binary decision variables (earlier prototype subsets used $n \le 18$); classical backtracking oracle runtime scales accordingly.
    - Locks quantum parameters: $p = 1$, $\gamma = 5\pi/8$, $\beta = 15\pi/8$.
 
 3. **Guarded Statevector Evaluator ([`evaluator.py`](evaluator.py)):**
    - Decouples classical preparation from quantum evolution.
    - `prepare_classical_structures()`: Pure classical validation, QUBO construction, and static memory estimation. Permitted pre-reservation.
-   - `execute_quantum_evolution()`: Evolving initial $W$-state circuit, diagonal cost phase, and XY ring mixer with independent NumPy cross-verification ($< 10^{-12}$ divergence). Requires a verified, committed reservation token.
+   - `execute_quantum_evolution()`: Evolving initial $W$-state circuit, diagonal cost phase, and XY ring mixer with independent NumPy cross-verification ($< 10^{-12}$ divergence). Requires a verified, authenticated `QuantumExecutionCapability`.
    - Evaluator identity: `ideal_statevector_qaoa_p1` (v1.0.0).
 
 4. **Authoritative SQLite Budget & Result Store ([`budget.py`](budget.py)):**
    - Target production path: `experiments/task31d/budget.sqlite3`.
    - SQLite is the single authoritative store for reservations, credits, lifecycle states, and completed numerical results.
    - Monotonic lifecycle:
-     $$\text{UNUSED} \longrightarrow \text{RESERVED} \longrightarrow \text{CLAIMED} \longrightarrow \begin{cases} \text{COMPLETED} \\ \text{FAILED} \\ \text{RESULT_PERSISTENCE_FAILED} \end{cases}$$
+     $$\text{UNUSED} \longrightarrow \text{RESERVED} \longrightarrow \text{CLAIMED} \longrightarrow \text{ADMITTED} \longrightarrow \begin{cases} \text{COMPLETED} \\ \text{FAILED} \\ \text{RESULT_PERSISTENCE_FAILED} \end{cases}$$
    - No consumed credit may ever return to `UNUSED` (zero retries, zero refunds).
    - Atomic reservation: `BEGIN IMMEDIATE` under `PRAGMA synchronous = FULL` commits reservation to disk before quantum computation.
-   - Atomic one-time claim: `claim_reservation()` transitions `RESERVED` to `CLAIMED` and issues a unique `claim_token` under `BEGIN IMMEDIATE` serialization.
+   - Atomic one-time claim: `claim_reservation()` transitions `RESERVED` to `CLAIMED` under `BEGIN IMMEDIATE` serialization.
+   - Durable one-time admission: `admit_execution_reservation()` transitions `CLAIMED` to `ADMITTED` in SQLite before worker computation begins; prevents forked or copied capabilities from starting duplicate evaluations.
    - Dual result persistence: Completed results committed transactionally in SQLite `completed_results` table; derived JSON exports use atomic file-system rename (`.tmp` $\to$ target).
    - Direct production instantiation protection: Rejects unauthenticated constructor calls to production database path, symlink aliases, and temporary ledger execution bypasses.
 
@@ -54,23 +55,32 @@ The infrastructure consists of eight modular components:
    - Prevents real execution without a cryptographically bound authorization artifact (`experiments/task31d/authorization.json`).
    - Binds experiment ID (`Task 31D-E2`), scope (`production_experiment_execution`), protocol manifest hash, fixture inventory hash, git revision HEAD, evaluator ID, parameter angles, and external human-held HMAC-SHA256 signature.
    - Issues narrow, immutable `QuantumExecutionCapability` objects bound to the exact approved fixture, reservation ID, and atomic `claim_token`.
+   - Verifies durable `CLAIMED` $\to$ `ADMITTED` SQLite transition before unlocking execution.
    - Missing, malformed, forged, or stale artifacts terminate fail-closed immediately.
    - Arbitrary caller-controlled strings or tokens are strictly forbidden.
 
 6. **Preregistered Statistical Analysis Engine ([`analysis.py`](analysis.py)):**
-   - Implements exact confirmatory testing from Task 31A Statistical Analysis Plan:
-     - **Primary ($T_0$):** Exact one-sided binomial sign test on $\Delta P_F > 0$ under $H_0: \theta \le 0.5$ ($N = 32, \alpha = 0.05, S \ge 22$). Neutral ($\Delta P_F = 0$) and negative ($\Delta P_F < 0$) are strictly non-positive.
+   - Implements exact confirmatory testing from Task 31A Statistical Analysis Plan and prospective administrative erratum [`experiments/task31a/statistical_analysis_plan_erratum_v1.md`](../task31a/statistical_analysis_plan_erratum_v1.md):
+     - **Primary ($T_0$):** Exact one-sided binomial sign test on $\Delta P_F > 0$ under $H_0: \theta \le 0.5$ ($N = 32, \alpha = 0.05, S \ge 22$). Wilson score 95% CI for $\theta$ and Hodges–Lehmann location shift 95% CI (528 Walsh averages, exact Wilcoxon rank $k=160$).
      - **Multiplicity-Gated Secondary ($T_1, T_2, T_3$):** Gate 2 unlocked only if $S \ge 22$. Step-down Holm-Bonferroni correction on Fisher's exact test ($T_1$), Mann-Whitney U ($T_2$), and Spearman rank correlation ($T_3$).
-     - **Missing Data Policy:** Reports `INCOMPLETE_CONFIRMATORY_DATA` without imputing synthetic values if $N < 32$.
+     - **Exact Effect Sizes & Intervals:** $T_1$ includes Baptista–Pike exact Odds Ratio 95% CI (Algorithm AS 115) and Newcombe–Wilson Risk Difference 95% CI; $T_2$ includes Rank-Biserial correlation $r_B$ with 10,000 stratified BCa bootstrap 95% CI; $T_3$ includes Fisher $z$ CI and 10,000 paired BCa bootstrap 95% CI (deterministic seed `20261015`).
+     - **Missing Data Policy:** Reports `INCOMPLETE_CONFIRMATORY_DATA` without imputing synthetic values if $N < 32$. Shortfall of up to 4 fixtures ($N \ge 28$) permits descriptive reporting but revokes confirmatory claims.
 
 7. **Future Result Schema Validator ([`schema.py`](schema.py)):**
    - Validates per-fixture records and campaign summary documents against preregistered estimands ($\Delta P_F = P_F - P_{\text{uniform}}$, statevector norm preservation, leakage $\le 10^{-12}$, Sign Test statistic $S$).
 
-8. **Guarded Execution Harness ([`harness.py`](harness.py)):**
+8. **Guarded Process Isolation & Resource Boundaries ([`resource_guard.py`](resource_guard.py)):**
+   - Linux cgroup v2 hard memory limit (`memory.max = 1073741824`, 1024 MiB) with active `memory.events` OOM detection.
+   - Startup barrier synchronization pipe: worker is spawned blocked and released only after verified cgroup attachment.
+   - Subprocess isolation via independent process group (`os.setpgrp()`) and parent-supervised monotonic 30.0s wall-clock timeout.
+   - Violations trigger immediate `SIGKILL` to process group (`os.killpg`) and permanent terminal status recording in SQLite (`TIMEOUT`, `MEMORY_LIMIT_EXCEEDED`, `WORKER_TERMINATED`, `RESOURCE_MONITOR_ERROR`).
+   - Diagnostic physical RSS sampling via `/proc/<pid>/statm`.
+
+9. **Guarded Execution Harness ([`harness.py`](harness.py)):**
    - Multi-mode CLI interface:
      - `--mode inspect`: Read-only preflight across all 32 fixtures. 0 budget writes, 0 statevector calls.
      - `--mode test`: Synthetic mock evaluation using an isolated temporary SQLite database.
-     - `--mode execute`: Production evaluation; strictly blocked and inaccessible without verified Task 31D-E2 authorization.
+     - `--mode execute`: Production evaluation; strictly blocked and inaccessible without verified Task 31D-E2 authorization. Claims `QuantumExecutionCapability` before worker dispatch.
 
 ---
 
@@ -142,6 +152,29 @@ The infrastructure consists of eight modular components:
 - Production SQLite database absence check (F-04, Test 91)
 - Historical Task 29H and 30D checksum invariance (F-04, Test 92)
 - Zero real QAOA evaluations verification (F-04, Test 93)
+- Harness claims capability before production worker dispatch (F-06, Test 94)
+- Raw reservation ID never passed to real evaluator (F-06, Test 95)
+- Concurrent duplicate worker admission: exactly one winner (F-06, Test 96)
+- Copied capability cannot authorize second worker on disk (F-06, Test 97)
+- Worker crash after admission does not allow retry or refund (F-06, Test 98)
+- Existing mock campaign behavior remains unchanged (Test 99)
+- Host cgroup environment read-only inspection (F-04, Test 100)
+- Cgroup unavailable fails closed (F-04, Test 101)
+- Cgroup delegation denied fails closed (F-04, Test 102)
+- Memory.max write failure fails closed (F-04, Test 103)
+- Worker pid attachment failure fails closed (F-04, Test 104)
+- Effective limit mismatch fails closed (F-04, Test 105)
+- Startup barrier not released on cgroup setup failure (F-04, Test 106)
+- Worker cannot begin before verified attachment (F-04, Test 107)
+- Simulated cgroup OOM event triggers fail-closed termination (F-04, Test 108)
+- Timeout termination without zombie processes (F-04, Test 109)
+- Baptista-Pike odds ratio point estimate and known reference (F-03, Test 110)
+- Baptista-Pike zero cells handling without arbitrary shifts (F-03, Test 111)
+- Baptista-Pike symmetric/neutral contingency tables (F-03, Test 112)
+- Baptista-Pike group directionality consistency (F-03, Test 113)
+- Secondary T1 reporting schema compliance (F-03, Test 114)
+- Bootstrap administrative erratum v1 consistency (F-03, Test 115)
+- Production SQLite database remains absent & 0 QAOA ran (Test 116)
 
 Run the complete test suite:
 ```bash
@@ -152,6 +185,6 @@ python3 -m pytest experiments/task31d/test_harness.py -v
 
 ## 4. Next Gate
 
-**`TASK31D_E2_FINAL_READ_ONLY_AUDIT_REQUIRES_HUMAN_AUTHORIZATION`**
+**`TASK31D_E2_FINAL_READ_ONLY_REAUDIT_REQUIRES_HUMAN_AUTHORIZATION`**
 
-Findings F-01, F-02, F-03, and F-04 are fully resolved and verified by 93 non-consuming tests. Real QAOA execution remains strictly unauthorized. Production execution of Task 31D-E2 requires separate human authorization and cryptographic signing.
+Findings F-01 through F-06 are fully resolved and verified by 116 non-consuming tests. Real QAOA execution remains strictly unauthorized. Production execution of Task 31D-E2 requires separate human authorization and cryptographic signing.

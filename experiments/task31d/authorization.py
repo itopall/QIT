@@ -178,7 +178,7 @@ def verify_reservation_record(
             raise ExecutionCapabilityError(f"Already completed reservation rejected for {fixture_id}.")
         if b_state in ("FAILED", "RESULT_PERSISTENCE_FAILED"):
             raise ExecutionCapabilityError(f"Failed reservation rejected for {fixture_id}: state={b_state}.")
-        if b_state != "CLAIMED":
+        if b_state not in ("CLAIMED", "ADMITTED"):
             raise ExecutionCapabilityError(
                 f"Reservation for {fixture_id} is in state '{b_state}', expected 'CLAIMED'."
             )
@@ -200,7 +200,7 @@ def verify_reservation_record(
             raise ExecutionCapabilityError(f"Already completed reservation rejected: {reservation_id}.")
         if r_status in ("FAILED", "RESULT_PERSISTENCE_FAILED"):
             raise ExecutionCapabilityError(f"Failed reservation rejected: {reservation_id} (status={r_status}).")
-        if r_status != "CLAIMED" or r_claimed_at is None:
+        if r_status not in ("CLAIMED", "ADMITTED") or r_claimed_at is None:
             raise ExecutionCapabilityError(
                 f"Reservation {reservation_id} has not been claimed for execution (status={r_status})."
             )
@@ -305,8 +305,9 @@ def verify_execution_capability(
     if not allow_custom_ledger_for_test:
         verify_production_ledger_path(capability.ledger_path)
 
-    # 8. Database records
-    verify_reservation_record(
+    # 8. Database records: atomically admit execution in durable SQLite state
+    from experiments.task31d.budget import admit_execution_reservation
+    admit_execution_reservation(
         capability.ledger_path,
         capability.fixture_id,
         capability.reservation_id,

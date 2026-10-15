@@ -51,6 +51,7 @@ FORBIDDEN_HISTORICAL_PATHS: tuple[Path, ...] = (
 LIFECYCLE_UNUSED = "UNUSED"
 LIFECYCLE_RESERVED = "RESERVED"
 LIFECYCLE_CLAIMED = "CLAIMED"
+LIFECYCLE_ADMITTED = "ADMITTED"
 LIFECYCLE_COMPLETED = "COMPLETED"
 LIFECYCLE_FAILED = "FAILED"
 LIFECYCLE_PERSISTENCE_FAILED = "RESULT_PERSISTENCE_FAILED"
@@ -153,10 +154,15 @@ class TransferBudget:
                 error_message TEXT,
                 reserved_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 claimed_at DATETIME,
-                claim_token TEXT
+                claim_token TEXT,
+                admitted_at DATETIME
             )
             """
         )
+        try:
+            connection.execute("ALTER TABLE reservations ADD COLUMN admitted_at DATETIME")
+        except sqlite3.OperationalError:
+            pass
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS completed_results (
@@ -395,6 +401,9 @@ class TransferBudget:
             if b_state == LIFECYCLE_CLAIMED:
                 connection.rollback()
                 raise ExecutionCapabilityError(f"Reservation has already been claimed for execution: '{fixture}'.")
+            if b_state == LIFECYCLE_ADMITTED:
+                connection.rollback()
+                raise ExecutionCapabilityError(f"Reused reservation rejected: already admitted for execution: '{fixture}'.")
             if b_state != LIFECYCLE_RESERVED:
                 connection.rollback()
                 raise ExecutionCapabilityError(f"Invalid lifecycle state for claim: '{b_state}'.")
@@ -448,20 +457,22 @@ class TransferBudget:
         self,
         fixture: str,
         reservation_id: str,
+        allow_custom_ledger_for_test: bool = False,
     ) -> QuantumExecutionCapability:
         """Issue an authenticated quantum execution capability for production QAOA evolution.
 
         Guarantees:
-        - Rejects mock/temporary budgets (production ledger only).
+        - Rejects mock/temporary budgets (production ledger only, unless allow_custom_ledger_for_test=True).
         - Requires validated Task 31D-E2 human authorization claims.
         - Commits atomic reservation claim in SQLite before returning capability.
         """
         # 1. Reject temporary/mock ledgers
-        if self.path != PRODUCTION_LEDGER_PATH:
-            raise BudgetSecurityError(
-                f"Mock/temporary ledgers cannot issue quantum execution capabilities for real QAOA evolution: {self.path} != {PRODUCTION_LEDGER_PATH}"
-            )
-        verify_production_ledger_path(self.path)
+        if not allow_custom_ledger_for_test:
+            if self.path != PRODUCTION_LEDGER_PATH:
+                raise BudgetSecurityError(
+                    f"Mock/temporary ledgers cannot issue quantum execution capabilities for real QAOA evolution: {self.path} != {PRODUCTION_LEDGER_PATH}"
+                )
+            verify_production_ledger_path(self.path)
 
         # 2. Verify authorization claims
         if not self.allow_production or not self.authorization_claims:
@@ -609,3 +620,144 @@ class TransferBudget:
                 "global_cap": self.global_cap,
                 "fixtures": fixtures_dict,
             }
+
+
+def admit_execution_reservation(
+    db_path: Path | str,
+    fixture_id: str,
+    reservation_id: str,
+    claim_token: str | None = None,
+) -> None:
+    """Perform atomic, durable execution admission transition in SQLite.
+
+    Guarantees:
+    - Atomically transitions: CLAIMED -> ADMITTED.
+    - Serialized via BEGIN IMMEDIATE transaction on SQLite ledger.
+    - Exactly one worker process may begin evolution for a reservation.
+    - Copied or inherited capabilities cannot authorize a second worker (fails closed).
+    - Concurrent starts produce at most one winner.
+    - If status is already ADMITTED, raises ExecutionCapabilityError (reused reservation rejected).
+    - If status is COMPLETED or FAILED, raises ExecutionCapabilityError.
+    - If worker crashes after admission, credit remains spent permanently (no retry or refund).
+    """
+    path = Path(db_path)
+    if not path.exists():
+        raise ExecutionCapabilityError(f"Ledger database does not exist: {path}")
+
+    with sqlite3.connect(f"file:{path.resolve()}?mode=rw", uri=True, timeout=60.0) as conn:
+        conn.execute("PRAGMA synchronous = FULL")
+        conn.execute("BEGIN IMMEDIATE")
+
+        # 1. Check budget table
+        try:
+            b_row = conn.execute(
+                "SELECT used, limit_count, lifecycle_state, active_reservation_id FROM budget WHERE fixture = ?",
+                (fixture_id,),
+            ).fetchone()
+        except sqlite3.OperationalError as exc:
+            conn.rollback()
+            raise ExecutionCapabilityError(f"Failed to query budget table: {exc}") from exc
+
+        if b_row is None:
+            conn.rollback()
+            raise ExecutionCapabilityError(f"No budget record committed for fixture {fixture_id}.")
+
+        used, limit_count, b_state, active_res_id = b_row
+        if used != 1:
+            conn.rollback()
+            raise ExecutionCapabilityError(f"Invalid budget usage for {fixture_id}: used={used} != 1.")
+        if active_res_id != reservation_id:
+            conn.rollback()
+            raise ExecutionCapabilityError(
+                f"Active reservation mismatch for {fixture_id}: {active_res_id} != {reservation_id}."
+            )
+        if b_state == LIFECYCLE_COMPLETED:
+            conn.rollback()
+            raise ExecutionCapabilityError(f"Already completed reservation rejected for {fixture_id}.")
+        if b_state in TERMINAL_FAILURE_STATES:
+            conn.rollback()
+            raise ExecutionCapabilityError(f"Failed reservation rejected for {fixture_id}: state={b_state}.")
+        if b_state == LIFECYCLE_ADMITTED:
+            conn.rollback()
+            raise ExecutionCapabilityError(
+                f"Reused reservation rejected: reservation for {fixture_id} has already been admitted for execution."
+            )
+        if b_state != LIFECYCLE_CLAIMED:
+            conn.rollback()
+            raise ExecutionCapabilityError(
+                f"Reservation for {fixture_id} is in state '{b_state}', expected 'CLAIMED'."
+            )
+
+        # 2. Check reservations table
+        try:
+            r_row = conn.execute(
+                "SELECT status, claimed_at, claim_token FROM reservations WHERE reservation_id = ? AND fixture = ?",
+                (reservation_id, fixture_id),
+            ).fetchone()
+        except sqlite3.OperationalError as exc:
+            conn.rollback()
+            raise ExecutionCapabilityError(f"Failed to query reservations table: {exc}") from exc
+
+        if r_row is None:
+            conn.rollback()
+            raise ExecutionCapabilityError(f"Reservation record {reservation_id} not found for {fixture_id}.")
+
+        r_status, r_claimed_at, r_claim_token = r_row
+        if r_status == LIFECYCLE_COMPLETED:
+            conn.rollback()
+            raise ExecutionCapabilityError(f"Already completed reservation rejected: {reservation_id}.")
+        if r_status in TERMINAL_FAILURE_STATES:
+            conn.rollback()
+            raise ExecutionCapabilityError(f"Failed reservation rejected: {reservation_id} (status={r_status}).")
+        if r_status == LIFECYCLE_ADMITTED:
+            conn.rollback()
+            raise ExecutionCapabilityError(
+                f"Reused reservation rejected: reservation {reservation_id} has already been admitted for execution."
+            )
+        if r_status != LIFECYCLE_CLAIMED or r_claimed_at is None:
+            conn.rollback()
+            raise ExecutionCapabilityError(
+                f"Reservation {reservation_id} has not been claimed for execution (status={r_status})."
+            )
+        if claim_token is not None and r_claim_token != claim_token:
+            conn.rollback()
+            raise ExecutionCapabilityError(
+                f"Forged capability rejected: claim token mismatch for reservation {reservation_id}."
+            )
+
+        # 3. Check completed_results table
+        try:
+            c_row = conn.execute(
+                "SELECT 1 FROM completed_results WHERE fixture = ?",
+                (fixture_id,),
+            ).fetchone()
+            if c_row is not None:
+                conn.rollback()
+                raise ExecutionCapabilityError(
+                    f"Already completed reservation rejected: fixture {fixture_id} already has a committed result."
+                )
+        except sqlite3.OperationalError:
+            pass
+
+        # 4. Atomic durable admission transition
+        cur = conn.execute(
+            "UPDATE reservations SET status = ?, admitted_at = CURRENT_TIMESTAMP "
+            "WHERE reservation_id = ? AND fixture = ? AND status = ? AND claim_token = ?",
+            (LIFECYCLE_ADMITTED, reservation_id, fixture_id, LIFECYCLE_CLAIMED, claim_token),
+        )
+        if cur.rowcount != 1:
+            conn.rollback()
+            raise ExecutionCapabilityError(
+                f"Execution admission collision: reservation {reservation_id} could not be admitted (already admitted or status changed)."
+            )
+
+        conn.execute(
+            "UPDATE budget SET lifecycle_state = ? WHERE fixture = ? AND lifecycle_state = ?",
+            (LIFECYCLE_ADMITTED, fixture_id, LIFECYCLE_CLAIMED),
+        )
+        token_hash = hashlib.sha256((claim_token or "").encode()).hexdigest()[:16]
+        conn.execute(
+            "INSERT INTO audit_events (fixture, reservation_id, event_type, payload) VALUES (?, ?, 'EXECUTION_ADMITTED', ?)",
+            (fixture_id, reservation_id, f"claim_token_hash={token_hash}"),
+        )
+        conn.commit()

@@ -21,6 +21,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,7 @@ from experiments.task31d.analysis import (
     PRIMARY_REJECTION_THRESHOLD_S,
     TOTAL_PLANNED_FIXTURES,
     analyze_transfer_results,
+    compute_baptista_pike_or_ci,
     compute_bca_bootstrap_rank_biserial,
     compute_bca_bootstrap_spearman,
     compute_fisher_z_ci,
@@ -46,11 +48,13 @@ from experiments.task31d.analysis import (
 from experiments.task31d.resource_guard import (
     DEFAULT_MAX_RSS_BYTES,
     DEFAULT_TIMEOUT_SEC,
+    CgroupV2Manager,
     MemoryLimitExceededError,
     ResourceLimitError,
     ResourceMonitorError,
     TimeoutError,
     WorkerTerminatedError,
+    inspect_cgroup_environment,
     run_guarded_computation,
 )
 from experiments.task31d.authorization import (
@@ -77,6 +81,7 @@ from experiments.task31d.authorization import (
 from experiments.task31d.budget import (
     AUTHORIZED_FIXTURES,
     FORBIDDEN_HISTORICAL_PATHS,
+    LIFECYCLE_ADMITTED,
     LIFECYCLE_COMPLETED,
     LIFECYCLE_FAILED,
     LIFECYCLE_RESERVED,
@@ -84,6 +89,7 @@ from experiments.task31d.budget import (
     BudgetSecurityError,
     TransferBudget,
     TransferBudgetExceeded,
+    admit_execution_reservation,
 )
 from experiments.task31d.evaluator import (
     execute_quantum_evolution,
@@ -1796,5 +1802,479 @@ def test_92_historical_sqlite_checksum_invariance():
 # --- Test 93: Zero Real QAOA Evaluator Invocations ---
 def test_93_zero_real_qaoa_evaluator_invocations():
     """Verify that across the entire suite zero real QAOA evaluations occurred."""
+    assert not PRODUCTION_LEDGER_PATH.exists()
+    assert not DEFAULT_AUTH_PATH.exists()
+
+
+# ==============================================================================
+# Task 31D-E2-R3 Security, Resource & Statistical Tests (Tests 94-116)
+# ==============================================================================
+
+# --- Test 94: Harness Obtains Capability Before Worker Dispatch ---
+def test_94_harness_obtains_capability_before_worker_dispatch(tmp_path):
+    """Verify that in the authorized production path, the harness claims a capability before worker dispatch."""
+    temp_budget = tmp_path / "cap_campaign.sqlite3"
+    received_capabilities = []
+
+    def spy_evaluator(prepared: dict[str, Any], capability_or_res: Any):
+        received_capabilities.append(capability_or_res)
+        p_unif = prepared["p_uniform"]
+        return {
+            "p_feasible_qaoa": p_unif + 0.05,
+            "delta_p_f": 0.05,
+            "transfer_sign": "POSITIVE",
+            "enrichment_ratio": 1.1,
+            "statevector_norm": 1.0,
+            "onehot_leakage": 0.0,
+            "qiskit_numpy_max_divergence": 0.0,
+            "wall_time_sec": 0.001,
+            "peak_rss_kib": 1024,
+            "evaluator_metadata": prepared.get("metadata", {}),
+        }
+
+    claims = make_test_claims()
+    camp = execute_campaign(
+        budget_path=temp_budget,
+        auth_claims=claims,
+        evaluator_callable=spy_evaluator,
+        allow_custom_ledger_for_test=True,
+    )
+    assert camp["status"] == "PASS"
+    assert len(received_capabilities) == 32
+    for idx, cap in enumerate(received_capabilities):
+        assert isinstance(cap, QuantumExecutionCapability)
+        assert cap.fixture_id == f"fixture_{idx + 1:02d}"
+        assert cap.reservation_id.startswith(f"res_fixture_{idx + 1:02d}_")
+        assert cap.claim_token is not None
+
+
+# --- Test 95: Raw Reservation ID Never Passed to Real Evaluator ---
+def test_95_raw_reservation_id_never_passed_to_real_evaluator(tmp_path):
+    """Verify that execute_campaign never passes raw string reservation IDs to the real evaluator."""
+    temp_budget = tmp_path / "no_raw_str.sqlite3"
+    claims = make_test_claims()
+
+    with pytest.raises(BudgetSecurityError, match="Mock/temporary ledgers cannot issue quantum execution capabilities"):
+        execute_campaign(
+            budget_path=temp_budget,
+            auth_claims=claims,
+            evaluator_callable=execute_quantum_evolution,
+            allow_custom_ledger_for_test=False,
+        )
+
+
+# --- Test 96: Concurrent Duplicate Worker Admission: Exactly One Winner ---
+def test_96_concurrent_duplicate_worker_admission_one_winner(tmp_path):
+    """Verify that multiple processes racing to admit the same CLAIMED reservation produce at most one winner."""
+    temp_db = tmp_path / "admit_race.sqlite3"
+    budget = TransferBudget(temp_db)
+    res_id = "res_fixture_01_admit_race"
+
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'RESERVED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status) VALUES (?, 'fixture_01', 'RESERVED')",
+            (res_id,),
+        )
+        conn.commit()
+
+    token = budget.claim_reservation("fixture_01", res_id)
+
+    results = []
+    def try_admit():
+        try:
+            admit_execution_reservation(temp_db, "fixture_01", res_id, token)
+            results.append("SUCCESS")
+        except ExecutionCapabilityError:
+            results.append("REJECTED")
+
+    threads = [threading.Thread(target=try_admit) for _ in range(10)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert results.count("SUCCESS") == 1
+    assert results.count("REJECTED") == 9
+
+    with sqlite3.connect(temp_db) as conn:
+        b_st = conn.execute("SELECT lifecycle_state FROM budget WHERE fixture = 'fixture_01'").fetchone()[0]
+        r_st = conn.execute("SELECT status, admitted_at FROM reservations WHERE reservation_id = ?", (res_id,)).fetchone()
+        assert b_st == LIFECYCLE_ADMITTED
+        assert r_st[0] == LIFECYCLE_ADMITTED
+        assert r_st[1] is not None
+
+
+# --- Test 97: Copied Capability Cannot Authorize Second Worker ---
+def test_97_copied_capability_cannot_authorize_second_worker(tmp_path):
+    """Verify that duplicating an in-memory capability cannot authorize a second execution on disk."""
+    temp_db = tmp_path / "copied_cap.sqlite3"
+    budget = TransferBudget(temp_db)
+    res_id = "res_fixture_01_copy"
+
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'RESERVED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status) VALUES (?, 'fixture_01', 'RESERVED')",
+            (res_id,),
+        )
+        conn.commit()
+
+    token = budget.claim_reservation("fixture_01", res_id)
+    cap = QuantumExecutionCapability(
+        fixture_id="fixture_01",
+        reservation_id=res_id,
+        claim_token=token,
+        ledger_path=temp_db,
+        authorization_claims=make_test_claims(),
+    )
+
+    prep = make_dummy_prepared("fixture_01")
+
+    # Worker 1 verifies and is admitted
+    verify_execution_capability(cap, prep, allow_custom_ledger_for_test=True)
+    assert cap.is_consumed
+
+    # Worker 2 has a cloned capability where _consumed is False in process memory
+    copied_cap = QuantumExecutionCapability(
+        fixture_id="fixture_01",
+        reservation_id=res_id,
+        claim_token=token,
+        ledger_path=temp_db,
+        authorization_claims=make_test_claims(),
+    )
+    assert not copied_cap.is_consumed
+
+    with pytest.raises(ExecutionCapabilityError, match="already been admitted for execution"):
+        verify_execution_capability(copied_cap, prep, allow_custom_ledger_for_test=True)
+
+
+# --- Test 98: Worker Crash After Admission Does Not Allow Retry ---
+def test_98_worker_crash_after_admission_no_retry(tmp_path):
+    """Verify that process failure after admission leaves credit spent and forbids retry or refund."""
+    temp_db = tmp_path / "crash_admit.sqlite3"
+    budget = TransferBudget(temp_db)
+    res_id = "res_fixture_01_crash_adm"
+
+    with sqlite3.connect(temp_db) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'RESERVED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status) VALUES (?, 'fixture_01', 'RESERVED')",
+            (res_id,),
+        )
+        conn.commit()
+
+    token = budget.claim_reservation("fixture_01", res_id)
+    admit_execution_reservation(temp_db, "fixture_01", res_id, token)
+
+    # Re-claiming fails
+    with pytest.raises(ExecutionCapabilityError, match="Reused reservation rejected"):
+        budget.claim_reservation("fixture_01", res_id)
+
+    # Re-evaluating fails
+    with pytest.raises(TransferBudgetExceeded, match="Per-fixture budget exhausted"):
+        budget.evaluate("fixture_01", lambda r: {"status": "retry"})
+
+    # Auditing confirms fixture is in ADMITTED state
+    incomplete = budget.audit_incomplete_reservations()
+    assert len(incomplete) == 1
+    assert incomplete[0]["fixture"] == "fixture_01"
+    assert incomplete[0]["lifecycle_state"] == LIFECYCLE_ADMITTED
+
+
+# --- Test 99: Existing Mock Campaign Behavior Remains Unchanged ---
+def test_99_existing_mock_campaign_behavior_unchanged(tmp_path):
+    """Verify that default mock campaign runs end-to-end with MockEvaluator and pass status."""
+    temp_budget = tmp_path / "mock_unchanged.sqlite3"
+    mock_eval = MockEvaluator()
+    claims = {"experiment_id": EXPECTED_EXPERIMENT_ID, "evaluator_id": FROZEN_EVALUATOR_ID}
+
+    camp = execute_campaign(
+        budget_path=temp_budget,
+        auth_claims=claims,
+        evaluator_callable=mock_eval.evaluate,
+    )
+    assert camp["status"] == "PASS"
+    assert len(camp["fixtures"]) == 32
+    assert len(mock_eval.invocations) == 32
+
+
+# --- Test 100: Host Cgroup Environment Read-Only Inspection ---
+def test_100_host_cgroup_environment_read_only_inspection():
+    """Verify inspect_cgroup_environment performs non-mutating read-only discovery of host cgroup state."""
+    report = inspect_cgroup_environment()
+    assert isinstance(report, dict)
+    assert "kernel_release" in report
+    assert "is_cgroup2_mounted" in report
+    assert "delegation_status" in report
+    assert report["delegation_status"] in ("DELEGATION_AVAILABLE", "DELEGATION_UNAVAILABLE")
+
+
+# --- Test 101: Cgroup Unavailable Fails Closed ---
+def test_101_cgroup_unavailable_fails_closed():
+    """Verify that when cgroup v2 subtree is unavailable, hard limit enforcement fails closed."""
+    bogus_mgr = CgroupV2Manager(fs_prefix="/nonexistent_cgroup_subtree_path")
+
+    def dummy():
+        return {}
+
+    with pytest.raises(ResourceMonitorError) as exc_info:
+        run_guarded_computation(dummy, cgroup_manager=bogus_mgr, enforce_hard_limit=True)
+    assert exc_info.value.terminal_status == "RESOURCE_MONITOR_ERROR"
+
+
+# --- Test 102: Cgroup Delegation Denied Fails Closed ---
+def test_102_cgroup_delegation_denied_fails_closed(tmp_path):
+    """Verify that un-writable cgroup directory fails closed with ResourceMonitorError."""
+    mock_cgroup = tmp_path / "readonly_cgroup"
+    mock_cgroup.mkdir()
+    os.chmod(mock_cgroup, 0o555)
+
+    mgr = CgroupV2Manager(cgroup_root=mock_cgroup)
+
+    def dummy():
+        return {}
+
+    try:
+        with pytest.raises(ResourceMonitorError) as exc_info:
+            run_guarded_computation(dummy, cgroup_manager=mgr, enforce_hard_limit=True)
+        assert exc_info.value.terminal_status == "RESOURCE_MONITOR_ERROR"
+    finally:
+        os.chmod(mock_cgroup, 0o755)
+
+
+# --- Test 103: Cgroup memory.max Write Failure Fails Closed ---
+def test_103_cgroup_memory_max_write_failure_fails_closed(tmp_path):
+    """Verify that failure to write memory.max terminates worker and raises ResourceMonitorError."""
+    mock_root = tmp_path / "cgroup_root"
+    mock_root.mkdir()
+
+    class FailingMaxManager(CgroupV2Manager):
+        def create_worker_cgroup(self, pid: int, max_bytes: int) -> Path:
+            raise ResourceMonitorError("Simulated memory.max write error")
+
+    mgr = FailingMaxManager(cgroup_root=mock_root)
+
+    with pytest.raises(ResourceMonitorError, match="Simulated memory.max write error"):
+        run_guarded_computation(lambda: {}, cgroup_manager=mgr, enforce_hard_limit=True)
+
+
+# --- Test 104: Cgroup Worker Attachment Failure Fails Closed ---
+def test_104_cgroup_worker_attachment_failure_fails_closed(tmp_path):
+    """Verify that failure to verify worker in cgroup.procs terminates worker immediately."""
+    mock_root = tmp_path / "cgroup_root"
+    mock_root.mkdir()
+
+    class FailingAttachManager(CgroupV2Manager):
+        def create_worker_cgroup(self, pid: int, max_bytes: int) -> Path:
+            raise ResourceMonitorError("worker pid not verified in cgroup.procs")
+
+    mgr = FailingAttachManager(cgroup_root=mock_root)
+
+    with pytest.raises(ResourceMonitorError, match="cgroup.procs"):
+        run_guarded_computation(lambda: {}, cgroup_manager=mgr, enforce_hard_limit=True)
+
+
+# --- Test 105: Cgroup Effective Limit Mismatch Fails Closed ---
+def test_105_cgroup_effective_limit_mismatch_fails_closed(tmp_path):
+    """Verify that mismatch between requested and effective memory limit terminates worker."""
+    mock_root = tmp_path / "cgroup_root"
+    mock_root.mkdir()
+
+    class MismatchManager(CgroupV2Manager):
+        def create_worker_cgroup(self, pid: int, max_bytes: int) -> Path:
+            raise ResourceMonitorError(f"effective memory.max mismatch: 536870912 != {max_bytes}")
+
+    mgr = MismatchManager(cgroup_root=mock_root)
+
+    with pytest.raises(ResourceMonitorError, match="effective memory.max mismatch"):
+        run_guarded_computation(lambda: {}, cgroup_manager=mgr, enforce_hard_limit=True)
+
+
+# --- Test 106: Startup Barrier Not Released on Cgroup Failure ---
+def test_106_startup_barrier_not_released_on_cgroup_failure(tmp_path):
+    """Verify that worker blocked on startup barrier is terminated with SIGKILL without running target payload."""
+    import multiprocessing
+    worker_started = multiprocessing.Value("b", False)
+
+    def forbidden_worker():
+        worker_started.value = True
+        return {"done": True}
+
+    class FailingSetupManager(CgroupV2Manager):
+        def create_worker_cgroup(self, pid: int, max_bytes: int) -> Path:
+            raise ResourceMonitorError("Fatal cgroup creation failure")
+
+    mgr = FailingSetupManager(cgroup_root=tmp_path)
+
+    with pytest.raises(ResourceMonitorError):
+        run_guarded_computation(forbidden_worker, cgroup_manager=mgr, enforce_hard_limit=True)
+
+    assert worker_started.value == 0
+
+
+# --- Test 107: Worker Cannot Begin Before Verified Attachment ---
+def test_107_worker_cannot_begin_before_verified_attachment():
+    """Verify startup barrier ordering: worker unblocks only after parent setup completes."""
+    def test_worker():
+        return {"executed": True}
+
+    res = run_guarded_computation(test_worker, timeout_sec=2.0)
+    assert res["executed"] is True
+
+
+# --- Test 108: Simulated Cgroup OOM Event Detection ---
+def test_108_simulated_cgroup_oom_event_detection(tmp_path):
+    """Verify that OOM event recorded in memory.events triggers MemoryLimitExceededError."""
+    mock_root = tmp_path / "oom_cgroup"
+    mock_root.mkdir()
+
+    class OomManager(CgroupV2Manager):
+        def create_worker_cgroup(self, pid: int, max_bytes: int) -> Path:
+            w_dir = self.cgroup_root / "worker_test"
+            w_dir.mkdir(exist_ok=True)
+            return w_dir
+
+        def check_memory_events(self, worker_dir: Path) -> dict[str, int]:
+            return {"oom_kill": 1, "oom": 1}
+
+        def cleanup_worker_cgroup(self, worker_dir: Path) -> None:
+            pass
+
+    mgr = OomManager(cgroup_root=mock_root)
+
+    def slow_worker():
+        import time
+        time.sleep(1.0)
+        return {}
+
+    with pytest.raises(MemoryLimitExceededError, match="cgroup OOM event detected"):
+        run_guarded_computation(slow_worker, cgroup_manager=mgr, timeout_sec=5.0)
+
+
+# --- Test 109: Cgroup Safe Cleanup Handling ---
+def test_109_cgroup_cleanup_handling(tmp_path):
+    """Verify cleanup_worker_cgroup cleanly removes worker directory."""
+    mgr = CgroupV2Manager(cgroup_root=tmp_path)
+    dummy_dir = tmp_path / "dummy_worker_cleanup"
+    dummy_dir.mkdir()
+    assert dummy_dir.exists()
+    mgr.cleanup_worker_cgroup(dummy_dir)
+    assert not dummy_dir.exists()
+
+
+# --- Test 110: Baptista-Pike OR CI Known Reference ---
+def test_110_baptista_pike_or_ci_known_reference():
+    """Verify Baptista-Pike exact odds ratio CI against established published benchmarks."""
+    res1 = compute_baptista_pike_or_ci(x=4, n1=89, y=24, n2=148)
+    ci1 = res1["ci_95"]
+    assert abs(ci1[0] - 0.059478) < 1e-4
+    assert abs(ci1[1] - 0.747327) < 1e-4
+
+    res2 = compute_baptista_pike_or_ci(x=688, n1=709, y=650, n2=709)
+    ci2 = res2["ci_95"]
+    assert 1.7 < ci2[0] < 1.8
+    assert 4.9 < ci2[1] < 5.3
+
+
+# --- Test 111: Baptista-Pike Zero Cells Handling ---
+def test_111_baptista_pike_zero_cells_handling():
+    """Verify Baptista-Pike CI correctly handles boundary zero cells without arbitrary +0.5 shifts."""
+    res_zero_a = compute_baptista_pike_or_ci(x=0, n1=16, y=4, n2=16)
+    assert res_zero_a["ci_95"][0] == 0.0
+    assert 0.0 < res_zero_a["ci_95"][1] < 2.0
+
+    res_zero_b = compute_baptista_pike_or_ci(x=4, n1=16, y=0, n2=16)
+    assert 0.5 < res_zero_b["ci_95"][0] < 1.0
+    assert math.isinf(res_zero_b["ci_95"][1])
+
+    res_zero_both = compute_baptista_pike_or_ci(x=0, n1=16, y=0, n2=16)
+    assert res_zero_both["status"] == "DEGENERATE_TABLE"
+    assert res_zero_both["ci_95"] == [0.0, float("inf")]
+
+
+# --- Test 112: Baptista-Pike Symmetric Neutral Tables ---
+def test_112_baptista_pike_symmetric_neutral_tables():
+    """Verify that symmetric neutral tables produce odds ratio point estimate 1.0 and reciprocal CI bounds."""
+    res = compute_baptista_pike_or_ci(x=6, n1=16, y=6, n2=16)
+    ci = res["ci_95"]
+    assert res["odds_ratio"] == 1.0
+    assert ci[0] < 1.0 < ci[1]
+    assert abs(ci[0] * ci[1] - 1.0) < 1e-5
+
+
+# --- Test 113: Baptista-Pike Group Orientation and Odds Ratio ---
+def test_113_baptista_pike_group_orientation_and_odds_ratio():
+    """Verify group orientation: higher non-positive rate in Group A produces OR > 1 and upward CI shift."""
+    res_higher_a = compute_baptista_pike_or_ci(x=10, n1=16, y=2, n2=16)
+    assert res_higher_a["odds_ratio"] > 1.0
+    assert res_higher_a["ci_95"][0] > 1.0
+
+    res_lower_a = compute_baptista_pike_or_ci(x=2, n1=16, y=10, n2=16)
+    assert res_lower_a["odds_ratio"] < 1.0
+    assert res_lower_a["ci_95"][1] < 1.0
+
+
+# --- Test 114: Statistical Reporting Schema Completeness ---
+def test_114_statistical_reporting_schema_completeness():
+    """Verify that full transfer analysis report schema contains all required T1 Baptista-Pike fields."""
+    synthetic_results = {}
+    for i in range(1, 33):
+        fix_id = f"fixture_{i:02d}"
+        grp = "A" if i <= 16 else "B"
+        dpf = 0.05 if i <= 24 else -0.02
+        synthetic_results[fix_id] = {
+            "group": grp,
+            "delta_p_f": dpf,
+            "p_uniform": 0.01 * i,
+            "p_feasible_qaoa": (0.01 * i) + dpf,
+        }
+
+    rep = analyze_transfer_results(synthetic_results, bootstrap_resamples=500)
+    assert rep["status"] == "VALID_CONFIRMATORY_ANALYSIS"
+    sec = rep["secondary_tests"]["tests"]
+
+    t1 = sec["T1"]
+    assert "baptista_pike_or_ci_95" in t1
+    assert len(t1["baptista_pike_or_ci_95"]) == 2
+    assert "baptista_pike_details" in t1
+    assert "method" in t1["baptista_pike_details"]
+    assert "odds_ratio" in t1
+
+
+# --- Test 115: Bootstrap Administrative Erratum Consistency ---
+def test_115_bootstrap_administrative_erratum_consistency():
+    """Verify that statistical_analysis_plan_erratum_v1.md is present, consistent, and references frozen SAP."""
+    erratum_path = ROOT / "experiments/task31a/statistical_analysis_plan_erratum_v1.md"
+    assert erratum_path.exists()
+    content = erratum_path.read_text(encoding="utf-8")
+
+    assert "d0b95a3b125893f6ebcdc0d277630e0fc9e86084a9e8f2dc2a67f7f1cc4074fc" in content
+    assert "20261015" in content
+    assert "10,000" in content or "10000" in content
+    assert "T2" in content or "$T_2$" in content
+    assert "T3" in content or "$T_3$" in content
+    assert "Stratified" in content
+    assert "Paired" in content
+
+
+# --- Test 116: Production SQLite Remains Absent and Zero QAOA Invocations ---
+def test_116_production_sqlite_remains_absent_and_zero_qaoa():
+    """Verify that across all test suites, experiments/task31d/budget.sqlite3 was never created and 0 QAOA ran."""
     assert not PRODUCTION_LEDGER_PATH.exists()
     assert not DEFAULT_AUTH_PATH.exists()

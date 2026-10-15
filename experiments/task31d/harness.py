@@ -200,9 +200,10 @@ def run_test(
 def execute_campaign(
     budget_path: Path,
     auth_claims: dict[str, Any],
-    evaluator_callable: Callable[[dict[str, Any], str], dict[str, Any]],
+    evaluator_callable: Callable[[dict[str, Any], Any], dict[str, Any]],
     export_json_path: Path | None = None,
     guarded: bool = False,
+    allow_custom_ledger_for_test: bool = False,
 ) -> dict[str, Any]:
     """Execute a guarded 32-fixture campaign following the mandatory production ordering.
 
@@ -239,10 +240,27 @@ def execute_campaign(
 
         # Budget reservation commit followed by computation and result commit
         def compute_callback(res_id: str):
-            if guarded:
-                ev_res = run_guarded_computation(evaluator_callable, args=(prepared, res_id))
+            # F-06: Acquire capability before worker dispatch in authorized production path
+            if budget.path == PRODUCTION_LEDGER_PATH or allow_custom_ledger_for_test:
+                capability = budget.claim_execution_capability(
+                    fix_id,
+                    res_id,
+                    allow_custom_ledger_for_test=allow_custom_ledger_for_test,
+                )
+                eval_arg = capability
+            elif evaluator_callable is execute_quantum_evolution:
+                # Real evaluator attempted on temporary ledger without test authorization
+                # Must not pass raw string; attempting capability claim will fail closed
+                capability = budget.claim_execution_capability(fix_id, res_id)
+                eval_arg = capability
             else:
-                ev_res = evaluator_callable(prepared, res_id)
+                # Mock testing path with mock evaluator
+                eval_arg = res_id
+
+            if guarded:
+                ev_res = run_guarded_computation(evaluator_callable, args=(prepared, eval_arg))
+            else:
+                ev_res = evaluator_callable(prepared, eval_arg)
             record = {
                 "fixture_id": fix_id,
                 "slot": fix_data["slot"],
