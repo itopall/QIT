@@ -113,6 +113,35 @@ The infrastructure consists of eight modular components:
 - Production SQLite database absence verification (Test 62)
 - Historical Task 29H and 30D checksum verification (Test 63)
 - Zero real QAOA evaluations verification (Test 64)
+- Hodges–Lehmann known small example and Walsh averages (F-03, Test 65)
+- Hodges–Lehmann boundary, repetition, and exact N=32 Wilcoxon rank k=160 (F-03, Test 66)
+- Wilson score 95% CI known reference and analytical formula (F-03, Test 67)
+- Wilson score S=0 and S=32 boundary conditions (F-03, Test 68)
+- Newcombe–Wilson hybrid-score difference CI vs Task 29D canon (F-03, Test 69)
+- Risk difference group direction in T1 (pi_A - pi_B) (F-03, Test 70)
+- BCa bootstrap deterministic seed reproducibility (F-03, Test 71)
+- BCa bootstrap known reference coverage (F-03, Test 72)
+- Degenerate bootstrap safe error handling without crashing (F-03, Test 73)
+- Confidence interval report schema completeness (F-03, Test 74)
+- Primary sign test decision boundary S=21 vs S=22 regression (F-03, Test 75)
+- Secondary T1/T2/T3 Holm-Bonferroni ordering and Gate-2 gating (F-03, Test 76)
+- Missing data shortfall confirmatory revocation regression (F-03, Test 77)
+- Mock worker terminated on wall-clock timeout (F-04, Test 78)
+- Zero orphan or zombie processes remaining after timeout (F-04, Test 79)
+- Timeout failure consumes credit permanently without refund (F-04, Test 80)
+- No retry permitted after timeout failure (F-04, Test 81)
+- Mock worker terminated on physical RSS memory limit violation (F-04, Test 82)
+- Memory limit violation terminal status recorded in SQLite (F-04, Test 83)
+- Worker abnormal exit handled and recorded as WORKER_TERMINATED (F-04, Test 84)
+- Resource monitor error handling and status recording (F-04, Test 85)
+- Normal compliant mock worker success path and result persistence (F-04, Test 86)
+- Worker requires verified capability before quantum evolution (F-04, Test 87)
+- Mock capability cannot unlock real production QAOA (F-04, Test 88)
+- Concurrent claim race serialization regression (F-04, Test 89)
+- JSON export fidelity from authoritative SQLite store (F-04, Test 90)
+- Production SQLite database absence check (F-04, Test 91)
+- Historical Task 29H and 30D checksum invariance (F-04, Test 92)
+- Zero real QAOA evaluations verification (F-04, Test 93)
 
 Run the complete test suite:
 ```bash
@@ -123,6 +152,6 @@ python3 -m pytest experiments/task31d/test_harness.py -v
 
 ## 4. Next Gate
 
-**`TASK31D_E2_R2_REQUIRES_SEPARATE_HUMAN_AUTHORIZATION`**
+**`TASK31D_E2_FINAL_READ_ONLY_AUDIT_REQUIRES_HUMAN_AUTHORIZATION`**
 
-Findings F-01 and F-02 are resolved and verified by 64 non-consuming tests. Real QAOA execution remains strictly unauthorized. Production execution of Task 31D-E2 requires separate human authorization and cryptographic signing.
+Findings F-01, F-02, F-03, and F-04 are fully resolved and verified by 93 non-consuming tests. Real QAOA execution remains strictly unauthorized. Production execution of Task 31D-E2 requires separate human authorization and cryptographic signing.

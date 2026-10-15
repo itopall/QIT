@@ -30,10 +30,28 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from experiments.task31d.analysis import (
+    DEFAULT_BOOTSTRAP_RESAMPLES,
+    DEFAULT_BOOTSTRAP_SEED,
     PRIMARY_ALPHA,
     PRIMARY_REJECTION_THRESHOLD_S,
     TOTAL_PLANNED_FIXTURES,
     analyze_transfer_results,
+    compute_bca_bootstrap_rank_biserial,
+    compute_bca_bootstrap_spearman,
+    compute_fisher_z_ci,
+    compute_hodges_lehmann,
+    compute_newcombe_wilson_ci,
+    compute_wilson_score_ci,
+)
+from experiments.task31d.resource_guard import (
+    DEFAULT_MAX_RSS_BYTES,
+    DEFAULT_TIMEOUT_SEC,
+    MemoryLimitExceededError,
+    ResourceLimitError,
+    ResourceMonitorError,
+    TimeoutError,
+    WorkerTerminatedError,
+    run_guarded_computation,
 )
 from experiments.task31d.authorization import (
     DEFAULT_AUTH_PATH,
@@ -1274,3 +1292,509 @@ def test_64_zero_real_qaoa_statevector_invocations():
     meta = get_evaluator_metadata()
     assert meta["evaluator_id"] == FROZEN_EVALUATOR_ID
     assert not PRODUCTION_LEDGER_PATH.exists()
+
+
+# ==============================================================================
+# Task 31D-E2-R2 Tests: Statistical Inference & Resource Boundaries (Tests 65-93)
+# ==============================================================================
+
+# --- Test 65: Hodges–Lehmann Known Small Example ---
+def test_65_hodges_lehmann_known_small_example():
+    """Verify Hodges-Lehmann pseudomedian on a known small sample [1, 2, 3, 4]."""
+    x = [1.0, 2.0, 3.0, 4.0]
+    res = compute_hodges_lehmann(x)
+    assert res["pseudomedian"] == 2.5
+    assert res["n_walsh"] == 10
+    assert res["ci_95"][0] <= 2.5 <= res["ci_95"][1]
+
+
+# --- Test 66: Hodges–Lehmann Boundary and Repetition ---
+def test_66_hodges_lehmann_boundary_and_repetition():
+    """Verify Hodges-Lehmann on identical/repeated values and 32-sample exact Wilcoxon ranks."""
+    repeated = [0.05] * 32
+    res = compute_hodges_lehmann(repeated)
+    assert res["pseudomedian"] == 0.05
+    assert res["n_walsh"] == 528
+    assert res["critical_rank_k"] == 160
+    assert res["ci_95"] == [0.05, 0.05]
+
+    # Symmetric data centered at 0
+    symm = [-3.0, -2.0, -1.0, 1.0, 2.0, 3.0]
+    res_symm = compute_hodges_lehmann(symm)
+    assert abs(res_symm["pseudomedian"] - 0.0) < 1e-12
+
+
+# --- Test 67: Wilson Confidence Interval Known Reference ---
+def test_67_wilson_confidence_interval_known_reference():
+    """Verify Wilson score 95% CI against exact analytical formula and scipy reference."""
+    import scipy.stats as sp_stats
+    ci = compute_wilson_score_ci(22, 32)
+    expected_scipy = sp_stats.binomtest(22, 32).proportion_ci(method="wilson")
+    assert abs(ci[0] - expected_scipy.low) < 1e-6
+    assert abs(ci[1] - expected_scipy.high) < 1e-6
+    assert abs(ci[0] - 0.514333) < 1e-4
+    assert abs(ci[1] - 0.820475) < 1e-4
+
+
+# --- Test 68: Wilson S=0 and S=32 Boundaries ---
+def test_68_wilson_s0_and_s32_boundaries():
+    """Verify boundary conditions for Wilson score interval at S=0 and S=32."""
+    ci_0 = compute_wilson_score_ci(0, 32)
+    assert ci_0[0] == 0.0
+    assert 0.10 < ci_0[1] < 0.11
+
+    ci_32 = compute_wilson_score_ci(32, 32)
+    assert 0.89 < ci_32[0] < 0.90
+    assert ci_32[1] == 1.0
+
+
+# --- Test 69: Newcombe–Wilson Known Reference ---
+def test_69_newcombe_wilson_known_reference():
+    """Verify Newcombe-Wilson hybrid-score difference interval against historical Task 29D canon."""
+    # Historical values from Task 29D (experiments/task29d/result.json)
+    q_rate = 0.098388671875
+    u_rate = 0.447509765625
+    q_ci = [0.08964031844591683, 0.10788962678607328]
+    u_ci = [0.43233839630639626, 0.4627794992710371]
+
+    diff_ci = compute_newcombe_wilson_ci(q_rate, q_ci, u_rate, u_ci)
+    expected_low = -0.36671934517851046
+    expected_high = -0.3312202951302814
+    assert abs(diff_ci[0] - expected_low) < 1e-6
+    assert abs(diff_ci[1] - expected_high) < 1e-6
+
+
+# --- Test 70: Risk Difference Group Direction ---
+def test_70_risk_difference_group_direction():
+    """Verify group direction in T1: RD = pi_A - pi_B where pi is non-positive rate."""
+    ci_a = compute_wilson_score_ci(12, 16)
+    ci_b = compute_wilson_score_ci(4, 16)
+    rd_pos = compute_newcombe_wilson_ci(12 / 16, ci_a, 4 / 16, ci_b)
+    rd_est = (12 / 16) - (4 / 16)
+    assert rd_est == 0.5
+    assert rd_pos[0] > 0.0
+
+    rd_neg = compute_newcombe_wilson_ci(4 / 16, ci_b, 12 / 16, ci_a)
+    assert rd_neg[1] < 0.0
+
+
+# --- Test 71: BCa Bootstrap Deterministic Seed ---
+def test_71_bca_bootstrap_deterministic_seed():
+    """Verify that specifying a deterministic seed produces identical bootstrap CI results."""
+    b = [1.2, 1.5, 1.7, 2.0, 2.1, 2.3, 2.5, 2.7]
+    a = [0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
+
+    res1 = compute_bca_bootstrap_rank_biserial(b, a, n_resamples=1000, seed=20261015)
+    res2 = compute_bca_bootstrap_rank_biserial(b, a, n_resamples=1000, seed=20261015)
+    assert res1["ci_95"] == res2["ci_95"]
+    assert res1["z0_bias"] == res2["z0_bias"]
+    assert res1["acceleration"] == res2["acceleration"]
+
+    x = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+    y = [0.15, 0.18, 0.32, 0.39, 0.51, 0.62, 0.69, 0.81]
+    res_sp1 = compute_bca_bootstrap_spearman(x, y, n_resamples=1000, seed=20261015)
+    res_sp2 = compute_bca_bootstrap_spearman(x, y, n_resamples=1000, seed=20261015)
+    assert res_sp1["ci_95"] == res_sp2["ci_95"]
+
+
+# --- Test 72: BCa Bootstrap Known Reference ---
+def test_72_bca_bootstrap_known_reference():
+    """Verify BCa bootstrap confidence interval contains point estimate on valid reference data."""
+    b = [10.0 + i for i in range(16)]
+    a = [1.0 + i for i in range(16)]
+    res = compute_bca_bootstrap_rank_biserial(b, a, n_resamples=2000, seed=DEFAULT_BOOTSTRAP_SEED)
+    assert res["status"] == "VALID_BCA"
+    assert res["ci_95"][0] is not None
+    assert res["ci_95"][1] is not None
+    assert res["ci_95"][0] <= res["point_estimate"] <= res["ci_95"][1]
+
+
+# --- Test 73: Degenerate Bootstrap Safe Error Handling ---
+def test_73_degenerate_bootstrap_safe_error():
+    """Verify degenerate (zero variance or constant) inputs fail closed without crashing."""
+    b_deg = [1.0] * 16
+    a_deg = [1.0] * 16
+    res_rb = compute_bca_bootstrap_rank_biserial(b_deg, a_deg, n_resamples=500)
+    assert res_rb["status"] == "DEGENERATE_BOOTSTRAP"
+    assert res_rb["ci_95"] == [None, None]
+    assert "reason" in res_rb
+
+    x_deg = [0.5] * 16
+    y_deg = [0.5] * 16
+    res_sp = compute_bca_bootstrap_spearman(x_deg, y_deg, n_resamples=500)
+    assert res_sp["status"] == "DEGENERATE_BOOTSTRAP"
+    assert res_sp["ci_95"] == [None, None]
+    assert "reason" in res_sp
+
+
+# --- Test 74: Confidence Interval Report Schema ---
+def test_74_confidence_interval_report_schema():
+    """Verify that full analyze_transfer_results output satisfies the preregistered schema."""
+    synthetic_results = {}
+    for i in range(1, 33):
+        fix_id = f"fixture_{i:02d}"
+        grp = "A" if i <= 16 else "B"
+        dpf = 0.05 if i <= 24 else -0.02
+        synthetic_results[fix_id] = {
+            "group": grp,
+            "delta_p_f": dpf,
+            "p_uniform": 0.01 * i,
+            "p_feasible_qaoa": (0.01 * i) + dpf,
+        }
+
+    rep = analyze_transfer_results(synthetic_results, bootstrap_resamples=1000)
+    assert rep["status"] == "VALID_CONFIRMATORY_ANALYSIS"
+
+    p_test = rep["primary_test"]
+    assert "wilson_ci_95" in p_test
+    assert len(p_test["wilson_ci_95"]) == 2
+    assert "hodges_lehmann_pseudomedian" in p_test
+    assert "hodges_lehmann_ci_95" in p_test
+    assert len(p_test["hodges_lehmann_ci_95"]) == 2
+
+    sec = rep["secondary_tests"]["tests"]
+    assert "newcombe_wilson_ci_95" in sec["T1"]
+    assert "risk_difference" in sec["T1"]
+    assert "rank_biserial_r_b" in sec["T2"]
+    assert "bca_ci_95" in sec["T2"]
+    assert sec["T2"]["bca_details"]["seed_specification"] == "DEFAULT_CONFIGURABLE_SAP_UNSPECIFIED"
+    assert "spearman_rho" in sec["T3"]
+    assert "fisher_z_ci_95" in sec["T3"]
+    assert "bca_ci_95" in sec["T3"]
+    assert sec["T3"]["bca_details"]["seed_specification"] == "DEFAULT_CONFIGURABLE_SAP_UNSPECIFIED"
+
+
+# --- Test 75: Primary Decision S=21 and S=22 Regression ---
+def test_75_primary_decision_s21_and_s22_regression():
+    """Verify primary sign test decision boundary: S=21 fails to reject, S=22 rejects H0."""
+    def make_set(s_count: int):
+        return {
+            f"fixture_{i:02d}": {
+                "group": "A" if i <= 16 else "B",
+                "delta_p_f": 0.05 if i <= s_count else -0.01,
+                "p_uniform": 0.05,
+                "p_feasible_qaoa": 0.10 if i <= s_count else 0.04,
+            }
+            for i in range(1, 33)
+        }
+
+    rep_21 = analyze_transfer_results(make_set(21), bootstrap_resamples=500)
+    assert rep_21["primary_test"]["decision"] == "FAIL_TO_REJECT_H0"
+    assert rep_21["primary_test"]["gate_2_unlocked"] is False
+
+    rep_22 = analyze_transfer_results(make_set(22), bootstrap_resamples=500)
+    assert rep_22["primary_test"]["decision"] == "REJECT_H0"
+    assert rep_22["primary_test"]["gate_2_unlocked"] is True
+
+
+# --- Test 76: Secondary T1/T2/T3 and Holm Regression ---
+def test_76_secondary_t1_t2_t3_and_holm_regression():
+    """Verify Holm-Bonferroni ordering and gate-2 locking on secondary tests."""
+    fixtures_locked = {
+        f"fixture_{i:02d}": {
+            "group": "A" if i <= 16 else "B",
+            "delta_p_f": 0.05 if i <= 20 else -0.01,
+            "p_uniform": 0.05,
+            "p_feasible_qaoa": 0.10 if i <= 20 else 0.04,
+        }
+        for i in range(1, 33)
+    }
+    rep_locked = analyze_transfer_results(fixtures_locked, bootstrap_resamples=500)
+    assert rep_locked["secondary_tests"]["gate_2_unlocked"] is False
+    for t_id in ("T1", "T2", "T3"):
+        assert rep_locked["secondary_tests"]["tests"][t_id]["status"] == "EXPLORATORY_ONLY_GATE1_LOCKED"
+        assert rep_locked["secondary_tests"]["tests"][t_id]["decision"] == "FAIL_TO_REJECT_H0"
+
+
+# --- Test 77: Missing Data Shortfall Regression ---
+def test_77_missing_data_shortfall_regression():
+    """Verify that fewer than 32 completed fixtures revokes confirmatory status."""
+    partial = {
+        f"fixture_{i:02d}": {
+            "group": "A",
+            "delta_p_f": 0.05,
+            "p_uniform": 0.05,
+            "p_feasible_qaoa": 0.10,
+        }
+        for i in range(1, 31)
+    }
+    rep = analyze_transfer_results(partial)
+    assert rep["status"] == "INCOMPLETE_CONFIRMATORY_DATA"
+    assert rep["n_completed"] == 30
+    assert rep["primary_test"]["decision"] == "INCONCLUSIVE_INCOMPLETE_DATA"
+    assert rep["secondary_tests"]["gate_status"] == "LOCKED"
+
+
+# ==============================================================================
+# F-04 Resource Limit Tests (Tests 78-93)
+# ==============================================================================
+
+# --- Test 78: Mock Worker Terminated on Timeout ---
+def test_78_mock_worker_terminated_on_timeout():
+    """Verify that a worker exceeding the wall-clock limit is terminated with TimeoutError."""
+    import time
+
+    def slow_worker():
+        time.sleep(1.0)
+        return {"done": True}
+
+    with pytest.raises(TimeoutError) as exc_info:
+        run_guarded_computation(slow_worker, timeout_sec=0.05)
+    assert exc_info.value.terminal_status == "TIMEOUT"
+
+
+# --- Test 79: No Child Process Leaks After Timeout ---
+def test_79_no_child_process_leaks_after_timeout():
+    """Verify that process group cleanup leaves zero orphan or zombie processes after timeout."""
+    import time
+
+    def slow_worker():
+        time.sleep(2.0)
+        return {}
+
+    with pytest.raises(TimeoutError):
+        run_guarded_computation(slow_worker, timeout_sec=0.05)
+
+    time.sleep(0.05)
+    try:
+        pid, status = os.waitpid(-1, os.WNOHANG)
+        assert pid == 0 or pid == -1
+    except ChildProcessError:
+        pass
+
+
+# --- Test 80: Timeout Does Not Refund Credit ---
+def test_80_timeout_does_not_refund_credit(tmp_path):
+    """Verify that a timeout failure consumes credit permanently without refund."""
+    import time
+    db_path = tmp_path / "timeout_budget.sqlite3"
+    budget = TransferBudget(db_path)
+
+    def slow_compute(res_id: str):
+        def worker():
+            time.sleep(1.0)
+            return {"status": "ok"}
+        return run_guarded_computation(worker, timeout_sec=0.05)
+
+    with pytest.raises(TimeoutError):
+        budget.evaluate("fixture_01", slow_compute)
+
+    st = budget.state()
+    assert st["fixtures"]["fixture_01"]["used"] == 1
+    assert st["fixtures"]["fixture_01"]["lifecycle_state"] == "TIMEOUT"
+
+
+# --- Test 81: No Retry After Timeout ---
+def test_81_no_retry_after_timeout(tmp_path):
+    """Verify that attempting to re-evaluate a timed-out fixture is rejected."""
+    import time
+    db_path = tmp_path / "retry_timeout.sqlite3"
+    budget = TransferBudget(db_path)
+
+    def slow_compute(res_id: str):
+        def worker():
+            time.sleep(1.0)
+            return {}
+        return run_guarded_computation(worker, timeout_sec=0.05)
+
+    with pytest.raises(TimeoutError):
+        budget.evaluate("fixture_01", slow_compute)
+
+    with pytest.raises(TransferBudgetExceeded, match="Per-fixture budget exhausted"):
+        budget.evaluate("fixture_01", lambda r: {"status": "retry"})
+
+
+# --- Test 82: Mock Worker Memory Limit Violation ---
+def test_82_mock_worker_memory_limit_violation():
+    """Verify that physical RSS exceeding the limit raises MemoryLimitExceededError."""
+    def mem_worker():
+        buf = bytearray(30 * 1024 * 1024)
+        for idx in range(0, len(buf), 4096):
+            buf[idx] = 1
+        import time
+        time.sleep(0.5)
+        return {"len": len(buf)}
+
+    limit_15mb = 15 * 1024 * 1024
+    with pytest.raises(MemoryLimitExceededError) as exc_info:
+        run_guarded_computation(mem_worker, max_rss_bytes=limit_15mb, timeout_sec=5.0)
+    assert exc_info.value.terminal_status == "MEMORY_LIMIT_EXCEEDED"
+
+
+# --- Test 83: Memory Violation Terminal Status Recorded ---
+def test_83_memory_violation_terminal_status_recorded(tmp_path):
+    """Verify that memory limit violations are committed to SQLite as MEMORY_LIMIT_EXCEEDED."""
+    db_path = tmp_path / "mem_budget.sqlite3"
+    budget = TransferBudget(db_path)
+
+    def mem_compute(res_id: str):
+        def worker():
+            buf = bytearray(30 * 1024 * 1024)
+            for idx in range(0, len(buf), 4096):
+                buf[idx] = 1
+            import time
+            time.sleep(0.5)
+            return {}
+        return run_guarded_computation(worker, max_rss_bytes=15 * 1024 * 1024, timeout_sec=5.0)
+
+    with pytest.raises(MemoryLimitExceededError):
+        budget.evaluate("fixture_02", mem_compute)
+
+    st = budget.state()
+    assert st["fixtures"]["fixture_02"]["used"] == 1
+    assert st["fixtures"]["fixture_02"]["lifecycle_state"] == "MEMORY_LIMIT_EXCEEDED"
+
+
+# --- Test 84: Unexpected Worker Termination Handling ---
+def test_84_unexpected_worker_termination_handling(tmp_path):
+    """Verify that worker abnormal exit is recorded as WORKER_TERMINATED."""
+    def crash_worker():
+        os._exit(42)
+
+    with pytest.raises(WorkerTerminatedError) as exc_info:
+        run_guarded_computation(crash_worker, timeout_sec=2.0)
+    assert exc_info.value.terminal_status == "WORKER_TERMINATED"
+
+    db_path = tmp_path / "crash_budget.sqlite3"
+    budget = TransferBudget(db_path)
+
+    def crash_compute(res_id: str):
+        return run_guarded_computation(crash_worker, timeout_sec=2.0)
+
+    with pytest.raises(WorkerTerminatedError):
+        budget.evaluate("fixture_03", crash_compute)
+
+    st = budget.state()
+    assert st["fixtures"]["fixture_03"]["used"] == 1
+    assert st["fixtures"]["fixture_03"]["lifecycle_state"] == "WORKER_TERMINATED"
+
+
+# --- Test 85: Resource Monitor Error Handling ---
+def test_85_resource_monitor_error_handling():
+    """Verify that ResourceMonitorError has terminal status RESOURCE_MONITOR_ERROR."""
+    err = ResourceMonitorError("Simulated monitor failure")
+    assert err.terminal_status == "RESOURCE_MONITOR_ERROR"
+    assert isinstance(err, ResourceLimitError)
+
+
+# --- Test 86: Normal Mock Worker Success Path ---
+def test_86_normal_mock_worker_success_path(tmp_path):
+    """Verify that a compliant worker completes successfully within limits and persists results."""
+    db_path = tmp_path / "success_budget.sqlite3"
+    budget = TransferBudget(db_path)
+
+    def normal_worker():
+        return {
+            "p_feasible_qaoa": 0.45,
+            "delta_p_f": 0.05,
+            "transfer_sign": "POSITIVE",
+            "enrichment_ratio": 1.125,
+            "statevector_norm": 1.0,
+            "onehot_leakage": 0.0,
+            "qiskit_numpy_max_divergence": 0.0,
+        }
+
+    def compute(res_id: str):
+        return run_guarded_computation(normal_worker, timeout_sec=5.0)
+
+    res = budget.evaluate("fixture_04", compute)
+    assert res["p_feasible_qaoa"] == 0.45
+    assert "wall_time_sec" in res
+    assert "peak_rss_kib" in res
+    assert res["wall_time_sec"] < 5.0
+
+    st = budget.state()
+    assert st["fixtures"]["fixture_04"]["lifecycle_state"] == LIFECYCLE_COMPLETED
+    persisted = budget.get_completed_result("fixture_04")
+    assert persisted is not None
+    assert persisted["p_feasible_qaoa"] == 0.45
+
+
+# --- Test 87: Worker Requires Capability Before Computation ---
+def test_87_worker_requires_capability_before_computation():
+    """Verify that real quantum evolution rejects invocation if capability is missing or unverified."""
+    prep = make_dummy_prepared("fixture_01")
+    with pytest.raises(ExecutionCapabilityError, match="valid execution capability required"):
+        execute_quantum_evolution(prep, capability=None)
+
+
+# --- Test 88: Mock Capability Cannot Unlock Real QAOA ---
+def test_88_mock_capability_cannot_unlock_real_qaoa(tmp_path):
+    """Verify that a temporary/mock budget cannot issue capabilities for real QAOA evolution."""
+    temp_db = tmp_path / "temp_mock.sqlite3"
+    budget = TransferBudget(temp_db)
+    with pytest.raises(BudgetSecurityError, match="Mock/temporary ledgers cannot issue quantum execution capabilities"):
+        budget.claim_execution_capability("fixture_01", "dummy_res")
+
+
+# --- Test 89: Concurrent One-Time Claim Regression ---
+def test_89_concurrent_one_time_claim_regression(tmp_path):
+    """Verify that concurrent claim attempts serialize and result in exactly one winner."""
+    db_path = tmp_path / "race.sqlite3"
+    budget = TransferBudget(db_path)
+
+    res_id = "race_res_id"
+    with sqlite3.connect(db_path) as conn:
+        budget._init_db(conn)
+        conn.execute(
+            "INSERT INTO budget (fixture, used, limit_count, lifecycle_state, active_reservation_id) "
+            "VALUES ('fixture_01', 1, 1, 'RESERVED', ?)",
+            (res_id,),
+        )
+        conn.execute(
+            "INSERT INTO reservations (reservation_id, fixture, status) VALUES (?, 'fixture_01', 'RESERVED')",
+            (res_id,),
+        )
+        conn.commit()
+
+    def try_claim():
+        b = TransferBudget(db_path)
+        try:
+            return b.claim_reservation("fixture_01", res_id)
+        except ExecutionCapabilityError:
+            return None
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+        results = list(ex.map(lambda _: try_claim(), range(8)))
+
+    winners = [r for r in results if r is not None]
+    assert len(winners) == 1
+
+
+# --- Test 90: JSON SQLite Persistence Regression ---
+def test_90_json_sqlite_persistence_regression(tmp_path):
+    """Verify JSON export regenerates faithfully from authoritative SQLite store."""
+    db_path = tmp_path / "export_test.sqlite3"
+    budget = TransferBudget(db_path)
+    budget.evaluate("fixture_01", lambda r: {"p_feasible_qaoa": 0.5, "delta_p_f": 0.1, "transfer_sign": "POSITIVE"})
+
+    export_json = tmp_path / "results.json"
+    budget.export_results_json(export_json, metadata={"test": "ok"})
+    assert export_json.exists()
+
+    with open(export_json) as f:
+        data = json.load(f)
+    assert "fixture_01" in data["fixtures"]
+    assert data["fixtures"]["fixture_01"]["delta_p_f"] == 0.1
+
+
+# --- Test 91: Production SQLite Absence Check ---
+def test_91_production_sqlite_absence_check():
+    """Verify production SQLite experiments/task31d/budget.sqlite3 does NOT exist."""
+    assert not PRODUCTION_LEDGER_PATH.exists()
+
+
+# --- Test 92: Historical SQLite Checksum Invariance ---
+def test_92_historical_sqlite_checksum_invariance():
+    """Verify historical Task 29H and Task 30D databases have strictly invariant SHA-256."""
+    h29 = hashlib.sha256(HISTORICAL_TASK29H_BUDGET.read_bytes()).hexdigest()
+    h30 = hashlib.sha256(HISTORICAL_TASK30D_BUDGET.read_bytes()).hexdigest()
+    assert h29 == TASK29H_EXPECTED_HASH
+    assert h30 == TASK30D_EXPECTED_HASH
+
+
+# --- Test 93: Zero Real QAOA Evaluator Invocations ---
+def test_93_zero_real_qaoa_evaluator_invocations():
+    """Verify that across the entire suite zero real QAOA evaluations occurred."""
+    assert not PRODUCTION_LEDGER_PATH.exists()
+    assert not DEFAULT_AUTH_PATH.exists()

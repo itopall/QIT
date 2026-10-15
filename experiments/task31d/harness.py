@@ -37,6 +37,9 @@ if str(ROOT) not in sys.path:
 from experiments.task31d.analysis import (
     analyze_transfer_results,
 )
+from experiments.task31d.resource_guard import (
+    run_guarded_computation,
+)
 from experiments.task31d.authorization import (
     DEFAULT_AUTH_PATH,
     UnauthorizedExecutionError,
@@ -139,6 +142,7 @@ def run_test(
     temp_budget_path: Path,
     fixture_id: str = "fixture_01",
     evaluator: MockEvaluator | None = None,
+    guarded: bool = False,
 ) -> dict[str, Any]:
     """Execute test mode: non-consuming mock evaluation using an isolated temporary ledger."""
     print(f"[TEST] Initializing non-consuming test mode using ledger: {temp_budget_path}")
@@ -159,6 +163,8 @@ def run_test(
     )
 
     def compute(res_id: str):
+        if guarded:
+            return run_guarded_computation(evaluator.evaluate, args=(prepared, res_id))
         return evaluator.evaluate(prepared, res_id)
 
     ev_result = budget.evaluate(fixture_id, compute)
@@ -196,6 +202,7 @@ def execute_campaign(
     auth_claims: dict[str, Any],
     evaluator_callable: Callable[[dict[str, Any], str], dict[str, Any]],
     export_json_path: Path | None = None,
+    guarded: bool = False,
 ) -> dict[str, Any]:
     """Execute a guarded 32-fixture campaign following the mandatory production ordering.
 
@@ -232,7 +239,10 @@ def execute_campaign(
 
         # Budget reservation commit followed by computation and result commit
         def compute_callback(res_id: str):
-            ev_res = evaluator_callable(prepared, res_id)
+            if guarded:
+                ev_res = run_guarded_computation(evaluator_callable, args=(prepared, res_id))
+            else:
+                ev_res = evaluator_callable(prepared, res_id)
             record = {
                 "fixture_id": fix_id,
                 "slot": fix_data["slot"],

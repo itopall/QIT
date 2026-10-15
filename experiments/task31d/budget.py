@@ -55,6 +55,15 @@ LIFECYCLE_COMPLETED = "COMPLETED"
 LIFECYCLE_FAILED = "FAILED"
 LIFECYCLE_PERSISTENCE_FAILED = "RESULT_PERSISTENCE_FAILED"
 
+TERMINAL_FAILURE_STATES: tuple[str, ...] = (
+    LIFECYCLE_FAILED,
+    LIFECYCLE_PERSISTENCE_FAILED,
+    "TIMEOUT",
+    "MEMORY_LIMIT_EXCEEDED",
+    "WORKER_TERMINATED",
+    "RESOURCE_MONITOR_ERROR",
+)
+
 
 class BudgetSecurityError(RuntimeError):
     """Raised when an illegal database path, unauthorized production access, or tampering attempt is detected."""
@@ -247,21 +256,22 @@ class TransferBudget:
         try:
             result = compute(reservation_id)
         except Exception as exc:
+            term_status = getattr(exc, "terminal_status", LIFECYCLE_FAILED)
             # Record computation failure; credit remains permanently spent (no refund)
             with sqlite3.connect(self.path, timeout=60.0) as conn_fail:
                 self._init_db(conn_fail)
                 conn_fail.execute("BEGIN IMMEDIATE")
                 conn_fail.execute(
                     "UPDATE budget SET lifecycle_state = ? WHERE fixture = ?",
-                    (LIFECYCLE_FAILED, fixture),
+                    (term_status, fixture),
                 )
                 conn_fail.execute(
                     "UPDATE reservations SET status = ?, error_message = ? WHERE reservation_id = ?",
-                    (LIFECYCLE_FAILED, str(exc), reservation_id),
+                    (term_status, str(exc), reservation_id),
                 )
                 conn_fail.execute(
-                    "INSERT INTO audit_events (fixture, reservation_id, event_type, payload) VALUES (?, ?, 'COMPUTATION_FAILED', ?)",
-                    (fixture, reservation_id, str(exc)),
+                    "INSERT INTO audit_events (fixture, reservation_id, event_type, payload) VALUES (?, ?, ?, ?)",
+                    (fixture, reservation_id, term_status, str(exc)),
                 )
                 conn_fail.commit()
             raise
@@ -379,7 +389,7 @@ class TransferBudget:
             if b_state == LIFECYCLE_COMPLETED:
                 connection.rollback()
                 raise ExecutionCapabilityError(f"Already completed reservation rejected for '{fixture}'.")
-            if b_state in (LIFECYCLE_FAILED, LIFECYCLE_PERSISTENCE_FAILED):
+            if b_state in TERMINAL_FAILURE_STATES:
                 connection.rollback()
                 raise ExecutionCapabilityError(f"Failed reservation rejected for '{fixture}' (state={b_state}).")
             if b_state == LIFECYCLE_CLAIMED:
@@ -402,7 +412,7 @@ class TransferBudget:
             if r_status == LIFECYCLE_COMPLETED:
                 connection.rollback()
                 raise ExecutionCapabilityError(f"Already completed reservation rejected: '{reservation_id}'.")
-            if r_status in (LIFECYCLE_FAILED, LIFECYCLE_PERSISTENCE_FAILED):
+            if r_status in TERMINAL_FAILURE_STATES:
                 connection.rollback()
                 raise ExecutionCapabilityError(f"Failed reservation rejected: '{reservation_id}' (status={r_status}).")
             if r_status == LIFECYCLE_CLAIMED or r_claimed_at is not None or r_claim_token is not None:
