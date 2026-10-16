@@ -1,9 +1,9 @@
 # QIT Milestone M3 / Work Package 7 Binding Specification & Acceptance Contract
-## Benchmark Execution, Process Isolation & Result Collection Engine (QIT-M3-WP7-CONTRACT-01 v1.0)
+## Benchmark Execution, Process Isolation & Result Collection Engine (QIT-M3-WP7-CONTRACT-01 v1.0.1)
 
 **Document Type:** Binding Work Package Specification & Acceptance Contract  
 **Contract Identifier:** `QIT-M3-WP7-CONTRACT-01`  
-**Version:** `v1.0`  
+**Version:** `v1.0.1`
 **Milestone:** `M3 — Scaling, Physical Realism, and Competitive Boundaries`  
 **Gate:** `G-M3-4B / BENCHMARK_EXECUTION_PREPARATION`  
 **Decision Status:** `SPECIFICATION_RATIFIED / PENDING_INDEPENDENT_REVIEW`  
@@ -44,7 +44,7 @@ The implementation of WP7 must satisfy six binding acceptance conditions verifie
 
 ### 2.2 BC-02: Resource Guardrails & Decoupled Timeout Mechanics
 1. **Hard Memory Ceiling (1 GiB):** The cgroup slice enforces `memory.max = 1073741824` bytes (1024 MiB) and `memory.swap.max = 0` ([`TRACK4_COMPARISON_PROTOCOL.md#L261-L263`](TRACK4_COMPARISON_PROTOCOL.md#L261-L263)).
-2. **5-Second Startup Timeout ($T_{\text{startup\_timeout}} = 5.0$ s):** The supervisor must admit the worker and complete the startup handshake within $5.0$ seconds of $T_{\text{spawn}}$. Failure to complete the handshake aborts the case fail-closed with status `RESOURCE_GUARD_INIT_FAILED`.
+2. **5-Second Startup Timeout ($T_{\text{startup\_timeout}} = 5.0$ s):** The supervisor must admit the worker and complete the startup handshake within $5.0$ seconds of $T_{\text{spawn}}$. Failure to complete the handshake aborts the case fail-closed with status `FAILED` (sub-status `RESOURCE_GUARD_INIT_FAILED`).
 3. **30.0-Second Algorithm Policy Limit ($T_{\text{policy}} = 30.0$ s):** In accordance with [`RunCaseDescriptor.timeout_seconds = 30`](../../experiments/m3/benchmark_runner.py#L175) and [`TRACK4_COMPARISON_PROTOCOL.md#L203-L205`](TRACK4_COMPARISON_PROTOCOL.md#L203-L205), solvers are allocated a strict 30.0-second search window.
 4. **Strict Policy Violation Rule:** If solver search time $C_4 > 30.0$ s or dynamic time $T_{\text{dynamic}} > 30.0$ s, the outcome **MUST BE CLASSIFIED AS `TIMEOUT`** (sub-status `TIMEOUT_POLICY_EXCEEDED`). Even if the solver exits gracefully before 32.0 seconds with a valid solution, it **CANNOT** be credited with `SUCCESS`.
 5. **32.0-Second Watchdog Ceiling ($T_{\text{watchdog}} = 32.0$ s):** An external supervisor timer enforces a hard kill at $T_{\text{start}} + 32.0$ s. The 2.0-second grace window ($\Delta_{\text{grace}} = 2.0$ s) exists strictly for graceful shutdown and IPC telemetry serialization; it is not additional search time. Processes active at 32.0 s are terminated via `cgroup.kill` and recorded as `TIMEOUT` (sub-status `WATCHDOG_KILLED`).
@@ -102,24 +102,32 @@ sequenceDiagram
     W->>W: Inspect /proc/self/cgroup and memory.max (Self-Check)
     alt Self-Check Fails
         W->>S: Exit with ERR_CGROUP_SELF_CHECK_FAILED (91)
-        S->>S: Mark RESOURCE_GUARD_INIT_FAILED
+        S->>S: Mark FAILED (RESOURCE_GUARD_INIT_FAILED)
     else Self-Check Passes
         W->>W: Execute C1 (Load) -> C4 (Solve) -> C5 (Oracle Verify)
-        alt Solved within 30.0s (C4 <= 30.0s)
+        alt Solved within 30.0s (C4 <= 30.0s) & Independent Oracle Verified
             W->>S: Emit single JSON result on stdout (< 1 MiB)
             W->>S: Clean Exit (0)
-            S->>S: Verify T_dynamic <= 30.0s -> Mark SUCCESS / UNSAT
+            S->>S: Verify T_dynamic <= 30.0s & Oracle Feasibility -> Mark SUCCESS
+        else Exact Infeasibility Proved within 30.0s (C4 <= 30.0s) with Certified Proof
+            W->>S: Emit JSON result on stdout (< 1 MiB)
+            W->>S: Clean Exit (0)
+            S->>S: Verify T_dynamic <= 30.0s & Certified Proof -> Mark UNSAT
         else Search exceeds 30.0s but exits before 32.0s
             W->>S: Emit JSON result on stdout
             W->>S: Clean Exit (0)
             S->>S: Detect C4 > 30.0s -> Mark TIMEOUT (TIMEOUT_POLICY_EXCEEDED)
         else Alive at 32.0s (Watchdog Expiry)
             S->>C: Write 1 to cgroup.kill (SIGKILL)
-            S->>S: Mark TIMEOUT (WATCHDOG_KILLED)
-        else Kernel OOM Triggered
+            S->>S: Record termination=SIGKILL_WATCHDOG, violation=WATCHDOG_TIMEOUT_EXCEEDED -> Mark TIMEOUT (WATCHDOG_KILLED)
+        else Kernel OOM-Killer Invoked
             C->>W: Kernel OOM-Killer sends SIGKILL
-            S->>C: Detect delta in oom / oom_kill counters
-            S->>S: Mark MEMORY_LIMIT_EXCEEDED
+            S->>C: Detect Delta_oom_kill > 0 in memory.events
+            S->>S: Record termination=SIGKILL_KERNEL_OOM, violation=MEMORY_LIMIT_CGROUP_OOM_KILL -> Mark MEMORY_LIMIT_EXCEEDED
+        else Physical Memory Ceiling Breached (Pre-Watchdog Active Guard)
+            S->>C: Detect RSS_peak >= 1 GiB
+            S->>C: Write 1 to cgroup.kill (SIGKILL)
+            S->>S: Record termination=SIGKILL_SUPERVISOR_MEMORY, violation=MEMORY_LIMIT_RSS_PEAK -> Mark MEMORY_LIMIT_EXCEEDED
         end
     end
     S->>W: waitpid(P) to reap direct child
@@ -159,41 +167,125 @@ sequenceDiagram
 ### 4.2 Timeout Hierarchy and Interpretation
 
 ```
-Interval: [T_spawn  -->  T_admitted]        : Startup Window (Max 5.0 s; failure -> RESOURCE_GUARD_INIT_FAILED)
+Interval: [T_spawn  -->  T_admitted]        : Startup Window (Max 5.0 s; failure -> FAILED (RESOURCE_GUARD_INIT_FAILED))
 Interval: [T_solver_start --> T_solver_end] : Solver Search Time C4 (Max 30.0 s; > 30.0 s -> TIMEOUT)
 Interval: [T_start  -->  T_exit]            : Watchdog Envelope (Max 32.0 s; >= 32.0 s -> SIGKILL via cgroup.kill)
 ```
 
 1. **Policy Timeout vs Watchdog Grace:** The 30.0 s limit is the pre-registered algorithmic threshold. A run with $C_4 = 30.5$ s that exits cleanly at 31.2 s is recorded as **`TIMEOUT`** with failure code `TIMEOUT_POLICY_EXCEEDED`. The 2.0 s difference is reserved solely for worker teardown.
-2. **UNSAT Outcomes:** Solvers proving infeasibility within $\le 30.0$ s are recorded as **`UNSAT`** ($T_{\text{unsat}} = C_1 + C_4, C_5 = 0$). This is a definitive mathematical proof, distinct from both `SUCCESS` and `TIMEOUT` ([`TRACK4_COMPARISON_PROTOCOL.md#L189-L194`](TRACK4_COMPARISON_PROTOCOL.md#L189-L194)).
+2. **Mandatory Oracle Verification for SUCCESS (M-01):** An exit code of 0 alone is strictly insufficient to claim **`SUCCESS`**. The solver candidate schedule must be independently validated and accepted by the domain oracle (`check_schedule` evaluates to valid/feasible, `is_feasible == 1`) within $C_4 \le 30.0\text{ s}$ and $T_{\text{dynamic}} \le 30.0\text{ s}$. If a worker exits with code 0 but the oracle refutes the schedule, or the result payload lacks a verified feasible schedule, the outcome cannot be credited with `SUCCESS` and must be classified as `FAILED` (sub-status `ORACLE_VALIDATION_FAILED` or `INVALID_RESULT_PAYLOAD`).
+3. **Certified Proof Requirement for UNSAT Outcomes (M-02):** Solvers proving exact infeasibility within $\le 30.0$ s are recorded as **`UNSAT`** ($T_{\text{unsat}} = C_1 + C_4, C_5 = 0$) only when certified by an exact/complete solver capable of exhaustive refutation (e.g., CP-SAT or exhaustive DFS) emitting an explicit proof certificate (`is_feasible == 0`) ([`TRACK4_COMPARISON_PROTOCOL.md#L189-L194`](TRACK4_COMPARISON_PROTOCOL.md#L189-L194)). An exit code of 0 without valid proof of infeasibility (e.g., heuristic giving up or search termination without refutation) does not qualify as `UNSAT` and is classified as `FAILED`.
 
 ---
 
 ## 5. Memory Limit & OOM Classification
 
-### 5.1 Evidence-Based OOM Detection via `memory.events`
-To prevent misattributing generic process termination to out-of-memory faults:
-1. Supervisor reads `/sys/fs/cgroup/.../memory.events` before $T_{\text{start}}$ to obtain baselines: `oom_baseline`, `oom_kill_baseline`.
-2. Supervisor reads `memory.events` immediately after worker termination to obtain finals: `oom_final`, `oom_kill_final`.
-3. Event deltas are evaluated:
-   $$\Delta_{\text{oom}} = \text{oom\_final} - \text{oom\_baseline}$$
-   $$\Delta_{\text{oom\_kill}} = \text{oom\_kill\_final} - \text{oom\_kill\_baseline}$$
-4. An outcome is classified as `MEMORY_LIMIT_EXCEEDED` **if and only if**:
-   $$(\Delta_{\text{oom\_kill}} > 0) \lor (\Delta_{\text{oom}} > 0) \lor (\text{RSS}_{\text{peak}} \ge 1073741824 \text{ bytes})$$
+### 5.1 Disambiguation of OOM, OOM-Kill, RSS, and Supervisor-Initiated SIGKILL
+To prevent conflation of distinct kernel and supervisor events, the architecture formally disambiguates four separate concepts:
+1. **Kernel OOM-Kill (`oom_kill`):**
+   - The Linux kernel out-of-memory killer selects a process in the cgroup and terminates it via kernel-generated `SIGKILL`.
+   - Measured strictly via `memory.events` counter delta:
+     $$\Delta_{\text{oom\_kill}} = \text{oom\_kill\_final} - \text{oom\_kill\_baseline}$$
+   - An increment ($\Delta_{\text{oom\_kill}} > 0$) proves that a kernel-enforced OOM termination occurred.
+2. **cgroup Memory Allocation Stall / OOM Condition (`oom`):**
+   - The cgroup reaches its memory allocation ceiling (`memory.max`), and kernel direct memory reclaim fails to free sufficient pages or triggers an allocation stall.
+   - Measured via `memory.events` counter delta:
+     $$\Delta_{\text{oom}} = \text{oom\_final} - \text{oom\_baseline}$$
+   - An increment ($\Delta_{\text{oom}} > 0$) records that an allocation stall occurred within the cgroup. Crucially, $\Delta_{\text{oom}} > 0$ in isolation does **not** establish direct proof of a fatal memory limit breach. In the absence of confirmed kernel OOM-killer termination ($\Delta_{\text{oom\_kill}} > 0$) or verified active physical memory ceiling breach ($\text{RSS}_{\text{peak}} \ge 1\text{ GiB}$), an allocation stall accompanied by a non-zero exit code or crash signal cannot be assumed to be a memory limit violation. $\Delta_{\text{oom}}$ is preserved faithfully as diagnostic telemetry (`oom_delta`), but does not on its own elevate an outcome to `MEMORY_LIMIT_EXCEEDED`.
+3. **Physical Memory Peak ($\text{RSS}_{\text{peak}}$):**
+   - The empirical peak resident set size consumed by the worker process tree, sampled continuously via `/proc/<pid>/statm` (and validated via kernel `memory.peak`).
+   - A measured $\text{RSS}_{\text{peak}} \ge 1073741824 \text{ bytes}$ ($1024\text{ MiB} / 1\text{ GiB}$) constitutes direct physical evidence of a memory limit breach, regardless of whether kernel counters incremented.
+4. **Supervisor-Initiated `SIGKILL`:**
+   - A signal 9 intentionally transmitted by the supervisor process (via writing `1` to `cgroup.kill` or invoking `os.killpg(pgrp, signal.SIGKILL)`).
+   - Occurs strictly due to:
+     - Hard watchdog expiration at $T_{\text{start}} + 32.0$ s (`SIGKILL_WATCHDOG`);
+     - Startup handshake timeout at $5.0$ s (`SIGKILL_STARTUP_TIMEOUT`);
+     - Active memory ceiling enforcement when $\text{RSS}_{\text{peak}} \ge 1\text{ GiB}$ is actively detected prior to watchdog expiry (`SIGKILL_SUPERVISOR_MEMORY`).
+   - Supervisor-initiated `SIGKILL` is an external orchestrator action and must **never** be labeled as a kernel OOM-kill.
 
-### 5.2 SIGKILL $\ne$ OOM
-A termination caused by `SIGKILL` (signal 9) without $\Delta_{\text{oom}} > 0$ and without $\text{RSS}_{\text{peak}} \ge 1\text{ GiB}$ must **never** be labeled as `MEMORY_LIMIT_EXCEEDED`. It must be classified according to the active trigger (e.g., `TIMEOUT` if watchdog fired, `RESOURCE_GUARD_INIT_FAILED` if startup timed out, or `UNKNOWN_TERMINATION`).
+### 5.2 Direct Evidence Criteria for Memory Limit Violation
+1. **Unyielding 1 GiB Ceiling:** In strict accordance with Track 4 specification ([`TRACK4_COMPARISON_PROTOCOL.md#L261-L263`](TRACK4_COMPARISON_PROTOCOL.md#L261-L263)), the memory ceiling is strictly 1 GiB ($1073741824$ bytes) with `memory.swap.max = 0`. Under no circumstances is this ceiling relaxed, raised, or given soft tolerance.
+2. **Direct Proof Principle:** An execution outcome is classified as `MEMORY_LIMIT_EXCEEDED` if and only if direct, verified physical proof of memory limit breach is established through either:
+   - **Criterion A (Verified Kernel OOM-Killer Invocation):** $\Delta_{\text{oom\_kill}} > 0$, confirming that the kernel OOM killer terminated the worker process group.
+   - **Criterion B (Active Supervisor Memory-Guard Intervention):** Measured $\text{RSS}_{\text{peak}} \ge 1073741824\text{ bytes}$ ($1\text{ GiB}$) triggering proactive supervisor memory termination (`SIGKILL_SUPERVISOR_MEMORY`) prior to watchdog expiration.
+3. **Exclusion of Standalone `Δoom > 0` as Memory Limit Violation:** An allocation stall counter increment ($\Delta_{\text{oom}} > 0$) with $\Delta_{\text{oom\_kill}} = 0$ and $\text{RSS}_{\text{peak}} < 1\text{ GiB}$ does **not** constitute direct proof of a memory limit breach. Non-zero exits or worker crashes occurring in the presence of $\Delta_{\text{oom}} > 0$ without Criterion A or B must not be classified as `MEMORY_LIMIT_EXCEEDED`; they are classified as `FAILED` (sub-status `UNKNOWN_TERMINATION` or `WORKER_ABNORMAL_EXIT`), with `resource_violation = NONE` while $\Delta_{\text{oom}}$ is preserved in the `oom_delta` telemetry column.
+4. **Decoupling Violation Proof from OOM-Kill:** A memory limit breach does not strictly require a kernel OOM-kill if proactive supervisor memory-guard intervention established $\text{RSS}_{\text{peak}} \ge 1\text{ GiB}$ (Criterion B). Conversely, a verified kernel OOM-kill ($\Delta_{\text{oom\_kill}} > 0$, Criterion A) is definitive proof of memory exhaustion regardless of the sampled RSS reading.
 
-### 5.3 Deterministic Precedence Hierarchy
+### 5.3 Anti-Misclassification: Watchdog Timeout vs. Memory Limit Violations
+1. **The Signal 9 Ambiguity:** When the 32.0 s watchdog expires, the supervisor writes `1` to `cgroup.kill`, terminating the worker process group via `SIGKILL`. The reaped child exit code indicates termination by signal 9.
+2. **Mandatory Non-Conflation Rule:** A process terminated by supervisor watchdog (`SIGKILL_WATCHDOG`) must **never** be classified as `MEMORY_LIMIT_EXCEEDED` merely because $\Delta_{\text{oom}} > 0$ or because of a passive high RSS reading.
+3. **Watchdog Verification Gate (M-09):** When the supervisor issues a watchdog kill at $T_{\text{proc}} \ge 32.0\text{ s}$:
+   - If $\Delta_{\text{oom\_kill}} = 0$ and no active supervisor memory-guard kill was triggered prior to 32.0 s, the run is strictly recorded as:
+     - `status = TIMEOUT` (sub-status `WATCHDOG_KILLED`)
+     - `termination_reason = SIGKILL_WATCHDOG`
+     - `resource_violation = WATCHDOG_TIMEOUT_EXCEEDED`
+   - Any observed allocation stall count ($\Delta_{\text{oom}}$) and physical memory peak ($\text{RSS}_{\text{peak}}$) are recorded orthogonally in telemetry columns (`oom_delta`, `rss_peak_bytes`), but do **not** override the `TIMEOUT` classification.
+   - Verified kernel OOM-kill ($\Delta_{\text{oom\_kill}} > 0$) or active pre-watchdog supervisor memory-guard intervention ($\text{RSS}_{\text{peak}} \ge 1\text{ GiB}$, `SIGKILL_SUPERVISOR_MEMORY`) are evaluated strictly on their own independent direct evidence (Criterion A or B). In the absence of such direct intervention or kernel OOM evidence, watchdog termination remains definitively `TIMEOUT`.
+   - Labeling a watchdog timeout as `MEMORY_LIMIT_EXCEEDED` due to passive memory readings or signal 9 exit status is an invalid classification and constitutes a contract breach.
+
+### 5.4 Dedicated Telemetry Segregation: Termination Reason vs. Resource Violation Evidence
+To prevent information loss and enable unambiguous post-run forensics, the execution engine records process termination mechanics and resource violation evidence in separate, orthogonal telemetry fields:
+1. **`termination_reason` (Physical Mechanism of Process Cessation):**
+   - `EXIT_ZERO`: Worker exited cleanly with return code 0.
+   - `EXIT_NONZERO`: Worker terminated with a non-zero exit code (e.g., uncaught Python exception, internal solver error).
+   - `SIGKILL_WATCHDOG`: Supervisor terminated process via `cgroup.kill` due to 32.0 s watchdog timer expiration.
+   - `SIGKILL_STARTUP_TIMEOUT`: Supervisor terminated process due to 5.0 s startup handshake timeout.
+   - `SIGKILL_KERNEL_OOM`: Linux kernel OOM-killer terminated process via SIGKILL ($\Delta_{\text{oom\_kill}} > 0$).
+   - `SIGKILL_SUPERVISOR_MEMORY`: Supervisor terminated process via `cgroup.kill` prior to watchdog expiry upon detecting active $\text{RSS}_{\text{peak}} \ge 1\text{ GiB}$.
+   - `WORKER_CRASH_SIGNAL`: Worker killed by unexpected fatal signal (`SIGSEGV`, `SIGBUS`, `SIGABRT`, `SIGILL`).
+   - `UNKNOWN_TERMINATION`: Worker disappeared or terminated under unclassified circumstances.
+2. **`resource_violation` (Evidence of Constraint Invalidation):**
+   - `NONE`: No resource ceiling or policy threshold was breached by direct verified evidence.
+   - `MEMORY_LIMIT_CGROUP_OOM_KILL`: Kernel OOM-killer killed process ($\Delta_{\text{oom\_kill}} > 0$).
+   - `MEMORY_LIMIT_RSS_PEAK`: Physical resident memory reached or exceeded 1 GiB ceiling under active supervisor enforcement ($\text{RSS}_{\text{peak}} \ge 1073741824\text{ bytes}$).
+   - `WALL_TIME_POLICY_EXCEEDED`: Algorithmic search time exceeded 30.0 s policy limit ($C_4 > 30.0$ s or $T_{\text{dynamic}} > 30.0$ s).
+   - `WATCHDOG_TIMEOUT_EXCEEDED`: Process execution remained active at 32.0 s ($T_{\text{proc\_wall}} \ge 32.0$ s).
+   - `STARTUP_TIMEOUT_EXCEEDED`: Startup handshake barrier exceeded 5.0 s ($T_{\text{admitted}} - T_{\text{spawn}} > 5.0$ s).
+
+Both attributes are durably committed to the SQLite ledger (`case_records.termination_reason`, `case_records.resource_violation`) and emitted in JSON telemetry artifacts, while cgroup allocation stall counts ($\Delta_{\text{oom}}$) are stored in `case_records.oom_delta`.
+
+### 5.5 OOM, Timeout & Termination Decision Matrix
+
+The following authoritative decision matrix governs all terminal state classifications:
+
+| Row | Execution Event / Physical State | Reaped Exit Status | $\Delta_{\text{oom\_kill}}$ | $\Delta_{\text{oom}}$ | $\text{RSS}_{\text{peak}}$ | Time Envelope | `termination_reason` | `resource_violation` | Terminal `status` | Sub-Status / Failure Code |
+| :---: | :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- | :--- | :--- |
+| **M-01** | Feasible solve verified by independent oracle (`check_schedule` valid, `is_feasible == 1`) within limits (Exit code 0 alone insufficient) | Exit code 0 | 0 | 0 | $< 1\text{ GiB}$ | $C_4 \le 30.0\text{ s}, T_{\text{dyn}} \le 30.0\text{ s}$ | `EXIT_ZERO` | `NONE` | `COMPLETED` | `SUCCESS` |
+| **M-02** | Exact infeasibility proved by complete solver with valid certificate (`is_feasible == 0`) within limits (Exit code 0 alone insufficient) | Exit code 0 | 0 | 0 | $< 1\text{ GiB}$ | $C_4 \le 30.0\text{ s}, T_{\text{dyn}} \le 30.0\text{ s}$ | `EXIT_ZERO` | `NONE` | `COMPLETED` | `UNSAT` |
+| **M-03** | Policy search overrun, clean exit | Exit code 0 | 0 | 0 | $< 1\text{ GiB}$ | $C_4 > 30.0\text{ s}, T_{\text{proc}} < 32.0\text{ s}$ | `EXIT_ZERO` | `WALL_TIME_POLICY_EXCEEDED` | `TIMEOUT` | `TIMEOUT_POLICY_EXCEEDED` |
+| **M-04** | Supervisor watchdog expiry (baseline memory) | `SIGKILL` (9) | 0 | 0 | $< 1\text{ GiB}$ | $T_{\text{proc}} \ge 32.0\text{ s}$ | `SIGKILL_WATCHDOG` | `WATCHDOG_TIMEOUT_EXCEEDED` | `TIMEOUT` | `WATCHDOG_KILLED` |
+| **M-05** | Kernel OOM killer termination | `SIGKILL` (9) | $> 0$ | $\ge 0$ | Any | Any | `SIGKILL_KERNEL_OOM` | `MEMORY_LIMIT_CGROUP_OOM_KILL` | `MEMORY_LIMIT_EXCEEDED` | `KERNEL_OOM_KILLED` |
+| **M-06** | Supervisor RSS ceiling active termination | `SIGKILL` (9) | 0 | $\ge 0$ | $\ge 1\text{ GiB}$ | $T_{\text{proc}} < 32.0\text{ s}$ | `SIGKILL_SUPERVISOR_MEMORY` | `MEMORY_LIMIT_RSS_PEAK` | `MEMORY_LIMIT_EXCEEDED` | `RSS_CEILING_EXCEEDED` |
+| **M-07** | Non-zero exit with allocation stall, lacking direct limit breach proof | Exit code $\ne 0$ | 0 | $> 0$ | $< 1\text{ GiB}$ | $T_{\text{proc}} < 32.0\text{ s}$ | `EXIT_NONZERO` | `NONE` | `FAILED` | `UNKNOWN_TERMINATION` |
+| **M-08** | Worker crash signal with allocation stall, lacking direct limit breach proof | Fatal Signal | 0 | $> 0$ | $< 1\text{ GiB}$ | $T_{\text{proc}} < 32.0\text{ s}$ | `WORKER_CRASH_SIGNAL` | `NONE` | `FAILED` | `UNKNOWN_TERMINATION` |
+| **M-09** | Supervisor watchdog expiry with passive allocation stall or passive RSS | `SIGKILL` (9) | 0 | $\ge 0$ | Any (passive) | $T_{\text{proc}} \ge 32.0\text{ s}$ | `SIGKILL_WATCHDOG` | `WATCHDOG_TIMEOUT_EXCEEDED` | `TIMEOUT` | `WATCHDOG_KILLED` |
+| **M-10** | Startup handshake timeout | `SIGKILL` (9) | 0 | 0 | $< 1\text{ GiB}$ | $T_{\text{admitted}} - T_{\text{spawn}} > 5.0\text{ s}$ | `SIGKILL_STARTUP_TIMEOUT` | `STARTUP_TIMEOUT_EXCEEDED` | `FAILED` | `RESOURCE_GUARD_INIT_FAILED` |
+| **M-11** | Worker crash (unrelated signal, no memory events) | Fatal Signal | 0 | 0 | $< 1\text{ GiB}$ | $T_{\text{proc}} < 32.0\text{ s}$ | `WORKER_CRASH_SIGNAL` | `NONE` | `FAILED` | `WORKER_CRASHED` |
+| **M-12** | Worker non-zero abnormal exit (no memory events) | Exit code $\ne 0$ | 0 | 0 | $< 1\text{ GiB}$ | $T_{\text{proc}} < 32.0\text{ s}$ | `EXIT_NONZERO` | `NONE` | `FAILED` | `WORKER_ABNORMAL_EXIT` |
+| **M-13** | Exit code 0 with oracle validation failure or invalid payload | Exit code 0 | 0 | 0 | $< 1\text{ GiB}$ | $C_4 \le 30.0\text{ s}$ | `EXIT_ZERO` | `NONE` | `FAILED` | `ORACLE_VALIDATION_FAILED` |
+
+### 5.6 Synthetic Acceptance Scenarios
+WP7 validation test suites verify compliance using nine deterministic synthetic test scenarios:
+- **Scenario S-01 (Nominal Compliant Run):** Worker completes search in $14.2$ s, verifies solution in $0.1$ s, emits valid JSON, and exits with code 0. Measured $\text{RSS}_{\text{peak}} = 210\text{ MiB}$, $\Delta_{\text{oom}} = 0, \Delta_{\text{oom\_kill}} = 0$. Independent domain oracle (`check_schedule`) validates candidate schedule (`is_feasible == 1`, $T_{\text{dynamic}} = 14.3\text{ s} \le 30.0\text{ s}$). Result: `status = COMPLETED` (`SUCCESS`), `termination_reason = EXIT_ZERO`, `resource_violation = NONE`. Confirms that exit code 0 must be coupled with independent oracle verification for `SUCCESS`.
+- **Scenario S-02 (Policy Overrun with Clean Shutdown):** Worker search completes at $C_4 = 30.7$ s, worker exits code 0 at $T_{\text{proc}} = 31.2$ s. Measured $\text{RSS}_{\text{peak}} = 310\text{ MiB}$, $\Delta_{\text{oom}} = 0, \Delta_{\text{oom\_kill}} = 0$. Result: `status = TIMEOUT` (`TIMEOUT_POLICY_EXCEEDED`), `termination_reason = EXIT_ZERO`, `resource_violation = WALL_TIME_POLICY_EXCEEDED`.
+- **Scenario S-03 (Supervisor Watchdog Kill vs. OOM Disambiguation):** Worker executes an infinite loop without allocating excess memory ($\text{RSS}_{\text{peak}} = 250\text{ MiB}$, $\Delta_{\text{oom}} = 0, \Delta_{\text{oom\_kill}} = 0$). At $32.0$ s, supervisor timer expires and writes `1` to `cgroup.kill`. Child process terminates with exit status indicating `SIGKILL` (signal 9). Supervisor reads `memory.events`, verifies $\Delta_{\text{oom\_kill}} = 0, \Delta_{\text{oom}} = 0$, and records: `status = TIMEOUT` (`WATCHDOG_KILLED`), `termination_reason = SIGKILL_WATCHDOG`, `resource_violation = WATCHDOG_TIMEOUT_EXCEEDED`. The event is **not** recorded as OOM.
+- **Scenario S-04 (Kernel OOM-Killer Invocation):** Worker rapidly allocates a massive contiguous array exceeding the 1 GiB cgroup limit. Kernel OOM-killer sends `SIGKILL` to the worker process. Supervisor reaps the child (killed by signal 9) and reads `memory.events`, detecting $\Delta_{\text{oom\_kill}} = 1$. Result: `status = MEMORY_LIMIT_EXCEEDED`, `termination_reason = SIGKILL_KERNEL_OOM`, `resource_violation = MEMORY_LIMIT_CGROUP_OOM_KILL`.
+- **Scenario S-05 (Physical RSS Ceiling Breach without Kernel OOM-Kill):** Worker incrementally allocates memory until supervisor RSS poller observes $\text{RSS}_{\text{peak}} \ge 1073741824\text{ bytes}$ ($1024\text{ MiB}$) prior to watchdog expiry. Supervisor immediately issues `cgroup.kill` before kernel direct reclaim invokes the OOM killer ($\Delta_{\text{oom\_kill}} = 0$). Result: `status = MEMORY_LIMIT_EXCEEDED`, `termination_reason = SIGKILL_SUPERVISOR_MEMORY`, `resource_violation = MEMORY_LIMIT_RSS_PEAK`. Confirms direct supervisor-verified physical memory breach.
+- **Scenario S-06 (cgroup Allocation Stall with Non-Zero Exit / Lacking Direct Breach Proof):** Worker attempts allocation and triggers a reclaim stall; process terminates with exit code 1 at $T = 6.4$ s without receiving `SIGKILL`. Supervisor reads `memory.events`, discovering $\Delta_{\text{oom}} = 1$ and $\Delta_{\text{oom\_kill}} = 0$, with measured $\text{RSS}_{\text{peak}} < 1\text{ GiB}$. Because there is no direct proof of memory limit breach (no kernel OOM-kill and peak RSS remained below 1 GiB), this combination is **not** classified as `MEMORY_LIMIT_EXCEEDED`. Result: `status = FAILED` (`UNKNOWN_TERMINATION`), `termination_reason = EXIT_NONZERO`, `resource_violation = NONE`. The stall counter $\Delta_{\text{oom}} = 1$ is recorded in telemetry (`oom_delta = 1`) without asserting a false memory limit breach.
+- **Scenario S-07 (Watchdog Termination with Passive Allocation Stall or Passive RSS):** Worker remains active at $32.0$ s and supervisor initiates watchdog termination via `cgroup.kill` (`SIGKILL_WATCHDOG`). Inspection of `memory.events` shows $\Delta_{\text{oom\_kill}} = 0$, while $\Delta_{\text{oom}} > 0$ or a passive high RSS was recorded without prior supervisor guard intervention. Because termination was caused by watchdog expiry and no kernel OOM-kill or pre-watchdog active memory guard kill occurred, the event is strictly classified as: `status = TIMEOUT` (`WATCHDOG_KILLED`), `termination_reason = SIGKILL_WATCHDOG`, `resource_violation = WATCHDOG_TIMEOUT_EXCEEDED`. Passive memory telemetry is recorded orthogonally in `oom_delta` and `rss_peak_bytes` without overriding timeout.
+- **Scenario S-08 (Startup Handshake Timeout):** Worker process is spawned but fails to confirm readiness within $5.0$ s. Supervisor terminates worker via `cgroup.kill`. Result: `status = FAILED` (`RESOURCE_GUARD_INIT_FAILED`), `termination_reason = SIGKILL_STARTUP_TIMEOUT`, `resource_violation = STARTUP_TIMEOUT_EXCEEDED`.
+- **Scenario S-09 (Oracle Validation Failure on Exit Zero):** Worker terminates with exit code 0 within $12.0$ s emitting a candidate solution, but the independent domain oracle (`check_schedule`) refutes the schedule (e.g., precedence constraint violated, `is_feasible == 0` for a claimed feasible run). Exit code 0 is insufficient. Result: `status = FAILED` (`ORACLE_VALIDATION_FAILED`), `termination_reason = EXIT_ZERO`, `resource_violation = NONE`.
+
+### 5.7 Deterministic Precedence Hierarchy
 When multiple events coincide at process boundary, supervisor resolves status via strict order of precedence:
-1. **Precedence 1 (Infrastructure Fault):** `RESOURCE_GUARD_INIT_FAILED`, `RESOURCE_GUARD_INTEGRITY_ERROR`, `CLEANUP_FAILED`.
-2. **Precedence 2 (Physical Resource Breach):** `MEMORY_LIMIT_EXCEEDED` (takes precedence over simultaneous watchdog timeout).
+1. **Precedence 1 (Infrastructure Fault):** `FAILED` (`RESOURCE_GUARD_INIT_FAILED`), `RESOURCE_GUARD_INTEGRITY_ERROR`, `CLEANUP_FAILED`.
+2. **Precedence 2 (Direct Physical Resource Breach):** `MEMORY_LIMIT_EXCEEDED` (applies only upon direct proof: verified kernel OOM-kill $\Delta_{\text{oom\_kill}} > 0$ or active pre-watchdog supervisor memory-guard intervention $\text{RSS}_{\text{peak}} \ge 1\text{ GiB}$; passive high RSS or $\Delta_{\text{oom}} > 0$ without active intervention does not override watchdog timeout).
 3. **Precedence 3 (Time Truncation):** `TIMEOUT` (`WATCHDOG_KILLED` or `TIMEOUT_POLICY_EXCEEDED`).
-4. **Precedence 4 (Verified Feasibility):** `SUCCESS` (Oracle verified, $T_{\text{dynamic}} \le 30.0$ s).
-5. **Precedence 5 (Certified Infeasibility):** `UNSAT` (Exact refutation, $T_{\text{dynamic}} \le 30.0$ s).
-6. **Precedence 6 (Unclassified Failure):** `UNKNOWN_TERMINATION` / `FAILED`.
+4. **Precedence 4 (Verified Feasibility):** `SUCCESS` (Oracle verified with valid schedule, $T_{\text{dynamic}} \le 30.0$ s, exit code 0 alone insufficient).
+5. **Precedence 5 (Certified Infeasibility):** `UNSAT` (Exact refutation proof by complete solver, $T_{\text{dynamic}} \le 30.0$ s, exit code 0 alone insufficient).
+6. **Precedence 6 (Unclassified Failure):** `UNKNOWN_TERMINATION` / `FAILED` (includes non-zero exits or crash signals lacking direct memory breach proof, even if $\Delta_{\text{oom}} > 0$).
 
-### 5.4 Fail-Closed `memory.events` Read Error
+### 5.8 Fail-Closed `memory.events` Read Error
 If `memory.events` cannot be read or parsed, supervisor **shall not assume success**. It must halt execution with status `RESOURCE_GUARD_INTEGRITY_ERROR`.
 
 ---
@@ -203,7 +295,8 @@ If `memory.events` cannot be read or parsed, supervisor **shall not assume succe
 1. **Transport:** Unidirectional JSON transmission over worker `stdout` pipe, with auxiliary diagnostics on `stderr`.
 2. **Payload Size Bound:** The complete serialized JSON message emitted on `stdout` must not exceed $1\text{ MiB}$ ($1048576$ bytes). Output exceeding this threshold triggers immediate abort with `IPC_PAYLOAD_LIMIT_EXCEEDED`.
 3. **Deadlock Prevention:** The supervisor must read `stdout` and `stderr` concurrently using `proc.communicate(timeout=...)` or non-blocking selector polling. Blocking on `proc.wait()` while pipes are unbuffered is strictly prohibited to avoid standard OS pipe buffer deadlocks ($64\text{ KiB}$).
-4. **Schema Enforcement:** The terminal line of worker `stdout` must parse into a valid `ValidatedResultDict` dictionary containing `status`, `is_feasible`, `c4_duration_ns`, `c5_duration_ns`, `makespan`, and `schedule`. Malformed, truncated, or duplicate JSON payloads fail closed with `IPC_SCHEMA_VALIDATION_ERROR`.
+4. **Schema Enforcement & Oracle Validation Gate:** The terminal line of worker `stdout` must parse into a valid `ValidatedResultDict` dictionary containing `status`, `is_feasible`, `c4_duration_ns`, `c5_duration_ns`, `makespan`, and `schedule`. Malformed, truncated, or duplicate JSON payloads fail closed with `IPC_SCHEMA_VALIDATION_ERROR`. Furthermore, exit code 0 alone does not establish `SUCCESS` or `UNSAT`: candidate schedules claiming feasibility (`is_feasible == 1`) must undergo independent oracle validation (`check_schedule`), and infeasibility claims (`is_feasible == 0`) must provide certified complete solver proof. Unverified payloads transition to `FAILED` (sub-status `ORACLE_VALIDATION_FAILED` or `INVALID_RESULT_PAYLOAD`).
+5. **Supervisor Telemetry Enrichment:** Before committing terminal case outcomes, the supervisor augments worker payload metrics with independent kernel/cgroup guard observables: `termination_reason`, `resource_violation`, `rss_peak_bytes`, `oom_delta`, and `oom_kill_delta`.
 
 ---
 
@@ -240,6 +333,10 @@ CREATE TABLE IF NOT EXISTS case_records (
     dynamic_wall_s REAL,
     proc_wall_s REAL,
     rss_peak_bytes INTEGER,
+    termination_reason TEXT,
+    resource_violation TEXT,
+    oom_delta INTEGER,
+    oom_kill_delta INTEGER,
     makespan INTEGER,
     is_feasible INTEGER CHECK(is_feasible IN (0, 1, NULL)),
     error_message TEXT,
@@ -288,7 +385,7 @@ The 896 benchmark cases are partitioned strictly into two mutually exclusive set
 
 ```mermaid
 flowchart TD
-    Contract["QIT-M3-WP7-CONTRACT-01 v1.0 (This Specification)"] --> Gate1["Human Approval Gate G-WP7.1"]
+    Contract["QIT-M3-WP7-CONTRACT-01 v1.0.1 (This Specification)"] --> Gate1["Human Approval Gate G-WP7.1"]
     Gate1 --> Impl1["WP7.1: ResourceGuard & Subprocess Isolation (Mock Only)"]
     Impl1 --> Gate2["Human Approval Gate G-WP7.2"]
     Gate2 --> Impl2["WP7.2: Real Solver Integration & Smoke Testing"]
