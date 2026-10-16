@@ -148,7 +148,7 @@ Stage 1 status: **ACCEPTED / FROZEN**.
 ## Third research milestone — M3
 
 Milestone: `M3 — Scaling, Physical Realism, and Competitive Boundaries`  
-Governing documents: `docs/m3/M3_RESEARCH_CHARTER.md`, `docs/m3/M3_ACCEPTANCE_AND_GATES.md`, `docs/m3/TRACK4_COMPARISON_PROTOCOL.md`, `docs/m3/G_M3_4A_FREEZE_RECORD.md`, `docs/m3/G_M3_4B_WP6_FREEZE_RECORD.md`.
+Governing documents: `docs/m3/M3_RESEARCH_CHARTER.md`, `docs/m3/M3_ACCEPTANCE_AND_GATES.md`, `docs/m3/TRACK4_COMPARISON_PROTOCOL.md`, `docs/m3/G_M3_4A_FREEZE_RECORD.md`, `docs/m3/G_M3_4B_WP6_FREEZE_RECORD.md`, `docs/m3/TRACK4_COMPARISON_PROTOCOL_ERRATUM_V1.md`, `docs/m3/QIT_M3_WP6_CONTRACT_01_V1_0.md`.
 
 - Gate G-M3-4A (Track 4 Comparison Protocol Freeze): **PROTOCOL_FROZEN**. SHA-256: `a0dc9e8c2d772b5113ecce5b040764c60d2699cc3f38f584f386309bbb42c81d`. Kanıt: `docs/m3/G_M3_4A_FREEZE_RECORD.md`.
 - Gate G-M3-4B / WP6 (Mock-Only Benchmark Runner & Manifest Engine Foundation): **FROZEN** (Decision: `COMPONENT_FROZEN`).
@@ -156,10 +156,10 @@ Governing documents: `docs/m3/M3_RESEARCH_CHARTER.md`, `docs/m3/M3_ACCEPTANCE_AN
   - Frozen Sources & Authoritative SHA-256 Digests:
     - `experiments/m3/benchmark_runner.py`: `33a640cd78bd2dfbf2acd9702e42b97a1f0d994de6b13cfa2a30a46510e67ad2`
     - `experiments/m3/test_benchmark_runner.py`: `5e470dd38e8f4f535cb8ebcb4463419d5f0c341980c70dacc33442e03ed97db5`
-  - Contract & Acceptance: `QIT-M3-WP6-CONTRACT-01 v1.0` (BC-01–BC-05 satisfied; 33/33 PASS synthetic test coverage).
+  - Contract & Acceptance: `QIT-M3-WP6-CONTRACT-01 v1.0` ratified document: `docs/m3/QIT_M3_WP6_CONTRACT_01_V1_0.md` (reconstructed from frozen implementation and acceptance evidence; BC-01–BC-05 satisfied; 33/33 PASS synthetic test coverage).
   - Mock-Only Boundaries: Pure manifest builder and verification engine (`build_manifest`, `verify_manifest`); 896 canonical cases planned (416 PRIMARY + 480 DIAGNOSTIC); 320 unique Randomized Search seeds via approved formula $\text{Seed}(\text{slot}, \text{repeat}) = 20271101 + 10000 \times \text{slot} + \text{repeat}$ (D-WP6-01); zero real solver/oracle execution; zero Aer/QPU execution; zero benchmark execution; no quantum advantage claim.
   - Work Package 7 (WP7): **NOT AUTHORIZED / SCOPING PENDING**.
-  - TRACK4 seed protocol synchronization: **OPEN DOCUMENTATION FOLLOW-UP** (prospective erratum/addendum to record D-WP6-01 formula in `docs/m3/TRACK4_COMPARISON_PROTOCOL.md`).
+  - TRACK4 seed protocol synchronization (D-WP6-01): **CLOSED** via independent administrative erratum `docs/m3/TRACK4_COMPARISON_PROTOCOL_ERRATUM_V1.md` (original protocol SHA-256 `a0dc9e8c2d772b5113ecce5b040764c60d2699cc3f38f584f386309bbb42c81d` preserved unaltered).
 
 ## Active workstreams
 - architecture — M1 COMPLETE; M2 Stage 1 Protocol Architecture ACCEPTED / FROZEN; M2 COMPLETE / CLOSED.
