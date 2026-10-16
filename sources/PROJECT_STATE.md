@@ -145,14 +145,30 @@ Stage 1 status: **ACCEPTED / FROZEN**.
 - REAL_QPU Slots: Pre-pinned by metadata (`SLOT-EVAL-N3-MED-01`, `SLOT-EVAL-N4-MED-01`). No outcome-based substitution. Stage 8 approved only the verified free Open instance. Stage 9 executed under Free-Only Open plan constraints with full result-time provenance verification.
 - Provenance Remediation: Mandatory execution-time capture of raw PrimitiveResults, job IDs, calibration timestamps, QASM, layouts, and backend snapshots per DEC-0012 lessons. Fully validated and operational.
 
+## Third research milestone — M3
+
+Milestone: `M3 — Scaling, Physical Realism, and Competitive Boundaries`  
+Governing documents: `docs/m3/M3_RESEARCH_CHARTER.md`, `docs/m3/M3_ACCEPTANCE_AND_GATES.md`, `docs/m3/TRACK4_COMPARISON_PROTOCOL.md`, `docs/m3/G_M3_4A_FREEZE_RECORD.md`, `docs/m3/G_M3_4B_WP6_FREEZE_RECORD.md`.
+
+- Gate G-M3-4A (Track 4 Comparison Protocol Freeze): **PROTOCOL_FROZEN**. SHA-256: `a0dc9e8c2d772b5113ecce5b040764c60d2699cc3f38f584f386309bbb42c81d`. Kanıt: `docs/m3/G_M3_4A_FREEZE_RECORD.md`.
+- Gate G-M3-4B / WP6 (Mock-Only Benchmark Runner & Manifest Engine Foundation): **FROZEN** (Decision: `COMPONENT_FROZEN`).
+  - Freeze Record: `docs/m3/G_M3_4B_WP6_FREEZE_RECORD.md`.
+  - Frozen Sources & Authoritative SHA-256 Digests:
+    - `experiments/m3/benchmark_runner.py`: `33a640cd78bd2dfbf2acd9702e42b97a1f0d994de6b13cfa2a30a46510e67ad2`
+    - `experiments/m3/test_benchmark_runner.py`: `5e470dd38e8f4f535cb8ebcb4463419d5f0c341980c70dacc33442e03ed97db5`
+  - Contract & Acceptance: `QIT-M3-WP6-CONTRACT-01 v1.0` (BC-01–BC-05 satisfied; 33/33 PASS synthetic test coverage).
+  - Mock-Only Boundaries: Pure manifest builder and verification engine (`build_manifest`, `verify_manifest`); 896 canonical cases planned (416 PRIMARY + 480 DIAGNOSTIC); 320 unique Randomized Search seeds via approved formula $\text{Seed}(\text{slot}, \text{repeat}) = 20271101 + 10000 \times \text{slot} + \text{repeat}$ (D-WP6-01); zero real solver/oracle execution; zero Aer/QPU execution; zero benchmark execution; no quantum advantage claim.
+  - Work Package 7 (WP7): **NOT AUTHORIZED / SCOPING PENDING**.
+  - TRACK4 seed protocol synchronization: **OPEN DOCUMENTATION FOLLOW-UP** (prospective erratum/addendum to record D-WP6-01 formula in `docs/m3/TRACK4_COMPARISON_PROTOCOL.md`).
+
 ## Active workstreams
 - architecture — M1 COMPLETE; M2 Stage 1 Protocol Architecture ACCEPTED / FROZEN; M2 COMPLETE / CLOSED.
 - quantum-core — M1 COMPLETE; baseline encoding (`ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER`) accepted for M2; M2 COMPLETE / CLOSED.
-- benchmark — **M1 CLOSED; M2 CLOSED / COMPLETE** (`DEC-0021`). See `workstreams/benchmark/STATE.md`.
+- benchmark — **M1 CLOSED; M2 CLOSED / COMPLETE** (`DEC-0021`); M3 Gate G-M3-4A (Track 4 protocol) PROTOCOL_FROZEN; Gate G-M3-4B (WP6 benchmark runner) COMPONENT_FROZEN.
 - ibm-qpu — PRIMARY_CAMPAIGN_CLOSED for M1 and M2. M2 hardware campaign closed with full verified provenance on `ibm_fez`. No further hardware campaign authorized.
 - decomposition — PARKED pending M3 scoping.
 - problem-library — PARKED pending next-milestone scoping.
 - research-lab — PARKED pending next-milestone scoping.
 
 ## Immediate next gate
-`M3_CHARTER_APPROVAL_PENDING`. Milestone M1, M2 ve Task 31 (Task 31A–Task 31D) **ACCEPTED / COMPLETE / CLOSED** durumundadır. Task 31D transfer etkisi istatistiksel olarak doğrulanmış ($p = 7.68 \times 10^{-9}$), ancak klasik tam çözücülere karşı kuantum avantajı gözlenmemiştir (`NO_DEMONSTRATED_QUANTUM_ADVANTAGE`). Milestone M3 araştırma kapsamı ve mimari yol haritası önerisi (`docs/M3_RESEARCH_SCOPE_PROPOSAL.md`) sunulmuş olup, insan incelemesi ve resmi tüzük onayı beklenmektedir.
+`WP7_SCOPING_PENDING` / `M3_GATE_G_M3_4B_FROZEN`. Gate G-M3-4B / WP6 (Benchmark Runner & Manifest Engine) dondurulmuştur (`COMPONENT_FROZEN`). Work Package 7 (Benchmark Execution & Result Collection) henüz yetkilendirilmemiştir (`NOT AUTHORIZED / SCOPING PENDING`). Gerçek çözücü, oracle, Aer veya QPU çalıştırma yetkisi yoktur. Bir sonraki aşama için ayrı insan yetkilendirmesi gereklidir.
