@@ -374,3 +374,580 @@ def test_t12_zero_execution_side_effects(
 
     # Perform admission
     assert validator.admit_manifest(canonical_manifest) is True
+
+
+# =====================================================================
+# WP7.1-02: Isolated Worker & Startup Handshake Tests (W01 through W10)
+# =====================================================================
+
+import io
+import json
+from experiments.m3.worker import (
+    ERR_CGROUP_SELF_CHECK_FAILED,
+    ERR_INVALID_COMMAND,
+    ERR_IPC_PAYLOAD_LIMIT_EXCEEDED,
+    ERR_STARTUP_HANDSHAKE_FAILED,
+    EXPECTED_MEMORY_MAX,
+    EXPECTED_MEMORY_SWAP_MAX,
+    MAX_IPC_PAYLOAD_BYTES,
+    START_TOKEN,
+    SYNTHETIC_MARKER,
+    CgroupSelfCheckError,
+    IPCPayloadLimitExceededError,
+    StartupHandshakeError,
+    SyntheticWorkloadError,
+    dispatch_synthetic_workload,
+    execute_allocate_ram,
+    execute_emit_json,
+    execute_exit,
+    execute_sleep,
+    run_worker,
+    serialize_ipc_payload,
+    verify_cgroup_isolation,
+    wait_for_startup_barrier,
+)
+
+
+@pytest.fixture
+def mock_cgroup_v2_env(tmp_path: Path) -> dict[str, Path]:
+    """Create a synthetic cgroup v2 structure with expected limits."""
+    proc_cgroup = tmp_path / "proc_cgroup"
+    cgroup_root = tmp_path / "sys_fs_cgroup"
+    slice_rel = "qit_benchmark/case_test_01"
+    slice_dir = cgroup_root / slice_rel
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    proc_cgroup.write_text(f"0::{slice_rel}\n", encoding="utf-8")
+    (slice_dir / "memory.max").write_text(f"{EXPECTED_MEMORY_MAX}\n", encoding="utf-8")
+    (slice_dir / "memory.swap.max").write_text(f"{EXPECTED_MEMORY_SWAP_MAX}\n", encoding="utf-8")
+
+    return {
+        "proc_cgroup": proc_cgroup,
+        "cgroup_root": cgroup_root,
+        "slice_dir": slice_dir,
+    }
+
+
+# --- W01: START gelmeden worker (İş yükü başlamaz) ---
+
+
+def test_w01_dormant_worker_does_not_execute_workload_before_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """W01: Worker stays dormant and never initiates synthetic workload prior to valid START."""
+    dispatch_called = False
+
+    def spy_dispatch(cmd: dict[str, Any]) -> dict[str, Any] | None:
+        nonlocal dispatch_called
+        dispatch_called = True
+        return None
+
+    monkeypatch.setattr("experiments.m3.worker.dispatch_synthetic_workload", spy_dispatch)
+
+    # Empty stream (no START token provided)
+    in_s = io.StringIO("")
+    err_s = io.StringIO()
+
+    with pytest.raises(SystemExit) as exc:
+        run_worker(stdin_stream=in_s, stderr_stream=err_s)
+
+    assert exc.value.code == ERR_STARTUP_HANDSHAKE_FAILED
+    assert dispatch_called is False
+    assert "ERR_STARTUP_HANDSHAKE_FAILED" in err_s.getvalue()
+
+
+# --- W02: Geçerli START, cgroup yok (Exit 91) ---
+
+
+def test_w02_valid_start_missing_cgroup_exits_91(tmp_path: Path) -> None:
+    """W02: Valid START with missing cgroup hierarchy exits with code 91."""
+    non_existent_proc = tmp_path / "non_existent_proc_cgroup"
+    in_s = io.StringIO("START\n")
+    out_s = io.StringIO()
+    err_s = io.StringIO()
+
+    with pytest.raises(SystemExit) as exc:
+        run_worker(
+            stdin_stream=in_s,
+            stdout_stream=out_s,
+            stderr_stream=err_s,
+            proc_cgroup_path=non_existent_proc,
+            cgroup_root=tmp_path / "sys_cgroup",
+        )
+
+    assert exc.value.code == ERR_CGROUP_SELF_CHECK_FAILED
+    assert exc.value.code == 91
+    assert "ERR_CGROUP_SELF_CHECK_FAILED" in err_s.getvalue()
+    assert out_s.getvalue() == ""  # Zero workload output
+
+
+# --- W03: Yanlış memory.max (Exit 91) ---
+
+
+def test_w03_invalid_memory_max_exits_91(mock_cgroup_v2_env: dict[str, Path]) -> None:
+    """W03: Mismatched or missing memory.max triggers exit code 91."""
+    slice_dir = mock_cgroup_v2_env["slice_dir"]
+    proc_cgroup = mock_cgroup_v2_env["proc_cgroup"]
+    cgroup_root = mock_cgroup_v2_env["cgroup_root"]
+
+    # 1. Incorrect value (512 MiB instead of 1024 MiB)
+    (slice_dir / "memory.max").write_text("536870912\n", encoding="utf-8")
+
+    in_s = io.StringIO("START\n")
+    out_s = io.StringIO()
+    err_s = io.StringIO()
+
+    with pytest.raises(SystemExit) as exc:
+        run_worker(
+            stdin_stream=in_s,
+            stdout_stream=out_s,
+            stderr_stream=err_s,
+            proc_cgroup_path=proc_cgroup,
+            cgroup_root=cgroup_root,
+        )
+
+    assert exc.value.code == ERR_CGROUP_SELF_CHECK_FAILED
+    assert exc.value.code == 91
+    assert "memory.max limit mismatch" in err_s.getvalue()
+    assert out_s.getvalue() == ""
+
+    # 2. Missing memory.max file
+    (slice_dir / "memory.max").unlink()
+    in_s2 = io.StringIO("START\n")
+    err_s2 = io.StringIO()
+
+    with pytest.raises(SystemExit) as exc2:
+        run_worker(
+            stdin_stream=in_s2,
+            stderr_stream=err_s2,
+            proc_cgroup_path=proc_cgroup,
+            cgroup_root=cgroup_root,
+        )
+
+    assert exc2.value.code == 91
+    assert "'memory.max' missing" in err_s2.getvalue()
+
+
+# --- W04: Yanlış memory.swap.max (Exit 91) ---
+
+
+def test_w04_invalid_memory_swap_max_exits_91(mock_cgroup_v2_env: dict[str, Path]) -> None:
+    """W04: Mismatched or missing memory.swap.max triggers exit code 91."""
+    slice_dir = mock_cgroup_v2_env["slice_dir"]
+    proc_cgroup = mock_cgroup_v2_env["proc_cgroup"]
+    cgroup_root = mock_cgroup_v2_env["cgroup_root"]
+
+    # 1. Non-zero swap (swap enabled)
+    (slice_dir / "memory.swap.max").write_text("1048576\n", encoding="utf-8")
+
+    in_s = io.StringIO("START\n")
+    out_s = io.StringIO()
+    err_s = io.StringIO()
+
+    with pytest.raises(SystemExit) as exc:
+        run_worker(
+            stdin_stream=in_s,
+            stdout_stream=out_s,
+            stderr_stream=err_s,
+            proc_cgroup_path=proc_cgroup,
+            cgroup_root=cgroup_root,
+        )
+
+    assert exc.value.code == ERR_CGROUP_SELF_CHECK_FAILED
+    assert exc.value.code == 91
+    assert "memory.swap.max limit mismatch" in err_s.getvalue()
+    assert out_s.getvalue() == ""
+
+    # 2. Missing memory.swap.max file
+    (slice_dir / "memory.swap.max").unlink()
+    in_s2 = io.StringIO("START\n")
+    err_s2 = io.StringIO()
+
+    with pytest.raises(SystemExit) as exc2:
+        run_worker(
+            stdin_stream=in_s2,
+            stderr_stream=err_s2,
+            proc_cgroup_path=proc_cgroup,
+            cgroup_root=cgroup_root,
+        )
+
+    assert exc2.value.code == 91
+    assert "'memory.swap.max' missing" in err_s2.getvalue()
+
+
+# --- W05: Bozuk START belirteci (Fail-closed) ---
+
+
+@pytest.mark.parametrize(
+    "corrupted_token",
+    [
+        "INVALID_TOKEN\n",
+        "start\n",
+        "START_EXECUTION\n",
+        "1\n",
+        "  \n",
+        "START EXTRA\n",
+    ],
+)
+def test_w05_corrupted_start_token_fails_closed(
+    corrupted_token: str, mock_cgroup_v2_env: dict[str, Path]
+) -> None:
+    """W05: Corrupted or invalid start token fails closed with non-zero exit."""
+    in_s = io.StringIO(corrupted_token)
+    out_s = io.StringIO()
+    err_s = io.StringIO()
+
+    with pytest.raises(SystemExit) as exc:
+        run_worker(
+            stdin_stream=in_s,
+            stdout_stream=out_s,
+            stderr_stream=err_s,
+            proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+            cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+        )
+
+    assert exc.value.code == ERR_STARTUP_HANDSHAKE_FAILED
+    assert exc.value.code != 0
+    assert "ERR_STARTUP_HANDSHAKE_FAILED" in err_s.getvalue()
+    assert out_s.getvalue() == ""
+
+
+# --- W06: stdin EOF (Fail-closed) ---
+
+
+def test_w06_stdin_eof_fails_closed(mock_cgroup_v2_env: dict[str, Path]) -> None:
+    """W06: Immediate EOF on stdin fails closed with non-zero exit."""
+    in_s = io.StringIO("")
+    out_s = io.StringIO()
+    err_s = io.StringIO()
+
+    with pytest.raises(SystemExit) as exc:
+        run_worker(
+            stdin_stream=in_s,
+            stdout_stream=out_s,
+            stderr_stream=err_s,
+            proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+            cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+        )
+
+    assert exc.value.code == ERR_STARTUP_HANDSHAKE_FAILED
+    assert exc.value.code != 0
+    assert "Unexpected EOF" in err_s.getvalue()
+    assert out_s.getvalue() == ""
+
+
+# --- W07: Geçerli sentetik JSON (Şema uyumlu) ---
+
+
+def test_w07_valid_synthetic_json_schema(mock_cgroup_v2_env: dict[str, Path]) -> None:
+    """W07: Successful synthetic workload emits schema-compliant JSON <= 1 MiB."""
+    in_s = io.StringIO("START\n")
+    out_s = io.StringIO()
+    err_s = io.StringIO()
+
+    code = run_worker(
+        stdin_stream=in_s,
+        stdout_stream=out_s,
+        stderr_stream=err_s,
+        proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+        cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+    )
+
+    assert code == 0
+    assert err_s.getvalue() == ""
+
+    raw_output = out_s.getvalue()
+    assert len(raw_output.encode("utf-8")) <= MAX_IPC_PAYLOAD_BYTES
+
+    payload = json.loads(raw_output.strip())
+    assert isinstance(payload, dict)
+
+    # Required contract schema fields
+    assert payload["status"] == "COMPLETED"
+    assert payload["is_synthetic"] is True
+    assert payload["synthetic_marker"] == SYNTHETIC_MARKER
+    assert payload["is_feasible"] == 1
+    assert isinstance(payload["c4_duration_ns"], int)
+    assert isinstance(payload["c5_duration_ns"], int)
+    assert payload["makespan"] == 10
+    assert isinstance(payload["schedule"], list)
+    assert payload["command"] == "emit_json"
+
+
+# --- W08: 1 MiB üstü JSON (Reddedilir) ---
+
+
+def test_w08_oversized_json_payload_rejected(mock_cgroup_v2_env: dict[str, Path]) -> None:
+    """W08: JSON payload exceeding 1 MiB is rejected fail-closed with exit code 93."""
+    huge_command = {
+        "command": "emit_json",
+        "payload": {
+            "status": "COMPLETED",
+            "blob": "X" * (MAX_IPC_PAYLOAD_BYTES + 1024),
+        },
+    }
+    in_s = io.StringIO(f"START\n{json.dumps(huge_command)}\n")
+    out_s = io.StringIO()
+    err_s = io.StringIO()
+
+    with pytest.raises(SystemExit) as exc:
+        run_worker(
+            stdin_stream=in_s,
+            stdout_stream=out_s,
+            stderr_stream=err_s,
+            proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+            cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+        )
+
+    assert exc.value.code == ERR_IPC_PAYLOAD_LIMIT_EXCEEDED
+    assert exc.value.code == 93
+    assert "ERR_IPC_PAYLOAD_LIMIT_EXCEEDED" in err_s.getvalue()
+    assert out_s.getvalue() == ""  # Zero oversized leak on stdout
+
+    # Direct serializer test
+    with pytest.raises(IPCPayloadLimitExceededError):
+        serialize_ipc_payload({"large": "A" * (MAX_IPC_PAYLOAD_BYTES + 1)})
+
+
+# --- W09: Solver/oracle import denetimi (Sıfır) ---
+
+
+def test_w09_ast_inspection_zero_solver_or_oracle_imports() -> None:
+    """W09: Inspect AST of worker.py to verify 0 imports of solver, oracle, or quantum packages."""
+    worker_path = Path(__file__).parent / "worker.py"
+    source = worker_path.read_text(encoding="utf-8")
+    tree = ast.parse(source, filename=str(worker_path))
+
+    forbidden_modules = {
+        "ortools",
+        "qiskit",
+        "qiskit_aer",
+        "scipy",
+        "numpy",
+        "subprocess",
+        "socket",
+        "http",
+        "urllib",
+        "sqlite3",
+        "classical_adapters",
+        "heuristic_adapters",
+        "classical_solver_suite",
+        "campaign_track1_shots",
+        "benchmark_harness",
+        "check_schedule",
+    }
+
+    imported_names: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                imported_names.append(alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            if node.module:
+                imported_names.append(node.module)
+
+    for imported in imported_names:
+        for forbidden in forbidden_modules:
+            assert not (
+                imported == forbidden
+                or imported.startswith(forbidden + ".")
+                or f".{forbidden}" in imported
+            ), f"Forbidden import detected in worker.py: {imported!r}"
+
+
+# --- W10: Worker'ın manifest/benchmark başlatmaması (Doğrulanır) ---
+
+
+def test_w10_worker_never_invokes_manifest_or_benchmark(
+    mock_cgroup_v2_env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """W10: Worker never invokes BenchmarkRunner or benchmark manifest generation."""
+    # Guard against BenchmarkRunner access
+    def poison_runner(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("Illegal BenchmarkRunner invocation inside worker!")
+
+    monkeypatch.setattr("experiments.m3.benchmark_runner.BenchmarkRunner", poison_runner, raising=False)
+
+    # AST check: no references to BenchmarkRunner
+    worker_path = Path(__file__).parent / "worker.py"
+    source = worker_path.read_text(encoding="utf-8")
+    assert "BenchmarkRunner" not in source
+    assert "build_manifest" not in source
+    assert "verify_manifest" not in source
+
+    # Runtime check: worker executes nominal workload without touching BenchmarkRunner
+    in_s = io.StringIO("START\n")
+    out_s = io.StringIO()
+    err_s = io.StringIO()
+
+    code = run_worker(
+        stdin_stream=in_s,
+        stdout_stream=out_s,
+        stderr_stream=err_s,
+        proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+        cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+    )
+    assert code == 0
+
+
+# --- W11: Sentetik komut - sleep ---
+
+
+def test_w11_synthetic_command_sleep(mock_cgroup_v2_env: dict[str, Path]) -> None:
+    """W11: Test sleep command with bounded duration and parameter validation."""
+    # Valid bounded sleep
+    in_s = io.StringIO('START\n{"command": "sleep", "duration_s": 0.001}\n')
+    out_s = io.StringIO()
+    code = run_worker(
+        stdin_stream=in_s,
+        stdout_stream=out_s,
+        proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+        cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+    )
+    assert code == 0
+    payload = json.loads(out_s.getvalue().strip())
+    assert payload["command"] == "sleep"
+    assert payload["command_result"]["executed"] is True
+
+    # Negative duration rejected
+    in_s2 = io.StringIO('START\n{"command": "sleep", "duration_s": -1.0}\n')
+    err_s2 = io.StringIO()
+    with pytest.raises(SystemExit) as exc:
+        run_worker(
+            stdin_stream=in_s2,
+            stderr_stream=err_s2,
+            proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+            cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+        )
+    assert exc.value.code == ERR_INVALID_COMMAND
+
+    # Duration exceeding 35.0s policy limit rejected
+    in_s3 = io.StringIO('START\n{"command": "sleep", "duration_s": 40.0}\n')
+    err_s3 = io.StringIO()
+    with pytest.raises(SystemExit) as exc3:
+        run_worker(
+            stdin_stream=in_s3,
+            stderr_stream=err_s3,
+            proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+            cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+        )
+    assert exc3.value.code == ERR_INVALID_COMMAND
+
+
+# --- W12: Sentetik komut - allocate_ram ---
+
+
+def test_w12_synthetic_command_allocate_ram(mock_cgroup_v2_env: dict[str, Path]) -> None:
+    """W12: Test allocate_ram command with bounded allocation and validation."""
+    # Valid small RAM allocation (4 KiB)
+    in_s = io.StringIO('START\n{"command": "allocate_ram", "size_bytes": 4096}\n')
+    out_s = io.StringIO()
+    code = run_worker(
+        stdin_stream=in_s,
+        stdout_stream=out_s,
+        proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+        cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+    )
+    assert code == 0
+    payload = json.loads(out_s.getvalue().strip())
+    assert payload["command"] == "allocate_ram"
+    assert payload["command_result"]["allocated_bytes"] == 4096
+
+    # Negative size rejected
+    in_s2 = io.StringIO('START\n{"command": "allocate_ram", "size_bytes": -10}\n')
+    err_s2 = io.StringIO()
+    with pytest.raises(SystemExit) as exc:
+        run_worker(
+            stdin_stream=in_s2,
+            stderr_stream=err_s2,
+            proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+            cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+        )
+    assert exc.value.code == ERR_INVALID_COMMAND
+
+    # Excessive allocation rejected (> 1.5 GiB)
+    in_s3 = io.StringIO('START\n{"command": "allocate_ram", "size_bytes": 2000000000}\n')
+    err_s3 = io.StringIO()
+    with pytest.raises(SystemExit) as exc3:
+        run_worker(
+            stdin_stream=in_s3,
+            stderr_stream=err_s3,
+            proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+            cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+        )
+    assert exc3.value.code == ERR_INVALID_COMMAND
+
+
+# --- W13: Sentetik komut - exit ---
+
+
+def test_w13_synthetic_command_exit(mock_cgroup_v2_env: dict[str, Path]) -> None:
+    """W13: Test exit command terminates immediately with specified exit code."""
+    in_s = io.StringIO('START\n{"command": "exit", "code": 42}\n')
+    with pytest.raises(SystemExit) as exc:
+        run_worker(
+            stdin_stream=in_s,
+            proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+            cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+        )
+    assert exc.value.code == 42
+
+    # Invalid exit code (> 255) rejected
+    in_s2 = io.StringIO('START\n{"command": "exit", "code": 999}\n')
+    err_s2 = io.StringIO()
+    with pytest.raises(SystemExit) as exc2:
+        run_worker(
+            stdin_stream=in_s2,
+            stderr_stream=err_s2,
+            proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+            cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+        )
+    assert exc2.value.code == ERR_INVALID_COMMAND
+
+
+# --- W14: CLI argümanları ile komut çalıştırma ---
+
+
+def test_w14_cli_arguments_dispatch(mock_cgroup_v2_env: dict[str, Path]) -> None:
+    """W14: Verify CLI arguments dispatch synthetic workload after START token."""
+    in_s = io.StringIO("START\n")
+    out_s = io.StringIO()
+    argv = ["--command", "sleep", "--duration", "0.001"]
+
+    code = run_worker(
+        stdin_stream=in_s,
+        stdout_stream=out_s,
+        argv=argv,
+        proc_cgroup_path=mock_cgroup_v2_env["proc_cgroup"],
+        cgroup_root=mock_cgroup_v2_env["cgroup_root"],
+    )
+    assert code == 0
+    payload = json.loads(out_s.getvalue().strip())
+    assert payload["command"] == "sleep"
+
+
+# --- W15: Root cgroup tespiti ve reddi ---
+
+
+def test_w15_root_cgroup_rejected(tmp_path: Path) -> None:
+    """W15: Process in root cgroup (0::/) is rejected with code 91."""
+    proc_cgroup = tmp_path / "proc_cgroup"
+    proc_cgroup.write_text("0::/\n", encoding="utf-8")
+    cgroup_root = tmp_path / "sys_cgroup"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+
+    in_s = io.StringIO("START\n")
+    err_s = io.StringIO()
+
+    with pytest.raises(SystemExit) as exc:
+        run_worker(
+            stdin_stream=in_s,
+            stderr_stream=err_s,
+            proc_cgroup_path=proc_cgroup,
+            cgroup_root=cgroup_root,
+        )
+
+    assert exc.value.code == ERR_CGROUP_SELF_CHECK_FAILED
+    assert exc.value.code == 91
+    assert "root cgroup" in err_s.getvalue()
+
