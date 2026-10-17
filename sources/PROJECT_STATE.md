@@ -158,17 +158,21 @@ Governing documents: `docs/m3/M3_RESEARCH_CHARTER.md`, `docs/m3/M3_ACCEPTANCE_AN
     - `experiments/m3/test_benchmark_runner.py`: `5e470dd38e8f4f535cb8ebcb4463419d5f0c341980c70dacc33442e03ed97db5`
   - Contract & Acceptance: `QIT-M3-WP6-CONTRACT-01 v1.0` ratified document: `docs/m3/QIT_M3_WP6_CONTRACT_01_V1_0.md` (reconstructed from frozen implementation and acceptance evidence; BC-01–BC-05 satisfied; 33/33 PASS synthetic test coverage).
   - Mock-Only Boundaries: Pure manifest builder and verification engine (`build_manifest`, `verify_manifest`); 896 canonical cases planned (416 PRIMARY + 480 DIAGNOSTIC); 320 unique Randomized Search seeds via approved formula $\text{Seed}(\text{slot}, \text{repeat}) = 20271101 + 10000 \times \text{slot} + \text{repeat}$ (D-WP6-01); zero real solver/oracle execution; zero Aer/QPU execution; zero benchmark execution; no quantum advantage claim.
-  - Work Package 7 (WP7): **NOT AUTHORIZED / SCOPING PENDING**.
+  - At the WP6 freeze, Work Package 7 (WP7) was **NOT AUTHORIZED / SCOPING PENDING**; this is the historical gate state, superseded for current status by the WP7 block below.
   - TRACK4 seed protocol synchronization (D-WP6-01): **CLOSED** via independent administrative erratum `docs/m3/TRACK4_COMPARISON_PROTOCOL_ERRATUM_V1.md` (original protocol SHA-256 `a0dc9e8c2d772b5113ecce5b040764c60d2699cc3f38f584f386309bbb42c81d` preserved unaltered).
+
+- WP7 contract `QIT-M3-WP7-CONTRACT-01 v1.0.1` exists at `docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0.md` (SHA-256 `018ea8361e0c52b09656ec895498190acba7d509ee094f5f3f8067715b9e8ed8`). Its clarification is documented in `docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0_1_CLARIFICATION_ADDENDUM_V1.md`, with decisions in `sources/decisions/DEC-0022-m3-wp7-budget-guard-architecture.md`.
+  - WP7.1-01, WP7.1-02 and WP7.1-03: **LOCAL_COMMIT_COMPLETE**, not independent acceptance. WP7.1-04 design review completion was reported, but no persistent review report was located; independent verification of that completion remains open. OQ-01–OQ-05 (and F-01 Option A): **OPERATOR_REPORTED_APPROVAL / INDEPENDENT_EVIDENCE_UNVERIFIED** (recorded under DEC-0022 as operator statement; not independently verified repository acceptance). Documentation gate: **DOC_REWORK_PREPARED / PENDING_INDEPENDENT_REVIEW**; preparation does not imply acceptance.
+  - WP7.1-04A and WP7.1-04B: **NOT_AUTHORIZED**. L2 and L3: **NOT_AUTHORIZED**. NB-04–07: **BLOCKER_BEFORE_INTEGRATION**, requiring separate remediation and independent review before WP7.1-04B.
 
 ## Active workstreams
 - architecture — M1 COMPLETE; M2 Stage 1 Protocol Architecture ACCEPTED / FROZEN; M2 COMPLETE / CLOSED.
 - quantum-core — M1 COMPLETE; baseline encoding (`ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER`) accepted for M2; M2 COMPLETE / CLOSED.
-- benchmark — **M1 CLOSED; M2 CLOSED / COMPLETE** (`DEC-0021`); M3 Gate G-M3-4A (Track 4 protocol) PROTOCOL_FROZEN; Gate G-M3-4B (WP6 benchmark runner) COMPONENT_FROZEN.
+- benchmark — **M1 CLOSED; M2 CLOSED / COMPLETE** (`DEC-0021`); M3 Gate G-M3-4A (Track 4 protocol) PROTOCOL_FROZEN; Gate G-M3-4B (WP6 benchmark runner) COMPONENT_FROZEN; WP7.1-04 documentation rework prepared for independent review (`DOC_REWORK_PREPARED / PENDING_INDEPENDENT_REVIEW`), with 04A/04B and L2/L3 not authorized.
 - ibm-qpu — PRIMARY_CAMPAIGN_CLOSED for M1 and M2. M2 hardware campaign closed with full verified provenance on `ibm_fez`. No further hardware campaign authorized.
 - decomposition — PARKED pending M3 scoping.
 - problem-library — PARKED pending next-milestone scoping.
 - research-lab — PARKED pending next-milestone scoping.
 
 ## Immediate next gate
-`WP7_SCOPING_PENDING` / `M3_GATE_G_M3_4B_FROZEN`. Gate G-M3-4B / WP6 (Benchmark Runner & Manifest Engine) dondurulmuştur (`COMPONENT_FROZEN`). Work Package 7 (Benchmark Execution & Result Collection) henüz yetkilendirilmemiştir (`NOT AUTHORIZED / SCOPING PENDING`). Gerçek çözücü, oracle, Aer veya QPU çalıştırma yetkisi yoktur. Bir sonraki aşama için ayrı insan yetkilendirmesi gereklidir.
+`DOCUMENTATION_INDEPENDENT_REVIEW`. G-M3-4B / WP6 dondurulmuş durumunu korur. WP7.1-04 açıklama eki ve DEC-0022 rework revizyonu hazırlanmıştır (`DOC_REWORK_PREPARED / PENDING_INDEPENDENT_REVIEW`); bağımsız kabul bekler. WP7.1-04A/04B uygulaması, L2/L3 yürütmesi ve gerçek çözücü, oracle, Aer veya QPU çalıştırması bu dokümantasyon göreviyle yetkilendirilmemiştir. Uygulama, yürütme ve sonraki kapı geçişleri ayrı insan yetkisi gerektirir.

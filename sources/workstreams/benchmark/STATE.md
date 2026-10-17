@@ -1,8 +1,8 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); Gate = M3_REQUIRES_SCOPING
-Date: 2026-10-06
-Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014`, `DEC-0015`, and `DEC-0021`.
+Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); M3 WP7 documentation rework prepared; Gate = DOCUMENTATION_INDEPENDENT_REVIEW
+Date: 2026-10-18
+Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014`, `DEC-0015`, `DEC-0021`, and `DEC-0022`; WP7 contract v1.0.1 and clarification addendum v1.
 
 ---
 
@@ -99,11 +99,13 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
 - Free quota consumed: 18 seconds (26s -> 44s, 556s remaining). Zero paid resources used.
 - Scientific interpretation: Stage 6 remains `WEAK_OUT_OF_SAMPLE_TRANSFER`; Quantum Advantage Claim: NONE.
 
-## Current Gate and Blockers
+## Current M3 WP7 Gate and Blockers
 
-`M3_REQUIRES_SCOPING`
+`DOCUMENTATION_INDEPENDENT_REVIEW`
 
-Milestone M2 is formally CLOSED under DEC-0021 following complete execution and independent validation of all nine experimental stages. Quantum Advantage Claim: NONE. M3 is not active. Zero blockers.
+Milestone M2 remains formally CLOSED under DEC-0021; Quantum Advantage Claim: NONE. M3 Track 4 protocol freeze and WP6 component freeze remain in force. The WP7 contract is `QIT-M3-WP7-CONTRACT-01 v1.0.1` at `../../../docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0.md`; its original SHA-256 is `018ea8361e0c52b09656ec895498190acba7d509ee094f5f3f8067715b9e8ed8`. The [clarification addendum](../../../docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0_1_CLARIFICATION_ADDENDUM_V1.md) and [DEC-0022](../../decisions/DEC-0022-m3-wp7-budget-guard-architecture.md) are **DOC_REWORK_PREPARED / PENDING_INDEPENDENT_REVIEW**, not independently accepted.
+
+WP7.1-01, WP7.1-02 and WP7.1-03 are **LOCAL_COMMIT_COMPLETE**; this does not assert independent acceptance. WP7.1-04 design review completion was reported, but no persistent review report was located; independent verification of that completion remains open. OQ-01–OQ-05 (and F-01 Option A): **OPERATOR_REPORTED_APPROVAL / INDEPENDENT_EVIDENCE_UNVERIFIED** (recorded under DEC-0022 as operator statement; not independently verified repository acceptance). Documentation gate: **DOC_REWORK_PREPARED / PENDING_INDEPENDENT_REVIEW**; preparation does not imply acceptance. WP7.1-04A and WP7.1-04B are **NOT_AUTHORIZED**; L2 and L3 are **NOT_AUTHORIZED**. NB-04 fallback PID reuse, NB-05 delegated cgroup v2 root, NB-06 duplicate `cgroup.events` keys and NB-07 invalid `populated` values are each **BLOCKER_BEFORE_INTEGRATION**: fix and independently review before WP7.1-04B. L1 synthetic work cannot close real cgroup verification.
 
 ---
 
