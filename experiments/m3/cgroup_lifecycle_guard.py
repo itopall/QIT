@@ -1,0 +1,692 @@
+"""QIT Milestone M3 / Track 4 — cgroup v2 Lifecycle Guard (WP7.1-03).
+
+Supervisor component for isolated worker process management under Gate G-WP7.1-03,
+Task ID QIT-M3-WP7.1-SUBTASK-03, and Binding Contract QIT-M3-WP7-CONTRACT-01 v1.0.1.
+
+Lifecycle Protocol Invariants:
+1. Two-Stage Protected Startup:
+   SPAWN_DORMANT -> ATTACH_CGROUP -> SET_LIMITS -> VERIFY_LIMITS -> START -> WORKER_SELF_CHECK
+   START is NEVER transmitted until cgroup membership, memory.max (1 GiB), and memory.swap.max (0)
+   are independently verified on the filesystem.
+2. Resource Ceilings:
+   memory.max = 1073741824 bytes (1024 MiB)
+   memory.swap.max = 0 bytes
+3. Fail-Closed Containment:
+   Any admission, limit, startup timeout (5.0s), premature exit, or cleanup failure aborts fail-closed,
+   kills processes inside the slice, reaps direct child, confirms populated=0, and removes slice.
+4. Security & Isolation:
+   Rejects path traversal, symlink escapes, unauthorized paths, and pre-existing populated cgroups.
+   No sudo or global cgroup manipulation.
+5. Zero Solver / Oracle / Benchmark Execution:
+   Pure process and cgroup supervisor. No solver or oracle imports.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+import io
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import time
+from typing import Any, Callable, Mapping, Sequence, TextIO
+
+# --- Constants & Policies ---
+EXPECTED_MEMORY_MAX: int = 1073741824  # 1 GiB = 1024 MiB
+EXPECTED_MEMORY_SWAP_MAX: int = 0
+START_TOKEN: str = "START"
+
+DEFAULT_STARTUP_TIMEOUT_S: float = 5.0
+DEFAULT_REAP_TIMEOUT_S: float = 2.0
+DEFAULT_KILL_TIMEOUT_S: float = 2.0
+
+SAFE_SLICE_NAME_PATTERN: re.Pattern[str] = re.compile(r"^[a-zA-Z0-9_][a-zA-Z0-9_-]*$")
+
+
+# --- Exception Hierarchy ---
+
+
+class CgroupGuardError(Exception):
+    """Base exception for all cgroup v2 lifecycle guard failures."""
+
+    pass
+
+
+class CgroupSecurityError(CgroupGuardError):
+    """Raised on path traversal, symlink violation, or unauthorized cgroup path."""
+
+    pass
+
+
+class InitialPopulatedCgroupError(CgroupGuardError):
+    """Raised when target cgroup already exists and contains active processes."""
+
+    pass
+
+
+class CgroupAdmissionError(CgroupGuardError):
+    """Raised when worker PID fails to attach to cgroup.procs or verification fails."""
+
+    pass
+
+
+class CgroupLimitError(CgroupGuardError):
+    """Raised when memory.max or memory.swap.max configuration or verification fails."""
+
+    pass
+
+
+class StartupTimeoutError(CgroupGuardError):
+    """Raised when startup handshake exceeds 5.0s ceiling."""
+
+    pass
+
+
+class WorkerPrematureExitError(CgroupGuardError):
+    """Raised when worker terminates prematurely before startup handshake completes."""
+
+    pass
+
+
+class CleanupFailedError(CgroupGuardError):
+    """Raised when cgroup cleanup, process killing, or directory removal fails."""
+
+    pass
+
+
+# --- Data Structures ---
+
+
+class LifecycleStage(str, Enum):
+    """Monotonic execution stages for isolated worker lifecycle."""
+
+    UNINITIALIZED = "UNINITIALIZED"
+    SLICE_CREATED = "SLICE_CREATED"
+    LIMITS_CONFIGURED = "LIMITS_CONFIGURED"
+    WORKER_SPAWNED = "WORKER_SPAWNED"
+    PID_ATTACHED = "PID_ATTACHED"
+    LIMITS_VERIFIED = "LIMITS_VERIFIED"
+    START_TRANSMITTED = "START_TRANSMITTED"
+    RUNNING = "RUNNING"
+    TERMINATED = "TERMINATED"
+    CLEANED_UP = "CLEANED_UP"
+    FAILED = "FAILED"
+
+
+@dataclass(frozen=True)
+class CgroupGuardConfig:
+    """Configuration parameters for cgroup v2 lifecycle supervisor."""
+
+    cgroup_root: Path = Path("/sys/fs/cgroup/qit_benchmark")
+    expected_memory_max: int = EXPECTED_MEMORY_MAX
+    expected_swap_max: int = EXPECTED_MEMORY_SWAP_MAX
+    startup_timeout_s: float = DEFAULT_STARTUP_TIMEOUT_S
+    reap_timeout_s: float = DEFAULT_REAP_TIMEOUT_S
+    kill_timeout_s: float = DEFAULT_KILL_TIMEOUT_S
+
+
+@dataclass
+class GuardedExecutionResult:
+    """Execution telemetry and outcome from a guarded worker run."""
+
+    slice_name: str
+    exit_code: int | None
+    stdout_text: str
+    stderr_text: str
+    stage_reached: LifecycleStage
+    success: bool
+    error_message: str | None = None
+    startup_duration_s: float = 0.0
+    wall_duration_s: float = 0.0
+
+
+# --- CgroupV2LifecycleGuard Implementation ---
+
+
+class CgroupV2LifecycleGuard:
+    """Supervisor for managing isolated worker process lifecycle within cgroup v2 slices.
+
+    Guarantees:
+    - Dedicated cgroup slice per run under delegated cgroup root.
+    - Zero execution before cgroup admission and limit verification.
+    - Strict 1 GiB memory and 0 swap boundaries.
+    - 5.0-second startup timeout ceiling.
+    - Clean child reaping and cgroup populated=0 verification.
+    - Safe fail-closed cleanup on all failure paths.
+    """
+
+    def __init__(
+        self,
+        config: CgroupGuardConfig | None = None,
+        process_factory: Callable[..., Any] | None = None,
+        signal_sender: Callable[[int, int], None] | None = None,
+        time_provider: Callable[[], float] | None = None,
+    ) -> None:
+        self.config = config or CgroupGuardConfig()
+        self._process_factory = process_factory or subprocess.Popen
+        self._signal_sender = signal_sender or os.kill
+        self._time = time_provider or time.monotonic
+
+    # --- Path & Security Validation ---
+
+    def validate_slice_name(self, slice_name: str) -> None:
+        """Validate that slice_name contains only safe alphanumeric characters."""
+        if not isinstance(slice_name, str) or not slice_name.strip():
+            raise CgroupSecurityError("slice_name must be a non-empty string")
+
+        if not SAFE_SLICE_NAME_PATTERN.match(slice_name):
+            raise CgroupSecurityError(
+                f"Invalid slice_name '{slice_name}': must match pattern ^[a-zA-Z0-9_][a-zA-Z0-9_-]*$"
+            )
+
+        if ".." in slice_name or "/" in slice_name or "\\" in slice_name:
+            raise CgroupSecurityError(f"Path traversal detected in slice_name: {slice_name!r}")
+
+    def resolve_slice_dir(self, slice_name: str) -> Path:
+        """Resolve slice directory under root, rejecting symlinks and path escapes."""
+        self.validate_slice_name(slice_name)
+        root_resolved = self.config.cgroup_root.resolve()
+        candidate = (self.config.cgroup_root / slice_name).resolve()
+
+        # Check containment
+        try:
+            candidate.relative_to(root_resolved)
+        except ValueError as exc:
+            raise CgroupSecurityError(
+                f"Path traversal escape detected: '{candidate}' is outside root '{root_resolved}'"
+            ) from exc
+
+        # Check symlinks in the path components
+        curr = candidate
+        while curr != root_resolved and curr != curr.parent:
+            if curr.is_symlink():
+                raise CgroupSecurityError(f"Symlink rejected in cgroup slice path: '{curr}'")
+            curr = curr.parent
+
+        return candidate
+
+    # --- cgroup Slice Setup & Limits ---
+
+    def create_slice(self, slice_name: str) -> Path:
+        """Create dedicated cgroup slice directory, enforcing pre-creation emptiness."""
+        slice_dir = self.resolve_slice_dir(slice_name)
+
+        if slice_dir.exists():
+            # If directory already exists, inspect if it contains active processes
+            procs_file = slice_dir / "cgroup.procs"
+            events_file = slice_dir / "cgroup.events"
+
+            if not events_file.exists():
+                raise CgroupGuardError(
+                    f"Cannot verify pre-existing cgroup slice '{slice_dir}': 'cgroup.events' missing"
+                )
+
+            events = self.parse_cgroup_events(slice_dir)
+            if "populated" not in events:
+                raise CgroupGuardError(
+                    f"Cannot verify pre-existing cgroup slice '{slice_dir}': 'populated' key missing"
+                )
+
+            if events["populated"] > 0:
+                raise InitialPopulatedCgroupError(
+                    f"Refusing to adopt pre-existing populated cgroup slice: '{slice_dir}'"
+                )
+
+            if procs_file.exists():
+                try:
+                    pids = procs_file.read_text(encoding="utf-8").split()
+                except Exception as exc:
+                    raise CgroupGuardError(
+                        f"Failed to read 'cgroup.procs' in pre-existing slice '{slice_dir}': {exc}"
+                    ) from exc
+                if len(pids) > 0:
+                    raise InitialPopulatedCgroupError(
+                        f"Refusing to adopt pre-existing populated cgroup slice: '{slice_dir}'"
+                    )
+
+        try:
+            slice_dir.mkdir(parents=True, exist_ok=True)
+        except Exception as exc:
+            raise CgroupGuardError(f"Failed to create cgroup directory '{slice_dir}': {exc}") from exc
+
+        return slice_dir
+
+    def set_limits(self, slice_dir: Path) -> None:
+        """Write memory.max and memory.swap.max to cgroup slice."""
+        mem_max_file = slice_dir / "memory.max"
+        swap_max_file = slice_dir / "memory.swap.max"
+
+        try:
+            mem_max_file.write_text(f"{self.config.expected_memory_max}\n", encoding="utf-8")
+        except Exception as exc:
+            raise CgroupLimitError(f"Failed to write memory.max in '{slice_dir}': {exc}") from exc
+
+        try:
+            swap_max_file.write_text(f"{self.config.expected_swap_max}\n", encoding="utf-8")
+        except Exception as exc:
+            raise CgroupLimitError(f"Failed to write memory.swap.max in '{slice_dir}': {exc}") from exc
+
+    def verify_slice_limits(self, slice_dir: Path) -> None:
+        """Verify that memory.max and memory.swap.max match configured policies exactly."""
+        mem_max_file = slice_dir / "memory.max"
+        swap_max_file = slice_dir / "memory.swap.max"
+
+        if not mem_max_file.exists():
+            raise CgroupLimitError(f"'memory.max' missing in slice '{slice_dir}'")
+
+        try:
+            mem_val = mem_max_file.read_text(encoding="utf-8").strip()
+        except Exception as exc:
+            raise CgroupLimitError(f"Failed to read 'memory.max' in '{slice_dir}': {exc}") from exc
+
+        if mem_val != str(self.config.expected_memory_max):
+            raise CgroupLimitError(
+                f"memory.max limit mismatch: expected {self.config.expected_memory_max}, got {mem_val!r}"
+            )
+
+        if not swap_max_file.exists():
+            raise CgroupLimitError(f"'memory.swap.max' missing in slice '{slice_dir}'")
+
+        try:
+            swap_val = swap_max_file.read_text(encoding="utf-8").strip()
+        except Exception as exc:
+            raise CgroupLimitError(f"Failed to read 'memory.swap.max' in '{slice_dir}': {exc}") from exc
+
+        if swap_val != str(self.config.expected_swap_max):
+            raise CgroupLimitError(
+                f"memory.swap.max limit mismatch: expected {self.config.expected_swap_max}, got {swap_val!r}"
+            )
+
+    # --- Worker Process Management ---
+
+    def spawn_dormant_worker(
+        self,
+        worker_args: Sequence[str] | None = None,
+        **popen_kwargs: Any,
+    ) -> Any:
+        """Spawn worker subprocess into dormant state with stdin/stdout/stderr pipes."""
+        cmd = [sys.executable, "-m", "experiments.m3.worker"]
+        if worker_args:
+            cmd.extend(worker_args)
+
+        kwargs: dict[str, Any] = {
+            "stdin": subprocess.PIPE,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "text": True,
+            "bufsize": 1,
+        }
+        kwargs.update(popen_kwargs)
+
+        try:
+            proc = self._process_factory(cmd, **kwargs)
+            return proc
+        except Exception as exc:
+            raise CgroupGuardError(f"Failed to spawn worker subprocess: {exc}") from exc
+
+    def attach_and_verify_pid(self, slice_dir: Path, pid: int) -> None:
+        """Write worker PID to cgroup.procs and verify attachment before releasing barrier."""
+        procs_file = slice_dir / "cgroup.procs"
+
+        try:
+            procs_file.write_text(f"{pid}\n", encoding="utf-8")
+        except Exception as exc:
+            raise CgroupAdmissionError(
+                f"Failed to attach worker PID {pid} to cgroup '{slice_dir}': {exc}"
+            ) from exc
+
+        try:
+            attached = procs_file.read_text(encoding="utf-8").split()
+            if str(pid) not in attached:
+                raise CgroupAdmissionError(
+                    f"Worker PID {pid} not verified in cgroup.procs (found: {attached})"
+                )
+        except CgroupAdmissionError:
+            raise
+        except Exception as exc:
+            raise CgroupAdmissionError(
+                f"Failed to readback verify worker PID {pid} in '{procs_file}': {exc}"
+            ) from exc
+
+    def send_start_handshake(self, proc: Any) -> None:
+        """Transmit valid START token to worker stdin."""
+        if proc.poll() is not None:
+            raise WorkerPrematureExitError(
+                f"Worker exited prematurely with code {proc.returncode} before START was sent"
+            )
+
+        if not hasattr(proc, "stdin") or proc.stdin is None:
+            raise CgroupGuardError("Worker process stdin is not writable")
+
+        try:
+            proc.stdin.write(f"{START_TOKEN}\n")
+            proc.stdin.flush()
+        except Exception as exc:
+            raise CgroupGuardError(f"Failed to transmit START token to worker stdin: {exc}") from exc
+
+    # --- cgroup Telemetry & Cleanup ---
+
+    def parse_cgroup_events(self, slice_dir: Path) -> dict[str, int]:
+        """Parse key-value counters from cgroup.events."""
+        events_file = slice_dir / "cgroup.events"
+        if not events_file.exists():
+            raise CgroupGuardError(f"'cgroup.events' missing in '{slice_dir}'")
+
+        try:
+            content = events_file.read_text(encoding="utf-8")
+        except Exception as exc:
+            raise CgroupGuardError(f"Failed to read 'cgroup.events' in '{slice_dir}': {exc}") from exc
+
+        res: dict[str, int] = {}
+        for line in content.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            parts = line.split()
+            if len(parts) != 2 or not parts[1].isdigit():
+                raise CgroupGuardError(
+                    f"Invalid key-value entry in 'cgroup.events' in '{slice_dir}': {line!r}"
+                )
+            res[parts[0]] = int(parts[1])
+        return res
+
+    def parse_memory_events(self, slice_dir: Path) -> dict[str, int]:
+        """Parse counter values from memory.events."""
+        events_file = slice_dir / "memory.events"
+        if not events_file.exists():
+            return {}
+
+        res: dict[str, int] = {}
+        try:
+            for line in events_file.read_text(encoding="utf-8").splitlines():
+                parts = line.strip().split()
+                if len(parts) == 2 and parts[1].isdigit():
+                    res[parts[0]] = int(parts[1])
+        except Exception:
+            return {}
+        return res
+
+    def kill_cgroup_processes(self, slice_dir: Path, proc: Any | None = None) -> None:
+        """Terminate all processes in the cgroup slice fail-closed."""
+        # 1. cgroup.kill interface (Linux 5.14+)
+        kill_file = slice_dir / "cgroup.kill"
+        if kill_file.exists():
+            try:
+                kill_file.write_text("1\n", encoding="utf-8")
+            except Exception:
+                pass
+
+        # 2. Iterate remaining PIDs in cgroup.procs
+        procs_file = slice_dir / "cgroup.procs"
+        if procs_file.exists():
+            try:
+                pids = procs_file.read_text(encoding="utf-8").split()
+                for pid_str in pids:
+                    if pid_str.isdigit():
+                        pid = int(pid_str)
+                        if pid > 1 and pid != os.getpid():
+                            try:
+                                self._signal_sender(pid, signal.SIGKILL)
+                            except (ProcessLookupError, PermissionError):
+                                pass
+            except Exception:
+                pass
+
+        # 3. Direct child handle kill (only if alive)
+        if proc is not None:
+            try:
+                is_alive = True
+                if hasattr(proc, "poll"):
+                    is_alive = proc.poll() is None
+                if is_alive:
+                    if hasattr(proc, "kill"):
+                        proc.kill()
+                    elif hasattr(proc, "pid") and proc.pid > 1 and proc.pid != os.getpid():
+                        self._signal_sender(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+    def verify_cgroup_empty(self, slice_dir: Path, timeout_s: float | None = None) -> bool:
+        """Verify that cgroup reports populated=0 and cgroup.procs is empty."""
+        timeout = timeout_s if timeout_s is not None else self.config.kill_timeout_s
+        deadline = self._time() + timeout
+
+        while True:
+            events = self.parse_cgroup_events(slice_dir)
+            if "populated" not in events:
+                raise CgroupGuardError(
+                    f"'populated' key missing in 'cgroup.events' in '{slice_dir}'"
+                )
+            populated = events["populated"]
+
+            procs_file = slice_dir / "cgroup.procs"
+            pids: list[str] = []
+            if procs_file.exists():
+                try:
+                    pids = procs_file.read_text(encoding="utf-8").split()
+                except Exception as exc:
+                    raise CgroupGuardError(
+                        f"Failed to read 'cgroup.procs' in '{slice_dir}': {exc}"
+                    ) from exc
+
+            if populated == 0 and len(pids) == 0:
+                return True
+
+            if self._time() >= deadline:
+                return False
+
+            time.sleep(0.01)
+
+    def reap_child(self, proc: Any, timeout_s: float | None = None) -> int:
+        """Reap direct child process and return exit code."""
+        timeout = timeout_s if timeout_s is not None else self.config.reap_timeout_s
+        try:
+            if hasattr(proc, "wait"):
+                return proc.wait(timeout=timeout)
+            elif hasattr(proc, "poll"):
+                deadline = self._time() + timeout
+                while self._time() < deadline:
+                    code = proc.poll()
+                    if code is not None:
+                        return code
+                    time.sleep(0.01)
+                return -1
+            return 0
+        except Exception:
+            if hasattr(proc, "kill"):
+                try:
+                    proc.kill()
+                    return proc.wait(timeout=1.0)
+                except Exception:
+                    pass
+            return -1
+
+    def cleanup_slice(self, slice_dir: Path, proc: Any | None = None) -> None:
+        """Safely terminate processes, verify populated=0, and rmdir slice."""
+        if not slice_dir.exists():
+            return
+
+        self.kill_cgroup_processes(slice_dir, proc=proc)
+
+        if not self.verify_cgroup_empty(slice_dir):
+            raise CleanupFailedError(
+                f"cgroup slice '{slice_dir}' not empty after termination (populated != 0)"
+            )
+
+        # On simulated/mock filesystems, remove control files so rmdir can succeed;
+        # on real cgroup2, unlink on control files raises EPERM (which is caught) and rmdir removes the cgroup.
+        for ctl_name in ("memory.max", "memory.swap.max", "cgroup.procs", "cgroup.events", "cgroup.kill"):
+            ctl_path = slice_dir / ctl_name
+            if ctl_path.exists():
+                try:
+                    ctl_path.unlink()
+                except OSError:
+                    pass
+
+        try:
+            slice_dir.rmdir()
+        except Exception as exc:
+            raise CleanupFailedError(
+                f"Failed to remove cgroup directory '{slice_dir}': {exc}"
+            ) from exc
+
+    # --- High-Level Orchestrated Execution ---
+
+    def run_guarded_worker(
+        self,
+        slice_name: str,
+        worker_args: Sequence[str] | None = None,
+        worker_stdin_cmd: str | None = None,
+        raise_on_error: bool = True,
+    ) -> GuardedExecutionResult:
+        """Execute complete two-stage protected worker lifecycle.
+
+        Sequence:
+        1. Validate slice name & resolve directory.
+        2. Create dedicated slice directory.
+        3. Configure memory.max=1GiB, memory.swap.max=0.
+        4. Spawn dormant worker (PID P).
+        5. Attach P to cgroup.procs and verify attachment.
+        6. Verify memory.max and memory.swap.max on disk.
+        7. Enforce 5.0s startup timeout ceiling.
+        8. Send START token to stdin.
+        9. Collect worker stdout/stderr without pipe deadlock.
+        10. Reap child process.
+        11. Verify populated=0 and cleanup slice.
+        """
+        t_start = self._time()
+        stage = LifecycleStage.UNINITIALIZED
+        slice_dir: Path | None = None
+        proc: Any | None = None
+        stdout_text: str = ""
+        stderr_text: str = ""
+        exit_code: int | None = None
+        startup_duration = 0.0
+
+        try:
+            # 1 & 2: Create Slice
+            slice_dir = self.create_slice(slice_name)
+            stage = LifecycleStage.SLICE_CREATED
+
+            # 3: Set Limits
+            self.set_limits(slice_dir)
+            stage = LifecycleStage.LIMITS_CONFIGURED
+
+            # 4: Spawn Dormant Worker
+            t_spawn = self._time()
+            proc = self.spawn_dormant_worker(worker_args=worker_args)
+            stage = LifecycleStage.WORKER_SPAWNED
+
+            # Premature exit check
+            if proc.poll() is not None:
+                raise WorkerPrematureExitError(
+                    f"Worker exited prematurely with code {proc.returncode} before attachment"
+                )
+
+            # 5: Attach PID
+            self.attach_and_verify_pid(slice_dir, proc.pid)
+            stage = LifecycleStage.PID_ATTACHED
+
+            # 6: Verify Limits
+            self.verify_slice_limits(slice_dir)
+            stage = LifecycleStage.LIMITS_VERIFIED
+
+            # 7: Enforce 5.0s startup timeout
+            t_admitted = self._time()
+            startup_duration = t_admitted - t_spawn
+            if startup_duration > self.config.startup_timeout_s:
+                raise StartupTimeoutError(
+                    f"Startup barrier exceeded {self.config.startup_timeout_s}s limit ({startup_duration:.3f}s)"
+                )
+
+            if proc.poll() is not None:
+                raise WorkerPrematureExitError(
+                    f"Worker exited prematurely with code {proc.returncode} before START transmission"
+                )
+
+            # 8: Send START handshake
+            self.send_start_handshake(proc)
+            stage = LifecycleStage.START_TRANSMITTED
+
+            # Optional command on stdin
+            if worker_stdin_cmd and hasattr(proc, "stdin") and proc.stdin is not None:
+                try:
+                    proc.stdin.write(f"{worker_stdin_cmd}\n")
+                    proc.stdin.flush()
+                except Exception:
+                    pass
+
+            # 9: Communicate / collect outputs
+            stage = LifecycleStage.RUNNING
+            if hasattr(proc, "communicate"):
+                out, err = proc.communicate(timeout=self.config.startup_timeout_s + 35.0)
+                stdout_text = out or ""
+                stderr_text = err or ""
+            else:
+                stdout_text = ""
+                stderr_text = ""
+
+            # 10: Reap child
+            exit_code = self.reap_child(proc)
+            stage = LifecycleStage.TERMINATED
+
+            # 11: Cleanup slice
+            self.cleanup_slice(slice_dir, proc=proc)
+            stage = LifecycleStage.CLEANED_UP
+
+            t_end = self._time()
+            success = exit_code == 0
+
+            return GuardedExecutionResult(
+                slice_name=slice_name,
+                exit_code=exit_code,
+                stdout_text=stdout_text,
+                stderr_text=stderr_text,
+                stage_reached=stage,
+                success=success,
+                error_message=None if success else f"Worker exited with non-zero code {exit_code}",
+                startup_duration_s=startup_duration,
+                wall_duration_s=t_end - t_start,
+            )
+
+        except Exception as exc:
+            # Fail-closed cleanup on any failure
+            stage = LifecycleStage.FAILED
+            t_end = self._time()
+
+            if slice_dir is not None and slice_dir.exists():
+                try:
+                    self.kill_cgroup_processes(slice_dir, proc=proc)
+                except Exception:
+                    pass
+
+            if proc is not None:
+                try:
+                    self.reap_child(proc, timeout_s=0.5)
+                except Exception:
+                    pass
+
+            if slice_dir is not None and slice_dir.exists():
+                try:
+                    self.cleanup_slice(slice_dir, proc=proc)
+                except Exception:
+                    pass
+
+            if raise_on_error:
+                raise
+
+            return GuardedExecutionResult(
+                slice_name=slice_name,
+                exit_code=proc.returncode if proc and hasattr(proc, "returncode") else None,
+                stdout_text=stdout_text,
+                stderr_text=stderr_text,
+                stage_reached=stage,
+                success=False,
+                error_message=str(exc),
+                startup_duration_s=startup_duration,
+                wall_duration_s=t_end - t_start,
+            )
