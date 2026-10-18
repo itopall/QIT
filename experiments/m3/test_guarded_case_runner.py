@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 import json
+from pathlib import Path
 import signal
 
 import pytest
@@ -17,10 +19,16 @@ from experiments.m3.budget_decision_engine import (
     TerminalStatus,
     TerminationReason,
 )
-from experiments.m3.cgroup_lifecycle_guard import GuardedExecutionResult, LifecycleStage
+from experiments.m3.cgroup_lifecycle_guard import (
+    CgroupGuardConfig,
+    CgroupV2LifecycleGuard,
+    GuardedExecutionResult,
+    LifecycleStage,
+)
 from experiments.m3.guarded_case_runner import (
     GuardedCaseRunnerError,
     decide_guarded_case,
+    execute_guarded_case,
     parse_worker_ipc,
 )
 
@@ -348,3 +356,893 @@ def test_parser_rejects_non_finite_and_over_limit_payload() -> None:
         parse_worker_ipc(ipc(c4_duration_ns=float("nan")), "case_7", "manifest_1")
     with pytest.raises(GuardedCaseRunnerError, match="limit"):
         parse_worker_ipc("x" * (1_048_576 + 1), "case_7", "manifest_1")
+
+
+class RecordingGuard(CgroupV2LifecycleGuard):
+    def __init__(self, result: GuardedExecutionResult) -> None:
+        self.result = result
+        self.calls: list[dict[str, object]] = []
+
+    def run_guarded_worker(
+        self,
+        slice_name: str,
+        worker_args: Sequence[str] | None = None,
+        worker_stdin_cmd: str | None = None,
+        raise_on_error: bool = True,
+    ) -> GuardedExecutionResult:
+        self.calls.append({
+            "slice_name": slice_name,
+            "worker_args": worker_args,
+            "worker_stdin_cmd": worker_stdin_cmd,
+            "raise_on_error": raise_on_error,
+        })
+        return self.result
+
+
+def test_s01_nominal_compliant_run() -> None:
+    """S-01: Worker completes search in 14.2s, verifies solution, exit 0 -> COMPLETED/SUCCESS."""
+    g_res = guard(
+        slice_name="case_s01",
+        stdout_text=ipc(
+            status="COMPLETED",
+            is_feasible=1,
+            c4_duration_ns=14_200_000_000,
+            c5_duration_ns=100_000_000,
+            makespan=10,
+            schedule=[[1, 2]],
+        ),
+        exit_code=0,
+        stage_reached=LifecycleStage.CLEANED_UP,
+        success=True,
+        t_spawn=100.0,
+        t_admitted=100.2,
+        t_start=100.5,
+        t_exit=115.0,
+        wall_duration_s=14.5,
+        oom_delta=0,
+        oom_kill_delta=0,
+        memory_events_evidence_state="VALID",
+    )
+    rg = RecordingGuard(g_res)
+    engine = RecordingEngine()
+    res = execute_guarded_case(
+        case_id="s01",
+        manifest_id="manifest_1",
+        worker_args=["--param", "val"],
+        worker_stdin_cmd="START_SOLVE",
+        oracle=OracleEvidence(
+            oracle_evaluated=True,
+            oracle_validation_passed=True,
+            is_feasible=1,
+            makespan=10,
+        ),
+        guard=rg,
+        engine=engine,
+        rss_peak_bytes=220_200_960,  # 210 MiB
+    )
+    assert len(rg.calls) == 1
+    assert rg.calls[0]["slice_name"] == "case_s01"
+    assert rg.calls[0]["worker_args"] == ["--param", "val"]
+    assert rg.calls[0]["worker_stdin_cmd"] == "START_SOLVE"
+    assert rg.calls[0]["raise_on_error"] is False
+    assert len(engine.calls) == 1
+
+    assert res.status == TerminalStatus.COMPLETED
+    assert res.sub_status == SubStatus.SUCCESS
+    assert res.termination_reason == TerminationReason.EXIT_ZERO
+    assert res.resource_violation == ResourceViolation.NONE
+    assert res.oom_delta == 0
+    assert res.oom_kill_delta == 0
+    assert res.rss_peak_bytes == 220_200_960
+    assert res.is_feasible == 1
+    assert res.makespan == 10
+
+
+def test_s02_policy_overrun_with_clean_shutdown() -> None:
+    """S-02: Worker completes search at C4 = 30.7s (>30.0s), exit 0 -> TIMEOUT/TIMEOUT_POLICY_EXCEEDED."""
+    g_res = guard(
+        slice_name="case_s02",
+        stdout_text=ipc(
+            status="COMPLETED",
+            is_feasible=1,
+            c4_duration_ns=30_700_000_000,
+            c5_duration_ns=100_000_000,
+            makespan=10,
+            schedule=[[1, 2]],
+        ),
+        exit_code=0,
+        stage_reached=LifecycleStage.CLEANED_UP,
+        success=True,
+        t_spawn=100.0,
+        t_admitted=100.2,
+        t_start=100.5,
+        t_exit=131.5,
+        wall_duration_s=31.0,
+        oom_delta=0,
+        oom_kill_delta=0,
+        memory_events_evidence_state="VALID",
+    )
+    rg = RecordingGuard(g_res)
+    res = execute_guarded_case(
+        case_id="s02",
+        manifest_id="manifest_1",
+        oracle=OracleEvidence(
+            oracle_evaluated=True,
+            oracle_validation_passed=True,
+            is_feasible=1,
+            makespan=10,
+        ),
+        guard=rg,
+        rss_peak_bytes=325_058_560,  # 310 MiB
+    )
+    assert res.status == TerminalStatus.TIMEOUT
+    assert res.sub_status == SubStatus.TIMEOUT_POLICY_EXCEEDED
+    assert res.termination_reason == TerminationReason.EXIT_ZERO
+    assert res.resource_violation == ResourceViolation.WALL_TIME_POLICY_EXCEEDED
+
+
+def test_s03_supervisor_watchdog_kill() -> None:
+    """S-03: Supervisor watchdog kill at 32.0s -> TIMEOUT/WATCHDOG_KILLED with realistic guard evidence."""
+    g_res = guard(
+        slice_name="case_s03",
+        stdout_text="",
+        exit_code=-signal.SIGKILL,
+        stage_reached=LifecycleStage.CLEANED_UP,
+        success=False,
+        t_spawn=100.0,
+        t_admitted=100.2,
+        t_start=100.5,
+        t_exit=132.6,
+        wall_duration_s=32.1,
+        oom_delta=0,
+        oom_kill_delta=0,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=True,
+        worker_alive_at_deadline=True,
+        watchdog_kill_request_accepted=True,
+        watchdog_kill_completed=None,
+        reap_confirmed_after_watchdog=True,
+        exit_occurred_prior_to_watchdog=False,
+    )
+    rg = RecordingGuard(g_res)
+    engine = RecordingEngine()
+    res = execute_guarded_case(
+        case_id="s03",
+        manifest_id="manifest_1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=rg,
+        engine=engine,
+        rss_peak_bytes=262_144_000,  # 250 MiB
+    )
+    assert len(engine.calls) == 1
+    assert engine.calls[0].watchdog.watchdog_triggered is True
+    assert engine.calls[0].watchdog.watchdog_kill_completed is True
+    assert engine.calls[0].watchdog.reap_confirmed_after_watchdog is True
+    assert engine.calls[0].causality.causality_established is True
+    assert engine.calls[0].causality.proven_mechanism == "UNKNOWN"
+    assert res.status == TerminalStatus.TIMEOUT
+    assert res.sub_status == SubStatus.WATCHDOG_KILLED
+    assert res.termination_reason == TerminationReason.UNKNOWN_TERMINATION
+    assert res.resource_violation == ResourceViolation.WATCHDOG_TIMEOUT_EXCEEDED
+
+
+def test_s04_kernel_oom_killer_invocation() -> None:
+    """S-04: Kernel OOM-killer sends SIGKILL, oom_kill_delta = 1 -> MEMORY_LIMIT_EXCEEDED/KERNEL_OOM_KILLED."""
+    g_res = guard(
+        slice_name="case_s04",
+        stdout_text="",
+        exit_code=-signal.SIGKILL,
+        stage_reached=LifecycleStage.CLEANED_UP,
+        success=False,
+        t_spawn=100.0,
+        t_admitted=100.2,
+        t_start=100.5,
+        t_exit=105.0,
+        wall_duration_s=4.5,
+        oom_delta=1,
+        oom_kill_delta=1,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=False,
+        worker_alive_at_deadline=False,
+    )
+    rg = RecordingGuard(g_res)
+    res = execute_guarded_case(
+        case_id="s04",
+        manifest_id="manifest_1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=rg,
+        rss_peak_bytes=1_000_000_000,
+    )
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status == SubStatus.KERNEL_OOM_KILLED
+    assert res.termination_reason == TerminationReason.SIGKILL_KERNEL_OOM
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL
+
+
+def test_s05_supervisor_rss_ceiling_breach() -> None:
+    """S-05: Supervisor observes RSS >= 1 GiB prior to watchdog -> MEMORY_LIMIT_EXCEEDED/RSS_CEILING_EXCEEDED."""
+    g_res = guard(
+        slice_name="case_s05",
+        stdout_text="",
+        exit_code=-signal.SIGKILL,
+        stage_reached=LifecycleStage.CLEANED_UP,
+        success=False,
+        t_spawn=100.0,
+        t_admitted=100.2,
+        t_start=100.5,
+        t_exit=120.0,
+        wall_duration_s=19.5,
+        oom_delta=1,
+        oom_kill_delta=0,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=False,
+        exit_occurred_prior_to_watchdog=True,
+    )
+    rg = RecordingGuard(g_res)
+    res = execute_guarded_case(
+        case_id="s05",
+        manifest_id="manifest_1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=rg,
+        rss_peak_bytes=1_073_741_824,  # exactly 1 GiB
+        active_rss_intervention=True,
+    )
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status == SubStatus.RSS_CEILING_EXCEEDED
+    assert res.termination_reason == TerminationReason.SIGKILL_SUPERVISOR_MEMORY
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_RSS_PEAK
+
+
+def test_s06_allocation_stall_with_non_zero_exit() -> None:
+    """S-06: Allocation stall oom_delta=1, non-zero exit without SIGKILL -> FAILED/UNKNOWN_TERMINATION."""
+    g_res = guard(
+        slice_name="case_s06",
+        stdout_text="",
+        exit_code=1,
+        stage_reached=LifecycleStage.CLEANED_UP,
+        success=False,
+        t_spawn=100.0,
+        t_admitted=100.2,
+        t_start=100.5,
+        t_exit=106.9,
+        wall_duration_s=6.4,
+        oom_delta=1,
+        oom_kill_delta=0,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=False,
+    )
+    rg = RecordingGuard(g_res)
+    res = execute_guarded_case(
+        case_id="s06",
+        manifest_id="manifest_1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=rg,
+        rss_peak_bytes=500_000_000,
+    )
+    assert res.status == TerminalStatus.FAILED
+    assert res.sub_status == SubStatus.UNKNOWN_TERMINATION
+    assert res.termination_reason == TerminationReason.EXIT_NONZERO
+    assert res.resource_violation == ResourceViolation.NONE
+    assert res.oom_delta == 1
+    assert res.oom_kill_delta == 0
+
+
+def test_s07_watchdog_kill_with_passive_allocation_stall() -> None:
+    """S-07: Watchdog kill with passive allocation stall -> TIMEOUT/WATCHDOG_KILLED (stall preserved)."""
+    g_res = guard(
+        slice_name="case_s07",
+        stdout_text="",
+        exit_code=-signal.SIGKILL,
+        stage_reached=LifecycleStage.CLEANED_UP,
+        success=False,
+        t_spawn=100.0,
+        t_admitted=100.2,
+        t_start=100.5,
+        t_exit=132.6,
+        wall_duration_s=32.1,
+        oom_delta=1,
+        oom_kill_delta=0,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=True,
+        worker_alive_at_deadline=True,
+        watchdog_kill_request_accepted=True,
+        watchdog_kill_completed=None,
+        reap_confirmed_after_watchdog=True,
+        exit_occurred_prior_to_watchdog=False,
+    )
+    rg = RecordingGuard(g_res)
+    engine = RecordingEngine()
+    res = execute_guarded_case(
+        case_id="s07",
+        manifest_id="manifest_1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=rg,
+        engine=engine,
+        rss_peak_bytes=800_000_000,
+        active_rss_intervention=False,
+    )
+    assert len(engine.calls) == 1
+    assert engine.calls[0].causality.proven_mechanism == "UNKNOWN"
+    assert res.status == TerminalStatus.TIMEOUT
+    assert res.sub_status == SubStatus.WATCHDOG_KILLED
+    assert res.termination_reason == TerminationReason.UNKNOWN_TERMINATION
+    assert res.resource_violation == ResourceViolation.WATCHDOG_TIMEOUT_EXCEEDED
+    assert res.oom_delta == 1
+    assert res.oom_kill_delta == 0
+
+
+def test_s08_startup_handshake_timeout() -> None:
+    """S-08: Startup handshake exceeds 5.0s -> FAILED/RESOURCE_GUARD_INIT_FAILED preserving error details."""
+    g_res = guard(
+        slice_name="case_s08",
+        stdout_text="",
+        exit_code=-signal.SIGKILL,
+        stage_reached=LifecycleStage.FAILED,
+        success=False,
+        t_spawn=100.0,
+        t_admitted=100.2,
+        t_start=105.5,
+        t_exit=106.0,
+        wall_duration_s=6.0,
+        oom_delta=0,
+        oom_kill_delta=0,
+        memory_events_evidence_state="VALID",
+        error_message="Startup barrier exceeded 5.0s limit (5.500s)",
+    )
+    rg = RecordingGuard(g_res)
+    engine = RecordingEngine()
+    res = execute_guarded_case(
+        case_id="s08",
+        manifest_id="manifest_1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=rg,
+        engine=engine,
+        rss_peak_bytes=12_345_678,
+    )
+    assert len(engine.calls) == 1
+    assert engine.calls[0].startup.init_failed is True
+    assert "Startup barrier exceeded 5.0s limit (5.500s)" in (engine.calls[0].startup.init_error_message or "")
+    assert res.status == TerminalStatus.FAILED
+    assert res.sub_status == SubStatus.RESOURCE_GUARD_INIT_FAILED
+    assert res.termination_reason == TerminationReason.SIGKILL_STARTUP_TIMEOUT
+    assert res.resource_violation == ResourceViolation.STARTUP_TIMEOUT_EXCEEDED
+    assert "Startup barrier exceeded 5.0s limit (5.500s)" in (res.error_message or "")
+
+
+def test_s09_exit_zero_with_oracle_refutation() -> None:
+    """S-09: Worker exits 0 claiming feasible, but independent oracle refutes -> FAILED/ORACLE_VALIDATION_FAILED."""
+    g_res = guard(
+        slice_name="case_s09",
+        stdout_text=ipc(
+            status="COMPLETED",
+            is_feasible=1,
+            c4_duration_ns=10_000_000_000,
+            c5_duration_ns=50_000_000,
+            makespan=10,
+            schedule=[[1, 2]],
+        ),
+        exit_code=0,
+        stage_reached=LifecycleStage.CLEANED_UP,
+        success=True,
+        t_spawn=100.0,
+        t_admitted=100.2,
+        t_start=100.5,
+        t_exit=111.0,
+        wall_duration_s=10.5,
+        oom_delta=0,
+        oom_kill_delta=0,
+        memory_events_evidence_state="VALID",
+    )
+    rg = RecordingGuard(g_res)
+    res = execute_guarded_case(
+        case_id="s09",
+        manifest_id="manifest_1",
+        oracle=OracleEvidence(
+            oracle_evaluated=True,
+            oracle_validation_passed=False,
+            is_feasible=0,
+            makespan=10,
+            certificate_valid=False,
+            oracle_error_message="Precedence violation detected in job 2",
+        ),
+        guard=rg,
+        rss_peak_bytes=200_000_000,
+    )
+    assert res.status == TerminalStatus.FAILED
+    assert res.sub_status == SubStatus.ORACLE_VALIDATION_FAILED
+    assert res.termination_reason == TerminationReason.EXIT_ZERO
+    assert res.resource_violation == ResourceViolation.NONE
+
+
+def test_execute_guarded_case_slice_name_derivation_and_override() -> None:
+    """Verify default slice_name derivation and explicit slice_name override."""
+    rg1 = RecordingGuard(guard())
+    execute_guarded_case(case_id="case_77", manifest_id="m1", rss_peak_bytes=100_000, oracle=oracle(), guard=rg1)
+    assert rg1.calls[0]["slice_name"] == "case_77"
+
+    rg2 = RecordingGuard(guard())
+    execute_guarded_case(case_id="88", manifest_id="m1", rss_peak_bytes=100_000, oracle=oracle(), guard=rg2)
+    assert rg2.calls[0]["slice_name"] == "case_88"
+
+    rg3 = RecordingGuard(guard())
+    execute_guarded_case(
+        case_id="88", manifest_id="m1", rss_peak_bytes=100_000, oracle=oracle(), guard=rg3, slice_name="custom_slice"
+    )
+    assert rg3.calls[0]["slice_name"] == "custom_slice"
+
+
+def test_execute_guarded_case_argument_validation() -> None:
+    """Pre-execution validation fails closed before invoking guard (B-01 included)."""
+    rg = RecordingGuard(guard())
+
+    with pytest.raises(TypeError, match="rss_peak_bytes"):
+        execute_guarded_case(case_id="c1", manifest_id="m1", oracle=oracle(), guard=rg)  # type: ignore[call-arg]
+
+    with pytest.raises(GuardedCaseRunnerError, match="rss_peak_bytes"):
+        execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=None, oracle=oracle(), guard=rg)  # type: ignore[arg-type]
+
+    with pytest.raises(GuardedCaseRunnerError, match="rss_peak_bytes"):
+        execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=True, oracle=oracle(), guard=rg)  # type: ignore[arg-type]
+
+    with pytest.raises(GuardedCaseRunnerError, match="case_id and manifest_id"):
+        execute_guarded_case(case_id="", manifest_id="m1", rss_peak_bytes=100_000, oracle=oracle(), guard=rg)
+
+    with pytest.raises(GuardedCaseRunnerError, match="case_id and manifest_id"):
+        execute_guarded_case(case_id="c1", manifest_id="", rss_peak_bytes=100_000, oracle=oracle(), guard=rg)
+
+    with pytest.raises(GuardedCaseRunnerError, match="rss_peak_bytes"):
+        execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=-1, oracle=oracle(), guard=rg)
+
+    with pytest.raises(GuardedCaseRunnerError, match="OracleEvidence"):
+        execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=100_000, oracle=None, guard=rg)  # type: ignore[arg-type]
+
+    assert rg.calls == []
+
+
+def test_execute_guarded_case_unreaped_worker_cannot_complete() -> None:
+    """Unreaped worker cannot be decided as COMPLETED."""
+    g_res = guard(reap_confirmed_after_watchdog=False, t_exit=None)
+    rg = RecordingGuard(g_res)
+    with pytest.raises(GuardedCaseRunnerError, match="cleanup or reap proof"):
+        execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=100_000, oracle=oracle(), guard=rg)
+
+
+def test_execute_guarded_case_active_rss_validation() -> None:
+    """B-02: Active RSS intervention requires measured peak RSS >= 1 GiB, no watchdog, and SIGKILL before deadline."""
+    rg1 = RecordingGuard(guard(success=False, exit_code=-signal.SIGKILL, stdout_text=""))
+    with pytest.raises(GuardedCaseRunnerError, match="rss_peak_bytes >= 1 GiB"):
+        execute_guarded_case(
+            case_id="c1",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            guard=rg1,
+            rss_peak_bytes=500_000_000,
+            active_rss_intervention=True,
+        )
+
+    rg2 = RecordingGuard(guard(
+        success=False,
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        watchdog_triggered=True,
+        worker_alive_at_deadline=True,
+        watchdog_kill_request_accepted=True,
+        reap_confirmed_after_watchdog=True,
+    ))
+    with pytest.raises(GuardedCaseRunnerError, match="conflicts with watchdog trigger"):
+        execute_guarded_case(
+            case_id="c1",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            guard=rg2,
+            rss_peak_bytes=1_073_741_824,
+            active_rss_intervention=True,
+        )
+
+    # Normal exit_code=0 cannot be fabricated as SIGKILL_SUPERVISOR_MEMORY
+    rg_exit0 = RecordingGuard(guard(success=True, exit_code=0))
+    with pytest.raises(GuardedCaseRunnerError, match="conflicts with guard execution evidence"):
+        execute_guarded_case(
+            case_id="c1",
+            manifest_id="m1",
+            oracle=oracle(),
+            guard=rg_exit0,
+            rss_peak_bytes=1_073_741_824,
+            active_rss_intervention=True,
+        )
+
+    # Abnormal exit_code=1 cannot be fabricated as SIGKILL_SUPERVISOR_MEMORY
+    rg_exit1 = RecordingGuard(guard(success=False, exit_code=1, stdout_text="", stage_reached=LifecycleStage.CLEANED_UP))
+    with pytest.raises(GuardedCaseRunnerError, match="conflicts with guard execution evidence"):
+        execute_guarded_case(
+            case_id="c1",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            guard=rg_exit1,
+            rss_peak_bytes=1_073_741_824,
+            active_rss_intervention=True,
+        )
+
+    # Pre-start failure (t_start=None) cannot be fabricated as SIGKILL_SUPERVISOR_MEMORY
+    rg_prestart = RecordingGuard(guard(
+        success=False,
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        t_start=None,
+        stage_reached=LifecycleStage.FAILED,
+    ))
+    with pytest.raises(GuardedCaseRunnerError, match="conflicts with guard execution evidence"):
+        execute_guarded_case(
+            case_id="c1",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            guard=rg_prestart,
+            rss_peak_bytes=1_073_741_824,
+            active_rss_intervention=True,
+        )
+
+
+def test_b03_startup_timeout_preserves_primary_and_secondary_errors() -> None:
+    """B-03: T_start - T_spawn > 5.0s sets init_failed=True and preserves primary, integrity, and cleanup errors."""
+    g_res = guard(
+        slice_name="case_b03_startup",
+        stdout_text="",
+        exit_code=-signal.SIGKILL,
+        stage_reached=LifecycleStage.FAILED,
+        success=False,
+        t_spawn=100.0,
+        t_admitted=100.5,
+        t_start=105.5,
+        t_exit=106.0,
+        t_reap_confirmed=106.0,
+        oom_delta=None,
+        oom_kill_delta=None,
+        memory_events_evidence_state="INVALID",
+        memory_events_integrity_error="counter oom_kill missing",
+        cleanup_error="cgroup slice not empty (populated != 0)",
+        error_message="Startup barrier exceeded 5.0s limit (5.500s)",
+    )
+    rg = RecordingGuard(g_res)
+    engine = RecordingEngine()
+    res = execute_guarded_case(
+        case_id="b03_startup",
+        manifest_id="m1",
+        rss_peak_bytes=10_000,
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=rg,
+        engine=engine,
+    )
+    assert len(engine.calls) == 1
+    inp = engine.calls[0]
+    assert inp.startup.init_failed is True
+    assert inp.startup.is_timed_out is True
+    assert inp.exit_evidence.reaped is True
+    assert "Startup barrier exceeded 5.0s limit (5.500s)" in (inp.startup.init_error_message or "")
+    assert "counter oom_kill missing" in (inp.startup.init_error_message or "")
+    assert "cgroup slice not empty (populated != 0)" in (inp.startup.init_error_message or "")
+    assert res.status == TerminalStatus.FAILED
+    assert res.sub_status == SubStatus.RESOURCE_GUARD_INIT_FAILED
+    assert res.termination_reason == TerminationReason.SIGKILL_STARTUP_TIMEOUT
+    assert res.resource_violation == ResourceViolation.STARTUP_TIMEOUT_EXCEEDED
+    assert "Startup barrier exceeded 5.0s limit (5.500s)" in (res.error_message or "")
+    assert "counter oom_kill missing" in (res.error_message or "")
+    assert "cgroup slice not empty (populated != 0)" in (res.error_message or "")
+
+
+def test_b03_cleanup_failure_after_worker_ipc_reaches_cleanup_failed() -> None:
+    """B-03: Cleanup failure is not blocked by worker IPC status or malformed output and preserves reaped state."""
+    # Case 1: Worker exited 1 with COMPLETED IPC and cleanup failed
+    g_res1 = guard(
+        slice_name="case_b03_cleanup1",
+        stdout_text=ipc(status="COMPLETED"),
+        exit_code=1,
+        stage_reached=LifecycleStage.FAILED,
+        success=False,
+        t_exit=105.0,
+        t_reap_confirmed=105.0,
+        cleanup_error="rmdir failed: Device or resource busy",
+        error_message="Worker exited with code 1",
+    )
+    engine1 = RecordingEngine()
+    res1 = execute_guarded_case(
+        case_id="b03_cleanup1",
+        manifest_id="m1",
+        rss_peak_bytes=100_000,
+        oracle=oracle(),
+        guard=RecordingGuard(g_res1),
+        engine=engine1,
+    )
+    assert engine1.calls[0].exit_evidence.reaped is True
+    assert res1.status == TerminalStatus.FAILED
+    assert res1.sub_status == SubStatus.CLEANUP_FAILED
+    assert res1.termination_reason == TerminationReason.EXIT_NONZERO
+    assert "rmdir failed" in (res1.error_message or "")
+
+    # Case 2: Worker exited 0 with malformed IPC and cleanup failed
+    g_res2 = guard(
+        slice_name="case_b03_cleanup2",
+        stdout_text="{truncated json\n",
+        exit_code=0,
+        stage_reached=LifecycleStage.FAILED,
+        success=False,
+        t_exit=105.0,
+        t_reap_confirmed=105.0,
+        cleanup_error="cgroup slice not empty",
+        error_message="cgroup slice not empty",
+    )
+    engine2 = RecordingEngine()
+    res2 = execute_guarded_case(
+        case_id="b03_cleanup2",
+        manifest_id="m1",
+        rss_peak_bytes=100_000,
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=RecordingGuard(g_res2),
+        engine=engine2,
+    )
+    assert engine2.calls[0].exit_evidence.reaped is True
+    assert res2.status == TerminalStatus.FAILED
+    assert res2.sub_status == SubStatus.CLEANUP_FAILED
+    assert res2.termination_reason == TerminationReason.EXIT_ZERO
+    assert "cgroup slice not empty" in (res2.error_message or "")
+    assert "Invalid worker IPC JSON" in (res2.error_message or "")
+
+
+def test_execute_guarded_case_ipc_conflicts_fail_closed() -> None:
+    """Worker IPC with conflicting case_id or manifest_id fails closed before issuing decision."""
+    g_res = guard(stdout_text=ipc(case_id="case_mismatch", manifest_id="manifest_1"))
+    rg = RecordingGuard(g_res)
+    with pytest.raises(GuardedCaseRunnerError, match="Conflicting IPC case_id"):
+        execute_guarded_case(
+            case_id="case_expected", manifest_id="manifest_1", rss_peak_bytes=100_000, oracle=oracle(), guard=rg
+        )
+
+
+def test_execute_guarded_case_end_to_end_with_real_guard_lifecycle(tmp_path: Path) -> None:
+    """End-to-end integration through real CgroupV2LifecycleGuard execution path."""
+    import io
+
+    cgroup_root = tmp_path / "sys_fs_cgroup" / "qit_benchmark"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    (cgroup_root / "cgroup.controllers").write_text("memory io pids\n", encoding="utf-8")
+    (cgroup_root / "cgroup.subtree_control").write_text("memory\n", encoding="utf-8")
+    (cgroup_root / "cgroup.procs").write_text("", encoding="utf-8")
+
+    class TestDoubleProcess:
+        def __init__(self, stdout_payload: str) -> None:
+            self.pid = 98765
+            self.returncode: int | None = None
+            self._stdout_payload = stdout_payload
+            self.stdin = io.StringIO()
+
+        def poll(self) -> int | None:
+            return self.returncode
+
+        def wait(self, timeout: float | None = None) -> int:
+            if self.returncode is None:
+                self.returncode = 0
+            return self.returncode
+
+        def communicate(self, input: str | None = None, timeout: float | None = None) -> tuple[str, str]:
+            if self.returncode is None:
+                self.returncode = 0
+            slice_d = cgroup_root / "case_e2e"
+            (slice_d / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+            (slice_d / "cgroup.procs").write_text("", encoding="utf-8")
+            return self._stdout_payload, ""
+
+    cfg = CgroupGuardConfig(
+        cgroup_root=cgroup_root,
+        startup_timeout_s=5.0,
+        kill_timeout_s=2.0,
+    )
+    guard_inst = CgroupV2LifecycleGuard(
+        config=cfg,
+        delegation_verifier=lambda p: True,
+    )
+
+    ipc_output = ipc(case_id="case_e2e", manifest_id="manifest_e2e")
+    test_proc = TestDoubleProcess(ipc_output)
+
+    def fake_spawn(*args: object, **kwargs: object) -> TestDoubleProcess:
+        slice_d = cgroup_root / "case_e2e"
+        slice_d.mkdir(parents=True, exist_ok=True)
+        (slice_d / "cgroup.events").write_text("populated 1\n", encoding="utf-8")
+        (slice_d / "cgroup.procs").write_text(f"{test_proc.pid}\n", encoding="utf-8")
+        (slice_d / "memory.events").write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+        (slice_d / "memory.max").write_text("1073741824\n", encoding="utf-8")
+        (slice_d / "memory.swap.max").write_text("0\n", encoding="utf-8")
+        return test_proc
+
+    guard_inst.spawn_dormant_worker = fake_spawn  # type: ignore[assignment]
+
+    engine = RecordingEngine()
+    result = execute_guarded_case(
+        case_id="case_e2e",
+        manifest_id="manifest_e2e",
+        worker_args=["--synthetic-flag"],
+        oracle=OracleEvidence(
+            oracle_evaluated=True,
+            oracle_validation_passed=True,
+            is_feasible=1,
+            makespan=10,
+        ),
+        guard=guard_inst,
+        engine=engine,
+        rss_peak_bytes=100_000_000,
+    )
+
+    assert result.status == TerminalStatus.COMPLETED
+    assert result.sub_status == SubStatus.SUCCESS
+    assert result.termination_reason == TerminationReason.EXIT_ZERO
+    assert result.resource_violation == ResourceViolation.NONE
+    assert len(engine.calls) == 1
+    assert engine.calls[0].case_id == "case_e2e"
+    assert engine.calls[0].manifest_id == "manifest_e2e"
+
+
+def test_real_guard_synthetic_fs_watchdog_expiry_keeps_unknown_termination(tmp_path: Path) -> None:
+    """B-04: Real CgroupV2LifecycleGuard on synthetic fs produces watchdog_kill_completed=None -> UNKNOWN_TERMINATION."""
+    import io
+    import subprocess
+
+    cgroup_root = tmp_path / "sys_fs_cgroup" / "qit_benchmark"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    (cgroup_root / "cgroup.controllers").write_text("memory io pids\n", encoding="utf-8")
+    (cgroup_root / "cgroup.subtree_control").write_text("memory\n", encoding="utf-8")
+    (cgroup_root / "cgroup.procs").write_text("", encoding="utf-8")
+
+    now = [100.0]
+
+    def fake_time() -> float:
+        return now[0]
+
+    class HangingDoubleProcess:
+        def __init__(self) -> None:
+            self.pid = 54321
+            self.returncode: int | None = None
+            self.stdin = io.StringIO()
+
+        def poll(self) -> int | None:
+            return self.returncode
+
+        def kill(self) -> None:
+            self.returncode = -signal.SIGKILL
+            slice_d = cgroup_root / "case_wd_e2e"
+            (slice_d / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+            (slice_d / "cgroup.procs").write_text("", encoding="utf-8")
+
+        def wait(self, timeout: float | None = None) -> int:
+            if self.returncode is None:
+                self.returncode = -signal.SIGKILL
+            return self.returncode
+
+        def communicate(self, input: str | None = None, timeout: float | None = None) -> tuple[str, str]:
+            now[0] += 32.5
+            raise subprocess.TimeoutExpired(cmd=["worker"], timeout=32.0, output="", stderr="")
+
+    cfg = CgroupGuardConfig(
+        cgroup_root=cgroup_root,
+        startup_timeout_s=5.0,
+        watchdog_timeout_s=32.0,
+        kill_timeout_s=2.0,
+    )
+    guard_inst = CgroupV2LifecycleGuard(
+        config=cfg,
+        time_provider=fake_time,
+        delegation_verifier=lambda p: True,
+    )
+    test_proc = HangingDoubleProcess()
+
+    def fake_spawn(*args: object, **kwargs: object) -> HangingDoubleProcess:
+        slice_d = cgroup_root / "case_wd_e2e"
+        slice_d.mkdir(parents=True, exist_ok=True)
+        (slice_d / "cgroup.events").write_text("populated 1\n", encoding="utf-8")
+        (slice_d / "cgroup.procs").write_text(f"{test_proc.pid}\n", encoding="utf-8")
+        (slice_d / "cgroup.kill").write_text("0\n", encoding="utf-8")
+        (slice_d / "memory.events").write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+        (slice_d / "memory.max").write_text("1073741824\n", encoding="utf-8")
+        (slice_d / "memory.swap.max").write_text("0\n", encoding="utf-8")
+        return test_proc
+
+    guard_inst.spawn_dormant_worker = fake_spawn  # type: ignore[assignment]
+
+    engine = RecordingEngine()
+    result = execute_guarded_case(
+        case_id="wd_e2e",
+        manifest_id="manifest_e2e",
+        rss_peak_bytes=250_000_000,
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=guard_inst,
+        engine=engine,
+    )
+
+    assert len(engine.calls) == 1
+    assert engine.calls[0].watchdog.watchdog_triggered is True
+    assert engine.calls[0].watchdog.watchdog_kill_completed is True
+    assert engine.calls[0].watchdog.reap_confirmed_after_watchdog is True
+    assert engine.calls[0].causality.proven_mechanism == "UNKNOWN"
+    assert result.status == TerminalStatus.TIMEOUT
+    assert result.sub_status == SubStatus.WATCHDOG_KILLED
+    assert result.termination_reason == TerminationReason.UNKNOWN_TERMINATION
+    assert result.resource_violation == ResourceViolation.WATCHDOG_TIMEOUT_EXCEEDED
+
+
+def test_real_guard_synthetic_fs_cleanup_failure_produces_cleanup_failed(tmp_path: Path) -> None:
+    """B-03: Real CgroupV2LifecycleGuard cleanup failure (populated=1) produces FAILED/CLEANUP_FAILED."""
+    import io
+
+    cgroup_root = tmp_path / "sys_fs_cgroup" / "qit_benchmark"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    (cgroup_root / "cgroup.controllers").write_text("memory io pids\n", encoding="utf-8")
+    (cgroup_root / "cgroup.subtree_control").write_text("memory\n", encoding="utf-8")
+    (cgroup_root / "cgroup.procs").write_text("", encoding="utf-8")
+
+    now = [200.0]
+
+    def fake_time() -> float:
+        now[0] += 0.5
+        return now[0]
+
+    class StuckGrandchildProcess:
+        def __init__(self, stdout_payload: str) -> None:
+            self.pid = 67890
+            self.returncode: int | None = None
+            self._stdout_payload = stdout_payload
+            self.stdin = io.StringIO()
+
+        def poll(self) -> int | None:
+            return self.returncode
+
+        def wait(self, timeout: float | None = None) -> int:
+            if self.returncode is None:
+                self.returncode = 0
+            return self.returncode
+
+        def communicate(self, input: str | None = None, timeout: float | None = None) -> tuple[str, str]:
+            self.returncode = 0
+            # Leave populated 1 so verify_cgroup_empty fails!
+            return self._stdout_payload, ""
+
+    cfg = CgroupGuardConfig(
+        cgroup_root=cgroup_root,
+        startup_timeout_s=5.0,
+        kill_timeout_s=0.1,
+    )
+    guard_inst = CgroupV2LifecycleGuard(
+        config=cfg,
+        time_provider=fake_time,
+        delegation_verifier=lambda p: True,
+    )
+    test_proc = StuckGrandchildProcess(ipc(case_id="case_cleanup_e2e", manifest_id="manifest_e2e"))
+
+    def fake_spawn(*args: object, **kwargs: object) -> StuckGrandchildProcess:
+        slice_d = cgroup_root / "case_cleanup_e2e"
+        slice_d.mkdir(parents=True, exist_ok=True)
+        (slice_d / "cgroup.events").write_text("populated 1\n", encoding="utf-8")
+        (slice_d / "cgroup.procs").write_text(f"{test_proc.pid}\n", encoding="utf-8")
+        (slice_d / "memory.events").write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+        (slice_d / "memory.max").write_text("1073741824\n", encoding="utf-8")
+        (slice_d / "memory.swap.max").write_text("0\n", encoding="utf-8")
+        return test_proc
+
+    guard_inst.spawn_dormant_worker = fake_spawn  # type: ignore[assignment]
+
+    engine = RecordingEngine()
+    result = execute_guarded_case(
+        case_id="case_cleanup_e2e",
+        manifest_id="manifest_e2e",
+        rss_peak_bytes=150_000_000,
+        oracle=oracle(),
+        guard=guard_inst,
+        engine=engine,
+    )
+
+    assert len(engine.calls) == 1
+    assert engine.calls[0].infrastructure.cleanup_failed is True
+    assert engine.calls[0].exit_evidence.reaped is True
+    assert result.status == TerminalStatus.FAILED
+    assert result.sub_status == SubStatus.CLEANUP_FAILED
+    assert result.termination_reason == TerminationReason.EXIT_ZERO
+    assert "populated != 0" in (result.error_message or "")
+
+
