@@ -165,11 +165,19 @@ class CgroupV2LifecycleGuard:
         process_factory: Callable[..., Any] | None = None,
         signal_sender: Callable[[int, int], None] | None = None,
         time_provider: Callable[[], float] | None = None,
+        pidfd_opener: Callable[[int, int], int] | None = None,
+        pidfd_sender: Callable[[int, int], None] | None = None,
+        identity_verifier: Callable[[int, Path], bool] | None = None,
+        delegation_verifier: Callable[[Path], bool] | None = None,
     ) -> None:
         self.config = config or CgroupGuardConfig()
         self._process_factory = process_factory or subprocess.Popen
         self._signal_sender = signal_sender or os.kill
         self._time = time_provider or time.monotonic
+        self._pidfd_opener = pidfd_opener
+        self._pidfd_sender = pidfd_sender
+        self._identity_verifier = identity_verifier
+        self._delegation_verifier = delegation_verifier
 
     # --- Path & Security Validation ---
 
@@ -186,11 +194,162 @@ class CgroupV2LifecycleGuard:
         if ".." in slice_name or "/" in slice_name or "\\" in slice_name:
             raise CgroupSecurityError(f"Path traversal detected in slice_name: {slice_name!r}")
 
+    def _verify_host_cgroup_delegation(self, resolved: Path) -> None:
+        """Verify genuine Linux cgroup v2 delegation and memory controller on host filesystem (F-02)."""
+        # 1. Verify cgroup2 mount in /proc/mounts
+        mounts_file = Path("/proc/mounts")
+        if mounts_file.exists():
+            is_cgroup2 = False
+            try:
+                for line in mounts_file.read_text(encoding="utf-8").splitlines():
+                    parts = line.split()
+                    if len(parts) >= 3 and parts[2] == "cgroup2":
+                        mount_point = Path(parts[1]).resolve()
+                        if resolved == mount_point or mount_point in resolved.parents:
+                            is_cgroup2 = True
+                            break
+            except Exception as exc:
+                raise CgroupSecurityError(f"Failed to inspect /proc/mounts for cgroup2 filesystem: {exc}") from exc
+            if not is_cgroup2:
+                raise CgroupSecurityError(f"cgroup_root '{resolved}' is not mounted on a genuine cgroup2 filesystem")
+
+        # 2. Verify cgroup.controllers exists and contains 'memory'
+        controllers_file = resolved / "cgroup.controllers"
+        if not controllers_file.exists():
+            raise CgroupSecurityError(f"Delegated control file 'cgroup.controllers' missing in '{resolved}'")
+        try:
+            controllers = controllers_file.read_text(encoding="utf-8").split()
+            if "memory" not in controllers:
+                raise CgroupSecurityError(f"'memory' controller not available in 'cgroup.controllers' in '{resolved}'")
+        except CgroupSecurityError:
+            raise
+        except Exception as exc:
+            raise CgroupSecurityError(f"Failed to read 'cgroup.controllers' in '{resolved}': {exc}") from exc
+
+        # 3. Verify cgroup.subtree_control exists and allows memory distribution
+        subtree_file = resolved / "cgroup.subtree_control"
+        if not subtree_file.exists():
+            raise CgroupSecurityError(f"Delegated control file 'cgroup.subtree_control' missing in '{resolved}'")
+        try:
+            subtree_controllers = subtree_file.read_text(encoding="utf-8").split()
+            if "memory" not in subtree_controllers and not os.access(subtree_file, os.W_OK):
+                raise CgroupSecurityError(
+                    f"'memory' controller is neither active in nor writable to 'cgroup.subtree_control' in '{resolved}'"
+                )
+        except CgroupSecurityError:
+            raise
+        except Exception as exc:
+            raise CgroupSecurityError(f"Failed to read 'cgroup.subtree_control' in '{resolved}': {exc}") from exc
+
+        # 4. Verify cgroup.procs exists
+        procs_file = resolved / "cgroup.procs"
+        if not procs_file.exists():
+            raise CgroupSecurityError(f"Delegated control file 'cgroup.procs' missing in '{resolved}'")
+
+    def validate_cgroup_root(self, root: Path | str | None = None) -> Path:
+        """Validate that cgroup_root is an authorized delegated cgroup v2 root (NB-05 / F-02).
+
+        Enforces:
+        - Must be a non-empty Path.
+        - Rejects symlink roots and symlinked path components.
+        - Rejects filesystem root '/'.
+        - Rejects bare unisolated root cgroup '/sys/fs/cgroup' itself (must be a delegated subslice).
+        - Rejects forbidden system paths (/etc, /bin, /sbin, /usr, /boot, /dev, /proc, /root).
+        - Rejects paths under /sys that are not under /sys/fs/cgroup.
+        - If root exists, must be a directory and accessible (delegated permissions).
+        - Enforces genuine cgroup v2 delegation: cgroup2 filesystem mount, cgroup.controllers
+          containing 'memory', cgroup.subtree_control enabling memory, and cgroup.procs.
+        - In synthetic test environments, delegates to configured delegation_verifier.
+
+        Returns:
+            Resolved Path of the validated cgroup root.
+
+        Raises:
+            CgroupSecurityError: On any unauthorized, symlinked, non-delegated, or fake root.
+        """
+        target = root if root is not None else self.config.cgroup_root
+        if not isinstance(target, (str, Path)) or not str(target).strip():
+            raise CgroupSecurityError("cgroup_root must be a non-empty path")
+
+        path_obj = Path(target)
+        if not path_obj.is_absolute():
+            raise CgroupSecurityError(f"cgroup_root must be an absolute path: '{target}'")
+
+        if path_obj.is_symlink():
+            raise CgroupSecurityError(f"cgroup_root cannot be a symlink: '{target}'")
+
+        resolved = path_obj.resolve()
+
+        if resolved == Path("/"):
+            raise CgroupSecurityError("cgroup_root cannot be filesystem root '/'")
+
+        forbidden_roots = (
+            Path("/etc"),
+            Path("/bin"),
+            Path("/sbin"),
+            Path("/usr"),
+            Path("/boot"),
+            Path("/dev"),
+            Path("/proc"),
+            Path("/root"),
+        )
+        for fb in forbidden_roots:
+            if resolved == fb or fb in resolved.parents:
+                raise CgroupSecurityError(
+                    f"cgroup_root '{resolved}' is in an unauthorized system path '{fb}'"
+                )
+
+        if resolved in (Path("/sys"), Path("/sys/fs"), Path("/sys/fs/cgroup")):
+            raise CgroupSecurityError(
+                f"cgroup_root cannot be bare root cgroup '{resolved}'; must be a dedicated delegated subslice"
+            )
+
+        if Path("/sys") in resolved.parents:
+            try:
+                rel = resolved.relative_to(Path("/sys/fs/cgroup"))
+                if len(rel.parts) < 1:
+                    raise CgroupSecurityError(
+                        f"cgroup_root '{resolved}' must be a dedicated subslice under '/sys/fs/cgroup'"
+                    )
+            except ValueError:
+                raise CgroupSecurityError(
+                    f"cgroup_root '{resolved}' under /sys is outside '/sys/fs/cgroup'"
+                )
+
+        curr = path_obj
+        while curr != curr.parent:
+            if curr.is_symlink():
+                raise CgroupSecurityError(f"Symlink rejected in cgroup_root path: '{curr}'")
+            curr = curr.parent
+
+        if resolved.exists():
+            if not resolved.is_dir():
+                raise CgroupSecurityError(f"cgroup_root '{resolved}' is not a directory")
+            if not os.access(resolved, os.W_OK | os.X_OK):
+                raise CgroupSecurityError(
+                    f"cgroup_root '{resolved}' is not writable/accessible (lacks delegation authority)"
+                )
+        else:
+            raise CgroupSecurityError(f"cgroup_root '{resolved}' does not exist")
+
+        # Genuine delegation verification (F-02)
+        if self._delegation_verifier is not None:
+            try:
+                is_valid = bool(self._delegation_verifier(resolved))
+            except Exception as exc:
+                raise CgroupSecurityError(f"Delegation verification failed for '{resolved}': {exc}") from exc
+            if not is_valid:
+                raise CgroupSecurityError(f"cgroup_root '{resolved}' failed delegated cgroup v2 verification")
+        else:
+            self._verify_host_cgroup_delegation(resolved)
+
+        return resolved
+
     def resolve_slice_dir(self, slice_name: str) -> Path:
         """Resolve slice directory under root, rejecting symlinks and path escapes."""
         self.validate_slice_name(slice_name)
-        root_resolved = self.config.cgroup_root.resolve()
-        candidate = (self.config.cgroup_root / slice_name).resolve()
+        root_resolved = self.validate_cgroup_root(self.config.cgroup_root)
+        candidate = (root_resolved / slice_name).resolve()
 
         # Check containment
         try:
@@ -371,7 +530,7 @@ class CgroupV2LifecycleGuard:
     # --- cgroup Telemetry & Cleanup ---
 
     def parse_cgroup_events(self, slice_dir: Path) -> dict[str, int]:
-        """Parse key-value counters from cgroup.events."""
+        """Parse key-value counters from cgroup.events with duplicate key and value validation (NB-06, NB-07)."""
         events_file = slice_dir / "cgroup.events"
         if not events_file.exists():
             raise CgroupGuardError(f"'cgroup.events' missing in '{slice_dir}'")
@@ -391,7 +550,17 @@ class CgroupV2LifecycleGuard:
                 raise CgroupGuardError(
                     f"Invalid key-value entry in 'cgroup.events' in '{slice_dir}': {line!r}"
                 )
-            res[parts[0]] = int(parts[1])
+            key, val_str = parts[0], parts[1]
+            if key in res:
+                raise CgroupGuardError(
+                    f"Duplicate key '{key}' detected in 'cgroup.events' in '{slice_dir}'"
+                )
+            val = int(val_str)
+            if key == "populated" and val not in (0, 1):
+                raise CgroupGuardError(
+                    f"Invalid value '{val}' for 'populated' in 'cgroup.events' in '{slice_dir}': must be 0 or 1"
+                )
+            res[key] = val
         return res
 
     def parse_memory_events(self, slice_dir: Path) -> dict[str, int]:
@@ -410,33 +579,133 @@ class CgroupV2LifecycleGuard:
             return {}
         return res
 
+    def _is_proc_in_slice(self, pid: int, slice_dir: Path) -> bool:
+        """Strictly verify if /proc/<pid>/cgroup leaf component exactly matches slice_dir name (F-01)."""
+        proc_cgroup = Path(f"/proc/{pid}/cgroup")
+        if not proc_cgroup.exists():
+            return False
+        try:
+            content = proc_cgroup.read_text(encoding="utf-8")
+            expected_name = slice_dir.name
+            for line in content.splitlines():
+                line = line.strip()
+                if line.startswith("0::") or line.startswith("0:"):
+                    parts = line.split(":", 2)
+                    if len(parts) == 3:
+                        cgroup_rel = parts[2].strip().strip("/")
+                        rel_parts = Path(cgroup_rel).parts
+                        if rel_parts and rel_parts[-1] == expected_name:
+                            return True
+            return False
+        except Exception:
+            return False
+
+    def verify_process_identity(
+        self,
+        pid: int,
+        slice_dir: Path,
+        proc: Any | None = None,
+    ) -> bool:
+        """Verify process identity and slice membership before signal dispatch (NB-04 / F-01)."""
+        if pid <= 1 or pid == os.getpid():
+            return False
+
+        # Direct managed child check
+        if proc is not None and getattr(proc, "pid", None) == pid:
+            if hasattr(proc, "poll") and proc.poll() is not None:
+                # Already reaped or terminated child: signaling PID is unsafe (PID reuse risk)
+                return False
+            # Child handle is alive and actively managed
+            return True
+
+        # Custom identity verifier callback (for synthetic tests or environment verifier)
+        if self._identity_verifier is not None:
+            try:
+                return bool(self._identity_verifier(pid, slice_dir))
+            except Exception:
+                return False
+
+        # Host Linux /proc/<pid>/cgroup leaf-path exact matching (no substring match!)
+        return self._is_proc_in_slice(pid, slice_dir)
+
+    def safe_signal_process(
+        self,
+        pid: int,
+        sig: int = signal.SIGKILL,
+        slice_dir: Path | None = None,
+        proc: Any | None = None,
+    ) -> bool:
+        """Safely transmit signal using pinned pidfd with post-open verification; NO raw os.kill fallback (F-01)."""
+        if pid <= 1 or pid == os.getpid():
+            return False
+
+        # Reaped child protection: if child is already reaped, never signal its stale PID
+        if proc is not None and getattr(proc, "pid", None) == pid:
+            if hasattr(proc, "poll") and proc.poll() is not None:
+                return False
+
+        # Obtain pidfd opener and sender
+        opener = self._pidfd_opener
+        sender = self._pidfd_sender
+        if opener is None and hasattr(os, "pidfd_open"):
+            opener = getattr(os, "pidfd_open")
+        if sender is None and hasattr(signal, "pidfd_send_signal"):
+            sender = getattr(signal, "pidfd_send_signal")
+
+        # F-01 requirement 4: If pidfd mechanism is not available, raw os.kill fallback is STRICTLY PROHIBITED
+        if opener is None or sender is None:
+            return False
+
+        # Open pidfd FIRST to pin the kernel process descriptor before identity verification (prevents TOCTOU)
+        pfd: int | None = None
+        try:
+            pfd = opener(pid, 0)
+        except (OSError, ProcessLookupError, PermissionError):
+            return False
+
+        try:
+            # While pfd is OPEN (task struct pinned), verify process identity
+            is_verified = False
+            if proc is not None and getattr(proc, "pid", None) == pid:
+                if hasattr(proc, "poll") and proc.poll() is None:
+                    is_verified = True
+            elif self._identity_verifier is not None:
+                try:
+                    is_verified = bool(self._identity_verifier(pid, slice_dir))
+                except Exception:
+                    is_verified = False
+            elif slice_dir is not None:
+                is_verified = self._is_proc_in_slice(pid, slice_dir)
+
+            if not is_verified:
+                # Process identity could not be verified for this open descriptor; abort without signaling
+                return False
+
+            # Dispatch signal strictly to the verified pinned pidfd
+            try:
+                sender(pfd, sig)
+                return True
+            except (ProcessLookupError, PermissionError, OSError):
+                return False
+        finally:
+            try:
+                os.close(pfd)
+            except Exception:
+                pass
+
     def kill_cgroup_processes(self, slice_dir: Path, proc: Any | None = None) -> None:
-        """Terminate all processes in the cgroup slice fail-closed."""
-        # 1. cgroup.kill interface (Linux 5.14+)
+        """Terminate all processes in the cgroup slice fail-closed (F-01)."""
+        # 1. cgroup.kill interface (Linux 5.14+) - primary atomic kernel mechanism
         kill_file = slice_dir / "cgroup.kill"
+        cgroup_kill_succeeded = False
         if kill_file.exists():
             try:
                 kill_file.write_text("1\n", encoding="utf-8")
+                cgroup_kill_succeeded = True
             except Exception:
-                pass
+                cgroup_kill_succeeded = False
 
-        # 2. Iterate remaining PIDs in cgroup.procs
-        procs_file = slice_dir / "cgroup.procs"
-        if procs_file.exists():
-            try:
-                pids = procs_file.read_text(encoding="utf-8").split()
-                for pid_str in pids:
-                    if pid_str.isdigit():
-                        pid = int(pid_str)
-                        if pid > 1 and pid != os.getpid():
-                            try:
-                                self._signal_sender(pid, signal.SIGKILL)
-                            except (ProcessLookupError, PermissionError):
-                                pass
-            except Exception:
-                pass
-
-        # 3. Direct child handle kill (only if alive)
+        # 2. Direct child handle kill (only if alive and not reaped)
         if proc is not None:
             try:
                 is_alive = True
@@ -445,10 +714,23 @@ class CgroupV2LifecycleGuard:
                 if is_alive:
                     if hasattr(proc, "kill"):
                         proc.kill()
-                    elif hasattr(proc, "pid") and proc.pid > 1 and proc.pid != os.getpid():
-                        self._signal_sender(proc.pid, signal.SIGKILL)
+                    elif hasattr(proc, "pid"):
+                        self.safe_signal_process(proc.pid, signal.SIGKILL, slice_dir=slice_dir, proc=proc)
             except (ProcessLookupError, PermissionError):
                 pass
+
+        # 3. If cgroup.kill was not available/failed, iterate remaining PIDs with safe_signal_process (pidfd only, NO raw os.kill)
+        if not cgroup_kill_succeeded:
+            procs_file = slice_dir / "cgroup.procs"
+            if procs_file.exists():
+                try:
+                    pids = procs_file.read_text(encoding="utf-8").split()
+                    for pid_str in pids:
+                        if pid_str.isdigit():
+                            pid = int(pid_str)
+                            self.safe_signal_process(pid, signal.SIGKILL, slice_dir=slice_dir, proc=proc)
+                except Exception:
+                    pass
 
     def verify_cgroup_empty(self, slice_dir: Path, timeout_s: float | None = None) -> bool:
         """Verify that cgroup reports populated=0 and cgroup.procs is empty."""

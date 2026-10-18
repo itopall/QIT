@@ -141,6 +141,20 @@ def mock_guard_env(tmp_path: Path):
     cgroup_root = tmp_path / "sys_fs_cgroup" / "qit_benchmark"
     cgroup_root.mkdir(parents=True, exist_ok=True)
 
+    # Initialize mock cgroup v2 control files in cgroup_root (F-02)
+    (cgroup_root / "cgroup.controllers").write_text("memory io pids\n", encoding="utf-8")
+    (cgroup_root / "cgroup.subtree_control").write_text("memory\n", encoding="utf-8")
+    (cgroup_root / "cgroup.procs").write_text("", encoding="utf-8")
+
+    def mock_delegation_verifier(root: Path) -> bool:
+        controllers_file = root / "cgroup.controllers"
+        subtree_file = root / "cgroup.subtree_control"
+        procs_file = root / "cgroup.procs"
+        if not (controllers_file.exists() and subtree_file.exists() and procs_file.exists()):
+            return False
+        controllers = controllers_file.read_text(encoding="utf-8").split()
+        return "memory" in controllers
+
     config = CgroupGuardConfig(
         cgroup_root=cgroup_root,
         expected_memory_max=EXPECTED_MEMORY_MAX,
@@ -177,6 +191,7 @@ def mock_guard_env(tmp_path: Path):
     def make_guard(
         proc: FakeProcess | None = None,
         time_fn: Callable[[], float] | None = None,
+        delegation_verifier: Callable[[Path], bool] | None = None,
     ) -> tuple[CgroupV2LifecycleGuard, FakeProcess]:
         fake_proc = proc or FakeProcess()
         if not fake_proc.on_terminate_callback:
@@ -190,6 +205,7 @@ def mock_guard_env(tmp_path: Path):
             process_factory=factory,
             signal_sender=fake_kill,
             time_provider=time_fn or time.monotonic,
+            delegation_verifier=delegation_verifier if delegation_verifier is not None else mock_delegation_verifier,
         )
         return guard, fake_proc
 
@@ -198,6 +214,7 @@ def mock_guard_env(tmp_path: Path):
         "config": config,
         "make_guard": make_guard,
         "killed_pids": killed_pids,
+        "delegation_verifier": mock_delegation_verifier,
     }
 
 
@@ -776,3 +793,494 @@ def test_r10_cleanup_verification_failure_never_reports_success(
     result = guard.run_guarded_worker(slice_name=slice_name, raise_on_error=False)
     assert result.success is False
     assert result.stage_reached == LifecycleStage.FAILED
+
+
+# =============================================================================
+# F-01 / NB-04 — PID Reuse, TOCTOU Elimination, and Safe Signaling Tests
+# =============================================================================
+
+
+def test_f01_reaped_child_pid_reuse_protection(mock_guard_env: dict[str, Any]) -> None:
+    """F-01: Reaped child process PID is never signaled even if present in cgroup.procs."""
+    slice_name = "case_f01_reaped"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    proc = FakeProcess(pid=42424, exit_code=0)
+    proc.wait()  # proc is now reaped (proc.poll() == 0)
+
+    (slice_dir / "cgroup.procs").write_text("42424\n", encoding="utf-8")
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+
+    signaled_fds: list[int] = []
+
+    def mock_pidfd_open(pid: int, flags: int) -> int:
+        return 99
+
+    def mock_pidfd_send_signal(fd: int, sig: int) -> None:
+        signaled_fds.append(fd)
+
+    guard, _ = mock_guard_env["make_guard"]()
+    guard._pidfd_opener = mock_pidfd_open
+    guard._pidfd_sender = mock_pidfd_send_signal
+
+    guard.kill_cgroup_processes(slice_dir, proc=proc)
+
+    # Reaped child PID must NEVER be signaled
+    assert len(signaled_fds) == 0
+
+
+def test_f01_pidfd_opened_before_identity_verification(mock_guard_env: dict[str, Any]) -> None:
+    """F-01: pidfd_open is called FIRST to pin task descriptor before identity verification (prevents TOCTOU)."""
+    slice_name = "case_f01_order"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    event_order: list[str] = []
+
+    def mock_pidfd_open(pid: int, flags: int) -> int:
+        event_order.append("pidfd_open")
+        return 55
+
+    def mock_identity_verifier(pid: int, sdir: Path) -> bool:
+        event_order.append("verify_identity")
+        return True
+
+    def mock_pidfd_send_signal(fd: int, sig: int) -> None:
+        event_order.append("send_signal")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    guard._pidfd_opener = mock_pidfd_open
+    guard._pidfd_sender = mock_pidfd_send_signal
+    guard._identity_verifier = mock_identity_verifier
+
+    res = guard.safe_signal_process(12345, signal.SIGKILL, slice_dir=slice_dir)
+    assert res is True
+    assert event_order == ["pidfd_open", "verify_identity", "send_signal"]
+
+
+def test_f01_pidfd_identity_mismatch_aborts_without_signal(mock_guard_env: dict[str, Any]) -> None:
+    """F-01: When pinned pidfd does not match slice identity, no signal is sent and descriptor is closed."""
+    slice_name = "case_f01_mismatch"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    signals_sent: list[tuple[int, int]] = []
+
+    guard, _ = mock_guard_env["make_guard"]()
+    guard._pidfd_opener = lambda pid, flags: 77
+    guard._pidfd_sender = lambda fd, sig: signals_sent.append((fd, sig))
+    guard._identity_verifier = lambda pid, sdir: False  # Identity rejected
+
+    res = guard.safe_signal_process(99999, signal.SIGKILL, slice_dir=slice_dir)
+    assert res is False
+    assert len(signals_sent) == 0
+
+
+def test_f01_missing_pidfd_no_raw_os_kill_fallback(mock_guard_env: dict[str, Any]) -> None:
+    """F-01: When pidfd mechanism is unavailable, raw os.kill fallback is STRICTLY PROHIBITED (fails closed)."""
+    slice_name = "case_f01_no_pidfd"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    raw_kill_called: list[int] = []
+
+    guard, _ = mock_guard_env["make_guard"]()
+    guard._pidfd_opener = None  # pidfd unsupported
+    guard._pidfd_sender = None
+    guard._signal_sender = lambda pid, sig: raw_kill_called.append(pid)
+    guard._identity_verifier = lambda pid, sdir: True
+
+    res = guard.safe_signal_process(88888, signal.SIGKILL, slice_dir=slice_dir)
+    # Must return False and NEVER invoke raw signal sender
+    assert res is False
+    assert len(raw_kill_called) == 0
+
+
+def test_f01_pidfd_open_error_no_raw_os_kill_fallback(mock_guard_env: dict[str, Any]) -> None:
+    """F-01: When pidfd_open raises an error (e.g. process exited/reaped), raw os.kill is NOT invoked."""
+    slice_name = "case_f01_open_err"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    raw_kill_called: list[int] = []
+
+    def broken_opener(pid: int, flags: int) -> int:
+        raise ProcessLookupError("No such process")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    guard._pidfd_opener = broken_opener
+    guard._pidfd_sender = lambda fd, sig: None
+    guard._signal_sender = lambda pid, sig: raw_kill_called.append(pid)
+
+    res = guard.safe_signal_process(77777, signal.SIGKILL, slice_dir=slice_dir)
+    assert res is False
+    assert len(raw_kill_called) == 0
+
+
+def test_f01_cgroup_proc_strict_path_matching_case1_vs_case10(
+    mock_guard_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-01: /proc/<pid>/cgroup leaf matching is strict; case_1 never matches case_10 (no substring bug)."""
+    guard, _ = mock_guard_env["make_guard"]()
+    slice_case1 = mock_guard_env["root"] / "case_1"
+    slice_case10 = mock_guard_env["root"] / "case_10"
+
+    # Simulate /proc/<pid>/cgroup content belonging to case_10
+    proc_cgroup_content = "0::/qit_benchmark/case_10\n"
+
+    def mock_read_text(self_path: Path, *args: Any, **kwargs: Any) -> str:
+        return proc_cgroup_content
+
+    monkeypatch.setattr(Path, "exists", lambda self: True)
+    monkeypatch.setattr(Path, "read_text", mock_read_text)
+
+    # Must NOT match case_1 despite "case_1" being a substring of "case_10"
+    assert guard._is_proc_in_slice(1234, slice_case1) is False
+    # MUST match case_10 exactly
+    assert guard._is_proc_in_slice(1234, slice_case10) is True
+
+
+def test_f01_atomic_cgroup_kill_preferred_path(mock_guard_env: dict[str, Any]) -> None:
+    """F-01: When cgroup.kill exists, writing 1 to cgroup.kill is primary and atomic."""
+    slice_name = "case_f01_atomic_kill"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    kill_file = slice_dir / "cgroup.kill"
+    kill_file.write_text("0\n", encoding="utf-8")
+    (slice_dir / "cgroup.procs").write_text("11111\n", encoding="utf-8")
+
+    pidfd_calls: list[int] = []
+    guard, _ = mock_guard_env["make_guard"]()
+    guard._pidfd_opener = lambda pid, flags: pidfd_calls.append(pid) or 88
+    guard._pidfd_sender = lambda fd, sig: None
+
+    guard.kill_cgroup_processes(slice_dir)
+
+    # cgroup.kill was written with "1\n"
+    assert kill_file.read_text(encoding="utf-8").strip() == "1"
+    # Atomic kill succeeded so individual PID iteration was bypassed
+    assert len(pidfd_calls) == 0
+
+
+def test_f01_cgroup_kill_missing_and_pidfd_missing_fails_cleanup_closed(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    """F-01: When cgroup.kill is missing and pidfd is unsupported, unsafe fallback is rejected and cleanup fails closed."""
+    slice_name = "case_f01_cleanup_fail"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    # No cgroup.kill file; lingering PID in cgroup.procs
+    (slice_dir / "cgroup.procs").write_text("33333\n", encoding="utf-8")
+    (slice_dir / "cgroup.events").write_text("populated 1\n", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    guard._pidfd_opener = None  # No pidfd
+    guard._pidfd_sender = None
+
+    # Cleanup must fail closed rather than unsafely signaling arbitrary PID
+    with pytest.raises(CleanupFailedError):
+        guard.cleanup_slice(slice_dir)
+
+
+# =============================================================================
+# F-02 / NB-05 — Delegated cgroup v2 Root & Controller Verification Tests
+# =============================================================================
+
+
+def test_f02_valid_delegation_evidence_accepted(mock_guard_env: dict[str, Any]) -> None:
+    """F-02: Root with verified cgroup v2 delegation and memory controller is accepted."""
+    guard, _ = mock_guard_env["make_guard"]()
+    validated = guard.validate_cgroup_root(mock_guard_env["root"])
+    assert validated == mock_guard_env["root"].resolve()
+
+
+def test_f02_missing_cgroup2_mount_fails_closed(tmp_path: Path) -> None:
+    """F-02: Target directory lacking genuine cgroup2 mount in /proc/mounts is rejected (default production verifier)."""
+    fake_root = tmp_path / "sys_fs_cgroup" / "fake_slice"
+    fake_root.mkdir(parents=True, exist_ok=True)
+    (fake_root / "cgroup.controllers").write_text("memory\n", encoding="utf-8")
+    (fake_root / "cgroup.subtree_control").write_text("memory\n", encoding="utf-8")
+    (fake_root / "cgroup.procs").write_text("", encoding="utf-8")
+
+    # Production guard without mock delegation verifier
+    guard = CgroupV2LifecycleGuard(config=CgroupGuardConfig(cgroup_root=fake_root))
+
+    with pytest.raises(CgroupSecurityError, match="not mounted on a genuine cgroup2 filesystem"):
+        guard.validate_cgroup_root(fake_root)
+
+
+def test_f02_missing_cgroup_controllers_file_rejected(mock_guard_env: dict[str, Any], tmp_path: Path) -> None:
+    """F-02: Root directory lacking 'cgroup.controllers' is rejected fail-closed."""
+    root_dir = tmp_path / "missing_controllers_cgroup"
+    root_dir.mkdir(parents=True, exist_ok=True)
+    (root_dir / "cgroup.subtree_control").write_text("memory\n", encoding="utf-8")
+    (root_dir / "cgroup.procs").write_text("", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+
+    with pytest.raises(CgroupSecurityError, match="failed delegated cgroup v2 verification"):
+        guard.validate_cgroup_root(root_dir)
+
+
+def test_f02_controllers_lacking_memory_rejected(mock_guard_env: dict[str, Any], tmp_path: Path) -> None:
+    """F-02: 'cgroup.controllers' lacking 'memory' controller is rejected fail-closed."""
+    root_dir = tmp_path / "no_mem_cgroup"
+    root_dir.mkdir(parents=True, exist_ok=True)
+    (root_dir / "cgroup.controllers").write_text("cpu io pids\n", encoding="utf-8")  # No memory
+    (root_dir / "cgroup.subtree_control").write_text("cpu\n", encoding="utf-8")
+    (root_dir / "cgroup.procs").write_text("", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+
+    with pytest.raises(CgroupSecurityError, match="failed delegated cgroup v2 verification"):
+        guard.validate_cgroup_root(root_dir)
+
+
+def test_f02_subtree_control_lacking_memory_rejected(mock_guard_env: dict[str, Any], tmp_path: Path) -> None:
+    """F-02: 'cgroup.subtree_control' lacking memory distribution capability is rejected fail-closed."""
+    root_dir = tmp_path / "no_subtree_mem_cgroup"
+    root_dir.mkdir(parents=True, exist_ok=True)
+    (root_dir / "cgroup.controllers").write_text("memory\n", encoding="utf-8")
+    # Missing subtree_control file
+    (root_dir / "cgroup.procs").write_text("", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+
+    with pytest.raises(CgroupSecurityError, match="failed delegated cgroup v2 verification"):
+        guard.validate_cgroup_root(root_dir)
+
+
+def test_f02_fake_writable_directory_rejected(mock_guard_env: dict[str, Any], tmp_path: Path) -> None:
+    """F-02: A standard writable directory without cgroup2 delegation evidence is rejected."""
+    fake_dir = tmp_path / "plain_writable_directory"
+    fake_dir.mkdir(parents=True, exist_ok=True)
+
+    guard, _ = mock_guard_env["make_guard"]()
+
+    with pytest.raises(CgroupSecurityError):
+        guard.validate_cgroup_root(fake_dir)
+
+
+def test_f02_bare_root_cgroup_rejected(mock_guard_env: dict[str, Any]) -> None:
+    """F-02: Bare root cgroup /sys/fs/cgroup itself is rejected (must be a dedicated delegated subslice)."""
+    guard, _ = mock_guard_env["make_guard"]()
+
+    with pytest.raises(CgroupSecurityError, match="cannot be bare root cgroup"):
+        guard.validate_cgroup_root(Path("/sys/fs/cgroup"))
+
+
+def test_f02_filesystem_root_rejected(mock_guard_env: dict[str, Any]) -> None:
+    """F-02: Filesystem root '/' is rejected fail-closed."""
+    guard, _ = mock_guard_env["make_guard"]()
+
+    with pytest.raises(CgroupSecurityError, match="cannot be filesystem root"):
+        guard.validate_cgroup_root(Path("/"))
+
+
+@pytest.mark.parametrize(
+    "unauthorized_root",
+    [
+        "/etc",
+        "/bin",
+        "/sbin",
+        "/usr",
+        "/boot",
+        "/dev",
+        "/proc",
+        "/root",
+        "/sys/kernel",
+        "/sys/devices",
+    ],
+)
+def test_f02_unauthorized_system_paths_rejected(
+    mock_guard_env: dict[str, Any], unauthorized_root: str
+) -> None:
+    """F-02: Unauthorized system directories are rejected as cgroup root."""
+    guard, _ = mock_guard_env["make_guard"]()
+
+    with pytest.raises(CgroupSecurityError):
+        guard.validate_cgroup_root(Path(unauthorized_root))
+
+
+def test_f02_symlink_cgroup_root_rejected(mock_guard_env: dict[str, Any], tmp_path: Path) -> None:
+    """F-02: Symlinked cgroup root is rejected fail-closed."""
+    target_dir = tmp_path / "real_cgroup_root"
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    symlink_root = tmp_path / "symlinked_cgroup_root"
+    os.symlink(target_dir, symlink_root)
+
+    guard, _ = mock_guard_env["make_guard"]()
+
+    with pytest.raises(CgroupSecurityError, match="cannot be a symlink"):
+        guard.validate_cgroup_root(symlink_root)
+
+
+def test_f02_non_directory_cgroup_root_rejected(mock_guard_env: dict[str, Any], tmp_path: Path) -> None:
+    """F-02: Regular file passed as cgroup root is rejected fail-closed."""
+    file_path = tmp_path / "not_a_dir_cgroup"
+    file_path.write_text("sample content", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+
+    with pytest.raises(CgroupSecurityError, match="is not a directory"):
+        guard.validate_cgroup_root(file_path)
+
+
+def test_f02_nonexistent_cgroup_root_rejected(mock_guard_env: dict[str, Any], tmp_path: Path) -> None:
+    """F-02: Nonexistent path passed as cgroup root is rejected fail-closed."""
+    missing_path = tmp_path / "missing_cgroup_dir_999"
+
+    guard, _ = mock_guard_env["make_guard"]()
+
+    with pytest.raises(CgroupSecurityError, match="does not exist"):
+        guard.validate_cgroup_root(missing_path)
+
+
+# =============================================================================
+# NB-06 — Duplicate cgroup.events Keys Tests
+# =============================================================================
+
+
+def test_nb06_single_valid_keys(mock_guard_env: dict[str, Any]) -> None:
+    """NB-06: Single unique valid keys are parsed correctly."""
+    slice_name = "case_nb06_single"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    events = guard.parse_cgroup_events(slice_dir)
+    assert events == {"populated": 0}
+
+
+def test_nb06_duplicate_key_same_value_fails_closed(mock_guard_env: dict[str, Any]) -> None:
+    """NB-06: Same key repeated with same value raises CgroupGuardError (integrity failure)."""
+    slice_name = "case_nb06_dup_same"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\npopulated 0\n", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    with pytest.raises(CgroupGuardError, match="Duplicate key 'populated' detected"):
+        guard.parse_cgroup_events(slice_dir)
+
+
+def test_nb06_duplicate_key_different_value_fails_closed(mock_guard_env: dict[str, Any]) -> None:
+    """NB-06: Same key repeated with different value raises CgroupGuardError (integrity failure)."""
+    slice_name = "case_nb06_dup_diff"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\npopulated 1\n", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    with pytest.raises(CgroupGuardError, match="Duplicate key 'populated' detected"):
+        guard.parse_cgroup_events(slice_dir)
+
+
+def test_nb06_multiple_distinct_valid_keys(mock_guard_env: dict[str, Any]) -> None:
+    """NB-06: Multiple distinct valid keys are parsed cleanly into dictionary."""
+    slice_name = "case_nb06_multi"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 1\nfrozen 0\n", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    events = guard.parse_cgroup_events(slice_dir)
+    assert events == {"populated": 1, "frozen": 0}
+
+
+# =============================================================================
+# NB-07 — Invalid Populated Values Tests
+# =============================================================================
+
+
+@pytest.mark.parametrize("val", [0, 1])
+def test_nb07_valid_zero_and_one_values(mock_guard_env: dict[str, Any], val: int) -> None:
+    """NB-07: Valid populated values (0 and 1) are accepted."""
+    slice_name = f"case_nb07_val_{val}"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text(f"populated {val}\n", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    events = guard.parse_cgroup_events(slice_dir)
+    assert events["populated"] == val
+
+
+def test_nb07_negative_value_fails_closed(mock_guard_env: dict[str, Any]) -> None:
+    """NB-07: Negative populated value fails closed."""
+    slice_name = "case_nb07_negative"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated -1\n", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    with pytest.raises(CgroupGuardError):
+        guard.parse_cgroup_events(slice_dir)
+
+
+def test_nb07_non_numeric_value_fails_closed(mock_guard_env: dict[str, Any]) -> None:
+    """NB-07: Non-numeric populated value fails closed."""
+    slice_name = "case_nb07_non_numeric"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated abc\n", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    with pytest.raises(CgroupGuardError):
+        guard.parse_cgroup_events(slice_dir)
+
+
+def test_nb07_empty_value_fails_closed(mock_guard_env: dict[str, Any]) -> None:
+    """NB-07: Empty value for populated key fails closed."""
+    slice_name = "case_nb07_empty_val"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated\n", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    with pytest.raises(CgroupGuardError):
+        guard.parse_cgroup_events(slice_dir)
+
+
+def test_nb07_missing_mandatory_populated_key_fails_closed(mock_guard_env: dict[str, Any]) -> None:
+    """NB-07: Missing mandatory populated key in cgroup.events fails closed in verification."""
+    slice_name = "case_nb07_missing_pop"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("frozen 0\n", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    with pytest.raises(CgroupGuardError, match="'populated' key missing"):
+        guard.verify_cgroup_empty(slice_dir)
+
+
+@pytest.mark.parametrize("invalid_val", [2, 3, 99])
+def test_nb07_out_of_range_populated_value_fails_closed(
+    mock_guard_env: dict[str, Any], invalid_val: int
+) -> None:
+    """NB-07: populated values outside {0, 1} fail closed with CgroupGuardError."""
+    slice_name = f"case_nb07_out_{invalid_val}"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text(f"populated {invalid_val}\n", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    with pytest.raises(CgroupGuardError, match="must be 0 or 1"):
+        guard.parse_cgroup_events(slice_dir)
+
+
+def test_nb07_duplicate_key_and_invalid_value_combined(mock_guard_env: dict[str, Any]) -> None:
+    """NB-07: Combination of duplicate key and invalid value fails closed immediately."""
+    slice_name = "case_nb07_dup_and_invalid"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\npopulated 2\n", encoding="utf-8")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    with pytest.raises(CgroupGuardError):
+        guard.parse_cgroup_events(slice_dir)
