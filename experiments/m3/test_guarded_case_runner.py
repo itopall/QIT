@@ -1246,3 +1246,276 @@ def test_real_guard_synthetic_fs_cleanup_failure_produces_cleanup_failed(tmp_pat
     assert "populated != 0" in (result.error_message or "")
 
 
+# --- TASK-04A: Watchdog Causality & Runner Consistency Tests ---
+
+
+def test_task04a_popen_kill_fallback_uncertainty_produces_unknown_termination() -> None:
+    """TASK-04A.2: Popen.kill fallback (watchdog_kill_request_accepted=None, completed=None) -> UNKNOWN_TERMINATION."""
+    engine = RecordingEngine()
+    g = guard(
+        success=False,
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message="Watchdog timeout exceeded (32.0s)",
+        worker_alive_at_deadline=True,
+        watchdog_triggered=True,
+        watchdog_kill_request_accepted=None,
+        watchdog_kill_completed=None,
+        reap_confirmed_after_watchdog=True,
+        exit_occurred_prior_to_watchdog=False,
+    )
+    decision = run(g, engine)
+    assert len(engine.calls) == 1
+    assert engine.calls[0].watchdog.watchdog_kill_completed is True
+    assert engine.calls[0].causality.proven_mechanism == "UNKNOWN"
+    assert decision.status is TerminalStatus.TIMEOUT
+    assert decision.sub_status is SubStatus.WATCHDOG_KILLED
+    assert decision.resource_violation is ResourceViolation.WATCHDOG_TIMEOUT_EXCEEDED
+    assert decision.termination_reason is TerminationReason.UNKNOWN_TERMINATION
+
+
+@pytest.mark.parametrize("natural_code", [0, 1])
+def test_task04a_natural_exit_after_deadline_never_produces_sigkill_watchdog(natural_code: int) -> None:
+    """TASK-04A.4: Exit code 0 or 1 after watchdog deadline never produces SIGKILL_WATCHDOG or WATCHDOG_KILLED."""
+    engine = RecordingEngine()
+    g = guard(
+        success=False,
+        exit_code=natural_code,
+        stdout_text=ipc(c4_duration_ns=30_500_000_000) if natural_code == 0 else "",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message="Watchdog timeout exceeded (32.0s)",
+        wall_duration_s=32.0,
+        worker_alive_at_deadline=True,
+        watchdog_triggered=True,
+        watchdog_kill_request_accepted=True,
+        watchdog_kill_completed=False,
+        reap_confirmed_after_watchdog=True,
+        exit_occurred_prior_to_watchdog=False,
+        t_reap_confirmed=133.0,
+    )
+    decision = run(g, engine)
+    assert len(engine.calls) == 1
+    inp = engine.calls[0]
+    assert inp.watchdog.watchdog_triggered is True
+    assert inp.watchdog.watchdog_kill_completed is False
+    assert inp.causality.causality_established is False
+    assert inp.causality.proven_mechanism is None
+    assert decision.termination_reason is not TerminationReason.SIGKILL_WATCHDOG
+    assert decision.sub_status is not SubStatus.WATCHDOG_KILLED
+    if natural_code == 0:
+        assert decision.status is TerminalStatus.TIMEOUT
+        assert decision.sub_status is SubStatus.TIMEOUT_POLICY_EXCEEDED
+        assert decision.termination_reason is TerminationReason.EXIT_ZERO
+    else:
+        assert decision.status is TerminalStatus.FAILED
+        assert decision.sub_status is SubStatus.WORKER_ABNORMAL_EXIT
+        assert decision.termination_reason is TerminationReason.EXIT_NONZERO
+
+
+def test_task04a_independent_sigkill_before_kill_request_never_produces_watchdog_killed() -> None:
+    """TASK-04A.5: Independent SIGKILL prior to kill request (accepted=False, completed=False) is not WATCHDOG_KILLED."""
+    engine = RecordingEngine()
+    g = guard(
+        success=False,
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message="Watchdog timeout exceeded (32.0s)",
+        wall_duration_s=29.5,
+        worker_alive_at_deadline=True,
+        watchdog_triggered=True,
+        watchdog_kill_request_accepted=False,
+        watchdog_kill_completed=False,
+        reap_confirmed_after_watchdog=True,
+        exit_occurred_prior_to_watchdog=False,
+    )
+    decision = run(g, engine)
+    assert len(engine.calls) == 1
+    assert engine.calls[0].watchdog.watchdog_kill_completed is False
+    assert engine.calls[0].causality.causality_established is False
+    assert decision.termination_reason is TerminationReason.WORKER_CRASH_SIGNAL
+    assert decision.sub_status is SubStatus.WORKER_CRASHED
+    assert decision.status is TerminalStatus.FAILED
+
+
+@pytest.mark.parametrize(
+    "contradiction",
+    [
+        {"exit_code": 0, "stdout_text": ipc(c4_duration_ns=30_500_000_000)},
+        {"exit_code": 1},
+        {"exit_code": -signal.SIGTERM},
+        {"exit_code": None, "reap_confirmed_after_watchdog": False},
+        {"watchdog_kill_request_accepted": False},
+        {"watchdog_kill_request_accepted": None},
+        {"reap_confirmed_after_watchdog": False},
+        {"exit_occurred_prior_to_watchdog": True},
+        {"exit_occurred_prior_to_watchdog": None},
+        {"oom_delta": 1, "oom_kill_delta": 1},
+        {"watchdog_triggered": False, "worker_alive_at_deadline": False},
+    ],
+)
+def test_task04a_contradictory_watchdog_kill_completed_true_rejected(
+    contradiction: dict[str, object]
+) -> None:
+    """TASK-04A.7: Contradictory watchdog_kill_completed=True evidence fails closed before engine.decide."""
+    engine = RecordingEngine()
+    base = dict(
+        success=False,
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message="Watchdog timeout",
+        worker_alive_at_deadline=True,
+        watchdog_triggered=True,
+        watchdog_kill_request_accepted=True,
+        watchdog_kill_completed=True,
+        reap_confirmed_after_watchdog=True,
+        exit_occurred_prior_to_watchdog=False,
+    )
+    base.update(contradiction)
+    with pytest.raises(GuardedCaseRunnerError):
+        run(guard(**base), engine)
+    assert engine.calls == []
+
+
+@pytest.mark.parametrize(
+    "invalid_combo",
+    [
+        # Non-SIGKILL exit with watchdog_kill_completed=None
+        {
+            "exit_code": 0,
+            "stdout_text": ipc(c4_duration_ns=30_500_000_000),
+            "watchdog_kill_completed": None,
+        },
+        {
+            "exit_code": 1,
+            "watchdog_kill_completed": None,
+        },
+        # Rejected kill request with watchdog_kill_completed=None
+        {
+            "watchdog_kill_request_accepted": False,
+            "watchdog_kill_completed": None,
+        },
+        # Watchdog triggered with exit_occurred_prior_to_watchdog=True
+        {
+            "exit_occurred_prior_to_watchdog": True,
+            "watchdog_kill_completed": None,
+        },
+    ],
+)
+def test_task04a_contradictory_watchdog_intermediate_states_rejected(
+    invalid_combo: dict[str, object]
+) -> None:
+    """TASK-04A.7b: Contradictory intermediate watchdog evidence states fail closed."""
+    engine = RecordingEngine()
+    base = dict(
+        success=False,
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message="Watchdog timeout",
+        worker_alive_at_deadline=True,
+        watchdog_triggered=True,
+        watchdog_kill_request_accepted=True,
+        watchdog_kill_completed=None,
+        reap_confirmed_after_watchdog=True,
+        exit_occurred_prior_to_watchdog=False,
+    )
+    base.update(invalid_combo)
+    with pytest.raises(GuardedCaseRunnerError):
+        run(guard(**base), engine)
+    assert engine.calls == []
+
+
+def test_task04a_s07_real_guard_synthetic_fs_passive_stall_and_watchdog(tmp_path: Path) -> None:
+    """TASK-04A.8: End-to-end S-07 regression with real CgroupV2LifecycleGuard (oom_delta=1, oom_kill_delta=0)."""
+    import io
+    import subprocess
+
+    cgroup_root = tmp_path / "sys_fs_cgroup" / "qit_benchmark"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    (cgroup_root / "cgroup.controllers").write_text("memory io pids\n", encoding="utf-8")
+    (cgroup_root / "cgroup.subtree_control").write_text("memory\n", encoding="utf-8")
+    (cgroup_root / "cgroup.procs").write_text("", encoding="utf-8")
+
+    now = [100.0]
+
+    def fake_time() -> float:
+        return now[0]
+
+    class StalledHangingProcess:
+        def __init__(self) -> None:
+            self.pid = 54322
+            self.returncode: int | None = None
+            self.stdin = io.StringIO()
+
+        def poll(self) -> int | None:
+            return self.returncode
+
+        def kill(self) -> None:
+            self.returncode = -signal.SIGKILL
+            slice_d = cgroup_root / "case_s07_e2e"
+            (slice_d / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+            (slice_d / "cgroup.procs").write_text("", encoding="utf-8")
+
+        def wait(self, timeout: float | None = None) -> int:
+            if self.returncode is None:
+                self.returncode = -signal.SIGKILL
+            return self.returncode
+
+        def communicate(self, input: str | None = None, timeout: float | None = None) -> tuple[str, str]:
+            slice_d = cgroup_root / "case_s07_e2e"
+            (slice_d / "memory.events").write_text("oom 1\noom_kill 0\n", encoding="utf-8")
+            now[0] += 32.5
+            raise subprocess.TimeoutExpired(cmd=["worker"], timeout=32.0, output="", stderr="")
+
+    cfg = CgroupGuardConfig(
+        cgroup_root=cgroup_root,
+        startup_timeout_s=5.0,
+        watchdog_timeout_s=32.0,
+        kill_timeout_s=2.0,
+    )
+    guard_inst = CgroupV2LifecycleGuard(
+        config=cfg,
+        time_provider=fake_time,
+        delegation_verifier=lambda p: True,
+    )
+    test_proc = StalledHangingProcess()
+
+    def fake_spawn(*args: object, **kwargs: object) -> StalledHangingProcess:
+        slice_d = cgroup_root / "case_s07_e2e"
+        slice_d.mkdir(parents=True, exist_ok=True)
+        (slice_d / "cgroup.events").write_text("populated 1\n", encoding="utf-8")
+        (slice_d / "cgroup.procs").write_text(f"{test_proc.pid}\n", encoding="utf-8")
+        (slice_d / "cgroup.kill").write_text("0\n", encoding="utf-8")
+        (slice_d / "memory.events").write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+        (slice_d / "memory.max").write_text("1073741824\n", encoding="utf-8")
+        (slice_d / "memory.swap.max").write_text("0\n", encoding="utf-8")
+        return test_proc
+
+    guard_inst.spawn_dormant_worker = fake_spawn  # type: ignore[assignment]
+
+    engine = RecordingEngine()
+    result = execute_guarded_case(
+        case_id="s07_e2e",
+        manifest_id="manifest_e2e",
+        rss_peak_bytes=800_000_000,
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=guard_inst,
+        engine=engine,
+    )
+
+    assert len(engine.calls) == 1
+    assert engine.calls[0].watchdog.watchdog_triggered is True
+    assert engine.calls[0].watchdog.watchdog_kill_completed is True
+    assert engine.calls[0].causality.proven_mechanism == "UNKNOWN"
+    assert result.status == TerminalStatus.TIMEOUT
+    assert result.sub_status == SubStatus.WATCHDOG_KILLED
+    assert result.termination_reason == TerminationReason.UNKNOWN_TERMINATION
+    assert result.resource_violation == ResourceViolation.WATCHDOG_TIMEOUT_EXCEEDED
+    assert result.oom_delta == 1
+    assert result.oom_kill_delta == 0
+
+
+

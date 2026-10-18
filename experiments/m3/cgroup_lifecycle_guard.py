@@ -779,6 +779,13 @@ class CgroupV2LifecycleGuard:
 
     def kill_cgroup_processes(self, slice_dir: Path, proc: Any | None = None) -> bool | None:
         """Terminate all processes in the cgroup slice fail-closed (F-01)."""
+        proc_alive_before_kill = True
+        if proc is not None and hasattr(proc, "poll"):
+            try:
+                proc_alive_before_kill = proc.poll() is None
+            except Exception:
+                proc_alive_before_kill = False
+
         # 1. cgroup.kill interface (Linux 5.14+) - primary atomic kernel mechanism
         kill_file = slice_dir / "cgroup.kill"
         cgroup_kill_succeeded = False
@@ -788,7 +795,8 @@ class CgroupV2LifecycleGuard:
             try:
                 kill_file.write_text("1\n", encoding="utf-8")
                 cgroup_kill_succeeded = True
-                signal_accepted = True
+                if proc_alive_before_kill:
+                    signal_accepted = True
             except Exception:
                 cgroup_kill_succeeded = False
 
@@ -824,6 +832,53 @@ class CgroupV2LifecycleGuard:
         if signal_accepted:
             return True
         return None if child_kill_acceptance_unknown else False
+
+    @staticmethod
+    def _evaluate_watchdog_kill_completed(
+        *,
+        watchdog_triggered: bool,
+        worker_alive_at_deadline: bool | None,
+        worker_alive_before_kill: bool,
+        watchdog_kill_request_accepted: bool | None,
+        exit_code: int | None,
+        reap_confirmed_after_watchdog: bool,
+        cgroup_emptied: bool | None = None,
+        memory_events_valid: bool | None = None,
+        oom_kill_delta: int | None = None,
+    ) -> bool | None:
+        """Evaluate whether the watchdog action is proven to have physically killed the worker.
+
+        Evaluates the 7-link watchdog evidence chain:
+        1. Liveness at deadline (worker_alive_at_deadline)
+        2. Liveness immediately before kill request (worker_alive_before_kill)
+        3. Kernel acceptance of kill request (watchdog_kill_request_accepted)
+        4. Worker exit code (exit_code == -SIGKILL)
+        5. Child reap confirmation (reap_confirmed_after_watchdog)
+        6. Cgroup slice drain confirmation (cgroup_emptied)
+        7. Valid memory.events with oom_kill_delta == 0
+
+        Returns False when any observed fact refutes a watchdog-caused SIGKILL.
+        Otherwise returns None because cgroup.kill acceptance + SIGKILL reap +
+        oom_kill_delta=0 in Linux user space cannot exclude a concurrent
+        independent SIGKILL without kernel signal-sender provenance.
+        """
+        if not watchdog_triggered or worker_alive_at_deadline is not True:
+            return False
+        if not worker_alive_before_kill:
+            return False
+        if watchdog_kill_request_accepted is False:
+            return False
+        if exit_code is not None and exit_code != -signal.SIGKILL:
+            return False
+        if reap_confirmed_after_watchdog and exit_code != -signal.SIGKILL:
+            return False
+        if cgroup_emptied is False:
+            return None
+        if memory_events_valid is False:
+            return None
+        if oom_kill_delta is not None and oom_kill_delta > 0:
+            return None
+        return None
 
     def verify_cgroup_empty(self, slice_dir: Path, timeout_s: float | None = None) -> bool:
         """Verify that cgroup reports populated=0 and cgroup.procs is empty."""
@@ -954,6 +1009,8 @@ class CgroupV2LifecycleGuard:
         memory_events_integrity_error: str | None = None
         cleanup_error: str | None = None
         worker_alive_at_deadline: bool | None = None
+        worker_alive_before_kill: bool = False
+        cgroup_emptied: bool | None = None
         watchdog_triggered: bool = False
         watchdog_kill_request_accepted: bool | None = None
         watchdog_kill_completed: bool | None = False
@@ -1063,18 +1120,29 @@ class CgroupV2LifecycleGuard:
                 exit_occurred_prior_to_watchdog = False
                 watchdog_triggered = True
 
+                # Check liveness immediately prior to issuing watchdog kill request
+                worker_alive_before_kill = proc.poll() is None if hasattr(proc, "poll") else True
+                if not worker_alive_before_kill and t_worker_exit_observed is None:
+                    t_worker_exit_observed = self._time()
+
                 # Active watchdog kill via cgroup.kill / safe_signal_process
                 t_watchdog_kill_attempted = self._time()
                 watchdog_kill_request_accepted = self.kill_cgroup_processes(slice_dir, proc=proc)
+                if not worker_alive_before_kill:
+                    watchdog_kill_request_accepted = False
                 # Request acceptance and SIGKILL exit cannot establish which
-                # action physically ended the worker in an OOM/watchdog race.
+                # action physically ended the worker in an OOM or external SIGKILL race.
                 observed_exit_code = proc.poll()
-                watchdog_kill_completed = (
-                    None if watchdog_kill_request_accepted is not False and observed_exit_code in (None, -signal.SIGKILL)
-                    else False
-                )
-                if observed_exit_code is not None:
+                if observed_exit_code is not None and t_worker_exit_observed is None:
                     t_worker_exit_observed = self._time()
+                watchdog_kill_completed = self._evaluate_watchdog_kill_completed(
+                    watchdog_triggered=watchdog_triggered,
+                    worker_alive_at_deadline=worker_alive_at_deadline,
+                    worker_alive_before_kill=worker_alive_before_kill,
+                    watchdog_kill_request_accepted=watchdog_kill_request_accepted,
+                    exit_code=observed_exit_code,
+                    reap_confirmed_after_watchdog=False,
+                )
 
                 # Reap child and record reap outcome
                 exit_code = self.reap_child(proc, timeout_s=self.config.reap_timeout_s)
@@ -1084,6 +1152,14 @@ class CgroupV2LifecycleGuard:
                     t_reap_confirmed = t_exit
                 if not reap_confirmed_after_watchdog:
                     raise CgroupGuardError("Direct child reap could not be confirmed after watchdog")
+                watchdog_kill_completed = self._evaluate_watchdog_kill_completed(
+                    watchdog_triggered=watchdog_triggered,
+                    worker_alive_at_deadline=worker_alive_at_deadline,
+                    worker_alive_before_kill=worker_alive_before_kill,
+                    watchdog_kill_request_accepted=watchdog_kill_request_accepted,
+                    exit_code=exit_code,
+                    reap_confirmed_after_watchdog=reap_confirmed_after_watchdog,
+                )
             elif curr_time < watchdog_deadline and not is_alive_now:
                 worker_alive_at_deadline = False
                 exit_occurred_prior_to_watchdog = True
@@ -1107,7 +1183,21 @@ class CgroupV2LifecycleGuard:
 
             # 9: Cleanup slice
             self.cleanup_slice(slice_dir, proc=proc)
+            cgroup_emptied = True
             stage = LifecycleStage.CLEANED_UP
+
+            if watchdog_triggered:
+                watchdog_kill_completed = self._evaluate_watchdog_kill_completed(
+                    watchdog_triggered=watchdog_triggered,
+                    worker_alive_at_deadline=worker_alive_at_deadline,
+                    worker_alive_before_kill=worker_alive_before_kill,
+                    watchdog_kill_request_accepted=watchdog_kill_request_accepted,
+                    exit_code=exit_code,
+                    reap_confirmed_after_watchdog=reap_confirmed_after_watchdog,
+                    cgroup_emptied=cgroup_emptied,
+                    memory_events_valid=True,
+                    oom_kill_delta=oom_kill_delta,
+                )
 
             t_end = self._time()
             success = exit_code == 0 and not watchdog_triggered
@@ -1195,6 +1285,27 @@ class CgroupV2LifecycleGuard:
                     self.cleanup_slice(slice_dir, proc=proc)
                 except Exception as cleanup_exc:
                     cleanup_error = str(cleanup_exc) if cleanup_error is None else f"{cleanup_error}; {cleanup_exc}"
+
+            if watchdog_triggered:
+                watchdog_kill_completed = self._evaluate_watchdog_kill_completed(
+                    watchdog_triggered=watchdog_triggered,
+                    worker_alive_at_deadline=worker_alive_at_deadline,
+                    worker_alive_before_kill=worker_alive_before_kill,
+                    watchdog_kill_request_accepted=watchdog_kill_request_accepted,
+                    exit_code=(
+                        exit_code
+                        if reap_confirmed_after_watchdog
+                        else (proc.returncode if proc and hasattr(proc, "returncode") else None)
+                    ),
+                    reap_confirmed_after_watchdog=reap_confirmed_after_watchdog,
+                    cgroup_emptied=cleanup_error is None,
+                    memory_events_valid=(
+                        memory_events_integrity_error is None
+                        and oom_delta is not None
+                        and oom_kill_delta is not None
+                    ),
+                    oom_kill_delta=oom_kill_delta,
+                )
 
             if raise_on_error:
                 # Keep the original exception type and traceback while making

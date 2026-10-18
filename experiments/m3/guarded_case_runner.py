@@ -7,6 +7,7 @@ measurements must be supplied by the caller; worker IPC cannot certify either.
 from __future__ import annotations
 
 import json
+import signal
 from collections.abc import Sequence
 from typing import Any
 
@@ -150,10 +151,35 @@ def decide_guarded_case(
         raise GuardedCaseRunnerError("Invalid memory.events cannot carry verified deltas")
     if guard.watchdog_kill_request_accepted is True and not guard.watchdog_triggered:
         raise GuardedCaseRunnerError("Kill request without watchdog trigger")
+    if guard.watchdog_kill_completed is not False and not guard.watchdog_triggered:
+        raise GuardedCaseRunnerError("Watchdog kill completion state without watchdog trigger")
     if guard.watchdog_triggered and guard.worker_alive_at_deadline is not True:
         raise GuardedCaseRunnerError("Watchdog trigger lacks deadline liveness proof")
+    if guard.watchdog_triggered and guard.exit_occurred_prior_to_watchdog is True:
+        raise GuardedCaseRunnerError("Watchdog trigger conflicts with exit prior to watchdog")
     if guard.reap_confirmed_after_watchdog and not guard.watchdog_triggered:
         raise GuardedCaseRunnerError("Watchdog reap without trigger")
+    if guard.reap_confirmed_after_watchdog and (guard.exit_code is None or guard.exit_code == -1):
+        raise GuardedCaseRunnerError("Confirmed watchdog reap requires valid exit_code")
+    if guard.watchdog_kill_request_accepted is False and guard.watchdog_kill_completed is not False:
+        raise GuardedCaseRunnerError("Rejected watchdog kill request requires watchdog_kill_completed=False")
+    if (
+        guard.reap_confirmed_after_watchdog
+        and guard.exit_code != -signal.SIGKILL
+        and guard.watchdog_kill_completed is not False
+    ):
+        raise GuardedCaseRunnerError("Non-SIGKILL exit after watchdog requires watchdog_kill_completed=False")
+    if guard.watchdog_kill_completed is True and (
+        not guard.watchdog_triggered
+        or guard.worker_alive_at_deadline is not True
+        or guard.watchdog_kill_request_accepted is not True
+        or not guard.reap_confirmed_after_watchdog
+        or guard.exit_occurred_prior_to_watchdog is not False
+        or guard.exit_code != -signal.SIGKILL
+        or not valid_memory
+        or guard.oom_kill_delta != 0
+    ):
+        raise GuardedCaseRunnerError("Contradictory watchdog_kill_completed=True evidence")
 
     startup_timed_out = (
         guard.t_start is not None
@@ -206,10 +232,12 @@ def decide_guarded_case(
         bool(guard.watchdog_triggered)
         and guard.worker_alive_at_deadline is True
         and guard.watchdog_kill_request_accepted is not False
+        and guard.watchdog_kill_completed is not False
         and bool(guard.reap_confirmed_after_watchdog)
-        and guard.exit_occurred_prior_to_watchdog is not True
+        and guard.exit_occurred_prior_to_watchdog is False
+        and guard.exit_code == -signal.SIGKILL
     )
-    if guard.watchdog_triggered:
+    if watchdog_kill_action_done:
         if guard.watchdog_kill_completed is True:
             causality = CausalityEvidence(causality_established=True, proven_mechanism="WATCHDOG")
         else:
@@ -294,6 +322,8 @@ def decide_guarded_case(
         raise GuardedCaseRunnerError("Unreaped worker cannot become terminal success")
     if not guard.success and decision.status is TerminalStatus.COMPLETED:
         raise GuardedCaseRunnerError("Guard failure cannot become terminal success")
+    if guard.exit_code in (0, 1) and decision.termination_reason is TerminationReason.SIGKILL_WATCHDOG:
+        raise GuardedCaseRunnerError("Exit code 0 or 1 cannot produce SIGKILL_WATCHDOG")
     return decision
 
 
