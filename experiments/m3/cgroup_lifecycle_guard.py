@@ -1436,24 +1436,29 @@ class CgroupV2LifecycleGuard:
                                 timed_out_at_watchdog = True
                                 break
 
-                            # Pre-watchdog RSS limit breach: trigger active supervisor memory intervention
+                            # Pre-watchdog RSS limit breach: trigger active supervisor memory intervention if alive
                             worker_alive_at_rss_limit = True
                             worker_alive_at_deadline = False
                             exit_occurred_prior_to_watchdog = True
-                            rss_kill_triggered = True
 
                             worker_alive_before_rss_kill = (
                                 proc.poll() is None if hasattr(proc, "poll") else True
                             )
-                            if not worker_alive_before_rss_kill and t_worker_exit_observed is None:
-                                t_worker_exit_observed = self._time()
+                            if not worker_alive_before_rss_kill:
+                                if t_worker_exit_observed is None:
+                                    t_worker_exit_observed = self._time()
+                                # Primary worker already exited before proactive RSS intervention:
+                                # - Do not initiate proactive RSS kill solely for the exited worker
+                                # - Do not fabricate t_rss_kill_attempted
+                                # - Keep rss_kill_triggered = False when no proactive intervention occurred
+                                # - Break so communication loop terminates and child is reaped normally
+                                break
 
+                            rss_kill_triggered = True
                             t_rss_kill_attempted = self._time()
                             rss_kill_request_accepted = self.kill_cgroup_processes(
                                 slice_dir, proc=proc
                             )
-                            if not worker_alive_before_rss_kill:
-                                rss_kill_request_accepted = False
 
                             observed_rss_exit_code = proc.poll() if hasattr(proc, "poll") else None
                             if observed_rss_exit_code is not None and t_worker_exit_observed is None:
@@ -1623,7 +1628,12 @@ class CgroupV2LifecycleGuard:
                 )
 
             t_end = self._time()
-            success = exit_code == 0 and not watchdog_triggered and not rss_kill_triggered
+            success = (
+                exit_code == 0
+                and not watchdog_triggered
+                and not rss_kill_triggered
+                and not rss_limit_exceeded
+            )
 
             return GuardedExecutionResult(
                 slice_name=slice_name,
@@ -1637,7 +1647,7 @@ class CgroupV2LifecycleGuard:
                     if watchdog_triggered
                     else (
                         f"Supervisor RSS limit exceeded ({rss_peak_bytes} >= {self.config.expected_memory_max} bytes)"
-                        if rss_kill_triggered
+                        if (rss_kill_triggered or rss_limit_exceeded)
                         else f"Worker exited with non-zero code {exit_code}"
                     )
                 ),

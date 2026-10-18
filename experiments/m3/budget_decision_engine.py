@@ -374,6 +374,37 @@ class PureBudgetDecisionEngine:
                 error_message=inp.memory.integrity_error_message or "memory.events read or parse integrity failure",
             )
 
+        # A signal number and its reaped return code must describe the same exit.
+        exit_code = inp.exit_evidence.exit_code
+        fatal_signal = inp.exit_evidence.fatal_signal
+        inconsistent_exit = (
+            (fatal_signal is not None and (
+                not isinstance(fatal_signal, int) or isinstance(fatal_signal, bool)
+                or fatal_signal <= 0 or exit_code != -fatal_signal
+            ))
+            or (exit_code is not None and exit_code < 0 and fatal_signal != -exit_code)
+        )
+        inconsistent_rss = inp.memory.active_rss_intervention and (
+            type(inp.memory.rss_peak_bytes) is not int
+            or inp.memory.rss_peak_bytes < MEMORY_CEILING_BYTES
+        )
+        if inconsistent_exit or inconsistent_rss:
+            return BudgetDecisionResult(
+                case_id=inp.case_id,
+                manifest_id=inp.manifest_id,
+                status=TerminalStatus.FAILED,
+                sub_status=SubStatus.RESOURCE_GUARD_INTEGRITY_ERROR,
+                termination_reason=TerminationReason.UNKNOWN_TERMINATION,
+                resource_violation=ResourceViolation.NONE,
+                oom_delta=inp.memory.oom_delta,
+                oom_kill_delta=inp.memory.oom_kill_delta,
+                rss_peak_bytes=inp.memory.rss_peak_bytes,
+                error_message=(
+                    "Inconsistent or incomplete process exit evidence"
+                    if inconsistent_exit else "Active RSS intervention lacks a verified 1 GiB measurement"
+                ),
+            )
+
         # 1.3 Cleanup Failure
         if inp.infrastructure.cleanup_failed:
             return BudgetDecisionResult(
@@ -395,65 +426,255 @@ class PureBudgetDecisionEngine:
 
         # 2.1 Direct Memory Breach via verified kernel OOM-kill (oom_kill_delta > 0)
         if inp.memory.oom_kill_delta > 0:
-            # Check for overlap with watchdog action
             has_watchdog_overlap = (
                 inp.watchdog.watchdog_triggered
                 or inp.watchdog.watchdog_kill_completed
                 or inp.watchdog.worker_alive_at_deadline
             )
+            is_sigkill = (
+                inp.exit_evidence.exit_code == -9
+                and inp.exit_evidence.fatal_signal == 9
+            )
+            proven_kernel = (
+                inp.causality.causality_established
+                and inp.causality.proven_mechanism == "KERNEL_OOM"
+                and is_sigkill
+            )
 
-            # F-01 Option A Rule:
-            # When verified cgroup oom_kill increase overlaps with watchdog action
-            # and physical termination causality cannot be established:
-            # status = MEMORY_LIMIT_EXCEEDED
-            # resource_violation = MEMORY_LIMIT_CGROUP_OOM_KILL
-            # termination_reason = UNKNOWN_TERMINATION
-            # sub_status = None (unassigned!)
-            if has_watchdog_overlap and not (
-                inp.causality.causality_established and inp.causality.proven_mechanism == "KERNEL_OOM"
-            ):
+            # Scenario A3: Active RSS intervention + cgroup OOM
+            if inp.memory.active_rss_intervention and not proven_kernel:
                 return BudgetDecisionResult(
                     case_id=inp.case_id,
                     manifest_id=inp.manifest_id,
                     status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
-                    sub_status=None,  # Intentionally absent! Not UNKNOWN_TERMINATION or KERNEL_OOM_KILLED
+                    sub_status=None,
                     termination_reason=TerminationReason.UNKNOWN_TERMINATION,
                     resource_violation=ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL,
                     oom_delta=inp.memory.oom_delta,
                     oom_kill_delta=inp.memory.oom_kill_delta,
                     rss_peak_bytes=inp.memory.rss_peak_bytes,
-                    error_message="Ambiguous OOM-kill and watchdog overlap without causal termination proof",
+                    error_message="Active supervisor RSS intervention overlaps with cgroup OOM-kill",
                 )
 
-            # If causality is proven as Kernel OOM kill, or no watchdog overlap existed (M-05):
+            # Scenario B1: Independently proven kernel OOM victim
+            if proven_kernel:
+                return BudgetDecisionResult(
+                    case_id=inp.case_id,
+                    manifest_id=inp.manifest_id,
+                    status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
+                    sub_status=SubStatus.KERNEL_OOM_KILLED,
+                    termination_reason=TerminationReason.SIGKILL_KERNEL_OOM,
+                    resource_violation=ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL,
+                    oom_delta=inp.memory.oom_delta,
+                    oom_kill_delta=inp.memory.oom_kill_delta,
+                    rss_peak_bytes=inp.memory.rss_peak_bytes,
+                    error_message="Linux kernel OOM-killer termination verified",
+                )
+
+            # Scenario B2: Kernel OOM and watchdog overlap (F-01 Option A)
+            if has_watchdog_overlap:
+                return BudgetDecisionResult(
+                    case_id=inp.case_id,
+                    manifest_id=inp.manifest_id,
+                    status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
+                    sub_status=None,
+                    termination_reason=TerminationReason.UNKNOWN_TERMINATION,
+                    resource_violation=ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL,
+                    oom_delta=inp.memory.oom_delta,
+                    oom_kill_delta=inp.memory.oom_kill_delta,
+                    rss_peak_bytes=inp.memory.rss_peak_bytes,
+                    error_message="Ambiguous OOM-kill and watchdog intervention without causal termination proof",
+                )
+
+            # Scenario B3: OOM counter + unproven SIGKILL
+            if is_sigkill:
+                return BudgetDecisionResult(
+                    case_id=inp.case_id,
+                    manifest_id=inp.manifest_id,
+                    status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
+                    sub_status=None,
+                    termination_reason=TerminationReason.UNKNOWN_TERMINATION,
+                    resource_violation=ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL,
+                    oom_delta=inp.memory.oom_delta,
+                    oom_kill_delta=inp.memory.oom_kill_delta,
+                    rss_peak_bytes=inp.memory.rss_peak_bytes,
+                    error_message="Cgroup OOM-kill observed without independent victim PID evidence",
+                )
+
+            # Scenario B5: OOM counter + worker exit 0
+            if inp.exit_evidence.exit_code == 0:
+                return BudgetDecisionResult(
+                    case_id=inp.case_id,
+                    manifest_id=inp.manifest_id,
+                    status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
+                    sub_status=None,
+                    termination_reason=TerminationReason.EXIT_ZERO,
+                    resource_violation=ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL,
+                    oom_delta=inp.memory.oom_delta,
+                    oom_kill_delta=inp.memory.oom_kill_delta,
+                    rss_peak_bytes=inp.memory.rss_peak_bytes,
+                    error_message="Cgroup OOM-kill observed while primary worker exited with returncode 0",
+                )
+
+            # Scenario B6a: OOM counter + worker nonzero exit
+            if (
+                inp.exit_evidence.exit_code is not None
+                and inp.exit_evidence.exit_code > 0
+                and inp.exit_evidence.fatal_signal is None
+            ):
+                return BudgetDecisionResult(
+                    case_id=inp.case_id,
+                    manifest_id=inp.manifest_id,
+                    status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
+                    sub_status=None,
+                    termination_reason=TerminationReason.EXIT_NONZERO,
+                    resource_violation=ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL,
+                    oom_delta=inp.memory.oom_delta,
+                    oom_kill_delta=inp.memory.oom_kill_delta,
+                    rss_peak_bytes=inp.memory.rss_peak_bytes,
+                    error_message=f"Cgroup OOM-kill observed while primary worker exited with non-zero code {inp.exit_evidence.exit_code}",
+                )
+
+            # Scenario B6b: OOM counter + worker fatal crash signal (other than SIGKILL)
+            if (
+                inp.exit_evidence.fatal_signal is not None
+                and inp.exit_evidence.fatal_signal != 9
+            ) or (
+                inp.exit_evidence.exit_code is not None
+                and inp.exit_evidence.exit_code < 0
+                and inp.exit_evidence.exit_code != -9
+            ):
+                return BudgetDecisionResult(
+                    case_id=inp.case_id,
+                    manifest_id=inp.manifest_id,
+                    status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
+                    sub_status=None,
+                    termination_reason=TerminationReason.WORKER_CRASH_SIGNAL,
+                    resource_violation=ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL,
+                    oom_delta=inp.memory.oom_delta,
+                    oom_kill_delta=inp.memory.oom_kill_delta,
+                    rss_peak_bytes=inp.memory.rss_peak_bytes,
+                    error_message=f"Cgroup OOM-kill observed while primary worker terminated by crash signal {inp.exit_evidence.fatal_signal}",
+                )
+
+            # Fallback for unclassified cessation with OOM
             return BudgetDecisionResult(
                 case_id=inp.case_id,
                 manifest_id=inp.manifest_id,
                 status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
-                sub_status=SubStatus.KERNEL_OOM_KILLED,
-                termination_reason=TerminationReason.SIGKILL_KERNEL_OOM,
+                sub_status=None,
+                termination_reason=TerminationReason.UNKNOWN_TERMINATION,
                 resource_violation=ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL,
                 oom_delta=inp.memory.oom_delta,
                 oom_kill_delta=inp.memory.oom_kill_delta,
                 rss_peak_bytes=inp.memory.rss_peak_bytes,
-                error_message="Linux kernel OOM-killer termination verified",
+                error_message="Cgroup OOM-kill observed with unclassified cessation",
             )
 
-        # 2.2 Active Supervisor RSS Intervention (M-06)
-        # Measured RSS >= 1024 MiB triggering proactive kill prior to watchdog expiry
-        if inp.memory.active_rss_intervention:
-            return BudgetDecisionResult(
-                case_id=inp.case_id,
-                manifest_id=inp.manifest_id,
-                status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
-                sub_status=SubStatus.RSS_CEILING_EXCEEDED,
-                termination_reason=TerminationReason.SIGKILL_SUPERVISOR_MEMORY,
-                resource_violation=ResourceViolation.MEMORY_LIMIT_RSS_PEAK,
-                oom_delta=inp.memory.oom_delta,
-                oom_kill_delta=inp.memory.oom_kill_delta,
-                rss_peak_bytes=inp.memory.rss_peak_bytes,
-                error_message="Supervisor active RSS ceiling (1 GiB) termination",
+        # 2.2 Direct Memory Breach via RSS ceiling (>= 1 GiB) / supervisor RSS intervention
+        # Scenarios A1.a, A1.b, A2
+        if inp.memory.active_rss_intervention or (
+            inp.memory.rss_peak_bytes >= MEMORY_CEILING_BYTES
+            and not inp.watchdog.watchdog_triggered
+            and (
+                inp.exit_evidence.exit_code in (0, 1)
+                or (
+                    inp.exit_evidence.exit_code is not None
+                    and inp.exit_evidence.exit_code >= 0
+                    and inp.exit_evidence.fatal_signal is None
+                )
             )
+        ):
+            is_sigkill = (
+                inp.exit_evidence.exit_code == -9
+                and inp.exit_evidence.fatal_signal == 9
+            )
+            proven_supervisor_memory = (
+                inp.causality.causality_established
+                and inp.causality.proven_mechanism == "SUPERVISOR_MEMORY"
+                and is_sigkill
+            )
+
+            # Scenario A1.a: Proven supervisor RSS termination
+            if inp.memory.active_rss_intervention and proven_supervisor_memory:
+                return BudgetDecisionResult(
+                    case_id=inp.case_id,
+                    manifest_id=inp.manifest_id,
+                    status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
+                    sub_status=SubStatus.RSS_CEILING_EXCEEDED,
+                    termination_reason=TerminationReason.SIGKILL_SUPERVISOR_MEMORY,
+                    resource_violation=ResourceViolation.MEMORY_LIMIT_RSS_PEAK,
+                    oom_delta=inp.memory.oom_delta,
+                    oom_kill_delta=inp.memory.oom_kill_delta,
+                    rss_peak_bytes=inp.memory.rss_peak_bytes,
+                    error_message="Supervisor active RSS ceiling (1 GiB) termination",
+                )
+
+            # Scenario A1.b: RSS intervention followed by unproven SIGKILL
+            if inp.memory.active_rss_intervention and is_sigkill:
+                return BudgetDecisionResult(
+                    case_id=inp.case_id,
+                    manifest_id=inp.manifest_id,
+                    status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
+                    sub_status=None,
+                    termination_reason=TerminationReason.UNKNOWN_TERMINATION,
+                    resource_violation=ResourceViolation.MEMORY_LIMIT_RSS_PEAK,
+                    oom_delta=inp.memory.oom_delta,
+                    oom_kill_delta=inp.memory.oom_kill_delta,
+                    rss_peak_bytes=inp.memory.rss_peak_bytes,
+                    error_message="Active supervisor RSS intervention followed by unproven SIGKILL",
+                )
+
+            # Scenario A2: RSS violation followed by natural worker exit (exit 0)
+            if inp.exit_evidence.exit_code == 0:
+                return BudgetDecisionResult(
+                    case_id=inp.case_id,
+                    manifest_id=inp.manifest_id,
+                    status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
+                    sub_status=None,
+                    termination_reason=TerminationReason.EXIT_ZERO,
+                    resource_violation=ResourceViolation.MEMORY_LIMIT_RSS_PEAK,
+                    oom_delta=inp.memory.oom_delta,
+                    oom_kill_delta=inp.memory.oom_kill_delta,
+                    rss_peak_bytes=inp.memory.rss_peak_bytes,
+                    is_feasible=inp.oracle.is_feasible,
+                    makespan=inp.oracle.makespan,
+                    error_message="Measured RSS ceiling breach followed by natural exit 0",
+                )
+
+            # Scenario A2: RSS violation followed by natural worker exit (exit > 0)
+            if (
+                inp.exit_evidence.exit_code is not None
+                and inp.exit_evidence.exit_code > 0
+                and inp.exit_evidence.fatal_signal is None
+            ):
+                return BudgetDecisionResult(
+                    case_id=inp.case_id,
+                    manifest_id=inp.manifest_id,
+                    status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
+                    sub_status=None,
+                    termination_reason=TerminationReason.EXIT_NONZERO,
+                    resource_violation=ResourceViolation.MEMORY_LIMIT_RSS_PEAK,
+                    oom_delta=inp.memory.oom_delta,
+                    oom_kill_delta=inp.memory.oom_kill_delta,
+                    rss_peak_bytes=inp.memory.rss_peak_bytes,
+                    error_message=f"Measured RSS ceiling breach followed by non-zero exit {inp.exit_evidence.exit_code}",
+                )
+
+            # If active_rss_intervention was triggered with an unclassified exit
+            if inp.memory.active_rss_intervention:
+                return BudgetDecisionResult(
+                    case_id=inp.case_id,
+                    manifest_id=inp.manifest_id,
+                    status=TerminalStatus.MEMORY_LIMIT_EXCEEDED,
+                    sub_status=None,
+                    termination_reason=self._resolve_observed_termination_reason(inp.exit_evidence),
+                    resource_violation=ResourceViolation.MEMORY_LIMIT_RSS_PEAK,
+                    oom_delta=inp.memory.oom_delta,
+                    oom_kill_delta=inp.memory.oom_kill_delta,
+                    rss_peak_bytes=inp.memory.rss_peak_bytes,
+                    error_message="Active supervisor RSS intervention with unclassified exit",
+                )
 
         # ----------------------------------------------------------------------
         # Precedence 3: Time Truncation

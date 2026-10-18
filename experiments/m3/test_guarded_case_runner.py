@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+import io
 import json
 from pathlib import Path
 import signal
@@ -12,6 +13,7 @@ import pytest
 
 from experiments.m3.budget_decision_engine import (
     BudgetDecisionInput,
+    CausalityEvidence,
     OracleEvidence,
     PureBudgetDecisionEngine,
     ResourceViolation,
@@ -51,6 +53,7 @@ def guard(**changes: object) -> GuardedExecutionResult:
         wall_duration_s=2.0, oom_delta=0, oom_kill_delta=0,
         memory_events_evidence_state="VALID", worker_alive_at_deadline=False,
         watchdog_kill_completed=False, exit_occurred_prior_to_watchdog=True,
+        rss_peak_bytes=500_000, rss_sample_count=1, rss_telemetry_evidence_state="VALID",
     )
     fields.update(changes)
     return GuardedExecutionResult(**fields)
@@ -383,6 +386,7 @@ def test_s01_nominal_compliant_run() -> None:
     """S-01: Worker completes search in 14.2s, verifies solution, exit 0 -> COMPLETED/SUCCESS."""
     g_res = guard(
         slice_name="case_s01",
+        rss_peak_bytes=220_200_960,
         stdout_text=ipc(
             status="COMPLETED",
             is_feasible=1,
@@ -442,6 +446,7 @@ def test_s02_policy_overrun_with_clean_shutdown() -> None:
     """S-02: Worker completes search at C4 = 30.7s (>30.0s), exit 0 -> TIMEOUT/TIMEOUT_POLICY_EXCEEDED."""
     g_res = guard(
         slice_name="case_s02",
+        rss_peak_bytes=325_058_560,
         stdout_text=ipc(
             status="COMPLETED",
             is_feasible=1,
@@ -485,6 +490,7 @@ def test_s03_supervisor_watchdog_kill() -> None:
     """S-03: Supervisor watchdog kill at 32.0s -> TIMEOUT/WATCHDOG_KILLED with realistic guard evidence."""
     g_res = guard(
         slice_name="case_s03",
+        rss_peak_bytes=262_144_000,
         stdout_text="",
         exit_code=-signal.SIGKILL,
         stage_reached=LifecycleStage.CLEANED_UP,
@@ -527,9 +533,10 @@ def test_s03_supervisor_watchdog_kill() -> None:
 
 
 def test_s04_kernel_oom_killer_invocation() -> None:
-    """S-04: Kernel OOM-killer sends SIGKILL, oom_kill_delta = 1 -> MEMORY_LIMIT_EXCEEDED/KERNEL_OOM_KILLED."""
+    """S-04 / B1: Kernel OOM-killer sends SIGKILL with synthetic proof -> MEMORY_LIMIT_EXCEEDED/KERNEL_OOM_KILLED."""
     g_res = guard(
         slice_name="case_s04",
+        rss_peak_bytes=1_000_000_000,
         stdout_text="",
         exit_code=-signal.SIGKILL,
         stage_reached=LifecycleStage.CLEANED_UP,
@@ -552,10 +559,45 @@ def test_s04_kernel_oom_killer_invocation() -> None:
         oracle=OracleEvidence(oracle_evaluated=False),
         guard=rg,
         rss_peak_bytes=1_000_000_000,
+        causality=CausalityEvidence(causality_established=True, proven_mechanism="KERNEL_OOM"),
     )
     assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
     assert res.sub_status == SubStatus.KERNEL_OOM_KILLED
     assert res.termination_reason == TerminationReason.SIGKILL_KERNEL_OOM
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL
+
+
+def test_s04_unproven_cgroup_oom_counter_routes_to_b3() -> None:
+    """S-04 / B3: Cgroup OOM counter increase without independent victim proof -> MEMORY_LIMIT_EXCEEDED/UNKNOWN_TERMINATION."""
+    g_res = guard(
+        slice_name="case_s04_unproven",
+        rss_peak_bytes=1_000_000_000,
+        stdout_text="",
+        exit_code=-signal.SIGKILL,
+        stage_reached=LifecycleStage.CLEANED_UP,
+        success=False,
+        t_spawn=100.0,
+        t_admitted=100.2,
+        t_start=100.5,
+        t_exit=105.0,
+        wall_duration_s=4.5,
+        oom_delta=1,
+        oom_kill_delta=1,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=False,
+        worker_alive_at_deadline=False,
+    )
+    rg = RecordingGuard(g_res)
+    res = execute_guarded_case(
+        case_id="s04_unproven",
+        manifest_id="manifest_1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=rg,
+        rss_peak_bytes=1_000_000_000,
+    )
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status is None
+    assert res.termination_reason == TerminationReason.UNKNOWN_TERMINATION
     assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL
 
 
@@ -577,6 +619,17 @@ def test_s05_supervisor_rss_ceiling_breach() -> None:
         memory_events_evidence_state="VALID",
         watchdog_triggered=False,
         exit_occurred_prior_to_watchdog=True,
+        rss_peak_bytes=1_073_741_824,
+        rss_sample_count=2,
+        rss_telemetry_evidence_state="VALID",
+        rss_limit_exceeded=True,
+        worker_alive_at_rss_limit=True,
+        rss_kill_triggered=True,
+        t_rss_limit_observed=119.9,
+        t_rss_kill_attempted=119.9,
+        rss_kill_request_accepted=True,
+        reap_confirmed_after_rss_kill=True,
+        rss_kill_completed=True,
     )
     rg = RecordingGuard(g_res)
     res = execute_guarded_case(
@@ -597,6 +650,7 @@ def test_s06_allocation_stall_with_non_zero_exit() -> None:
     """S-06: Allocation stall oom_delta=1, non-zero exit without SIGKILL -> FAILED/UNKNOWN_TERMINATION."""
     g_res = guard(
         slice_name="case_s06",
+        rss_peak_bytes=500_000_000,
         stdout_text="",
         exit_code=1,
         stage_reached=LifecycleStage.CLEANED_UP,
@@ -631,6 +685,7 @@ def test_s07_watchdog_kill_with_passive_allocation_stall() -> None:
     """S-07: Watchdog kill with passive allocation stall -> TIMEOUT/WATCHDOG_KILLED (stall preserved)."""
     g_res = guard(
         slice_name="case_s07",
+        rss_peak_bytes=800_000_000,
         stdout_text="",
         exit_code=-signal.SIGKILL,
         stage_reached=LifecycleStage.CLEANED_UP,
@@ -675,6 +730,7 @@ def test_s08_startup_handshake_timeout() -> None:
     """S-08: Startup handshake exceeds 5.0s -> FAILED/RESOURCE_GUARD_INIT_FAILED preserving error details."""
     g_res = guard(
         slice_name="case_s08",
+        rss_peak_bytes=12_345_678,
         stdout_text="",
         exit_code=-signal.SIGKILL,
         stage_reached=LifecycleStage.FAILED,
@@ -713,6 +769,7 @@ def test_s09_exit_zero_with_oracle_refutation() -> None:
     """S-09: Worker exits 0 claiming feasible, but independent oracle refutes -> FAILED/ORACLE_VALIDATION_FAILED."""
     g_res = guard(
         slice_name="case_s09",
+        rss_peak_bytes=200_000_000,
         stdout_text=ipc(
             status="COMPLETED",
             is_feasible=1,
@@ -757,16 +814,16 @@ def test_s09_exit_zero_with_oracle_refutation() -> None:
 def test_execute_guarded_case_slice_name_derivation_and_override() -> None:
     """Verify default slice_name derivation and explicit slice_name override."""
     rg1 = RecordingGuard(guard())
-    execute_guarded_case(case_id="case_77", manifest_id="m1", rss_peak_bytes=100_000, oracle=oracle(), guard=rg1)
+    execute_guarded_case(case_id="case_77", manifest_id="m1", rss_peak_bytes=500_000, oracle=oracle(), guard=rg1)
     assert rg1.calls[0]["slice_name"] == "case_77"
 
     rg2 = RecordingGuard(guard())
-    execute_guarded_case(case_id="88", manifest_id="m1", rss_peak_bytes=100_000, oracle=oracle(), guard=rg2)
+    execute_guarded_case(case_id="88", manifest_id="m1", rss_peak_bytes=500_000, oracle=oracle(), guard=rg2)
     assert rg2.calls[0]["slice_name"] == "case_88"
 
     rg3 = RecordingGuard(guard())
     execute_guarded_case(
-        case_id="88", manifest_id="m1", rss_peak_bytes=100_000, oracle=oracle(), guard=rg3, slice_name="custom_slice"
+        case_id="88", manifest_id="m1", rss_peak_bytes=500_000, oracle=oracle(), guard=rg3, slice_name="custom_slice"
     )
     assert rg3.calls[0]["slice_name"] == "custom_slice"
 
@@ -782,22 +839,21 @@ def test_execute_guarded_case_argument_validation() -> None:
         execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=True, oracle=oracle(), guard=rg)  # type: ignore[arg-type]
 
     with pytest.raises(GuardedCaseRunnerError, match="case_id and manifest_id"):
-        execute_guarded_case(case_id="", manifest_id="m1", rss_peak_bytes=100_000, oracle=oracle(), guard=rg)
+        execute_guarded_case(case_id="", manifest_id="m1", rss_peak_bytes=500_000, oracle=oracle(), guard=rg)
 
     with pytest.raises(GuardedCaseRunnerError, match="case_id and manifest_id"):
-        execute_guarded_case(case_id="c1", manifest_id="", rss_peak_bytes=100_000, oracle=oracle(), guard=rg)
+        execute_guarded_case(case_id="c1", manifest_id="", rss_peak_bytes=500_000, oracle=oracle(), guard=rg)
 
     with pytest.raises(GuardedCaseRunnerError, match="rss_peak_bytes"):
         execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=-1, oracle=oracle(), guard=rg)
 
     with pytest.raises(GuardedCaseRunnerError, match="OracleEvidence"):
-        execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=100_000, oracle=None, guard=rg)  # type: ignore[arg-type]
+        execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=500_000, oracle=None, guard=rg)  # type: ignore[arg-type]
 
     assert rg.calls == []
 
-    # When rss_peak_bytes is omitted by caller and guard.rss_peak_bytes is None, fails closed without fabricating 0
-    with pytest.raises(GuardedCaseRunnerError, match="rss_peak_bytes"):
-        execute_guarded_case(case_id="c1", manifest_id="m1", oracle=oracle(), guard=rg)
+    # A valid guard measurement is sufficient without caller injection.
+    assert execute_guarded_case(case_id="c1", manifest_id="m1", oracle=oracle(), guard=rg).rss_peak_bytes == 500_000
     assert len(rg.calls) == 1
 
 
@@ -806,12 +862,12 @@ def test_execute_guarded_case_unreaped_worker_cannot_complete() -> None:
     g_res = guard(reap_confirmed_after_watchdog=False, t_exit=None)
     rg = RecordingGuard(g_res)
     with pytest.raises(GuardedCaseRunnerError, match="cleanup or reap proof"):
-        execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=100_000, oracle=oracle(), guard=rg)
+        execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=500_000, oracle=oracle(), guard=rg)
 
 
 def test_execute_guarded_case_active_rss_validation() -> None:
     """B-02: Active RSS intervention requires measured peak RSS >= 1 GiB, no watchdog, and SIGKILL before deadline."""
-    rg1 = RecordingGuard(guard(success=False, exit_code=-signal.SIGKILL, stdout_text=""))
+    rg1 = RecordingGuard(guard(success=False, exit_code=-signal.SIGKILL, stdout_text="", rss_peak_bytes=500_000_000))
     with pytest.raises(GuardedCaseRunnerError, match="rss_peak_bytes >= 1 GiB"):
         execute_guarded_case(
             case_id="c1",
@@ -830,6 +886,7 @@ def test_execute_guarded_case_active_rss_validation() -> None:
         worker_alive_at_deadline=True,
         watchdog_kill_request_accepted=True,
         reap_confirmed_after_watchdog=True,
+        rss_peak_bytes=1_073_741_824,
     ))
     with pytest.raises(GuardedCaseRunnerError, match="conflicts with watchdog trigger"):
         execute_guarded_case(
@@ -842,7 +899,7 @@ def test_execute_guarded_case_active_rss_validation() -> None:
         )
 
     # Normal exit_code=0 cannot be fabricated as SIGKILL_SUPERVISOR_MEMORY
-    rg_exit0 = RecordingGuard(guard(success=True, exit_code=0))
+    rg_exit0 = RecordingGuard(guard(success=True, exit_code=0, rss_peak_bytes=1_073_741_824))
     with pytest.raises(GuardedCaseRunnerError, match="conflicts with guard execution evidence"):
         execute_guarded_case(
             case_id="c1",
@@ -854,7 +911,7 @@ def test_execute_guarded_case_active_rss_validation() -> None:
         )
 
     # Abnormal exit_code=1 cannot be fabricated as SIGKILL_SUPERVISOR_MEMORY
-    rg_exit1 = RecordingGuard(guard(success=False, exit_code=1, stdout_text="", stage_reached=LifecycleStage.CLEANED_UP))
+    rg_exit1 = RecordingGuard(guard(success=False, exit_code=1, stdout_text="", stage_reached=LifecycleStage.CLEANED_UP, rss_peak_bytes=1_073_741_824))
     with pytest.raises(GuardedCaseRunnerError, match="conflicts with guard execution evidence"):
         execute_guarded_case(
             case_id="c1",
@@ -872,6 +929,7 @@ def test_execute_guarded_case_active_rss_validation() -> None:
         stdout_text="",
         t_start=None,
         stage_reached=LifecycleStage.FAILED,
+        rss_peak_bytes=1_073_741_824,
     ))
     with pytest.raises(GuardedCaseRunnerError, match="conflicts with guard execution evidence"):
         execute_guarded_case(
@@ -909,7 +967,7 @@ def test_b03_startup_timeout_preserves_primary_and_secondary_errors() -> None:
     res = execute_guarded_case(
         case_id="b03_startup",
         manifest_id="m1",
-        rss_peak_bytes=10_000,
+        rss_peak_bytes=500_000,
         oracle=OracleEvidence(oracle_evaluated=False),
         guard=rg,
         engine=engine,
@@ -949,7 +1007,7 @@ def test_b03_cleanup_failure_after_worker_ipc_reaches_cleanup_failed() -> None:
     res1 = execute_guarded_case(
         case_id="b03_cleanup1",
         manifest_id="m1",
-        rss_peak_bytes=100_000,
+        rss_peak_bytes=500_000,
         oracle=oracle(),
         guard=RecordingGuard(g_res1),
         engine=engine1,
@@ -976,7 +1034,7 @@ def test_b03_cleanup_failure_after_worker_ipc_reaches_cleanup_failed() -> None:
     res2 = execute_guarded_case(
         case_id="b03_cleanup2",
         manifest_id="m1",
-        rss_peak_bytes=100_000,
+        rss_peak_bytes=500_000,
         oracle=OracleEvidence(oracle_evaluated=False),
         guard=RecordingGuard(g_res2),
         engine=engine2,
@@ -995,7 +1053,7 @@ def test_execute_guarded_case_ipc_conflicts_fail_closed() -> None:
     rg = RecordingGuard(g_res)
     with pytest.raises(GuardedCaseRunnerError, match="Conflicting IPC case_id"):
         execute_guarded_case(
-            case_id="case_expected", manifest_id="manifest_1", rss_peak_bytes=100_000, oracle=oracle(), guard=rg
+            case_id="case_expected", manifest_id="manifest_1", rss_peak_bytes=500_000, oracle=oracle(), guard=rg
         )
 
 
@@ -1040,6 +1098,7 @@ def test_execute_guarded_case_end_to_end_with_real_guard_lifecycle(tmp_path: Pat
     guard_inst = CgroupV2LifecycleGuard(
         config=cfg,
         delegation_verifier=lambda p: True,
+        rss_sampler=lambda s, p: 100_000_000,
     )
 
     ipc_output = ipc(case_id="case_e2e", manifest_id="manifest_e2e")
@@ -1132,6 +1191,7 @@ def test_real_guard_synthetic_fs_watchdog_expiry_keeps_unknown_termination(tmp_p
         config=cfg,
         time_provider=fake_time,
         delegation_verifier=lambda p: True,
+        rss_sampler=lambda s, p: 250_000_000,
     )
     test_proc = HangingDoubleProcess()
 
@@ -1214,6 +1274,7 @@ def test_real_guard_synthetic_fs_cleanup_failure_produces_cleanup_failed(tmp_pat
         config=cfg,
         time_provider=fake_time,
         delegation_verifier=lambda p: True,
+        rss_sampler=lambda s, p: 150_000_000,
     )
     test_proc = StuckGrandchildProcess(ipc(case_id="case_cleanup_e2e", manifest_id="manifest_e2e"))
 
@@ -1482,6 +1543,7 @@ def test_task04a_s07_real_guard_synthetic_fs_passive_stall_and_watchdog(tmp_path
         config=cfg,
         time_provider=fake_time,
         delegation_verifier=lambda p: True,
+        rss_sampler=lambda s, p: 800_000_000,
     )
     test_proc = StalledHangingProcess()
 
@@ -1661,8 +1723,28 @@ def test_task04b_runner_missing_or_invalid_rss_and_memory_peak_never_zero() -> N
     assert "Invalid value in 'memory.peak'" in (res_bad_peak.error_message or "")
 
 
-def test_task04b_runner_s05_unproven_rss_causality_blocked_by_frozen_interface(tmp_path: Path) -> None:
-    """TASK-04B.11b: End-to-end S-05 with real guard where rss_kill_completed=None fails closed with BLOCKED_BY_FROZEN_INTERFACE."""
+@pytest.mark.parametrize("guard_rss", [None, 1_073_741_824])
+def test_task04c_caller_cannot_supply_unavailable_guard_rss(guard_rss: int | None) -> None:
+    g_unavailable = guard(
+        rss_peak_bytes=guard_rss,
+        rss_telemetry_evidence_state="UNAVAILABLE",
+        rss_sample_count=0,
+    )
+    result = decide_guarded_case(
+        g_unavailable,
+        case_id="rss_unavailable",
+        manifest_id="m1",
+        oracle=oracle(),
+        rss_peak_bytes=1_073_741_824,
+    )
+    assert result.status is TerminalStatus.FAILED
+    assert result.sub_status is SubStatus.RESOURCE_GUARD_INTEGRITY_ERROR
+    assert result.resource_violation is ResourceViolation.NONE
+    assert result.rss_peak_bytes is None
+
+
+def test_task04c_runner_s05_unproven_rss_causality_is_blocked(tmp_path: Path) -> None:
+    """The guard's unproven RSS kill cannot be assigned an unapproved terminal mapping."""
     import io
     import subprocess
 
@@ -1726,20 +1808,28 @@ def test_task04b_runner_s05_unproven_rss_causality_blocked_by_frozen_interface(t
 
     guard_inst.spawn_dormant_worker = fake_spawn  # type: ignore[assignment]
 
-    with pytest.raises(GuardedCaseRunnerError, match="BLOCKED_BY_FROZEN_INTERFACE"):
-        execute_guarded_case(
-            case_id="s05_e2e",
-            manifest_id="manifest_e2e",
-            oracle=OracleEvidence(oracle_evaluated=False),
-            guard=guard_inst,
-        )
+    res = execute_guarded_case(
+        case_id="s05_e2e",
+        manifest_id="manifest_e2e",
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=guard_inst,
+    )
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status is None
+    assert res.termination_reason == TerminationReason.UNKNOWN_TERMINATION
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_RSS_PEAK
 
 
-@pytest.mark.parametrize("exit_code_val", [0, 1, -signal.SIGKILL])
-def test_task04b_runner_rss_breach_with_completed_false_blocked_by_frozen_interface(
+@pytest.mark.parametrize("exit_code_val,expected_reason", [
+    (0, TerminationReason.EXIT_ZERO),
+    (1, TerminationReason.EXIT_NONZERO),
+    (-signal.SIGKILL, TerminationReason.UNKNOWN_TERMINATION),
+])
+def test_task04c_runner_rss_breach_with_completed_false_or_none(
     exit_code_val: int,
+    expected_reason: TerminationReason,
 ) -> None:
-    """TASK-04B.6b/7b: rss_kill_completed=False (from natural exit 0/1 or pre-kill SIGKILL) fails closed."""
+    """An attempted RSS kill that did not end the worker preserves the observed exit (A2 or A1.b)."""
     g_false = guard(
         success=False,
         exit_code=exit_code_val,
@@ -1759,21 +1849,25 @@ def test_task04b_runner_rss_breach_with_completed_false_blocked_by_frozen_interf
         rss_kill_triggered=True,
         t_rss_limit_observed=104.9,
         t_rss_kill_attempted=104.9,
-        rss_kill_request_accepted=(exit_code_val != -signal.SIGKILL),
+        rss_kill_request_accepted=True,
         reap_confirmed_after_rss_kill=True,
-        rss_kill_completed=False,
+        rss_kill_completed=False if exit_code_val != -signal.SIGKILL else None,
     )
-    with pytest.raises(GuardedCaseRunnerError, match="BLOCKED_BY_FROZEN_INTERFACE"):
-        decide_guarded_case(
-            g_false,
-            case_id="c_rss_false",
-            manifest_id="m1",
-            oracle=oracle() if exit_code_val == 0 else OracleEvidence(oracle_evaluated=False),
-        )
+    res = decide_guarded_case(
+        g_false,
+        case_id="c_rss_false",
+        manifest_id="m1",
+        oracle=oracle() if exit_code_val == 0 else OracleEvidence(oracle_evaluated=False),
+        active_rss_intervention=True,
+    )
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status is None
+    assert res.termination_reason == expected_reason
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_RSS_PEAK
 
 
-def test_task04b_runner_rss_intervention_overlapping_oom_kill_blocked_by_frozen_interface() -> None:
-    """TASK-04B.8b: Active RSS intervention overlapping with oom_kill_delta > 0 fails closed with BLOCKED_BY_FROZEN_INTERFACE."""
+def test_task04c_runner_rss_intervention_overlapping_oom_kill_is_scenario_a3() -> None:
+    """Scenario A3: RSS and OOM overlap routes to MEMORY_LIMIT_EXCEEDED/UNKNOWN_TERMINATION/MEMORY_LIMIT_CGROUP_OOM_KILL."""
     g_overlap = guard(
         success=False,
         exit_code=-signal.SIGKILL,
@@ -1800,13 +1894,206 @@ def test_task04b_runner_rss_intervention_overlapping_oom_kill_blocked_by_frozen_
         reap_confirmed_after_rss_kill=True,
         rss_kill_completed=None,
     )
-    with pytest.raises(GuardedCaseRunnerError, match="BLOCKED_BY_FROZEN_INTERFACE"):
-        decide_guarded_case(
-            g_overlap,
-            case_id="c_rss_oom_overlap",
-            manifest_id="m1",
-            oracle=OracleEvidence(oracle_evaluated=False),
-        )
+    res = decide_guarded_case(
+        g_overlap,
+        case_id="c_rss_oom_overlap",
+        manifest_id="m1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+    )
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status is None
+    assert res.termination_reason == TerminationReason.UNKNOWN_TERMINATION
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL
+
+
+def test_runner_scenario_a2_no_proactive_kill_variant_a21() -> None:
+    """Scenario A2 (Variant A2.1): RSS ceiling breached, worker exited 0 before kill attempt."""
+    g_a21 = guard(
+        success=False,
+        exit_code=0,
+        stdout_text=ipc(case_id="c_a21", manifest_id="m1"),
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message="Supervisor RSS limit exceeded",
+        t_exit=105.0,
+        t_reap_confirmed=105.0,
+        watchdog_triggered=False,
+        worker_alive_at_deadline=False,
+        exit_occurred_prior_to_watchdog=True,
+        rss_peak_bytes=1_073_741_824,
+        rss_sample_count=1,
+        rss_telemetry_evidence_state="VALID",
+        rss_limit_exceeded=True,
+        worker_alive_at_rss_limit=True,
+        rss_kill_triggered=False,
+        t_rss_kill_attempted=None,
+        rss_kill_completed=False,
+    )
+    res = decide_guarded_case(
+        g_a21,
+        case_id="c_a21",
+        manifest_id="m1",
+        oracle=oracle(),
+        rss_peak_bytes=1_073_741_824,
+    )
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status is None
+    assert res.termination_reason == TerminationReason.EXIT_ZERO
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_RSS_PEAK
+
+
+def test_runner_scenario_b2_oom_watchdog_overlap() -> None:
+    """Scenario B2: OOM + watchdog overlap routes to MEMORY_LIMIT_EXCEEDED / UNKNOWN_TERMINATION."""
+    g_b2 = guard(
+        success=False,
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message="Watchdog timeout exceeded",
+        t_exit=132.5,
+        t_reap_confirmed=132.5,
+        oom_delta=1,
+        oom_kill_delta=1,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=True,
+        worker_alive_at_deadline=True,
+        watchdog_kill_request_accepted=True,
+        watchdog_kill_completed=None,
+        reap_confirmed_after_watchdog=True,
+        exit_occurred_prior_to_watchdog=False,
+        rss_peak_bytes=500_000_000,
+    )
+    res = decide_guarded_case(
+        g_b2,
+        case_id="c_b2",
+        manifest_id="m1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+    )
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status is None
+    assert res.termination_reason == TerminationReason.UNKNOWN_TERMINATION
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL
+
+
+def test_runner_scenario_b5_oom_counter_exit_zero() -> None:
+    """Scenario B5: OOM counter increase while primary worker completes with exit code 0."""
+    g_b5 = guard(
+        success=False,
+        exit_code=0,
+        stdout_text=ipc(case_id="c_b5", manifest_id="m1"),
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message=None,
+        t_exit=105.0,
+        t_reap_confirmed=105.0,
+        oom_delta=1,
+        oom_kill_delta=1,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=False,
+        worker_alive_at_deadline=False,
+        exit_occurred_prior_to_watchdog=True,
+        rss_peak_bytes=500_000_000,
+    )
+    res = decide_guarded_case(
+        g_b5,
+        case_id="c_b5",
+        manifest_id="m1",
+        oracle=oracle(),
+    )
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status is None
+    assert res.termination_reason == TerminationReason.EXIT_ZERO
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL
+
+
+def test_runner_scenario_b6a_oom_counter_exit_nonzero() -> None:
+    """Scenario B6a: OOM counter increase while primary worker exits with code > 0."""
+    g_b6a = guard(
+        success=False,
+        exit_code=1,
+        stdout_text="",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message="Worker exited with non-zero code 1",
+        t_exit=105.0,
+        t_reap_confirmed=105.0,
+        oom_delta=1,
+        oom_kill_delta=1,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=False,
+        worker_alive_at_deadline=False,
+        exit_occurred_prior_to_watchdog=True,
+        rss_peak_bytes=500_000_000,
+    )
+    res = decide_guarded_case(
+        g_b6a,
+        case_id="c_b6a",
+        manifest_id="m1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+    )
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status is None
+    assert res.termination_reason == TerminationReason.EXIT_NONZERO
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL
+
+
+@pytest.mark.parametrize("sig,exit_val", [
+    (11, -11),  # SIGSEGV
+    (7, -7),    # SIGBUS
+    (6, -6),    # SIGABRT
+    (4, -4),    # SIGILL
+])
+def test_runner_scenario_b6b_oom_counter_crash_signal(sig: int, exit_val: int) -> None:
+    """Scenario B6b: OOM counter increase with worker crash signal other than SIGKILL."""
+    g_b6b = guard(
+        success=False,
+        exit_code=exit_val,
+        stdout_text="",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message=f"Worker killed by signal {sig}",
+        t_exit=105.0,
+        t_reap_confirmed=105.0,
+        oom_delta=1,
+        oom_kill_delta=1,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=False,
+        worker_alive_at_deadline=False,
+        exit_occurred_prior_to_watchdog=True,
+        rss_peak_bytes=500_000_000,
+    )
+    res = decide_guarded_case(
+        g_b6b,
+        case_id="c_b6b",
+        manifest_id="m1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+    )
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status is None
+    assert res.termination_reason == TerminationReason.WORKER_CRASH_SIGNAL
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL
+
+
+def test_runner_regression_sigkill_never_misclassified_as_b6b() -> None:
+    """Regression 1: SIGKILL is not misclassified as B6b crash signal in runner."""
+    g_sigkill = guard(
+        success=False,
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        t_exit=105.0,
+        t_reap_confirmed=105.0,
+        oom_kill_delta=1,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=False,
+        worker_alive_at_deadline=False,
+        rss_peak_bytes=500_000_000,
+    )
+    res = decide_guarded_case(
+        g_sigkill,
+        case_id="c_sigkill",
+        manifest_id="m1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+    )
+    assert res.termination_reason != TerminationReason.WORKER_CRASH_SIGNAL
+    assert res.termination_reason == TerminationReason.UNKNOWN_TERMINATION  # B3
+
 
 
 def test_task04b_runner_simultaneous_rss_and_watchdog_deadline_routes_to_watchdog() -> None:
