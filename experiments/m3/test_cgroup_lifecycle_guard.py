@@ -15,11 +15,13 @@ Strict Constraints:
 from __future__ import annotations
 
 import ast
+import dataclasses
 import io
 import os
 from pathlib import Path
 import re
 import signal
+import subprocess
 import sys
 import time
 from typing import Any, Callable
@@ -83,16 +85,20 @@ class FakeProcess:
         stdout: str = '{"status": "COMPLETED", "is_synthetic": true}\n',
         stderr: str = "",
         premature_exit: bool = False,
+        timeout_on_communicate: bool = False,
         on_start_callback: Callable[[], None] | None = None,
         on_terminate_callback: Callable[[], None] | None = None,
+        on_communicate_callback: Callable[[], None] | None = None,
     ) -> None:
         self.pid = pid
         self._exit_code = exit_code
         self.stdout_data = stdout
         self.stderr_data = stderr
         self.premature_exit = premature_exit
+        self.timeout_on_communicate = timeout_on_communicate
         self.on_start_callback = on_start_callback
         self.on_terminate_callback = on_terminate_callback
+        self.on_communicate_callback = on_communicate_callback
 
         self.stdin = FakeStdin(on_write=self._on_stdin_write)
         self.killed = False
@@ -129,10 +135,25 @@ class FakeProcess:
     def communicate(self, input: str | None = None, timeout: float | None = None) -> tuple[str, str]:
         if input:
             self._on_stdin_write(input)
+        if self.on_communicate_callback:
+            self.on_communicate_callback()
+        if self.timeout_on_communicate:
+            raise subprocess.TimeoutExpired(cmd=["experiments.m3.worker"], timeout=timeout or 32.0)
         if self.returncode is None:
             self.returncode = self._exit_code
         self._trigger_termination()
         return self.stdout_data, self.stderr_data
+
+
+class FakeMonotonicClock:
+    def __init__(self, now: float = 10.0) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
 
 
 @pytest.fixture
@@ -1284,3 +1305,755 @@ def test_nb07_duplicate_key_and_invalid_value_combined(mock_guard_env: dict[str,
     guard, _ = mock_guard_env["make_guard"]()
     with pytest.raises(CgroupGuardError):
         guard.parse_cgroup_events(slice_dir)
+
+
+# =============================================================================
+# WP7.1-04B TASK-01 — Lifecycle Telemetry, Boundaries, and Watchdog Tests
+# =============================================================================
+
+
+def test_task01_01_popen_success_records_t_spawn_after_return(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.01: T_spawn is recorded strictly after subprocess.Popen returns."""
+    call_order: list[str] = []
+
+    proc = FakeProcess()
+    guard, _ = mock_guard_env["make_guard"](proc=proc)
+    orig_factory = guard._process_factory
+
+    def tracking_factory(*args: Any, **kwargs: Any) -> Any:
+        res = orig_factory(*args, **kwargs)
+        call_order.append("factory_return")
+        return res
+
+    orig_time = guard._time
+
+    def tracking_time() -> float:
+        if "factory_return" in call_order and "time_after_factory" not in call_order:
+            call_order.append("time_after_factory")
+        return orig_time()
+
+    guard._process_factory = tracking_factory
+    guard._time = tracking_time
+
+    res = guard.run_guarded_worker(slice_name="case_t_spawn_01")
+    assert res.success is True
+    assert res.t_spawn is not None
+    assert call_order.index("factory_return") < call_order.index("time_after_factory")
+
+
+def test_task01_02_popen_failure_fails_closed_no_t_spawn(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.02: If Popen fails, no fake T_spawn is asserted and guard aborts fail-closed."""
+    def broken_factory(*args: Any, **kwargs: Any) -> Any:
+        raise OSError("Simulated execve fork failure")
+
+    guard, _ = mock_guard_env["make_guard"]()
+    guard._process_factory = broken_factory
+
+    with pytest.raises(CgroupGuardError, match="Failed to spawn worker subprocess"):
+        guard.run_guarded_worker(slice_name="case_spawn_fail_02", raise_on_error=True)
+
+    res = guard.run_guarded_worker(slice_name="case_spawn_fail_02", raise_on_error=False)
+    assert res.success is False
+    assert res.t_spawn is None
+    assert res.t_start is None
+    assert res.stage_reached == LifecycleStage.FAILED
+
+
+def test_task01_03_start_flush_success_records_t_start(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.03: T_start is recorded strictly after successful START write and flush."""
+    event_trace: list[str] = []
+
+    def on_start() -> None:
+        event_trace.append("start_flushed")
+
+    simulated_t = 10.0
+    def stepping_time() -> float:
+        nonlocal simulated_t
+        event_trace.append(f"time_{simulated_t:.1f}")
+        val = simulated_t
+        simulated_t += 0.1
+        return val
+
+    proc = FakeProcess(on_start_callback=on_start)
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=stepping_time)
+
+    res = guard.run_guarded_worker(slice_name="case_t_start_03")
+    assert res.success is True
+    assert res.t_start is not None
+    assert res.t_spawn is not None
+    assert res.t_start >= res.t_spawn
+    assert "start_flushed" in event_trace
+
+
+def test_task01_04_start_write_flush_failure_fails_closed(
+    mock_guard_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Task-01.04: START write/flush failure fails closed without asserting successful start."""
+    proc = FakeProcess()
+    guard, _ = mock_guard_env["make_guard"](proc=proc)
+
+    def broken_handshake(p: Any) -> None:
+        raise CgroupGuardError("Simulated BrokenPipeError writing START")
+
+    monkeypatch.setattr(guard, "send_start_handshake", broken_handshake)
+
+    with pytest.raises(CgroupGuardError, match="Simulated BrokenPipeError"):
+        guard.run_guarded_worker(slice_name="case_start_fail_04", raise_on_error=True)
+
+    res = guard.run_guarded_worker(slice_name="case_start_fail_04", raise_on_error=False)
+    assert res.success is False
+    assert res.t_start is None
+    assert res.stage_reached == LifecycleStage.FAILED
+
+
+def test_task01_05_startup_boundary_4_999s_accepted(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.05: Startup duration exactly 4.999s is within the 5.0s ceiling (accepted)."""
+    clock_values = [0.0, 10.0, 12.0, 14.0, 14.999]
+    idx = 0
+
+    def mock_time() -> float:
+        nonlocal idx
+        if idx < len(clock_values):
+            val = clock_values[idx]
+            idx += 1
+            return val
+        return 15.0
+
+    guard, _ = mock_guard_env["make_guard"](time_fn=mock_time)
+    guard.config = dataclasses.replace(guard.config, startup_timeout_s=5.0)
+    res = guard.run_guarded_worker(slice_name="case_boundary_4_999")
+    assert res.success is True
+    assert res.startup_duration_s == pytest.approx(4.999, abs=1e-4)
+
+
+def test_task01_06_startup_boundary_5_000s_accepted(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.06: Startup duration exactly 5.000s is within the 5.0s ceiling (strictly <= 5.0s is valid)."""
+    clock_values = [0.0, 10.0, 12.0, 14.0, 15.000]
+    idx = 0
+
+    def mock_time() -> float:
+        nonlocal idx
+        if idx < len(clock_values):
+            val = clock_values[idx]
+            idx += 1
+            return val
+        return 15.0
+
+    guard, _ = mock_guard_env["make_guard"](time_fn=mock_time)
+    guard.config = dataclasses.replace(guard.config, startup_timeout_s=5.0)
+    res = guard.run_guarded_worker(slice_name="case_boundary_5_000")
+    assert res.success is True
+    assert res.startup_duration_s == pytest.approx(5.000, abs=1e-4)
+
+
+def test_task01_07_startup_boundary_5_001s_rejected_fails_closed(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.07: Startup duration 5.001s exceeds 5.0s ceiling (strictly > 5.0s fails closed)."""
+    clock_values = [0.0, 10.0, 12.0, 14.0, 15.001]
+    idx = 0
+
+    def mock_time() -> float:
+        nonlocal idx
+        if idx < len(clock_values):
+            val = clock_values[idx]
+            idx += 1
+            return val
+        return 16.0
+
+    proc = FakeProcess()
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=mock_time)
+    guard.config = dataclasses.replace(guard.config, startup_timeout_s=5.0)
+
+    with pytest.raises(StartupTimeoutError, match="Startup barrier exceeded"):
+        guard.run_guarded_worker(slice_name="case_boundary_5_001", raise_on_error=True)
+
+    idx = 0
+    proc2 = FakeProcess()
+    guard2, _ = mock_guard_env["make_guard"](proc=proc2, time_fn=mock_time)
+    guard2.config = dataclasses.replace(guard2.config, startup_timeout_s=5.0)
+    res = guard2.run_guarded_worker(slice_name="case_boundary_5_001_b", raise_on_error=False)
+    assert res.success is False
+    assert res.stage_reached == LifecycleStage.FAILED
+    assert res.startup_duration_s == pytest.approx(5.001, abs=1e-4)
+    assert proc2.killed is True
+
+
+def test_task01_08_limit_readback_failure_prevents_start(
+    mock_guard_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Task-01.08: Memory limit readback verification failure prevents START transmission."""
+    proc = FakeProcess()
+    guard, _ = mock_guard_env["make_guard"](proc=proc)
+
+    def broken_verify(slice_dir: Path) -> None:
+        raise CgroupLimitError("Simulated memory.max readback failure")
+
+    monkeypatch.setattr(guard, "verify_slice_limits", broken_verify)
+
+    with pytest.raises(CgroupLimitError):
+        guard.run_guarded_worker(slice_name="case_limit_fail_08")
+
+    assert proc.start_received is False
+    assert proc.killed is True
+
+
+def test_task01_09_valid_memory_events_baseline_and_delta(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.09: memory.events baseline is captured before START, and deltas are correctly computed."""
+    slice_name = "case_mem_events_09"
+    slice_dir = mock_guard_env["root"] / slice_name
+
+    def on_start() -> None:
+        (slice_dir / "memory.events").write_text("oom 2\noom_kill 1\n", encoding="utf-8")
+
+    proc = FakeProcess(on_start_callback=on_start)
+    guard, _ = mock_guard_env["make_guard"](proc=proc)
+
+    res = guard.run_guarded_worker(slice_name=slice_name)
+    assert res.success is True
+    assert res.memory_events_baseline == {"oom": 0, "oom_kill": 0}
+    assert res.memory_events_final == {"oom": 2, "oom_kill": 1}
+    assert res.oom_delta == 2
+    assert res.oom_kill_delta == 1
+
+
+def test_task01_10_corrupted_or_missing_memory_events_fails_closed(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.10: Missing, corrupted, or unreadable memory.events fails closed with CgroupGuardError."""
+    slice_name = "case_corrupt_mem_events_10"
+    slice_dir = mock_guard_env["root"] / slice_name
+
+    def on_start() -> None:
+        (slice_dir / "memory.events").write_text("corrupted_non_numeric_entry\n", encoding="utf-8")
+
+    proc = FakeProcess(on_start_callback=on_start)
+    guard, _ = mock_guard_env["make_guard"](proc=proc)
+
+    with pytest.raises(CgroupGuardError, match="Invalid key-value entry in 'memory.events'"):
+        guard.run_guarded_worker(slice_name=slice_name, raise_on_error=True)
+
+
+def test_task01_11_memory_counter_decrement_rejected(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.11: Decrement in memory counters (final < baseline) raises CgroupGuardError."""
+    slice_name = "case_decrement_11"
+    slice_dir = mock_guard_env["root"] / slice_name
+
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "memory.events").write_text("oom 5\noom_kill 3\n", encoding="utf-8")
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+
+    def on_start() -> None:
+        (slice_dir / "memory.events").write_text("oom 2\noom_kill 3\n", encoding="utf-8")
+
+    proc = FakeProcess(on_start_callback=on_start)
+    guard, _ = mock_guard_env["make_guard"](proc=proc)
+
+    with pytest.raises(CgroupGuardError, match="Counter decrement detected in memory.events"):
+        guard.run_guarded_worker(slice_name=slice_name, raise_on_error=True)
+
+
+def test_task01_12_worker_exits_prior_to_deadline_no_watchdog_kill(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.12: When worker exits cleanly prior to 32.0s deadline, exit_occurred_prior_to_watchdog=True."""
+    guard, proc = mock_guard_env["make_guard"]()
+
+    res = guard.run_guarded_worker(slice_name="case_clean_prior_exit_12")
+    assert res.success is True
+    assert res.exit_occurred_prior_to_watchdog is True
+    assert res.worker_alive_at_deadline is False
+    assert res.watchdog_triggered is False
+    assert res.watchdog_kill_completed is False
+
+
+def test_task01_13_worker_alive_at_32s_watchdog_triggered(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.13: Worker alive at 32.0s deadline triggers watchdog kill and reap."""
+    clock = FakeMonotonicClock()
+    proc = FakeProcess(timeout_on_communicate=True, on_communicate_callback=lambda: clock.advance(32.0))
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+
+    res = guard.run_guarded_worker(slice_name="case_watchdog_32s_13", raise_on_error=False)
+    assert res.success is False
+    assert res.worker_alive_at_deadline is True
+    assert res.watchdog_triggered is True
+    assert res.watchdog_kill_request_accepted is None
+    assert res.watchdog_kill_completed is None
+    assert res.reap_confirmed_after_watchdog is True
+    assert res.exit_occurred_prior_to_watchdog is False
+    assert proc.killed is True
+    assert res.t_deadline_observed == res.t_watchdog_deadline
+    assert res.t_watchdog_kill_attempted == res.t_watchdog_deadline
+
+
+def test_task01_14_watchdog_kill_failed_reports_no_kill_success(
+    mock_guard_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Task-01.14: If watchdog kill action fails, watchdog_kill_completed is False and cleanup fails closed."""
+    clock = FakeMonotonicClock()
+    proc = FakeProcess(timeout_on_communicate=True, on_communicate_callback=lambda: clock.advance(32.0))
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+
+    monkeypatch.setattr(guard, "kill_cgroup_processes", lambda s, proc=None: False)
+    monkeypatch.setattr(guard, "reap_child", lambda p, timeout_s=None: -1)
+    monkeypatch.setattr(guard, "verify_cgroup_empty", lambda s: False)
+
+    with pytest.raises(CgroupGuardError, match="reap could not be confirmed"):
+        guard.run_guarded_worker(slice_name="case_watchdog_kill_fail_14", raise_on_error=True)
+
+    res = guard.run_guarded_worker(slice_name="case_watchdog_kill_fail_14_b", raise_on_error=False)
+    assert res.success is False
+    assert res.worker_alive_at_deadline is True
+    assert res.watchdog_triggered is True
+    assert res.watchdog_kill_completed is False
+    assert res.reap_confirmed_after_watchdog is False
+
+
+def test_task01_15_reap_failure_recorded_separately(
+    mock_guard_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Task-01.15: If reap fails after watchdog kill, reap_confirmed_after_watchdog is False."""
+    clock = FakeMonotonicClock()
+    proc = FakeProcess(timeout_on_communicate=True, on_communicate_callback=lambda: clock.advance(32.0))
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+
+    monkeypatch.setattr(guard, "reap_child", lambda p, timeout_s=None: -1)
+
+    res = guard.run_guarded_worker(slice_name="case_reap_fail_15", raise_on_error=False)
+    assert res.watchdog_triggered is True
+    assert res.reap_confirmed_after_watchdog is False
+
+
+def test_task01_16_oom_and_watchdog_overlap_preserves_separate_evidence(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.16: In simultaneous OOM and Watchdog trigger, evidence is captured separately without guessing causality."""
+    slice_name = "case_overlap_16"
+    slice_dir = mock_guard_env["root"] / slice_name
+
+    clock = FakeMonotonicClock()
+    proc = FakeProcess(timeout_on_communicate=True, on_communicate_callback=lambda: clock.advance(32.0))
+
+    def on_start() -> None:
+        (slice_dir / "memory.events").write_text("oom 1\noom_kill 1\n", encoding="utf-8")
+
+    proc.on_start_callback = on_start
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+
+    res = guard.run_guarded_worker(slice_name=slice_name, raise_on_error=False)
+    assert res.success is False
+    assert res.oom_kill_delta == 1
+    assert res.worker_alive_at_deadline is True
+    assert res.watchdog_triggered is True
+
+
+def test_task01_17_pidfd_missing_safe_signal_no_raw_os_kill(mock_guard_env: dict[str, Any]) -> None:
+    """Task-01.17: If pidfd is unsupported, safe_signal_process returns False and NEVER calls raw os.kill."""
+    slice_name = "case_no_pidfd_17"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    raw_kill_called: list[int] = []
+    guard, _ = mock_guard_env["make_guard"]()
+    guard._pidfd_opener = None
+    guard._pidfd_sender = None
+    guard._signal_sender = lambda pid, sig: raw_kill_called.append(pid)
+
+    assert guard.safe_signal_process(65432, signal.SIGKILL, slice_dir=slice_dir) is False
+    assert len(raw_kill_called) == 0
+
+
+def test_task01_18_cleanup_failure_fails_closed(
+    mock_guard_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Task-01.18: If cgroup slice cannot be emptied or removed, guard raises CleanupFailedError."""
+    guard, proc = mock_guard_env["make_guard"]()
+    monkeypatch.setattr(guard, "verify_cgroup_empty", lambda s: False)
+
+    with pytest.raises(CleanupFailedError):
+        guard.run_guarded_worker(slice_name="case_cleanup_fail_18", raise_on_error=True)
+
+    res = guard.run_guarded_worker(slice_name="case_cleanup_fail_18_b", raise_on_error=False)
+    assert res.success is False
+    assert res.stage_reached == LifecycleStage.FAILED
+
+
+@pytest.mark.parametrize("phase,missing", [
+    ("baseline", "oom"), ("baseline", "oom_kill"),
+    ("final", "oom"), ("final", "oom_kill"),
+])
+def test_task01_required_memory_counters_fail_closed(
+    mock_guard_env: dict[str, Any], phase: str, missing: str
+) -> None:
+    clock = FakeMonotonicClock()
+    slice_name = f"missing_{phase}_{missing}"
+    slice_dir = mock_guard_env["root"] / slice_name
+    incomplete = "oom_kill 0\n" if missing == "oom" else "oom 0\n"
+    if phase == "baseline":
+        slice_dir.mkdir()
+        (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+        (slice_dir / "memory.events").write_text(incomplete, encoding="utf-8")
+    proc = FakeProcess(on_start_callback=(
+        lambda: (slice_dir / "memory.events").write_text(incomplete, encoding="utf-8")
+    ) if phase == "final" else None)
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+    assert res.success is False
+    assert res.stage_reached == LifecycleStage.FAILED
+    assert f"Required counter '{missing}' missing" in (res.error_message or "")
+    assert res.memory_events_final == {}
+
+
+def test_task01_zero_counters_are_valid(mock_guard_env: dict[str, Any]) -> None:
+    guard, _ = mock_guard_env["make_guard"](time_fn=FakeMonotonicClock())
+    res = guard.run_guarded_worker("zero_counters")
+    assert res.success is True
+    assert res.memory_events_baseline == {"oom": 0, "oom_kill": 0}
+    assert res.memory_events_final == {"oom": 0, "oom_kill": 0}
+    assert (res.oom_delta, res.oom_kill_delta) == (0, 0)
+
+
+@pytest.mark.parametrize("missing", ["oom", "oom_kill"])
+def test_task01_exception_telemetry_rejects_missing_counter(
+    mock_guard_env: dict[str, Any], missing: str
+) -> None:
+    clock = FakeMonotonicClock()
+    slice_name = f"exception_missing_{missing}"
+    slice_dir = mock_guard_env["root"] / slice_name
+    def corrupt_then_fail() -> None:
+        incomplete = "oom_kill 0\n" if missing == "oom" else "oom 0\n"
+        (slice_dir / "memory.events").write_text(incomplete, encoding="utf-8")
+        raise RuntimeError("START callback failed")
+    proc = FakeProcess(on_start_callback=corrupt_then_fail)
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+    assert res.success is False
+    assert "START callback failed" in (res.error_message or "")
+    assert res.memory_events_final == {}
+    assert res.oom_delta is None and res.oom_kill_delta is None
+    assert res.memory_events_evidence_state == "INVALID"
+    assert f"Required counter '{missing}' missing" in (res.memory_events_integrity_error or "")
+
+
+def test_task01_timeout_before_deadline_has_no_liveness_proof(mock_guard_env: dict[str, Any]) -> None:
+    clock = FakeMonotonicClock()
+    proc = FakeProcess(timeout_on_communicate=True)
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    res = guard.run_guarded_worker("early_timeout", raise_on_error=False)
+    assert res.success is False
+    assert res.worker_alive_at_deadline is None
+    assert res.watchdog_triggered is False
+    assert res.t_deadline_observed is None
+    assert res.t_watchdog_kill_attempted is None
+    assert "before watchdog deadline" in (res.error_message or "")
+
+
+def test_task01_timeout_then_dead_has_unknown_deadline_liveness(mock_guard_env: dict[str, Any]) -> None:
+    clock = FakeMonotonicClock()
+    proc = FakeProcess(timeout_on_communicate=True,
+                       on_communicate_callback=lambda: (clock.advance(32.0), setattr(proc, "returncode", 0)))
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    res = guard.run_guarded_worker("timeout_then_dead", raise_on_error=False)
+    assert res.success is False
+    assert res.worker_alive_at_deadline is None
+    assert res.exit_occurred_prior_to_watchdog is None
+    assert res.watchdog_triggered is False
+    assert res.t_worker_exit_observed == res.t_watchdog_deadline
+
+
+def test_task01_late_exit_not_called_prior_exit(mock_guard_env: dict[str, Any]) -> None:
+    clock = FakeMonotonicClock()
+    proc = FakeProcess(on_communicate_callback=lambda: clock.advance(33.0))
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    res = guard.run_guarded_worker("late_exit", raise_on_error=False)
+    assert res.success is False
+    assert res.exit_occurred_prior_to_watchdog is None
+    assert res.worker_alive_at_deadline is None
+    assert res.t_deadline_observed > res.t_watchdog_deadline
+    assert res.watchdog_triggered is False
+
+
+def test_task01_noop_kill_then_spontaneous_exit_is_not_kill_completion(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    clock = FakeMonotonicClock()
+    events: list[str] = []
+    proc = FakeProcess(timeout_on_communicate=True,
+                       on_communicate_callback=lambda: (clock.advance(32.0), events.append("deadline")))
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    def no_op_kill(slice_dir: Path, proc: Any = None) -> bool:
+        events.append("kill_noop")
+        proc.returncode = 0
+        return True  # Even a claimed accepted request cannot prove a normal exit was killed.
+    guard.kill_cgroup_processes = no_op_kill
+    res = guard.run_guarded_worker("noop_kill", raise_on_error=False)
+    assert res.watchdog_triggered is True
+    assert res.watchdog_kill_completed is False
+    assert res.reap_confirmed_after_watchdog is True
+    assert events[:2] == ["deadline", "kill_noop"]
+
+
+def test_task01_start_timestamp_follows_real_flush_event(mock_guard_env: dict[str, Any]) -> None:
+    clock = FakeMonotonicClock()
+    events: list[str] = []
+    proc = FakeProcess()
+    original_write = proc.stdin.write
+    def logged_write(value: str) -> int:
+        events.append("write")
+        return original_write(value)
+    def delayed_flush() -> None:
+        events.append("flush")
+        clock.advance(0.5)
+    proc.stdin.write = logged_write
+    proc.stdin.flush = delayed_flush
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    def logged_time() -> float:
+        events.append("time")
+        return clock()
+    guard._time = logged_time
+    res = guard.run_guarded_worker("delayed_flush")
+    assert res.success is True
+    assert res.t_start - res.t_spawn == 0.5
+    assert events.index("write") < events.index("flush") < len(events) - 1
+    assert "time" in events[events.index("flush") + 1:]
+
+
+def test_task01_predeadline_verified_exit_never_requests_watchdog_kill(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    clock = FakeMonotonicClock()
+    events: list[str] = []
+    proc = FakeProcess(on_communicate_callback=lambda: (clock.advance(31.0), events.append("exit")))
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    original_kill = guard.kill_cgroup_processes
+    def logged_kill(slice_dir: Path, proc: Any = None) -> bool:
+        events.append("kill")
+        return original_kill(slice_dir, proc)
+    guard.kill_cgroup_processes = logged_kill
+    res = guard.run_guarded_worker("predeadline_exit")
+    assert res.exit_occurred_prior_to_watchdog is True
+    assert res.worker_alive_at_deadline is False
+    assert res.t_worker_exit_observed < res.t_watchdog_deadline
+    assert res.t_watchdog_kill_attempted is None
+    assert events.index("exit") < events.index("kill")  # cleanup only
+
+
+def test_task01_kill_accepted_but_reap_failed_keeps_evidence_separate(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    clock = FakeMonotonicClock()
+    proc = FakeProcess(timeout_on_communicate=True,
+                       on_communicate_callback=lambda: clock.advance(32.0))
+    slice_dir = mock_guard_env["root"] / "kill_yes_reap_no"
+    slice_dir.mkdir()
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "cgroup.kill").write_text("", encoding="utf-8")
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    guard.reap_child = lambda p, timeout_s=None: -1
+    res = guard.run_guarded_worker("kill_yes_reap_no", raise_on_error=False)
+    assert res.success is False
+    assert res.watchdog_triggered is True
+    assert res.watchdog_kill_request_accepted is True
+    assert res.watchdog_kill_completed is None
+    assert res.reap_confirmed_after_watchdog is False
+    assert res.t_watchdog_kill_attempted == res.t_watchdog_deadline
+    assert res.t_reap_confirmed is None
+
+
+def test_task01_late_watchdog_action_records_actual_time(mock_guard_env: dict[str, Any]) -> None:
+    clock = FakeMonotonicClock()
+    proc = FakeProcess(timeout_on_communicate=True,
+                       on_communicate_callback=lambda: clock.advance(33.0))
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    res = guard.run_guarded_worker("late_watchdog_action", raise_on_error=False)
+    assert res.watchdog_triggered is True
+    assert res.worker_alive_at_deadline is True
+    assert res.t_watchdog_kill_attempted == res.t_watchdog_deadline + 1.0
+
+
+def test_task01_poll_spanning_deadline_does_not_invent_liveness(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    clock = FakeMonotonicClock()
+    proc = FakeProcess(timeout_on_communicate=True,
+                       on_communicate_callback=lambda: clock.advance(31.999))
+    original_poll = proc.poll
+    def boundary_poll() -> int | None:
+        if proc.start_received and clock.now > 40:
+            clock.advance(0.002)
+        return original_poll()
+    proc.poll = boundary_poll
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    res = guard.run_guarded_worker("poll_spans_deadline", raise_on_error=False)
+    assert res.success is False
+    assert res.worker_alive_at_deadline is None
+    assert res.watchdog_triggered is False
+    assert res.t_deadline_observed > res.t_watchdog_deadline
+
+
+def test_task01_exception_invalid_baseline_is_structured_integrity_error(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    slice_name = "invalid_baseline_exception"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir()
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "memory.events").write_text("oom 0\n", encoding="utf-8")
+    guard, _ = mock_guard_env["make_guard"](time_fn=FakeMonotonicClock())
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+    assert res.success is False
+    assert res.memory_events_evidence_state == "INVALID"
+    assert "Required counter 'oom_kill' missing" in (res.error_message or "")
+    assert res.memory_events_integrity_error == res.error_message
+    assert res.oom_delta is None and res.oom_kill_delta is None
+
+
+def test_task01_exception_valid_zero_counters_stay_zero(mock_guard_env: dict[str, Any]) -> None:
+    def fail_start() -> None:
+        raise RuntimeError("START failed with valid counters")
+    proc = FakeProcess(on_start_callback=fail_start)
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=FakeMonotonicClock())
+    res = guard.run_guarded_worker("exception_valid_zero", raise_on_error=False)
+    assert res.success is False
+    assert "START failed with valid counters" in (res.error_message or "")
+    assert res.memory_events_evidence_state == "VALID"
+    assert res.memory_events_integrity_error is None
+    assert (res.oom_delta, res.oom_kill_delta) == (0, 0)
+
+
+def test_task01_exception_decrement_preserves_both_errors(mock_guard_env: dict[str, Any]) -> None:
+    slice_name = "exception_counter_decrement"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir()
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "memory.events").write_text("oom 5\noom_kill 3\n", encoding="utf-8")
+    def decrement_then_fail() -> None:
+        (slice_dir / "memory.events").write_text("oom 4\noom_kill 3\n", encoding="utf-8")
+        raise RuntimeError("START callback failed")
+    proc = FakeProcess(on_start_callback=decrement_then_fail)
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=FakeMonotonicClock())
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+    assert res.success is False
+    assert "START callback failed" in (res.error_message or "")
+    assert "Counter decrement detected" in (res.memory_events_integrity_error or "")
+    assert res.memory_events_evidence_state == "INVALID"
+    assert res.oom_delta is None and res.oom_kill_delta is None
+
+
+def test_task01_accepted_watchdog_request_overlapping_oom_keeps_cause_unknown(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    clock = FakeMonotonicClock()
+    events: list[str] = []
+    slice_name = "accepted_request_oom_race"
+    slice_dir = mock_guard_env["root"] / slice_name
+    proc = FakeProcess(timeout_on_communicate=True,
+                       on_communicate_callback=lambda: (clock.advance(32.0), events.append("deadline")))
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    def oom_then_accepted_request(path: Path, proc: Any = None) -> bool:
+        events.append("oom_sigkill")
+        (slice_dir / "memory.events").write_text("oom 1\noom_kill 1\n", encoding="utf-8")
+        proc.returncode = -signal.SIGKILL
+        events.append("request_accepted")
+        return True
+    guard.kill_cgroup_processes = oom_then_accepted_request
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+    assert events[:3] == ["deadline", "oom_sigkill", "request_accepted"]
+    assert res.watchdog_triggered is True
+    assert res.watchdog_kill_request_accepted is True
+    assert res.watchdog_kill_completed is None
+    assert res.reap_confirmed_after_watchdog is True
+    assert res.oom_kill_delta == 1
+    assert res.t_watchdog_kill_attempted == res.t_watchdog_deadline
+
+
+@pytest.mark.parametrize("accepted", [False, True])
+def test_task01_worker_dies_before_kill_request_no_physical_success(
+    mock_guard_env: dict[str, Any], accepted: bool
+) -> None:
+    clock = FakeMonotonicClock()
+    events: list[str] = []
+    proc = FakeProcess(timeout_on_communicate=True,
+                       on_communicate_callback=lambda: (clock.advance(32.0), events.append("deadline")))
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    def already_dead(path: Path, proc: Any = None) -> bool:
+        events.append("independent_sigkill")
+        proc.returncode = -signal.SIGKILL
+        events.append("request_result")
+        return accepted
+    guard.kill_cgroup_processes = already_dead
+    res = guard.run_guarded_worker(f"dead_before_kill_{accepted}", raise_on_error=False)
+    assert events[:3] == ["deadline", "independent_sigkill", "request_result"]
+    assert res.watchdog_kill_request_accepted is accepted
+    assert res.watchdog_kill_completed is (None if accepted else False)
+    assert res.reap_confirmed_after_watchdog is True
+
+
+def test_task01_failed_kill_request_successful_reap_stays_distinct(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    clock = FakeMonotonicClock()
+    proc = FakeProcess(timeout_on_communicate=True,
+                       on_communicate_callback=lambda: clock.advance(32.0))
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    def failed_request(path: Path, proc: Any = None) -> bool:
+        proc.returncode = 0
+        return False
+    guard.kill_cgroup_processes = failed_request
+    res = guard.run_guarded_worker("failed_request_reap_succeeds", raise_on_error=False)
+    assert res.success is False
+    assert res.watchdog_triggered is True
+    assert res.watchdog_kill_request_accepted is False
+    assert res.watchdog_kill_completed is False
+    assert res.reap_confirmed_after_watchdog is True
+    assert res.t_reap_confirmed is not None
+
+
+def test_task01_primary_integrity_and_cleanup_errors_remain_separate(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    slice_name = "three_independent_failures"
+    slice_dir = mock_guard_env["root"] / slice_name
+    def corrupt_then_fail() -> None:
+        (slice_dir / "memory.events").write_text("oom 0\n", encoding="utf-8")
+        raise RuntimeError("primary START failure")
+    proc = FakeProcess(on_start_callback=corrupt_then_fail)
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=FakeMonotonicClock())
+    def failed_cleanup(path: Path, proc: Any = None) -> None:
+        raise CleanupFailedError("secondary cleanup failure")
+    guard.cleanup_slice = failed_cleanup
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+    assert res.success is False
+    assert "primary START failure" in (res.error_message or "")
+    assert "Required counter 'oom_kill' missing" in (res.memory_events_integrity_error or "")
+    assert res.cleanup_error == "secondary cleanup failure"
+    assert res.oom_delta is None and res.oom_kill_delta is None
+
+
+def test_task01_exception_before_baseline_marks_evidence_unavailable(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    slice_name = "failure_before_baseline"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir()
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "memory.events").write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+    guard, _ = mock_guard_env["make_guard"](time_fn=FakeMonotonicClock())
+    def fail_limits(path: Path) -> None:
+        raise CgroupLimitError("primary limit failure")
+    guard.set_limits = fail_limits
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+    assert res.success is False
+    assert "primary limit failure" in (res.error_message or "")
+    assert res.memory_events_final == {"oom": 0, "oom_kill": 0}
+    assert res.memory_events_evidence_state == "UNAVAILABLE"
+    assert res.memory_events_integrity_error is None
+    assert res.oom_delta is None and res.oom_kill_delta is None
+
+
+def test_task01_raised_primary_error_retains_secondary_evidence(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    slice_name = "raised_primary_secondary_integrity"
+    slice_dir = mock_guard_env["root"] / slice_name
+    def corrupt_then_fail() -> None:
+        (slice_dir / "memory.events").write_text("oom 0\n", encoding="utf-8")
+        raise RuntimeError("primary START failure")
+    proc = FakeProcess(on_start_callback=corrupt_then_fail)
+    guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=FakeMonotonicClock())
+    with pytest.raises(CgroupGuardError, match="primary START failure") as caught:
+        guard.run_guarded_worker(slice_name, raise_on_error=True)
+    assert caught.value.memory_events_evidence_state == "INVALID"
+    assert "Required counter 'oom_kill' missing" in caught.value.memory_events_integrity_error

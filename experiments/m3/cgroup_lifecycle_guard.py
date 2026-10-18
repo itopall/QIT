@@ -43,6 +43,7 @@ START_TOKEN: str = "START"
 DEFAULT_STARTUP_TIMEOUT_S: float = 5.0
 DEFAULT_REAP_TIMEOUT_S: float = 2.0
 DEFAULT_KILL_TIMEOUT_S: float = 2.0
+DEFAULT_WATCHDOG_TIMEOUT_S: float = 32.0
 
 SAFE_SLICE_NAME_PATTERN: re.Pattern[str] = re.compile(r"^[a-zA-Z0-9_][a-zA-Z0-9_-]*$")
 
@@ -52,6 +53,12 @@ SAFE_SLICE_NAME_PATTERN: re.Pattern[str] = re.compile(r"^[a-zA-Z0-9_][a-zA-Z0-9_
 
 class CgroupGuardError(Exception):
     """Base exception for all cgroup v2 lifecycle guard failures."""
+
+    pass
+
+
+class MemoryEventsIntegrityError(CgroupGuardError):
+    """Required memory.events evidence is missing or invalid."""
 
     pass
 
@@ -127,6 +134,7 @@ class CgroupGuardConfig:
     startup_timeout_s: float = DEFAULT_STARTUP_TIMEOUT_S
     reap_timeout_s: float = DEFAULT_REAP_TIMEOUT_S
     kill_timeout_s: float = DEFAULT_KILL_TIMEOUT_S
+    watchdog_timeout_s: float = DEFAULT_WATCHDOG_TIMEOUT_S
 
 
 @dataclass
@@ -142,6 +150,28 @@ class GuardedExecutionResult:
     error_message: str | None = None
     startup_duration_s: float = 0.0
     wall_duration_s: float = 0.0
+    t_spawn: float | None = None
+    t_admitted: float | None = None
+    t_start: float | None = None
+    t_exit: float | None = None
+    memory_events_baseline: dict[str, int] = field(default_factory=dict)
+    memory_events_final: dict[str, int] = field(default_factory=dict)
+    oom_delta: int | None = None
+    oom_kill_delta: int | None = None
+    memory_events_evidence_state: str = "UNAVAILABLE"
+    memory_events_integrity_error: str | None = None
+    cleanup_error: str | None = None
+    worker_alive_at_deadline: bool | None = None
+    watchdog_triggered: bool = False
+    watchdog_kill_request_accepted: bool | None = None
+    watchdog_kill_completed: bool | None = False
+    reap_confirmed_after_watchdog: bool = False
+    exit_occurred_prior_to_watchdog: bool | None = None
+    t_watchdog_deadline: float | None = None
+    t_deadline_observed: float | None = None
+    t_worker_exit_observed: float | None = None
+    t_watchdog_kill_attempted: float | None = None
+    t_reap_confirmed: float | None = None
 
 
 # --- CgroupV2LifecycleGuard Implementation ---
@@ -412,6 +442,14 @@ class CgroupV2LifecycleGuard:
         except Exception as exc:
             raise CgroupGuardError(f"Failed to create cgroup directory '{slice_dir}': {exc}") from exc
 
+        # Initialize mock memory.events on simulated/test filesystems if not present
+        mem_events = slice_dir / "memory.events"
+        if not mem_events.exists():
+            try:
+                mem_events.write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+            except OSError:
+                pass
+
         return slice_dir
 
     def set_limits(self, slice_dir: Path) -> None:
@@ -498,6 +536,14 @@ class CgroupV2LifecycleGuard:
                 f"Failed to attach worker PID {pid} to cgroup '{slice_dir}': {exc}"
             ) from exc
 
+        # On simulated/mock filesystems, initialize mock cgroup.events if not present
+        events_file = slice_dir / "cgroup.events"
+        if not events_file.exists():
+            try:
+                events_file.write_text("populated 1\n", encoding="utf-8")
+            except OSError:
+                pass
+
         try:
             attached = procs_file.read_text(encoding="utf-8").split()
             if str(pid) not in attached:
@@ -564,20 +610,58 @@ class CgroupV2LifecycleGuard:
         return res
 
     def parse_memory_events(self, slice_dir: Path) -> dict[str, int]:
-        """Parse counter values from memory.events."""
+        """Parse key-value counters from memory.events with duplicate key and integer validation (NB-06, NB-07)."""
         events_file = slice_dir / "memory.events"
         if not events_file.exists():
-            return {}
+            raise MemoryEventsIntegrityError(f"'memory.events' missing in '{slice_dir}'")
+
+        try:
+            content = events_file.read_text(encoding="utf-8")
+        except Exception as exc:
+            raise MemoryEventsIntegrityError(f"Failed to read 'memory.events' in '{slice_dir}': {exc}") from exc
 
         res: dict[str, int] = {}
-        try:
-            for line in events_file.read_text(encoding="utf-8").splitlines():
-                parts = line.strip().split()
-                if len(parts) == 2 and parts[1].isdigit():
-                    res[parts[0]] = int(parts[1])
-        except Exception:
-            return {}
+        for line in content.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            parts = line.split()
+            if len(parts) != 2 or not parts[1].isdigit():
+                raise MemoryEventsIntegrityError(
+                    f"Invalid key-value entry in 'memory.events' in '{slice_dir}': {line!r}"
+                )
+            key, val_str = parts[0], parts[1]
+            if key in res:
+                raise MemoryEventsIntegrityError(
+                    f"Duplicate key '{key}' detected in 'memory.events' in '{slice_dir}'"
+                )
+            try:
+                res[key] = int(val_str)
+            except ValueError as exc:
+                raise MemoryEventsIntegrityError(
+                    f"Invalid counter value in 'memory.events' in '{slice_dir}': {line!r}"
+                ) from exc
+        for required in ("oom", "oom_kill"):
+            if required not in res:
+                raise MemoryEventsIntegrityError(
+                    f"Required counter '{required}' missing in 'memory.events' in '{slice_dir}'"
+                )
         return res
+
+    @staticmethod
+    def memory_event_deltas(baseline: Mapping[str, int], final: Mapping[str, int]) -> tuple[int, int]:
+        """Calculate deltas only from complete snapshots of the same slice."""
+        for name, snapshot in (("baseline", baseline), ("final", final)):
+            for required in ("oom", "oom_kill"):
+                if required not in snapshot:
+                    raise MemoryEventsIntegrityError(f"Required counter '{required}' missing in {name} memory.events")
+        oom_delta = final["oom"] - baseline["oom"]
+        oom_kill_delta = final["oom_kill"] - baseline["oom_kill"]
+        if oom_delta < 0 or oom_kill_delta < 0:
+            raise MemoryEventsIntegrityError(
+                f"Counter decrement detected in memory.events: oom_delta={oom_delta}, oom_kill_delta={oom_kill_delta}"
+            )
+        return oom_delta, oom_kill_delta
 
     def _is_proc_in_slice(self, pid: int, slice_dir: Path) -> bool:
         """Strictly verify if /proc/<pid>/cgroup leaf component exactly matches slice_dir name (F-01)."""
@@ -693,15 +777,18 @@ class CgroupV2LifecycleGuard:
             except Exception:
                 pass
 
-    def kill_cgroup_processes(self, slice_dir: Path, proc: Any | None = None) -> None:
+    def kill_cgroup_processes(self, slice_dir: Path, proc: Any | None = None) -> bool | None:
         """Terminate all processes in the cgroup slice fail-closed (F-01)."""
         # 1. cgroup.kill interface (Linux 5.14+) - primary atomic kernel mechanism
         kill_file = slice_dir / "cgroup.kill"
         cgroup_kill_succeeded = False
+        signal_accepted = False
+        child_kill_acceptance_unknown = False
         if kill_file.exists():
             try:
                 kill_file.write_text("1\n", encoding="utf-8")
                 cgroup_kill_succeeded = True
+                signal_accepted = True
             except Exception:
                 cgroup_kill_succeeded = False
 
@@ -714,8 +801,11 @@ class CgroupV2LifecycleGuard:
                 if is_alive:
                     if hasattr(proc, "kill"):
                         proc.kill()
+                        # Popen.kill() can return without dispatch if its own
+                        # poll observes a child that exited in the interim.
+                        child_kill_acceptance_unknown = True
                     elif hasattr(proc, "pid"):
-                        self.safe_signal_process(proc.pid, signal.SIGKILL, slice_dir=slice_dir, proc=proc)
+                        signal_accepted = self.safe_signal_process(proc.pid, signal.SIGKILL, slice_dir=slice_dir, proc=proc) or signal_accepted
             except (ProcessLookupError, PermissionError):
                 pass
 
@@ -728,9 +818,12 @@ class CgroupV2LifecycleGuard:
                     for pid_str in pids:
                         if pid_str.isdigit():
                             pid = int(pid_str)
-                            self.safe_signal_process(pid, signal.SIGKILL, slice_dir=slice_dir, proc=proc)
+                            signal_accepted = self.safe_signal_process(pid, signal.SIGKILL, slice_dir=slice_dir, proc=proc) or signal_accepted
                 except Exception:
                     pass
+        if signal_accepted:
+            return True
+        return None if child_kill_acceptance_unknown else False
 
     def verify_cgroup_empty(self, slice_dir: Path, timeout_s: float | None = None) -> bool:
         """Verify that cgroup reports populated=0 and cgroup.procs is empty."""
@@ -801,7 +894,7 @@ class CgroupV2LifecycleGuard:
 
         # On simulated/mock filesystems, remove control files so rmdir can succeed;
         # on real cgroup2, unlink on control files raises EPERM (which is caught) and rmdir removes the cgroup.
-        for ctl_name in ("memory.max", "memory.swap.max", "cgroup.procs", "cgroup.events", "cgroup.kill"):
+        for ctl_name in ("memory.max", "memory.swap.max", "cgroup.procs", "cgroup.events", "cgroup.kill", "memory.events"):
             ctl_path = slice_dir / ctl_name
             if ctl_path.exists():
                 try:
@@ -840,7 +933,7 @@ class CgroupV2LifecycleGuard:
         10. Reap child process.
         11. Verify populated=0 and cleanup slice.
         """
-        t_start = self._time()
+        t_start_wall = self._time()
         stage = LifecycleStage.UNINITIALIZED
         slice_dir: Path | None = None
         proc: Any | None = None
@@ -848,6 +941,29 @@ class CgroupV2LifecycleGuard:
         stderr_text: str = ""
         exit_code: int | None = None
         startup_duration = 0.0
+
+        t_spawn: float | None = None
+        t_admitted: float | None = None
+        t_start: float | None = None
+        t_exit: float | None = None
+        memory_events_baseline: dict[str, int] = {}
+        memory_events_final: dict[str, int] = {}
+        memory_events_baseline_attempted = False
+        oom_delta: int | None = None
+        oom_kill_delta: int | None = None
+        memory_events_integrity_error: str | None = None
+        cleanup_error: str | None = None
+        worker_alive_at_deadline: bool | None = None
+        watchdog_triggered: bool = False
+        watchdog_kill_request_accepted: bool | None = None
+        watchdog_kill_completed: bool | None = False
+        reap_confirmed_after_watchdog: bool = False
+        exit_occurred_prior_to_watchdog: bool | None = None
+        t_watchdog_deadline: float | None = None
+        t_deadline_observed: float | None = None
+        t_worker_exit_observed: float | None = None
+        t_watchdog_kill_attempted: float | None = None
+        t_reap_confirmed: float | None = None
 
         try:
             # 1 & 2: Create Slice
@@ -858,9 +974,13 @@ class CgroupV2LifecycleGuard:
             self.set_limits(slice_dir)
             stage = LifecycleStage.LIMITS_CONFIGURED
 
-            # 4: Spawn Dormant Worker
-            t_spawn = self._time()
+            # Baseline memory.events snapshot prior to START
+            memory_events_baseline_attempted = True
+            memory_events_baseline = self.parse_memory_events(slice_dir)
+
+            # 4: Spawn Dormant Worker (PID P)
             proc = self.spawn_dormant_worker(worker_args=worker_args)
+            t_spawn = self._time()  # Recorded strictly AFTER successful Popen return
             stage = LifecycleStage.WORKER_SPAWNED
 
             # Premature exit check
@@ -869,20 +989,19 @@ class CgroupV2LifecycleGuard:
                     f"Worker exited prematurely with code {proc.returncode} before attachment"
                 )
 
-            # 5: Attach PID
+            # 5: Attach PID P to cgroup.procs and verify membership
             self.attach_and_verify_pid(slice_dir, proc.pid)
+            t_admitted = self._time()
             stage = LifecycleStage.PID_ATTACHED
 
-            # 6: Verify Limits
+            # 6: Verify Limits on Disk
             self.verify_slice_limits(slice_dir)
             stage = LifecycleStage.LIMITS_VERIFIED
 
-            # 7: Enforce 5.0s startup timeout
-            t_admitted = self._time()
-            startup_duration = t_admitted - t_spawn
-            if startup_duration > self.config.startup_timeout_s:
+            # Check if startup timeout already exceeded before sending START
+            if (self._time() - t_spawn) > self.config.startup_timeout_s:
                 raise StartupTimeoutError(
-                    f"Startup barrier exceeded {self.config.startup_timeout_s}s limit ({startup_duration:.3f}s)"
+                    f"Startup barrier exceeded {self.config.startup_timeout_s}s limit before START"
                 )
 
             if proc.poll() is not None:
@@ -890,8 +1009,16 @@ class CgroupV2LifecycleGuard:
                     f"Worker exited prematurely with code {proc.returncode} before START transmission"
                 )
 
-            # 8: Send START handshake
+            # 6: Send START handshake (write START and flush)
             self.send_start_handshake(proc)
+            t_start = self._time()  # Recorded strictly AFTER successful flush
+            startup_duration = t_start - t_spawn
+
+            # Strict 5.0s handshake boundary: T_start - T_spawn <= 5.0s
+            if startup_duration > self.config.startup_timeout_s:
+                raise StartupTimeoutError(
+                    f"Startup barrier exceeded {self.config.startup_timeout_s}s limit ({startup_duration:.3f}s)"
+                )
             stage = LifecycleStage.START_TRANSMITTED
 
             # Optional command on stdin
@@ -902,26 +1029,88 @@ class CgroupV2LifecycleGuard:
                 except Exception:
                     pass
 
-            # 9: Communicate / collect outputs
+            # 7: Running & Watchdog monitoring (T_watchdog = T_start + 32.0s)
             stage = LifecycleStage.RUNNING
+            watchdog_deadline = t_start + self.config.watchdog_timeout_s
+            t_watchdog_deadline = watchdog_deadline
+            remaining_to_watchdog = watchdog_deadline - self._time()
+
+            timed_out_at_watchdog = False
             if hasattr(proc, "communicate"):
-                out, err = proc.communicate(timeout=self.config.startup_timeout_s + 35.0)
-                stdout_text = out or ""
-                stderr_text = err or ""
+                try:
+                    out, err = proc.communicate(timeout=max(0.0, remaining_to_watchdog))
+                    stdout_text = out or ""
+                    stderr_text = err or ""
+                except subprocess.TimeoutExpired as exc:
+                    timed_out_at_watchdog = True
+                    stdout_text = (exc.stdout or "").decode("utf-8") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+                    stderr_text = (exc.stderr or "").decode("utf-8") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
             else:
                 stdout_text = ""
                 stderr_text = ""
 
-            # 10: Reap child
-            exit_code = self.reap_child(proc)
+            poll_started_at = self._time()
+            is_alive_now = proc.poll() is None
+            curr_time = self._time()
+            if not is_alive_now:
+                t_worker_exit_observed = self._time()
+
+            if curr_time >= watchdog_deadline:
+                t_deadline_observed = curr_time
+
+            if poll_started_at >= watchdog_deadline and is_alive_now:
+                worker_alive_at_deadline = True
+                exit_occurred_prior_to_watchdog = False
+                watchdog_triggered = True
+
+                # Active watchdog kill via cgroup.kill / safe_signal_process
+                t_watchdog_kill_attempted = self._time()
+                watchdog_kill_request_accepted = self.kill_cgroup_processes(slice_dir, proc=proc)
+                # Request acceptance and SIGKILL exit cannot establish which
+                # action physically ended the worker in an OOM/watchdog race.
+                observed_exit_code = proc.poll()
+                watchdog_kill_completed = (
+                    None if watchdog_kill_request_accepted is not False and observed_exit_code in (None, -signal.SIGKILL)
+                    else False
+                )
+                if observed_exit_code is not None:
+                    t_worker_exit_observed = self._time()
+
+                # Reap child and record reap outcome
+                exit_code = self.reap_child(proc, timeout_s=self.config.reap_timeout_s)
+                t_exit = self._time()
+                if exit_code is not None and exit_code != -1:
+                    reap_confirmed_after_watchdog = True
+                    t_reap_confirmed = t_exit
+                if not reap_confirmed_after_watchdog:
+                    raise CgroupGuardError("Direct child reap could not be confirmed after watchdog")
+            elif curr_time < watchdog_deadline and not is_alive_now:
+                worker_alive_at_deadline = False
+                exit_occurred_prior_to_watchdog = True
+                exit_code = self.reap_child(proc)
+                t_exit = self._time()
+                if exit_code == -1:
+                    raise CgroupGuardError("Direct child reap could not be confirmed")
+                t_reap_confirmed = t_exit
+            else:
+                # A timeout is not a deadline observation. A late exit cannot be
+                # assigned to either side of the boundary without prior evidence.
+                if timed_out_at_watchdog and curr_time < watchdog_deadline:
+                    raise CgroupGuardError("communicate timed out before watchdog deadline")
+                raise CgroupGuardError("Worker exit/deadline ordering could not be verified")
+
             stage = LifecycleStage.TERMINATED
 
-            # 11: Cleanup slice
+            # 8: Final memory.events snapshot & delta calculation (before slice cleanup)
+            memory_events_final = self.parse_memory_events(slice_dir)
+            oom_delta, oom_kill_delta = self.memory_event_deltas(memory_events_baseline, memory_events_final)
+
+            # 9: Cleanup slice
             self.cleanup_slice(slice_dir, proc=proc)
             stage = LifecycleStage.CLEANED_UP
 
             t_end = self._time()
-            success = exit_code == 0
+            success = exit_code == 0 and not watchdog_triggered
 
             return GuardedExecutionResult(
                 slice_name=slice_name,
@@ -930,35 +1119,93 @@ class CgroupV2LifecycleGuard:
                 stderr_text=stderr_text,
                 stage_reached=stage,
                 success=success,
-                error_message=None if success else f"Worker exited with non-zero code {exit_code}",
+                error_message=None if success else (
+                    f"Watchdog timeout exceeded ({self.config.watchdog_timeout_s}s)"
+                    if watchdog_triggered
+                    else f"Worker exited with non-zero code {exit_code}"
+                ),
                 startup_duration_s=startup_duration,
-                wall_duration_s=t_end - t_start,
+                wall_duration_s=t_end - t_start_wall,
+                t_spawn=t_spawn,
+                t_admitted=t_admitted,
+                t_start=t_start,
+                t_exit=t_exit,
+                memory_events_baseline=memory_events_baseline,
+                memory_events_final=memory_events_final,
+                oom_delta=oom_delta,
+                oom_kill_delta=oom_kill_delta,
+                memory_events_evidence_state="VALID",
+                memory_events_integrity_error=None,
+                cleanup_error=None,
+                worker_alive_at_deadline=worker_alive_at_deadline,
+                watchdog_triggered=watchdog_triggered,
+                watchdog_kill_request_accepted=watchdog_kill_request_accepted,
+                watchdog_kill_completed=watchdog_kill_completed,
+                reap_confirmed_after_watchdog=reap_confirmed_after_watchdog,
+                exit_occurred_prior_to_watchdog=exit_occurred_prior_to_watchdog,
+                t_watchdog_deadline=t_watchdog_deadline,
+                t_deadline_observed=t_deadline_observed,
+                t_worker_exit_observed=t_worker_exit_observed,
+                t_watchdog_kill_attempted=t_watchdog_kill_attempted,
+                t_reap_confirmed=t_reap_confirmed,
             )
 
         except Exception as exc:
             # Fail-closed cleanup on any failure
             stage = LifecycleStage.FAILED
             t_end = self._time()
+            if isinstance(exc, MemoryEventsIntegrityError):
+                memory_events_integrity_error = str(exc)
+            if isinstance(exc, CleanupFailedError):
+                cleanup_error = str(exc)
+
+            # Preserve the primary error. A secondary telemetry integrity fault
+            # remains structured evidence, never a fabricated zero delta.
+            if oom_delta is None and memory_events_integrity_error is None and slice_dir is not None and slice_dir.exists():
+                try:
+                    memory_events_final = self.parse_memory_events(slice_dir)
+                    if memory_events_baseline_attempted:
+                        oom_delta, oom_kill_delta = self.memory_event_deltas(memory_events_baseline, memory_events_final)
+                except MemoryEventsIntegrityError as telemetry_exc:
+                    memory_events_integrity_error = str(telemetry_exc)
+                    memory_events_final = {}
+                    oom_delta = oom_kill_delta = None
+                except Exception as telemetry_exc:
+                    memory_events_integrity_error = f"Failed to obtain memory.events telemetry: {telemetry_exc}"
+                    memory_events_final = {}
+                    oom_delta = oom_kill_delta = None
 
             if slice_dir is not None and slice_dir.exists():
                 try:
                     self.kill_cgroup_processes(slice_dir, proc=proc)
-                except Exception:
-                    pass
+                except Exception as cleanup_exc:
+                    cleanup_error = str(cleanup_exc) if cleanup_error is None else f"{cleanup_error}; {cleanup_exc}"
 
             if proc is not None:
                 try:
-                    self.reap_child(proc, timeout_s=0.5)
-                except Exception:
-                    pass
+                    cleanup_reap_code = self.reap_child(proc, timeout_s=0.5)
+                    t_exit = self._time()
+                    if cleanup_reap_code == -1:
+                        raise CleanupFailedError("Direct child reap could not be confirmed during cleanup")
+                except Exception as cleanup_exc:
+                    cleanup_error = str(cleanup_exc) if cleanup_error is None else f"{cleanup_error}; {cleanup_exc}"
 
             if slice_dir is not None and slice_dir.exists():
                 try:
                     self.cleanup_slice(slice_dir, proc=proc)
-                except Exception:
-                    pass
+                except Exception as cleanup_exc:
+                    cleanup_error = str(cleanup_exc) if cleanup_error is None else f"{cleanup_error}; {cleanup_exc}"
 
             if raise_on_error:
+                # Keep the original exception type and traceback while making
+                # secondary evidence available to callers that request raises.
+                exc.memory_events_integrity_error = memory_events_integrity_error
+                exc.memory_events_evidence_state = (
+                    "INVALID" if memory_events_integrity_error is not None
+                    else "VALID" if oom_delta is not None and oom_kill_delta is not None
+                    else "UNAVAILABLE"
+                )
+                exc.cleanup_error = cleanup_error
                 raise
 
             return GuardedExecutionResult(
@@ -970,5 +1217,31 @@ class CgroupV2LifecycleGuard:
                 success=False,
                 error_message=str(exc),
                 startup_duration_s=startup_duration,
-                wall_duration_s=t_end - t_start,
+                wall_duration_s=t_end - t_start_wall,
+                t_spawn=t_spawn,
+                t_admitted=t_admitted,
+                t_start=t_start,
+                t_exit=t_exit,
+                memory_events_baseline=memory_events_baseline,
+                memory_events_final=memory_events_final,
+                oom_delta=oom_delta,
+                oom_kill_delta=oom_kill_delta,
+                memory_events_evidence_state=(
+                    "INVALID" if memory_events_integrity_error is not None
+                    else "VALID" if oom_delta is not None and oom_kill_delta is not None
+                    else "UNAVAILABLE"
+                ),
+                memory_events_integrity_error=memory_events_integrity_error,
+                cleanup_error=cleanup_error,
+                worker_alive_at_deadline=worker_alive_at_deadline,
+                watchdog_triggered=watchdog_triggered,
+                watchdog_kill_request_accepted=watchdog_kill_request_accepted,
+                watchdog_kill_completed=watchdog_kill_completed,
+                reap_confirmed_after_watchdog=reap_confirmed_after_watchdog,
+                exit_occurred_prior_to_watchdog=exit_occurred_prior_to_watchdog,
+                t_watchdog_deadline=t_watchdog_deadline,
+                t_deadline_observed=t_deadline_observed,
+                t_worker_exit_observed=t_worker_exit_observed,
+                t_watchdog_kill_attempted=t_watchdog_kill_attempted,
+                t_reap_confirmed=t_reap_confirmed,
             )
