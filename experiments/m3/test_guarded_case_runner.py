@@ -775,9 +775,6 @@ def test_execute_guarded_case_argument_validation() -> None:
     """Pre-execution validation fails closed before invoking guard (B-01 included)."""
     rg = RecordingGuard(guard())
 
-    with pytest.raises(TypeError, match="rss_peak_bytes"):
-        execute_guarded_case(case_id="c1", manifest_id="m1", oracle=oracle(), guard=rg)  # type: ignore[call-arg]
-
     with pytest.raises(GuardedCaseRunnerError, match="rss_peak_bytes"):
         execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=None, oracle=oracle(), guard=rg)  # type: ignore[arg-type]
 
@@ -797,6 +794,11 @@ def test_execute_guarded_case_argument_validation() -> None:
         execute_guarded_case(case_id="c1", manifest_id="m1", rss_peak_bytes=100_000, oracle=None, guard=rg)  # type: ignore[arg-type]
 
     assert rg.calls == []
+
+    # When rss_peak_bytes is omitted by caller and guard.rss_peak_bytes is None, fails closed without fabricating 0
+    with pytest.raises(GuardedCaseRunnerError, match="rss_peak_bytes"):
+        execute_guarded_case(case_id="c1", manifest_id="m1", oracle=oracle(), guard=rg)
+    assert len(rg.calls) == 1
 
 
 def test_execute_guarded_case_unreaped_worker_cannot_complete() -> None:
@@ -1516,6 +1518,379 @@ def test_task04a_s07_real_guard_synthetic_fs_passive_stall_and_watchdog(tmp_path
     assert result.resource_violation == ResourceViolation.WATCHDOG_TIMEOUT_EXCEEDED
     assert result.oom_delta == 1
     assert result.oom_kill_delta == 0
+
+
+# --- TASK-04B: Runner Direct Consumption of Guard RSS & Intervention Evidence ---
+
+
+def test_task04b_runner_consumes_guard_rss_and_proven_intervention_directly() -> None:
+    """TASK-04B.11a: Runner consumes guard.rss_peak_bytes and proven rss_kill_completed=True directly without caller injection."""
+    # 1. Normal completion using guard.rss_peak_bytes directly (no rss_peak_bytes argument)
+    g_ok = guard(
+        rss_peak_bytes=420_000_000,
+        rss_sample_count=3,
+        rss_telemetry_evidence_state="VALID",
+        memory_peak_bytes=450_000_000,
+        memory_peak_evidence_state="VALID",
+    )
+    rg_ok = RecordingGuard(g_ok)
+    engine_ok = RecordingEngine()
+    res_ok = execute_guarded_case(
+        case_id="task04b_direct_ok",
+        manifest_id="manifest_1",
+        oracle=oracle(),
+        guard=rg_ok,
+        engine=engine_ok,
+    )
+    assert res_ok.status == TerminalStatus.COMPLETED
+    assert res_ok.sub_status == SubStatus.SUCCESS
+    assert res_ok.rss_peak_bytes == 420_000_000
+    assert engine_ok.calls[0].memory.rss_peak_bytes == 420_000_000
+
+    # Conflicting caller rss_peak_bytes vs guard.rss_peak_bytes fails closed
+    with pytest.raises(GuardedCaseRunnerError, match="conflicts with guard.rss_peak_bytes"):
+        decide_guarded_case(
+            g_ok,
+            case_id="task04b_direct_ok",
+            manifest_id="manifest_1",
+            rss_peak_bytes=999_999,
+            oracle=oracle(),
+        )
+
+    # 2. Proven supervisor RSS intervention (rss_kill_completed=True) consumed directly from guard (S-05)
+    g_s05_proven = guard(
+        slice_name="case_s05_proven",
+        stdout_text="",
+        exit_code=-signal.SIGKILL,
+        stage_reached=LifecycleStage.CLEANED_UP,
+        success=False,
+        error_message="Supervisor RSS limit exceeded",
+        t_spawn=100.0,
+        t_admitted=100.2,
+        t_start=100.5,
+        t_exit=112.0,
+        t_reap_confirmed=112.0,
+        wall_duration_s=11.5,
+        oom_delta=1,
+        oom_kill_delta=0,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=False,
+        worker_alive_at_deadline=False,
+        exit_occurred_prior_to_watchdog=True,
+        rss_peak_bytes=1_073_741_824,
+        rss_sample_count=5,
+        rss_telemetry_evidence_state="VALID",
+        rss_limit_exceeded=True,
+        worker_alive_at_rss_limit=True,
+        rss_kill_triggered=True,
+        t_rss_limit_observed=111.9,
+        t_rss_kill_attempted=111.9,
+        rss_kill_request_accepted=True,
+        reap_confirmed_after_rss_kill=True,
+        rss_kill_completed=True,
+    )
+    rg_s05 = RecordingGuard(g_s05_proven)
+    engine_s05 = RecordingEngine()
+    res_s05 = execute_guarded_case(
+        case_id="s05_proven",
+        manifest_id="manifest_1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+        guard=rg_s05,
+        engine=engine_s05,
+    )
+    assert len(engine_s05.calls) == 1
+    assert engine_s05.calls[0].memory.active_rss_intervention is True
+    assert engine_s05.calls[0].memory.rss_peak_bytes == 1_073_741_824
+    assert engine_s05.calls[0].causality.causality_established is True
+    assert engine_s05.calls[0].causality.proven_mechanism == "SUPERVISOR_MEMORY"
+    assert res_s05.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res_s05.sub_status == SubStatus.RSS_CEILING_EXCEEDED
+    assert res_s05.termination_reason == TerminationReason.SIGKILL_SUPERVISOR_MEMORY
+    assert res_s05.resource_violation == ResourceViolation.MEMORY_LIMIT_RSS_PEAK
+
+
+def test_task04b_runner_missing_or_invalid_rss_and_memory_peak_never_zero() -> None:
+    """TASK-04B.2c: Runner rejects missing RSS without fabricating 0 and routes INVALID RSS/memory.peak to RESOURCE_GUARD_INTEGRITY_ERROR."""
+    # 1. INVALID RSS telemetry routes to FAILED / RESOURCE_GUARD_INTEGRITY_ERROR
+    g_bad_rss = guard(
+        success=False,
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        stage_reached=LifecycleStage.FAILED,
+        error_message="Malformed statm",
+        rss_peak_bytes=None,
+        rss_telemetry_evidence_state="INVALID",
+        rss_telemetry_integrity_error="Malformed statm content",
+    )
+    res_bad_rss = decide_guarded_case(
+        g_bad_rss,
+        case_id="c_bad_rss",
+        manifest_id="m1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+    )
+    assert res_bad_rss.status == TerminalStatus.FAILED
+    assert res_bad_rss.sub_status == SubStatus.RESOURCE_GUARD_INTEGRITY_ERROR
+    assert res_bad_rss.termination_reason == TerminationReason.WORKER_CRASH_SIGNAL
+    assert res_bad_rss.resource_violation == ResourceViolation.NONE
+    assert res_bad_rss.rss_peak_bytes is None
+    assert "Malformed statm content" in (res_bad_rss.error_message or "")
+
+    # 2. INVALID memory.peak telemetry routes to FAILED / RESOURCE_GUARD_INTEGRITY_ERROR
+    g_bad_peak = guard(
+        success=False,
+        exit_code=0,
+        stage_reached=LifecycleStage.FAILED,
+        error_message="Invalid value in 'memory.peak'",
+        rss_peak_bytes=200_000_000,
+        rss_sample_count=1,
+        rss_telemetry_evidence_state="VALID",
+        memory_peak_bytes=None,
+        memory_peak_evidence_state="INVALID",
+        memory_peak_integrity_error="Invalid value in 'memory.peak': 'bad'",
+    )
+    res_bad_peak = decide_guarded_case(
+        g_bad_peak,
+        case_id="c_bad_peak",
+        manifest_id="m1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+    )
+    assert res_bad_peak.status == TerminalStatus.FAILED
+    assert res_bad_peak.sub_status == SubStatus.RESOURCE_GUARD_INTEGRITY_ERROR
+    assert res_bad_peak.termination_reason == TerminationReason.EXIT_ZERO
+    assert res_bad_peak.rss_peak_bytes == 200_000_000
+    assert "Invalid value in 'memory.peak'" in (res_bad_peak.error_message or "")
+
+
+def test_task04b_runner_s05_unproven_rss_causality_blocked_by_frozen_interface(tmp_path: Path) -> None:
+    """TASK-04B.11b: End-to-end S-05 with real guard where rss_kill_completed=None fails closed with BLOCKED_BY_FROZEN_INTERFACE."""
+    import io
+    import subprocess
+
+    cgroup_root = tmp_path / "sys_fs_cgroup" / "qit_benchmark"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    (cgroup_root / "cgroup.controllers").write_text("memory io pids\n", encoding="utf-8")
+    (cgroup_root / "cgroup.subtree_control").write_text("memory\n", encoding="utf-8")
+    (cgroup_root / "cgroup.procs").write_text("", encoding="utf-8")
+
+    now = [100.0]
+
+    class RssBreachingProcess:
+        def __init__(self) -> None:
+            self.pid = 65432
+            self.returncode: int | None = None
+            self.stdin = io.StringIO()
+
+        def poll(self) -> int | None:
+            return self.returncode
+
+        def kill(self) -> None:
+            self.returncode = -signal.SIGKILL
+            slice_d = cgroup_root / "case_s05_e2e"
+            (slice_d / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+            (slice_d / "cgroup.procs").write_text("", encoding="utf-8")
+
+        def wait(self, timeout: float | None = None) -> int:
+            if self.returncode is None:
+                self.returncode = -signal.SIGKILL
+            return self.returncode
+
+        def communicate(self, input: str | None = None, timeout: float | None = None) -> tuple[str, str]:
+            now[0] += 0.005
+            raise subprocess.TimeoutExpired(cmd=["worker"], timeout=timeout or 0.005, output="", stderr="")
+
+    cfg = CgroupGuardConfig(
+        cgroup_root=cgroup_root,
+        startup_timeout_s=5.0,
+        watchdog_timeout_s=32.0,
+        kill_timeout_s=2.0,
+        rss_poll_interval_s=0.005,
+    )
+    test_proc = RssBreachingProcess()
+    guard_inst = CgroupV2LifecycleGuard(
+        config=cfg,
+        time_provider=lambda: now[0],
+        delegation_verifier=lambda p: True,
+        rss_sampler=lambda s, p: 1_073_741_824,
+    )
+
+    def fake_spawn(*args: object, **kwargs: object) -> RssBreachingProcess:
+        slice_d = cgroup_root / "case_s05_e2e"
+        slice_d.mkdir(parents=True, exist_ok=True)
+        (slice_d / "cgroup.events").write_text("populated 1\n", encoding="utf-8")
+        (slice_d / "cgroup.procs").write_text(f"{test_proc.pid}\n", encoding="utf-8")
+        (slice_d / "cgroup.kill").write_text("0\n", encoding="utf-8")
+        (slice_d / "memory.events").write_text("oom 1\noom_kill 0\n", encoding="utf-8")
+        (slice_d / "memory.max").write_text("1073741824\n", encoding="utf-8")
+        (slice_d / "memory.swap.max").write_text("0\n", encoding="utf-8")
+        return test_proc
+
+    guard_inst.spawn_dormant_worker = fake_spawn  # type: ignore[assignment]
+
+    with pytest.raises(GuardedCaseRunnerError, match="BLOCKED_BY_FROZEN_INTERFACE"):
+        execute_guarded_case(
+            case_id="s05_e2e",
+            manifest_id="manifest_e2e",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            guard=guard_inst,
+        )
+
+
+@pytest.mark.parametrize("exit_code_val", [0, 1, -signal.SIGKILL])
+def test_task04b_runner_rss_breach_with_completed_false_blocked_by_frozen_interface(
+    exit_code_val: int,
+) -> None:
+    """TASK-04B.6b/7b: rss_kill_completed=False (from natural exit 0/1 or pre-kill SIGKILL) fails closed."""
+    g_false = guard(
+        success=False,
+        exit_code=exit_code_val,
+        stdout_text=ipc() if exit_code_val == 0 else "",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message="Supervisor RSS limit exceeded",
+        t_exit=105.0,
+        t_reap_confirmed=105.0,
+        watchdog_triggered=False,
+        worker_alive_at_deadline=False,
+        exit_occurred_prior_to_watchdog=True,
+        rss_peak_bytes=1_073_741_824,
+        rss_sample_count=2,
+        rss_telemetry_evidence_state="VALID",
+        rss_limit_exceeded=True,
+        worker_alive_at_rss_limit=True,
+        rss_kill_triggered=True,
+        t_rss_limit_observed=104.9,
+        t_rss_kill_attempted=104.9,
+        rss_kill_request_accepted=(exit_code_val != -signal.SIGKILL),
+        reap_confirmed_after_rss_kill=True,
+        rss_kill_completed=False,
+    )
+    with pytest.raises(GuardedCaseRunnerError, match="BLOCKED_BY_FROZEN_INTERFACE"):
+        decide_guarded_case(
+            g_false,
+            case_id="c_rss_false",
+            manifest_id="m1",
+            oracle=oracle() if exit_code_val == 0 else OracleEvidence(oracle_evaluated=False),
+        )
+
+
+def test_task04b_runner_rss_intervention_overlapping_oom_kill_blocked_by_frozen_interface() -> None:
+    """TASK-04B.8b: Active RSS intervention overlapping with oom_kill_delta > 0 fails closed with BLOCKED_BY_FROZEN_INTERFACE."""
+    g_overlap = guard(
+        success=False,
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message="Supervisor RSS limit exceeded",
+        t_exit=105.0,
+        t_reap_confirmed=105.0,
+        oom_delta=1,
+        oom_kill_delta=1,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=False,
+        worker_alive_at_deadline=False,
+        exit_occurred_prior_to_watchdog=True,
+        rss_peak_bytes=1_073_741_824,
+        rss_sample_count=2,
+        rss_telemetry_evidence_state="VALID",
+        rss_limit_exceeded=True,
+        worker_alive_at_rss_limit=True,
+        rss_kill_triggered=True,
+        t_rss_limit_observed=104.9,
+        t_rss_kill_attempted=104.9,
+        rss_kill_request_accepted=True,
+        reap_confirmed_after_rss_kill=True,
+        rss_kill_completed=None,
+    )
+    with pytest.raises(GuardedCaseRunnerError, match="BLOCKED_BY_FROZEN_INTERFACE"):
+        decide_guarded_case(
+            g_overlap,
+            case_id="c_rss_oom_overlap",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+        )
+
+
+def test_task04b_runner_simultaneous_rss_and_watchdog_deadline_routes_to_watchdog() -> None:
+    """TASK-04B.9b: Simultaneous RSS >= 1 GiB at T >= T_start + 32.0s routes to TIMEOUT/WATCHDOG_KILLED."""
+    g_tie = guard(
+        success=False,
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        error_message="Watchdog timeout exceeded (32.0s)",
+        t_spawn=100.0,
+        t_admitted=100.2,
+        t_start=100.5,
+        t_exit=132.6,
+        t_reap_confirmed=132.6,
+        wall_duration_s=32.1,
+        oom_delta=0,
+        oom_kill_delta=0,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=True,
+        worker_alive_at_deadline=True,
+        watchdog_kill_request_accepted=True,
+        watchdog_kill_completed=None,
+        reap_confirmed_after_watchdog=True,
+        exit_occurred_prior_to_watchdog=False,
+        rss_peak_bytes=1_073_741_824,
+        rss_sample_count=10,
+        rss_telemetry_evidence_state="VALID",
+        rss_limit_exceeded=True,
+        worker_alive_at_rss_limit=True,
+        rss_kill_triggered=False,
+        rss_kill_completed=False,
+    )
+    res = decide_guarded_case(
+        g_tie,
+        case_id="c_tie",
+        manifest_id="m1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+    )
+    assert res.status == TerminalStatus.TIMEOUT
+    assert res.sub_status == SubStatus.WATCHDOG_KILLED
+    assert res.termination_reason == TerminationReason.UNKNOWN_TERMINATION
+    assert res.resource_violation == ResourceViolation.WATCHDOG_TIMEOUT_EXCEEDED
+    assert res.rss_peak_bytes == 1_073_741_824
+
+
+def test_task04b_runner_rss_intervention_reap_or_cleanup_failure_routes_to_cleanup_failed() -> None:
+    """TASK-04B.10b: Reap or cleanup failure after RSS intervention routes to FAILED/CLEANUP_FAILED."""
+    g_cleanup_fail = guard(
+        success=False,
+        exit_code=None,
+        stdout_text="",
+        stage_reached=LifecycleStage.FAILED,
+        error_message="Direct child reap could not be confirmed after RSS intervention",
+        cleanup_error="Direct child reap could not be confirmed during cleanup",
+        t_exit=None,
+        oom_delta=0,
+        oom_kill_delta=0,
+        memory_events_evidence_state="VALID",
+        watchdog_triggered=False,
+        worker_alive_at_deadline=False,
+        exit_occurred_prior_to_watchdog=True,
+        rss_peak_bytes=1_073_741_824,
+        rss_sample_count=1,
+        rss_telemetry_evidence_state="VALID",
+        rss_limit_exceeded=True,
+        worker_alive_at_rss_limit=True,
+        rss_kill_triggered=True,
+        t_rss_limit_observed=104.0,
+        t_rss_kill_attempted=104.0,
+        rss_kill_request_accepted=True,
+        reap_confirmed_after_rss_kill=False,
+        rss_kill_completed=None,
+    )
+    res = decide_guarded_case(
+        g_cleanup_fail,
+        case_id="c_rss_cleanup_fail",
+        manifest_id="m1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+    )
+    assert res.status == TerminalStatus.FAILED
+    assert res.sub_status == SubStatus.CLEANUP_FAILED
+    assert res.termination_reason == TerminationReason.UNKNOWN_TERMINATION
+    assert res.resource_violation == ResourceViolation.NONE
 
 
 

@@ -574,3 +574,57 @@ def test_20_convenience_function() -> None:
     res = evaluate_budget_decision(inp)
     assert res.status == TerminalStatus.COMPLETED
     assert res.sub_status == SubStatus.SUCCESS
+
+
+# ==============================================================================
+# 21. TASK-04B Frozen Interface Characterization (BLOCKED_BY_FROZEN_INTERFACE)
+# ==============================================================================
+
+
+def test_21_frozen_engine_precedence_2_2_lacks_unproven_causality_branch(
+    engine: PureBudgetDecisionEngine,
+) -> None:
+    """Document frozen Precedence 2.2: active_rss_intervention=True ignores CausalityEvidence(UNKNOWN)."""
+    inp = BudgetDecisionInput(
+        startup=StartupEvidence(t_spawn=100.0, t_start=101.0),
+        memory=MemoryEvidence(
+            oom_kill_delta=0,
+            oom_delta=1,
+            rss_peak_bytes=1073741824,
+            active_rss_intervention=True,
+        ),
+        exit_evidence=ProcessExitEvidence(fatal_signal=signal.SIGKILL),
+        causality=CausalityEvidence(causality_established=True, proven_mechanism="UNKNOWN"),
+    )
+    res = engine.decide(inp)
+    # Frozen engine unconditionally emits SIGKILL_SUPERVISOR_MEMORY when active_rss_intervention=True,
+    # which is why guarded_case_runner.py must fail closed with BLOCKED_BY_FROZEN_INTERFACE when
+    # rss_kill_completed is None or False.
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status == SubStatus.RSS_CEILING_EXCEEDED
+    assert res.termination_reason == TerminationReason.SIGKILL_SUPERVISOR_MEMORY
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_RSS_PEAK
+
+
+def test_22_frozen_engine_precedence_2_1_lacks_active_rss_overlap_branch(
+    engine: PureBudgetDecisionEngine,
+) -> None:
+    """Document frozen Precedence 2.1: oom_kill_delta > 0 with active_rss_intervention=True ignores overlap."""
+    inp = BudgetDecisionInput(
+        startup=StartupEvidence(t_spawn=100.0, t_start=101.0),
+        memory=MemoryEvidence(
+            oom_kill_delta=1,
+            oom_delta=1,
+            rss_peak_bytes=1073741824,
+            active_rss_intervention=True,
+        ),
+        exit_evidence=ProcessExitEvidence(fatal_signal=signal.SIGKILL),
+        causality=CausalityEvidence(causality_established=False, proven_mechanism=None),
+    )
+    res = engine.decide(inp)
+    # Frozen engine checks only watchdog overlap in Precedence 2.1 and emits SIGKILL_KERNEL_OOM
+    # even when active_rss_intervention=True overlapped without proven causality.
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.sub_status == SubStatus.KERNEL_OOM_KILLED
+    assert res.termination_reason == TerminationReason.SIGKILL_KERNEL_OOM
+    assert res.resource_violation == ResourceViolation.MEMORY_LIMIT_CGROUP_OOM_KILL

@@ -99,15 +99,18 @@ def parse_worker_ipc(stdout_text: str, case_id: str, manifest_id: str) -> dict[s
     return payload
 
 
+_UNSET: Any = object()
+
+
 def decide_guarded_case(
     guard: GuardedExecutionResult,
     *,
     case_id: str,
     manifest_id: str,
-    rss_peak_bytes: int,
     oracle: OracleEvidence,
+    rss_peak_bytes: int | None = _UNSET,
     engine: PureBudgetDecisionEngine | None = None,
-    active_rss_intervention: bool = False,
+    active_rss_intervention: bool | None = _UNSET,
 ) -> BudgetDecisionResult:
     """Validate evidence, call decide once, and return its terminal result.
 
@@ -118,26 +121,16 @@ def decide_guarded_case(
         raise GuardedCaseRunnerError("Expected GuardedExecutionResult")
     if not isinstance(case_id, str) or not case_id or not isinstance(manifest_id, str) or not manifest_id:
         raise GuardedCaseRunnerError("case_id and manifest_id are required")
-    if type(rss_peak_bytes) is not int or rss_peak_bytes < 0:
-        raise GuardedCaseRunnerError("Measured rss_peak_bytes is required")
     if not isinstance(oracle, OracleEvidence):
         raise GuardedCaseRunnerError("Independent OracleEvidence is required")
-    if active_rss_intervention:
-        if rss_peak_bytes < 1073741824:
-            raise GuardedCaseRunnerError("Active RSS intervention requires rss_peak_bytes >= 1 GiB")
-        if guard.watchdog_triggered:
-            raise GuardedCaseRunnerError("Active RSS intervention conflicts with watchdog trigger")
-        if (
-            guard.success
-            or guard.exit_code != -9
-            or guard.exit_occurred_prior_to_watchdog is not True
-            or guard.t_start is None
-        ):
-            raise GuardedCaseRunnerError(
-                "Active RSS intervention conflicts with guard execution evidence"
-            )
+
     if guard.memory_events_evidence_state not in {"VALID", "INVALID", "UNAVAILABLE"}:
         raise GuardedCaseRunnerError("Unknown memory.events evidence state")
+    if guard.rss_telemetry_evidence_state not in {"VALID", "INVALID", "UNAVAILABLE"}:
+        raise GuardedCaseRunnerError("Unknown RSS telemetry evidence state")
+    if guard.memory_peak_evidence_state not in {"VALID", "INVALID", "UNAVAILABLE"}:
+        raise GuardedCaseRunnerError("Unknown memory.peak evidence state")
+
     valid_memory = guard.memory_events_evidence_state == "VALID"
     if valid_memory and (
         type(guard.oom_delta) is not int or guard.oom_delta < 0
@@ -149,6 +142,148 @@ def decide_guarded_case(
         raise GuardedCaseRunnerError("INVALID memory.events lacks integrity detail")
     if not valid_memory and (guard.oom_delta is not None or guard.oom_kill_delta is not None):
         raise GuardedCaseRunnerError("Invalid memory.events cannot carry verified deltas")
+
+    if guard.rss_telemetry_evidence_state == "VALID" and (
+        type(guard.rss_peak_bytes) is not int
+        or guard.rss_peak_bytes < 0
+        or guard.rss_telemetry_integrity_error is not None
+        or type(guard.rss_sample_count) is not int
+        or guard.rss_sample_count < 0
+    ):
+        raise GuardedCaseRunnerError("Contradictory VALID RSS telemetry evidence")
+    if guard.rss_telemetry_evidence_state == "INVALID" and (
+        guard.rss_telemetry_integrity_error is None or guard.rss_peak_bytes is not None
+    ):
+        raise GuardedCaseRunnerError("Contradictory INVALID RSS telemetry evidence")
+    if guard.rss_peak_bytes is not None and (
+        type(guard.rss_peak_bytes) is not int or guard.rss_peak_bytes < 0
+    ):
+        raise GuardedCaseRunnerError("Invalid guard.rss_peak_bytes")
+
+    if guard.memory_peak_evidence_state == "VALID" and (
+        type(guard.memory_peak_bytes) is not int
+        or guard.memory_peak_bytes < 0
+        or guard.memory_peak_integrity_error is not None
+    ):
+        raise GuardedCaseRunnerError("Contradictory VALID memory.peak evidence")
+    if guard.memory_peak_evidence_state == "INVALID" and (
+        guard.memory_peak_integrity_error is None or guard.memory_peak_bytes is not None
+    ):
+        raise GuardedCaseRunnerError("Contradictory INVALID memory.peak evidence")
+
+    valid_rss_telemetry = (
+        guard.rss_telemetry_evidence_state != "INVALID"
+        and guard.rss_telemetry_integrity_error is None
+    )
+    valid_memory_peak = (
+        guard.memory_peak_evidence_state != "INVALID"
+        and guard.memory_peak_integrity_error is None
+    )
+    valid_all_telemetry = valid_memory and valid_rss_telemetry and valid_memory_peak
+
+    startup_timed_out = (
+        guard.t_start is not None
+        and guard.t_spawn is not None
+        and (guard.t_start - guard.t_spawn) > 5.0
+    )
+    startup_failed = guard.t_start is None or startup_timed_out
+    has_infrastructure_fault = (
+        startup_failed or not valid_all_telemetry or guard.cleanup_error is not None
+    )
+
+    if rss_peak_bytes is not _UNSET:
+        if type(rss_peak_bytes) is not int or rss_peak_bytes < 0:
+            raise GuardedCaseRunnerError("Measured rss_peak_bytes is required")
+        if guard.rss_peak_bytes is not None and rss_peak_bytes != guard.rss_peak_bytes:
+            raise GuardedCaseRunnerError(
+                "Caller rss_peak_bytes conflicts with guard.rss_peak_bytes"
+            )
+        effective_rss_peak_bytes: int | None = rss_peak_bytes
+    elif guard.rss_peak_bytes is not None:
+        effective_rss_peak_bytes = guard.rss_peak_bytes
+    elif has_infrastructure_fault:
+        # Infrastructure/telemetry fault takes precedence in Precedence 1; never
+        # fabricate a 0 RSS measurement when returning the integrity error.
+        effective_rss_peak_bytes = None
+    else:
+        raise GuardedCaseRunnerError("Measured rss_peak_bytes is required")
+
+    if active_rss_intervention is not _UNSET and type(active_rss_intervention) is not bool:
+        raise GuardedCaseRunnerError("active_rss_intervention must be a bool")
+
+    # Validate guard RSS intervention evidence consistency
+    if guard.rss_kill_request_accepted is True and not guard.rss_kill_triggered:
+        raise GuardedCaseRunnerError("RSS kill request without rss_kill_triggered")
+    if guard.rss_kill_completed is not False and not guard.rss_kill_triggered:
+        raise GuardedCaseRunnerError("RSS kill completion state without rss_kill_triggered")
+    if guard.reap_confirmed_after_rss_kill and not guard.rss_kill_triggered:
+        raise GuardedCaseRunnerError("RSS reap confirmation without rss_kill_triggered")
+    if guard.rss_limit_exceeded and not has_infrastructure_fault and effective_rss_peak_bytes < 1073741824:
+        raise GuardedCaseRunnerError("rss_limit_exceeded requires rss_peak_bytes >= 1 GiB")
+    if guard.rss_kill_triggered:
+        if guard.watchdog_triggered:
+            raise GuardedCaseRunnerError("Active RSS intervention conflicts with watchdog trigger")
+        if not guard.rss_limit_exceeded or guard.worker_alive_at_rss_limit is not True:
+            raise GuardedCaseRunnerError("RSS intervention lacks limit breach or liveness proof")
+        if not has_infrastructure_fault and effective_rss_peak_bytes < 1073741824:
+            raise GuardedCaseRunnerError("Active RSS intervention requires rss_peak_bytes >= 1 GiB")
+        if guard.exit_occurred_prior_to_watchdog is not True or guard.t_start is None:
+            raise GuardedCaseRunnerError(
+                "Active RSS intervention conflicts with guard execution evidence"
+            )
+    if guard.reap_confirmed_after_rss_kill and (guard.exit_code is None or guard.exit_code == -1):
+        raise GuardedCaseRunnerError("Confirmed RSS reap requires valid exit_code")
+    if guard.rss_kill_request_accepted is False and guard.rss_kill_completed is not False:
+        raise GuardedCaseRunnerError("Rejected RSS kill request requires rss_kill_completed=False")
+    if (
+        guard.reap_confirmed_after_rss_kill
+        and guard.exit_code != -signal.SIGKILL
+        and guard.rss_kill_completed is not False
+    ):
+        raise GuardedCaseRunnerError(
+            "Non-SIGKILL exit after RSS intervention requires rss_kill_completed=False"
+        )
+    if guard.rss_kill_completed is True and (
+        not guard.rss_kill_triggered
+        or not guard.rss_limit_exceeded
+        or guard.worker_alive_at_rss_limit is not True
+        or guard.rss_kill_request_accepted is not True
+        or not guard.reap_confirmed_after_rss_kill
+        or guard.exit_occurred_prior_to_watchdog is not True
+        or guard.exit_code != -signal.SIGKILL
+        or not valid_memory
+        or guard.oom_kill_delta != 0
+    ):
+        raise GuardedCaseRunnerError("Contradictory rss_kill_completed=True evidence")
+
+    if active_rss_intervention is True:
+        if effective_rss_peak_bytes < 1073741824:
+            raise GuardedCaseRunnerError("Active RSS intervention requires rss_peak_bytes >= 1 GiB")
+        if guard.watchdog_triggered:
+            raise GuardedCaseRunnerError("Active RSS intervention conflicts with watchdog trigger")
+        if (
+            guard.success
+            or guard.exit_code != -signal.SIGKILL
+            or guard.exit_occurred_prior_to_watchdog is not True
+            or guard.t_start is None
+        ):
+            raise GuardedCaseRunnerError(
+                "Active RSS intervention conflicts with guard execution evidence"
+            )
+        if guard.rss_kill_triggered and guard.rss_kill_completed is False:
+            raise GuardedCaseRunnerError(
+                "Active RSS intervention conflicts with guard rss_kill_completed=False"
+            )
+        if guard.rss_limit_exceeded and not guard.rss_kill_triggered:
+            raise GuardedCaseRunnerError(
+                "Active RSS intervention conflicts with guard rss_kill_triggered=False"
+            )
+    elif active_rss_intervention is False and guard.rss_kill_triggered:
+        raise GuardedCaseRunnerError(
+            "active_rss_intervention=False conflicts with guard.rss_kill_triggered=True"
+        )
+
+    # Validate watchdog evidence consistency
     if guard.watchdog_kill_request_accepted is True and not guard.watchdog_triggered:
         raise GuardedCaseRunnerError("Kill request without watchdog trigger")
     if guard.watchdog_kill_completed is not False and not guard.watchdog_triggered:
@@ -181,16 +316,6 @@ def decide_guarded_case(
     ):
         raise GuardedCaseRunnerError("Contradictory watchdog_kill_completed=True evidence")
 
-    startup_timed_out = (
-        guard.t_start is not None
-        and guard.t_spawn is not None
-        and (guard.t_start - guard.t_spawn) > 5.0
-    )
-    startup_failed = guard.t_start is None or startup_timed_out
-    has_infrastructure_fault = (
-        startup_failed or not valid_memory or guard.cleanup_error is not None
-    )
-
     payload: dict[str, Any] | None = None
     ipc_error: str | None = None
     if guard.stdout_text.strip():
@@ -218,13 +343,74 @@ def decide_guarded_case(
         raise GuardedCaseRunnerError("Successful exit conflicts with IPC status")
     if guard.success and (guard.stage_reached is not LifecycleStage.CLEANED_UP or guard.t_exit is None):
         raise GuardedCaseRunnerError("Successful guard lacks cleanup or reap proof")
-    if guard.success and (guard.cleanup_error or guard.error_message or guard.watchdog_triggered):
+    if guard.success and (
+        guard.cleanup_error
+        or guard.error_message
+        or guard.watchdog_triggered
+        or guard.rss_kill_triggered
+        or guard.rss_limit_exceeded
+    ):
         raise GuardedCaseRunnerError("Successful guard carries failure evidence")
+
+    if not has_infrastructure_fault:
+        if guard.rss_kill_triggered:
+            if (guard.oom_kill_delta or 0) > 0:
+                raise GuardedCaseRunnerError(
+                    "BLOCKED_BY_FROZEN_INTERFACE: PureBudgetDecisionEngine Precedence 2.1 lacks "
+                    "active_rss_intervention overlap branch for oom_kill_delta > 0 and would "
+                    "misclassify ambiguous RSS+OOM overlap as SIGKILL_KERNEL_OOM"
+                )
+            if guard.rss_kill_completed is None:
+                raise GuardedCaseRunnerError(
+                    "BLOCKED_BY_FROZEN_INTERFACE: PureBudgetDecisionEngine Precedence 2.2 "
+                    "unconditionally emits SIGKILL_SUPERVISOR_MEMORY for active_rss_intervention=True "
+                    "without checking CausalityEvidence when rss_kill_completed=None"
+                )
+            if guard.rss_kill_completed is False:
+                raise GuardedCaseRunnerError(
+                    "BLOCKED_BY_FROZEN_INTERFACE: PureBudgetDecisionEngine Precedence 2.2 cannot "
+                    "classify rss_kill_triggered=True with rss_kill_completed=False without "
+                    "fabricating SIGKILL_SUPERVISOR_MEMORY or dropping MEMORY_LIMIT_RSS_PEAK"
+                )
+        elif guard.rss_limit_exceeded and not guard.watchdog_triggered and (guard.oom_kill_delta or 0) == 0:
+            raise GuardedCaseRunnerError(
+                "BLOCKED_BY_FROZEN_INTERFACE: PureBudgetDecisionEngine Precedence 2.2 cannot "
+                "classify pre-watchdog rss_limit_exceeded=True without active kill completion "
+                "without fabricating SIGKILL_SUPERVISOR_MEMORY or dropping MEMORY_LIMIT_RSS_PEAK"
+            )
+        elif active_rss_intervention is True and (guard.oom_kill_delta or 0) > 0:
+            raise GuardedCaseRunnerError(
+                "BLOCKED_BY_FROZEN_INTERFACE: PureBudgetDecisionEngine Precedence 2.1 lacks "
+                "active_rss_intervention overlap branch for oom_kill_delta > 0"
+            )
+
+    effective_active_rss = (
+        True
+        if (guard.rss_kill_triggered and guard.rss_kill_completed is True)
+        else (bool(active_rss_intervention) if active_rss_intervention is not _UNSET else False)
+    )
 
     memory_error = guard.memory_events_integrity_error or (
         None if valid_memory else f"memory.events evidence {guard.memory_events_evidence_state}"
     )
-    errors = [x for x in (guard.error_message, memory_error, guard.cleanup_error, ipc_error) if x]
+    rss_error = guard.rss_telemetry_integrity_error or (
+        None if valid_rss_telemetry else f"RSS telemetry evidence {guard.rss_telemetry_evidence_state}"
+    )
+    peak_error = guard.memory_peak_integrity_error or (
+        None if valid_memory_peak else f"memory.peak evidence {guard.memory_peak_evidence_state}"
+    )
+    errors = [
+        x
+        for x in (
+            guard.error_message,
+            memory_error,
+            rss_error,
+            peak_error,
+            guard.cleanup_error,
+            ipc_error,
+        )
+        if x
+    ]
     # Keep all observed failures in the existing message field while allowing
     # the decision engine to retain its own infrastructure precedence.
     error_detail = "; ".join(dict.fromkeys(errors)) or None
@@ -242,12 +428,15 @@ def decide_guarded_case(
             causality = CausalityEvidence(causality_established=True, proven_mechanism="WATCHDOG")
         else:
             causality = CausalityEvidence(causality_established=True, proven_mechanism="UNKNOWN")
+    elif effective_active_rss:
+        causality = CausalityEvidence(causality_established=True, proven_mechanism="SUPERVISOR_MEMORY")
     else:
         causality = CausalityEvidence(causality_established=False, proven_mechanism=None)
 
     reaped_verified = guard.t_exit is not None and (
         guard.t_reap_confirmed is not None
         or guard.reap_confirmed_after_watchdog is True
+        or guard.reap_confirmed_after_rss_kill is True
         or (
             guard.stage_reached is LifecycleStage.CLEANED_UP
             and guard.exit_code is not None
@@ -287,10 +476,10 @@ def decide_guarded_case(
         memory=MemoryEvidence(
             oom_delta=guard.oom_delta,  # type: ignore[arg-type]
             oom_kill_delta=guard.oom_kill_delta,  # type: ignore[arg-type]
-            rss_peak_bytes=rss_peak_bytes,
-            active_rss_intervention=active_rss_intervention,
-            memory_events_valid=valid_memory,
-            integrity_error_message=error_detail if not valid_memory else None,
+            rss_peak_bytes=effective_rss_peak_bytes,
+            active_rss_intervention=effective_active_rss,
+            memory_events_valid=valid_all_telemetry,
+            integrity_error_message=error_detail if not valid_all_telemetry else None,
         ),
         exit_evidence=ProcessExitEvidence(
             exit_code=guard.exit_code,
@@ -322,8 +511,13 @@ def decide_guarded_case(
         raise GuardedCaseRunnerError("Unreaped worker cannot become terminal success")
     if not guard.success and decision.status is TerminalStatus.COMPLETED:
         raise GuardedCaseRunnerError("Guard failure cannot become terminal success")
-    if guard.exit_code in (0, 1) and decision.termination_reason is TerminationReason.SIGKILL_WATCHDOG:
-        raise GuardedCaseRunnerError("Exit code 0 or 1 cannot produce SIGKILL_WATCHDOG")
+    if guard.exit_code in (0, 1) and decision.termination_reason in (
+        TerminationReason.SIGKILL_WATCHDOG,
+        TerminationReason.SIGKILL_SUPERVISOR_MEMORY,
+    ):
+        raise GuardedCaseRunnerError(
+            "Exit code 0 or 1 cannot produce SIGKILL_WATCHDOG or SIGKILL_SUPERVISOR_MEMORY"
+        )
     return decision
 
 
@@ -331,14 +525,14 @@ def execute_guarded_case(
     *,
     case_id: str,
     manifest_id: str,
-    rss_peak_bytes: int,
     oracle: OracleEvidence,
+    rss_peak_bytes: int | None = _UNSET,
     worker_args: Sequence[str] | None = None,
     worker_stdin_cmd: str | None = None,
     guard: CgroupV2LifecycleGuard | None = None,
     engine: PureBudgetDecisionEngine | None = None,
     slice_name: str | None = None,
-    active_rss_intervention: bool = False,
+    active_rss_intervention: bool | None = _UNSET,
 ) -> BudgetDecisionResult:
     """Execute a guarded worker lifecycle and issue an authoritative budget decision.
 
@@ -347,8 +541,10 @@ def execute_guarded_case(
     """
     if not isinstance(case_id, str) or not case_id or not isinstance(manifest_id, str) or not manifest_id:
         raise GuardedCaseRunnerError("case_id and manifest_id are required")
-    if type(rss_peak_bytes) is not int or rss_peak_bytes < 0:
+    if rss_peak_bytes is not _UNSET and (type(rss_peak_bytes) is not int or rss_peak_bytes < 0):
         raise GuardedCaseRunnerError("Measured rss_peak_bytes is required")
+    if active_rss_intervention is not _UNSET and type(active_rss_intervention) is not bool:
+        raise GuardedCaseRunnerError("active_rss_intervention must be a bool")
     if not isinstance(oracle, OracleEvidence):
         raise GuardedCaseRunnerError("Independent OracleEvidence is required")
 

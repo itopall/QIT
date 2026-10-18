@@ -41,6 +41,7 @@ from experiments.m3.cgroup_lifecycle_guard import (
     CleanupFailedError,
     InitialPopulatedCgroupError,
     LifecycleStage,
+    RssTelemetryIntegrityError,
     StartupTimeoutError,
     WorkerPrematureExitError,
 )
@@ -2214,4 +2215,574 @@ def test_task04a_independent_sigkill_before_kill_request_sets_completed_false(
     assert res.watchdog_kill_completed is False
     assert res.reap_confirmed_after_watchdog is True
     assert res.exit_code == -signal.SIGKILL
+
+
+# --- TASK-04B: Supervisor RSS Poller, 1 GiB Active Intervention, and Causality Evidence ---
+
+
+def test_task04b_01_valid_statm_rss_sampling_and_page_conversion(
+    mock_guard_env: dict[str, Any], tmp_path: Path
+) -> None:
+    """TASK-04B.1: Valid /proc/<pid>/statm resident page to byte conversion, multi-PID aggregation, and separate memory.peak."""
+    proc_root = tmp_path / "mock_proc"
+    proc_root.mkdir(parents=True, exist_ok=True)
+    clock = FakeMonotonicClock()
+    slice_name = "task04b_valid_statm"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "memory.peak").write_text("123456789\n", encoding="utf-8")
+
+    # Direct worker PID 42424: 100,000 resident pages * 4096 = 409,600,000 bytes
+    # Auxiliary verified child PID 42425: 25,000 resident pages * 4096 = 102,400,000 bytes
+    # Unverified reused PID 42426 (in another slice): must be ignored!
+    for pid, resident_pages, cg_leaf in (
+        (42424, 100_000, slice_name),
+        (42425, 25_000, slice_name),
+        (42426, 999_999, "other_unrelated_slice"),
+    ):
+        pdir = proc_root / str(pid)
+        pdir.mkdir(parents=True, exist_ok=True)
+        (pdir / "statm").write_text(f"200000 {resident_pages} 1000 10 0 5000 0\n", encoding="utf-8")
+        (pdir / "cgroup").write_text(f"0::/qit_benchmark/{cg_leaf}\n", encoding="utf-8")
+
+    polls = [0]
+    proc = FakeProcess(pid=42424, timeout_on_communicate=True)
+
+    def on_comm() -> None:
+        polls[0] += 1
+        clock.advance(0.005)
+        if polls[0] == 1:
+            # Attach auxiliary PID 42425 and stale/reused PID 42426 in cgroup.procs
+            (slice_dir / "cgroup.procs").write_text("42424\n42425\n42426\n", encoding="utf-8")
+        else:
+            # Worker finishes on 2nd poll; clean auxiliary PIDs from cgroup.procs
+            (slice_dir / "cgroup.procs").write_text("42424\n", encoding="utf-8")
+            proc.timeout_on_communicate = False
+
+    proc.on_communicate_callback = on_comm
+    proc.on_terminate_callback = lambda: (
+        (slice_dir / "cgroup.procs").write_text("", encoding="utf-8"),
+        (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+    )
+
+    guard = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        proc_root=proc_root,
+        page_size_bytes=4096,
+    )
+
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+    assert res.success is True
+    assert res.rss_telemetry_evidence_state == "VALID"
+    assert res.rss_telemetry_integrity_error is None
+    assert res.rss_sample_count >= 1
+    assert res.rss_peak_bytes == (100_000 + 25_000) * 4096  # 512,000,000 bytes
+    assert res.memory_peak_bytes == 123456789
+    assert res.memory_peak_evidence_state == "VALID"
+    assert res.memory_peak_integrity_error is None
+    assert (res.oom_delta, res.oom_kill_delta) == (0, 0)
+    assert res.rss_limit_exceeded is False
+    assert res.rss_kill_triggered is False
+    assert res.rss_kill_completed is False
+
+
+@pytest.mark.parametrize(
+    "bad_statm",
+    [
+        "",
+        "10000\n",
+        "10000 not_an_int 0 0 0 0 0\n",
+        "10000 -50 0 0 0 0 0\n",
+        "10000 50\n20000 60\n",
+    ],
+)
+def test_task04b_02_corrupt_or_missing_statm_and_memory_peak_never_zero(
+    mock_guard_env: dict[str, Any], tmp_path: Path, bad_statm: str
+) -> None:
+    """TASK-04B.2: Missing or malformed /proc/<pid>/statm or memory.peak fails closed and never fabricates 0."""
+    proc_root = tmp_path / "mock_proc_bad"
+    pdir = proc_root / "42424"
+    pdir.mkdir(parents=True, exist_ok=True)
+    (pdir / "statm").write_text(bad_statm, encoding="utf-8")
+
+    clock = FakeMonotonicClock()
+    proc = FakeProcess(
+        pid=42424,
+        timeout_on_communicate=True,
+        on_communicate_callback=lambda: clock.advance(0.005),
+    )
+    guard = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        proc_root=proc_root,
+        page_size_bytes=4096,
+    )
+    # Ensure cleanup callback clears cgroup.procs when killed
+    proc.on_terminate_callback = lambda: [
+        (
+            (d / "cgroup.procs").write_text("", encoding="utf-8"),
+            (d / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+        )
+        for d in mock_guard_env["root"].iterdir()
+        if d.is_dir()
+    ]
+
+    res = guard.run_guarded_worker("task04b_bad_statm", raise_on_error=False)
+    assert res.success is False
+    assert res.stage_reached == LifecycleStage.FAILED
+    assert res.rss_peak_bytes is None
+    assert res.rss_telemetry_evidence_state == "INVALID"
+    assert res.rss_telemetry_integrity_error is not None
+    # memory.events stays independently VALID
+    assert res.memory_events_evidence_state == "VALID"
+    assert (res.oom_delta, res.oom_kill_delta) == (0, 0)
+
+
+def test_task04b_02b_missing_statm_for_alive_worker_and_corrupt_memory_peak(
+    mock_guard_env: dict[str, Any], tmp_path: Path
+) -> None:
+    """TASK-04B.2b: Missing statm while worker is alive vs benign exit race, and corrupted memory.peak."""
+    empty_proc_root = tmp_path / "empty_proc"
+    empty_proc_root.mkdir(parents=True, exist_ok=True)
+    clock = FakeMonotonicClock()
+    proc_alive = FakeProcess(
+        pid=42424,
+        timeout_on_communicate=True,
+        on_communicate_callback=lambda: clock.advance(0.005),
+    )
+    proc_alive.on_terminate_callback = lambda: [
+        (
+            (d / "cgroup.procs").write_text("", encoding="utf-8"),
+            (d / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+        )
+        for d in mock_guard_env["root"].iterdir()
+        if d.is_dir()
+    ]
+    guard_missing = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc_alive,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        proc_root=empty_proc_root,
+    )
+    res_missing = guard_missing.run_guarded_worker("task04b_missing_statm", raise_on_error=False)
+    assert res_missing.success is False
+    assert res_missing.rss_peak_bytes is None
+    assert res_missing.rss_telemetry_evidence_state == "INVALID"
+    assert "Missing statm for active worker PID 42424" in (res_missing.rss_telemetry_integrity_error or "")
+
+    # Corrupted memory.peak with valid RSS sampler
+    slice_name = "task04b_bad_mem_peak"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "memory.peak").write_text("corrupted_peak_value\n", encoding="utf-8")
+
+    proc_ok = FakeProcess(pid=42424)
+    proc_ok.on_terminate_callback = lambda: (
+        (slice_dir / "cgroup.procs").write_text("", encoding="utf-8"),
+        (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+    )
+    guard_peak = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc_ok,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        rss_sampler=lambda s, p: 256 * 1024 * 1024,
+    )
+    res_peak = guard_peak.run_guarded_worker(slice_name, raise_on_error=False)
+    assert res_peak.success is False
+    assert res_peak.memory_peak_bytes is None
+    assert res_peak.memory_peak_evidence_state == "INVALID"
+    assert "Invalid value in 'memory.peak'" in (res_peak.memory_peak_integrity_error or "")
+    # RSS telemetry itself remained valid and separate
+    assert res_peak.rss_peak_bytes == 256 * 1024 * 1024
+    assert res_peak.rss_telemetry_evidence_state == "VALID"
+
+
+def test_task04b_03_rss_below_limit_no_intervention(mock_guard_env: dict[str, Any]) -> None:
+    """TASK-04B.3: Periodic RSS samples below 1 GiB record peak RSS and never trigger intervention."""
+    clock = FakeMonotonicClock()
+    samples = [200 * 1024 * 1024, 750 * 1024 * 1024, 500 * 1024 * 1024]
+    idx = [0]
+    proc = FakeProcess(timeout_on_communicate=True)
+
+    def on_comm() -> None:
+        clock.advance(0.005)
+        if idx[0] >= len(samples):
+            proc.timeout_on_communicate = False
+
+    proc.on_communicate_callback = on_comm
+    proc.on_terminate_callback = lambda: [
+        (
+            (d / "cgroup.procs").write_text("", encoding="utf-8"),
+            (d / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+        )
+        for d in mock_guard_env["root"].iterdir()
+        if d.is_dir()
+    ]
+
+    def sampler(slice_dir: Path, p: Any) -> int:
+        val = samples[min(idx[0], len(samples) - 1)]
+        idx[0] += 1
+        return val
+
+    guard = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        rss_sampler=sampler,
+    )
+    res = guard.run_guarded_worker("task04b_under_limit")
+    assert res.success is True
+    assert res.exit_code == 0
+    assert res.rss_sample_count == 3
+    assert res.rss_peak_bytes == 750 * 1024 * 1024
+    assert res.rss_telemetry_evidence_state == "VALID"
+    assert res.rss_limit_exceeded is False
+    assert res.worker_alive_at_rss_limit is None
+    assert res.rss_kill_triggered is False
+    assert res.rss_kill_request_accepted is None
+    assert res.reap_confirmed_after_rss_kill is False
+    assert res.rss_kill_completed is False
+    assert res.watchdog_triggered is False
+
+
+def test_task04b_04_rss_exceeds_1gib_before_watchdog_triggers_intervention(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    """TASK-04B.4: RSS >= 1 GiB before watchdog deadline triggers active supervisor cgroup.kill."""
+    clock = FakeMonotonicClock()
+    slice_name = "task04b_rss_breach_1gib"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "cgroup.kill").write_text("0\n", encoding="utf-8")
+
+    samples = [512 * 1024 * 1024, EXPECTED_MEMORY_MAX]
+    idx = [0]
+    proc = FakeProcess(
+        timeout_on_communicate=True,
+        on_communicate_callback=lambda: clock.advance(0.005),
+    )
+    proc.on_terminate_callback = lambda: (
+        (slice_dir / "cgroup.procs").write_text("", encoding="utf-8"),
+        (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+    )
+
+    def sampler(s: Path, p: Any) -> int:
+        val = samples[min(idx[0], len(samples) - 1)]
+        idx[0] += 1
+        return val
+
+    guard = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        rss_sampler=sampler,
+    )
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+
+    assert res.success is False
+    assert res.stage_reached == LifecycleStage.CLEANED_UP
+    assert res.exit_code == -signal.SIGKILL
+    assert res.rss_peak_bytes == EXPECTED_MEMORY_MAX
+    assert res.rss_sample_count == 2
+    assert res.rss_limit_exceeded is True
+    assert res.worker_alive_at_rss_limit is True
+    assert res.rss_kill_triggered is True
+    assert res.rss_kill_request_accepted is True
+    assert res.reap_confirmed_after_rss_kill is True
+    assert res.rss_kill_completed is None  # Unproven physical sender in user space
+    assert res.t_rss_limit_observed is not None
+    assert res.t_rss_kill_attempted is not None
+    assert res.t_rss_kill_attempted < (res.t_watchdog_deadline or 0.0)
+    assert res.watchdog_triggered is False
+    assert res.worker_alive_at_deadline is False
+    assert res.exit_occurred_prior_to_watchdog is True
+
+
+def test_task04b_05_rss_kill_accepted_vs_physical_causality_separation(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    """TASK-04B.5: Separate rss_kill_request_accepted (True/None/False) from rss_kill_completed (None/False)."""
+    clock = FakeMonotonicClock()
+    # 1. Popen.kill() fallback without cgroup.kill -> rss_kill_request_accepted=None, rss_kill_completed=None
+    proc_fallback = FakeProcess(
+        timeout_on_communicate=True,
+        on_communicate_callback=lambda: clock.advance(0.005),
+    )
+    proc_fallback.on_terminate_callback = lambda: [
+        (
+            (d / "cgroup.procs").write_text("", encoding="utf-8"),
+            (d / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+        )
+        for d in mock_guard_env["root"].iterdir()
+        if d.is_dir()
+    ]
+    guard_fb = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc_fallback,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        rss_sampler=lambda s, p: EXPECTED_MEMORY_MAX + 4096,
+    )
+    res_fb = guard_fb.run_guarded_worker("task04b_fallback_kill", raise_on_error=False)
+    assert res_fb.rss_kill_triggered is True
+    assert res_fb.rss_kill_request_accepted is None
+    assert res_fb.reap_confirmed_after_rss_kill is True
+    assert res_fb.rss_kill_completed is None
+
+    # 2. Rejected kill request -> rss_kill_request_accepted=False, rss_kill_completed=False
+    proc_rej = FakeProcess(
+        exit_code=-signal.SIGKILL,
+        timeout_on_communicate=True,
+        on_communicate_callback=lambda: clock.advance(0.005),
+    )
+    proc_rej.on_terminate_callback = lambda: [
+        (
+            (d / "cgroup.procs").write_text("", encoding="utf-8"),
+            (d / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+        )
+        for d in mock_guard_env["root"].iterdir()
+        if d.is_dir()
+    ]
+    guard_rej = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc_rej,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        rss_sampler=lambda s, p: EXPECTED_MEMORY_MAX,
+    )
+    guard_rej.kill_cgroup_processes = lambda s, proc=None: False  # type: ignore[method-assign]
+    res_rej = guard_rej.run_guarded_worker("task04b_rejected_kill", raise_on_error=False)
+    assert res_rej.rss_kill_triggered is True
+    assert res_rej.rss_kill_request_accepted is False
+    assert res_rej.rss_kill_completed is False
+
+
+@pytest.mark.parametrize("natural_code", [0, 1])
+def test_task04b_06_rss_breach_with_natural_exit_0_or_1_sets_completed_false(
+    mock_guard_env: dict[str, Any], natural_code: int
+) -> None:
+    """TASK-04B.6: Worker breaches 1 GiB RSS but exits naturally with 0 or 1 -> rss_kill_completed=False."""
+    clock = FakeMonotonicClock()
+    slice_name = f"task04b_rss_natural_exit_{natural_code}"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "cgroup.kill").write_text("0\n", encoding="utf-8")
+
+    proc = FakeProcess(
+        exit_code=natural_code,
+        timeout_on_communicate=True,
+        on_communicate_callback=lambda: clock.advance(0.005),
+    )
+    proc.on_terminate_callback = lambda: (
+        (slice_dir / "cgroup.procs").write_text("", encoding="utf-8"),
+        (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+    )
+
+    guard = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        rss_sampler=lambda s, p: EXPECTED_MEMORY_MAX,
+    )
+    # Simulate cgroup.kill accepted while child handle poll is None, but child reaps with natural_code (0 or 1)
+    guard.kill_cgroup_processes = lambda s, proc=None: True  # type: ignore[method-assign]
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+
+    assert res.rss_limit_exceeded is True
+    assert res.rss_kill_triggered is True
+    assert res.rss_kill_request_accepted is True
+    assert res.reap_confirmed_after_rss_kill is True
+    assert res.exit_code == natural_code
+    assert res.rss_kill_completed is False
+    assert res.success is False
+
+
+def test_task04b_07_rss_breach_with_independent_sigkill_before_kill_request_sets_completed_false(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    """TASK-04B.7: Worker alive at RSS limit sample, dies from independent SIGKILL before kill request -> completed=False."""
+    clock = FakeMonotonicClock()
+    slice_name = "task04b_rss_prekill_sigkill"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "cgroup.kill").write_text("0\n", encoding="utf-8")
+
+    proc = FakeProcess(
+        timeout_on_communicate=True,
+        on_communicate_callback=lambda: clock.advance(0.005),
+    )
+    proc.on_terminate_callback = lambda: (
+        (slice_dir / "cgroup.procs").write_text("", encoding="utf-8"),
+        (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+    )
+
+    sampled = [False]
+    original_poll = proc.poll
+
+    def race_poll() -> int | None:
+        if sampled[0] and proc.returncode is None:
+            proc.returncode = -signal.SIGKILL
+        return original_poll()
+
+    proc.poll = race_poll  # type: ignore[method-assign]
+
+    def sampler(s: Path, p: Any) -> int:
+        sampled[0] = True
+        return EXPECTED_MEMORY_MAX
+
+    guard = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        rss_sampler=sampler,
+    )
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+
+    assert res.rss_limit_exceeded is True
+    assert res.worker_alive_at_rss_limit is True
+    assert res.rss_kill_triggered is True
+    assert res.rss_kill_request_accepted is False
+    assert res.rss_kill_completed is False
+    assert res.reap_confirmed_after_rss_kill is True
+    assert res.exit_code == -signal.SIGKILL
+
+
+def test_task04b_08_rss_intervention_overlapping_kernel_oom_kill_delta(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    """TASK-04B.8: Active RSS intervention overlaps with kernel oom_kill_delta > 0 -> rss_kill_completed=None."""
+    clock = FakeMonotonicClock()
+    slice_name = "task04b_rss_oom_overlap"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "cgroup.kill").write_text("0\n", encoding="utf-8")
+
+    proc = FakeProcess(
+        timeout_on_communicate=True,
+        on_communicate_callback=lambda: clock.advance(0.005),
+    )
+    proc.on_terminate_callback = lambda: (
+        (slice_dir / "cgroup.procs").write_text("", encoding="utf-8"),
+        (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+    )
+
+    guard = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        rss_sampler=lambda s, p: EXPECTED_MEMORY_MAX + 1048576,
+    )
+
+    def oom_and_rss_kill(s: Path, proc: Any = None) -> bool:
+        (slice_dir / "memory.events").write_text("oom 1\noom_kill 1\n", encoding="utf-8")
+        proc.returncode = -signal.SIGKILL
+        return True
+
+    guard.kill_cgroup_processes = oom_and_rss_kill  # type: ignore[method-assign]
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+
+    assert res.rss_kill_triggered is True
+    assert res.rss_kill_request_accepted is True
+    assert res.reap_confirmed_after_rss_kill is True
+    assert res.oom_delta == 1
+    assert res.oom_kill_delta == 1
+    assert res.rss_kill_completed is None
+
+
+def test_task04b_09_simultaneous_rss_threshold_and_watchdog_deadline_preserves_watchdog_priority(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    """TASK-04B.9: Simultaneous RSS >= 1 GiB at T >= T_start + 32.0s preserves Watchdog priority."""
+    clock = FakeMonotonicClock()
+    slice_name = "task04b_watchdog_rss_tie"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "cgroup.kill").write_text("0\n", encoding="utf-8")
+
+    proc = FakeProcess(
+        timeout_on_communicate=True,
+        on_communicate_callback=lambda: clock.advance(32.0),
+    )
+    proc.on_terminate_callback = lambda: (
+        (slice_dir / "cgroup.procs").write_text("", encoding="utf-8"),
+        (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+    )
+
+    guard = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        rss_sampler=lambda s, p: EXPECTED_MEMORY_MAX,
+    )
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+
+    assert res.watchdog_triggered is True
+    assert res.worker_alive_at_deadline is True
+    assert res.watchdog_kill_request_accepted is True
+    assert res.reap_confirmed_after_watchdog is True
+    assert res.watchdog_kill_completed is None
+    assert res.rss_peak_bytes == EXPECTED_MEMORY_MAX
+    assert res.rss_limit_exceeded is True
+    assert res.worker_alive_at_rss_limit is True
+    assert res.rss_kill_triggered is False
+    assert res.rss_kill_completed is False
+
+
+def test_task04b_10_rss_intervention_reap_or_cleanup_failure_fails_closed(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    """TASK-04B.10: Reap failure or cgroup cleanup failure after RSS intervention fails closed."""
+    clock = FakeMonotonicClock()
+    slice_name = "task04b_rss_reap_fail"
+    slice_dir = mock_guard_env["root"] / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "cgroup.kill").write_text("0\n", encoding="utf-8")
+
+    proc = FakeProcess(
+        timeout_on_communicate=True,
+        on_communicate_callback=lambda: clock.advance(0.005),
+    )
+    proc.on_terminate_callback = lambda: (
+        (slice_dir / "cgroup.procs").write_text("", encoding="utf-8"),
+        (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+    )
+
+    guard = CgroupV2LifecycleGuard(
+        config=mock_guard_env["config"],
+        process_factory=lambda *a, **kw: proc,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        rss_sampler=lambda s, p: EXPECTED_MEMORY_MAX,
+    )
+    guard.reap_child = lambda p, timeout_s=None: -1  # type: ignore[method-assign]
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+
+    assert res.success is False
+    assert res.stage_reached == LifecycleStage.FAILED
+    assert res.rss_kill_triggered is True
+    assert res.rss_kill_request_accepted is True
+    assert res.reap_confirmed_after_rss_kill is False
+    assert res.rss_kill_completed is None
+    assert "reap could not be confirmed" in (res.cleanup_error or "").lower()
 

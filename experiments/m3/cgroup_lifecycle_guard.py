@@ -44,6 +44,8 @@ DEFAULT_STARTUP_TIMEOUT_S: float = 5.0
 DEFAULT_REAP_TIMEOUT_S: float = 2.0
 DEFAULT_KILL_TIMEOUT_S: float = 2.0
 DEFAULT_WATCHDOG_TIMEOUT_S: float = 32.0
+DEFAULT_RSS_POLL_INTERVAL_S: float = 0.005
+DEFAULT_PAGE_SIZE_BYTES: int = 4096
 
 SAFE_SLICE_NAME_PATTERN: re.Pattern[str] = re.compile(r"^[a-zA-Z0-9_][a-zA-Z0-9_-]*$")
 
@@ -59,6 +61,12 @@ class CgroupGuardError(Exception):
 
 class MemoryEventsIntegrityError(CgroupGuardError):
     """Required memory.events evidence is missing or invalid."""
+
+    pass
+
+
+class RssTelemetryIntegrityError(CgroupGuardError):
+    """Required RSS (/proc/<pid>/statm) or memory.peak telemetry evidence is invalid."""
 
     pass
 
@@ -135,6 +143,7 @@ class CgroupGuardConfig:
     reap_timeout_s: float = DEFAULT_REAP_TIMEOUT_S
     kill_timeout_s: float = DEFAULT_KILL_TIMEOUT_S
     watchdog_timeout_s: float = DEFAULT_WATCHDOG_TIMEOUT_S
+    rss_poll_interval_s: float = DEFAULT_RSS_POLL_INTERVAL_S
 
 
 @dataclass
@@ -172,6 +181,22 @@ class GuardedExecutionResult:
     t_worker_exit_observed: float | None = None
     t_watchdog_kill_attempted: float | None = None
     t_reap_confirmed: float | None = None
+    rss_peak_bytes: int | None = None
+    t_rss_peak_observed: float | None = None
+    t_rss_limit_observed: float | None = None
+    rss_sample_count: int = 0
+    rss_telemetry_evidence_state: str = "UNAVAILABLE"
+    rss_telemetry_integrity_error: str | None = None
+    memory_peak_bytes: int | None = None
+    memory_peak_evidence_state: str = "UNAVAILABLE"
+    memory_peak_integrity_error: str | None = None
+    rss_limit_exceeded: bool = False
+    worker_alive_at_rss_limit: bool | None = None
+    rss_kill_triggered: bool = False
+    t_rss_kill_attempted: float | None = None
+    rss_kill_request_accepted: bool | None = None
+    reap_confirmed_after_rss_kill: bool = False
+    rss_kill_completed: bool | None = False
 
 
 # --- CgroupV2LifecycleGuard Implementation ---
@@ -199,6 +224,9 @@ class CgroupV2LifecycleGuard:
         pidfd_sender: Callable[[int, int], None] | None = None,
         identity_verifier: Callable[[int, Path], bool] | None = None,
         delegation_verifier: Callable[[Path], bool] | None = None,
+        rss_sampler: Callable[[Path, Any], int | None] | None = None,
+        proc_root: Path | None = None,
+        page_size_bytes: int | None = None,
     ) -> None:
         self.config = config or CgroupGuardConfig()
         self._process_factory = process_factory or subprocess.Popen
@@ -208,6 +236,22 @@ class CgroupV2LifecycleGuard:
         self._pidfd_sender = pidfd_sender
         self._identity_verifier = identity_verifier
         self._delegation_verifier = delegation_verifier
+        self._rss_sampler = rss_sampler
+        self._proc_root_explicit = proc_root is not None
+        self._proc_root = Path(proc_root) if proc_root is not None else Path("/proc")
+        self._page_size_bytes = (
+            page_size_bytes if page_size_bytes is not None else self._detect_page_size_bytes()
+        )
+
+    @staticmethod
+    def _detect_page_size_bytes() -> int:
+        try:
+            page_size = int(os.sysconf("SC_PAGE_SIZE"))
+            if page_size > 0:
+                return page_size
+        except Exception:
+            pass
+        return DEFAULT_PAGE_SIZE_BYTES
 
     # --- Path & Security Validation ---
 
@@ -663,9 +707,155 @@ class CgroupV2LifecycleGuard:
             )
         return oom_delta, oom_kill_delta
 
+    def parse_memory_peak(self, slice_dir: Path) -> int | None:
+        """Parse optional cgroup v2 memory.peak counter separately from statm RSS and memory.events."""
+        peak_file = slice_dir / "memory.peak"
+        if not peak_file.exists():
+            return None
+
+        try:
+            content = peak_file.read_text(encoding="utf-8")
+        except Exception as exc:
+            raise RssTelemetryIntegrityError(
+                f"Failed to read 'memory.peak' in '{slice_dir}': {exc}"
+            ) from exc
+
+        lines = [ln.strip() for ln in content.splitlines() if ln.strip()]
+        if len(lines) != 1 or not lines[0].isdigit():
+            raise RssTelemetryIntegrityError(
+                f"Invalid value in 'memory.peak' in '{slice_dir}': {content!r}"
+            )
+        return int(lines[0])
+
+    def parse_proc_statm_bytes(self, pid: int, statm_path: Path | None = None) -> int:
+        """Read /proc/<pid>/statm and convert the 2nd field (resident pages) into bytes."""
+        if pid <= 1:
+            raise RssTelemetryIntegrityError(f"Invalid PID {pid} for statm RSS sampling")
+        target = statm_path if statm_path is not None else (self._proc_root / str(pid) / "statm")
+        try:
+            content = target.read_text(encoding="utf-8")
+        except (FileNotFoundError, ProcessLookupError):
+            raise
+        except Exception as exc:
+            raise RssTelemetryIntegrityError(
+                f"Failed to read statm at '{target}': {exc}"
+            ) from exc
+
+        lines = [ln.strip() for ln in content.splitlines() if ln.strip()]
+        if len(lines) != 1:
+            raise RssTelemetryIntegrityError(
+                f"Malformed statm content at '{target}': expected single line, got {content!r}"
+            )
+        parts = lines[0].split()
+        if len(parts) < 2 or not parts[0].isdigit() or not parts[1].isdigit():
+            raise RssTelemetryIntegrityError(
+                f"Malformed statm fields at '{target}': {lines[0]!r}"
+            )
+        resident_pages = int(parts[1])
+        return resident_pages * self._page_size_bytes
+
+    def sample_cgroup_rss_bytes(
+        self,
+        slice_dir: Path,
+        proc: Any | None = None,
+        *,
+        worker_alive: bool | None = None,
+        allow_exited_direct_child: bool = False,
+    ) -> int | None:
+        """Sample aggregate resident memory (bytes) across verified processes in the cgroup slice."""
+        if self._rss_sampler is not None:
+            try:
+                sampled = self._rss_sampler(slice_dir, proc)
+            except RssTelemetryIntegrityError:
+                raise
+            except Exception as exc:
+                raise RssTelemetryIntegrityError(f"RSS sampler failed: {exc}") from exc
+            if sampled is None:
+                return None
+            if type(sampled) is not int or sampled < 0:
+                raise RssTelemetryIntegrityError(
+                    f"Invalid RSS sample returned by sampler: {sampled!r}"
+                )
+            return sampled
+
+        procs_file = slice_dir / "cgroup.procs"
+        candidate_pids: list[int] = []
+        if procs_file.exists():
+            try:
+                raw_tokens = procs_file.read_text(encoding="utf-8").split()
+            except Exception as exc:
+                raise RssTelemetryIntegrityError(
+                    f"Failed to read 'cgroup.procs' in '{slice_dir}' during RSS sampling: {exc}"
+                ) from exc
+            for tok in raw_tokens:
+                if not tok.isdigit() or int(tok) <= 0:
+                    raise RssTelemetryIntegrityError(
+                        f"Invalid PID entry {tok!r} in 'cgroup.procs' in '{slice_dir}'"
+                    )
+                pid_val = int(tok)
+                if pid_val not in candidate_pids:
+                    candidate_pids.append(pid_val)
+
+        direct_pid = getattr(proc, "pid", None) if proc is not None else None
+        if isinstance(direct_pid, int) and direct_pid > 0:
+            is_direct_alive = (
+                worker_alive
+                if worker_alive is not None
+                else (proc.poll() is None if hasattr(proc, "poll") else True)
+            )
+            if (is_direct_alive or allow_exited_direct_child) and direct_pid not in candidate_pids:
+                candidate_pids.append(direct_pid)
+
+        if not candidate_pids:
+            return None
+
+        if not self._proc_root_explicit and not isinstance(proc, subprocess.Popen):
+            if not any((self._proc_root / str(p)).exists() for p in candidate_pids):
+                return None
+
+        total_rss = 0
+        sampled_any = False
+        for pid in candidate_pids:
+            if direct_pid is not None and pid == direct_pid:
+                if worker_alive is False and not allow_exited_direct_child:
+                    continue
+            else:
+                if not self.verify_process_identity(pid, slice_dir, proc=None):
+                    continue
+
+            try:
+                pid_rss = self.parse_proc_statm_bytes(pid)
+            except (FileNotFoundError, ProcessLookupError) as exc:
+                if direct_pid is not None and pid == direct_pid:
+                    if allow_exited_direct_child:
+                        continue
+                    still_alive = proc.poll() is None if (proc is not None and hasattr(proc, "poll")) else True
+                    if not still_alive:
+                        continue
+                    raise RssTelemetryIntegrityError(
+                        f"Missing statm for active worker PID {pid} in '{self._proc_root}'"
+                    ) from exc
+                else:
+                    still_in_slice = False
+                    if procs_file.exists():
+                        try:
+                            still_in_slice = str(pid) in procs_file.read_text(encoding="utf-8").split()
+                        except Exception:
+                            still_in_slice = False
+                    if not still_in_slice or not self.verify_process_identity(pid, slice_dir, proc=None):
+                        continue
+                    raise RssTelemetryIntegrityError(
+                        f"Missing statm for active cgroup PID {pid} in '{self._proc_root}'"
+                    ) from exc
+
+            total_rss += pid_rss
+            sampled_any = True
+
+        return total_rss if sampled_any else None
+
     def _is_proc_in_slice(self, pid: int, slice_dir: Path) -> bool:
         """Strictly verify if /proc/<pid>/cgroup leaf component exactly matches slice_dir name (F-01)."""
-        proc_cgroup = Path(f"/proc/{pid}/cgroup")
+        proc_cgroup = self._proc_root / str(pid) / "cgroup"
         if not proc_cgroup.exists():
             return False
         try:
@@ -880,6 +1070,48 @@ class CgroupV2LifecycleGuard:
             return None
         return None
 
+    @staticmethod
+    def _evaluate_rss_kill_completed(
+        *,
+        rss_kill_triggered: bool,
+        rss_limit_exceeded: bool,
+        worker_alive_at_rss_limit: bool | None,
+        worker_alive_before_kill: bool,
+        rss_kill_request_accepted: bool | None,
+        exit_code: int | None,
+        reap_confirmed_after_rss_kill: bool,
+        cgroup_emptied: bool | None = None,
+        memory_events_valid: bool | None = None,
+        oom_kill_delta: int | None = None,
+    ) -> bool | None:
+        """Evaluate whether the supervisor RSS intervention is proven to have physically killed the worker.
+
+        Mirrors TASK-04A fail-closed physical causality rules:
+        - Returns False when any observed fact refutes a supervisor RSS-caused SIGKILL
+          (intervention not triggered, worker already exited before kill request,
+          kill request rejected, or non-SIGKILL exit code).
+        - Otherwise returns None because user-space cgroup.kill acceptance + SIGKILL reap
+          + oom_kill_delta=0 cannot exclude a concurrent independent SIGKILL without
+          kernel signal-sender provenance.
+        """
+        if not rss_kill_triggered or not rss_limit_exceeded or worker_alive_at_rss_limit is not True:
+            return False
+        if not worker_alive_before_kill:
+            return False
+        if rss_kill_request_accepted is False:
+            return False
+        if exit_code is not None and exit_code != -signal.SIGKILL:
+            return False
+        if reap_confirmed_after_rss_kill and exit_code != -signal.SIGKILL:
+            return False
+        if cgroup_emptied is False:
+            return None
+        if memory_events_valid is False:
+            return None
+        if oom_kill_delta is not None and oom_kill_delta > 0:
+            return None
+        return None
+
     def verify_cgroup_empty(self, slice_dir: Path, timeout_s: float | None = None) -> bool:
         """Verify that cgroup reports populated=0 and cgroup.procs is empty."""
         timeout = timeout_s if timeout_s is not None else self.config.kill_timeout_s
@@ -949,7 +1181,15 @@ class CgroupV2LifecycleGuard:
 
         # On simulated/mock filesystems, remove control files so rmdir can succeed;
         # on real cgroup2, unlink on control files raises EPERM (which is caught) and rmdir removes the cgroup.
-        for ctl_name in ("memory.max", "memory.swap.max", "cgroup.procs", "cgroup.events", "cgroup.kill", "memory.events"):
+        for ctl_name in (
+            "memory.max",
+            "memory.swap.max",
+            "cgroup.procs",
+            "cgroup.events",
+            "cgroup.kill",
+            "memory.events",
+            "memory.peak",
+        ):
             ctl_path = slice_dir / ctl_name
             if ctl_path.exists():
                 try:
@@ -984,8 +1224,8 @@ class CgroupV2LifecycleGuard:
         6. Verify memory.max and memory.swap.max on disk.
         7. Enforce 5.0s startup timeout ceiling.
         8. Send START token to stdin.
-        9. Collect worker stdout/stderr without pipe deadlock.
-        10. Reap child process.
+        9. Periodically sample RSS during RUNNING, intervening if RSS >= 1 GiB before watchdog.
+        10. Collect worker stdout/stderr without pipe deadlock and reap child process.
         11. Verify populated=0 and cleanup slice.
         """
         t_start_wall = self._time()
@@ -1021,6 +1261,41 @@ class CgroupV2LifecycleGuard:
         t_worker_exit_observed: float | None = None
         t_watchdog_kill_attempted: float | None = None
         t_reap_confirmed: float | None = None
+
+        rss_peak_bytes: int | None = None
+        t_rss_peak_observed: float | None = None
+        t_rss_limit_observed: float | None = None
+        rss_sample_count: int = 0
+        rss_telemetry_evidence_state: str = "UNAVAILABLE"
+        rss_telemetry_integrity_error: str | None = None
+        memory_peak_bytes: int | None = None
+        memory_peak_evidence_state: str = "UNAVAILABLE"
+        memory_peak_integrity_error: str | None = None
+        rss_limit_exceeded: bool = False
+        worker_alive_at_rss_limit: bool | None = None
+        worker_alive_before_rss_kill: bool = False
+        rss_kill_triggered: bool = False
+        t_rss_kill_attempted: float | None = None
+        rss_kill_request_accepted: bool | None = None
+        reap_confirmed_after_rss_kill: bool = False
+        rss_kill_completed: bool | None = False
+
+        def record_rss_sample(sample_val: int | None, t_obs: float) -> bool:
+            nonlocal rss_peak_bytes, t_rss_peak_observed, t_rss_limit_observed
+            nonlocal rss_sample_count, rss_telemetry_evidence_state, rss_limit_exceeded
+            if sample_val is None:
+                return False
+            rss_sample_count += 1
+            rss_telemetry_evidence_state = "VALID"
+            if rss_peak_bytes is None or sample_val > rss_peak_bytes:
+                rss_peak_bytes = sample_val
+                t_rss_peak_observed = t_obs
+            if sample_val >= self.config.expected_memory_max:
+                if not rss_limit_exceeded:
+                    rss_limit_exceeded = True
+                    t_rss_limit_observed = t_obs
+                return True
+            return False
 
         try:
             # 1 & 2: Create Slice
@@ -1086,100 +1361,234 @@ class CgroupV2LifecycleGuard:
                 except Exception:
                     pass
 
-            # 7: Running & Watchdog monitoring (T_watchdog = T_start + 32.0s)
+            # 7: Running, periodic RSS monitoring, and Watchdog monitoring (T_watchdog = T_start + 32.0s)
             stage = LifecycleStage.RUNNING
             watchdog_deadline = t_start + self.config.watchdog_timeout_s
             t_watchdog_deadline = watchdog_deadline
-            remaining_to_watchdog = watchdog_deadline - self._time()
+            poll_interval = (
+                self.config.rss_poll_interval_s
+                if self.config.rss_poll_interval_s > 0
+                else DEFAULT_RSS_POLL_INTERVAL_S
+            )
+            direct_pid = getattr(proc, "pid", None)
+            can_sample_rss = (
+                self._rss_sampler is not None
+                or self._proc_root_explicit
+                or isinstance(proc, subprocess.Popen)
+                or (isinstance(direct_pid, int) and (self._proc_root / str(direct_pid)).exists())
+            )
 
             timed_out_at_watchdog = False
             if hasattr(proc, "communicate"):
-                try:
-                    out, err = proc.communicate(timeout=max(0.0, remaining_to_watchdog))
-                    stdout_text = out or ""
-                    stderr_text = err or ""
-                except subprocess.TimeoutExpired as exc:
-                    timed_out_at_watchdog = True
-                    stdout_text = (exc.stdout or "").decode("utf-8") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-                    stderr_text = (exc.stderr or "").decode("utf-8") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+                unadvanced_polls = 0
+                while True:
+                    t_before_comm = self._time()
+                    remaining_to_watchdog = watchdog_deadline - t_before_comm
+                    if remaining_to_watchdog <= 0:
+                        timed_out_at_watchdog = True
+                        break
+
+                    comm_timeout = (
+                        min(poll_interval, max(0.0, remaining_to_watchdog))
+                        if can_sample_rss
+                        else max(0.0, remaining_to_watchdog)
+                    )
+                    try:
+                        out, err = proc.communicate(timeout=comm_timeout)
+                        stdout_text = (out.decode("utf-8") if isinstance(out, bytes) else (out or ""))
+                        stderr_text = (err.decode("utf-8") if isinstance(err, bytes) else (err or ""))
+                        if can_sample_rss and rss_sample_count == 0:
+                            t_final_sample = self._time()
+                            sampled_rss = self.sample_cgroup_rss_bytes(
+                                slice_dir,
+                                proc,
+                                worker_alive=False,
+                                allow_exited_direct_child=True,
+                            )
+                            if record_rss_sample(sampled_rss, t_final_sample):
+                                worker_alive_at_rss_limit = False
+                        break
+                    except subprocess.TimeoutExpired as exc:
+                        stdout_text = (exc.stdout or "").decode("utf-8") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+                        stderr_text = (exc.stderr or "").decode("utf-8") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+                        t_after_comm = self._time()
+                        if t_after_comm >= watchdog_deadline:
+                            timed_out_at_watchdog = True
+                            break
+                        if not can_sample_rss:
+                            timed_out_at_watchdog = True
+                            break
+
+                        is_alive_in_loop = proc.poll() is None if hasattr(proc, "poll") else True
+                        if not is_alive_in_loop:
+                            t_worker_exit_observed = self._time()
+                            break
+
+                        t_sample = self._time()
+                        sampled_rss = self.sample_cgroup_rss_bytes(
+                            slice_dir, proc, worker_alive=True
+                        )
+                        breached = record_rss_sample(sampled_rss, t_sample)
+                        if breached:
+                            t_breach_check = self._time()
+                            if t_breach_check >= watchdog_deadline:
+                                worker_alive_at_rss_limit = True
+                                timed_out_at_watchdog = True
+                                break
+
+                            # Pre-watchdog RSS limit breach: trigger active supervisor memory intervention
+                            worker_alive_at_rss_limit = True
+                            worker_alive_at_deadline = False
+                            exit_occurred_prior_to_watchdog = True
+                            rss_kill_triggered = True
+
+                            worker_alive_before_rss_kill = (
+                                proc.poll() is None if hasattr(proc, "poll") else True
+                            )
+                            if not worker_alive_before_rss_kill and t_worker_exit_observed is None:
+                                t_worker_exit_observed = self._time()
+
+                            t_rss_kill_attempted = self._time()
+                            rss_kill_request_accepted = self.kill_cgroup_processes(
+                                slice_dir, proc=proc
+                            )
+                            if not worker_alive_before_rss_kill:
+                                rss_kill_request_accepted = False
+
+                            observed_rss_exit_code = proc.poll() if hasattr(proc, "poll") else None
+                            if observed_rss_exit_code is not None and t_worker_exit_observed is None:
+                                t_worker_exit_observed = self._time()
+
+                            rss_kill_completed = self._evaluate_rss_kill_completed(
+                                rss_kill_triggered=rss_kill_triggered,
+                                rss_limit_exceeded=rss_limit_exceeded,
+                                worker_alive_at_rss_limit=worker_alive_at_rss_limit,
+                                worker_alive_before_kill=worker_alive_before_rss_kill,
+                                rss_kill_request_accepted=rss_kill_request_accepted,
+                                exit_code=observed_rss_exit_code,
+                                reap_confirmed_after_rss_kill=False,
+                            )
+
+                            exit_code = self.reap_child(
+                                proc, timeout_s=self.config.reap_timeout_s
+                            )
+                            t_exit = self._time()
+                            if exit_code is not None and exit_code != -1:
+                                reap_confirmed_after_rss_kill = True
+                                t_reap_confirmed = t_exit
+                            if not reap_confirmed_after_rss_kill:
+                                raise CgroupGuardError(
+                                    "Direct child reap could not be confirmed after RSS intervention"
+                                )
+                            rss_kill_completed = self._evaluate_rss_kill_completed(
+                                rss_kill_triggered=rss_kill_triggered,
+                                rss_limit_exceeded=rss_limit_exceeded,
+                                worker_alive_at_rss_limit=worker_alive_at_rss_limit,
+                                worker_alive_before_kill=worker_alive_before_rss_kill,
+                                rss_kill_request_accepted=rss_kill_request_accepted,
+                                exit_code=exit_code,
+                                reap_confirmed_after_rss_kill=reap_confirmed_after_rss_kill,
+                            )
+                            break
+
+                        if self._time() <= t_before_comm:
+                            unadvanced_polls += 1
+                            if self._rss_sampler is None or unadvanced_polls >= 1024:
+                                timed_out_at_watchdog = True
+                                break
             else:
                 stdout_text = ""
                 stderr_text = ""
 
-            poll_started_at = self._time()
-            is_alive_now = proc.poll() is None
-            curr_time = self._time()
-            if not is_alive_now:
-                t_worker_exit_observed = self._time()
-
-            if curr_time >= watchdog_deadline:
-                t_deadline_observed = curr_time
-
-            if poll_started_at >= watchdog_deadline and is_alive_now:
-                worker_alive_at_deadline = True
-                exit_occurred_prior_to_watchdog = False
-                watchdog_triggered = True
-
-                # Check liveness immediately prior to issuing watchdog kill request
-                worker_alive_before_kill = proc.poll() is None if hasattr(proc, "poll") else True
-                if not worker_alive_before_kill and t_worker_exit_observed is None:
+            if not rss_kill_triggered:
+                poll_started_at = self._time()
+                is_alive_now = proc.poll() is None
+                curr_time = self._time()
+                if not is_alive_now and t_worker_exit_observed is None:
                     t_worker_exit_observed = self._time()
 
-                # Active watchdog kill via cgroup.kill / safe_signal_process
-                t_watchdog_kill_attempted = self._time()
-                watchdog_kill_request_accepted = self.kill_cgroup_processes(slice_dir, proc=proc)
-                if not worker_alive_before_kill:
-                    watchdog_kill_request_accepted = False
-                # Request acceptance and SIGKILL exit cannot establish which
-                # action physically ended the worker in an OOM or external SIGKILL race.
-                observed_exit_code = proc.poll()
-                if observed_exit_code is not None and t_worker_exit_observed is None:
-                    t_worker_exit_observed = self._time()
-                watchdog_kill_completed = self._evaluate_watchdog_kill_completed(
-                    watchdog_triggered=watchdog_triggered,
-                    worker_alive_at_deadline=worker_alive_at_deadline,
-                    worker_alive_before_kill=worker_alive_before_kill,
-                    watchdog_kill_request_accepted=watchdog_kill_request_accepted,
-                    exit_code=observed_exit_code,
-                    reap_confirmed_after_watchdog=False,
-                )
+                if curr_time >= watchdog_deadline:
+                    t_deadline_observed = curr_time
 
-                # Reap child and record reap outcome
-                exit_code = self.reap_child(proc, timeout_s=self.config.reap_timeout_s)
-                t_exit = self._time()
-                if exit_code is not None and exit_code != -1:
-                    reap_confirmed_after_watchdog = True
+                if poll_started_at >= watchdog_deadline and is_alive_now:
+                    if can_sample_rss:
+                        sampled_deadline_rss = self.sample_cgroup_rss_bytes(
+                            slice_dir, proc, worker_alive=True
+                        )
+                        if record_rss_sample(sampled_deadline_rss, poll_started_at):
+                            worker_alive_at_rss_limit = True
+
+                    worker_alive_at_deadline = True
+                    exit_occurred_prior_to_watchdog = False
+                    watchdog_triggered = True
+
+                    # Check liveness immediately prior to issuing watchdog kill request
+                    worker_alive_before_kill = proc.poll() is None if hasattr(proc, "poll") else True
+                    if not worker_alive_before_kill and t_worker_exit_observed is None:
+                        t_worker_exit_observed = self._time()
+
+                    # Active watchdog kill via cgroup.kill / safe_signal_process
+                    t_watchdog_kill_attempted = self._time()
+                    watchdog_kill_request_accepted = self.kill_cgroup_processes(slice_dir, proc=proc)
+                    if not worker_alive_before_kill:
+                        watchdog_kill_request_accepted = False
+                    # Request acceptance and SIGKILL exit cannot establish which
+                    # action physically ended the worker in an OOM or external SIGKILL race.
+                    observed_exit_code = proc.poll()
+                    if observed_exit_code is not None and t_worker_exit_observed is None:
+                        t_worker_exit_observed = self._time()
+                    watchdog_kill_completed = self._evaluate_watchdog_kill_completed(
+                        watchdog_triggered=watchdog_triggered,
+                        worker_alive_at_deadline=worker_alive_at_deadline,
+                        worker_alive_before_kill=worker_alive_before_kill,
+                        watchdog_kill_request_accepted=watchdog_kill_request_accepted,
+                        exit_code=observed_exit_code,
+                        reap_confirmed_after_watchdog=False,
+                    )
+
+                    # Reap child and record reap outcome
+                    exit_code = self.reap_child(proc, timeout_s=self.config.reap_timeout_s)
+                    t_exit = self._time()
+                    if exit_code is not None and exit_code != -1:
+                        reap_confirmed_after_watchdog = True
+                        t_reap_confirmed = t_exit
+                    if not reap_confirmed_after_watchdog:
+                        raise CgroupGuardError("Direct child reap could not be confirmed after watchdog")
+                    watchdog_kill_completed = self._evaluate_watchdog_kill_completed(
+                        watchdog_triggered=watchdog_triggered,
+                        worker_alive_at_deadline=worker_alive_at_deadline,
+                        worker_alive_before_kill=worker_alive_before_kill,
+                        watchdog_kill_request_accepted=watchdog_kill_request_accepted,
+                        exit_code=exit_code,
+                        reap_confirmed_after_watchdog=reap_confirmed_after_watchdog,
+                    )
+                elif curr_time < watchdog_deadline and not is_alive_now:
+                    worker_alive_at_deadline = False
+                    exit_occurred_prior_to_watchdog = True
+                    exit_code = self.reap_child(proc)
+                    t_exit = self._time()
+                    if exit_code == -1:
+                        raise CgroupGuardError("Direct child reap could not be confirmed")
                     t_reap_confirmed = t_exit
-                if not reap_confirmed_after_watchdog:
-                    raise CgroupGuardError("Direct child reap could not be confirmed after watchdog")
-                watchdog_kill_completed = self._evaluate_watchdog_kill_completed(
-                    watchdog_triggered=watchdog_triggered,
-                    worker_alive_at_deadline=worker_alive_at_deadline,
-                    worker_alive_before_kill=worker_alive_before_kill,
-                    watchdog_kill_request_accepted=watchdog_kill_request_accepted,
-                    exit_code=exit_code,
-                    reap_confirmed_after_watchdog=reap_confirmed_after_watchdog,
-                )
-            elif curr_time < watchdog_deadline and not is_alive_now:
-                worker_alive_at_deadline = False
-                exit_occurred_prior_to_watchdog = True
-                exit_code = self.reap_child(proc)
-                t_exit = self._time()
-                if exit_code == -1:
-                    raise CgroupGuardError("Direct child reap could not be confirmed")
-                t_reap_confirmed = t_exit
-            else:
-                # A timeout is not a deadline observation. A late exit cannot be
-                # assigned to either side of the boundary without prior evidence.
-                if timed_out_at_watchdog and curr_time < watchdog_deadline:
-                    raise CgroupGuardError("communicate timed out before watchdog deadline")
-                raise CgroupGuardError("Worker exit/deadline ordering could not be verified")
+                else:
+                    # A timeout is not a deadline observation. A late exit cannot be
+                    # assigned to either side of the boundary without prior evidence.
+                    if timed_out_at_watchdog and curr_time < watchdog_deadline:
+                        raise CgroupGuardError("communicate timed out before watchdog deadline")
+                    raise CgroupGuardError("Worker exit/deadline ordering could not be verified")
 
             stage = LifecycleStage.TERMINATED
 
-            # 8: Final memory.events snapshot & delta calculation (before slice cleanup)
+            # 8: Final memory.events and memory.peak snapshots (before slice cleanup)
             memory_events_final = self.parse_memory_events(slice_dir)
             oom_delta, oom_kill_delta = self.memory_event_deltas(memory_events_baseline, memory_events_final)
+            try:
+                memory_peak_bytes = self.parse_memory_peak(slice_dir)
+                memory_peak_evidence_state = "VALID" if memory_peak_bytes is not None else "UNAVAILABLE"
+            except RssTelemetryIntegrityError as peak_exc:
+                memory_peak_integrity_error = str(peak_exc)
+                memory_peak_evidence_state = "INVALID"
+                raise
 
             # 9: Cleanup slice
             self.cleanup_slice(slice_dir, proc=proc)
@@ -1199,8 +1608,22 @@ class CgroupV2LifecycleGuard:
                     oom_kill_delta=oom_kill_delta,
                 )
 
+            if rss_kill_triggered:
+                rss_kill_completed = self._evaluate_rss_kill_completed(
+                    rss_kill_triggered=rss_kill_triggered,
+                    rss_limit_exceeded=rss_limit_exceeded,
+                    worker_alive_at_rss_limit=worker_alive_at_rss_limit,
+                    worker_alive_before_kill=worker_alive_before_rss_kill,
+                    rss_kill_request_accepted=rss_kill_request_accepted,
+                    exit_code=exit_code,
+                    reap_confirmed_after_rss_kill=reap_confirmed_after_rss_kill,
+                    cgroup_emptied=cgroup_emptied,
+                    memory_events_valid=True,
+                    oom_kill_delta=oom_kill_delta,
+                )
+
             t_end = self._time()
-            success = exit_code == 0 and not watchdog_triggered
+            success = exit_code == 0 and not watchdog_triggered and not rss_kill_triggered
 
             return GuardedExecutionResult(
                 slice_name=slice_name,
@@ -1212,7 +1635,11 @@ class CgroupV2LifecycleGuard:
                 error_message=None if success else (
                     f"Watchdog timeout exceeded ({self.config.watchdog_timeout_s}s)"
                     if watchdog_triggered
-                    else f"Worker exited with non-zero code {exit_code}"
+                    else (
+                        f"Supervisor RSS limit exceeded ({rss_peak_bytes} >= {self.config.expected_memory_max} bytes)"
+                        if rss_kill_triggered
+                        else f"Worker exited with non-zero code {exit_code}"
+                    )
                 ),
                 startup_duration_s=startup_duration,
                 wall_duration_s=t_end - t_start_wall,
@@ -1238,6 +1665,22 @@ class CgroupV2LifecycleGuard:
                 t_worker_exit_observed=t_worker_exit_observed,
                 t_watchdog_kill_attempted=t_watchdog_kill_attempted,
                 t_reap_confirmed=t_reap_confirmed,
+                rss_peak_bytes=rss_peak_bytes,
+                t_rss_peak_observed=t_rss_peak_observed,
+                t_rss_limit_observed=t_rss_limit_observed,
+                rss_sample_count=rss_sample_count,
+                rss_telemetry_evidence_state=rss_telemetry_evidence_state,
+                rss_telemetry_integrity_error=rss_telemetry_integrity_error,
+                memory_peak_bytes=memory_peak_bytes,
+                memory_peak_evidence_state=memory_peak_evidence_state,
+                memory_peak_integrity_error=memory_peak_integrity_error,
+                rss_limit_exceeded=rss_limit_exceeded,
+                worker_alive_at_rss_limit=worker_alive_at_rss_limit,
+                rss_kill_triggered=rss_kill_triggered,
+                t_rss_kill_attempted=t_rss_kill_attempted,
+                rss_kill_request_accepted=rss_kill_request_accepted,
+                reap_confirmed_after_rss_kill=reap_confirmed_after_rss_kill,
+                rss_kill_completed=rss_kill_completed,
             )
 
         except Exception as exc:
@@ -1246,6 +1689,10 @@ class CgroupV2LifecycleGuard:
             t_end = self._time()
             if isinstance(exc, MemoryEventsIntegrityError):
                 memory_events_integrity_error = str(exc)
+            if isinstance(exc, RssTelemetryIntegrityError) and memory_peak_integrity_error is None:
+                rss_telemetry_integrity_error = str(exc)
+                rss_telemetry_evidence_state = "INVALID"
+                rss_peak_bytes = None
             if isinstance(exc, CleanupFailedError):
                 cleanup_error = str(exc)
 
@@ -1264,6 +1711,24 @@ class CgroupV2LifecycleGuard:
                     memory_events_integrity_error = f"Failed to obtain memory.events telemetry: {telemetry_exc}"
                     memory_events_final = {}
                     oom_delta = oom_kill_delta = None
+
+            if (
+                memory_peak_bytes is None
+                and memory_peak_integrity_error is None
+                and slice_dir is not None
+                and slice_dir.exists()
+            ):
+                try:
+                    memory_peak_bytes = self.parse_memory_peak(slice_dir)
+                    memory_peak_evidence_state = (
+                        "VALID" if memory_peak_bytes is not None else "UNAVAILABLE"
+                    )
+                except RssTelemetryIntegrityError as peak_exc:
+                    memory_peak_integrity_error = str(peak_exc)
+                    memory_peak_evidence_state = "INVALID"
+                except Exception as peak_exc:
+                    memory_peak_integrity_error = f"Failed to obtain memory.peak telemetry: {peak_exc}"
+                    memory_peak_evidence_state = "INVALID"
 
             if slice_dir is not None and slice_dir.exists():
                 try:
@@ -1307,6 +1772,28 @@ class CgroupV2LifecycleGuard:
                     oom_kill_delta=oom_kill_delta,
                 )
 
+            if rss_kill_triggered:
+                rss_kill_completed = self._evaluate_rss_kill_completed(
+                    rss_kill_triggered=rss_kill_triggered,
+                    rss_limit_exceeded=rss_limit_exceeded,
+                    worker_alive_at_rss_limit=worker_alive_at_rss_limit,
+                    worker_alive_before_kill=worker_alive_before_rss_kill,
+                    rss_kill_request_accepted=rss_kill_request_accepted,
+                    exit_code=(
+                        exit_code
+                        if reap_confirmed_after_rss_kill
+                        else (proc.returncode if proc and hasattr(proc, "returncode") else None)
+                    ),
+                    reap_confirmed_after_rss_kill=reap_confirmed_after_rss_kill,
+                    cgroup_emptied=cleanup_error is None,
+                    memory_events_valid=(
+                        memory_events_integrity_error is None
+                        and oom_delta is not None
+                        and oom_kill_delta is not None
+                    ),
+                    oom_kill_delta=oom_kill_delta,
+                )
+
             if raise_on_error:
                 # Keep the original exception type and traceback while making
                 # secondary evidence available to callers that request raises.
@@ -1316,12 +1803,20 @@ class CgroupV2LifecycleGuard:
                     else "VALID" if oom_delta is not None and oom_kill_delta is not None
                     else "UNAVAILABLE"
                 )
+                exc.rss_telemetry_integrity_error = rss_telemetry_integrity_error
+                exc.rss_telemetry_evidence_state = rss_telemetry_evidence_state
+                exc.memory_peak_integrity_error = memory_peak_integrity_error
+                exc.memory_peak_evidence_state = memory_peak_evidence_state
                 exc.cleanup_error = cleanup_error
                 raise
 
             return GuardedExecutionResult(
                 slice_name=slice_name,
-                exit_code=proc.returncode if proc and hasattr(proc, "returncode") else None,
+                exit_code=(
+                    exit_code
+                    if (reap_confirmed_after_watchdog or reap_confirmed_after_rss_kill)
+                    else (proc.returncode if proc and hasattr(proc, "returncode") else None)
+                ),
                 stdout_text=stdout_text,
                 stderr_text=stderr_text,
                 stage_reached=stage,
@@ -1355,4 +1850,20 @@ class CgroupV2LifecycleGuard:
                 t_worker_exit_observed=t_worker_exit_observed,
                 t_watchdog_kill_attempted=t_watchdog_kill_attempted,
                 t_reap_confirmed=t_reap_confirmed,
+                rss_peak_bytes=rss_peak_bytes,
+                t_rss_peak_observed=t_rss_peak_observed,
+                t_rss_limit_observed=t_rss_limit_observed,
+                rss_sample_count=rss_sample_count,
+                rss_telemetry_evidence_state=rss_telemetry_evidence_state,
+                rss_telemetry_integrity_error=rss_telemetry_integrity_error,
+                memory_peak_bytes=memory_peak_bytes,
+                memory_peak_evidence_state=memory_peak_evidence_state,
+                memory_peak_integrity_error=memory_peak_integrity_error,
+                rss_limit_exceeded=rss_limit_exceeded,
+                worker_alive_at_rss_limit=worker_alive_at_rss_limit,
+                rss_kill_triggered=rss_kill_triggered,
+                t_rss_kill_attempted=t_rss_kill_attempted,
+                rss_kill_request_accepted=rss_kill_request_accepted,
+                reap_confirmed_after_rss_kill=reap_confirmed_after_rss_kill,
+                rss_kill_completed=rss_kill_completed,
             )
