@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import signal
+import subprocess
 from collections.abc import Sequence
 from typing import Any
 
@@ -102,7 +103,7 @@ def parse_worker_ipc(stdout_text: str, case_id: str, manifest_id: str) -> dict[s
 _UNSET: Any = object()
 
 
-def decide_guarded_case(
+def _decide_case_internal(
     guard: GuardedExecutionResult,
     *,
     case_id: str,
@@ -112,12 +113,9 @@ def decide_guarded_case(
     engine: PureBudgetDecisionEngine | None = None,
     active_rss_intervention: bool | None = _UNSET,
     causality: CausalityEvidence | None = None,
+    allow_synthetic_causality: bool = False,
 ) -> BudgetDecisionResult:
-    """Validate evidence, call decide once, and return its terminal result.
-
-    Invalid IPC or contradictory evidence raises before a terminal decision. A
-    caller must not persist a result for a raised GuardedCaseRunnerError.
-    """
+    """Internal core decision logic validating evidence consistency and producing a terminal result."""
     if not isinstance(guard, GuardedExecutionResult):
         raise GuardedCaseRunnerError("Expected GuardedExecutionResult")
     if not isinstance(case_id, str) or not case_id or not isinstance(manifest_id, str) or not manifest_id:
@@ -389,6 +387,31 @@ def decide_guarded_case(
     if causality is not None:
         if not isinstance(causality, CausalityEvidence):
             raise GuardedCaseRunnerError("causality must be a CausalityEvidence instance")
+        if causality.causality_established:
+            if not allow_synthetic_causality:
+                raise GuardedCaseRunnerError(
+                    "Direct caller causality injection with causality_established=True is strictly forbidden "
+                    "on the production decision path (GAP-01/GAP-03 active; external callers cannot certify kernel causality)"
+                )
+            if causality.proven_mechanism not in ("KERNEL_OOM", "SUPERVISOR_MEMORY", "WATCHDOG", "UNKNOWN"):
+                raise GuardedCaseRunnerError(f"Invalid proven_mechanism: {causality.proven_mechanism}")
+            if causality.proven_mechanism == "KERNEL_OOM":
+                if guard.oom_kill_delta is None or guard.oom_kill_delta <= 0 or guard.exit_code != -signal.SIGKILL:
+                    raise GuardedCaseRunnerError(
+                        "Contradictory causality evidence: KERNEL_OOM claimed but oom_kill_delta <= 0 or exit code not SIGKILL"
+                    )
+            elif causality.proven_mechanism == "SUPERVISOR_MEMORY":
+                if (effective_rss_peak_bytes or 0) < 1073741824 or guard.exit_code != -signal.SIGKILL:
+                    raise GuardedCaseRunnerError(
+                        "Contradictory causality evidence: SUPERVISOR_MEMORY claimed but RSS ceiling not breached or exit code not SIGKILL"
+                    )
+            elif causality.proven_mechanism == "WATCHDOG":
+                if not guard.watchdog_triggered or guard.exit_code != -signal.SIGKILL:
+                    raise GuardedCaseRunnerError(
+                        "Contradictory causality evidence: WATCHDOG claimed but watchdog not triggered or exit code not SIGKILL"
+                    )
+        elif causality.proven_mechanism is not None:
+            raise GuardedCaseRunnerError("proven_mechanism must be None when causality_established is False")
         effective_causality = causality
     elif watchdog_kill_action_done:
         if guard.watchdog_kill_completed is True:
@@ -488,6 +511,71 @@ def decide_guarded_case(
     return decision
 
 
+def decide_guarded_case(
+    guard: GuardedExecutionResult,
+    *,
+    case_id: str,
+    manifest_id: str,
+    oracle: OracleEvidence,
+    rss_peak_bytes: int | None = _UNSET,
+    engine: PureBudgetDecisionEngine | None = None,
+    active_rss_intervention: bool | None = _UNSET,
+    causality: CausalityEvidence | None = None,
+) -> BudgetDecisionResult:
+    """Validate evidence, call decide once, and return its terminal result.
+
+    PRODUCTION ENTRY POINT:
+    Validates execution telemetry and produces an authoritative BudgetDecisionResult.
+    Under GAP-01 / B1, callers CANNOT inject physical causality certainty. Any caller
+    supplying causality_established=True is unconditionally rejected with GuardedCaseRunnerError.
+    """
+    return _decide_case_internal(
+        guard,
+        case_id=case_id,
+        manifest_id=manifest_id,
+        oracle=oracle,
+        rss_peak_bytes=rss_peak_bytes,
+        engine=engine,
+        active_rss_intervention=active_rss_intervention,
+        causality=causality,
+        allow_synthetic_causality=False,
+    )
+
+
+def decide_synthetic_case_for_test(
+    guard: GuardedExecutionResult,
+    *,
+    case_id: str,
+    manifest_id: str,
+    oracle: OracleEvidence,
+    rss_peak_bytes: int | None = _UNSET,
+    engine: PureBudgetDecisionEngine | None = None,
+    active_rss_intervention: bool | None = _UNSET,
+    synthetic_causality: CausalityEvidence | None = None,
+) -> BudgetDecisionResult:
+    """SYNTHETIC TEST DECISION INTERFACE ONLY.
+
+    This function is strictly for unit and contract testing of the budget decision
+    engine matrix under hypothetical/synthetic causality scenarios (e.g., Contract v1.0.2
+    Scenario A1.a and B1).
+
+    DISCLAIMER: This interface is NOT part of the production execution path. It simulates
+    hypothetical kernel victim or supervisor telemetry. It does NOT claim or establish
+    real physical causality on the host.
+    """
+    return _decide_case_internal(
+        guard,
+        case_id=case_id,
+        manifest_id=manifest_id,
+        oracle=oracle,
+        rss_peak_bytes=rss_peak_bytes,
+        engine=engine,
+        active_rss_intervention=active_rss_intervention,
+        causality=synthetic_causality,
+        allow_synthetic_causality=True,
+    )
+
+
 def execute_guarded_case(
     *,
     case_id: str,
@@ -524,6 +612,13 @@ def execute_guarded_case(
 
     guard_instance = guard if guard is not None else CgroupV2LifecycleGuard()
 
+    # Trust boundary: any CgroupV2LifecycleGuard or subclass is a live cgroup runner.
+    # Live host executions unconditionally forbid caller causality injection.
+    if isinstance(guard_instance, CgroupV2LifecycleGuard) and causality is not None:
+        raise GuardedCaseRunnerError(
+            "Caller causality injection is strictly forbidden during live host execution (GAP-01/GAP-03 active)"
+        )
+
     guard_result = guard_instance.run_guarded_worker(
         slice_name=target_slice,
         worker_args=worker_args,
@@ -540,4 +635,62 @@ def execute_guarded_case(
         engine=engine,
         active_rss_intervention=active_rss_intervention,
         causality=causality,
+    )
+
+
+def execute_synthetic_case_for_test(
+    *,
+    case_id: str,
+    manifest_id: str,
+    oracle: OracleEvidence,
+    guard: Any,
+    slice_name: str | None = None,
+    worker_args: Sequence[str] | None = None,
+    worker_stdin_cmd: str | None = None,
+    rss_peak_bytes: int | None = _UNSET,
+    active_rss_intervention: bool | None = _UNSET,
+    engine: PureBudgetDecisionEngine | None = None,
+    synthetic_causality: CausalityEvidence | None = None,
+) -> BudgetDecisionResult:
+    """SYNTHETIC TEST EXECUTION INTERFACE ONLY.
+
+    Executes a mock guard and routes result to decide_synthetic_case_for_test.
+    Strictly and unconditionally rejects any live CgroupV2LifecycleGuard instance (or subclass).
+    """
+    if isinstance(guard, CgroupV2LifecycleGuard):
+        raise GuardedCaseRunnerError(
+            "Live CgroupV2LifecycleGuard instances are strictly forbidden in execute_synthetic_case_for_test; "
+            "use execute_guarded_case for live execution."
+        )
+    if not isinstance(case_id, str) or not case_id or not isinstance(manifest_id, str) or not manifest_id:
+        raise GuardedCaseRunnerError("case_id and manifest_id are required")
+    if rss_peak_bytes is not _UNSET and (type(rss_peak_bytes) is not int or rss_peak_bytes < 0):
+        raise GuardedCaseRunnerError("Measured rss_peak_bytes is required")
+    if active_rss_intervention is not _UNSET and type(active_rss_intervention) is not bool:
+        raise GuardedCaseRunnerError("active_rss_intervention must be a bool")
+    if not isinstance(oracle, OracleEvidence):
+        raise GuardedCaseRunnerError("Independent OracleEvidence is required")
+
+    target_slice = (
+        slice_name
+        if slice_name is not None
+        else (case_id if case_id.startswith("case_") else f"case_{case_id}")
+    )
+
+    guard_result = guard.run_guarded_worker(
+        slice_name=target_slice,
+        worker_args=worker_args,
+        worker_stdin_cmd=worker_stdin_cmd,
+        raise_on_error=False,
+    )
+
+    return decide_synthetic_case_for_test(
+        guard_result,
+        case_id=case_id,
+        manifest_id=manifest_id,
+        rss_peak_bytes=rss_peak_bytes,
+        oracle=oracle,
+        engine=engine,
+        active_rss_intervention=active_rss_intervention,
+        synthetic_causality=synthetic_causality,
     )

@@ -920,3 +920,59 @@ def test_28_active_rss_requires_measured_threshold(
     assert result.status is TerminalStatus.FAILED
     assert result.sub_status is SubStatus.RESOURCE_GUARD_INTEGRITY_ERROR
     assert result.termination_reason is TerminationReason.UNKNOWN_TERMINATION
+
+
+def test_29_neg_caus_contradictory_kernel_oom_fails_integrity(engine: PureBudgetDecisionEngine) -> None:
+    """Contradictory KERNEL_OOM causality without verified oom_kill_delta > 0 fails integrity."""
+    inp = BudgetDecisionInput(
+        memory=MemoryEvidence(oom_kill_delta=0, oom_delta=0),
+        exit_evidence=ProcessExitEvidence(exit_code=-signal.SIGKILL, fatal_signal=signal.SIGKILL),
+        causality=CausalityEvidence(causality_established=True, proven_mechanism="KERNEL_OOM"),
+    )
+    res = engine.decide(inp)
+    assert res.status == TerminalStatus.FAILED
+    assert res.sub_status == SubStatus.RESOURCE_GUARD_INTEGRITY_ERROR
+    assert "KERNEL_OOM" in (res.error_message or "")
+
+
+def test_30_neg_caus_contradictory_supervisor_memory_fails_integrity(engine: PureBudgetDecisionEngine) -> None:
+    """Contradictory SUPERVISOR_MEMORY causality without RSS ceiling breach fails integrity."""
+    inp = BudgetDecisionInput(
+        memory=MemoryEvidence(rss_peak_bytes=500_000_000, active_rss_intervention=False),
+        exit_evidence=ProcessExitEvidence(exit_code=-signal.SIGKILL, fatal_signal=signal.SIGKILL),
+        causality=CausalityEvidence(causality_established=True, proven_mechanism="SUPERVISOR_MEMORY"),
+    )
+    res = engine.decide(inp)
+    assert res.status == TerminalStatus.FAILED
+    assert res.sub_status == SubStatus.RESOURCE_GUARD_INTEGRITY_ERROR
+    assert "SUPERVISOR_MEMORY" in (res.error_message or "")
+
+
+def test_31_neg_caus_contradictory_watchdog_fails_integrity(engine: PureBudgetDecisionEngine) -> None:
+    """Contradictory WATCHDOG causality without watchdog_triggered fails integrity."""
+    inp = BudgetDecisionInput(
+        watchdog=WatchdogEvidence(watchdog_triggered=False),
+        exit_evidence=ProcessExitEvidence(exit_code=-signal.SIGKILL, fatal_signal=signal.SIGKILL),
+        causality=CausalityEvidence(causality_established=True, proven_mechanism="WATCHDOG"),
+    )
+    res = engine.decide(inp)
+    assert res.status == TerminalStatus.FAILED
+    assert res.sub_status == SubStatus.RESOURCE_GUARD_INTEGRITY_ERROR
+    assert "WATCHDOG" in (res.error_message or "")
+
+
+def test_32_neg_caus_invalid_proven_mechanism_fails_integrity(engine: PureBudgetDecisionEngine) -> None:
+    """Invalid proven_mechanism string or unestablished causality with mechanism fails integrity."""
+    inp_invalid = BudgetDecisionInput(
+        causality=CausalityEvidence(causality_established=True, proven_mechanism="BOGUS_MECHANISM"),
+    )
+    res_inv = engine.decide(inp_invalid)
+    assert res_inv.status == TerminalStatus.FAILED
+    assert res_inv.sub_status == SubStatus.RESOURCE_GUARD_INTEGRITY_ERROR
+
+    inp_unest = BudgetDecisionInput(
+        causality=CausalityEvidence(causality_established=False, proven_mechanism="KERNEL_OOM"),
+    )
+    res_unest = engine.decide(inp_unest)
+    assert res_unest.status == TerminalStatus.FAILED
+    assert res_unest.sub_status == SubStatus.RESOURCE_GUARD_INTEGRITY_ERROR

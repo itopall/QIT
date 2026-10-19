@@ -405,6 +405,51 @@ class PureBudgetDecisionEngine:
                 ),
             )
 
+        # Causality evidence integrity validation (Precedence 1)
+        inconsistent_causality = False
+        causality_error_msg = None
+        if not isinstance(inp.causality, CausalityEvidence):
+            inconsistent_causality = True
+            causality_error_msg = "inp.causality must be a CausalityEvidence instance"
+        elif inp.causality.causality_established:
+            if inp.causality.proven_mechanism not in ("KERNEL_OOM", "SUPERVISOR_MEMORY", "WATCHDOG", "UNKNOWN"):
+                inconsistent_causality = True
+                causality_error_msg = f"Invalid proven_mechanism: {inp.causality.proven_mechanism}"
+            elif inp.causality.proven_mechanism == "KERNEL_OOM" and (
+                inp.memory.oom_kill_delta <= 0 or exit_code != -9 or fatal_signal != 9
+            ):
+                inconsistent_causality = True
+                causality_error_msg = "Contradictory causality evidence: KERNEL_OOM claimed without verified oom_kill_delta > 0 and SIGKILL exit"
+            elif inp.causality.proven_mechanism == "SUPERVISOR_MEMORY" and (
+                type(inp.memory.rss_peak_bytes) is not int
+                or inp.memory.rss_peak_bytes < MEMORY_CEILING_BYTES
+                or exit_code != -9 or fatal_signal != 9
+            ):
+                inconsistent_causality = True
+                causality_error_msg = "Contradictory causality evidence: SUPERVISOR_MEMORY claimed without verified 1 GiB RSS breach and SIGKILL exit"
+            elif inp.causality.proven_mechanism == "WATCHDOG" and (
+                not inp.watchdog.watchdog_triggered or exit_code != -9 or fatal_signal != 9
+            ):
+                inconsistent_causality = True
+                causality_error_msg = "Contradictory causality evidence: WATCHDOG claimed without watchdog_triggered and SIGKILL exit"
+        elif inp.causality.proven_mechanism is not None:
+            inconsistent_causality = True
+            causality_error_msg = "proven_mechanism must be None when causality_established is False"
+
+        if inconsistent_causality:
+            return BudgetDecisionResult(
+                case_id=inp.case_id,
+                manifest_id=inp.manifest_id,
+                status=TerminalStatus.FAILED,
+                sub_status=SubStatus.RESOURCE_GUARD_INTEGRITY_ERROR,
+                termination_reason=TerminationReason.UNKNOWN_TERMINATION,
+                resource_violation=ResourceViolation.NONE,
+                oom_delta=inp.memory.oom_delta,
+                oom_kill_delta=inp.memory.oom_kill_delta,
+                rss_peak_bytes=inp.memory.rss_peak_bytes,
+                error_message=causality_error_msg or "Inconsistent or unverified causality evidence",
+            )
+
         # 1.3 Cleanup Failure
         if inp.infrastructure.cleanup_failed:
             return BudgetDecisionResult(

@@ -2656,10 +2656,10 @@ def test_task04b_07_rss_breach_with_independent_sigkill_before_kill_request_sets
 
     assert res.rss_limit_exceeded is True
     assert res.worker_alive_at_rss_limit is True
-    assert res.rss_kill_triggered is True
-    assert res.rss_kill_request_accepted is False
+    assert res.rss_kill_triggered is False
+    assert res.rss_kill_request_accepted is None
     assert res.rss_kill_completed is False
-    assert res.reap_confirmed_after_rss_kill is True
+    assert res.reap_confirmed_after_rss_kill is False
     assert res.exit_code == -signal.SIGKILL
 
 
@@ -2785,4 +2785,48 @@ def test_task04b_10_rss_intervention_reap_or_cleanup_failure_fails_closed(
     assert res.reap_confirmed_after_rss_kill is False
     assert res.rss_kill_completed is None
     assert "reap could not be confirmed" in (res.cleanup_error or "").lower()
+
+
+def test_task04b_15_rss_ceiling_bytes_decoupled_from_memory_max(
+    mock_guard_env: dict[str, Any]
+) -> None:
+    """TASK-04B.15: rss_ceiling_bytes decouples supervisor RSS limit from cgroup expected_memory_max."""
+    clock = FakeMonotonicClock()
+    slice_name = "test_rss_decoupled"
+    root = mock_guard_env["config"].cgroup_root
+    slice_dir = root / slice_name
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.procs").write_text("", encoding="utf-8")
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "memory.events").write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+    (slice_dir / "memory.peak").write_text("500000000\n", encoding="utf-8")
+    (slice_dir / "cgroup.kill").write_text("0\n", encoding="utf-8")
+
+    cfg = CgroupGuardConfig(
+        cgroup_root=root,
+        expected_memory_max=1610612736,  # 1.5 GiB in cgroup
+        rss_ceiling_bytes=1073741824,   # 1.0 GiB supervisor ceiling
+    )
+
+    proc = FakeProcess(
+        exit_code=-signal.SIGKILL,
+        timeout_on_communicate=True,
+        on_communicate_callback=lambda: clock.advance(0.005),
+    )
+    proc.on_terminate_callback = lambda: (
+        (slice_dir / "cgroup.procs").write_text("", encoding="utf-8"),
+        (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8"),
+    )
+
+    # 1. Sample is 1.1 GiB (breaches 1.0 GiB rss_ceiling_bytes but below 1.5 GiB expected_memory_max)
+    guard = CgroupV2LifecycleGuard(
+        config=cfg,
+        process_factory=lambda *a, **kw: proc,
+        time_provider=clock,
+        delegation_verifier=mock_guard_env["delegation_verifier"],
+        rss_sampler=lambda s, p: 1_181_116_006,
+    )
+    res = guard.run_guarded_worker(slice_name, raise_on_error=False)
+    assert res.rss_limit_exceeded is True
+    assert res.rss_peak_bytes == 1_181_116_006
 

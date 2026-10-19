@@ -1,0 +1,50 @@
+[
+  {
+    "scenario": "Scenario B3 (Kernel OOM Killer)",
+    "status": "MEMORY_LIMIT_EXCEEDED",
+    "sub_status": null,
+    "termination_reason": "UNKNOWN_TERMINATION",
+    "resource_violation": "MEMORY_LIMIT_CGROUP_OOM_KILL",
+    "oom_kill_delta": 1,
+    "rss_peak_bytes": 923652096,
+    "verified_b3": true
+  },
+  {
+    "scenario": "Scenario B5 (Subprocess OOM with Parent Exit 0)",
+    "status": "MEMORY_LIMIT_EXCEEDED",
+    "sub_status": null,
+    "termination_reason": "EXIT_ZERO",
+    "resource_violation": "MEMORY_LIMIT_CGROUP_OOM_KILL",
+    "oom_kill_delta": 1,
+    "rss_peak_bytes": 913920000,
+    "verified_b5": true
+  },
+  {
+    "scenario": "Scenario A1.b (Supervisor Proactive RSS Kill)",
+    "status": "MEMORY_LIMIT_EXCEEDED",
+    "sub_status": null,
+    "termination_reason": "UNKNOWN_TERMINATION",
+    "resource_violation": "MEMORY_LIMIT_RSS_PEAK",
+    "oom_kill_delta": 0,
+    "rss_peak_bytes": 1078947840,
+    "verified_a1b": true
+  },
+  {
+    "scenario": "Scenario A2 (Rapid Exit 0 After RSS Breach)",
+    "status": "MEMORY_LIMIT_EXCEEDED",
+    "sub_status": null,
+    "termination_reason": "EXIT_ZERO",
+    "resource_violation": "MEMORY_LIMIT_RSS_PEAK",
+    "oom_kill_delta": 0,
+    "rss_peak_bytes": 1278205952,
+    "verified_a2": true
+  },
+  {
+    "scenario": "Cleanup & Orphan Elimination",
+    "status": "COMPLETED",
+    "sub_status": "SUCCESS",
+    "termination_reason": "EXIT_ZERO",
+    "slice_cleaned": true,
+    "verified_cleanup": true
+  }
+]

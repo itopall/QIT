@@ -144,6 +144,7 @@ class CgroupGuardConfig:
     kill_timeout_s: float = DEFAULT_KILL_TIMEOUT_S
     watchdog_timeout_s: float = DEFAULT_WATCHDOG_TIMEOUT_S
     rss_poll_interval_s: float = DEFAULT_RSS_POLL_INTERVAL_S
+    rss_ceiling_bytes: int | None = None
 
 
 @dataclass
@@ -1290,7 +1291,12 @@ class CgroupV2LifecycleGuard:
             if rss_peak_bytes is None or sample_val > rss_peak_bytes:
                 rss_peak_bytes = sample_val
                 t_rss_peak_observed = t_obs
-            if sample_val >= self.config.expected_memory_max:
+            effective_rss_ceiling = (
+                self.config.rss_ceiling_bytes
+                if self.config.rss_ceiling_bytes is not None
+                else self.config.expected_memory_max
+            )
+            if sample_val >= effective_rss_ceiling:
                 if not rss_limit_exceeded:
                     rss_limit_exceeded = True
                     t_rss_limit_observed = t_obs
@@ -1570,6 +1576,15 @@ class CgroupV2LifecycleGuard:
                 elif curr_time < watchdog_deadline and not is_alive_now:
                     worker_alive_at_deadline = False
                     exit_occurred_prior_to_watchdog = True
+                    if hasattr(proc, "communicate"):
+                        try:
+                            rem_out, rem_err = proc.communicate(timeout=self.config.reap_timeout_s)
+                            if rem_out:
+                                stdout_text = rem_out.decode("utf-8") if isinstance(rem_out, bytes) else rem_out
+                            if rem_err:
+                                stderr_text = rem_err.decode("utf-8") if isinstance(rem_err, bytes) else rem_err
+                        except Exception:
+                            pass
                     exit_code = self.reap_child(proc)
                     t_exit = self._time()
                     if exit_code == -1:
@@ -1646,7 +1661,7 @@ class CgroupV2LifecycleGuard:
                     f"Watchdog timeout exceeded ({self.config.watchdog_timeout_s}s)"
                     if watchdog_triggered
                     else (
-                        f"Supervisor RSS limit exceeded ({rss_peak_bytes} >= {self.config.expected_memory_max} bytes)"
+                        f"Supervisor RSS limit exceeded ({rss_peak_bytes} >= {self.config.rss_ceiling_bytes if self.config.rss_ceiling_bytes is not None else self.config.expected_memory_max} bytes)"
                         if (rss_kill_triggered or rss_limit_exceeded)
                         else f"Worker exited with non-zero code {exit_code}"
                     )

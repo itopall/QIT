@@ -30,7 +30,9 @@ from experiments.m3.cgroup_lifecycle_guard import (
 from experiments.m3.guarded_case_runner import (
     GuardedCaseRunnerError,
     decide_guarded_case,
+    decide_synthetic_case_for_test,
     execute_guarded_case,
+    execute_synthetic_case_for_test,
     parse_worker_ipc,
 )
 
@@ -361,7 +363,7 @@ def test_parser_rejects_non_finite_and_over_limit_payload() -> None:
         parse_worker_ipc("x" * (1_048_576 + 1), "case_7", "manifest_1")
 
 
-class RecordingGuard(CgroupV2LifecycleGuard):
+class RecordingGuard:
     def __init__(self, result: GuardedExecutionResult) -> None:
         self.result = result
         self.calls: list[dict[str, object]] = []
@@ -553,13 +555,13 @@ def test_s04_kernel_oom_killer_invocation() -> None:
         worker_alive_at_deadline=False,
     )
     rg = RecordingGuard(g_res)
-    res = execute_guarded_case(
+    res = execute_synthetic_case_for_test(
         case_id="s04",
         manifest_id="manifest_1",
         oracle=OracleEvidence(oracle_evaluated=False),
         guard=rg,
         rss_peak_bytes=1_000_000_000,
-        causality=CausalityEvidence(causality_established=True, proven_mechanism="KERNEL_OOM"),
+        synthetic_causality=CausalityEvidence(causality_established=True, proven_mechanism="KERNEL_OOM"),
     )
     assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
     assert res.sub_status == SubStatus.KERNEL_OOM_KILLED
@@ -2178,6 +2180,210 @@ def test_task04b_runner_rss_intervention_reap_or_cleanup_failure_routes_to_clean
     assert res.sub_status == SubStatus.CLEANUP_FAILED
     assert res.termination_reason == TerminationReason.UNKNOWN_TERMINATION
     assert res.resource_violation == ResourceViolation.NONE
+
+
+def test_neg_caus_01_live_guard_rejects_external_causality_injection() -> None:
+    """NEG-CAUS-01: Live execution with real CgroupV2LifecycleGuard strictly rejects caller causality injection."""
+    live_guard = CgroupV2LifecycleGuard()
+    with pytest.raises(GuardedCaseRunnerError, match="Caller causality injection is strictly forbidden during live host execution"):
+        execute_guarded_case(
+            case_id="neg_01",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            guard=live_guard,
+            causality=CausalityEvidence(causality_established=True, proven_mechanism="KERNEL_OOM"),
+        )
+
+
+def test_neg_caus_02_contradictory_kernel_oom_evidence_rejected() -> None:
+    """NEG-CAUS-02: KERNEL_OOM claimed when oom_kill_delta == 0 or non-SIGKILL exit is rejected."""
+    g_res = guard(
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        success=False,
+        oom_kill_delta=0,
+        memory_events_evidence_state="VALID",
+    )
+    with pytest.raises(GuardedCaseRunnerError, match="Contradictory causality evidence: KERNEL_OOM claimed but oom_kill_delta <= 0"):
+        decide_synthetic_case_for_test(
+            g_res,
+            case_id="neg_02",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            synthetic_causality=CausalityEvidence(causality_established=True, proven_mechanism="KERNEL_OOM"),
+        )
+
+    g_res_exit0 = guard(
+        exit_code=0,
+        oom_kill_delta=1,
+        memory_events_evidence_state="VALID",
+    )
+    with pytest.raises(GuardedCaseRunnerError, match="Contradictory causality evidence: KERNEL_OOM claimed but oom_kill_delta <= 0 or exit code not SIGKILL"):
+        decide_synthetic_case_for_test(
+            g_res_exit0,
+            case_id="neg_02b",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            synthetic_causality=CausalityEvidence(causality_established=True, proven_mechanism="KERNEL_OOM"),
+        )
+
+
+def test_neg_caus_03_contradictory_supervisor_memory_evidence_rejected() -> None:
+    """NEG-CAUS-03: SUPERVISOR_MEMORY claimed when RSS ceiling not breached (< 1 GiB) or non-SIGKILL exit is rejected."""
+    g_res = guard(
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        success=False,
+        rss_peak_bytes=500_000_000,
+        rss_limit_exceeded=False,
+        rss_kill_triggered=False,
+    )
+    with pytest.raises(GuardedCaseRunnerError, match="Contradictory causality evidence: SUPERVISOR_MEMORY claimed but RSS ceiling not breached"):
+        decide_synthetic_case_for_test(
+            g_res,
+            case_id="neg_03",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            synthetic_causality=CausalityEvidence(causality_established=True, proven_mechanism="SUPERVISOR_MEMORY"),
+        )
+
+
+def test_neg_caus_04_contradictory_watchdog_evidence_rejected() -> None:
+    """NEG-CAUS-04: WATCHDOG claimed when watchdog not triggered or non-SIGKILL exit is rejected."""
+    g_res = guard(
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        success=False,
+        watchdog_triggered=False,
+    )
+    with pytest.raises(GuardedCaseRunnerError, match="Contradictory causality evidence: WATCHDOG claimed but watchdog not triggered"):
+        decide_synthetic_case_for_test(
+            g_res,
+            case_id="neg_04",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            synthetic_causality=CausalityEvidence(causality_established=True, proven_mechanism="WATCHDOG"),
+        )
+
+
+def test_neg_caus_05_invalid_proven_mechanism_permutations() -> None:
+    """NEG-CAUS-05: Invalid proven_mechanism or unestablished causality with mechanism is rejected."""
+    g_res = guard(exit_code=0)
+    with pytest.raises(GuardedCaseRunnerError, match="Invalid proven_mechanism: INVALID_CUSTOM_STRING"):
+        decide_synthetic_case_for_test(
+            g_res,
+            case_id="neg_05a",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            synthetic_causality=CausalityEvidence(causality_established=True, proven_mechanism="INVALID_CUSTOM_STRING"),
+        )
+
+    with pytest.raises(GuardedCaseRunnerError, match="proven_mechanism must be None when causality_established is False"):
+        decide_synthetic_case_for_test(
+            g_res,
+            case_id="neg_05b",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            synthetic_causality=CausalityEvidence(causality_established=False, proven_mechanism="KERNEL_OOM"),
+        )
+
+
+def test_neg_caus_06_subclassed_live_guard_rejects_causality_injection() -> None:
+    """NEG-CAUS-06 (F-02): Subclass of CgroupV2LifecycleGuard running on live host strictly rejects causality injection."""
+    class CustomSubclassedGuard(CgroupV2LifecycleGuard):
+        pass
+
+    subclassed_guard = CustomSubclassedGuard()
+    with pytest.raises(GuardedCaseRunnerError, match="Caller causality injection is strictly forbidden during live host execution"):
+        execute_guarded_case(
+            case_id="neg_06",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            guard=subclassed_guard,
+            causality=CausalityEvidence(causality_established=True, proven_mechanism="KERNEL_OOM"),
+        )
+
+
+def test_neg_caus_07_subclass_overriding_run_guarded_worker_rejects_causality_injection() -> None:
+    """NEG-CAUS-07 (F-02): Subclass overriding run_guarded_worker strictly rejects causality injection."""
+    class OverridingSubclassGuard(CgroupV2LifecycleGuard):
+        def run_guarded_worker(self, *args: Any, **kwargs: Any) -> GuardedExecutionResult:
+            return super().run_guarded_worker(*args, **kwargs)
+
+    overriding_guard = OverridingSubclassGuard()
+    with pytest.raises(GuardedCaseRunnerError, match="Caller causality injection is strictly forbidden during live host execution"):
+        execute_guarded_case(
+            case_id="neg_07",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            guard=overriding_guard,
+            causality=CausalityEvidence(causality_established=True, proven_mechanism="KERNEL_OOM"),
+        )
+
+
+def test_neg_caus_08_custom_process_factory_live_guard_rejects_causality_injection() -> None:
+    """NEG-CAUS-08 (F-03): Live guard with custom process_factory strictly rejects causality injection."""
+    live_guard = CgroupV2LifecycleGuard(process_factory=lambda *a, **k: subprocess.Popen(*a, **k))
+    with pytest.raises(GuardedCaseRunnerError, match="Caller causality injection is strictly forbidden during live host execution"):
+        execute_guarded_case(
+            case_id="neg_08",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            guard=live_guard,
+            causality=CausalityEvidence(causality_established=True, proven_mechanism="KERNEL_OOM"),
+        )
+
+
+def test_neg_caus_09_decide_guarded_case_rejects_causality_established_true() -> None:
+    """NEG-CAUS-09 (F-04): Direct call to decide_guarded_case with causality_established=True is strictly rejected."""
+    g_res = guard(
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        success=False,
+        oom_kill_delta=1,
+        memory_events_evidence_state="VALID",
+    )
+    with pytest.raises(GuardedCaseRunnerError, match="Direct caller causality injection with causality_established=True is strictly forbidden"):
+        decide_guarded_case(
+            g_res,
+            case_id="neg_09",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            causality=CausalityEvidence(causality_established=True, proven_mechanism="KERNEL_OOM"),
+        )
+
+
+def test_neg_caus_10_execute_synthetic_case_for_test_rejects_live_guard() -> None:
+    """NEG-CAUS-10 (F-02/F-04): Live CgroupV2LifecycleGuard instances are strictly rejected by execute_synthetic_case_for_test."""
+    live_guard = CgroupV2LifecycleGuard()
+    with pytest.raises(GuardedCaseRunnerError, match="Live CgroupV2LifecycleGuard instances are strictly forbidden in execute_synthetic_case_for_test"):
+        execute_synthetic_case_for_test(
+            case_id="neg_10",
+            manifest_id="m1",
+            oracle=OracleEvidence(oracle_evaluated=False),
+            guard=live_guard,
+            synthetic_causality=CausalityEvidence(causality_established=True, proven_mechanism="KERNEL_OOM"),
+        )
+
+
+def test_neg_caus_11_decide_guarded_case_accepts_valid_unestablished_causality() -> None:
+    """NEG-CAUS-11: decide_guarded_case accepts unestablished causality (causality_established=False, proven_mechanism=None)."""
+    g_res = guard(
+        exit_code=-signal.SIGKILL,
+        stdout_text="",
+        success=False,
+        oom_kill_delta=1,
+        memory_events_evidence_state="VALID",
+    )
+    res = decide_guarded_case(
+        g_res,
+        case_id="neg_11",
+        manifest_id="m1",
+        oracle=OracleEvidence(oracle_evaluated=False),
+        causality=CausalityEvidence(causality_established=False, proven_mechanism=None),
+    )
+    assert res.status == TerminalStatus.MEMORY_LIMIT_EXCEEDED
+    assert res.termination_reason == TerminationReason.UNKNOWN_TERMINATION
 
 
 

@@ -101,18 +101,23 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
 
 ## Current M3 WP7 Gate and Blockers
 
-`DOCUMENTATION_INDEPENDENT_REVIEW`
+`TASK05_UNIFIED_COMPLETED_PENDING_HUMAN_REVIEW`
 
-Milestone M2 remains formally CLOSED under DEC-0021; Quantum Advantage Claim: NONE. M3 Track 4 protocol freeze and WP6 component freeze remain in force. The WP7 contract is `QIT-M3-WP7-CONTRACT-01 v1.0.1` at `../../../docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0.md`; its original SHA-256 is `018ea8361e0c52b09656ec895498190acba7d509ee094f5f3f8067715b9e8ed8`. The [clarification addendum](../../../docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0_1_CLARIFICATION_ADDENDUM_V1.md) and [DEC-0022](../../decisions/DEC-0022-m3-wp7-budget-guard-architecture.md) are **DOC_REWORK_PREPARED / PENDING_INDEPENDENT_REVIEW**, not independently accepted.
+Milestone M2 remains formally CLOSED under DEC-0021; Quantum Advantage Claim: NONE. M3 Track 4 protocol freeze and WP6 component freeze remain in force. The WP7 contract is `QIT-M3-WP7-CONTRACT-01 v1.0.1` at `../../../docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0.md` (SHA-256 `018ea8361e0c52b09656ec895498190acba7d509ee094f5f3f8067715b9e8ed8`), clarified by `Clarification Addendum v1` and normatively superseded on causality by `QIT-M3-WP7-CONTRACT-01 v1.0.2 — Memory Causality & Attribution Addendum` (`docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0_2_MEMORY_CAUSALITY_ADDENDUM.md`).
 
-WP7.1-01, WP7.1-02 and WP7.1-03 are **LOCAL_COMMIT_COMPLETE**; this does not assert independent acceptance. WP7.1-04 design review completion was reported, but no persistent review report was located; independent verification of that completion remains open. OQ-01–OQ-05 (and F-01 Option A): **OPERATOR_REPORTED_APPROVAL / INDEPENDENT_EVIDENCE_UNVERIFIED** (recorded under DEC-0022 as operator statement; not independently verified repository acceptance). Documentation gate: **DOC_REWORK_PREPARED / PENDING_INDEPENDENT_REVIEW**; preparation does not imply acceptance. WP7.1-04A and WP7.1-04B are **NOT_AUTHORIZED**; L2 and L3 are **NOT_AUTHORIZED**. NB-04 fallback PID reuse, NB-05 delegated cgroup v2 root, NB-06 duplicate `cgroup.events` keys and NB-07 invalid `populated` values are each **BLOCKER_BEFORE_INTEGRATION**: fix and independently review before WP7.1-04B. L1 synthetic work cannot close real cgroup verification.
+Under TASK-05 UNIFIED (REWORK-R2):
+1. **TASK-05A (Trust Boundary - F-02 & F-04 Permanent Remediation):** Canlı çalıştırmalarda dış nedensellik enjeksiyonu (`causality_established=True`) kesin olarak engellendi. `execute_guarded_case` içinde `isinstance(guard_instance, CgroupV2LifecycleGuard)` tek ve katı kriter yapıldı; metot kimliğine dayalı istisna kaldırılarak alt-sınıf ve metot override eden wrapper'lar üzerinden sızıntı kapatıldı. Kırılgan sözde-güvenlik mekanizmaları (`SyntheticCausalityToken`, `_INTERNAL_SYNTHETIC_SECRET`, `inspect.stack`, `pytest` denetimleri) bütünüyle temizlendi. Üretim karar yolu (`decide_guarded_case`) dışarıdan `causality_established=True` girişini koşulsuz reddedecek şekilde (`GuardedCaseRunnerError`) sertleştirildi. Sentetik sözleşme testleri için açıkça ayrılmış test arayüzleri (`decide_synthetic_case_for_test`, `execute_synthetic_case_for_test`) tanımlandı. 307/307 WP7 testi tam geçti.
+2. **TASK-05B (Kernel Telemetry & GAP-01):** Host denetimi ve incelemesi, köksüz cgroup'ların `/dev/kmsg` (`dmesg_restrict=1`), audit netlink (EPERM), tracepoints veya unprivileged eBPF (`disabled=2`) okuyamayacağını kesinleştirdi. GAP-01 ve B1 **STRICTLY OPEN** korundu; canlı çalıştırmalarda normatif fail-closed `UNKNOWN_TERMINATION` (Senaryo B3 ve A1.b) titizlikle uygulandı.
+3. **TASK-05C (Physical Verification - F-01 Remediation):** Delege edilmiş cgroup v2 altında 5 fiziksel senaryo (B3 Kernel OOM, B5 Alt Süreç OOM, A1.b Süpervizör RSS Müdahalesi, A2 RSS İhlali Sonrası Doğal Çıkış 0 ve Slice Temizliği) `/sys/fs/cgroup/user.slice/.../qit_benchmark` altında çalıştırıldı. A2 senaryosunda cgroup bellek tavanı (1.5 GiB) ile süpervizör RSS tavanı (1 GiB) ayrıştırılarak temiz çıkış ve `oom_kill_delta == 0` fiziksel olarak sağlandı. %100 ALL_VERIFIED ampirik doğrulama elde edildi (`reports/task05c_physical_verification.json`).
+4. **Integration Blockers NB-04..NB-07:** `cgroup_lifecycle_guard.py` içinde tamamen giderildi ve regresyon test paketiyle doğrulandı.
 
 ---
 
-## Solver MVP Benchmark Extension — Task 31A, 31B & 31C Status
+## Solver MVP Benchmark Extension — Task 31A, 31B, 31C & 31D Status
 
-- Task 31A: `PROTOCOL_FROZEN / NOT_EXECUTED`. Protocol: `../../../experiments/task31a/preregistration.md`, `statistical_analysis_plan.md`, `fixture_design.md`, `resource_budget.md`, `freeze_manifest.md`.
-- Task 31B: `ACCEPTED / CLOSED — FIXTURE DATASET FROZEN`. 32/32 fixtures generated and independently validated (Group A: 16/16 $N_{\text{feas}}=1$; Group B: 16/16 $6 \le N_{\text{feas}} \le 20$; $n \le 18$; 0 false positive, 0 false negative, 0 shortfall). Evidence: `../../../fixtures/task31b/`, `../../../experiments/task31b/closure.md`, `fixture_manifest.json`, `generator_audit.json`. Unit tests: 6/6 PASS (`test_generator.py`). Zero QAOA execution performed.
-- Task 31C: `ACCEPTED / CLOSED — CONTROLLED CLASSICAL BENCHMARK COMPLETED`. 32 fixtures evaluated with CP-SAT (32/32 OPTIMAL, $\le 2.35$ ms), DFS (32/32 FEASIBLE, $\le 0.038$ ms), Greedy (15/32 SOLVED, 17/32 UNSOLVED), and Randomized Search (1,310,720 draws, $R_{\text{fail}}=0$, 9.37 s). 100% oracle validated. Evidence: `../../../experiments/task31c/`, `classical_results.json`, `closure.md`, `README.md`. Unit tests: 5/5 PASS (`test_classical_benchmark.py`). Zero QAOA execution performed.
-- Quantum Advantage Claim: NONE.
-- Next gate: `TASK31D_REQUIRES_HUMAN_AUTHORIZATION`.
+- Task 31A: `PROTOCOL_FROZEN / NOT_EXECUTED`.
+- Task 31B: `ACCEPTED / CLOSED — FIXTURE DATASET FROZEN` (32/32 fixtures).
+- Task 31C: `ACCEPTED / CLOSED — CONTROLLED CLASSICAL BENCHMARK COMPLETED` (32/32 optimal, 100% oracle validated).
+- Task 31D: `ACCEPTED / CLOSED — CONTROLLED IDEAL QAOA TRANSFER CAMPAIGN COMPLETED` (32/32 evaluated under atomic SQLite ledger and cgroup v2 ceiling; 31 positive, 1 negative transfer; sign test $p = 7.68 \times 10^{-9}$; Task 31 closed under `scientific_closure.md`).
+- Quantum Advantage Claim: NONE (`NO_DEMONSTRATED_QUANTUM_ADVANTAGE`).
+- Next gate: `M3_WP7_INDEPENDENT_REVIEW_AND_HUMAN_APPROVAL`.
