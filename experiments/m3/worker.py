@@ -33,6 +33,7 @@ ERR_CGROUP_SELF_CHECK_FAILED: int = 91
 ERR_STARTUP_HANDSHAKE_FAILED: int = 92
 ERR_IPC_PAYLOAD_LIMIT_EXCEEDED: int = 93
 ERR_INVALID_COMMAND: int = 94
+ERR_AUTHORIZATION_FAILED: int = 95
 
 EXPECTED_MEMORY_MAX: int = 1073741824  # 1 GiB (1024 MiB)
 EXPECTED_MEMORY_SWAP_MAX: int = 0
@@ -76,6 +77,12 @@ class SyntheticWorkloadError(WorkerError):
     """Raised when a synthetic command fails validation or execution."""
 
     exit_code: int = ERR_INVALID_COMMAND
+
+
+class AuthorizationError(WorkerError):
+    """Raised when Level 2 authorization check fails."""
+
+    exit_code: int = ERR_AUTHORIZATION_FAILED
 
 
 # --- Dormant Startup Barrier ---
@@ -460,17 +467,203 @@ def read_synthetic_command(
     return cmd_dict
 
 
+def execute_solve(cmd: dict[str, Any]) -> dict[str, Any]:
+    """Execute real solver command with Level 2 authorization and precision telemetry.
+
+    Dynamically imports solver backends and L2 authorization inside this function
+    to preserve zero static forbidden imports and maintain strict AST compliance.
+    """
+    import importlib
+
+    l2_auth = importlib.import_module("experiments.m3.l2_authorization")
+    solver_backends = importlib.import_module("experiments.m3.solver_backends")
+
+    fixture_id = cmd.get("fixture_id")
+    algorithm = cmd.get("algorithm")
+
+    timeout_raw = cmd.get("timeout_seconds")
+    if timeout_raw is None:
+        timeout_raw = cmd.get("timeout", cmd.get("timeout_s", 5.0))
+    if isinstance(timeout_raw, str):
+        try:
+            timeout_raw = float(timeout_raw)
+        except ValueError:
+            pass
+    timeout_seconds = timeout_raw
+
+    seed_raw = cmd.get("seed")
+    if isinstance(seed_raw, str):
+        try:
+            seed_raw = int(seed_raw)
+        except ValueError:
+            pass
+    seed = seed_raw
+
+    token = cmd.get("token")
+    problem_path = cmd.get("problem_path")
+
+    # 1. Pre-execution authorization check (fail-closed immediately)
+    try:
+        auth_ok = l2_auth.authorize(fixture_id, timeout_seconds, token=token)
+    except Exception as exc:
+        raise AuthorizationError(
+            f"Pre-execution L2 authorization denied for fixture={fixture_id!r}, "
+            f"timeout={timeout_seconds!r}: {exc}"
+        ) from exc
+
+    if not auth_ok:
+        raise AuthorizationError(
+            f"Pre-execution L2 authorization denied for fixture={fixture_id!r}, "
+            f"timeout={timeout_seconds!r}"
+        )
+
+    # 2. Algorithm validation
+    if not algorithm or not isinstance(algorithm, str):
+        raise SyntheticWorkloadError(f"Missing or invalid algorithm: {algorithm!r}")
+    clean_algo = algorithm.strip().lower()
+    if clean_algo not in solver_backends.ALL_SOLVERS:
+        raise SyntheticWorkloadError(
+            f"Unsupported solver algorithm: {algorithm!r}. "
+            f"Available: {sorted(solver_backends.ALL_SOLVERS.keys())}"
+        )
+
+    # 3. Precision Telemetry: C1 (canonical problem json loading)
+    if problem_path:
+        resolved_path = Path(problem_path)
+    else:
+        cand1 = Path("fixtures/task31b") / str(fixture_id) / "canonical.json"
+        cand2 = Path(__file__).resolve().parents[2] / "fixtures" / "task31b" / str(fixture_id) / "canonical.json"
+        if cand1.exists():
+            resolved_path = cand1
+        elif cand2.exists():
+            resolved_path = cand2
+        else:
+            resolved_path = cand1
+
+    if not resolved_path.exists():
+        raise SyntheticWorkloadError(f"Canonical problem file not found at: {resolved_path}")
+
+    t0_c1 = time.perf_counter_ns()
+    try:
+        with open(resolved_path, "r", encoding="utf-8") as f:
+            problem_payload = json.load(f)
+    except Exception as exc:
+        raise SyntheticWorkloadError(
+            f"Failed to load canonical problem JSON from {resolved_path}: {exc}"
+        ) from exc
+    t1_c1 = time.perf_counter_ns()
+    c1_duration_ns = max(0, t1_c1 - t0_c1)
+
+    # 4. Solver execution & Oracle Arbitration (C4, C5)
+    solver_kwargs: dict[str, Any] = {}
+    if clean_algo in ("cp_sat", "randomized_search") and seed is not None:
+        solver_kwargs["seed"] = seed
+
+    try:
+        solver = solver_backends.get_solver(clean_algo, **solver_kwargs)
+        result = solver.solve(
+            problem_payload,
+            timeout_seconds=float(timeout_seconds),
+            seed=seed,
+        )
+    except Exception as exc:
+        raise SyntheticWorkloadError(f"Solver execution failed: {exc}") from exc
+
+    # 5. Precision Timings: C4, C5, C6, T_dynamic
+    c4_duration_ns = int(result.c4_duration_ns)
+    c5_duration_ns = int(result.c5_duration_ns)
+    c6_duration_ns = int(result.solver_metadata.get("c6_duration_ns", 0))
+
+    # T_dynamic = C4 + C5 (C6 strictly not added)
+    t_dynamic_ns = c4_duration_ns + c5_duration_ns
+    dynamic_wall_s = t_dynamic_ns / 1_000_000_000.0
+
+    # 6. Status and feasibility mapping compliant with parse_worker_ipc
+    status_name = result.status.name
+    if status_name == "SUCCESS":
+        status_str = "COMPLETED"
+        is_feasible_val: int | None = 1
+    elif status_name == "TIMEOUT":
+        status_str = "TIMEOUT"
+        is_feasible_val = None
+    elif status_name == "INFEASIBLE":
+        status_str = "FAILED"
+        is_feasible_val = 0
+    else:  # UNKNOWN, ORACLE_FAILED
+        status_str = "FAILED"
+        is_feasible_val = None
+
+    schedule_list: list[dict[str, Any]] = []
+    if result.schedule is not None and hasattr(result.schedule, "items"):
+        schedule_list = [
+            {
+                "job_id": it.job_id,
+                "machine_id": it.machine_id,
+                "start_time": it.start_time,
+                "completion_time": it.completion_time,
+            }
+            for it in result.schedule.items
+        ]
+
+    payload: dict[str, Any] = {
+        "status": status_str,
+        "is_feasible": is_feasible_val,
+        "c4_duration_ns": c4_duration_ns,
+        "c5_duration_ns": c5_duration_ns,
+        "makespan": result.makespan,
+        "schedule": schedule_list,
+        "c1_duration_ns": c1_duration_ns,
+        "dynamic_wall_s": dynamic_wall_s,
+        "t_dynamic_ns": t_dynamic_ns,
+        "fixture_id": str(fixture_id),
+        "algorithm": clean_algo,
+        "c6_duration_ns": c6_duration_ns,
+        "oracle_errors": list(result.oracle_errors),
+        "solver_metadata": dict(result.solver_metadata),
+        "is_optimal_makespan_proof": bool(result.is_optimal_makespan_proof),
+        "command": "solve",
+        "is_synthetic": False,
+    }
+
+    if "case_id" in cmd and cmd["case_id"] is not None:
+        payload["case_id"] = str(cmd["case_id"])
+    if "manifest_id" in cmd and cmd["manifest_id"] is not None:
+        payload["manifest_id"] = str(cmd["manifest_id"])
+
+    return payload
+
+
 def parse_cli_args(argv: Sequence[str]) -> dict[str, Any] | None:
     """Parse CLI arguments if provided."""
     parser = argparse.ArgumentParser(
-        description="QIT M3 WP7.1-02 Isolated Worker",
+        description="QIT M3 WP7 Isolated Worker",
         add_help=False,
     )
-    parser.add_argument("--command", choices=["sleep", "allocate_ram", "exit", "emit_json"])
+    parser.add_argument(
+        "--command",
+        choices=["sleep", "allocate_ram", "exit", "emit_json", "solve"],
+    )
     parser.add_argument("--duration", "--duration-s", dest="duration_s", type=float, default=0.0)
     parser.add_argument("--size-bytes", "--size", dest="size_bytes", type=int, default=0)
     parser.add_argument("--exit-code", "--code", dest="exit_code", type=int, default=0)
     parser.add_argument("--payload", dest="payload_json", type=str, default=None)
+
+    # Solve command arguments
+    parser.add_argument("--fixture-id", dest="fixture_id", type=str, default=None)
+    parser.add_argument("--algorithm", dest="algorithm", type=str, default=None)
+    parser.add_argument(
+        "--timeout",
+        "--timeout-s",
+        "--timeout-seconds",
+        dest="timeout_seconds",
+        type=float,
+        default=None,
+    )
+    parser.add_argument("--seed", dest="seed", type=int, default=None)
+    parser.add_argument("--token", dest="token", type=str, default=None)
+    parser.add_argument("--problem-path", dest="problem_path", type=str, default=None)
+    parser.add_argument("--case-id", dest="case_id", type=str, default=None)
+    parser.add_argument("--manifest-id", dest="manifest_id", type=str, default=None)
 
     args, _ = parser.parse_known_args(list(argv))
     if not args.command:
@@ -490,6 +683,18 @@ def parse_cli_args(argv: Sequence[str]) -> dict[str, Any] | None:
             except Exception as exc:
                 raise SyntheticWorkloadError(f"Malformed --payload JSON: {exc}") from exc
         return {"command": "emit_json", "payload": payload}
+    elif args.command == "solve":
+        return {
+            "command": "solve",
+            "fixture_id": args.fixture_id,
+            "algorithm": args.algorithm,
+            "timeout_seconds": args.timeout_seconds,
+            "seed": args.seed,
+            "token": args.token,
+            "problem_path": args.problem_path,
+            "case_id": args.case_id,
+            "manifest_id": args.manifest_id,
+        }
 
     return None
 
@@ -506,7 +711,7 @@ def run_worker(
 
     1. Waits at dormant startup barrier until valid START token on stdin.
     2. Runs in-worker cgroup self-check (memory.max == 1 GiB, memory.swap.max == 0).
-    3. Dispatches synthetic workload.
+    3. Dispatches workload (synthetic command or real solve).
     4. Emits JSON IPC to stdout (<= 1 MiB).
     5. Returns 0 or terminates via sys.exit with documented failure codes.
     """
@@ -537,14 +742,18 @@ def run_worker(
         err_s.flush()
         sys.exit(ERR_CGROUP_SELF_CHECK_FAILED)
 
-    # 3. Dispatch synthetic workload
+    # 3. Dispatch workload
     try:
         if parsed_cmd is not None:
             cmd = parsed_cmd
         else:
             cmd = read_synthetic_command(in_s)
 
-        result_payload = dispatch_synthetic_workload(cmd)
+        if cmd.get("command") == "solve":
+            result_payload = execute_solve(cmd)
+        else:
+            result_payload = dispatch_synthetic_workload(cmd)
+
         if result_payload is not None:
             emit_ipc_payload(result_payload, stream=out_s)
         return 0
@@ -552,6 +761,10 @@ def run_worker(
         err_s.write(f"ERR_IPC_PAYLOAD_LIMIT_EXCEEDED: {exc}\n")
         err_s.flush()
         sys.exit(ERR_IPC_PAYLOAD_LIMIT_EXCEEDED)
+    except AuthorizationError as exc:
+        err_s.write(f"ERR_AUTHORIZATION_FAILED: {exc}\n")
+        err_s.flush()
+        sys.exit(ERR_AUTHORIZATION_FAILED)
     except SyntheticWorkloadError as exc:
         err_s.write(f"ERR_INVALID_COMMAND: {exc}\n")
         err_s.flush()

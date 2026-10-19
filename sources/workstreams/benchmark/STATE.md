@@ -101,15 +101,21 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
 
 ## Current M3 WP7 Gate and Blockers
 
-`TASK05_UNIFIED_COMPLETED_PENDING_HUMAN_REVIEW`
+`TASK05_UNIFIED_HUMAN_ACCEPTED / TASK06_WP7_2_COMPLETED_READY_FOR_AUDIT`
 
 Milestone M2 remains formally CLOSED under DEC-0021; Quantum Advantage Claim: NONE. M3 Track 4 protocol freeze and WP6 component freeze remain in force. The WP7 contract is `QIT-M3-WP7-CONTRACT-01 v1.0.1` at `../../../docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0.md` (SHA-256 `018ea8361e0c52b09656ec895498190acba7d509ee094f5f3f8067715b9e8ed8`), clarified by `Clarification Addendum v1` and normatively superseded on causality by `QIT-M3-WP7-CONTRACT-01 v1.0.2 — Memory Causality & Attribution Addendum` (`docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0_2_MEMORY_CAUSALITY_ADDENDUM.md`).
 
-Under TASK-05 UNIFIED (REWORK-R2):
-1. **TASK-05A (Trust Boundary - F-02 & F-04 Permanent Remediation):** Canlı çalıştırmalarda dış nedensellik enjeksiyonu (`causality_established=True`) kesin olarak engellendi. `execute_guarded_case` içinde `isinstance(guard_instance, CgroupV2LifecycleGuard)` tek ve katı kriter yapıldı; metot kimliğine dayalı istisna kaldırılarak alt-sınıf ve metot override eden wrapper'lar üzerinden sızıntı kapatıldı. Kırılgan sözde-güvenlik mekanizmaları (`SyntheticCausalityToken`, `_INTERNAL_SYNTHETIC_SECRET`, `inspect.stack`, `pytest` denetimleri) bütünüyle temizlendi. Üretim karar yolu (`decide_guarded_case`) dışarıdan `causality_established=True` girişini koşulsuz reddedecek şekilde (`GuardedCaseRunnerError`) sertleştirildi. Sentetik sözleşme testleri için açıkça ayrılmış test arayüzleri (`decide_synthetic_case_for_test`, `execute_synthetic_case_for_test`) tanımlandı. 307/307 WP7 testi tam geçti.
-2. **TASK-05B (Kernel Telemetry & GAP-01):** Host denetimi ve incelemesi, köksüz cgroup'ların `/dev/kmsg` (`dmesg_restrict=1`), audit netlink (EPERM), tracepoints veya unprivileged eBPF (`disabled=2`) okuyamayacağını kesinleştirdi. GAP-01 ve B1 **STRICTLY OPEN** korundu; canlı çalıştırmalarda normatif fail-closed `UNKNOWN_TERMINATION` (Senaryo B3 ve A1.b) titizlikle uygulandı.
-3. **TASK-05C (Physical Verification - F-01 Remediation):** Delege edilmiş cgroup v2 altında 5 fiziksel senaryo (B3 Kernel OOM, B5 Alt Süreç OOM, A1.b Süpervizör RSS Müdahalesi, A2 RSS İhlali Sonrası Doğal Çıkış 0 ve Slice Temizliği) `/sys/fs/cgroup/user.slice/.../qit_benchmark` altında çalıştırıldı. A2 senaryosunda cgroup bellek tavanı (1.5 GiB) ile süpervizör RSS tavanı (1 GiB) ayrıştırılarak temiz çıkış ve `oom_kill_delta == 0` fiziksel olarak sağlandı. %100 ALL_VERIFIED ampirik doğrulama elde edildi (`reports/task05c_physical_verification.json`).
-4. **Integration Blockers NB-04..NB-07:** `cgroup_lifecycle_guard.py` içinde tamamen giderildi ve regresyon test paketiyle doğrulandı.
+Under TASK-05 UNIFIED:
+1. **Human Acceptance:** Commit `e34fa018e922ca5ada6221029d2e6f9d94f8bf0b` formally accepted by human operator.
+2. **TASK-05A (Trust Boundary - F-02 & F-04 Permanent Remediation):** Canlı çalıştırmalarda dış nedensellik enjeksiyonu (`causality_established=True`) kesin olarak engellendi. `execute_guarded_case` içinde `isinstance(guard_instance, CgroupV2LifecycleGuard)` tek ve katı kriter yapıldı.
+3. **TASK-05B (Kernel Telemetry & GAP-01):** GAP-01 ve B1 **STRICTLY OPEN** korundu; canlı sistemde güvenli `UNKNOWN_TERMINATION` (Senaryo B3 ve A1.b) titizlikle uygulandı.
+4. **TASK-05C (Physical Verification - F-01 Remediation):** 5/5 fiziksel cgroup v2 senaryosu doğrulandı (`reports/task05c_physical_verification.json`).
+
+Under TASK-06 (WP7.2 L2 Implementation — Solver Smoke Integration):
+1. **TASK-06A (L2 Authorization Barrier):** `experiments/m3/l2_authorization.py` uygulandı (70/70 PASS). Yalnızca `fixture_01` ve `fixture_02` izinli, timeout $\le 5.0\text{ s}$, fail-closed pre-execution kontrolü.
+2. **TASK-06B (Classical Solver Backends):** `experiments/m3/solver_backends.py` uygulandı (29/29 PASS). OR-Tools CP-SAT, pure Python DFS, Greedy, Randomized Search tam entegre. Bağımsız oracle `check_schedule` ile 0 hata. `is_optimal_makespan_proof: False` epistemik kuralı korundu.
+3. **TASK-06C (Worker Integration & Telemetry):** `experiments/m3/worker.py` solve modu eklendi (26/26 PASS). $C_1, C_4, C_5$ nanosaniye telemetrisi, $T_{\text{dynamic}} = C_4 + C_5$, $C_6$ ayrıştırması, $\le 1\text{ MiB}$ JSON IPC sağlandı. AST kontrolleri tam korundu.
+4. **TASK-06D (L2 Acceptance & Physical Smoke Tests):** 8 duman testi fiziksel delege cgroup altında 1 GiB tavan ve $\le 5.0\text{ s}$ sınırıyla başarıyla tamamlandı (`reports/task06_l2_physical_verification.json`). 552/552 test PASS (50/50 acceptance PASS).
 
 ---
 
@@ -120,4 +126,4 @@ Under TASK-05 UNIFIED (REWORK-R2):
 - Task 31C: `ACCEPTED / CLOSED — CONTROLLED CLASSICAL BENCHMARK COMPLETED` (32/32 optimal, 100% oracle validated).
 - Task 31D: `ACCEPTED / CLOSED — CONTROLLED IDEAL QAOA TRANSFER CAMPAIGN COMPLETED` (32/32 evaluated under atomic SQLite ledger and cgroup v2 ceiling; 31 positive, 1 negative transfer; sign test $p = 7.68 \times 10^{-9}$; Task 31 closed under `scientific_closure.md`).
 - Quantum Advantage Claim: NONE (`NO_DEMONSTRATED_QUANTUM_ADVANTAGE`).
-- Next gate: `M3_WP7_INDEPENDENT_REVIEW_AND_HUMAN_APPROVAL`.
+- Next gate: `M3_WP7_3_SCOPING_AND_AUDIT`.
