@@ -1096,6 +1096,8 @@ def test_execute_guarded_case_end_to_end_with_real_guard_lifecycle(tmp_path: Pat
         cgroup_root=cgroup_root,
         startup_timeout_s=5.0,
         kill_timeout_s=2.0,
+        require_spawn_intent=False,
+        enforce_cgroup2=False,
     )
     guard_inst = CgroupV2LifecycleGuard(
         config=cfg,
@@ -1188,6 +1190,8 @@ def test_real_guard_synthetic_fs_watchdog_expiry_keeps_unknown_termination(tmp_p
         startup_timeout_s=5.0,
         watchdog_timeout_s=32.0,
         kill_timeout_s=2.0,
+        require_spawn_intent=False,
+        enforce_cgroup2=False,
     )
     guard_inst = CgroupV2LifecycleGuard(
         config=cfg,
@@ -1271,6 +1275,8 @@ def test_real_guard_synthetic_fs_cleanup_failure_produces_cleanup_failed(tmp_pat
         cgroup_root=cgroup_root,
         startup_timeout_s=5.0,
         kill_timeout_s=0.1,
+        require_spawn_intent=False,
+        enforce_cgroup2=False,
     )
     guard_inst = CgroupV2LifecycleGuard(
         config=cfg,
@@ -1540,6 +1546,8 @@ def test_task04a_s07_real_guard_synthetic_fs_passive_stall_and_watchdog(tmp_path
         startup_timeout_s=5.0,
         watchdog_timeout_s=32.0,
         kill_timeout_s=2.0,
+        require_spawn_intent=False,
+        enforce_cgroup2=False,
     )
     guard_inst = CgroupV2LifecycleGuard(
         config=cfg,
@@ -1788,6 +1796,8 @@ def test_task04c_runner_s05_unproven_rss_causality_is_blocked(tmp_path: Path) ->
         watchdog_timeout_s=32.0,
         kill_timeout_s=2.0,
         rss_poll_interval_s=0.005,
+        require_spawn_intent=False,
+        enforce_cgroup2=False,
     )
     test_proc = RssBreachingProcess()
     guard_inst = CgroupV2LifecycleGuard(

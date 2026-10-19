@@ -35,6 +35,8 @@ from experiments.m3.benchmark_ledger import (
     CaseNotFoundError,
     CaseRecord,
     CaseResultPayload,
+    CgroupIdentity,
+    CgroupIdentityAcquisitionError,
     CgroupIdentityMismatchError,
     CleanupProofRecord,
     ConflictingLedgerError,
@@ -51,8 +53,18 @@ from experiments.m3.benchmark_ledger import (
     TerminalStateImmutableError,
     TrustedCleanupProof,
     _row_to_case_record,
+    acquire_kernel_cgroup_identity,
     compute_proof_signature,
     create_mock_cleanup_proof,
+    generate_cgroup_nonce,
+    validate_cgroup_nonce,
+)
+from experiments.m3.cgroup_lifecycle_guard import (
+    CgroupGuardConfig,
+    CgroupGuardError,
+    CgroupSecurityError,
+    CgroupV2LifecycleGuard,
+    LifecycleStage,
 )
 from experiments.m3.benchmark_runner import (
     RunCaseDescriptor,
@@ -2167,3 +2179,700 @@ def test_claim_and_consume_uncommitted_connection_closure_crash_boundary(tmp_pat
     assert claimed.started_at_utc is not None
     assert reopened_ledger.is_token_consumed(token_sig) is True
     assert reopened_ledger.is_execution_id_consumed(exec_id) is True
+
+
+# ==============================================================================
+# --- 8. TASK-07C.2-C2 Tests (Durable Spawn Intent & Kernel Cgroup Identity) ---
+# ==============================================================================
+
+
+def _make_c2_manifest(manifest_id: str) -> tuple[RunManifest, str]:
+    c = make_dummy_descriptor()
+    return make_dummy_manifest(manifest_id=manifest_id, cases=(c,)), c.case_id
+
+
+def test_c2_durable_intent_committed_before_spawn(tmp_path: Path) -> None:
+    """C2-T01: Verify durable intent persistence prior to process spawn (NORM-01)."""
+    db_file = tmp_path / "ledger_c2_intent.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+    m, case_id = _make_c2_manifest("manifest-c2-intent")
+    ledger.register_run(m)
+
+    # Initial state is strictly PENDING with spawn_intent_committed = 0
+    init_rec = ledger.get_case_record("manifest-c2-intent", case_id)
+    assert init_rec is not None
+    assert init_rec.status == "PENDING"
+    assert init_rec.spawn_intent_committed == 0
+    assert init_rec.t_spawn_intent_utc is None
+    assert init_rec.admitted_at_utc is None
+
+    # Claim and consume commits spawn_intent_committed = 1 atomically
+    sig = "sig-c2-intent-000" + "0" * 30
+    exec_id = "exec-c2-intent-000"
+    claimed = ledger.claim_and_consume_case("manifest-c2-intent", case_id, sig, exec_id)
+    assert claimed.status == "RUNNING"
+    assert claimed.spawn_intent_committed == 1
+    assert claimed.t_spawn_intent_utc is not None
+    assert claimed.admitted_at_utc is None
+
+    # Verify on-disk persistence
+    conn = sqlite3.connect(db_file)
+    conn.row_factory = sqlite3.Row
+    row = conn.execute(
+        "SELECT status, spawn_intent_committed, t_spawn_intent_utc, admitted_at_utc FROM case_records WHERE case_id = ?;",
+        (case_id,),
+    ).fetchone()
+    conn.close()
+    assert row["status"] == "RUNNING"
+    assert row["spawn_intent_committed"] == 1
+    assert row["t_spawn_intent_utc"] is not None
+    assert row["admitted_at_utc"] is None
+
+    # Pre-spawn cgroup identity can also be registered before spawn
+    nonce = generate_cgroup_nonce()
+    ident = CgroupIdentity(cgroup_ino=99901, cgroup_boot_id="boot-c2-01", cgroup_mount_id=34, cgroup_nonce=nonce)
+    reg_rec = ledger.register_cgroup_identity("manifest-c2-intent", case_id, ident)
+    assert reg_rec.cgroup_ino == 99901
+    assert reg_rec.cgroup_boot_id == "boot-c2-01"
+    assert reg_rec.cgroup_mount_id == 34
+    assert reg_rec.cgroup_nonce == nonce
+    assert reg_rec.admitted_at_utc is None  # still unadmitted
+
+
+def test_c2_intent_commit_failure_prevents_spawn(tmp_path: Path) -> None:
+    """C2-T02: If intent persistence fails, process spawn is strictly blocked."""
+    spawn_called = False
+
+    def forbidden_spawn(*args: Any, **kwargs: Any) -> Any:
+        nonlocal spawn_called
+        spawn_called = True
+        raise AssertionError("Process factory MUST NOT be called when intent commit fails!")
+
+    def failing_intent_persister(slice_name: str, slice_dir: Path, identity: Any) -> None:
+        raise sqlite3.OperationalError("Simulated durable ledger failure: disk I/O error")
+
+    cgroup_root = tmp_path / "cgroup_root"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, require_spawn_intent=True, enforce_cgroup2=False),
+        process_factory=forbidden_spawn,
+        intent_persister=failing_intent_persister,
+        delegation_verifier=lambda p: True,
+    )
+
+    result = guard.run_guarded_worker("case_intent_fail", raise_on_error=False)
+    assert result.success is False
+    assert spawn_called is False
+    assert "Pre-spawn intent persistence failed" in str(result.error_message)
+
+
+def test_c2_direct_spawn_rejected_when_intent_required(tmp_path: Path) -> None:
+    """C2-T03: Direct invocation of spawn_dormant_worker raises CgroupSecurityError without intent."""
+    cgroup_root = tmp_path / "cgroup_root"
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, require_spawn_intent=True),
+    )
+    with pytest.raises(CgroupSecurityError, match="Direct worker spawn forbidden"):
+        guard.spawn_dormant_worker()
+
+
+def test_c2_crash_between_intent_and_admission_blocks_recovery(tmp_path: Path) -> None:
+    """C2-T04: Case crashed between intent commitment and admission is BLOCKED_UNADMITTED_CRASH (NORM-01, NORM-05)."""
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
+        m, case_id = _make_c2_manifest("manifest-c2-crash")
+        ledger.register_run(m)
+
+        # Claim case (intent committed: status=RUNNING, spawn_intent_committed=1, admitted_at_utc=NULL)
+        sig = "sig-c2-crash-000" + "0" * 30
+        exec_id = "exec-c2-crash-000"
+        claimed = ledger.claim_and_consume_case("manifest-c2-crash", case_id, sig, exec_id)
+        assert claimed.spawn_intent_committed == 1
+        assert claimed.admitted_at_utc is None
+
+        # Attempting mock recovery must fail closed with BlockedUnadmittedCrashError
+        proof = create_mock_cleanup_proof("manifest-c2-crash", case_id)
+        with pytest.raises(BlockedUnadmittedCrashError, match="Pre-admission crash interlock"):
+            harness.recover_orphaned_case("manifest-c2-crash", case_id, cleanup_proof=proof)
+
+        # Case remains in RUNNING status and cannot be reset or retried
+        rec = ledger.get_case_record("manifest-c2-crash", case_id)
+        assert rec is not None
+        assert rec.status == "RUNNING"
+        with pytest.raises(InvalidStateTransitionError, match="max_retries=0"):
+            ledger.reset_case_to_pending("manifest-c2-crash", case_id)
+
+
+def test_c2_missing_cgroup_identity_fields_fail_closed(tmp_path: Path) -> None:
+    """C2-T05: Missing, zero, or malformed cgroup identity fields fail closed on admission."""
+    db_file = tmp_path / "ledger_c2_ident.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+    m, case_id = _make_c2_manifest("manifest-c2-fields")
+    ledger.register_run(m)
+    ledger.claim_case("manifest-c2-fields", case_id)
+
+    # Invalid inode (0, negative, bool)
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_ino"):
+        ledger.record_cgroup_admission("manifest-c2-fields", case_id, cgroup_ino=0, cgroup_boot_id="b", cgroup_mount_id=1, cgroup_nonce="n")
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_ino"):
+        ledger.record_cgroup_admission("manifest-c2-fields", case_id, cgroup_ino=-10, cgroup_boot_id="b", cgroup_mount_id=1, cgroup_nonce="n")
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_ino"):
+        ledger.record_cgroup_admission("manifest-c2-fields", case_id, cgroup_ino=True, cgroup_boot_id="b", cgroup_mount_id=1, cgroup_nonce="n")  # type: ignore[arg-type]
+
+    # Empty boot_id
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_boot_id"):
+        ledger.record_cgroup_admission("manifest-c2-fields", case_id, cgroup_ino=1, cgroup_boot_id="", cgroup_mount_id=1, cgroup_nonce="n")
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_boot_id"):
+        ledger.record_cgroup_admission("manifest-c2-fields", case_id, cgroup_ino=1, cgroup_boot_id="   ", cgroup_mount_id=1, cgroup_nonce="n")
+
+    # Invalid mount_id (0, negative, bool)
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_mount_id"):
+        ledger.record_cgroup_admission("manifest-c2-fields", case_id, cgroup_ino=1, cgroup_boot_id="b", cgroup_mount_id=0, cgroup_nonce="n")
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_mount_id"):
+        ledger.record_cgroup_admission("manifest-c2-fields", case_id, cgroup_ino=1, cgroup_boot_id="b", cgroup_mount_id=-5, cgroup_nonce="n")
+
+    # Empty nonce
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_nonce"):
+        ledger.record_cgroup_admission("manifest-c2-fields", case_id, cgroup_ino=1, cgroup_boot_id="b", cgroup_mount_id=1, cgroup_nonce="")
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_nonce"):
+        ledger.record_cgroup_admission("manifest-c2-fields", case_id, cgroup_ino=1, cgroup_boot_id="b", cgroup_mount_id=1, cgroup_nonce="   ")
+
+
+def test_c2_mismatched_cgroup_identity_against_pre_spawn_registration(tmp_path: Path) -> None:
+    """C2-T06: Admission identity mismatching pre-spawn registered identity raises CgroupIdentityMismatchError."""
+    db_file = tmp_path / "ledger_c2_mismatch.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+    m, case_id = _make_c2_manifest("manifest-c2-mis")
+    ledger.register_run(m)
+
+    sig = "sig-c2-mis-000" + "0" * 30
+    exec_id = "exec-c2-mis-000"
+    nonce = generate_cgroup_nonce()
+    ident = CgroupIdentity(cgroup_ino=1234, cgroup_boot_id="boot-orig", cgroup_mount_id=34, cgroup_nonce=nonce)
+    ledger.claim_and_consume_case("manifest-c2-mis", case_id, sig, exec_id, cgroup_identity=ident)
+
+    # Inode mismatch
+    with pytest.raises(CgroupIdentityMismatchError, match="recorded pre-spawn identity"):
+        ledger.record_cgroup_admission("manifest-c2-mis", case_id, cgroup_ino=9999, cgroup_boot_id="boot-orig", cgroup_mount_id=34, cgroup_nonce=nonce)
+
+    # Boot ID mismatch
+    with pytest.raises(CgroupIdentityMismatchError, match="recorded pre-spawn identity"):
+        ledger.record_cgroup_admission("manifest-c2-mis", case_id, cgroup_ino=1234, cgroup_boot_id="boot-diverged", cgroup_mount_id=34, cgroup_nonce=nonce)
+
+    # Mount ID mismatch
+    with pytest.raises(CgroupIdentityMismatchError, match="recorded pre-spawn identity"):
+        ledger.record_cgroup_admission("manifest-c2-mis", case_id, cgroup_ino=1234, cgroup_boot_id="boot-orig", cgroup_mount_id=99, cgroup_nonce=nonce)
+
+    # Nonce mismatch
+    diff_nonce = generate_cgroup_nonce()
+    with pytest.raises(CgroupIdentityMismatchError, match="recorded pre-spawn identity"):
+        ledger.record_cgroup_admission("manifest-c2-mis", case_id, cgroup_ino=1234, cgroup_boot_id="boot-orig", cgroup_mount_id=34, cgroup_nonce=diff_nonce)
+
+    # Unadmitted status preserved
+    rec = ledger.get_case_record("manifest-c2-mis", case_id)
+    assert rec is not None
+    assert rec.admitted_at_utc is None
+
+    # Matching identity succeeds
+    admitted = ledger.record_cgroup_admission("manifest-c2-mis", case_id, identity=ident)
+    assert admitted.admitted_at_utc is not None
+    assert admitted.cgroup_ino == 1234
+
+
+def test_c2_nonce_uniqueness_and_expected_length() -> None:
+    """C2-T07: Generate fresh 128-bit cryptographically secure nonce with strict length and zero collisions."""
+    token = generate_cgroup_nonce()
+    assert isinstance(token, str)
+    assert len(token) == 32  # 128 bits = 16 bytes = 32 hex chars
+    assert all(c in "0123456789abcdef" for c in token)
+    assert validate_cgroup_nonce(token) is True
+
+    # Validation checks
+    assert validate_cgroup_nonce("") is False
+    assert validate_cgroup_nonce("short") is False
+    assert validate_cgroup_nonce("g" * 32) is False  # non-hex
+    assert validate_cgroup_nonce(12345) is False  # type: ignore[arg-type]
+
+    # Cryptographic uniqueness: 1,000 generated nonces must be completely unique
+    nonces = [generate_cgroup_nonce() for _ in range(1000)]
+    assert len(set(nonces)) == 1000
+
+
+def test_c2_repeated_admission_attempts_strictly_forbidden(tmp_path: Path) -> None:
+    """C2-T08: Repeated admission attempts for an already admitted case fail closed (NORM-03)."""
+    db_file = tmp_path / "ledger_c2_repeat.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+    m, case_id = _make_c2_manifest("manifest-c2-rep")
+    ledger.register_run(m)
+    ledger.claim_case("manifest-c2-rep", case_id)
+
+    nonce = generate_cgroup_nonce()
+    admitted = ledger.record_cgroup_admission(
+        "manifest-c2-rep",
+        case_id,
+        cgroup_ino=5001,
+        cgroup_boot_id="boot-rep",
+        cgroup_mount_id=34,
+        cgroup_nonce=nonce,
+        admitted_at_utc="2026-10-19T12:00:00+00:00",
+    )
+    assert admitted.admitted_at_utc == "2026-10-19T12:00:00+00:00"
+
+    # Second admission attempt must be rejected
+    with pytest.raises(InvalidStateTransitionError, match="repeated admission attempts are strictly forbidden"):
+        ledger.record_cgroup_admission(
+            "manifest-c2-rep",
+            case_id,
+            cgroup_ino=5001,
+            cgroup_boot_id="boot-rep",
+            cgroup_mount_id=34,
+            cgroup_nonce=nonce,
+            admitted_at_utc="2026-10-19T12:05:00+00:00",
+        )
+
+    # Verification: timestamp remains the original one
+    rec = ledger.get_case_record("manifest-c2-rep", case_id)
+    assert rec is not None
+    assert rec.admitted_at_utc == "2026-10-19T12:00:00+00:00"
+
+
+def test_c2_admission_without_pre_spawn_intent_rejected(tmp_path: Path) -> None:
+    """C2-T09: Case without committed pre-spawn intent (spawn_intent_committed = 0) cannot be admitted."""
+    db_file = tmp_path / "ledger_c2_no_intent.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+    m, case_id = _make_c2_manifest("manifest-c2-noint")
+    ledger.register_run(m)
+
+    # Manually set case status to RUNNING with spawn_intent_committed = 0
+    conn = sqlite3.connect(db_file)
+    conn.execute("UPDATE case_records SET status = 'RUNNING', spawn_intent_committed = 0 WHERE case_id = ?;", (case_id,))
+    conn.commit()
+    conn.close()
+
+    nonce = generate_cgroup_nonce()
+    with pytest.raises(InvalidStateTransitionError, match="pre-spawn intent was not committed"):
+        ledger.record_cgroup_admission(
+            "manifest-c2-noint",
+            case_id,
+            cgroup_ino=7001,
+            cgroup_boot_id="boot-no-intent",
+            cgroup_mount_id=34,
+            cgroup_nonce=nonce,
+        )
+
+
+def test_c2_kernel_identity_acquisition_real_host() -> None:
+    """C2-T10: Real kernel observations on /sys/fs/cgroup acquire valid identity tuple (NORM-03)."""
+    ident = acquire_kernel_cgroup_identity("/sys/fs/cgroup")
+    assert ident.cgroup_ino > 0
+    assert isinstance(ident.cgroup_boot_id, str) and len(ident.cgroup_boot_id) > 0
+    assert ident.cgroup_mount_id > 0
+    assert validate_cgroup_nonce(ident.cgroup_nonce) is True
+
+    # With enforce_cgroup2=True on the real cgroup root
+    ident_cg2 = acquire_kernel_cgroup_identity("/sys/fs/cgroup", enforce_cgroup2=True)
+    assert ident_cg2.cgroup_mount_id == ident.cgroup_mount_id
+    assert ident_cg2.cgroup_boot_id == ident.cgroup_boot_id
+
+
+def test_c2_kernel_identity_acquisition_failure_cases(tmp_path: Path) -> None:
+    """C2-T11: Failure cases for kernel identity acquisition raise CgroupIdentityAcquisitionError."""
+    # Non-existent path
+    with pytest.raises(CgroupIdentityAcquisitionError, match="Cgroup path does not exist"):
+        acquire_kernel_cgroup_identity(tmp_path / "non_existent_cgroup")
+
+    # Non-cgroup2 path when enforce_cgroup2=True
+    mock_dir = tmp_path / "mock_dir"
+    mock_dir.mkdir()
+    with pytest.raises(CgroupIdentityAcquisitionError, match="expected 'cgroup2'"):
+        acquire_kernel_cgroup_identity(mock_dir, enforce_cgroup2=True)
+
+    # Missing boot_id in proc_root
+    fake_proc = tmp_path / "fake_proc"
+    fake_proc.mkdir()
+    with pytest.raises(CgroupIdentityAcquisitionError, match="boot_id file missing"):
+        acquire_kernel_cgroup_identity(mock_dir, proc_root=fake_proc)
+
+
+def test_c2_guard_lifecycle_with_intent_and_admission(tmp_path: Path) -> None:
+    """C2-T12: End-to-end guard execution with intent persister and admission recorder."""
+    db_file = tmp_path / "ledger_e2e.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+    m, case_id = _make_c2_manifest("manifest-e2e")
+    ledger.register_run(m)
+
+    cgroup_root = tmp_path / "cgroup"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+
+    def intent_persister(slice_name: str, slice_dir: Path, identity: CgroupIdentity) -> None:
+        sig = "sig-e2e-000" + "0" * 30
+        exec_id = "exec-e2e-000"
+        ledger.claim_and_consume_case("manifest-e2e", case_id, sig, exec_id, cgroup_identity=identity)
+
+    def admission_recorder(slice_name: str, pid: int, slice_dir: Path, identity: CgroupIdentity) -> None:
+        ledger.record_cgroup_admission("manifest-e2e", case_id, identity=identity)
+
+    class FakeProc:
+        def __init__(self) -> None:
+            self.pid = 4321
+            self.returncode = 0
+            self.stdin = type("Stdin", (), {"write": lambda s: None, "flush": lambda: None})()
+        def poll(self) -> int | None:
+            return None
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+        def communicate(self, timeout: float | None = None) -> tuple[str, str]:
+            return '{"status": "SUCCESS"}', ""
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, require_spawn_intent=True, enforce_cgroup2=False),
+        process_factory=lambda *args, **kwargs: FakeProc(),
+        intent_persister=intent_persister,
+        admission_recorder=admission_recorder,
+        delegation_verifier=lambda p: True,
+    )
+
+    res = guard.run_guarded_worker("case_000", raise_on_error=False)
+    assert res.spawn_intent_committed is True
+    assert res.cgroup_identity is not None
+
+    rec = ledger.get_case_record("manifest-e2e", case_id)
+    assert rec is not None
+    assert rec.status == "RUNNING"
+    assert rec.spawn_intent_committed == 1
+    assert rec.admitted_at_utc is not None
+    assert rec.cgroup_ino == res.cgroup_identity.cgroup_ino
+    assert rec.cgroup_boot_id == res.cgroup_identity.cgroup_boot_id
+    assert rec.cgroup_mount_id == res.cgroup_identity.cgroup_mount_id
+    assert rec.cgroup_nonce == res.cgroup_identity.cgroup_nonce
+
+
+def test_c2_production_recovery_remains_fail_closed(tmp_path: Path) -> None:
+    """C2-T13: Production crash recovery APIs remain strictly fail-closed (NORM-06, NORM-07, NORM-12)."""
+    db_file = tmp_path / "ledger_c2_failclosed.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+    m, case_id = _make_c2_manifest("manifest-fc")
+    ledger.register_run(m)
+    ledger.claim_case("manifest-fc", case_id)
+
+    # Production single recovery unconditionally fails closed
+    with pytest.raises(BlockedUnverifiedCleanupError, match="Fail-closed cleanup interlock"):
+        proof = create_mock_cleanup_proof("manifest-fc", case_id)
+        ledger.recover_orphaned_case("manifest-fc", case_id, cleanup_proof=proof)
+
+    # Production batch recovery unconditionally fails closed
+    with pytest.raises(BlockedUnverifiedCleanupError, match="Fail-closed batch cleanup interlock"):
+        ledger.recover_all_orphaned_cases("manifest-fc")
+
+    # Prohibit boolean verified_cleanup
+    with pytest.raises(CrashRecoveryPreconditionError, match="Boolean verified_cleanup declaration is strictly prohibited"):
+        ledger.recover_orphaned_case("manifest-fc", case_id, verified_cleanup=True)  # type: ignore[call-arg]
+
+
+# ==============================================================================
+# C2 REWORK VERIFICATION SUITE — CLOSING AUDIT FINDINGS
+# ==============================================================================
+
+def test_rework_01_default_guard_cannot_spawn_without_durable_intent(tmp_path: Path) -> None:
+    """1. Default production guard cannot spawn without durable intent (NORM-01)."""
+    cgroup_root = tmp_path / "cgroup"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False),
+        delegation_verifier=lambda p: True,
+    )
+    # Default require_spawn_intent is True
+    assert guard.config.require_spawn_intent is True
+    assert guard._intent_persister is None
+    with pytest.raises(CgroupSecurityError, match="Durable pre-spawn intent required"):
+        guard.run_guarded_worker("case_test")
+
+
+def test_rework_02_direct_spawn_dormant_worker_cannot_bypass_gate() -> None:
+    """2. Direct spawn with caller cannot bypass the gate (NORM-01)."""
+    guard = CgroupV2LifecycleGuard()
+    assert guard.config.require_spawn_intent is True
+    with pytest.raises(CgroupSecurityError, match="Direct worker spawn forbidden"):
+        guard.spawn_dormant_worker()
+
+
+def test_rework_03_guarded_case_runner_enforces_gate(tmp_path: Path) -> None:
+    """3. guarded_case_runner enforces the gate (fails without ledger, wires with ledger)."""
+    from experiments.m3.guarded_case_runner import execute_guarded_case, GuardedCaseRunnerError
+    from experiments.m3.budget_decision_engine import OracleEvidence
+
+    cgroup_root = tmp_path / "cgroup"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+
+    # Calling execute_guarded_case without ledger or persister fails closed
+    with pytest.raises(GuardedCaseRunnerError, match="Durable pre-spawn intent required"):
+        execute_guarded_case(
+            case_id="case_101",
+            manifest_id="manifest_101",
+            oracle=OracleEvidence(oracle_evaluated=False),
+        )
+
+    # Calling with ledger wires intent persister and admission recorder
+    db_file = tmp_path / "ledger_runner.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+    m, case_id = _make_c2_manifest("man_101")
+    ledger.register_run(m)
+
+    class FakeProc:
+        def __init__(self) -> None:
+            self.pid = 9991
+            self.returncode = 0
+            self.stdin = type("Stdin", (), {"write": lambda s: None, "flush": lambda: None})()
+        def poll(self) -> int | None:
+            return None
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+        def communicate(self, timeout: float | None = None) -> tuple[str, str]:
+            return '{"status": "SUCCESS", "is_feasible": true, "c4_duration_ns": 1, "c5_duration_ns": 1, "makespan": 1.0, "schedule": []}', ""
+
+    custom_guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False),
+        process_factory=lambda *a, **kw: FakeProc(),
+        delegation_verifier=lambda p: True,
+    )
+    assert custom_guard.config.require_spawn_intent is True
+    assert custom_guard._intent_persister is None
+
+    result = execute_guarded_case(
+        case_id=case_id,
+        manifest_id="man_101",
+        slice_name="case_101",
+        oracle=OracleEvidence(oracle_evaluated=True, is_feasible=True, makespan=1.0),
+        guard=custom_guard,
+        ledger=ledger,
+        rss_peak_bytes=1000,
+    )
+    assert custom_guard._intent_persister is not None
+    assert custom_guard._admission_recorder is not None
+    rec = ledger.get_case_record("man_101", case_id)
+    assert rec is not None
+    assert rec.spawn_intent_committed == 1
+    assert rec.admitted_at_utc is not None
+
+
+def test_rework_04_intent_persistence_failure_prevents_process_creation(tmp_path: Path) -> None:
+    """4. Intent persistence failure prevents process creation (NORM-01)."""
+    cgroup_root = tmp_path / "cgroup"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+
+    spawn_called = False
+
+    def failing_persister(slice_name: str, slice_dir: Path, identity: CgroupIdentity) -> None:
+        raise RuntimeError("Ledger storage failure on durable commit")
+
+    def fake_factory(*args: Any, **kwargs: Any) -> Any:
+        nonlocal spawn_called
+        spawn_called = True
+        raise AssertionError("Process factory MUST NOT be invoked when intent persistence fails!")
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False),
+        process_factory=fake_factory,
+        intent_persister=failing_persister,
+        delegation_verifier=lambda p: True,
+    )
+
+    with pytest.raises(CgroupGuardError, match="Pre-spawn intent persistence failed"):
+        guard.run_guarded_worker("case_fail_spawn")
+
+    assert spawn_called is False, "Worker process was spawned despite intent persistence failure!"
+
+
+def test_rework_05_pinned_descriptor_survives_until_admission(tmp_path: Path) -> None:
+    """5. Pinned descriptor survives across spawn until admission and is valid (NORM-03)."""
+    cgroup_root = tmp_path / "cgroup"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+
+    captured_slice_fd: int | None = None
+    captured_fd_stat: os.stat_result | None = None
+
+    class FakeProc:
+        def __init__(self) -> None:
+            self.pid = 8881
+            self.returncode = 0
+            self.stdin = type("Stdin", (), {"write": lambda s: None, "flush": lambda: None})()
+        def poll(self) -> int | None:
+            return None
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+        def communicate(self, timeout: float | None = None) -> tuple[str, str]:
+            return '{"status": "SUCCESS"}', ""
+
+    def mock_admission_recorder(s_name: str, pid: int, s_dir: Path, identity: CgroupIdentity) -> None:
+        nonlocal captured_slice_fd, captured_fd_stat
+        captured_slice_fd = guard._active_slice_fd
+        assert captured_slice_fd is not None
+        captured_fd_stat = os.fstat(captured_slice_fd)
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False),
+        process_factory=lambda *a, **kw: FakeProc(),
+        intent_persister=lambda s, d, i: None,
+        admission_recorder=mock_admission_recorder,
+        delegation_verifier=lambda p: True,
+    )
+
+    res = guard.run_guarded_worker("case_pinned_fd", raise_on_error=False)
+    assert captured_slice_fd is not None
+    assert captured_fd_stat is not None
+    assert captured_fd_stat.st_ino > 0
+    # After run_guarded_worker completes, the pinned descriptor is closed and reset to None
+    assert guard._active_slice_fd is None
+    with pytest.raises(OSError) as exc_info:
+        os.fstat(captured_slice_fd)
+    assert exc_info.value.errno == 9  # EBADF
+
+
+def test_rework_06_identity_mismatch_after_attachment_rejected(tmp_path: Path) -> None:
+    """6. Identity mismatch after attachment is rejected fail-closed (NORM-03, NORM-04)."""
+    cgroup_root = tmp_path / "cgroup"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+
+    class FakeProc:
+        def __init__(self) -> None:
+            self.pid = 7771
+            self.returncode = 0
+            self.stdin = type("Stdin", (), {"write": lambda s: None, "flush": lambda: None})()
+        def poll(self) -> int | None:
+            return None
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+        def communicate(self, timeout: float | None = None) -> tuple[str, str]:
+            return '{"status": "SUCCESS"}', ""
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False),
+        process_factory=lambda *a, **kw: FakeProc(),
+        intent_persister=lambda s, d, i: None,
+        delegation_verifier=lambda p: True,
+    )
+
+    original_acquire = guard.acquire_cgroup_identity
+    call_count = 0
+
+    def mock_acquire(s_dir: Path, *, dir_fd: int | None = None, nonce: str | None = None, enforce_cgroup2: bool | None = None) -> CgroupIdentity:
+        nonlocal call_count
+        call_count += 1
+        real_id = original_acquire(s_dir, dir_fd=dir_fd, nonce=nonce, enforce_cgroup2=enforce_cgroup2)
+        if call_count == 2:
+            # Tamper with post-attachment identity
+            return CgroupIdentity(
+                cgroup_ino=real_id.cgroup_ino + 999999,
+                cgroup_mount_id=real_id.cgroup_mount_id,
+                cgroup_boot_id=real_id.cgroup_boot_id,
+                cgroup_nonce=real_id.cgroup_nonce,
+            )
+        return real_id
+
+    guard.acquire_cgroup_identity = mock_acquire
+
+    with pytest.raises(CgroupSecurityError, match="Post-attachment cgroup inode mismatch"):
+        guard.run_guarded_worker("case_mismatch")
+
+
+def test_rework_07_simulated_inode_path_replacement_aba_rejected(tmp_path: Path) -> None:
+    """7. Simulated inode/path replacement (ABA race) is rejected fail-closed (NORM-03)."""
+    cgroup_root = tmp_path / "cgroup"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+
+    class FakeProc:
+        def __init__(self) -> None:
+            self.pid = 6661
+            self.returncode = 0
+            self.stdin = type("Stdin", (), {"write": lambda s: None, "flush": lambda: None})()
+        def poll(self) -> int | None:
+            return None
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+        def communicate(self, timeout: float | None = None) -> tuple[str, str]:
+            return '{"status": "SUCCESS"}', ""
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False),
+        process_factory=lambda *a, **kw: FakeProc(),
+        intent_persister=lambda s, d, i: None,
+        delegation_verifier=lambda p: True,
+    )
+
+    original_attach = guard.attach_and_verify_pid
+
+    def tampered_attach(s_dir: Path, pid: int) -> None:
+        # Simulate ABA: delete directory and re-create it at the same path
+        # The pinned descriptor still points to the old unlinked directory,
+        # but os.stat(s_dir) will see the new directory with a different inode!
+        for child in s_dir.iterdir():
+            child.unlink()
+        s_dir.rmdir()
+        s_dir.mkdir()
+        (s_dir / "cgroup.procs").write_text(f"{pid}\n", encoding="utf-8")
+        (s_dir / "cgroup.events").write_text("populated 1\n", encoding="utf-8")
+        (s_dir / "cgroup.kill").write_text("0\n", encoding="utf-8")
+        (s_dir / "memory.events").write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+        (s_dir / "memory.max").write_text("1073741824\n", encoding="utf-8")
+        (s_dir / "memory.swap.max").write_text("0\n", encoding="utf-8")
+        (s_dir / "memory.peak").write_text("1000\n", encoding="utf-8")
+
+    guard.attach_and_verify_pid = tampered_attach
+
+    with pytest.raises(CgroupSecurityError, match="ABA replacement detected"):
+        guard.run_guarded_worker("case_aba")
+
+
+def test_rework_08_non_cgroup2_path_rejected(tmp_path: Path) -> None:
+    """8. Non-cgroup2 path is rejected when enforce_cgroup2 is True (NORM-03)."""
+    non_cgroup_dir = tmp_path / "regular_dir"
+    non_cgroup_dir.mkdir()
+
+    with pytest.raises(CgroupIdentityAcquisitionError, match="expected 'cgroup2'"):
+        acquire_kernel_cgroup_identity(non_cgroup_dir, enforce_cgroup2=True)
+
+
+def test_rework_09_descriptor_cleanup_on_exceptions(tmp_path: Path) -> None:
+    """9. Pinned directory descriptor is closed deterministically on exceptions."""
+    cgroup_root = tmp_path / "cgroup"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+
+    captured_fd: int | None = None
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False),
+        delegation_verifier=lambda p: True,
+    )
+
+    def failing_set_limits(s_dir: Path) -> None:
+        nonlocal captured_fd
+        captured_fd = guard._active_slice_fd
+        assert captured_fd is not None
+        assert os.fstat(captured_fd).st_ino > 0
+        raise RuntimeError("Injected limit configuration failure!")
+
+    guard.set_limits = failing_set_limits
+
+    with pytest.raises(RuntimeError, match="Injected limit configuration failure"):
+        guard.run_guarded_worker("case_cleanup_on_exc")
+
+    assert captured_fd is not None
+    assert guard._active_slice_fd is None
+    with pytest.raises(OSError) as exc_info:
+        os.fstat(captured_fd)
+    assert exc_info.value.errno == 9  # EBADF
+
+
+def test_rework_10_c1_recovery_remains_fail_closed(tmp_path: Path) -> None:
+    """10. C1 recovery remains unconditionally fail-closed with BlockedUnverifiedCleanupError."""
+    db_file = tmp_path / "ledger_c1_fc.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+    m, case_id = _make_c2_manifest("man_fc")
+    ledger.register_run(m)
+    ledger.claim_case("man_fc", case_id)
+
+    with pytest.raises(BlockedUnverifiedCleanupError, match="Fail-closed cleanup interlock"):
+        ledger.recover_orphaned_case("man_fc", case_id, cleanup_proof=create_mock_cleanup_proof("man_fc", case_id))
+
+    with pytest.raises(BlockedUnverifiedCleanupError, match="Fail-closed batch cleanup interlock"):
+        ledger.recover_all_orphaned_cases("man_fc")

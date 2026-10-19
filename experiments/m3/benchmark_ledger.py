@@ -36,7 +36,9 @@ from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
+import os
 from pathlib import Path
+import secrets
 import sqlite3
 from typing import Any, Iterator, Mapping, Sequence
 import uuid
@@ -314,6 +316,10 @@ class CgroupIdentityMismatchError(BenchmarkLedgerError):
     """Raised when cgroup inode, boot_id, or mount_id does not match recorded pre-spawn tuple (NORM-03)."""
 
 
+class CgroupIdentityAcquisitionError(BenchmarkLedgerError):
+    """Raised when kernel-backed cgroup identity cannot be reliably acquired (NORM-03)."""
+
+
 class PidfdIdentityMismatchError(BenchmarkLedgerError):
     """Raised when target process starttime does not match recorded spawn starttime (NORM-02)."""
 
@@ -559,6 +565,43 @@ class ConsumedCleanupRecord:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class CgroupIdentity:
+    """Immutable kernel-backed cgroup identity tuple (NORM-03).
+
+    SliceIdentity = (boot_id, mount_id, cgroup_ino, nonce)
+    """
+
+    cgroup_ino: int
+    cgroup_boot_id: str
+    cgroup_mount_id: int
+    cgroup_nonce: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.cgroup_ino, int) or isinstance(self.cgroup_ino, bool) or self.cgroup_ino <= 0:
+            raise LedgerIntegrityError(
+                f"Invalid cgroup_ino: must be a positive integer, got {self.cgroup_ino!r}"
+            )
+        if not isinstance(self.cgroup_boot_id, str) or not self.cgroup_boot_id.strip():
+            raise LedgerIntegrityError(
+                f"Invalid cgroup_boot_id: must be a non-empty string, got {self.cgroup_boot_id!r}"
+            )
+        if not isinstance(self.cgroup_mount_id, int) or isinstance(self.cgroup_mount_id, bool) or self.cgroup_mount_id <= 0:
+            raise LedgerIntegrityError(
+                f"Invalid cgroup_mount_id: must be a positive integer, got {self.cgroup_mount_id!r}"
+            )
+        if not isinstance(self.cgroup_nonce, str) or not self.cgroup_nonce.strip():
+            raise LedgerIntegrityError(
+                f"Invalid cgroup_nonce: must be a non-empty string, got {self.cgroup_nonce!r}"
+            )
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    def to_tuple(self) -> tuple[int, str, int, str]:
+        return (self.cgroup_ino, self.cgroup_boot_id, self.cgroup_mount_id, self.cgroup_nonce)
+
+
 def compute_proof_signature(
     *,
     proof_id: str,
@@ -639,6 +682,157 @@ def create_mock_cleanup_proof(
 
 
 # --- Helper Functions ---
+
+
+def generate_cgroup_nonce() -> str:
+    """Generate a fresh cryptographically secure 128-bit random token (32 hex characters)."""
+    return secrets.token_hex(16)
+
+
+def validate_cgroup_nonce(nonce: str) -> bool:
+    """Validate that a nonce is a non-empty string representing 128 bits (32 hex characters)."""
+    if not isinstance(nonce, str):
+        return False
+    s = nonce.strip()
+    return len(s) == 32 and all(c in "0123456789abcdefABCDEF" for c in s)
+
+
+def acquire_kernel_cgroup_identity(
+    cgroup_path: Path | str,
+    *,
+    proc_root: Path | str = "/proc",
+    dir_fd: int | None = None,
+    nonce: str | None = None,
+    enforce_cgroup2: bool = False,
+) -> CgroupIdentity:
+    """Acquire cgroup slice identity tuple from kernel observations (NORM-03).
+
+    SliceIdentity = (boot_id, mount_id, cgroup_ino, nonce)
+
+    Observes:
+    - cgroup_ino: Obtained via os.fstat on directory descriptor (O_PATH | O_DIRECTORY | O_CLOEXEC).
+    - boot_id: Read from {proc_root}/sys/kernel/random/boot_id.
+    - mount_id: Resolved from {proc_root}/self/mountinfo matching cgroup path.
+    - nonce: Fresh cryptographically secure 128-bit random token (32 hex characters).
+    """
+    path = Path(cgroup_path)
+    if not path.exists():
+        raise CgroupIdentityAcquisitionError(f"Cgroup path does not exist: {path}")
+
+    # 1. Open directory descriptor with O_PATH | O_DIRECTORY | O_CLOEXEC and fstat inode
+    close_fd = False
+    if dir_fd is None:
+        try:
+            fd = os.open(str(path), os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+            close_fd = True
+        except Exception as exc:
+            raise CgroupIdentityAcquisitionError(
+                f"Failed to open cgroup directory descriptor for {path}: {exc}"
+            ) from exc
+    else:
+        fd = dir_fd
+
+    try:
+        st = os.fstat(fd)
+        cgroup_ino = st.st_ino
+        if not isinstance(cgroup_ino, int) or cgroup_ino <= 0:
+            raise CgroupIdentityAcquisitionError(
+                f"Kernel returned invalid inode {cgroup_ino!r} for cgroup slice {path}"
+            )
+    except Exception as exc:
+        raise CgroupIdentityAcquisitionError(
+            f"Failed to stat cgroup directory {path}: {exc}"
+        ) from exc
+    finally:
+        if close_fd:
+            try:
+                os.close(fd)
+            except Exception:
+                pass
+
+    # 2. Read boot_id from {proc_root}/sys/kernel/random/boot_id
+    boot_id_path = Path(proc_root) / "sys" / "kernel" / "random" / "boot_id"
+    if not boot_id_path.exists():
+        raise CgroupIdentityAcquisitionError(
+            f"Host kernel boot_id file missing at {boot_id_path}"
+        )
+    try:
+        raw_boot = boot_id_path.read_text(encoding="utf-8").strip()
+    except Exception as exc:
+        raise CgroupIdentityAcquisitionError(
+            f"Failed to read kernel boot_id from {boot_id_path}: {exc}"
+        ) from exc
+    if not raw_boot:
+        raise CgroupIdentityAcquisitionError(
+            f"Host kernel boot_id is empty at {boot_id_path}"
+        )
+    boot_id = raw_boot
+
+    # 3. Resolve mount_id from {proc_root}/self/mountinfo
+    mountinfo_path = Path(proc_root) / "self" / "mountinfo"
+    if not mountinfo_path.exists():
+        raise CgroupIdentityAcquisitionError(
+            f"Mountinfo file missing at {mountinfo_path}"
+        )
+    try:
+        resolved_target = path.resolve()
+        best_mount_id: int | None = None
+        best_mount_len = -1
+        matched_fstype: str | None = None
+
+        with open(mountinfo_path, "r", encoding="utf-8") as f:
+            for line in f:
+                parts = line.strip().split()
+                if len(parts) < 5:
+                    continue
+                try:
+                    m_id = int(parts[0])
+                except ValueError:
+                    continue
+                mount_point = Path(parts[4]).resolve()
+                try:
+                    resolved_target.relative_to(mount_point)
+                    match_len = len(str(mount_point))
+                    if match_len > best_mount_len:
+                        best_mount_len = match_len
+                        best_mount_id = m_id
+                        if "-" in parts:
+                            sep_idx = parts.index("-")
+                            if len(parts) > sep_idx + 1:
+                                matched_fstype = parts[sep_idx + 1]
+                except ValueError:
+                    continue
+
+        if best_mount_id is None:
+            raise CgroupIdentityAcquisitionError(
+                f"Could not resolve mount_id for path {path} in {mountinfo_path}"
+            )
+        if enforce_cgroup2 and matched_fstype != "cgroup2":
+            raise CgroupIdentityAcquisitionError(
+                f"Path {path} is mounted on filesystem type {matched_fstype!r}, expected 'cgroup2'"
+            )
+        mount_id = best_mount_id
+    except CgroupIdentityAcquisitionError:
+        raise
+    except Exception as exc:
+        raise CgroupIdentityAcquisitionError(
+            f"Failed to parse mountinfo at {mountinfo_path}: {exc}"
+        ) from exc
+
+    # 4. Generate or validate 128-bit nonce
+    if nonce is None:
+        cgroup_nonce = generate_cgroup_nonce()
+    else:
+        if not isinstance(nonce, str) or not nonce.strip():
+            raise LedgerIntegrityError(f"Invalid cgroup_nonce: must be non-empty string, got {nonce!r}")
+        cgroup_nonce = nonce.strip()
+
+    return CgroupIdentity(
+        cgroup_ino=cgroup_ino,
+        cgroup_boot_id=boot_id,
+        cgroup_mount_id=mount_id,
+        cgroup_nonce=cgroup_nonce,
+    )
 
 
 def _utc_now_iso() -> str:
@@ -1148,17 +1342,20 @@ class BenchmarkLedger:
         case_id: str,
         token_signature: str,
         execution_id: str,
+        *,
+        cgroup_identity: CgroupIdentity | Mapping[str, Any] | None = None,
     ) -> CaseRecord:
         """Atomically claim a PENDING case to RUNNING and record authorization token consumption.
 
-        Governing Invariant (TASK-07C.1 / BC-04 / BC-06):
+        Governing Invariant (TASK-07C.1 / BC-04 / BC-06 / NORM-01 / NORM-03):
         - A single atomic transaction:
           1. Validates inputs (non-empty strings, valid types).
           2. Verifies case exists and is strictly in PENDING state.
           3. Enforces uniqueness of token_signature (prevents token reuse/replay).
           4. Enforces uniqueness of execution_id (prevents execution ID replay).
           5. Records consumption in `consumed_authorizations` bound to (manifest_id, case_id).
-          6. Transitions `case_records.status` to 'RUNNING' with started_at_utc.
+          6. Transitions `case_records.status` to 'RUNNING' with started_at_utc and spawn_intent_committed = 1.
+          7. If cgroup_identity is provided, durably registers the pre-spawn identity tuple.
         - Fail-closed: On any failure, all modifications roll back atomically,
           preserving the case in PENDING status with zero consumption recorded.
 
@@ -1167,6 +1364,7 @@ class BenchmarkLedger:
             case_id: The case identifier.
             token_signature: The cryptographic signature of the authorization token.
             execution_id: The unique execution identifier.
+            cgroup_identity: Optional kernel-backed cgroup identity tuple.
 
         Returns:
             The updated CaseRecord in RUNNING status.
@@ -1186,6 +1384,36 @@ class BenchmarkLedger:
             raise LedgerIntegrityError(f"Invalid token_signature: must be non-empty string, got {token_signature!r}")
         if not isinstance(execution_id, str) or not execution_id.strip():
             raise LedgerIntegrityError(f"Invalid execution_id: must be non-empty string, got {execution_id!r}")
+
+        ino: int | None = None
+        boot: str | None = None
+        mnt: int | None = None
+        nonce: str | None = None
+        if cgroup_identity is not None:
+            if isinstance(cgroup_identity, CgroupIdentity):
+                ino = cgroup_identity.cgroup_ino
+                boot = cgroup_identity.cgroup_boot_id.strip()
+                mnt = cgroup_identity.cgroup_mount_id
+                nonce = cgroup_identity.cgroup_nonce.strip()
+            elif isinstance(cgroup_identity, Mapping):
+                ino = cgroup_identity.get("cgroup_ino")
+                b_val = cgroup_identity.get("cgroup_boot_id")
+                boot = b_val.strip() if isinstance(b_val, str) else None
+                mnt = cgroup_identity.get("cgroup_mount_id")
+                n_val = cgroup_identity.get("cgroup_nonce")
+                nonce = n_val.strip() if isinstance(n_val, str) else None
+            else:
+                raise LedgerIntegrityError(
+                    f"Invalid cgroup_identity type: expected CgroupIdentity or mapping, got {type(cgroup_identity).__name__}"
+                )
+            if not isinstance(ino, int) or isinstance(ino, bool) or ino <= 0:
+                raise LedgerIntegrityError(f"Invalid cgroup_ino: must be positive integer, got {ino!r}")
+            if not isinstance(boot, str) or not boot:
+                raise LedgerIntegrityError(f"Invalid cgroup_boot_id: must be non-empty string, got {boot!r}")
+            if not isinstance(mnt, int) or isinstance(mnt, bool) or mnt <= 0:
+                raise LedgerIntegrityError(f"Invalid cgroup_mount_id: must be positive integer, got {mnt!r}")
+            if not isinstance(nonce, str) or not nonce:
+                raise LedgerIntegrityError(f"Invalid cgroup_nonce: must be non-empty string, got {nonce!r}")
 
         token_sig = token_signature.strip()
         exec_id = execution_id.strip()
@@ -1253,15 +1481,130 @@ class BenchmarkLedger:
                     ) from exc
                 raise LedgerIntegrityError(f"Ledger integrity violation: {exc}") from exc
 
-            cursor.execute(
-                "UPDATE case_records SET status = 'RUNNING', started_at_utc = ?, "
-                "spawn_intent_committed = 1, t_spawn_intent_utc = ? "
-                "WHERE manifest_id = ? AND case_id = ? AND status = 'PENDING';",
-                (now_utc, now_utc, manifest_id_clean, case_id_clean),
-            )
+            if cgroup_identity is not None:
+                cursor.execute(
+                    "UPDATE case_records SET status = 'RUNNING', started_at_utc = ?, "
+                    "spawn_intent_committed = 1, t_spawn_intent_utc = ?, "
+                    "cgroup_ino = ?, cgroup_boot_id = ?, cgroup_mount_id = ?, cgroup_nonce = ? "
+                    "WHERE manifest_id = ? AND case_id = ? AND status = 'PENDING';",
+                    (now_utc, now_utc, ino, boot, mnt, nonce, manifest_id_clean, case_id_clean),
+                )
+            else:
+                cursor.execute(
+                    "UPDATE case_records SET status = 'RUNNING', started_at_utc = ?, "
+                    "spawn_intent_committed = 1, t_spawn_intent_utc = ? "
+                    "WHERE manifest_id = ? AND case_id = ? AND status = 'PENDING';",
+                    (now_utc, now_utc, manifest_id_clean, case_id_clean),
+                )
             if cursor.rowcount != 1:
                 raise InvalidStateTransitionError(
                     f"Atomic claim race: rowcount was {cursor.rowcount}, expected 1"
+                )
+
+            cursor.execute(
+                "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
+                (manifest_id_clean, case_id_clean),
+            )
+            updated_row = cursor.fetchone()
+            assert updated_row is not None
+            return _row_to_case_record(updated_row)
+
+    def register_cgroup_identity(
+        self,
+        manifest_id: str,
+        case_id: str,
+        identity: CgroupIdentity | Mapping[str, Any],
+    ) -> CaseRecord:
+        """Durably register kernel-backed cgroup identity before worker spawn (NORM-03).
+
+        Requires case in RUNNING status with committed spawn intent (spawn_intent_committed = 1).
+        Registers cgroup_ino, cgroup_boot_id, cgroup_mount_id, cgroup_nonce while leaving
+        admitted_at_utc NULL (pre-admission state, MAY_HAVE_SPAWNED).
+        """
+        if not isinstance(manifest_id, str) or not manifest_id.strip():
+            raise LedgerIntegrityError(f"Invalid manifest_id: must be non-empty string, got {manifest_id!r}")
+        if not isinstance(case_id, str) or not case_id.strip():
+            raise LedgerIntegrityError(f"Invalid case_id: must be non-empty string, got {case_id!r}")
+
+        manifest_id_clean = manifest_id.strip()
+        case_id_clean = case_id.strip()
+
+        if isinstance(identity, CgroupIdentity):
+            ino = identity.cgroup_ino
+            boot = identity.cgroup_boot_id.strip()
+            mnt = identity.cgroup_mount_id
+            nonce = identity.cgroup_nonce.strip()
+        elif isinstance(identity, Mapping):
+            ino = identity.get("cgroup_ino")
+            b_val = identity.get("cgroup_boot_id")
+            boot = b_val.strip() if isinstance(b_val, str) else None
+            mnt = identity.get("cgroup_mount_id")
+            n_val = identity.get("cgroup_nonce")
+            nonce = n_val.strip() if isinstance(n_val, str) else None
+        else:
+            raise LedgerIntegrityError(
+                f"Invalid identity type for case {case_id_clean!r}: expected CgroupIdentity or mapping, got {type(identity).__name__}"
+            )
+
+        if not isinstance(ino, int) or isinstance(ino, bool) or ino <= 0:
+            raise LedgerIntegrityError(f"Invalid cgroup_ino: must be positive integer, got {ino!r}")
+        if not isinstance(boot, str) or not boot:
+            raise LedgerIntegrityError(f"Invalid cgroup_boot_id: must be non-empty string, got {boot!r}")
+        if not isinstance(mnt, int) or isinstance(mnt, bool) or mnt <= 0:
+            raise LedgerIntegrityError(f"Invalid cgroup_mount_id: must be positive integer, got {mnt!r}")
+        if not isinstance(nonce, str) or not nonce:
+            raise LedgerIntegrityError(f"Invalid cgroup_nonce: must be non-empty string, got {nonce!r}")
+
+        with self._transaction(immediate=True) as cursor:
+            cursor.execute(
+                "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
+                (manifest_id_clean, case_id_clean),
+            )
+            row = cursor.fetchone()
+            if row is None:
+                raise CaseNotFoundError(f"Case {case_id_clean!r} not found in run {manifest_id_clean!r}")
+
+            status = str(row["status"])
+            if status != "RUNNING":
+                raise InvalidStateTransitionError(
+                    f"Cannot register cgroup identity for case {case_id_clean!r}: status is {status!r}, expected 'RUNNING'"
+                )
+
+            keys = row.keys()
+            spawn_intent = int(row["spawn_intent_committed"]) if "spawn_intent_committed" in keys and row["spawn_intent_committed"] is not None else 0
+            if spawn_intent != 1:
+                raise InvalidStateTransitionError(
+                    f"Cannot register cgroup identity for case {case_id_clean!r}: spawn intent was not committed (spawn_intent_committed=0)"
+                )
+
+            # Check if identity was already registered
+            existing_ino = row["cgroup_ino"] if "cgroup_ino" in keys else None
+            if existing_ino is not None:
+                existing_boot = str(row["cgroup_boot_id"]) if row["cgroup_boot_id"] is not None else ""
+                existing_mnt = row["cgroup_mount_id"] if "cgroup_mount_id" in keys else None
+                existing_nonce = str(row["cgroup_nonce"]) if row["cgroup_nonce"] is not None else ""
+                if (
+                    existing_ino != ino
+                    or existing_boot != boot
+                    or existing_mnt != mnt
+                    or existing_nonce != nonce
+                ):
+                    raise CgroupIdentityMismatchError(
+                        f"Cannot register conflicting cgroup identity for case {case_id_clean!r}: "
+                        f"existing=({existing_ino}, {existing_boot!r}, {existing_mnt}, {existing_nonce!r}), "
+                        f"incoming=({ino}, {boot!r}, {mnt}, {nonce!r})"
+                    )
+                return _row_to_case_record(row)
+
+            cursor.execute(
+                "UPDATE case_records SET cgroup_ino = ?, cgroup_boot_id = ?, "
+                "cgroup_mount_id = ?, cgroup_nonce = ? "
+                "WHERE manifest_id = ? AND case_id = ? AND status = 'RUNNING';",
+                (ino, boot, mnt, nonce, manifest_id_clean, case_id_clean),
+            )
+            if cursor.rowcount != 1:
+                raise InvalidStateTransitionError(
+                    f"Atomic identity registration race: rowcount was {cursor.rowcount}, expected 1"
                 )
 
             cursor.execute(
@@ -1359,21 +1702,31 @@ class BenchmarkLedger:
         manifest_id: str,
         case_id: str,
         *,
-        cgroup_ino: int,
-        cgroup_boot_id: str,
-        cgroup_mount_id: int,
-        cgroup_nonce: str,
+        identity: CgroupIdentity | None = None,
+        cgroup_ino: int | None = None,
+        cgroup_boot_id: str | None = None,
+        cgroup_mount_id: int | None = None,
+        cgroup_nonce: str | None = None,
         admitted_at_utc: str | None = None,
     ) -> CaseRecord:
         """Atomically record cgroup admission timestamp and immutable cgroup identity tuple.
 
-        Governing Invariants (NORM-03, NORM-05, TB-02):
+        Governing Invariants (NORM-01, NORM-03, NORM-05, TB-02):
         - Bridges the pre-admission gap [T_spawn, T_admitted].
         - Transitions the case from unadmitted (MAY_HAVE_SPAWNED) to admitted cgroup slice.
+        - Requires committed pre-spawn intent (spawn_intent_committed = 1).
+        - Strictly prevents repeated admission attempts (fail-closed if already admitted).
+        - Verifies identity matches any recorded pre-spawn identity tuple (NORM-03).
         - Durably records the cgroup identity tuple:
           SliceIdentity = (boot_id, mount_id, cgroup_ino, nonce)
         - Strictly requires all 4 identity tuple fields. Partial or null fields are rejected fail-closed.
         """
+        if identity is not None:
+            cgroup_ino = identity.cgroup_ino
+            cgroup_boot_id = identity.cgroup_boot_id
+            cgroup_mount_id = identity.cgroup_mount_id
+            cgroup_nonce = identity.cgroup_nonce
+
         # Strictly validate all 4 identity fields (Codex High Finding 1)
         if not isinstance(cgroup_ino, int) or isinstance(cgroup_ino, bool) or cgroup_ino <= 0:
             raise LedgerIntegrityError(
@@ -1407,6 +1760,37 @@ class BenchmarkLedger:
                 raise InvalidStateTransitionError(
                     f"Cannot record admission for case {case_id!r}: status is {current_status!r}, expected 'RUNNING'"
                 )
+
+            keys = row.keys()
+            spawn_intent = int(row["spawn_intent_committed"]) if "spawn_intent_committed" in keys and row["spawn_intent_committed"] is not None else 0
+            if spawn_intent != 1:
+                raise InvalidStateTransitionError(
+                    f"Cannot record admission for case {case_id!r}: pre-spawn intent was not committed (spawn_intent_committed=0)"
+                )
+
+            existing_admitted = row["admitted_at_utc"] if "admitted_at_utc" in keys else None
+            if existing_admitted is not None:
+                raise InvalidStateTransitionError(
+                    f"Cannot record admission for case {case_id!r}: case was already admitted at {existing_admitted}; "
+                    f"repeated admission attempts are strictly forbidden."
+                )
+
+            rec_ino = row["cgroup_ino"] if "cgroup_ino" in keys else None
+            if rec_ino is not None:
+                rec_boot = str(row["cgroup_boot_id"]) if row["cgroup_boot_id"] is not None else ""
+                rec_mount = row["cgroup_mount_id"] if "cgroup_mount_id" in keys else None
+                rec_nonce = str(row["cgroup_nonce"]) if row["cgroup_nonce"] is not None else ""
+                if (
+                    rec_ino != cgroup_ino
+                    or rec_boot != cgroup_boot_id.strip()
+                    or rec_mount != cgroup_mount_id
+                    or rec_nonce != cgroup_nonce.strip()
+                ):
+                    raise CgroupIdentityMismatchError(
+                        f"Cgroup identity mismatch for case {case_id!r}: recorded pre-spawn identity "
+                        f"({rec_ino}, {rec_boot!r}, {rec_mount}, {rec_nonce!r}) does not match admission identity "
+                        f"({cgroup_ino}, {cgroup_boot_id.strip()!r}, {cgroup_mount_id}, {cgroup_nonce.strip()!r})"
+                    )
 
             cursor.execute(
                 "UPDATE case_records SET admitted_at_utc = ?, cgroup_ino = ?, "

@@ -184,6 +184,8 @@ def mock_guard_env(tmp_path: Path):
         startup_timeout_s=1.0,  # Fast timeout for tests
         reap_timeout_s=0.5,
         kill_timeout_s=0.5,
+        require_spawn_intent=False,
+        enforce_cgroup2=False,
     )
 
     killed_pids: list[tuple[int, int]] = []
@@ -2806,6 +2808,8 @@ def test_task04b_15_rss_ceiling_bytes_decoupled_from_memory_max(
         cgroup_root=root,
         expected_memory_max=1610612736,  # 1.5 GiB in cgroup
         rss_ceiling_bytes=1073741824,   # 1.0 GiB supervisor ceiling
+        require_spawn_intent=False,
+        enforce_cgroup2=False,
     )
 
     proc = FakeProcess(

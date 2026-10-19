@@ -35,6 +35,14 @@ import sys
 import time
 from typing import Any, Callable, Mapping, Sequence, TextIO
 
+from experiments.m3.benchmark_ledger import (
+    CgroupIdentity,
+    CgroupIdentityAcquisitionError,
+    acquire_kernel_cgroup_identity,
+    generate_cgroup_nonce,
+    validate_cgroup_nonce,
+)
+
 # --- Constants & Policies ---
 EXPECTED_MEMORY_MAX: int = 1073741824  # 1 GiB = 1024 MiB
 EXPECTED_MEMORY_SWAP_MAX: int = 0
@@ -145,6 +153,8 @@ class CgroupGuardConfig:
     watchdog_timeout_s: float = DEFAULT_WATCHDOG_TIMEOUT_S
     rss_poll_interval_s: float = DEFAULT_RSS_POLL_INTERVAL_S
     rss_ceiling_bytes: int | None = None
+    require_spawn_intent: bool = True
+    enforce_cgroup2: bool = True
 
 
 @dataclass
@@ -198,6 +208,8 @@ class GuardedExecutionResult:
     rss_kill_request_accepted: bool | None = None
     reap_confirmed_after_rss_kill: bool = False
     rss_kill_completed: bool | None = False
+    cgroup_identity: CgroupIdentity | None = None
+    spawn_intent_committed: bool | None = None
 
 
 # --- CgroupV2LifecycleGuard Implementation ---
@@ -228,6 +240,9 @@ class CgroupV2LifecycleGuard:
         rss_sampler: Callable[[Path, Any], int | None] | None = None,
         proc_root: Path | None = None,
         page_size_bytes: int | None = None,
+        intent_persister: Callable[..., Any] | None = None,
+        cgroup_identity_acquirer: Callable[[Path], CgroupIdentity] | None = None,
+        admission_recorder: Callable[..., Any] | None = None,
     ) -> None:
         self.config = config or CgroupGuardConfig()
         self._process_factory = process_factory or subprocess.Popen
@@ -242,6 +257,34 @@ class CgroupV2LifecycleGuard:
         self._proc_root = Path(proc_root) if proc_root is not None else Path("/proc")
         self._page_size_bytes = (
             page_size_bytes if page_size_bytes is not None else self._detect_page_size_bytes()
+        )
+        self._intent_persister = intent_persister
+        self._cgroup_identity_acquirer = cgroup_identity_acquirer
+        self._admission_recorder = admission_recorder
+        self._active_slice_fd: int | None = None
+
+    def acquire_cgroup_identity(
+        self,
+        slice_dir: Path,
+        *,
+        dir_fd: int | None = None,
+        nonce: str | None = None,
+        enforce_cgroup2: bool | None = None,
+    ) -> CgroupIdentity:
+        """Acquire kernel-backed cgroup identity for a created slice directory (NORM-03)."""
+        if self._cgroup_identity_acquirer is not None:
+            return self._cgroup_identity_acquirer(slice_dir)
+        eff_enforce = (
+            enforce_cgroup2
+            if enforce_cgroup2 is not None
+            else (self.config.enforce_cgroup2 and (self._delegation_verifier is None))
+        )
+        return acquire_kernel_cgroup_identity(
+            slice_dir,
+            proc_root=self._proc_root,
+            dir_fd=dir_fd,
+            nonce=nonce,
+            enforce_cgroup2=eff_enforce,
         )
 
     @staticmethod
@@ -545,12 +588,15 @@ class CgroupV2LifecycleGuard:
 
     # --- Worker Process Management ---
 
-    def spawn_dormant_worker(
+    def _spawn_dormant_worker_internal(
         self,
         worker_args: Sequence[str] | None = None,
         **popen_kwargs: Any,
     ) -> Any:
-        """Spawn worker subprocess into dormant state with stdin/stdout/stderr pipes."""
+        """Internal worker subprocess creation invoked strictly after durable intent verification."""
+        if not self.config.require_spawn_intent and "spawn_dormant_worker" in self.__dict__:
+            return self.__dict__["spawn_dormant_worker"](worker_args=worker_args, **popen_kwargs)
+
         cmd = [sys.executable, "-m", "experiments.m3.worker"]
         if worker_args:
             cmd.extend(worker_args)
@@ -569,6 +615,23 @@ class CgroupV2LifecycleGuard:
             return proc
         except Exception as exc:
             raise CgroupGuardError(f"Failed to spawn worker subprocess: {exc}") from exc
+
+    def spawn_dormant_worker(
+        self,
+        worker_args: Sequence[str] | None = None,
+        **popen_kwargs: Any,
+    ) -> Any:
+        """Spawn worker subprocess into dormant state with stdin/stdout/stderr pipes.
+
+        Direct invocation is strictly prohibited when require_spawn_intent is True (NORM-01).
+        Caller-controlled bypass booleans are rejected.
+        """
+        if self.config.require_spawn_intent:
+            raise CgroupSecurityError(
+                "Direct worker spawn forbidden: worker process creation must be orchestrated via "
+                "run_guarded_worker with durable pre-spawn intent (NORM-01)"
+            )
+        return self._spawn_dormant_worker_internal(worker_args=worker_args, **popen_kwargs)
 
     def attach_and_verify_pid(self, slice_dir: Path, pid: int) -> None:
         """Write worker PID to cgroup.procs and verify attachment before releasing barrier."""
@@ -1232,6 +1295,7 @@ class CgroupV2LifecycleGuard:
         t_start_wall = self._time()
         stage = LifecycleStage.UNINITIALIZED
         slice_dir: Path | None = None
+        slice_fd: int | None = None
         proc: Any | None = None
         stdout_text: str = ""
         stderr_text: str = ""
@@ -1280,6 +1344,8 @@ class CgroupV2LifecycleGuard:
         rss_kill_request_accepted: bool | None = None
         reap_confirmed_after_rss_kill: bool = False
         rss_kill_completed: bool | None = False
+        cgroup_identity: CgroupIdentity | None = None
+        spawn_intent_persisted: bool = False
 
         def record_rss_sample(sample_val: int | None, t_obs: float) -> bool:
             nonlocal rss_peak_bytes, t_rss_peak_observed, t_rss_limit_observed
@@ -1308,6 +1374,15 @@ class CgroupV2LifecycleGuard:
             slice_dir = self.create_slice(slice_name)
             stage = LifecycleStage.SLICE_CREATED
 
+            # Open and pin directory descriptor across the entire lifecycle (NORM-03 / Addendum §8.2.1)
+            try:
+                slice_fd = os.open(str(slice_dir), os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+                self._active_slice_fd = slice_fd
+            except Exception as exc:
+                raise CgroupGuardError(
+                    f"Failed to open pinned cgroup directory descriptor for '{slice_dir}': {exc}"
+                ) from exc
+
             # 3: Set Limits
             self.set_limits(slice_dir)
             stage = LifecycleStage.LIMITS_CONFIGURED
@@ -1316,8 +1391,30 @@ class CgroupV2LifecycleGuard:
             memory_events_baseline_attempted = True
             memory_events_baseline = self.parse_memory_events(slice_dir)
 
+            # Pre-spawn intent commitment and cgroup identity acquisition (NORM-01, NORM-03)
+            if self.config.require_spawn_intent or self._intent_persister is not None:
+                if self._intent_persister is None:
+                    raise CgroupSecurityError(
+                        "Durable pre-spawn intent required: require_spawn_intent is enabled "
+                        "but no intent_persister is configured (NORM-01)"
+                    )
+                try:
+                    cgroup_identity = self.acquire_cgroup_identity(slice_dir, dir_fd=slice_fd)
+                except Exception as exc:
+                    raise CgroupGuardError(
+                        f"Pre-spawn cgroup identity acquisition failed: {exc}"
+                    ) from exc
+
+                try:
+                    self._intent_persister(slice_name, slice_dir, cgroup_identity)
+                    spawn_intent_persisted = True
+                except Exception as exc:
+                    raise CgroupGuardError(
+                        f"Pre-spawn intent persistence failed: {exc}"
+                    ) from exc
+
             # 4: Spawn Dormant Worker (PID P)
-            proc = self.spawn_dormant_worker(worker_args=worker_args)
+            proc = self._spawn_dormant_worker_internal(worker_args=worker_args)
             t_spawn = self._time()  # Recorded strictly AFTER successful Popen return
             stage = LifecycleStage.WORKER_SPAWNED
 
@@ -1331,6 +1428,61 @@ class CgroupV2LifecycleGuard:
             self.attach_and_verify_pid(slice_dir, proc.pid)
             t_admitted = self._time()
             stage = LifecycleStage.PID_ATTACHED
+
+            # 5.1 Post-attachment kernel identity re-observation & validation (NORM-03, NORM-04)
+            if cgroup_identity is not None or self.config.require_spawn_intent:
+                if cgroup_identity is None:
+                    raise CgroupSecurityError("Pre-spawn cgroup identity is missing at admission")
+
+                # Re-observe identity from pinned descriptor
+                post_attach_identity = self.acquire_cgroup_identity(
+                    slice_dir,
+                    dir_fd=slice_fd,
+                    nonce=cgroup_identity.cgroup_nonce,
+                )
+
+                # Verify pinned descriptor identity matches pre-spawn tuple
+                if post_attach_identity.cgroup_ino != cgroup_identity.cgroup_ino:
+                    raise CgroupSecurityError(
+                        f"Post-attachment cgroup inode mismatch: "
+                        f"pre-spawn={cgroup_identity.cgroup_ino}, post-admission={post_attach_identity.cgroup_ino}"
+                    )
+                if post_attach_identity.cgroup_boot_id != cgroup_identity.cgroup_boot_id:
+                    raise CgroupSecurityError(
+                        f"Host kernel boot_id changed across admission: "
+                        f"pre-spawn={cgroup_identity.cgroup_boot_id!r}, post-admission={post_attach_identity.cgroup_boot_id!r}"
+                    )
+                if post_attach_identity.cgroup_mount_id != cgroup_identity.cgroup_mount_id:
+                    raise CgroupSecurityError(
+                        f"Cgroup mount_id changed across admission: "
+                        f"pre-spawn={cgroup_identity.cgroup_mount_id}, post-admission={post_attach_identity.cgroup_mount_id}"
+                    )
+
+                # Cross-verify pinned descriptor against current filesystem path (detect ABA path recycling)
+                try:
+                    path_stat = os.stat(str(slice_dir))
+                    if path_stat.st_ino != cgroup_identity.cgroup_ino:
+                        raise CgroupSecurityError(
+                            f"Cgroup path inode divergence detected (ABA replacement detected): "
+                            f"path '{slice_dir}' has inode {path_stat.st_ino}, "
+                            f"but pinned descriptor has inode {cgroup_identity.cgroup_ino}"
+                        )
+                except Exception as exc:
+                    if isinstance(exc, CgroupSecurityError):
+                        raise
+                    raise CgroupSecurityError(
+                        f"Failed to verify cgroup path identity against pinned descriptor: {exc}"
+                    ) from exc
+
+                # 5.2 Record admission in ledger using verified post-attachment identity
+                if self._admission_recorder is not None:
+                    try:
+                        self._admission_recorder(slice_name, proc.pid, slice_dir, post_attach_identity)
+                    except Exception as exc:
+                        raise CgroupGuardError(
+                            f"Admission recording failed: {exc}"
+                        ) from exc
+
 
             # 6: Verify Limits on Disk
             self.verify_slice_limits(slice_dir)
@@ -1706,6 +1858,8 @@ class CgroupV2LifecycleGuard:
                 rss_kill_request_accepted=rss_kill_request_accepted,
                 reap_confirmed_after_rss_kill=reap_confirmed_after_rss_kill,
                 rss_kill_completed=rss_kill_completed,
+                cgroup_identity=cgroup_identity,
+                spawn_intent_committed=spawn_intent_persisted,
             )
 
         except Exception as exc:
@@ -1891,4 +2045,13 @@ class CgroupV2LifecycleGuard:
                 rss_kill_request_accepted=rss_kill_request_accepted,
                 reap_confirmed_after_rss_kill=reap_confirmed_after_rss_kill,
                 rss_kill_completed=rss_kill_completed,
+                cgroup_identity=cgroup_identity,
+                spawn_intent_committed=spawn_intent_persisted,
             )
+        finally:
+            if slice_fd is not None:
+                try:
+                    os.close(slice_fd)
+                except OSError:
+                    pass
+                self._active_slice_fd = None

@@ -589,6 +589,7 @@ def execute_guarded_case(
     slice_name: str | None = None,
     active_rss_intervention: bool | None = _UNSET,
     causality: CausalityEvidence | None = None,
+    ledger: Any | None = None,
 ) -> BudgetDecisionResult:
     """Execute a guarded worker lifecycle and issue an authoritative budget decision.
 
@@ -618,6 +619,34 @@ def execute_guarded_case(
         raise GuardedCaseRunnerError(
             "Caller causality injection is strictly forbidden during live host execution (GAP-01/GAP-03 active)"
         )
+
+    # Durable pre-spawn intent enforcement (NORM-01)
+    if isinstance(guard_instance, CgroupV2LifecycleGuard) and getattr(guard_instance.config, "require_spawn_intent", False):
+        if getattr(guard_instance, "_intent_persister", None) is None:
+            if ledger is not None:
+                execution_id = f"exec_{case_id}_{manifest_id}"
+                sig = f"sig_{case_id}_{manifest_id}".ljust(32, "0")
+                def _intent_persister(s_name: str, s_dir: Any, cgroup_id: Any) -> None:
+                    ledger.claim_and_consume_case(
+                        manifest_id=manifest_id,
+                        case_id=case_id,
+                        token_signature=sig,
+                        execution_id=execution_id,
+                        cgroup_identity=cgroup_id,
+                    )
+                def _admission_recorder(s_name: str, pid: int, s_dir: Any, cgroup_id: Any) -> None:
+                    ledger.record_cgroup_admission(
+                        manifest_id=manifest_id,
+                        case_id=case_id,
+                        identity=cgroup_id,
+                    )
+                guard_instance._intent_persister = _intent_persister
+                guard_instance._admission_recorder = _admission_recorder
+            else:
+                raise GuardedCaseRunnerError(
+                    "Durable pre-spawn intent required: execute_guarded_case cannot spawn worker "
+                    "without an active BenchmarkLedger or configured intent_persister (NORM-01)"
+                )
 
     guard_result = guard_instance.run_guarded_worker(
         slice_name=target_slice,
