@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import signal
 import sqlite3
+import subprocess
 import tempfile
 from typing import Any, Mapping, Sequence
 import uuid
@@ -64,7 +66,9 @@ from experiments.m3.cgroup_lifecycle_guard import (
     CgroupGuardError,
     CgroupSecurityError,
     CgroupV2LifecycleGuard,
+    CleanupFailedError,
     LifecycleStage,
+    PhysicalCleanupEvidence,
 )
 from experiments.m3.benchmark_runner import (
     RunCaseDescriptor,
@@ -2876,3 +2880,406 @@ def test_rework_10_c1_recovery_remains_fail_closed(tmp_path: Path) -> None:
 
     with pytest.raises(BlockedUnverifiedCleanupError, match="Fail-closed batch cleanup interlock"):
         ledger.recover_all_orphaned_cases("man_fc")
+
+
+# --- TASK-07C.2-C3 Verification Suite ---
+
+
+def test_c3_01_pid_reuse_starttime_mismatch(tmp_path: Path) -> None:
+    """C3.1: Reject worker signaling if process starttime mismatches recorded identity (PID reuse)."""
+    cgroup_root = tmp_path / "cgroup_root"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    slice_dir = cgroup_root / "case_c3_01"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False, allow_cgroup_kill=False),
+        delegation_verifier=lambda p: True,
+    )
+
+    class DummyProc:
+        def __init__(self, pid: int = 12345, starttime: int = 9999):
+            self.pid = pid
+            self.starttime = starttime
+
+        def poll(self) -> int | None:
+            return None
+
+    proc = DummyProc(pid=12345, starttime=9999)
+    # Expected starttime is 1000, observed is 9999
+    with pytest.raises(PidfdIdentityMismatchError, match="PID reuse detected"):
+        guard.signal_admitted_worker(
+            proc=proc,
+            expected_starttime=1000,
+            slice_dir=slice_dir,
+        )
+
+
+def test_c3_02_stale_or_missing_pidfd_fails_closed(tmp_path: Path) -> None:
+    """C3.2: Missing or unavailable pidfd mechanism fails closed with no raw os.kill fallback."""
+    cgroup_root = tmp_path / "cgroup_root"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    slice_dir = cgroup_root / "case_c3_02"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False, allow_cgroup_kill=False),
+        delegation_verifier=lambda p: True,
+        identity_verifier=lambda pid, s_dir: True,
+    )
+
+    class DummyPopenProc:
+        def __init__(self) -> None:
+            self.pid = 99999
+            self.starttime = 500
+
+        def poll(self) -> int | None:
+            return None
+
+    proc = DummyPopenProc()
+    guard._pidfd_opener = lambda *a: (_ for _ in ()).throw(RuntimeError("pidfd_open not supported"))
+
+    with pytest.raises(CgroupGuardError, match="pidfd_open failed"):
+        guard.signal_admitted_worker(
+            proc=proc,
+            expected_starttime=500,
+            slice_dir=slice_dir,
+        )
+
+
+def test_c3_03_incorrect_cgroup_membership_rejected(tmp_path: Path) -> None:
+    """C3.3: Worker process not verified as cgroup slice member cannot be targeted for signaling."""
+    cgroup_root = tmp_path / "cgroup_root"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    slice_dir = cgroup_root / "case_c3_03"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False, allow_cgroup_kill=False),
+        delegation_verifier=lambda p: True,
+        identity_verifier=lambda pid, s_dir: False,
+    )
+
+    class DummyProc:
+        def __init__(self) -> None:
+            self.pid = 22222
+            self.starttime = 300
+
+        def poll(self) -> int | None:
+            return None
+
+    proc = DummyProc()
+    with pytest.raises(PidfdIdentityMismatchError, match="not a member of cgroup slice"):
+        guard.signal_admitted_worker(proc=proc, expected_starttime=300, slice_dir=slice_dir)
+
+
+def test_c3_04_watchdog_and_rss_route_through_signal_admitted_worker(tmp_path: Path) -> None:
+    """C3.4: Watchdog and supervisor RSS ceiling route termination through signal_admitted_worker."""
+    cgroup_root = tmp_path / "cgroup_root"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+
+    signaled_targets: list[tuple[int, int]] = []
+
+    def mock_sender(pfd: int, sig: int) -> None:
+        signaled_targets.append((pfd, sig))
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False, allow_cgroup_kill=False),
+        delegation_verifier=lambda p: True,
+        pidfd_opener=lambda pid, flags: 777,
+        pidfd_sender=mock_sender,
+        identity_verifier=lambda pid, s_dir: True,
+    )
+
+    class TrackedProc(subprocess.Popen):
+        def __init__(self) -> None:
+            self.pid = 33333
+            self.starttime = 400
+
+        def poll(self) -> int | None:
+            return None
+
+    proc = TrackedProc()
+    slice_dir = cgroup_root / "case_c3_04"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    guard._active_worker_pid = proc.pid
+    guard._active_worker_starttime = proc.starttime
+    res = guard.kill_cgroup_processes(slice_dir, proc=proc)
+    assert res is True
+    assert (777, signal.SIGKILL) in signaled_targets
+
+
+def test_c3_05_reaping_timeout_fails_cleanup(tmp_path: Path) -> None:
+    """C3.5: Worker process failing to exit/reap within timeout triggers CleanupFailedError."""
+    cgroup_root = tmp_path / "cgroup_root"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    slice_dir = cgroup_root / "case_c3_05"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False, reap_timeout_s=0.01),
+        delegation_verifier=lambda p: True,
+    )
+
+    class UnreapableProc:
+        def __init__(self) -> None:
+            self.pid = 44444
+            self.starttime = 500
+
+        def poll(self) -> int | None:
+            return None
+
+        def wait(self, timeout: float | None = None) -> int:
+            raise subprocess.TimeoutExpired(cmd="fake", timeout=0.01)
+
+    proc = UnreapableProc()
+    with pytest.raises(CleanupFailedError, match="failed to exit and be reaped"):
+        guard.verify_and_execute_cleanup(slice_dir, proc=proc)
+
+
+def test_c3_06_nonempty_cgroup_fails_cleanup(tmp_path: Path) -> None:
+    """C3.6: Lingering processes or populated=1 after termination aborts cleanup fail-closed."""
+    cgroup_root = tmp_path / "cgroup_root"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    slice_dir = cgroup_root / "case_c3_06"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 1\n", encoding="utf-8")
+    (slice_dir / "cgroup.procs").write_text("55555\n", encoding="utf-8")
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False, kill_timeout_s=0.01),
+        delegation_verifier=lambda p: True,
+    )
+
+    with pytest.raises(CleanupFailedError, match="populated != 0"):
+        guard.verify_and_execute_cleanup(slice_dir)
+
+
+def test_c3_07_failed_directory_removal_fails_cleanup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """C3.7: Failure during rmdir raises CleanupFailedError and does not declare success."""
+    cgroup_root = tmp_path / "cgroup_root"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    slice_dir = cgroup_root / "case_c3_07"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "cgroup.procs").write_text("", encoding="utf-8")
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False),
+        delegation_verifier=lambda p: True,
+    )
+
+    def failing_rmdir(self: Path) -> None:
+        raise OSError("Permission denied (simulated EPERM)")
+
+    monkeypatch.setattr(Path, "rmdir", failing_rmdir)
+
+    with pytest.raises(CleanupFailedError, match="Failed to remove cgroup directory"):
+        guard.verify_and_execute_cleanup(slice_dir)
+
+
+def test_c3_08_cgroup_identity_mismatch_aborts_cleanup(tmp_path: Path) -> None:
+    """C3.8: Cgroup directory inode mismatch before cleanup (ABA recycling) aborts cleanup."""
+    cgroup_root = tmp_path / "cgroup_root"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    slice_dir = cgroup_root / "case_c3_08"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False),
+        delegation_verifier=lambda p: True,
+    )
+
+    actual_ino = os.stat(str(slice_dir)).st_ino
+    divergent_identity = CgroupIdentity(
+        cgroup_ino=actual_ino + 99999,
+        cgroup_mount_id=1,
+        cgroup_boot_id="fake-boot-id",
+        cgroup_nonce="nonce-" + "0" * 32,
+    )
+
+    with pytest.raises(CleanupFailedError, match="cgroup directory was replaced"):
+        guard.verify_and_execute_cleanup(slice_dir, cgroup_identity=divergent_identity)
+
+
+def test_c3_09_physical_cleanup_evidence_structure_and_untrusted_classification(tmp_path: Path) -> None:
+    """C3.9: PhysicalCleanupEvidence contains full identity and explicit UNTRUSTED classification."""
+    cgroup_root = tmp_path / "cgroup_root"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    slice_dir = cgroup_root / "case_c3_09"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir / "cgroup.procs").write_text("", encoding="utf-8")
+
+    identity = CgroupIdentity(
+        cgroup_ino=os.stat(str(slice_dir)).st_ino,
+        cgroup_mount_id=42,
+        cgroup_boot_id="test-boot-uuid",
+        cgroup_nonce="testnonce0123456789abcdef0123456",
+    )
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False),
+        delegation_verifier=lambda p: True,
+    )
+
+    class ReapedProc:
+        def __init__(self) -> None:
+            self.pid = 66666
+            self.starttime = 700
+
+        def poll(self) -> int | None:
+            return 0
+
+    proc = ReapedProc()
+    evidence = guard.verify_and_execute_cleanup(
+        slice_dir,
+        proc=proc,
+        case_id="case_c3_09",
+        execution_id="exec_c3_09",
+        cgroup_identity=identity,
+        termination_mechanism="NONE_NORMAL_EXIT",
+    )
+
+    assert isinstance(evidence, PhysicalCleanupEvidence)
+    assert evidence.case_id == "case_c3_09"
+    assert evidence.execution_id == "exec_c3_09"
+    assert evidence.worker_pid == 66666
+    assert evidence.cgroup_ino == identity.cgroup_ino
+    assert evidence.cgroup_mount_id == 42
+    assert evidence.cgroup_boot_id == "test-boot-uuid"
+    assert evidence.cgroup_nonce == "testnonce0123456789abcdef0123456"
+    assert evidence.reap_observed is True
+    assert evidence.reap_exit_code == 0
+    assert evidence.populated_zero_observed is True
+    assert evidence.procs_empty_observed is True
+    assert evidence.directory_removed is True
+    assert evidence.cleanup_timestamp_utc is not None
+    # Invariant: Must NOT be classified as TrustedCleanupProof (NORM-06 / NORM-07)
+    assert evidence.trust_classification == "UNTRUSTED_IN_PROCESS_OBSERVATION"
+    assert not isinstance(evidence, TrustedCleanupProof)
+
+
+def test_c3_10_production_crash_recovery_remains_fail_closed(tmp_path: Path) -> None:
+    """C3.10: Production crash recovery rejects in-process evidence and fails closed."""
+    db_file = tmp_path / "ledger_c3_fc.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+    m, case_id = _make_c2_manifest("man_c3_fc")
+    ledger.register_run(m)
+    ledger.claim_case("man_c3_fc", case_id)
+
+    fake_evidence = PhysicalCleanupEvidence(
+        execution_id="exec_1",
+        case_id=case_id,
+        worker_pid=1234,
+        worker_starttime=100,
+        cgroup_ino=100,
+        cgroup_mount_id=1,
+        cgroup_boot_id="boot",
+        cgroup_nonce="nonce" + "0" * 27,
+        termination_mechanism="PIDFD_SIGNAL",
+        termination_signal=signal.SIGKILL,
+        termination_accepted=True,
+        reap_observed=True,
+        reap_exit_code=-9,
+        populated_zero_observed=True,
+        procs_empty_observed=True,
+        directory_removed=True,
+        cleanup_timestamp_utc="2026-10-19T00:00:00Z",
+    )
+
+    # 1. In-process observation is rejected as an invalid proof type (cannot masquerade as TrustedCleanupProof)
+    with pytest.raises(CrashRecoveryPreconditionError, match="expected TrustedCleanupProof"):
+        ledger.recover_orphaned_case("man_c3_fc", case_id, cleanup_proof=fake_evidence)  # type: ignore[arg-type]
+
+    # 2. TrustedCleanupProof in production fails closed due to lack of OS trust boundary (NORM-06 / NORM-07)
+    proof = create_mock_cleanup_proof("man_c3_fc", case_id)
+    with pytest.raises(BlockedUnverifiedCleanupError, match="Fail-closed cleanup interlock"):
+        ledger.recover_orphaned_case("man_c3_fc", case_id, cleanup_proof=proof)
+
+    # 3. Batch recovery unconditionally fails closed
+    with pytest.raises(BlockedUnverifiedCleanupError, match="Fail-closed batch cleanup interlock"):
+        ledger.recover_all_orphaned_cases("man_c3_fc")
+
+
+def test_c3_11_missing_kernel_evidence(tmp_path: Path) -> None:
+    """C3.11: Missing kernel evidence (cgroup.events or /proc/<pid>/stat) aborts fail-closed."""
+    cgroup_root = tmp_path / "cgroup_root"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    slice_dir = cgroup_root / "case_c3_11"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    # cgroup.events is deliberately omitted
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False),
+        delegation_verifier=lambda p: True,
+    )
+
+    with pytest.raises(CleanupFailedError, match="Kernel cleanup evidence missing or invalid"):
+        guard.verify_and_execute_cleanup(slice_dir)
+
+    # Missing /proc/<pid>/stat starttime acquisition
+    with pytest.raises(PidfdIdentityMismatchError, match="Cannot acquire starttime"):
+        guard.get_process_starttime(88888, proc=subprocess.Popen(["sleep", "0.01"]))
+
+
+def test_c3_12_no_accidental_signaling_of_unrelated_processes(tmp_path: Path) -> None:
+    """C3.12: Verification barriers guarantee unrelated host processes are never signaled."""
+    cgroup_root = tmp_path / "cgroup_root"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    slice_dir = cgroup_root / "case_c3_12"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    signaled_descriptors: list[int] = []
+
+    def mock_sender(pfd: int, sig: int) -> None:
+        signaled_descriptors.append(pfd)
+
+    guard = CgroupV2LifecycleGuard(
+        config=CgroupGuardConfig(cgroup_root=cgroup_root, enforce_cgroup2=False, allow_cgroup_kill=False),
+        delegation_verifier=lambda p: True,
+        pidfd_opener=lambda pid, flags: 9999,
+        pidfd_sender=mock_sender,
+        identity_verifier=lambda pid, s_dir: False,  # Not in slice
+    )
+
+    class ForeignProc:
+        def __init__(self, pid: int = 54321, starttime: int = 1234):
+            self.pid = pid
+            self.starttime = starttime
+
+        def poll(self) -> int | None:
+            return None
+
+    proc = ForeignProc()
+
+    # 1. Foreign PID not in slice: rejected before pidfd dispatch
+    with pytest.raises(PidfdIdentityMismatchError, match="not a member of cgroup slice"):
+        guard.signal_admitted_worker(proc=proc, expected_starttime=1234, slice_dir=slice_dir)
+    assert len(signaled_descriptors) == 0
+
+    # 2. Supervisor PID protection: rejected before signal dispatch
+    with pytest.raises(PidfdIdentityMismatchError, match="Invalid worker PID"):
+        guard.signal_admitted_worker(proc=ForeignProc(pid=os.getpid(), starttime=100), expected_starttime=100, slice_dir=slice_dir)
+    assert len(signaled_descriptors) == 0
+
+    # 3. PID 1 protection: rejected before signal dispatch
+    with pytest.raises(PidfdIdentityMismatchError, match="Invalid worker PID"):
+        guard.signal_admitted_worker(proc=ForeignProc(pid=1, starttime=1), expected_starttime=1, slice_dir=slice_dir)
+    assert len(signaled_descriptors) == 0
+
+
+def test_c3_13_c1_c2_security_invariants_preserved(tmp_path: Path) -> None:
+    """C3.13: Verify C1 durable intent commitment and C2 crash recovery locks remain intact."""
+    db_file = tmp_path / "ledger_invariants.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+    m, case_id = _make_c2_manifest("man_inv")
+    ledger.register_run(m)
+
+    # C1 invariant: claim requires registered run and case
+    ledger.claim_case("man_inv", case_id)
+
+    # C2 invariant: unverified orphan recovery unconditionally fails closed
+    with pytest.raises(BlockedUnverifiedCleanupError):
+        ledger.recover_all_orphaned_cases("man_inv")

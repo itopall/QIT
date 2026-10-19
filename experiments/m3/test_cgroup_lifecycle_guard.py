@@ -186,6 +186,7 @@ def mock_guard_env(tmp_path: Path):
         kill_timeout_s=0.5,
         require_spawn_intent=False,
         enforce_cgroup2=False,
+        allow_cgroup_kill=True,
     )
 
     killed_pids: list[tuple[int, int]] = []
