@@ -34,10 +34,12 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import hashlib
+import hmac
 import json
 from pathlib import Path
 import sqlite3
 from typing import Any, Iterator, Mapping, Sequence
+import uuid
 
 from experiments.m3.benchmark_runner import (
     CANONICAL_ALGORITHMS,
@@ -110,7 +112,12 @@ CANONICAL_RESOURCE_VIOLATIONS: frozenset[str] = frozenset(
     }
 )
 
-# SQLite DDL Statements exactly per Contract §7.1
+# Authoritative authority types for cleanup proofs (Addendum §9.1)
+CANONICAL_AUTHORITY_TYPES: frozenset[str] = frozenset(
+    {"ISOLATED_SERVICE_UID", "NAMESPACED_DAEMON", "HUMAN_AUDITED_MANUAL"}
+)
+
+# SQLite DDL Statements exactly per Contract §7.1 and Addendum §9.1
 BENCHMARK_RUNS_TABLE_DDL: str = """
 CREATE TABLE IF NOT EXISTS benchmark_runs (
     manifest_id TEXT PRIMARY KEY,
@@ -150,6 +157,13 @@ CREATE TABLE IF NOT EXISTS case_records (
     error_message TEXT,
     started_at_utc TEXT,
     completed_at_utc TEXT,
+    spawn_intent_committed INTEGER DEFAULT 0 CHECK(spawn_intent_committed IN (0, 1)),
+    t_spawn_intent_utc TEXT,
+    admitted_at_utc TEXT,
+    cgroup_ino INTEGER,
+    cgroup_boot_id TEXT,
+    cgroup_mount_id INTEGER,
+    cgroup_nonce TEXT,
     PRIMARY KEY (manifest_id, case_id),
     FOREIGN KEY (manifest_id) REFERENCES benchmark_runs(manifest_id)
 );
@@ -170,6 +184,87 @@ CONSUMED_AUTHORIZATIONS_INDEX_DDL: str = """
 CREATE INDEX IF NOT EXISTS idx_consumed_auth_manifest_case
 ON consumed_authorizations(manifest_id, case_id);
 """
+
+CLEANUP_PROOFS_TABLE_DDL: str = """
+CREATE TABLE IF NOT EXISTS cleanup_proofs (
+    proof_id TEXT PRIMARY KEY NOT NULL,
+    manifest_id TEXT NOT NULL,
+    case_id TEXT NOT NULL,
+    cgroup_object_id INTEGER NOT NULL,
+    boot_id TEXT NOT NULL,
+    mount_id INTEGER NOT NULL,
+    cgroup_path TEXT NOT NULL,
+    primary_pid INTEGER NOT NULL,
+    primary_starttime INTEGER NOT NULL,
+    authority_type TEXT NOT NULL CHECK(authority_type IN ('ISOLATED_SERVICE_UID', 'NAMESPACED_DAEMON', 'HUMAN_AUDITED_MANUAL')),
+    verified_at_utc TEXT NOT NULL,
+    proof_signature TEXT NOT NULL UNIQUE,
+    created_at_utc TEXT NOT NULL,
+    FOREIGN KEY (manifest_id, case_id) REFERENCES case_records (manifest_id, case_id) ON DELETE RESTRICT
+);
+"""
+
+CLEANUP_PROOFS_INDEX_DDL: str = """
+CREATE INDEX IF NOT EXISTS idx_cleanup_proofs_case
+ON cleanup_proofs (manifest_id, case_id);
+"""
+
+CONSUMED_CLEANUPS_TABLE_DDL: str = """
+CREATE TABLE IF NOT EXISTS consumed_cleanups (
+    proof_id TEXT PRIMARY KEY NOT NULL,
+    manifest_id TEXT NOT NULL,
+    case_id TEXT NOT NULL,
+    consumed_at_utc TEXT NOT NULL,
+    recovery_execution_id TEXT NOT NULL UNIQUE,
+    FOREIGN KEY (proof_id) REFERENCES cleanup_proofs (proof_id) ON DELETE RESTRICT,
+    FOREIGN KEY (manifest_id, case_id) REFERENCES case_records (manifest_id, case_id) ON DELETE RESTRICT
+);
+"""
+
+CONSUMED_CLEANUPS_INDEX_DDL: str = """
+CREATE UNIQUE INDEX IF NOT EXISTS uq_consumed_cleanups_case
+ON consumed_cleanups (manifest_id, case_id);
+"""
+
+# SQLite Triggers for Relational-Level Immutability (Codex Medium Finding 1)
+TRG_CLEANUP_PROOFS_NO_UPDATE: str = """
+CREATE TRIGGER IF NOT EXISTS trg_cleanup_proofs_no_update
+BEFORE UPDATE ON cleanup_proofs
+BEGIN
+    SELECT RAISE(ABORT, 'cleanup_proofs records are permanently immutable; UPDATE is forbidden');
+END;
+"""
+
+TRG_CLEANUP_PROOFS_NO_DELETE: str = """
+CREATE TRIGGER IF NOT EXISTS trg_cleanup_proofs_no_delete
+BEFORE DELETE ON cleanup_proofs
+BEGIN
+    SELECT RAISE(ABORT, 'cleanup_proofs records are permanently immutable; DELETE is forbidden');
+END;
+"""
+
+TRG_CONSUMED_CLEANUPS_NO_UPDATE: str = """
+CREATE TRIGGER IF NOT EXISTS trg_consumed_cleanups_no_update
+BEFORE UPDATE ON consumed_cleanups
+BEGIN
+    SELECT RAISE(ABORT, 'consumed_cleanups records are permanently immutable; UPDATE is forbidden');
+END;
+"""
+
+TRG_CONSUMED_CLEANUPS_NO_DELETE: str = """
+CREATE TRIGGER IF NOT EXISTS trg_consumed_cleanups_no_delete
+BEFORE DELETE ON consumed_cleanups
+BEGIN
+    SELECT RAISE(ABORT, 'consumed_cleanups records are permanently immutable; DELETE is forbidden');
+END;
+"""
+
+# SECURITY ARCHITECTURE NOTICE (RESIDUAL RISK §12.1.2 / RESIDUAL RISK GAP-01):
+# The SQLite triggers above enforce relational append-only immutability within the SQLite engine.
+# However, because all processes on this host run under the same OS user (UID 1000 'vest') without
+# filesystem namespace isolation or a privileged daemon, an uncontained or malicious process with direct
+# filesystem write access to the database file could bypass SQLite engine triggers. These in-engine
+# triggers DO NOT constitute a true OS-level security boundary against a compromised same-UID process.
 
 
 # --- Exception Hierarchy ---
@@ -205,6 +300,22 @@ class ConflictingLedgerError(BenchmarkLedgerError):
 
 class CrashRecoveryPreconditionError(BenchmarkLedgerError):
     """Raised when crash recovery sealing is attempted without verified physical cleanup."""
+
+
+class BlockedUnverifiedCleanupError(BenchmarkLedgerError):
+    """Raised when crash recovery is attempted without an active, verified OS trust boundary (NORM-07)."""
+
+
+class BlockedUnadmittedCrashError(BenchmarkLedgerError):
+    """Raised when crash recovery is attempted for a case that crashed prior to cgroup admission (NORM-05)."""
+
+
+class CgroupIdentityMismatchError(BenchmarkLedgerError):
+    """Raised when cgroup inode, boot_id, or mount_id does not match recorded pre-spawn tuple (NORM-03)."""
+
+
+class PidfdIdentityMismatchError(BenchmarkLedgerError):
+    """Raised when target process starttime does not match recorded spawn starttime (NORM-02)."""
 
 
 class LedgerIntegrityError(BenchmarkLedgerError):
@@ -260,6 +371,13 @@ class CaseRecord:
     error_message: str | None = None
     started_at_utc: str | None = None
     completed_at_utc: str | None = None
+    spawn_intent_committed: int = 0
+    t_spawn_intent_utc: str | None = None
+    admitted_at_utc: str | None = None
+    cgroup_ino: int | None = None
+    cgroup_boot_id: str | None = None
+    cgroup_mount_id: int | None = None
+    cgroup_nonce: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -290,7 +408,7 @@ class CaseResultPayload:
             if self.status == "CRASH_ABORTED":
                 raise InvalidStateTransitionError(
                     "CRASH_ABORTED cannot be committed via regular result payload; "
-                    "use recover_orphaned_case() with verified_cleanup=True."
+                    "authoritative crash recovery requires a TrustedCleanupProof and verified OS authority under NORM-06/NORM-07."
                 )
             raise InvalidStateTransitionError(
                 f"Invalid terminal status: {self.status!r}. "
@@ -369,6 +487,157 @@ class ConsumedAuthorizationRecord:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class TrustedCleanupProof:
+    """Authoritative physical cleanup proof (NORM-09 / Addendum §5)."""
+
+    proof_id: str
+    manifest_id: str
+    case_id: str
+    cgroup_object_id: int
+    boot_id: str
+    mount_id: int
+    cgroup_path: str
+    primary_pid: int
+    primary_starttime: int
+    authority_type: str
+    verified_at_utc: str
+    proof_signature: str
+    created_at_utc: str
+
+    def __post_init__(self) -> None:
+        if self.authority_type not in CANONICAL_AUTHORITY_TYPES:
+            raise ValueError(
+                f"Invalid authority_type: {self.authority_type!r}. "
+                f"Must be one of {sorted(CANONICAL_AUTHORITY_TYPES)}"
+            )
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class CleanupProofRecord:
+    """Immutable representation of a committed cleanup proof from `cleanup_proofs`."""
+
+    proof_id: str
+    manifest_id: str
+    case_id: str
+    cgroup_object_id: int
+    boot_id: str
+    mount_id: int
+    cgroup_path: str
+    primary_pid: int
+    primary_starttime: int
+    authority_type: str
+    verified_at_utc: str
+    proof_signature: str
+    created_at_utc: str
+
+    def __post_init__(self) -> None:
+        if self.authority_type not in CANONICAL_AUTHORITY_TYPES:
+            raise ValueError(
+                f"Invalid authority_type: {self.authority_type!r}. "
+                f"Must be one of {sorted(CANONICAL_AUTHORITY_TYPES)}"
+            )
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class ConsumedCleanupRecord:
+    """Immutable representation of a consumed cleanup proof from `consumed_cleanups`."""
+
+    proof_id: str
+    manifest_id: str
+    case_id: str
+    consumed_at_utc: str
+    recovery_execution_id: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def compute_proof_signature(
+    *,
+    proof_id: str,
+    manifest_id: str,
+    case_id: str,
+    cgroup_object_id: int,
+    boot_id: str,
+    mount_id: int,
+    cgroup_path: str,
+    primary_pid: int,
+    primary_starttime: int,
+    authority_type: str,
+    verified_at_utc: str,
+    secret: str,
+) -> str:
+    """Compute HMAC-SHA256 signature for physical cleanup proof fields (Addendum §5.2)."""
+    canonical_repr = (
+        f"{proof_id}|{manifest_id}|{case_id}|{cgroup_object_id}|{boot_id}|"
+        f"{mount_id}|{cgroup_path}|{primary_pid}|{primary_starttime}|"
+        f"{authority_type}|{verified_at_utc}"
+    )
+    return hmac.new(
+        secret.encode("utf-8"),
+        canonical_repr.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def create_mock_cleanup_proof(
+    manifest_id: str,
+    case_id: str,
+    *,
+    proof_id: str | None = None,
+    cgroup_object_id: int = 123456,
+    boot_id: str = "mock-boot-id-0001",
+    mount_id: int = 42,
+    cgroup_path: str = "/sys/fs/cgroup/qit_benchmark/case_test",
+    primary_pid: int = 99999,
+    primary_starttime: int = 1000,
+    authority_type: str = "HUMAN_AUDITED_MANUAL",
+    signing_secret: str = "mock-proof-secret-only-for-tests",
+    verified_at_utc: str | None = None,
+    created_at_utc: str | None = None,
+) -> TrustedCleanupProof:
+    """Generate a synthetic TrustedCleanupProof for isolated mock testing (Addendum §11)."""
+    p_id = proof_id or str(uuid.uuid4())
+    v_utc = verified_at_utc or _utc_now_iso()
+    c_utc = created_at_utc or v_utc
+    sig = compute_proof_signature(
+        proof_id=p_id,
+        manifest_id=manifest_id,
+        case_id=case_id,
+        cgroup_object_id=cgroup_object_id,
+        boot_id=boot_id,
+        mount_id=mount_id,
+        cgroup_path=cgroup_path,
+        primary_pid=primary_pid,
+        primary_starttime=primary_starttime,
+        authority_type=authority_type,
+        verified_at_utc=v_utc,
+        secret=signing_secret,
+    )
+    return TrustedCleanupProof(
+        proof_id=p_id,
+        manifest_id=manifest_id,
+        case_id=case_id,
+        cgroup_object_id=cgroup_object_id,
+        boot_id=boot_id,
+        mount_id=mount_id,
+        cgroup_path=cgroup_path,
+        primary_pid=primary_pid,
+        primary_starttime=primary_starttime,
+        authority_type=authority_type,
+        verified_at_utc=v_utc,
+        proof_signature=sig,
+        created_at_utc=c_utc,
+    )
+
+
 # --- Helper Functions ---
 
 
@@ -391,6 +660,7 @@ def _row_to_run_record(row: sqlite3.Row) -> BenchmarkRunRecord:
 
 def _row_to_case_record(row: sqlite3.Row) -> CaseRecord:
     """Map sqlite3.Row to immutable CaseRecord."""
+    keys = row.keys()
     return CaseRecord(
         manifest_id=str(row["manifest_id"]),
         case_id=str(row["case_id"]),
@@ -415,6 +685,13 @@ def _row_to_case_record(row: sqlite3.Row) -> CaseRecord:
         error_message=str(row["error_message"]) if row["error_message"] is not None else None,
         started_at_utc=str(row["started_at_utc"]) if row["started_at_utc"] is not None else None,
         completed_at_utc=str(row["completed_at_utc"]) if row["completed_at_utc"] is not None else None,
+        spawn_intent_committed=int(row["spawn_intent_committed"]) if "spawn_intent_committed" in keys and row["spawn_intent_committed"] is not None else 0,
+        t_spawn_intent_utc=str(row["t_spawn_intent_utc"]) if "t_spawn_intent_utc" in keys and row["t_spawn_intent_utc"] is not None else None,
+        admitted_at_utc=str(row["admitted_at_utc"]) if "admitted_at_utc" in keys and row["admitted_at_utc"] is not None else None,
+        cgroup_ino=int(row["cgroup_ino"]) if "cgroup_ino" in keys and row["cgroup_ino"] is not None else None,
+        cgroup_boot_id=str(row["cgroup_boot_id"]) if "cgroup_boot_id" in keys and row["cgroup_boot_id"] is not None else None,
+        cgroup_mount_id=int(row["cgroup_mount_id"]) if "cgroup_mount_id" in keys and row["cgroup_mount_id"] is not None else None,
+        cgroup_nonce=str(row["cgroup_nonce"]) if "cgroup_nonce" in keys and row["cgroup_nonce"] is not None else None,
     )
 
 
@@ -429,6 +706,36 @@ def _row_to_consumed_auth_record(row: sqlite3.Row) -> ConsumedAuthorizationRecor
     )
 
 
+def _row_to_cleanup_proof_record(row: sqlite3.Row) -> CleanupProofRecord:
+    """Map sqlite3.Row to immutable CleanupProofRecord."""
+    return CleanupProofRecord(
+        proof_id=str(row["proof_id"]),
+        manifest_id=str(row["manifest_id"]),
+        case_id=str(row["case_id"]),
+        cgroup_object_id=int(row["cgroup_object_id"]),
+        boot_id=str(row["boot_id"]),
+        mount_id=int(row["mount_id"]),
+        cgroup_path=str(row["cgroup_path"]),
+        primary_pid=int(row["primary_pid"]),
+        primary_starttime=int(row["primary_starttime"]),
+        authority_type=str(row["authority_type"]),
+        verified_at_utc=str(row["verified_at_utc"]),
+        proof_signature=str(row["proof_signature"]),
+        created_at_utc=str(row["created_at_utc"]),
+    )
+
+
+def _row_to_consumed_cleanup_record(row: sqlite3.Row) -> ConsumedCleanupRecord:
+    """Map sqlite3.Row to immutable ConsumedCleanupRecord."""
+    return ConsumedCleanupRecord(
+        proof_id=str(row["proof_id"]),
+        manifest_id=str(row["manifest_id"]),
+        case_id=str(row["case_id"]),
+        consumed_at_utc=str(row["consumed_at_utc"]),
+        recovery_execution_id=str(row["recovery_execution_id"]),
+    )
+
+
 # --- SQLite Ledger Implementation ---
 
 
@@ -439,7 +746,11 @@ class BenchmarkLedger:
     and safe data-layer crash recovery.
     """
 
-    def __init__(self, db_path: Path | str, auto_initialize: bool = True) -> None:
+    def __init__(
+        self,
+        db_path: Path | str,
+        auto_initialize: bool = True,
+    ) -> None:
         """Initialize ledger pointing to SQLite database path.
 
         Args:
@@ -517,12 +828,42 @@ class BenchmarkLedger:
             conn.close()
 
     def initialize_schema(self) -> None:
-        """Create benchmark_runs, case_records, and consumed_authorizations tables if not exist."""
+        """Create schema tables and indexes if not exist, and migrate columns if needed."""
         with self._transaction(immediate=True) as cursor:
             cursor.execute(BENCHMARK_RUNS_TABLE_DDL)
             cursor.execute(CASE_RECORDS_TABLE_DDL)
             cursor.execute(CONSUMED_AUTHORIZATIONS_TABLE_DDL)
             cursor.execute(CONSUMED_AUTHORIZATIONS_INDEX_DDL)
+            cursor.execute(CLEANUP_PROOFS_TABLE_DDL)
+            cursor.execute(CLEANUP_PROOFS_INDEX_DDL)
+            cursor.execute(CONSUMED_CLEANUPS_TABLE_DDL)
+            cursor.execute(CONSUMED_CLEANUPS_INDEX_DDL)
+
+            # Relational-level immutability triggers (Codex Medium Finding 1)
+            cursor.execute(TRG_CLEANUP_PROOFS_NO_UPDATE)
+            cursor.execute(TRG_CLEANUP_PROOFS_NO_DELETE)
+            cursor.execute(TRG_CONSUMED_CLEANUPS_NO_UPDATE)
+            cursor.execute(TRG_CONSUMED_CLEANUPS_NO_DELETE)
+
+            # Ensure backward-compatible column migration on case_records if opened on older database
+            cursor.execute("PRAGMA table_info(case_records);")
+            existing_cols = {row["name"] for row in cursor.fetchall()}
+            if "spawn_intent_committed" not in existing_cols:
+                cursor.execute(
+                    "ALTER TABLE case_records ADD COLUMN spawn_intent_committed INTEGER DEFAULT 0 CHECK(spawn_intent_committed IN (0, 1));"
+                )
+            if "t_spawn_intent_utc" not in existing_cols:
+                cursor.execute("ALTER TABLE case_records ADD COLUMN t_spawn_intent_utc TEXT;")
+            if "admitted_at_utc" not in existing_cols:
+                cursor.execute("ALTER TABLE case_records ADD COLUMN admitted_at_utc TEXT;")
+            if "cgroup_ino" not in existing_cols:
+                cursor.execute("ALTER TABLE case_records ADD COLUMN cgroup_ino INTEGER;")
+            if "cgroup_boot_id" not in existing_cols:
+                cursor.execute("ALTER TABLE case_records ADD COLUMN cgroup_boot_id TEXT;")
+            if "cgroup_mount_id" not in existing_cols:
+                cursor.execute("ALTER TABLE case_records ADD COLUMN cgroup_mount_id INTEGER;")
+            if "cgroup_nonce" not in existing_cols:
+                cursor.execute("ALTER TABLE case_records ADD COLUMN cgroup_nonce TEXT;")
 
     def register_run(
         self,
@@ -782,9 +1123,10 @@ class BenchmarkLedger:
                 )
 
             cursor.execute(
-                "UPDATE case_records SET status = 'RUNNING', started_at_utc = ? "
+                "UPDATE case_records SET status = 'RUNNING', started_at_utc = ?, "
+                "spawn_intent_committed = 1, t_spawn_intent_utc = ? "
                 "WHERE manifest_id = ? AND case_id = ? AND status = 'PENDING';",
-                (now_utc, manifest_id, case_id),
+                (now_utc, now_utc, manifest_id, case_id),
             )
 
             if cursor.rowcount != 1:
@@ -912,9 +1254,10 @@ class BenchmarkLedger:
                 raise LedgerIntegrityError(f"Ledger integrity violation: {exc}") from exc
 
             cursor.execute(
-                "UPDATE case_records SET status = 'RUNNING', started_at_utc = ? "
+                "UPDATE case_records SET status = 'RUNNING', started_at_utc = ?, "
+                "spawn_intent_committed = 1, t_spawn_intent_utc = ? "
                 "WHERE manifest_id = ? AND case_id = ? AND status = 'PENDING';",
-                (now_utc, manifest_id_clean, case_id_clean),
+                (now_utc, now_utc, manifest_id_clean, case_id_clean),
             )
             if cursor.rowcount != 1:
                 raise InvalidStateTransitionError(
@@ -995,12 +1338,86 @@ class BenchmarkLedger:
 
             case_id = str(row["case_id"])
             cursor.execute(
-                "UPDATE case_records SET status = 'RUNNING', started_at_utc = ? "
+                "UPDATE case_records SET status = 'RUNNING', started_at_utc = ?, "
+                "spawn_intent_committed = 1, t_spawn_intent_utc = ? "
                 "WHERE manifest_id = ? AND case_id = ? AND status = 'PENDING';",
-                (now_utc, manifest_id, case_id),
+                (now_utc, now_utc, manifest_id, case_id),
             )
             if cursor.rowcount != 1:
                 return None
+
+            cursor.execute(
+                "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
+                (manifest_id, case_id),
+            )
+            updated_row = cursor.fetchone()
+            assert updated_row is not None
+            return _row_to_case_record(updated_row)
+
+    def record_cgroup_admission(
+        self,
+        manifest_id: str,
+        case_id: str,
+        *,
+        cgroup_ino: int,
+        cgroup_boot_id: str,
+        cgroup_mount_id: int,
+        cgroup_nonce: str,
+        admitted_at_utc: str | None = None,
+    ) -> CaseRecord:
+        """Atomically record cgroup admission timestamp and immutable cgroup identity tuple.
+
+        Governing Invariants (NORM-03, NORM-05, TB-02):
+        - Bridges the pre-admission gap [T_spawn, T_admitted].
+        - Transitions the case from unadmitted (MAY_HAVE_SPAWNED) to admitted cgroup slice.
+        - Durably records the cgroup identity tuple:
+          SliceIdentity = (boot_id, mount_id, cgroup_ino, nonce)
+        - Strictly requires all 4 identity tuple fields. Partial or null fields are rejected fail-closed.
+        """
+        # Strictly validate all 4 identity fields (Codex High Finding 1)
+        if not isinstance(cgroup_ino, int) or isinstance(cgroup_ino, bool) or cgroup_ino <= 0:
+            raise LedgerIntegrityError(
+                f"Invalid cgroup_ino for case {case_id!r}: must be a positive integer, got {cgroup_ino!r}"
+            )
+        if not isinstance(cgroup_boot_id, str) or not cgroup_boot_id.strip():
+            raise LedgerIntegrityError(
+                f"Invalid cgroup_boot_id for case {case_id!r}: must be a non-empty string, got {cgroup_boot_id!r}"
+            )
+        if not isinstance(cgroup_mount_id, int) or isinstance(cgroup_mount_id, bool) or cgroup_mount_id <= 0:
+            raise LedgerIntegrityError(
+                f"Invalid cgroup_mount_id for case {case_id!r}: must be a positive integer, got {cgroup_mount_id!r}"
+            )
+        if not isinstance(cgroup_nonce, str) or not cgroup_nonce.strip():
+            raise LedgerIntegrityError(
+                f"Invalid cgroup_nonce for case {case_id!r}: must be a non-empty string, got {cgroup_nonce!r}"
+            )
+
+        now_utc = admitted_at_utc or _utc_now_iso()
+        with self._transaction(immediate=True) as cursor:
+            cursor.execute(
+                "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
+                (manifest_id, case_id),
+            )
+            row = cursor.fetchone()
+            if row is None:
+                raise CaseNotFoundError(f"Case {case_id!r} not found in run {manifest_id!r}")
+
+            current_status = str(row["status"])
+            if current_status != "RUNNING":
+                raise InvalidStateTransitionError(
+                    f"Cannot record admission for case {case_id!r}: status is {current_status!r}, expected 'RUNNING'"
+                )
+
+            cursor.execute(
+                "UPDATE case_records SET admitted_at_utc = ?, cgroup_ino = ?, "
+                "cgroup_boot_id = ?, cgroup_mount_id = ?, cgroup_nonce = ? "
+                "WHERE manifest_id = ? AND case_id = ? AND status = 'RUNNING';",
+                (now_utc, cgroup_ino, cgroup_boot_id.strip(), cgroup_mount_id, cgroup_nonce.strip(), manifest_id, case_id),
+            )
+            if cursor.rowcount != 1:
+                raise InvalidStateTransitionError(
+                    f"Atomic admission update race: rowcount was {cursor.rowcount}, expected 1"
+                )
 
             cursor.execute(
                 "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
@@ -1205,106 +1622,111 @@ class BenchmarkLedger:
         manifest_id: str,
         case_id: str,
         *,
-        verified_cleanup: bool,
+        cleanup_proof: TrustedCleanupProof | None = None,
+        recovery_execution_id: str | None = None,
         error_message: str = "ORCHESTRATOR_CRASH_OR_UNEXPECTED_TERMINATION",
+        **kwargs: Any,
     ) -> CaseRecord:
-        """Atomically transition an orphaned RUNNING case to CRASH_ABORTED.
+        """Production Crash Recovery API (Strictly Fail-Closed in Milestone M3 / Host Single-UID).
 
-        Strict Contract Invariant (Section 4.4):
-        - `verified_cleanup` MUST be explicitly True, confirming that the caller
-          (TASK-07C supervisor) has already killed all cgroup processes and verified
-          the cgroup slice was completely emptied and removed via rmdir.
-        - The ledger itself does NOT perform OS process kills or cgroup rmdir.
-        - Attempting recovery without verified_cleanup=True raises CrashRecoveryPreconditionError.
-        - max_retries = 0: The case is permanently sealed; it is never transitioned back to PENDING.
-
-        Raises:
-            CrashRecoveryPreconditionError: If verified_cleanup is False or missing.
-            CaseNotFoundError: If (manifest_id, case_id) does not exist.
-            TerminalStateImmutableError: If case is already in a non-crash terminal state.
-            InvalidStateTransitionError: If case is PENDING.
+        Governing Contract Invariants (NORM-06, NORM-07, NORM-12):
+        1. Raw boolean declarations (verified_cleanup = True/False) are strictly prohibited under NORM-07.
+        2. In the absence of an isolated system privilege boundary (separate UID, daemon, or mount namespace),
+           automated crash recovery in production is completely deactivated under NORM-12.
+        3. Even if caller provides caller flags or mock proofs, this production recovery API strictly fails closed
+           with BlockedUnverifiedCleanupError. The case remains permanently in RUNNING status.
+        4. Mock proofs are strictly forbidden in this production method.
         """
-        if verified_cleanup is not True:
+        # 1. Prohibit raw boolean declaration (NORM-07)
+        if "verified_cleanup" in kwargs:
             raise CrashRecoveryPreconditionError(
                 f"Crash recovery precondition failed for case {case_id!r}: "
-                f"Physical process and cgroup cleanup must be verified before sealing status as CRASH_ABORTED. "
-                f"Got verified_cleanup={verified_cleanup!r}."
+                "Boolean verified_cleanup declaration is strictly prohibited under NORM-06/NORM-07 "
+                "and cannot be treated as physical cleanup proof. An authoritative TrustedCleanupProof is required."
             )
 
-        now_utc = _utc_now_iso()
-        with self._transaction(immediate=True) as cursor:
-            cursor.execute(
-                "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
-                (manifest_id, case_id),
-            )
-            row = cursor.fetchone()
-            if row is None:
-                raise CaseNotFoundError(f"Case {case_id!r} not found in run {manifest_id!r}")
-
-            current_status = str(row["status"])
-            if current_status == "CRASH_ABORTED":
-                # Idempotent recovery
-                return _row_to_case_record(row)
-
-            if current_status in TERMINAL_CASE_STATUSES:
-                raise TerminalStateImmutableError(
-                    f"Cannot crash-abort case {case_id!r}: already in terminal state {current_status!r}"
-                )
-
-            if current_status == "PENDING":
-                raise InvalidStateTransitionError(
-                    f"Cannot crash-abort case {case_id!r}: case is PENDING and was never running"
-                )
-
-            if current_status != "RUNNING":
-                raise InvalidStateTransitionError(
-                    f"Cannot crash-abort case {case_id!r}: unexpected current status {current_status!r}"
-                )
-
-            cursor.execute(
-                "UPDATE case_records SET status = 'CRASH_ABORTED', error_message = ?, completed_at_utc = ? "
-                "WHERE manifest_id = ? AND case_id = ? AND status = 'RUNNING';",
-                (error_message, now_utc, manifest_id, case_id),
+        # 2. Require TrustedCleanupProof
+        if cleanup_proof is None:
+            raise CrashRecoveryPreconditionError(
+                f"Crash recovery precondition failed for case {case_id!r}: "
+                "An authoritative TrustedCleanupProof must be provided before sealing status as CRASH_ABORTED."
             )
 
-            if cursor.rowcount != 1:
-                raise ConflictingLedgerError(
-                    f"Atomic crash recovery failed: expected rowcount 1, got {cursor.rowcount}"
-                )
-
-            # Mark run status as ABORTED
-            cursor.execute(
-                "UPDATE benchmark_runs SET status = 'ABORTED' WHERE manifest_id = ?;",
-                (manifest_id,),
+        if not isinstance(cleanup_proof, TrustedCleanupProof):
+            raise CrashRecoveryPreconditionError(
+                f"Invalid cleanup proof type for case {case_id!r}: "
+                f"expected TrustedCleanupProof, got {type(cleanup_proof).__name__}"
             )
 
-            cursor.execute(
-                "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
-                (manifest_id, case_id),
-            )
-            updated_row = cursor.fetchone()
-            assert updated_row is not None
-            return _row_to_case_record(updated_row)
+        # 3. Strictly fail-closed production interlock (Codex Critical Finding 1 / NORM-06, NORM-07, NORM-12)
+        # GAP-01/B1 is open; single-user host UID 1000 cannot verify physical OS cleanup boundary.
+        raise BlockedUnverifiedCleanupError(
+            f"Fail-closed cleanup interlock: No verified operating system trust boundary active on host "
+            f"(GAP-01/B1 open; single-user deployment UID 1000). Automated in-band crash recovery is strictly "
+            f"prohibited under NORM-06/NORM-07/NORM-12. Case {case_id!r} remains permanently in RUNNING status."
+        )
 
     def recover_all_orphaned_cases(
         self,
         manifest_id: str,
         *,
-        verified_cleanup: bool,
+        cleanup_proofs: Sequence[TrustedCleanupProof] | Mapping[str, TrustedCleanupProof] | None = None,
         error_message: str = "ORCHESTRATOR_CRASH_OR_UNEXPECTED_TERMINATION",
+        **kwargs: Any,
     ) -> tuple[CaseRecord, ...]:
-        """Atomically recover all orphaned RUNNING cases for a run under verified cleanup."""
-        orphans = self.get_orphaned_cases(manifest_id)
-        recovered: list[CaseRecord] = []
-        for c in orphans:
-            rec = self.recover_orphaned_case(
-                manifest_id=manifest_id,
-                case_id=c.case_id,
-                verified_cleanup=verified_cleanup,
-                error_message=error_message,
+        """Production Batch Crash Recovery API (Strictly Fail-Closed / Codex High Finding 3).
+
+        Governing Contract Invariants (NORM-06, NORM-07, NORM-12):
+        Partial recovery and unverified batch recoveries are strictly prohibited.
+        This production method unconditionally fails closed with BlockedUnverifiedCleanupError.
+        All orphaned cases in manifest remain permanently in RUNNING status.
+        """
+        if "verified_cleanup" in kwargs:
+            raise CrashRecoveryPreconditionError(
+                "Boolean verified_cleanup declaration is strictly prohibited under NORM-06/NORM-07 "
+                "and cannot be treated as physical cleanup proof."
             )
-            recovered.append(rec)
-        return tuple(recovered)
+
+        raise BlockedUnverifiedCleanupError(
+            f"Fail-closed batch cleanup interlock: Automated batch crash recovery is strictly disabled under "
+            f"NORM-06/NORM-07/NORM-12 (no verified OS trust boundary on host; partial recovery prohibited). "
+            f"All orphaned cases in manifest {manifest_id!r} remain RUNNING."
+        )
+
+    def get_cleanup_proof(self, proof_id: str) -> CleanupProofRecord | None:
+        """Retrieve a CleanupProofRecord by proof_id, or None if not found."""
+        if not isinstance(proof_id, str) or not proof_id.strip():
+            return None
+        with self._transaction(immediate=False) as cursor:
+            cursor.execute(
+                "SELECT * FROM cleanup_proofs WHERE proof_id = ?;",
+                (proof_id.strip(),),
+            )
+            row = cursor.fetchone()
+            return _row_to_cleanup_proof_record(row) if row is not None else None
+
+    def get_consumed_cleanup(self, proof_id: str) -> ConsumedCleanupRecord | None:
+        """Retrieve a ConsumedCleanupRecord by proof_id, or None if not found."""
+        if not isinstance(proof_id, str) or not proof_id.strip():
+            return None
+        with self._transaction(immediate=False) as cursor:
+            cursor.execute(
+                "SELECT * FROM consumed_cleanups WHERE proof_id = ?;",
+                (proof_id.strip(),),
+            )
+            row = cursor.fetchone()
+            return _row_to_consumed_cleanup_record(row) if row is not None else None
+
+    def is_cleanup_proof_consumed(self, proof_id: str) -> bool:
+        """Check whether a cleanup proof has already been consumed."""
+        if not isinstance(proof_id, str) or not proof_id.strip():
+            return False
+        with self._transaction(immediate=False) as cursor:
+            cursor.execute(
+                "SELECT 1 FROM consumed_cleanups WHERE proof_id = ? LIMIT 1;",
+                (proof_id.strip(),),
+            )
+            return cursor.fetchone() is not None
 
     def reset_case_to_pending(self, manifest_id: str, case_id: str) -> None:
         """Strictly prohibited by contract invariant max_retries = 0. Always raises."""

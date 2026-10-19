@@ -7,32 +7,52 @@ and strict max_retries = 0 invariants under Contract QIT-M3-WP7-CONTRACT-01 v1.0
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
 import sqlite3
-from typing import Any
+import tempfile
+from typing import Any, Mapping, Sequence
+import uuid
 import pytest
 
 from experiments.m3.benchmark_ledger import (
     BENCHMARK_RUNS_TABLE_DDL,
     CASE_RECORDS_TABLE_DDL,
+    CLEANUP_PROOFS_INDEX_DDL,
+    CLEANUP_PROOFS_TABLE_DDL,
     CONSUMED_AUTHORIZATIONS_INDEX_DDL,
     CONSUMED_AUTHORIZATIONS_TABLE_DDL,
+    CONSUMED_CLEANUPS_INDEX_DDL,
+    CONSUMED_CLEANUPS_TABLE_DDL,
+    CANONICAL_AUTHORITY_TYPES,
     CANONICAL_CASE_STATUSES,
     CANONICAL_RUN_STATUSES,
+    TERMINAL_CASE_STATUSES,
     BenchmarkLedger,
     BenchmarkRunRecord,
+    BlockedUnadmittedCrashError,
+    BlockedUnverifiedCleanupError,
     CaseNotFoundError,
     CaseRecord,
     CaseResultPayload,
+    CgroupIdentityMismatchError,
+    CleanupProofRecord,
     ConflictingLedgerError,
     ConsumedAuthorizationRecord,
+    ConsumedCleanupRecord,
     CrashRecoveryPreconditionError,
     DuplicateCaseError,
     InvalidStateTransitionError,
     LedgerIntegrityError,
     LedgerLockTimeoutError,
     ManifestMismatchError,
+    PidfdIdentityMismatchError,
     RunSummary,
     TerminalStateImmutableError,
+    TrustedCleanupProof,
+    _row_to_case_record,
+    compute_proof_signature,
+    create_mock_cleanup_proof,
 )
 from experiments.m3.benchmark_runner import (
     RunCaseDescriptor,
@@ -138,6 +158,25 @@ def test_sqlite_pragmas_and_schema_initialization(tmp_path):
         ]
         assert "benchmark_runs" in tables
         assert "case_records" in tables
+        assert "consumed_authorizations" in tables
+        assert "cleanup_proofs" in tables
+        assert "consumed_cleanups" in tables
+
+        # 6. Check case_records columns
+        cols = {
+            r[1]
+            for r in conn.execute("PRAGMA table_info(case_records);").fetchall()
+        }
+        for expected_col in (
+            "spawn_intent_committed",
+            "t_spawn_intent_utc",
+            "admitted_at_utc",
+            "cgroup_ino",
+            "cgroup_boot_id",
+            "cgroup_mount_id",
+            "cgroup_nonce",
+        ):
+            assert expected_col in cols
     finally:
         conn.close()
 
@@ -484,133 +523,1126 @@ def test_terminal_status_transitions_and_run_completion(tmp_path):
 # --- 5. Crash Recovery Precondition & max_retries = 0 Tests ---
 
 
-def test_crash_recovery_precondition_required(tmp_path):
-    """recover_orphaned_case fails closed if verified_cleanup is False or missing."""
-    db_file = tmp_path / "test_recovery_precond.sqlite3"
+# --- 5. Crash Recovery Precondition, Mock Isolation & Adversarial Tests ---
+
+
+class DisposableMockRecoveryHarness:
+    """TEST-ONLY isolated harness for verifying state-machine recovery transitions.
+
+    IMPORTANT ARCHITECTURAL & SECURITY NOTICE:
+    1. Scope & Isolation: This harness operates exclusively against a fresh, private
+       disposable SQLite database created within an internally managed tempfile.TemporaryDirectory.
+       It strictly rejects all caller-provided database paths and directories.
+    2. Path Integrity: Ensures the database path does not exist prior to creation, validates
+       against symlinks, and prevents directory traversal.
+    3. Deterministic Lifecycle: Explicitly manages cleanup via context management (__enter__ /
+       __exit__) and close().
+    4. Zero OS Security Guarantees: Python module-level separation and SQLite in-engine
+       triggers provide ZERO operating system security boundary against a process running
+       under the same host UID (UID 1000 'vest'). Both this test script and the SQLite
+       database reside in the same security domain.
+    5. Production Separation: The production BenchmarkLedger has NO mock recovery methods
+       and NO caller bypass flags (enable_mock_proofs, os_boundary_verified). Production
+       recovery APIs unconditionally fail closed with BlockedUnverifiedCleanupError.
+    6. Real OS Isolation: True kernel-enforced process termination and namespace isolation
+       are strictly deferred to Milestone M3 Package C2 / C3.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        if args or kwargs:
+            raise ValueError(
+                "DisposableMockRecoveryHarness strictly creates its own isolated temporary directory "
+                "and rejects all caller-provided paths or directory arguments."
+            )
+
+        self._temp_dir: tempfile.TemporaryDirectory[str] | None = tempfile.TemporaryDirectory(
+            prefix="qit_harness_disposable_"
+        )
+        self._temp_dir_path = Path(self._temp_dir.name).resolve()
+
+        if os.path.islink(self._temp_dir.name) or self._temp_dir_path.is_symlink():
+            self.close()
+            raise LedgerIntegrityError("Temporary directory cannot be a symbolic link")
+
+        db_filename = f"disposable_ledger_{uuid.uuid4().hex}.sqlite3"
+        self._db_path = self._temp_dir_path / db_filename
+
+        if self._db_path.exists() or self._db_path.is_symlink() or os.path.islink(str(self._db_path)):
+            self.close()
+            raise LedgerIntegrityError(f"Database path already exists or is a symlink: {self._db_path}")
+
+        if self._db_path.resolve().parent != self._temp_dir_path:
+            self.close()
+            raise LedgerIntegrityError("Database path escapes temporary directory")
+
+        self._ledger = BenchmarkLedger(self._db_path)
+
+    @property
+    def ledger(self) -> BenchmarkLedger:
+        if self._temp_dir is None:
+            raise RuntimeError("DisposableMockRecoveryHarness has already been closed")
+        return self._ledger
+
+    @property
+    def db_path(self) -> Path:
+        return self._db_path
+
+    def close(self) -> None:
+        """Deterministic cleanup of temporary directory and database files."""
+        if self._temp_dir is not None:
+            self._temp_dir.cleanup()
+            self._temp_dir = None
+
+    def __enter__(self) -> DisposableMockRecoveryHarness:
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass
+
+    def recover_orphaned_case(
+        self,
+        manifest_id: str,
+        case_id: str,
+        *,
+        cleanup_proof: TrustedCleanupProof,
+        recovery_execution_id: str | None = None,
+        error_message: str = "ORCHESTRATOR_CRASH_OR_UNEXPECTED_TERMINATION",
+    ) -> CaseRecord:
+        """Execute state-machine recovery transition directly on disposable test database."""
+        if not isinstance(cleanup_proof, TrustedCleanupProof):
+            raise CrashRecoveryPreconditionError(
+                f"Invalid cleanup proof type for case {case_id!r}: "
+                f"expected TrustedCleanupProof, got {type(cleanup_proof).__name__}"
+            )
+
+        if cleanup_proof.manifest_id != manifest_id or cleanup_proof.case_id != case_id:
+            raise ConflictingLedgerError(
+                f"Cleanup proof manifest/case mismatch: proof certifies ({cleanup_proof.manifest_id!r}, {cleanup_proof.case_id!r}), "
+                f"target is ({manifest_id!r}, {case_id!r})"
+            )
+
+        now_utc = "2026-10-19T12:00:00+00:00"
+        exec_id = recovery_execution_id or str(uuid.uuid4())
+
+        with self.ledger._transaction(immediate=True) as cursor:
+            # 1. Check case exists and is RUNNING
+            cursor.execute(
+                "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
+                (manifest_id, case_id),
+            )
+            row = cursor.fetchone()
+            if row is None:
+                raise CaseNotFoundError(f"Case {case_id!r} not found in run {manifest_id!r}")
+
+            current_status = str(row["status"])
+            if current_status == "CRASH_ABORTED":
+                return _row_to_case_record(row)
+
+            if current_status in TERMINAL_CASE_STATUSES:
+                raise TerminalStateImmutableError(
+                    f"Cannot crash-abort case {case_id!r}: already in terminal state {current_status!r}"
+                )
+
+            if current_status == "PENDING":
+                raise InvalidStateTransitionError(
+                    f"Cannot crash-abort case {case_id!r}: case is PENDING and was never running"
+                )
+
+            if current_status != "RUNNING":
+                raise InvalidStateTransitionError(
+                    f"Cannot crash-abort case {case_id!r}: unexpected current status {current_status!r}"
+                )
+
+            # 2. Check authorization integrity (NORM-11)
+            cursor.execute(
+                "SELECT token_signature, execution_id FROM consumed_authorizations "
+                "WHERE manifest_id = ? AND case_id = ?;",
+                (manifest_id, case_id),
+            )
+            auth_row = cursor.fetchone()
+            if auth_row is None:
+                raise InvalidStateTransitionError(
+                    f"Authorization integrity violation: case {case_id!r} has no consumed authorization record in "
+                    "consumed_authorizations. Unauthenticated RUNNING cases cannot be recovered under NORM-11; "
+                    "case remains RUNNING."
+                )
+
+            # 3. Check cgroup admission completeness (NORM-05)
+            keys = row.keys()
+            admitted_at = row["admitted_at_utc"] if "admitted_at_utc" in keys else None
+            rec_ino = row["cgroup_ino"] if "cgroup_ino" in keys else None
+            rec_boot = row["cgroup_boot_id"] if "cgroup_boot_id" in keys else None
+            rec_mount = row["cgroup_mount_id"] if "cgroup_mount_id" in keys else None
+            rec_nonce = row["cgroup_nonce"] if "cgroup_nonce" in keys else None
+
+            if (
+                admitted_at is None
+                or rec_ino is None
+                or rec_boot is None
+                or rec_mount is None
+                or rec_nonce is None
+            ):
+                raise BlockedUnadmittedCrashError(
+                    f"Pre-admission crash interlock: case {case_id!r} has incomplete cgroup admission "
+                    f"(admitted_at={admitted_at!r}, ino={rec_ino!r}, boot={rec_boot!r}, "
+                    f"mount={rec_mount!r}, nonce={rec_nonce!r}). "
+                    f"All 4 cgroup identity fields and admitted timestamp are required under NORM-05; case remains RUNNING."
+                )
+
+            # 4. Check cgroup identity fields match proof (NORM-03)
+            if cleanup_proof.cgroup_object_id != rec_ino:
+                raise CgroupIdentityMismatchError(
+                    f"Cgroup identity mismatch for case {case_id!r}: proof cgroup_object_id={cleanup_proof.cgroup_object_id}, "
+                    f"recorded cgroup_ino={rec_ino} (ABA recycling detected)."
+                )
+            if cleanup_proof.boot_id != rec_boot:
+                raise CgroupIdentityMismatchError(
+                    f"Cgroup identity mismatch for case {case_id!r}: proof boot_id={cleanup_proof.boot_id!r}, "
+                    f"recorded boot_id={rec_boot!r} (Host reboot / ABA recycling detected)."
+                )
+            if cleanup_proof.mount_id != rec_mount:
+                raise CgroupIdentityMismatchError(
+                    f"Cgroup identity mismatch for case {case_id!r}: proof mount_id={cleanup_proof.mount_id}, "
+                    f"recorded mount_id={rec_mount} (Mount namespace mismatch detected)."
+                )
+
+            # 5. Check proof replay (NORM-10)
+            cursor.execute(
+                "SELECT manifest_id, case_id FROM consumed_cleanups WHERE proof_id = ?;",
+                (cleanup_proof.proof_id,),
+            )
+            existing_consumed = cursor.fetchone()
+            if existing_consumed is not None:
+                raise ConflictingLedgerError(
+                    f"Cleanup proof {cleanup_proof.proof_id!r} has already been consumed for "
+                    f"manifest {existing_consumed['manifest_id']!r}, case {existing_consumed['case_id']!r}. "
+                    "Replay attempt rejected under NORM-10."
+                )
+
+            # 6. Insert into cleanup_proofs (canonical 13 fields per §9.1)
+            try:
+                cursor.execute(
+                    "INSERT INTO cleanup_proofs ("
+                    "proof_id, manifest_id, case_id, cgroup_object_id, boot_id, mount_id, "
+                    "cgroup_path, primary_pid, primary_starttime, authority_type, "
+                    "verified_at_utc, proof_signature, created_at_utc"
+                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                    (
+                        cleanup_proof.proof_id,
+                        cleanup_proof.manifest_id,
+                        cleanup_proof.case_id,
+                        cleanup_proof.cgroup_object_id,
+                        cleanup_proof.boot_id,
+                        cleanup_proof.mount_id,
+                        cleanup_proof.cgroup_path,
+                        cleanup_proof.primary_pid,
+                        cleanup_proof.primary_starttime,
+                        cleanup_proof.authority_type,
+                        cleanup_proof.verified_at_utc,
+                        cleanup_proof.proof_signature,
+                        cleanup_proof.created_at_utc,
+                    ),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ConflictingLedgerError(f"Failed to record cleanup proof: {exc}") from exc
+
+            # 7. Insert into consumed_cleanups (per §9.2)
+            try:
+                cursor.execute(
+                    "INSERT INTO consumed_cleanups ("
+                    "proof_id, manifest_id, case_id, consumed_at_utc, recovery_execution_id"
+                    ") VALUES (?, ?, ?, ?, ?);",
+                    (
+                        cleanup_proof.proof_id,
+                        cleanup_proof.manifest_id,
+                        cleanup_proof.case_id,
+                        now_utc,
+                        exec_id,
+                    ),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ConflictingLedgerError(f"Failed to record cleanup proof consumption: {exc}") from exc
+
+            # 8. Seal case as CRASH_ABORTED
+            cursor.execute(
+                "UPDATE case_records SET status = 'CRASH_ABORTED', error_message = ?, completed_at_utc = ? "
+                "WHERE manifest_id = ? AND case_id = ? AND status = 'RUNNING';",
+                (error_message, now_utc, manifest_id, case_id),
+            )
+            if cursor.rowcount != 1:
+                raise ConflictingLedgerError(
+                    f"Atomic crash recovery failed: expected rowcount 1, got {cursor.rowcount}"
+                )
+
+            # Mark run status as ABORTED
+            cursor.execute(
+                "UPDATE benchmark_runs SET status = 'ABORTED' WHERE manifest_id = ?;",
+                (manifest_id,),
+            )
+
+            cursor.execute(
+                "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
+                (manifest_id, case_id),
+            )
+            updated_row = cursor.fetchone()
+            assert updated_row is not None
+            return _row_to_case_record(updated_row)
+
+    def recover_all_orphaned_cases(
+        self,
+        manifest_id: str,
+        *,
+        cleanup_proofs: Sequence[TrustedCleanupProof] | Mapping[str, TrustedCleanupProof],
+        error_message: str = "ORCHESTRATOR_CRASH_OR_UNEXPECTED_TERMINATION",
+        _simulate_failure_at_case_index: int | None = None,
+    ) -> tuple[CaseRecord, ...]:
+        """Atomic all-or-nothing batch recovery for testing on disposable test database.
+
+        All cases roll back atomically if any single validation or mutation fails.
+        """
+        proofs_by_case: dict[str, TrustedCleanupProof] = {}
+        if isinstance(cleanup_proofs, Mapping):
+            for k, v in cleanup_proofs.items():
+                proofs_by_case[str(k)] = v
+        else:
+            for p in cleanup_proofs:
+                proofs_by_case[p.case_id] = p
+
+        orphans = self.ledger.get_orphaned_cases(manifest_id)
+        for c in orphans:
+            if c.case_id not in proofs_by_case:
+                raise CrashRecoveryPreconditionError(f"Missing required cleanup proof for orphaned case {c.case_id!r}")
+
+        now_utc = "2026-10-19T12:00:00+00:00"
+
+        with self.ledger._transaction(immediate=True) as cursor:
+            # Phase 1: Validate all cases in batch before applying any mutations
+            for c in orphans:
+                proof = proofs_by_case[c.case_id]
+                cursor.execute(
+                    "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
+                    (manifest_id, c.case_id),
+                )
+                row = cursor.fetchone()
+                if row is None or row["status"] != "RUNNING":
+                    raise InvalidStateTransitionError(f"Case {c.case_id!r} is not in RUNNING status")
+
+                cursor.execute(
+                    "SELECT 1 FROM consumed_authorizations WHERE manifest_id = ? AND case_id = ?;",
+                    (manifest_id, c.case_id),
+                )
+                if cursor.fetchone() is None:
+                    raise InvalidStateTransitionError(f"Authorization integrity violation for case {c.case_id!r}")
+
+                rec_ino = row["cgroup_ino"]
+                rec_boot = row["cgroup_boot_id"]
+                rec_mount = row["cgroup_mount_id"]
+                rec_nonce = row["cgroup_nonce"]
+                admitted_at = row["admitted_at_utc"]
+
+                if None in (admitted_at, rec_ino, rec_boot, rec_mount, rec_nonce):
+                    raise BlockedUnadmittedCrashError(f"Pre-admission crash interlock for case {c.case_id!r}")
+
+                if proof.cgroup_object_id != rec_ino or proof.boot_id != rec_boot or proof.mount_id != rec_mount:
+                    raise CgroupIdentityMismatchError(f"Cgroup identity mismatch for case {c.case_id!r}")
+
+                cursor.execute("SELECT 1 FROM consumed_cleanups WHERE proof_id = ?;", (proof.proof_id,))
+                if cursor.fetchone() is not None:
+                    raise ConflictingLedgerError(f"Cleanup proof {proof.proof_id!r} already consumed")
+
+            # Phase 2: Apply all updates atomically
+            recovered: list[CaseRecord] = []
+            for idx, c in enumerate(orphans):
+                if _simulate_failure_at_case_index is not None and idx == _simulate_failure_at_case_index:
+                    cursor.execute("INSERT INTO non_existent_table_for_simulated_failure VALUES (1);")
+
+                proof = proofs_by_case[c.case_id]
+                exec_id = str(uuid.uuid4())
+                cursor.execute(
+                    "INSERT INTO cleanup_proofs ("
+                    "proof_id, manifest_id, case_id, cgroup_object_id, boot_id, mount_id, "
+                    "cgroup_path, primary_pid, primary_starttime, authority_type, "
+                    "verified_at_utc, proof_signature, created_at_utc"
+                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                    (
+                        proof.proof_id, proof.manifest_id, proof.case_id,
+                        proof.cgroup_object_id, proof.boot_id, proof.mount_id,
+                        proof.cgroup_path, proof.primary_pid, proof.primary_starttime,
+                        proof.authority_type, proof.verified_at_utc, proof.proof_signature, proof.created_at_utc,
+                    ),
+                )
+                cursor.execute(
+                    "INSERT INTO consumed_cleanups ("
+                    "proof_id, manifest_id, case_id, consumed_at_utc, recovery_execution_id"
+                    ") VALUES (?, ?, ?, ?, ?);",
+                    (proof.proof_id, proof.manifest_id, proof.case_id, now_utc, exec_id),
+                )
+                cursor.execute(
+                    "UPDATE case_records SET status = 'CRASH_ABORTED', error_message = ?, completed_at_utc = ? "
+                    "WHERE manifest_id = ? AND case_id = ? AND status = 'RUNNING';",
+                    (error_message, now_utc, manifest_id, c.case_id),
+                )
+                cursor.execute(
+                    "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
+                    (manifest_id, c.case_id),
+                )
+                updated_row = cursor.fetchone()
+                assert updated_row is not None
+                recovered.append(_row_to_case_record(updated_row))
+
+            cursor.execute(
+                "UPDATE benchmark_runs SET status = 'ABORTED' WHERE manifest_id = ?;",
+                (manifest_id,),
+            )
+            return tuple(recovered)
+
+
+def _claim_and_admit_case(
+    ledger: BenchmarkLedger,
+    manifest_id: str,
+    case_id: str,
+    *,
+    cgroup_ino: int = 123456,
+    cgroup_boot_id: str = "mock-boot-id-0001",
+    cgroup_mount_id: int = 42,
+    cgroup_nonce: str = "mock-nonce-128bit-0001",
+    admitted_at_utc: str | None = None,
+) -> None:
+    """Helper to claim a case with valid authorization token and register complete admission tuple."""
+    sig = f"sig-auth-{manifest_id}-{case_id}" + "0" * 30
+    exec_id = f"exec-auth-{manifest_id}-{case_id}"
+    ledger.claim_and_consume_case(manifest_id, case_id, sig, exec_id)
+    ledger.record_cgroup_admission(
+        manifest_id,
+        case_id,
+        cgroup_ino=cgroup_ino,
+        cgroup_boot_id=cgroup_boot_id,
+        cgroup_mount_id=cgroup_mount_id,
+        cgroup_nonce=cgroup_nonce,
+        admitted_at_utc=admitted_at_utc,
+    )
+
+
+def test_crash_recovery_rejects_boolean_verified_cleanup(tmp_path):
+    """Boolean verified_cleanup declaration is strictly rejected under NORM-06/NORM-07."""
+    db_file = tmp_path / "test_recovery_bool_reject.sqlite3"
     ledger = BenchmarkLedger(db_file)
 
-    manifest = make_dummy_manifest(manifest_id="manifest-crash-01")
+    manifest = make_dummy_manifest(manifest_id="manifest-crash-bool")
     ledger.register_run(manifest)
 
     case_id = manifest.cases[0].case_id
-    ledger.claim_case("manifest-crash-01", case_id)
+    _claim_and_admit_case(ledger, "manifest-crash-bool", case_id)
 
-    # Attempt recovery with verified_cleanup=False
-    with pytest.raises(CrashRecoveryPreconditionError, match="cleanup must be verified"):
-        ledger.recover_orphaned_case(
-            "manifest-crash-01",
-            case_id,
-            verified_cleanup=False,
-        )
+    # verified_cleanup=True is rejected
+    with pytest.raises(CrashRecoveryPreconditionError, match="Boolean verified_cleanup declaration is strictly prohibited"):
+        ledger.recover_orphaned_case("manifest-crash-bool", case_id, verified_cleanup=True)
 
-    # Check that case is still RUNNING (not sealed without cleanup)
-    rec = ledger.get_case_record("manifest-crash-01", case_id)
+    # verified_cleanup=False is rejected
+    with pytest.raises(CrashRecoveryPreconditionError, match="Boolean verified_cleanup declaration is strictly prohibited"):
+        ledger.recover_orphaned_case("manifest-crash-bool", case_id, verified_cleanup=False)
+
+    # Calling without cleanup_proof is rejected
+    with pytest.raises(CrashRecoveryPreconditionError, match="An authoritative TrustedCleanupProof must be provided"):
+        ledger.recover_orphaned_case("manifest-crash-bool", case_id)
+
+    # Batch call with verified_cleanup is rejected
+    with pytest.raises(CrashRecoveryPreconditionError, match="Boolean verified_cleanup declaration is strictly prohibited"):
+        ledger.recover_all_orphaned_cases("manifest-crash-bool", verified_cleanup=True)
+
+    # Check that case is still RUNNING (not sealed)
+    rec = ledger.get_case_record("manifest-crash-bool", case_id)
     assert rec.status == "RUNNING"
 
 
-def test_crash_recovery_verified_cleanup_success(tmp_path):
-    """When verified_cleanup=True, orphaned RUNNING case is sealed as CRASH_ABORTED."""
-    db_file = tmp_path / "test_recovery_success.sqlite3"
+def test_canonical_authority_types():
+    """Verify that authority_type is restricted strictly to canonical types per §9.1 and §11.1."""
+    expected = {"ISOLATED_SERVICE_UID", "NAMESPACED_DAEMON", "HUMAN_AUDITED_MANUAL"}
+    assert CANONICAL_AUTHORITY_TYPES == expected
+
+    # Attempting to construct TrustedCleanupProof with TEST_MOCK_AUTHORITY or unknown type raises ValueError
+    with pytest.raises(ValueError, match="Invalid authority_type"):
+        create_mock_cleanup_proof("m1", "c1", authority_type="TEST_MOCK_AUTHORITY")
+
+    with pytest.raises(ValueError, match="Invalid authority_type"):
+        create_mock_cleanup_proof("m1", "c1", authority_type="BOGUS_AUTHORITY")
+
+
+def test_tb01_m1_unverified_os_boundary_fails_closed(tmp_path):
+    """TB01-M1 (NORM-06, NORM-07): Production recovery fails closed with BlockedUnverifiedCleanupError.
+
+    In the absence of a verified OS trust boundary, crash recovery in production is strictly
+    disabled and raises BlockedUnverifiedCleanupError; database rollbacks; case remains permanently RUNNING.
+    """
+    db_file = tmp_path / "test_tb01_m1.sqlite3"
     ledger = BenchmarkLedger(db_file)
 
-    manifest = make_dummy_manifest(manifest_id="manifest-crash-02")
+    manifest = make_dummy_manifest(manifest_id="manifest-tb01-m1")
     ledger.register_run(manifest)
 
     case_id = manifest.cases[0].case_id
-    ledger.claim_case("manifest-crash-02", case_id)
+    _claim_and_admit_case(ledger, "manifest-tb01-m1", case_id)
 
-    # Verify orphans list
-    orphans = ledger.get_orphaned_cases("manifest-crash-02")
-    assert len(orphans) == 1
-    assert orphans[0].case_id == case_id
+    # Non-mock proof in production fails closed under missing OS boundary
+    proof_non_mock = create_mock_cleanup_proof("manifest-tb01-m1", case_id, authority_type="HUMAN_AUDITED_MANUAL")
+    with pytest.raises(BlockedUnverifiedCleanupError, match="Fail-closed cleanup interlock"):
+        ledger.recover_orphaned_case("manifest-tb01-m1", case_id, cleanup_proof=proof_non_mock)
 
-    # Recover with verified cleanup
-    recovered = ledger.recover_orphaned_case(
-        "manifest-crash-02",
-        case_id,
-        verified_cleanup=True,
-        error_message="SUPERVISOR_REBOOT_SIMULATION",
-    )
+    # Case remains permanently in RUNNING status
+    rec = ledger.get_case_record("manifest-tb01-m1", case_id)
+    assert rec.status == "RUNNING"
+    assert rec.completed_at_utc is None
 
-    assert recovered.status == "CRASH_ABORTED"
-    assert recovered.error_message == "SUPERVISOR_REBOOT_SIMULATION"
-    assert recovered.completed_at_utc is not None
-
-    # Run status transitions to ABORTED
-    run_rec = ledger.get_run_record("manifest-crash-02")
-    assert run_rec.status == "ABORTED"
-
-    # Idempotent second recovery
-    second_rec = ledger.recover_orphaned_case(
-        "manifest-crash-02",
-        case_id,
-        verified_cleanup=True,
-    )
-    assert second_rec.status == "CRASH_ABORTED"
+    # Run remains RUNNING (not aborted)
+    run_rec = ledger.get_run_record("manifest-tb01-m1")
+    assert run_rec.status == "RUNNING"
 
 
-def test_crash_recovery_cannot_abort_pending_or_completed_case(tmp_path):
+def test_adversarial_constructor_bypass_flags_rejected(tmp_path):
+    """Codex Critical Finding 1: Caller cannot bypass OS boundary or enable mock recovery via constructor flags."""
+    db_file = tmp_path / "test_bypass.sqlite3"
+    with pytest.raises(TypeError):
+        BenchmarkLedger(db_file, os_boundary_verified=True)  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        BenchmarkLedger(db_file, enable_mock_proofs=True)  # type: ignore[call-arg]
+
+    assert not hasattr(BenchmarkLedger, "_test_only_recover_orphaned_case")
+    assert not hasattr(BenchmarkLedger, "_test_only_recover_all_orphaned_cases")
+
+
+def test_production_batch_recovery_is_unconditionally_fail_closed(tmp_path):
+    """Codex High Finding 3: Production batch recovery is strictly fail-closed."""
+    db_file = tmp_path / "test_batch_fail.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    manifest = make_dummy_manifest(manifest_id="manifest-batch-fail")
+    ledger.register_run(manifest)
+
+    c1 = manifest.cases[0].case_id
+    _claim_and_admit_case(ledger, "manifest-batch-fail", c1)
+
+    proof = create_mock_cleanup_proof("manifest-batch-fail", c1)
+
+    # Production call fails closed
+    with pytest.raises(BlockedUnverifiedCleanupError, match="Fail-closed batch cleanup interlock"):
+        ledger.recover_all_orphaned_cases("manifest-batch-fail", cleanup_proofs=[proof])
+
+    # Case remains RUNNING
+    rec = ledger.get_case_record("manifest-batch-fail", c1)
+    assert rec.status == "RUNNING"
+
+
+def test_harness_rejects_caller_selected_production_directory_or_path(tmp_path):
+    """Adversarial check: DisposableMockRecoveryHarness strictly rejects caller-selected paths or directories."""
+    with pytest.raises(ValueError, match="rejects all caller-provided paths"):
+        DisposableMockRecoveryHarness("/tmp/production_dir")
+
+    with pytest.raises(ValueError, match="rejects all caller-provided paths"):
+        DisposableMockRecoveryHarness(tmp_path)
+
+    with pytest.raises(ValueError, match="rejects all caller-provided paths"):
+        DisposableMockRecoveryHarness(db_path="/tmp/prod.sqlite3")
+
+    with pytest.raises(ValueError, match="rejects all caller-provided paths"):
+        DisposableMockRecoveryHarness(dir=str(tmp_path))
+
+
+def test_harness_creates_distinct_fresh_database():
+    """Each harness instance creates a distinct, isolated, fresh SQLite database in its own private directory."""
+    with DisposableMockRecoveryHarness() as h1:
+        with DisposableMockRecoveryHarness() as h2:
+            assert h1.db_path != h2.db_path
+            assert h1.db_path.parent != h2.db_path.parent
+            assert h1.db_path.exists()
+            assert h2.db_path.exists()
+            assert not h1.db_path.is_symlink()
+            assert not h2.db_path.is_symlink()
+            assert not h1.db_path.parent.is_symlink()
+            assert not h2.db_path.parent.is_symlink()
+
+
+def test_harness_database_and_directory_removed_after_cleanup():
+    """Temporary database and private directory are deterministically removed after cleanup."""
+    harness = DisposableMockRecoveryHarness()
+    db_file = harness.db_path
+    temp_dir = db_file.parent
+    assert db_file.exists()
+    assert temp_dir.exists()
+
+    harness.close()
+    assert not db_file.exists()
+    assert not temp_dir.exists()
+
+
+def test_batch_recovery_simulated_sql_failure_rolls_back_first_case():
+    """A simulated SQL failure during the second case of a batch recovery rolls back the first case's changes."""
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
+        manifest = make_dummy_manifest(manifest_id="manifest-sim-sql")
+        ledger.register_run(manifest)
+
+        c1 = manifest.cases[0].case_id
+        c2 = manifest.cases[1].case_id
+
+        _claim_and_admit_case(ledger, "manifest-sim-sql", c1, cgroup_ino=2001, cgroup_nonce="nonce-sim-1")
+        _claim_and_admit_case(ledger, "manifest-sim-sql", c2, cgroup_ino=2002, cgroup_nonce="nonce-sim-2")
+
+        proof1 = create_mock_cleanup_proof("manifest-sim-sql", c1, cgroup_object_id=2001)
+        proof2 = create_mock_cleanup_proof("manifest-sim-sql", c2, cgroup_object_id=2002)
+
+        # Trigger simulated SQL failure on case index 1 (second case in batch)
+        with pytest.raises(sqlite3.OperationalError, match="no such table: non_existent_table_for_simulated_failure"):
+            harness.recover_all_orphaned_cases(
+                "manifest-sim-sql",
+                cleanup_proofs=[proof1, proof2],
+                _simulate_failure_at_case_index=1,
+            )
+
+        # Invariant check: Case 1 must NOT be CRASH_ABORTED (rolled back to RUNNING)
+        rec1 = ledger.get_case_record("manifest-sim-sql", c1)
+        assert rec1.status == "RUNNING"
+        assert rec1.completed_at_utc is None
+
+        # Invariant check: Case 2 remains RUNNING
+        rec2 = ledger.get_case_record("manifest-sim-sql", c2)
+        assert rec2.status == "RUNNING"
+        assert rec2.completed_at_utc is None
+
+        # Invariant check: proof1 was NOT committed to cleanup_proofs or consumed_cleanups
+        assert ledger.get_cleanup_proof(proof1.proof_id) is None
+        assert ledger.get_consumed_cleanup(proof1.proof_id) is None
+
+        # Invariant check: run status is still RUNNING (not ABORTED)
+        run_rec = ledger.get_run_record("manifest-sim-sql")
+        assert run_rec.status == "RUNNING"
+
+
+def test_production_ledger_recovery_remains_fail_closed(tmp_path):
+    """Production ledger recovery API remains strictly fail-closed against any caller invocation."""
+    db_file = tmp_path / "test_prod_fail_closed_adversarial.sqlite3"
+    prod_ledger = BenchmarkLedger(db_file)
+
+    manifest = make_dummy_manifest(manifest_id="manifest-prod-sec")
+    prod_ledger.register_run(manifest)
+
+    case_id = manifest.cases[0].case_id
+    _claim_and_admit_case(prod_ledger, "manifest-prod-sec", case_id)
+
+    proof = create_mock_cleanup_proof("manifest-prod-sec", case_id)
+
+    # 1. Single-case recovery fails closed
+    with pytest.raises(BlockedUnverifiedCleanupError, match="Fail-closed cleanup interlock"):
+        prod_ledger.recover_orphaned_case("manifest-prod-sec", case_id, cleanup_proof=proof)
+
+    # Case remains RUNNING
+    assert prod_ledger.get_case_record("manifest-prod-sec", case_id).status == "RUNNING"
+
+    # 2. Batch recovery fails closed
+    with pytest.raises(BlockedUnverifiedCleanupError, match="Fail-closed batch cleanup interlock"):
+        prod_ledger.recover_all_orphaned_cases("manifest-prod-sec", cleanup_proofs=[proof])
+
+    # Case still remains RUNNING
+    assert prod_ledger.get_case_record("manifest-prod-sec", case_id).status == "RUNNING"
+
+    # 3. No test recovery methods exist on production class
+    assert not hasattr(prod_ledger, "_test_only_recover_orphaned_case")
+    assert not hasattr(prod_ledger, "_test_only_recover_all_orphaned_cases")
+
+
+def test_tb01_m2_isolated_test_harness_mock_recovery_success():
+    """TB01-M2 (NORM-09, NORM-10): Valid synthetic MockTrustedCleanupProof under isolated test harness.
+
+    Atomically records proof in cleanup_proofs and consumed_cleanups, commits CRASH_ABORTED.
+    """
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
+
+        manifest = make_dummy_manifest(manifest_id="manifest-tb01-m2")
+        ledger.register_run(manifest)
+
+        case_id = manifest.cases[0].case_id
+        _claim_and_admit_case(
+            ledger,
+            "manifest-tb01-m2",
+            case_id,
+            cgroup_ino=12345,
+            cgroup_boot_id="boot-test-01",
+            cgroup_mount_id=42,
+            cgroup_nonce="nonce-test-01",
+        )
+
+        proof = create_mock_cleanup_proof(
+            "manifest-tb01-m2",
+            case_id,
+            cgroup_object_id=12345,
+            boot_id="boot-test-01",
+            mount_id=42,
+        )
+
+        recovered = harness.recover_orphaned_case(
+            "manifest-tb01-m2",
+            case_id,
+            cleanup_proof=proof,
+            error_message="SUPERVISOR_REBOOT_SIMULATION",
+        )
+
+        assert recovered.status == "CRASH_ABORTED"
+        assert recovered.error_message == "SUPERVISOR_REBOOT_SIMULATION"
+        assert recovered.completed_at_utc is not None
+
+        # Run status transitions to ABORTED
+        run_rec = ledger.get_run_record("manifest-tb01-m2")
+        assert run_rec.status == "ABORTED"
+
+        # Verify proof was persisted in cleanup_proofs (canonical 13 fields, no nonce)
+        stored_proof = ledger.get_cleanup_proof(proof.proof_id)
+        assert stored_proof is not None
+        assert stored_proof.proof_id == proof.proof_id
+        assert stored_proof.proof_signature == proof.proof_signature
+        assert stored_proof.cgroup_object_id == 12345
+        assert not hasattr(stored_proof, "cgroup_nonce")
+
+        # Verify proof consumption was recorded in consumed_cleanups
+        consumed = ledger.get_consumed_cleanup(proof.proof_id)
+        assert consumed is not None
+        assert consumed.proof_id == proof.proof_id
+        assert ledger.is_cleanup_proof_consumed(proof.proof_id) is True
+
+        # Idempotent second recovery returns CRASH_ABORTED
+        second_rec = harness.recover_orphaned_case(
+            "manifest-tb01-m2",
+            case_id,
+            cleanup_proof=proof,
+        )
+        assert second_rec.status == "CRASH_ABORTED"
+
+
+def test_tb01_m3_cleanup_proof_replay_rejected():
+    """TB01-M3 (NORM-10): Attempt to reuse previously consumed proof_id for another case.
+
+    Raises ConflictingLedgerError on unique constraint violation; rollback; target case unaffected.
+    """
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
+
+        manifest = make_dummy_manifest(manifest_id="manifest-tb01-m3")
+        ledger.register_run(manifest)
+
+        c1 = manifest.cases[0].case_id
+        c2 = manifest.cases[1].case_id
+
+        _claim_and_admit_case(ledger, "manifest-tb01-m3", c1, cgroup_ino=1001, cgroup_nonce="nonce-1")
+        _claim_and_admit_case(ledger, "manifest-tb01-m3", c2, cgroup_ino=1002, cgroup_nonce="nonce-2")
+
+        # Create proof for c1 and recover c1
+        proof1 = create_mock_cleanup_proof("manifest-tb01-m3", c1, cgroup_object_id=1001)
+        harness.recover_orphaned_case("manifest-tb01-m3", c1, cleanup_proof=proof1)
+
+        # Attempt to replay proof1's proof_id for c2
+        replayed_proof = create_mock_cleanup_proof(
+            "manifest-tb01-m3",
+            c2,
+            proof_id=proof1.proof_id,  # reused ID!
+            cgroup_object_id=1002,
+        )
+
+        with pytest.raises(ConflictingLedgerError, match="has already been consumed"):
+            harness.recover_orphaned_case("manifest-tb01-m3", c2, cleanup_proof=replayed_proof)
+
+        # Target case c2 remains unaffected in RUNNING status
+        rec2 = ledger.get_case_record("manifest-tb01-m3", c2)
+        assert rec2.status == "RUNNING"
+
+
+def test_tb02_m1_unadmitted_crash_fails_closed():
+    """TB02-M1 (NORM-01, NORM-05): Case crashed before verified cgroup admission.
+
+    admitted_at_utc is NULL; recovery detects unadmitted state; raises BlockedUnadmittedCrashError.
+    Case remains RUNNING.
+    """
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
+
+        manifest = make_dummy_manifest(manifest_id="manifest-tb02-m1")
+        ledger.register_run(manifest)
+
+        case_id = manifest.cases[0].case_id
+        sig = "sig-unadmitted" + "0" * 40
+        exec_id = "exec-unadmitted"
+        ledger.claim_and_consume_case("manifest-tb02-m1", case_id, sig, exec_id)
+        # Simulate crash before cgroup admission: record_cgroup_admission is NEVER called
+
+        rec = ledger.get_case_record("manifest-tb02-m1", case_id)
+        assert rec.spawn_intent_committed == 1
+        assert rec.t_spawn_intent_utc is not None
+        assert rec.admitted_at_utc is None
+
+        proof = create_mock_cleanup_proof("manifest-tb02-m1", case_id)
+
+        with pytest.raises(BlockedUnadmittedCrashError, match="Pre-admission crash interlock"):
+            harness.recover_orphaned_case("manifest-tb02-m1", case_id, cleanup_proof=proof)
+
+        # Case remains permanently RUNNING
+        rec_after = ledger.get_case_record("manifest-tb02-m1", case_id)
+        assert rec_after.status == "RUNNING"
+
+
+def test_tb02_m2_cgroup_identity_mismatch_tuple_fields():
+    """TB02-M2 (NORM-03 / Codex High Finding 1): Inode, boot_id, or mount_id mismatch raises CgroupIdentityMismatchError."""
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
+
+        manifest = make_dummy_manifest(manifest_id="manifest-tb02-m2")
+        ledger.register_run(manifest)
+
+        case_id = manifest.cases[0].case_id
+        _claim_and_admit_case(
+            ledger,
+            "manifest-tb02-m2",
+            case_id,
+            cgroup_ino=55555,
+            cgroup_boot_id="original-boot-id",
+            cgroup_mount_id=42,
+            cgroup_nonce="original-nonce",
+        )
+
+        # 1. Inode mismatch
+        p_mismatch_ino = create_mock_cleanup_proof(
+            "manifest-tb02-m2", case_id,
+            cgroup_object_id=99999, boot_id="original-boot-id", mount_id=42,
+        )
+        with pytest.raises(CgroupIdentityMismatchError, match="cgroup_object_id="):
+            harness.recover_orphaned_case("manifest-tb02-m2", case_id, cleanup_proof=p_mismatch_ino)
+
+        # 2. Boot ID mismatch
+        p_mismatch_boot = create_mock_cleanup_proof(
+            "manifest-tb02-m2", case_id,
+            cgroup_object_id=55555, boot_id="different-boot-id", mount_id=42,
+        )
+        with pytest.raises(CgroupIdentityMismatchError, match="boot_id="):
+            harness.recover_orphaned_case("manifest-tb02-m2", case_id, cleanup_proof=p_mismatch_boot)
+
+        # 3. Mount ID mismatch
+        p_mismatch_mount = create_mock_cleanup_proof(
+            "manifest-tb02-m2", case_id,
+            cgroup_object_id=55555, boot_id="original-boot-id", mount_id=99,
+        )
+        with pytest.raises(CgroupIdentityMismatchError, match="mount_id="):
+            harness.recover_orphaned_case("manifest-tb02-m2", case_id, cleanup_proof=p_mismatch_mount)
+
+        rec = ledger.get_case_record("manifest-tb02-m2", case_id)
+        assert rec.status == "RUNNING"
+
+
+def test_adversarial_admission_rejects_missing_or_invalid_tuple_fields(tmp_path):
+    """Codex High Finding 1: record_cgroup_admission rejects incomplete/invalid 4-tuple fields."""
+    db_file = tmp_path / "test_admission_fields.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    manifest = make_dummy_manifest(manifest_id="manifest-adm")
+    ledger.register_run(manifest)
+
+    c0 = manifest.cases[0].case_id
+    ledger.claim_case("manifest-adm", c0)
+
+    # Inode <= 0
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_ino"):
+        ledger.record_cgroup_admission("manifest-adm", c0, cgroup_ino=0, cgroup_boot_id="b", cgroup_mount_id=1, cgroup_nonce="n")
+
+    # Empty boot_id
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_boot_id"):
+        ledger.record_cgroup_admission("manifest-adm", c0, cgroup_ino=1, cgroup_boot_id="", cgroup_mount_id=1, cgroup_nonce="n")
+
+    # Mount_id <= 0
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_mount_id"):
+        ledger.record_cgroup_admission("manifest-adm", c0, cgroup_ino=1, cgroup_boot_id="b", cgroup_mount_id=-1, cgroup_nonce="n")
+
+    # Empty nonce
+    with pytest.raises(LedgerIntegrityError, match="Invalid cgroup_nonce"):
+        ledger.record_cgroup_admission("manifest-adm", c0, cgroup_ino=1, cgroup_boot_id="b", cgroup_mount_id=1, cgroup_nonce="  ")
+
+
+def test_adversarial_recovery_without_authorization_rejected():
+    """Codex High Finding 2: Cases claimed without consuming an authorization token cannot be recovered."""
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
+
+        manifest = make_dummy_manifest(manifest_id="manifest-no-auth")
+        ledger.register_run(manifest)
+
+        case_id = manifest.cases[0].case_id
+        # Claimed via plain claim_case WITHOUT authorization token consumption
+        ledger.claim_case("manifest-no-auth", case_id)
+        ledger.record_cgroup_admission("manifest-no-auth", case_id, cgroup_ino=12345, cgroup_boot_id="b1", cgroup_mount_id=1, cgroup_nonce="n1")
+
+        proof = create_mock_cleanup_proof("manifest-no-auth", case_id, cgroup_object_id=12345, boot_id="b1", mount_id=1)
+
+        # Recovery fails closed under NORM-11
+        with pytest.raises(InvalidStateTransitionError, match="Authorization integrity violation"):
+            harness.recover_orphaned_case("manifest-no-auth", case_id, cleanup_proof=proof)
+
+        rec = ledger.get_case_record("manifest-no-auth", case_id)
+        assert rec.status == "RUNNING"
+
+
+def test_isolated_test_harness_batch_recovery_atomicity():
+    """Test-only batch recovery harness recovers all orphaned cases atomically, and rolls back all on single failure."""
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
+
+        manifest = make_dummy_manifest(manifest_id="manifest-batch-ok")
+        ledger.register_run(manifest)
+
+        c1 = manifest.cases[0].case_id
+        c2 = manifest.cases[1].case_id
+
+        _claim_and_admit_case(ledger, "manifest-batch-ok", c1, cgroup_ino=1001, cgroup_nonce="nonce-1")
+        _claim_and_admit_case(ledger, "manifest-batch-ok", c2, cgroup_ino=1002, cgroup_nonce="nonce-2")
+
+        proof1 = create_mock_cleanup_proof("manifest-batch-ok", c1, cgroup_object_id=1001)
+        proof2 = create_mock_cleanup_proof("manifest-batch-ok", c2, cgroup_object_id=1002)
+
+        # Case 1: Partial / missing proof in batch causes atomic rollback (neither case is sealed)
+        with pytest.raises(CrashRecoveryPreconditionError, match="Missing required cleanup proof"):
+            harness.recover_all_orphaned_cases("manifest-batch-ok", cleanup_proofs=[proof1])
+
+        assert ledger.get_case_record("manifest-batch-ok", c1).status == "RUNNING"
+        assert ledger.get_case_record("manifest-batch-ok", c2).status == "RUNNING"
+
+        # Case 2: Full batch succeeds atomically
+        recovered = harness.recover_all_orphaned_cases(
+            "manifest-batch-ok",
+            cleanup_proofs=[proof1, proof2],
+        )
+        assert len(recovered) == 2
+        assert all(r.status == "CRASH_ABORTED" for r in recovered)
+        assert len(ledger.get_orphaned_cases("manifest-batch-ok")) == 0
+
+
+def test_fc01_m1_spawn_intent_persisted_before_admission():
+    """FC01-M1 (NORM-01): Supervisor crash simulated immediately after claim before admission.
+
+    Case found in RUNNING with spawn_intent_committed = 1; treated as MAY_HAVE_SPAWNED.
+    """
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
+
+        manifest = make_dummy_manifest(manifest_id="manifest-fc01")
+        ledger.register_run(manifest)
+
+        case_id = manifest.cases[0].case_id
+        sig = "sig-fc01" + "0" * 40
+        exec_id = "exec-fc01"
+        claimed = ledger.claim_and_consume_case("manifest-fc01", case_id, sig, exec_id)
+        assert claimed.status == "RUNNING"
+        assert claimed.spawn_intent_committed == 1
+        assert claimed.t_spawn_intent_utc is not None
+        assert claimed.admitted_at_utc is None
+
+        # In RUNNING with admitted_at_utc=NULL: cannot be optimistically sealed or rolled back
+        with pytest.raises(BlockedUnadmittedCrashError):
+            proof = create_mock_cleanup_proof("manifest-fc01", case_id)
+            harness.recover_orphaned_case("manifest-fc01", case_id, cleanup_proof=proof)
+
+        # Rollback to PENDING is forbidden (max_retries = 0)
+        with pytest.raises(InvalidStateTransitionError, match="Strict max_retries=0 guarantee"):
+            ledger.reset_case_to_pending("manifest-fc01", case_id)
+
+
+def test_crash_recovery_cannot_abort_pending_or_completed_case():
     """Cannot crash-abort a case that is PENDING or already COMPLETED."""
-    db_file = tmp_path / "test_recovery_invalid.sqlite3"
-    ledger = BenchmarkLedger(db_file)
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
 
-    manifest = make_dummy_manifest(manifest_id="manifest-crash-03")
-    ledger.register_run(manifest)
+        manifest = make_dummy_manifest(manifest_id="manifest-crash-03")
+        ledger.register_run(manifest)
 
-    c1_id = manifest.cases[0].case_id  # PENDING
-    c2_id = manifest.cases[1].case_id  # will be COMPLETED
-    ledger.claim_case("manifest-crash-03", c2_id)
-    ledger.commit_case_result("manifest-crash-03", c2_id, CaseResultPayload(status="COMPLETED", is_feasible=1))
+        c1_id = manifest.cases[0].case_id  # PENDING
+        c2_id = manifest.cases[1].case_id  # will be COMPLETED
+        ledger.claim_case("manifest-crash-03", c2_id)
+        ledger.commit_case_result("manifest-crash-03", c2_id, CaseResultPayload(status="COMPLETED", is_feasible=1))
 
-    # Cannot crash-abort PENDING case
-    with pytest.raises(InvalidStateTransitionError, match="case is PENDING"):
-        ledger.recover_orphaned_case("manifest-crash-03", c1_id, verified_cleanup=True)
+        proof1 = create_mock_cleanup_proof("manifest-crash-03", c1_id)
+        proof2 = create_mock_cleanup_proof("manifest-crash-03", c2_id)
 
-    # Cannot crash-abort COMPLETED case
-    with pytest.raises(TerminalStateImmutableError, match="already in terminal state"):
-        ledger.recover_orphaned_case("manifest-crash-03", c2_id, verified_cleanup=True)
+        # Cannot crash-abort PENDING case
+        with pytest.raises(InvalidStateTransitionError, match="case is PENDING"):
+            harness.recover_orphaned_case("manifest-crash-03", c1_id, cleanup_proof=proof1)
+
+        # Cannot crash-abort COMPLETED case
+        with pytest.raises(TerminalStateImmutableError, match="already in terminal state"):
+            harness.recover_orphaned_case("manifest-crash-03", c2_id, cleanup_proof=proof2)
 
 
-def test_max_retries_zero_guarantee(tmp_path):
+def test_max_retries_zero_guarantee():
     """Resetting terminal or aborted cases back to PENDING is strictly forbidden."""
-    db_file = tmp_path / "test_max_retries.sqlite3"
-    ledger = BenchmarkLedger(db_file)
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
 
-    manifest = make_dummy_manifest(manifest_id="manifest-retry-01")
-    ledger.register_run(manifest)
+        manifest = make_dummy_manifest(manifest_id="manifest-retry-01")
+        ledger.register_run(manifest)
 
-    case_id = manifest.cases[0].case_id
-    ledger.claim_case("manifest-retry-01", case_id)
-    ledger.recover_orphaned_case("manifest-retry-01", case_id, verified_cleanup=True)
+        case_id = manifest.cases[0].case_id
+        _claim_and_admit_case(ledger, "manifest-retry-01", case_id)
+        proof = create_mock_cleanup_proof("manifest-retry-01", case_id)
+        harness.recover_orphaned_case("manifest-retry-01", case_id, cleanup_proof=proof)
 
-    # reset_case_to_pending unconditionally raises
-    with pytest.raises(InvalidStateTransitionError, match="Strict max_retries=0 guarantee"):
-        ledger.reset_case_to_pending("manifest-retry-01", case_id)
+        # reset_case_to_pending unconditionally raises
+        with pytest.raises(InvalidStateTransitionError, match="Strict max_retries=0 guarantee"):
+            ledger.reset_case_to_pending("manifest-retry-01", case_id)
 
 
-def test_recover_all_orphaned_cases(tmp_path):
-    """recover_all_orphaned_cases recovers multiple running cases atomically."""
-    db_file = tmp_path / "test_recover_all.sqlite3"
-    ledger = BenchmarkLedger(db_file)
+def test_sqlite_triggers_prevent_tampering_of_proofs_and_cleanups():
+    """Codex Medium Finding 1: SQLite triggers prevent UPDATE or DELETE on cleanup_proofs and consumed_cleanups."""
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
 
-    manifest = make_dummy_manifest(manifest_id="manifest-recover-all")
-    ledger.register_run(manifest)
+        manifest = make_dummy_manifest(manifest_id="manifest-trig")
+        ledger.register_run(manifest)
 
-    # Claim two cases
-    ledger.claim_case("manifest-recover-all", manifest.cases[0].case_id)
-    ledger.claim_case("manifest-recover-all", manifest.cases[1].case_id)
+        case_id = manifest.cases[0].case_id
+        _claim_and_admit_case(ledger, "manifest-trig", case_id)
+        proof = create_mock_cleanup_proof("manifest-trig", case_id)
+        harness.recover_orphaned_case("manifest-trig", case_id, cleanup_proof=proof)
 
-    orphans = ledger.get_orphaned_cases("manifest-recover-all")
-    assert len(orphans) == 2
+        # Attempt direct SQL UPDATE on cleanup_proofs -> trigger aborts
+        with pytest.raises((sqlite3.OperationalError, sqlite3.IntegrityError), match="cleanup_proofs records are permanently immutable"):
+            with ledger._transaction(immediate=True) as cursor:
+                cursor.execute("UPDATE cleanup_proofs SET authority_type = 'TAMPERED';")
 
-    recovered = ledger.recover_all_orphaned_cases(
-        "manifest-recover-all",
-        verified_cleanup=True,
+        # Attempt direct SQL DELETE on cleanup_proofs -> trigger aborts
+        with pytest.raises((sqlite3.OperationalError, sqlite3.IntegrityError), match="cleanup_proofs records are permanently immutable"):
+            with ledger._transaction(immediate=True) as cursor:
+                cursor.execute("DELETE FROM cleanup_proofs;")
+
+        # Attempt direct SQL UPDATE on consumed_cleanups -> trigger aborts
+        with pytest.raises((sqlite3.OperationalError, sqlite3.IntegrityError), match="consumed_cleanups records are permanently immutable"):
+            with ledger._transaction(immediate=True) as cursor:
+                cursor.execute("UPDATE consumed_cleanups SET consumed_at_utc = 'TAMPERED';")
+
+        # Attempt direct SQL DELETE on consumed_cleanups -> trigger aborts
+        with pytest.raises((sqlite3.OperationalError, sqlite3.IntegrityError), match="consumed_cleanups records are permanently immutable"):
+            with ledger._transaction(immediate=True) as cursor:
+                cursor.execute("DELETE FROM consumed_cleanups;")
+
+
+def test_real_legacy_schema_migration_preserves_data(tmp_path):
+    """Codex Low Finding 1: Real legacy schema database migration cleanly upgrades schema while preserving existing data."""
+    db_file = tmp_path / "legacy_v1_0_0.sqlite3"
+
+    # Manually create old schema (Contract v1.0.1: benchmark_runs, old case_records, consumed_authorizations)
+    conn = sqlite3.connect(str(db_file))
+    conn.execute("PRAGMA journal_mode = WAL;")
+    conn.execute("PRAGMA foreign_keys = ON;")
+
+    # Old benchmark_runs
+    conn.execute("""
+    CREATE TABLE benchmark_runs (
+        manifest_id TEXT PRIMARY KEY,
+        manifest_content_digest TEXT NOT NULL,
+        git_head TEXT NOT NULL,
+        protocol_sha256 TEXT NOT NULL,
+        created_at_utc TEXT NOT NULL,
+        status TEXT NOT NULL
+    );
+    """)
+
+    # Old case_records (without spawn_intent_committed, t_spawn_intent_utc, admitted_at_utc, cgroup_*)
+    conn.execute("""
+    CREATE TABLE case_records (
+        manifest_id TEXT NOT NULL,
+        case_id TEXT NOT NULL,
+        fixture_id TEXT NOT NULL,
+        algorithm TEXT NOT NULL,
+        run_type TEXT NOT NULL,
+        repeat_index INTEGER NOT NULL,
+        seed INTEGER,
+        status TEXT NOT NULL,
+        c1_duration_ns INTEGER,
+        c4_duration_ns INTEGER,
+        c5_duration_ns INTEGER,
+        dynamic_wall_s REAL,
+        proc_wall_s REAL,
+        rss_peak_bytes INTEGER,
+        termination_reason TEXT,
+        resource_violation TEXT,
+        oom_delta INTEGER,
+        oom_kill_delta INTEGER,
+        makespan INTEGER,
+        is_feasible INTEGER,
+        error_message TEXT,
+        started_at_utc TEXT,
+        completed_at_utc TEXT,
+        PRIMARY KEY (manifest_id, case_id),
+        FOREIGN KEY (manifest_id) REFERENCES benchmark_runs(manifest_id)
+    );
+    """)
+
+    # Old consumed_authorizations
+    conn.execute("""
+    CREATE TABLE consumed_authorizations (
+        token_signature TEXT PRIMARY KEY,
+        execution_id TEXT NOT NULL UNIQUE,
+        manifest_id TEXT NOT NULL,
+        case_id TEXT NOT NULL,
+        consumed_at_utc TEXT NOT NULL
+    );
+    """)
+
+    # Insert legacy run and cases
+    conn.execute(
+        "INSERT INTO benchmark_runs VALUES ('leg-run-01', 'digest-01', 'git-01', 'prot-01', '2026-10-19T00:00:00+00:00', 'RUNNING');"
     )
-    assert len(recovered) == 2
-    assert all(r.status == "CRASH_ABORTED" for r in recovered)
+    conn.execute(
+        "INSERT INTO case_records VALUES ('leg-run-01', 'case-01', 'fix-01', 'cp_sat', 'PRIMARY', 0, 42, 'COMPLETED', 100, 200, 300, 0.1, 0.2, 50000, 'EXIT_ZERO', 'NONE', 0, 0, 10, 1, NULL, '2026-10-19T00:01:00', '2026-10-19T00:02:00');"
+    )
+    conn.execute(
+        "INSERT INTO case_records VALUES ('leg-run-01', 'case-02', 'fix-01', 'dfs', 'PRIMARY', 0, 42, 'PENDING', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);"
+    )
+    conn.commit()
+    conn.close()
 
-    assert len(ledger.get_orphaned_cases("manifest-recover-all")) == 0
+    # Now open with BenchmarkLedger which runs initialize_schema auto-migration
+    ledger = BenchmarkLedger(db_file)
+
+    # Verify existing data is completely preserved
+    run = ledger.get_run_record("leg-run-01")
+    assert run is not None
+    assert run.status == "RUNNING"
+    assert run.manifest_content_digest == "digest-01"
+
+    c1 = ledger.get_case_record("leg-run-01", "case-01")
+    assert c1 is not None
+    assert c1.status == "COMPLETED"
+    assert c1.makespan == 10
+    assert c1.spawn_intent_committed == 0
+    assert c1.admitted_at_utc is None
+
+    c2 = ledger.get_case_record("leg-run-01", "case-02")
+    assert c2 is not None
+    assert c2.status == "PENDING"
+
+    # Verify new tables and triggers were created
+    with ledger._transaction(immediate=False) as cursor:
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('cleanup_proofs', 'consumed_cleanups');")
+        tables = {r["name"] for r in cursor.fetchall()}
+        assert "cleanup_proofs" in tables
+        assert "consumed_cleanups" in tables
+
+
+def test_case_result_payload_crash_aborted_error_message():
+    """Codex Medium Finding 2: CaseResultPayload error message does not mention verified_cleanup=True."""
+    with pytest.raises(InvalidStateTransitionError) as exc_info:
+        CaseResultPayload(status="CRASH_ABORTED")
+    msg = str(exc_info.value)
+    assert "verified_cleanup=True" not in msg
+    assert "authoritative crash recovery requires a TrustedCleanupProof" in msg
 
 
 # --- 6. Negative Metric Validation & Rollback Tests ---
@@ -963,37 +1995,49 @@ def test_claim_and_consume_invalid_inputs(tmp_path):
     assert rec.status == "PENDING"
 
 
-def test_claim_and_consume_terminal_cases_immutable(tmp_path):
+def test_claim_and_consume_terminal_cases_immutable():
     """Cases already in terminal states cannot be claimed with claim_and_consume_case."""
-    db_file = tmp_path / "test_auth_terminal.sqlite3"
-    ledger = BenchmarkLedger(db_file)
+    with DisposableMockRecoveryHarness() as harness:
+        ledger = harness.ledger
 
-    manifest = make_dummy_manifest(manifest_id="manifest-term")
-    ledger.register_run(manifest)
+        manifest = make_dummy_manifest(manifest_id="manifest-term")
+        ledger.register_run(manifest)
 
-    # Case 0: COMPLETED
-    c0 = manifest.cases[0].case_id
-    ledger.claim_case("manifest-term", c0)
-    ledger.commit_case_result("manifest-term", c0, CaseResultPayload(status="COMPLETED", makespan=10))
+        # Case 0: COMPLETED
+        c0 = manifest.cases[0].case_id
+        ledger.claim_case("manifest-term", c0)
+        ledger.commit_case_result("manifest-term", c0, CaseResultPayload(status="COMPLETED", makespan=10))
 
-    # Case 1: FAILED
-    c1 = manifest.cases[1].case_id
-    ledger.claim_case("manifest-term", c1)
-    ledger.commit_case_result("manifest-term", c1, CaseResultPayload(status="FAILED", error_message="fail"))
+        # Case 1: FAILED
+        c1 = manifest.cases[1].case_id
+        ledger.claim_case("manifest-term", c1)
+        ledger.commit_case_result("manifest-term", c1, CaseResultPayload(status="FAILED", error_message="fail"))
 
-    # Case 2: CRASH_ABORTED
-    c2 = manifest.cases[2].case_id
-    ledger.claim_case("manifest-term", c2)
-    ledger.recover_orphaned_case("manifest-term", c2, verified_cleanup=True)
+        # Case 2: CRASH_ABORTED
+        c2 = manifest.cases[2].case_id
+        sig2 = "sig-pre-c2" + "0" * 40
+        exec2 = "exec-pre-c2"
+        ledger.claim_and_consume_case("manifest-term", c2, sig2, exec2)
+        ledger.record_cgroup_admission(
+            "manifest-term",
+            c2,
+            cgroup_ino=123456,
+            cgroup_boot_id="mock-boot-id-0001",
+            cgroup_mount_id=42,
+            cgroup_nonce="mock-nonce-128bit-0001",
+            admitted_at_utc="2026-10-19T12:05:00+00:00",
+        )
+        proof2 = create_mock_cleanup_proof("manifest-term", c2)
+        harness.recover_orphaned_case("manifest-term", c2, cleanup_proof=proof2)
 
-    for cid in (c0, c1, c2):
-        sig = f"sig-term-{cid}" + "0" * 40
-        exec_id = f"exec-term-{cid}"
-        with pytest.raises(TerminalStateImmutableError, match="already in terminal state"):
-            ledger.claim_and_consume_case("manifest-term", cid, sig, exec_id)
+        for cid in (c0, c1, c2):
+            sig = f"sig-term-{cid}" + "0" * 40
+            exec_id = f"exec-term-{cid}"
+            with pytest.raises(TerminalStateImmutableError, match="already in terminal state"):
+                ledger.claim_and_consume_case("manifest-term", cid, sig, exec_id)
 
-        assert ledger.is_token_consumed(sig) is False
-        assert ledger.is_execution_id_consumed(exec_id) is False
+            assert ledger.is_token_consumed(sig) is False
+            assert ledger.is_execution_id_consumed(exec_id) is False
 
 
 def test_persistent_replay_after_database_reopen(tmp_path):
