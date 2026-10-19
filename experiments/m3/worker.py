@@ -468,15 +468,17 @@ def read_synthetic_command(
 
 
 def execute_solve(cmd: dict[str, Any]) -> dict[str, Any]:
-    """Execute real solver command with Level 2 authorization and precision telemetry.
+    """Execute real solver command with Level 2 / Level 3 authorization and precision telemetry.
 
-    Dynamically imports solver backends and L2 authorization inside this function
+    Dynamically imports authorization modules and solver backends inside this function
     to preserve zero static forbidden imports and maintain strict AST compliance.
     """
     import importlib
 
-    l2_auth = importlib.import_module("experiments.m3.l2_authorization")
-    solver_backends = importlib.import_module("experiments.m3.solver_backends")
+    tier = cmd.get("tier", "L2")
+    if not isinstance(tier, str):
+        raise AuthorizationError(f"Tier must be a string, got {type(tier).__name__}")
+    clean_tier = tier.strip().upper()
 
     fixture_id = cmd.get("fixture_id")
     algorithm = cmd.get("algorithm")
@@ -502,20 +504,57 @@ def execute_solve(cmd: dict[str, Any]) -> dict[str, Any]:
     token = cmd.get("token")
     problem_path = cmd.get("problem_path")
 
-    # 1. Pre-execution authorization check (fail-closed immediately)
-    try:
-        auth_ok = l2_auth.authorize(fixture_id, timeout_seconds, token=token)
-    except Exception as exc:
-        raise AuthorizationError(
-            f"Pre-execution L2 authorization denied for fixture={fixture_id!r}, "
-            f"timeout={timeout_seconds!r}: {exc}"
-        ) from exc
+    # 1. Pre-execution authorization check (fail-closed immediately before solver imports/loading)
+    if clean_tier == "L2":
+        l2_auth = importlib.import_module("experiments.m3.l2_authorization")
+        try:
+            auth_ok = l2_auth.authorize(fixture_id, timeout_seconds, token=token)
+        except Exception as exc:
+            raise AuthorizationError(
+                f"Pre-execution L2 authorization denied for fixture={fixture_id!r}, "
+                f"timeout={timeout_seconds!r}: {exc}"
+            ) from exc
 
-    if not auth_ok:
+        if not auth_ok:
+            raise AuthorizationError(
+                f"Pre-execution L2 authorization denied for fixture={fixture_id!r}, "
+                f"timeout={timeout_seconds!r}"
+            )
+    elif clean_tier == "L3":
+        l3_auth = importlib.import_module("experiments.m3.l3_authorization")
+        manifest_digest = cmd.get("manifest_content_digest")
+        git_head = cmd.get("git_head")
+        protocol_sha256 = cmd.get("protocol_sha256")
+        case_id = cmd.get("case_id")
+        algo_str = str(algorithm).strip().lower() if algorithm and isinstance(algorithm, str) else None
+        try:
+            auth_ok = l3_auth.authorize(
+                fixture_id,
+                timeout_seconds,
+                token=token,
+                manifest_content_digest=manifest_digest,
+                git_head=git_head,
+                protocol_sha256=protocol_sha256,
+                algorithm=algo_str,
+                case_id=case_id,
+            )
+        except Exception as exc:
+            raise AuthorizationError(
+                f"Pre-execution L3 authorization denied for fixture={fixture_id!r}, "
+                f"timeout={timeout_seconds!r}: {exc}"
+            ) from exc
+
+        if not auth_ok:
+            raise AuthorizationError(
+                f"Pre-execution L3 authorization denied for fixture={fixture_id!r}, "
+                f"timeout={timeout_seconds!r}"
+            )
+    else:
         raise AuthorizationError(
-            f"Pre-execution L2 authorization denied for fixture={fixture_id!r}, "
-            f"timeout={timeout_seconds!r}"
+            f"Unsupported execution tier: {clean_tier!r}. Must be 'L2' or 'L3'."
         )
+
+    solver_backends = importlib.import_module("experiments.m3.solver_backends")
 
     # 2. Algorithm validation
     if not algorithm or not isinstance(algorithm, str):
@@ -622,6 +661,7 @@ def execute_solve(cmd: dict[str, Any]) -> dict[str, Any]:
         "solver_metadata": dict(result.solver_metadata),
         "is_optimal_makespan_proof": bool(result.is_optimal_makespan_proof),
         "command": "solve",
+        "tier": clean_tier,
         "is_synthetic": False,
     }
 
@@ -649,6 +689,7 @@ def parse_cli_args(argv: Sequence[str]) -> dict[str, Any] | None:
     parser.add_argument("--payload", dest="payload_json", type=str, default=None)
 
     # Solve command arguments
+    parser.add_argument("--tier", dest="tier", type=str, default="L2")
     parser.add_argument("--fixture-id", dest="fixture_id", type=str, default=None)
     parser.add_argument("--algorithm", dest="algorithm", type=str, default=None)
     parser.add_argument(
@@ -661,6 +702,9 @@ def parse_cli_args(argv: Sequence[str]) -> dict[str, Any] | None:
     )
     parser.add_argument("--seed", dest="seed", type=int, default=None)
     parser.add_argument("--token", dest="token", type=str, default=None)
+    parser.add_argument("--manifest-content-digest", dest="manifest_content_digest", type=str, default=None)
+    parser.add_argument("--git-head", dest="git_head", type=str, default=None)
+    parser.add_argument("--protocol-sha256", dest="protocol_sha256", type=str, default=None)
     parser.add_argument("--problem-path", dest="problem_path", type=str, default=None)
     parser.add_argument("--case-id", dest="case_id", type=str, default=None)
     parser.add_argument("--manifest-id", dest="manifest_id", type=str, default=None)
@@ -686,11 +730,15 @@ def parse_cli_args(argv: Sequence[str]) -> dict[str, Any] | None:
     elif args.command == "solve":
         return {
             "command": "solve",
+            "tier": args.tier,
             "fixture_id": args.fixture_id,
             "algorithm": args.algorithm,
             "timeout_seconds": args.timeout_seconds,
             "seed": args.seed,
             "token": args.token,
+            "manifest_content_digest": args.manifest_content_digest,
+            "git_head": args.git_head,
+            "protocol_sha256": args.protocol_sha256,
             "problem_path": args.problem_path,
             "case_id": args.case_id,
             "manifest_id": args.manifest_id,
