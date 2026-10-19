@@ -155,6 +155,22 @@ CREATE TABLE IF NOT EXISTS case_records (
 );
 """
 
+CONSUMED_AUTHORIZATIONS_TABLE_DDL: str = """
+CREATE TABLE IF NOT EXISTS consumed_authorizations (
+    token_signature TEXT PRIMARY KEY,
+    execution_id TEXT NOT NULL UNIQUE,
+    manifest_id TEXT NOT NULL,
+    case_id TEXT NOT NULL,
+    consumed_at_utc TEXT NOT NULL,
+    FOREIGN KEY (manifest_id, case_id) REFERENCES case_records(manifest_id, case_id)
+);
+"""
+
+CONSUMED_AUTHORIZATIONS_INDEX_DDL: str = """
+CREATE INDEX IF NOT EXISTS idx_consumed_auth_manifest_case
+ON consumed_authorizations(manifest_id, case_id);
+"""
+
 
 # --- Exception Hierarchy ---
 
@@ -339,6 +355,20 @@ class RunSummary:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class ConsumedAuthorizationRecord:
+    """Immutable representation of a consumed authorization record from `consumed_authorizations`."""
+
+    token_signature: str
+    execution_id: str
+    manifest_id: str
+    case_id: str
+    consumed_at_utc: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
 # --- Helper Functions ---
 
 
@@ -385,6 +415,17 @@ def _row_to_case_record(row: sqlite3.Row) -> CaseRecord:
         error_message=str(row["error_message"]) if row["error_message"] is not None else None,
         started_at_utc=str(row["started_at_utc"]) if row["started_at_utc"] is not None else None,
         completed_at_utc=str(row["completed_at_utc"]) if row["completed_at_utc"] is not None else None,
+    )
+
+
+def _row_to_consumed_auth_record(row: sqlite3.Row) -> ConsumedAuthorizationRecord:
+    """Map sqlite3.Row to immutable ConsumedAuthorizationRecord."""
+    return ConsumedAuthorizationRecord(
+        token_signature=str(row["token_signature"]),
+        execution_id=str(row["execution_id"]),
+        manifest_id=str(row["manifest_id"]),
+        case_id=str(row["case_id"]),
+        consumed_at_utc=str(row["consumed_at_utc"]),
     )
 
 
@@ -476,10 +517,12 @@ class BenchmarkLedger:
             conn.close()
 
     def initialize_schema(self) -> None:
-        """Create benchmark_runs and case_records tables per Contract §7.1 if not exist."""
+        """Create benchmark_runs, case_records, and consumed_authorizations tables if not exist."""
         with self._transaction(immediate=True) as cursor:
             cursor.execute(BENCHMARK_RUNS_TABLE_DDL)
             cursor.execute(CASE_RECORDS_TABLE_DDL)
+            cursor.execute(CONSUMED_AUTHORIZATIONS_TABLE_DDL)
+            cursor.execute(CONSUMED_AUTHORIZATIONS_INDEX_DDL)
 
     def register_run(
         self,
@@ -756,6 +799,183 @@ class BenchmarkLedger:
             updated_row = cursor.fetchone()
             assert updated_row is not None
             return _row_to_case_record(updated_row)
+
+    def claim_and_consume_case(
+        self,
+        manifest_id: str,
+        case_id: str,
+        token_signature: str,
+        execution_id: str,
+    ) -> CaseRecord:
+        """Atomically claim a PENDING case to RUNNING and record authorization token consumption.
+
+        Governing Invariant (TASK-07C.1 / BC-04 / BC-06):
+        - A single atomic transaction:
+          1. Validates inputs (non-empty strings, valid types).
+          2. Verifies case exists and is strictly in PENDING state.
+          3. Enforces uniqueness of token_signature (prevents token reuse/replay).
+          4. Enforces uniqueness of execution_id (prevents execution ID replay).
+          5. Records consumption in `consumed_authorizations` bound to (manifest_id, case_id).
+          6. Transitions `case_records.status` to 'RUNNING' with started_at_utc.
+        - Fail-closed: On any failure, all modifications roll back atomically,
+          preserving the case in PENDING status with zero consumption recorded.
+
+        Args:
+            manifest_id: The manifest identifier.
+            case_id: The case identifier.
+            token_signature: The cryptographic signature of the authorization token.
+            execution_id: The unique execution identifier.
+
+        Returns:
+            The updated CaseRecord in RUNNING status.
+
+        Raises:
+            LedgerIntegrityError: If any argument is empty, non-string, or violates relational integrity.
+            CaseNotFoundError: If (manifest_id, case_id) does not exist.
+            TerminalStateImmutableError: If case is already in a terminal state.
+            InvalidStateTransitionError: If case is already RUNNING or not PENDING.
+            ConflictingLedgerError: If token_signature or execution_id has already been consumed.
+        """
+        if not isinstance(manifest_id, str) or not manifest_id.strip():
+            raise LedgerIntegrityError(f"Invalid manifest_id: must be non-empty string, got {manifest_id!r}")
+        if not isinstance(case_id, str) or not case_id.strip():
+            raise LedgerIntegrityError(f"Invalid case_id: must be non-empty string, got {case_id!r}")
+        if not isinstance(token_signature, str) or not token_signature.strip():
+            raise LedgerIntegrityError(f"Invalid token_signature: must be non-empty string, got {token_signature!r}")
+        if not isinstance(execution_id, str) or not execution_id.strip():
+            raise LedgerIntegrityError(f"Invalid execution_id: must be non-empty string, got {execution_id!r}")
+
+        token_sig = token_signature.strip()
+        exec_id = execution_id.strip()
+        manifest_id_clean = manifest_id.strip()
+        case_id_clean = case_id.strip()
+        now_utc = _utc_now_iso()
+
+        with self._transaction(immediate=True) as cursor:
+            cursor.execute(
+                "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
+                (manifest_id_clean, case_id_clean),
+            )
+            row = cursor.fetchone()
+            if row is None:
+                raise CaseNotFoundError(f"Case {case_id_clean!r} not found in run {manifest_id_clean!r}")
+
+            current_status = str(row["status"])
+            if current_status in TERMINAL_CASE_STATUSES:
+                raise TerminalStateImmutableError(
+                    f"Cannot claim case {case_id_clean!r}: already in terminal state {current_status!r}"
+                )
+            if current_status == "RUNNING":
+                raise InvalidStateTransitionError(
+                    f"Cannot claim case {case_id_clean!r}: already in RUNNING state (started at {row['started_at_utc']})"
+                )
+            if current_status != "PENDING":
+                raise InvalidStateTransitionError(
+                    f"Cannot claim case {case_id_clean!r}: unexpected current status {current_status!r}"
+                )
+
+            cursor.execute(
+                "SELECT token_signature, execution_id, manifest_id, case_id FROM consumed_authorizations "
+                "WHERE token_signature = ? OR execution_id = ? LIMIT 1;",
+                (token_sig, exec_id),
+            )
+            existing_auth = cursor.fetchone()
+            if existing_auth is not None:
+                if str(existing_auth["token_signature"]) == token_sig:
+                    raise ConflictingLedgerError(
+                        f"Authorization token signature {token_sig!r} has already been consumed "
+                        f"for manifest {existing_auth['manifest_id']!r}, case {existing_auth['case_id']!r}."
+                    )
+                else:
+                    raise ConflictingLedgerError(
+                        f"Execution ID {exec_id!r} has already been consumed "
+                        f"for manifest {existing_auth['manifest_id']!r}, case {existing_auth['case_id']!r}."
+                    )
+
+            try:
+                cursor.execute(
+                    "INSERT INTO consumed_authorizations "
+                    "(token_signature, execution_id, manifest_id, case_id, consumed_at_utc) "
+                    "VALUES (?, ?, ?, ?, ?);",
+                    (token_sig, exec_id, manifest_id_clean, case_id_clean, now_utc),
+                )
+            except sqlite3.IntegrityError as exc:
+                msg = str(exc).lower()
+                if "unique" in msg or "primary key" in msg:
+                    raise ConflictingLedgerError(
+                        f"Authorization token signature {token_sig!r} or execution_id {exec_id!r} conflict: {exc}"
+                    ) from exc
+                if "foreign key" in msg:
+                    raise LedgerIntegrityError(
+                        f"Foreign key constraint violation for case ({manifest_id_clean!r}, {case_id_clean!r}): {exc}"
+                    ) from exc
+                raise LedgerIntegrityError(f"Ledger integrity violation: {exc}") from exc
+
+            cursor.execute(
+                "UPDATE case_records SET status = 'RUNNING', started_at_utc = ? "
+                "WHERE manifest_id = ? AND case_id = ? AND status = 'PENDING';",
+                (now_utc, manifest_id_clean, case_id_clean),
+            )
+            if cursor.rowcount != 1:
+                raise InvalidStateTransitionError(
+                    f"Atomic claim race: rowcount was {cursor.rowcount}, expected 1"
+                )
+
+            cursor.execute(
+                "SELECT * FROM case_records WHERE manifest_id = ? AND case_id = ?;",
+                (manifest_id_clean, case_id_clean),
+            )
+            updated_row = cursor.fetchone()
+            assert updated_row is not None
+            return _row_to_case_record(updated_row)
+
+    def is_token_consumed(self, token_signature: str) -> bool:
+        """Check whether an authorization token signature has already been consumed."""
+        if not isinstance(token_signature, str) or not token_signature.strip():
+            return False
+        with self._transaction(immediate=False) as cursor:
+            cursor.execute(
+                "SELECT 1 FROM consumed_authorizations WHERE token_signature = ? LIMIT 1;",
+                (token_signature.strip(),),
+            )
+            return cursor.fetchone() is not None
+
+    def is_execution_id_consumed(self, execution_id: str) -> bool:
+        """Check whether an execution_id has already been consumed."""
+        if not isinstance(execution_id, str) or not execution_id.strip():
+            return False
+        with self._transaction(immediate=False) as cursor:
+            cursor.execute(
+                "SELECT 1 FROM consumed_authorizations WHERE execution_id = ? LIMIT 1;",
+                (execution_id.strip(),),
+            )
+            return cursor.fetchone() is not None
+
+    def get_consumed_authorization(self, token_signature: str) -> ConsumedAuthorizationRecord | None:
+        """Retrieve consumed authorization record by token_signature, or None if not found."""
+        if not isinstance(token_signature, str) or not token_signature.strip():
+            return None
+        with self._transaction(immediate=False) as cursor:
+            cursor.execute(
+                "SELECT token_signature, execution_id, manifest_id, case_id, consumed_at_utc "
+                "FROM consumed_authorizations WHERE token_signature = ?;",
+                (token_signature.strip(),),
+            )
+            row = cursor.fetchone()
+            return _row_to_consumed_auth_record(row) if row is not None else None
+
+    def get_consumed_authorization_by_execution_id(self, execution_id: str) -> ConsumedAuthorizationRecord | None:
+        """Retrieve consumed authorization record by execution_id, or None if not found."""
+        if not isinstance(execution_id, str) or not execution_id.strip():
+            return None
+        with self._transaction(immediate=False) as cursor:
+            cursor.execute(
+                "SELECT token_signature, execution_id, manifest_id, case_id, consumed_at_utc "
+                "FROM consumed_authorizations WHERE execution_id = ?;",
+                (execution_id.strip(),),
+            )
+            row = cursor.fetchone()
+            return _row_to_consumed_auth_record(row) if row is not None else None
 
     def claim_next_case(self, manifest_id: str) -> CaseRecord | None:
         """Atomically find and claim the next PENDING case in canonical plan order.

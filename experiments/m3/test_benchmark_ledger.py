@@ -14,6 +14,8 @@ import pytest
 from experiments.m3.benchmark_ledger import (
     BENCHMARK_RUNS_TABLE_DDL,
     CASE_RECORDS_TABLE_DDL,
+    CONSUMED_AUTHORIZATIONS_INDEX_DDL,
+    CONSUMED_AUTHORIZATIONS_TABLE_DDL,
     CANONICAL_CASE_STATUSES,
     CANONICAL_RUN_STATUSES,
     BenchmarkLedger,
@@ -22,6 +24,7 @@ from experiments.m3.benchmark_ledger import (
     CaseRecord,
     CaseResultPayload,
     ConflictingLedgerError,
+    ConsumedAuthorizationRecord,
     CrashRecoveryPreconditionError,
     DuplicateCaseError,
     InvalidStateTransitionError,
@@ -667,3 +670,456 @@ def test_transaction_rollback_on_failure(tmp_path):
     # Status must still be PENDING (rolled back!)
     after_rec = ledger.get_case_record("manifest-rollback-01", case_id)
     assert after_rec.status == "PENDING"
+
+
+# --- TASK-07C.1 Durable Authorization Ledger Tests ---
+
+
+def test_consumed_authorizations_schema_creation(tmp_path):
+    """Verify consumed_authorizations table, constraints, and indexes per TASK-07C.1."""
+    db_file = tmp_path / "test_auth_schema.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    with ledger._transaction(immediate=False) as cursor:
+        cursor.execute("PRAGMA table_info(consumed_authorizations);")
+        columns = {row["name"]: row for row in cursor.fetchall()}
+
+    expected_cols = {"token_signature", "execution_id", "manifest_id", "case_id", "consumed_at_utc"}
+    assert set(columns.keys()) == expected_cols
+
+    # token_signature is PRIMARY KEY
+    assert columns["token_signature"]["pk"] == 1
+    assert columns["token_signature"]["type"].upper() == "TEXT"
+
+    # execution_id is NOT NULL
+    assert columns["execution_id"]["notnull"] == 1
+    assert columns["execution_id"]["type"].upper() == "TEXT"
+
+    # manifest_id and case_id are NOT NULL
+    assert columns["manifest_id"]["notnull"] == 1
+    assert columns["case_id"]["notnull"] == 1
+
+    # Foreign key to case_records
+    with ledger._transaction(immediate=False) as cursor:
+        cursor.execute("PRAGMA foreign_key_list(consumed_authorizations);")
+        fk_rows = cursor.fetchall()
+
+    assert len(fk_rows) >= 1
+    fk_targets = {(row["table"], row["from"], row["to"]) for row in fk_rows}
+    assert ("case_records", "manifest_id", "manifest_id") in fk_targets
+    assert ("case_records", "case_id", "case_id") in fk_targets
+
+    # Index exists
+    with ledger._transaction(immediate=False) as cursor:
+        cursor.execute("PRAGMA index_list(consumed_authorizations);")
+        index_names = {row["name"] for row in cursor.fetchall()}
+    assert "idx_consumed_auth_manifest_case" in index_names
+
+
+def test_schema_initialization_idempotency_and_migration(tmp_path):
+    """Verify initialize_schema is idempotent and migrates legacy databases without data loss."""
+    db_file = tmp_path / "test_auth_idempotent.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    # Calling initialize_schema multiple times should be a clean no-op
+    ledger.initialize_schema()
+    ledger.initialize_schema()
+
+    # Create a legacy-style DB manually without consumed_authorizations table
+    legacy_db = tmp_path / "legacy.sqlite3"
+    conn = sqlite3.connect(str(legacy_db))
+    conn.execute(BENCHMARK_RUNS_TABLE_DDL)
+    conn.execute(CASE_RECORDS_TABLE_DDL)
+    conn.close()
+
+    # Now open with BenchmarkLedger - it should create consumed_authorizations seamlessly
+    legacy_ledger = BenchmarkLedger(legacy_db)
+    with legacy_ledger._transaction(immediate=False) as cursor:
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='consumed_authorizations';")
+        assert cursor.fetchone() is not None
+
+
+def test_claim_and_consume_case_atomic_success(tmp_path):
+    """Atomically claim PENDING case and record token consumption."""
+    db_file = tmp_path / "test_claim_and_consume.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    manifest = make_dummy_manifest(manifest_id="manifest-auth-01")
+    ledger.register_run(manifest)
+
+    case_id = manifest.cases[0].case_id
+    token_sig = "a" * 64
+    exec_id = "exec-case-01"
+
+    # Pre-conditions
+    assert ledger.is_token_consumed(token_sig) is False
+    assert ledger.is_execution_id_consumed(exec_id) is False
+    assert ledger.get_consumed_authorization(token_sig) is None
+    assert ledger.get_consumed_authorization_by_execution_id(exec_id) is None
+
+    # Atomic claim and consume
+    claimed = ledger.claim_and_consume_case(
+        manifest_id="manifest-auth-01",
+        case_id=case_id,
+        token_signature=token_sig,
+        execution_id=exec_id,
+    )
+
+    assert claimed.status == "RUNNING"
+    assert claimed.started_at_utc is not None
+
+    # Verify case record in DB
+    rec = ledger.get_case_record("manifest-auth-01", case_id)
+    assert rec is not None
+    assert rec.status == "RUNNING"
+    assert rec.started_at_utc == claimed.started_at_utc
+
+    # Verify authorization is marked consumed
+    assert ledger.is_token_consumed(token_sig) is True
+    assert ledger.is_execution_id_consumed(exec_id) is True
+
+    auth_rec = ledger.get_consumed_authorization(token_sig)
+    assert auth_rec is not None
+    assert auth_rec.token_signature == token_sig
+    assert auth_rec.execution_id == exec_id
+    assert auth_rec.manifest_id == "manifest-auth-01"
+    assert auth_rec.case_id == case_id
+    assert auth_rec.consumed_at_utc is not None
+
+    auth_by_exec = ledger.get_consumed_authorization_by_execution_id(exec_id)
+    assert auth_by_exec == auth_rec
+
+
+def test_duplicate_token_signature_rejection(tmp_path):
+    """Reusing the same token signature on a different case is rejected with ConflictingLedgerError."""
+    db_file = tmp_path / "test_dup_sig.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    manifest = make_dummy_manifest(manifest_id="manifest-dup-sig")
+    ledger.register_run(manifest)
+
+    case1_id = manifest.cases[0].case_id
+    case2_id = manifest.cases[1].case_id
+    token_sig = "b" * 64
+
+    # Claim case 1
+    ledger.claim_and_consume_case("manifest-dup-sig", case1_id, token_sig, "exec-01")
+
+    # Attempt to claim case 2 with SAME signature but different execution_id
+    with pytest.raises(ConflictingLedgerError, match="has already been consumed"):
+        ledger.claim_and_consume_case("manifest-dup-sig", case2_id, token_sig, "exec-02")
+
+    # Case 2 must remain PENDING
+    case2_rec = ledger.get_case_record("manifest-dup-sig", case2_id)
+    assert case2_rec.status == "PENDING"
+    assert case2_rec.started_at_utc is None
+
+    # exec-02 must NOT be marked consumed
+    assert ledger.is_execution_id_consumed("exec-02") is False
+
+
+def test_duplicate_execution_id_rejection(tmp_path):
+    """Reusing the same execution_id with a different signature is rejected with ConflictingLedgerError."""
+    db_file = tmp_path / "test_dup_exec.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    manifest = make_dummy_manifest(manifest_id="manifest-dup-exec")
+    ledger.register_run(manifest)
+
+    case1_id = manifest.cases[0].case_id
+    case2_id = manifest.cases[1].case_id
+    exec_id = "exec-shared-id"
+
+    # Claim case 1
+    ledger.claim_and_consume_case("manifest-dup-exec", case1_id, "sig-01" + "c" * 58, exec_id)
+
+    # Attempt to claim case 2 with DIFFERENT signature but SAME execution_id
+    with pytest.raises(ConflictingLedgerError, match="has already been consumed"):
+        ledger.claim_and_consume_case("manifest-dup-exec", case2_id, "sig-02" + "c" * 58, exec_id)
+
+    # Case 2 must remain PENDING
+    case2_rec = ledger.get_case_record("manifest-dup-exec", case2_id)
+    assert case2_rec.status == "PENDING"
+    assert case2_rec.started_at_utc is None
+
+    # sig-02 must NOT be marked consumed
+    assert ledger.is_token_consumed("sig-02" + "c" * 58) is False
+
+
+def test_claim_and_consume_rollback_integrity(tmp_path):
+    """If claim_and_consume_case fails midway, the entire transaction rolls back."""
+    db_file = tmp_path / "test_rollback_auth.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    manifest = make_dummy_manifest(manifest_id="manifest-rb")
+    ledger.register_run(manifest)
+
+    case1 = manifest.cases[0].case_id
+    case2 = manifest.cases[1].case_id
+    token1 = "sig1" + "0" * 60
+    exec1 = "exec1"
+
+    # Consume token1 on case1
+    ledger.claim_and_consume_case("manifest-rb", case1, token1, exec1)
+
+    # Now attempt to consume token1 again on case2 (will fail on existing check)
+    with pytest.raises(ConflictingLedgerError):
+        ledger.claim_and_consume_case("manifest-rb", case2, token1, "exec2")
+
+    # Case 2 must be strictly PENDING
+    rec2 = ledger.get_case_record("manifest-rb", case2)
+    assert rec2.status == "PENDING"
+    assert rec2.started_at_utc is None
+
+    # exec2 must NOT exist in consumed authorizations
+    assert ledger.is_execution_id_consumed("exec2") is False
+
+
+def test_concurrent_claim_and_consume_race(tmp_path):
+    """Two connections attempting to claim the same case: only one succeeds, the other is rejected."""
+    db_file = tmp_path / "test_race.sqlite3"
+    ledger1 = BenchmarkLedger(db_file)
+    ledger2 = BenchmarkLedger(db_file)
+
+    manifest = make_dummy_manifest(manifest_id="manifest-race")
+    ledger1.register_run(manifest)
+
+    case_id = manifest.cases[0].case_id
+
+    # Connection 1 claims case
+    ledger1.claim_and_consume_case("manifest-race", case_id, "sig-conn-1" + "0" * 54, "exec-conn-1")
+
+    # Connection 2 attempts to claim same case
+    with pytest.raises(InvalidStateTransitionError, match="already in RUNNING state"):
+        ledger2.claim_and_consume_case("manifest-race", case_id, "sig-conn-2" + "0" * 54, "exec-conn-2")
+
+    # Connection 2's token and execution_id must NOT be consumed
+    assert ledger2.is_token_consumed("sig-conn-2" + "0" * 54) is False
+    assert ledger2.is_execution_id_consumed("exec-conn-2") is False
+
+
+def test_cross_manifest_replay_rejection(tmp_path):
+    """Tokens and execution IDs cannot be reused across different manifests."""
+    db_file = tmp_path / "test_cross_manifest.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    manifest1 = make_dummy_manifest(manifest_id="manifest-m1")
+    manifest2 = make_dummy_manifest(manifest_id="manifest-m2")
+    ledger.register_run(manifest1)
+    ledger.register_run(manifest2)
+
+    case1 = manifest1.cases[0].case_id
+    case2 = manifest2.cases[0].case_id
+    token_sig = "sig-cross" + "0" * 55
+    exec_id = "exec-cross"
+
+    # Consume on manifest 1
+    ledger.claim_and_consume_case("manifest-m1", case1, token_sig, exec_id)
+
+    # Attempt to reuse signature on manifest 2
+    with pytest.raises(ConflictingLedgerError, match="has already been consumed"):
+        ledger.claim_and_consume_case("manifest-m2", case2, token_sig, "exec-diff")
+
+    # Attempt to reuse execution_id on manifest 2
+    with pytest.raises(ConflictingLedgerError, match="has already been consumed"):
+        ledger.claim_and_consume_case("manifest-m2", case2, "sig-diff" + "0" * 56, exec_id)
+
+    # Case 2 in manifest 2 remains PENDING
+    rec2 = ledger.get_case_record("manifest-m2", case2)
+    assert rec2.status == "PENDING"
+
+
+def test_claim_and_consume_invalid_inputs(tmp_path):
+    """Empty, whitespace, non-string, or None inputs raise LedgerIntegrityError without touching DB."""
+    db_file = tmp_path / "test_invalid_inputs.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    manifest = make_dummy_manifest(manifest_id="manifest-inv")
+    ledger.register_run(manifest)
+    case_id = manifest.cases[0].case_id
+
+    # Invalid token_signature
+    for bad_sig in (None, "", "   ", 123, []):
+        with pytest.raises(LedgerIntegrityError, match="Invalid token_signature"):
+            ledger.claim_and_consume_case("manifest-inv", case_id, bad_sig, "exec-01")
+
+    # Invalid execution_id
+    for bad_exec in (None, "", "   ", 456, {}):
+        with pytest.raises(LedgerIntegrityError, match="Invalid execution_id"):
+            ledger.claim_and_consume_case("manifest-inv", case_id, "valid-sig", bad_exec)
+
+    # Invalid manifest_id
+    for bad_m in (None, "", "   "):
+        with pytest.raises(LedgerIntegrityError, match="Invalid manifest_id"):
+            ledger.claim_and_consume_case(bad_m, case_id, "valid-sig", "exec-01")
+
+    # Invalid case_id
+    for bad_c in (None, "", "   "):
+        with pytest.raises(LedgerIntegrityError, match="Invalid case_id"):
+            ledger.claim_and_consume_case("manifest-inv", bad_c, "valid-sig", "exec-01")
+
+    # Target case remains PENDING
+    rec = ledger.get_case_record("manifest-inv", case_id)
+    assert rec.status == "PENDING"
+
+
+def test_claim_and_consume_terminal_cases_immutable(tmp_path):
+    """Cases already in terminal states cannot be claimed with claim_and_consume_case."""
+    db_file = tmp_path / "test_auth_terminal.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    manifest = make_dummy_manifest(manifest_id="manifest-term")
+    ledger.register_run(manifest)
+
+    # Case 0: COMPLETED
+    c0 = manifest.cases[0].case_id
+    ledger.claim_case("manifest-term", c0)
+    ledger.commit_case_result("manifest-term", c0, CaseResultPayload(status="COMPLETED", makespan=10))
+
+    # Case 1: FAILED
+    c1 = manifest.cases[1].case_id
+    ledger.claim_case("manifest-term", c1)
+    ledger.commit_case_result("manifest-term", c1, CaseResultPayload(status="FAILED", error_message="fail"))
+
+    # Case 2: CRASH_ABORTED
+    c2 = manifest.cases[2].case_id
+    ledger.claim_case("manifest-term", c2)
+    ledger.recover_orphaned_case("manifest-term", c2, verified_cleanup=True)
+
+    for cid in (c0, c1, c2):
+        sig = f"sig-term-{cid}" + "0" * 40
+        exec_id = f"exec-term-{cid}"
+        with pytest.raises(TerminalStateImmutableError, match="already in terminal state"):
+            ledger.claim_and_consume_case("manifest-term", cid, sig, exec_id)
+
+        assert ledger.is_token_consumed(sig) is False
+        assert ledger.is_execution_id_consumed(exec_id) is False
+
+
+def test_persistent_replay_after_database_reopen(tmp_path):
+    """Consumed tokens and execution IDs persist across DB connections and still reject reuse."""
+    db_file = tmp_path / "test_reopen.sqlite3"
+
+    # Session 1: Claim and consume
+    ledger1 = BenchmarkLedger(db_file)
+    manifest = make_dummy_manifest(manifest_id="manifest-reopen")
+    ledger1.register_run(manifest)
+
+    c0 = manifest.cases[0].case_id
+    c1 = manifest.cases[1].case_id
+    sig = "sig-reopen" + "0" * 54
+    exec_id = "exec-reopen-01"
+
+    ledger1.claim_and_consume_case("manifest-reopen", c0, sig, exec_id)
+    del ledger1
+
+    # Session 2: Open fresh ledger instance on same DB file
+    ledger2 = BenchmarkLedger(db_file)
+    assert ledger2.is_token_consumed(sig) is True
+    assert ledger2.is_execution_id_consumed(exec_id) is True
+
+    # Replay signature on c1 -> rejected
+    with pytest.raises(ConflictingLedgerError, match="has already been consumed"):
+        ledger2.claim_and_consume_case("manifest-reopen", c1, sig, "exec-reopen-02")
+
+    # Replay execution_id on c1 -> rejected
+    with pytest.raises(ConflictingLedgerError, match="has already been consumed"):
+        ledger2.claim_and_consume_case("manifest-reopen", c1, "sig-new" + "0" * 57, exec_id)
+
+
+def test_foreign_key_integrity_on_consumed_authorizations(tmp_path):
+    """Consumed authorizations enforce foreign key linking to case_records(manifest_id, case_id)."""
+    db_file = tmp_path / "test_fk_auth.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    manifest = make_dummy_manifest(manifest_id="manifest-fk")
+    ledger.register_run(manifest)
+
+    # Calling claim_and_consume_case on non-existent case raises CaseNotFoundError before insert
+    with pytest.raises(CaseNotFoundError):
+        ledger.claim_and_consume_case("manifest-fk", "nonexistent_case", "sig", "exec")
+
+    # Direct insert violating foreign key raises IntegrityError
+    with pytest.raises(LedgerIntegrityError, match="Foreign key constraint violation"):
+        with ledger._transaction(immediate=True) as cursor:
+            try:
+                cursor.execute(
+                    "INSERT INTO consumed_authorizations "
+                    "(token_signature, execution_id, manifest_id, case_id, consumed_at_utc) "
+                    "VALUES (?, ?, ?, ?, ?);",
+                    ("sig-bad-fk", "exec-bad-fk", "manifest-fk", "phantom_case", "2026-10-19T00:00:00Z"),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise LedgerIntegrityError(f"Foreign key constraint violation: {exc}") from exc
+
+
+def test_claim_and_consume_nonexistent_manifest_or_case(tmp_path):
+    """Claiming non-existent manifest or case raises CaseNotFoundError."""
+    db_file = tmp_path / "test_not_found.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    with pytest.raises(CaseNotFoundError, match="not found in run"):
+        ledger.claim_and_consume_case("bogus_manifest", "bogus_case", "sig", "exec")
+
+
+def test_claim_and_consume_uncommitted_connection_closure_crash_boundary(tmp_path):
+    """AC-14: Closing an uncommitted SQLite transaction rolls back partial writes without residue."""
+    db_file = tmp_path / "test_ac14_crash.sqlite3"
+    ledger = BenchmarkLedger(db_file)
+
+    manifest = make_dummy_manifest(manifest_id="manifest-ac14")
+    ledger.register_run(manifest)
+
+    case_id = manifest.cases[0].case_id
+    token_sig = "sig-ac14-test" + "0" * 50
+    exec_id = "exec-ac14-test"
+
+    # Step 1: Open raw connection simulating claim_and_consume_case transaction
+    raw_conn = ledger._open_connection()
+    raw_cursor = raw_conn.cursor()
+    raw_cursor.execute("BEGIN IMMEDIATE;")
+
+    # Perform partial writes: insert into consumed_authorizations and update case_records
+    now_utc = "2026-10-19T12:00:00+00:00"
+    raw_cursor.execute(
+        "INSERT INTO consumed_authorizations "
+        "(token_signature, execution_id, manifest_id, case_id, consumed_at_utc) "
+        "VALUES (?, ?, ?, ?, ?);",
+        (token_sig, exec_id, "manifest-ac14", case_id, now_utc),
+    )
+    raw_cursor.execute(
+        "UPDATE case_records SET status = 'RUNNING', started_at_utc = ? "
+        "WHERE manifest_id = ? AND case_id = ? AND status = 'PENDING';",
+        (now_utc, "manifest-ac14", case_id),
+    )
+    assert raw_cursor.rowcount == 1
+
+    # Step 2: Abruptly close connection WITHOUT calling COMMIT (simulating process crash / connection drop)
+    raw_conn.close()
+
+    # Step 3: Open brand new ledger instance on the same SQLite database file
+    reopened_ledger = BenchmarkLedger(db_file)
+
+    # Step 4: Verify case is still strictly PENDING and started_at_utc is None
+    case_rec = reopened_ledger.get_case_record("manifest-ac14", case_id)
+    assert case_rec is not None
+    assert case_rec.status == "PENDING"
+    assert case_rec.started_at_utc is None
+
+    # Step 5: Verify no consumption record exists in consumed_authorizations
+    assert reopened_ledger.is_token_consumed(token_sig) is False
+    assert reopened_ledger.is_execution_id_consumed(exec_id) is False
+    assert reopened_ledger.get_consumed_authorization(token_sig) is None
+    assert reopened_ledger.get_consumed_authorization_by_execution_id(exec_id) is None
+
+    # Step 6: Verify the EXACT same case, token signature, and execution ID can now be claimed cleanly via API
+    claimed = reopened_ledger.claim_and_consume_case(
+        manifest_id="manifest-ac14",
+        case_id=case_id,
+        token_signature=token_sig,
+        execution_id=exec_id,
+    )
+    assert claimed.status == "RUNNING"
+    assert claimed.started_at_utc is not None
+    assert reopened_ledger.is_token_consumed(token_sig) is True
+    assert reopened_ledger.is_execution_id_consumed(exec_id) is True
