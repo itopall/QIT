@@ -10,6 +10,7 @@
 - `docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0_1_CLARIFICATION_ADDENDUM_V1.md`
 - `docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0_2_MEMORY_CAUSALITY_ADDENDUM.md`
 - `sources/decisions/DEC-0022-m3-wp7-budget-guard-architecture.md`
+- `sources/decisions/DEC-0023-m3-wp7-asymmetric-cleanup-proof-architecture.md`
 - `experiments/m3/benchmark_ledger.py` (TASK-07A & TASK-07C.1 baseline)
 
 **Status:**
@@ -90,15 +91,40 @@ A **Physical Cleanup Proof** is an immutable, verifiable cryptographic record ce
 4. The dedicated cgroup slice directory has been completely deleted via `rmdir`.
 
 ### 5.2 Mandatory Telemetry and Cryptographic Evidence
-Every valid cleanup proof must encapsulate:
-- `proof_id`: A UUIDv4 uniquely identifying the proof record.
+
+#### 5.2.1 Historical Legacy Implementation (Milestone C1)
+In the initial baseline implementation (`experiments/m3/benchmark_ledger.py` lines 620–630), physical cleanup proofs were signed using symmetric HMAC-SHA256 calculated over a pipe-delimited string representation of 11 fields using a shared secret. This legacy mechanism is preserved strictly as historical C1 code and does not satisfy the asymmetric trust separation requirements established under DEC-0023.
+
+#### 5.2.2 Proposed Authoritative Asymmetric Architecture (DEC-0023 / Milestone C5)
+Under decision DEC-0023, the authoritative TrustedCleanupProof architecture replaces symmetric HMAC-SHA256 with **Ed25519 (RFC 8032)** asymmetric public-key cryptography combined with **RFC 8785 (JSON Canonicalization Scheme / JCS)** canonical serialization.
+
+Every valid cleanup proof must encapsulate an authoritative, versioned `ProofPayload` containing:
+- `schema_version`: String literal identifying the canonical proof schema version (`qit-cleanup-proof-v1.0.0`).
+- `proof_id`: A UUIDv4 string uniquely identifying the proof record.
+- `proof_nonce`: A cryptographically secure 256-bit (64-character hexadecimal) single-use random token.
 - `manifest_id`: The canonical benchmark manifest identifier.
 - `case_id`: The unique case identifier.
-- `cgroup_object_id`: The 64-bit inode number (`stx_ino`) and file handle of the deleted cgroup.
-- `boot_id`: The host system `/proc/sys/kernel/random/boot_id` at the time of cleanup.
-- `mount_id`: The cgroup filesystem mount identifier from `/proc/self/mountinfo`.
-- `verification_timestamp_utc`: ISO 8601 UTC timestamp of verified physical cleanup.
-- `proof_signature`: Cryptographic HMAC-SHA256 signature calculated over the canonical serialization of the above fields using an isolated, out-of-band authority secret.
+- `execution_id`: The authoritative benchmark execution identifier.
+- `authorization_id`: The external human cryptographic authorization identifier.
+- `worker_identity`: Object containing `primary_pid`, `primary_starttime`, `reaped` (must be `True`), and `exit_code`.
+- `cgroup_identity`: Object containing `cgroup_object_id` (64-bit inode `stx_ino`), `boot_id`, `mount_id`, `cgroup_path`, and `cgroup_nonce`.
+- `cleanup_observations`: Object certifying physical destruction:
+  - `cgroup_events_populated == 0`
+  - `cgroup_procs_count == 0`
+  - `directory_removed == True`
+  - `post_removal_enoent == True`
+- `authority`: Object containing `authority_identity`, `authority_type` (restricted to `CANONICAL_AUTHORITY_TYPES`), and `public_key_id`.
+- `verified_at_utc`: Canonical UTC ISO 8601 timestamp certifying the physical cleanup verification event.
+- `created_at_utc`: Canonical UTC ISO 8601 timestamp certifying proof payload generation.
+- `admitted_at_utc`: Canonical UTC ISO 8601 timestamp certifying worker admission into `cgroup.procs`.
+- `trust_classification`: Pinned to `SYNTHETIC_TEST_ONLY_MOCK_PROOF` in C5.1 foundation; embedded inside the signed payload to prevent synthetic proofs from asserting production authority.
+- `proof_signature`: 128-hex-character (64-byte) Ed25519 cryptographic signature calculated over the RFC 8785 canonical bytes of the above payload using the authority's private key.
+
+#### 5.2.3 Chronological Timestamp Consistency and Epistemic Bounds
+1. **Chronological Invariant:** Every valid proof payload must satisfy strict chronological ordering:
+   $$\texttt{admitted\_at\_utc} \le \texttt{verified\_at\_utc} \le \texttt{created\_at\_utc}$$
+   Any payload violating this sequence represents an impossible event progression and shall be rejected fail-closed with `ProofValidationError`.
+2. **Epistemic Boundary on Admission Telemetry:** The presence of `admitted_at_utc` in a cleanup proof payload represents an attestation by the signing authority; it does **NOT** constitute independent kernel-level proof that the worker was safely admitted before any fork or crash. Independent admission verification requires kernel lifecycle guard telemetry (C2/C3). Proofs lacking `admitted_at_utc` trigger the fail-closed interlock `BLOCKED_UNADMITTED_CRASH` (NORM-04, NORM-05).
 
 ### 5.3 Prohibition of Synthetic Self-Declaration
 A worker process, unverified in-process thread, or caller-provided boolean flag (`verified_cleanup = True`) does **NOT** constitute a physical cleanup proof. The ledger engine shall reject raw boolean parameters for crash recovery.
@@ -184,8 +210,35 @@ Filesystem paths in `/sys/fs/cgroup/` are mutable. If a cgroup slice directory i
 To enforce the durability and single-use invariants of physical cleanup proofs, the SQLite ledger relational schema defined in Contract v1.0.1 §7.1 is normatively extended with two authoritative tables (NORM-09, NORM-10).
 
 ### 9.1 Authoritative Relational DDL
+
+#### 9.1.1 Legacy Milestone C1 Relational Schema (13 Columns)
+In Milestone C1 (`experiments/m3/benchmark_ledger.py`), the `cleanup_proofs` table was defined with 13 columns:
 ```sql
--- Table: cleanup_proofs
+-- Legacy C1 Table: cleanup_proofs (13 columns)
+CREATE TABLE IF NOT EXISTS cleanup_proofs (
+    proof_id TEXT PRIMARY KEY NOT NULL,
+    manifest_id TEXT NOT NULL,
+    case_id TEXT NOT NULL,
+    cgroup_object_id INTEGER NOT NULL,
+    boot_id TEXT NOT NULL,
+    mount_id INTEGER NOT NULL,
+    cgroup_path TEXT NOT NULL,
+    primary_pid INTEGER NOT NULL,
+    primary_starttime INTEGER NOT NULL,
+    authority_type TEXT NOT NULL CHECK(authority_type IN ('ISOLATED_SERVICE_UID', 'NAMESPACED_DAEMON', 'HUMAN_AUDITED_MANUAL')),
+    verified_at_utc TEXT NOT NULL,
+    proof_signature TEXT NOT NULL UNIQUE,
+    created_at_utc TEXT NOT NULL,
+    FOREIGN KEY (manifest_id, case_id) REFERENCES case_records (manifest_id, case_id) ON DELETE RESTRICT
+);
+```
+
+**Schema Incompatibility Notice:** Existing 13-column databases are **not compatible** with complete C5.1 Ed25519 proof persistence. The legacy schema omits `proof_nonce`, `execution_id`, `authorization_id`, `cgroup_nonce`, `cleanup_observations`, `worker_identity` reaped/exit fields, `authority_identity`, `public_key_id`, and `trust_classification`. Persisting C5.1 proofs into this legacy table drops these fields, preventing cryptographic re-verification from database rows. Direct insertion of C5.1 proofs into this unmigrated table is strictly rejected fail-closed (`IncompatibleSchemaError`).
+
+#### 9.1.2 Proposed Milestone C5.2 Migrated Relational DDL (14 Columns)
+Per decision DEC-0023, the relational schema is normatively updated to include `proof_payload TEXT NOT NULL` to preserve complete, verifiable canonical JSON payloads:
+```sql
+-- Proposed C5.2 Table: cleanup_proofs (14 columns)
 -- Stores immutable cryptographic proofs of verified physical process and cgroup destruction.
 CREATE TABLE IF NOT EXISTS cleanup_proofs (
     proof_id TEXT PRIMARY KEY NOT NULL,
@@ -201,6 +254,7 @@ CREATE TABLE IF NOT EXISTS cleanup_proofs (
     verified_at_utc TEXT NOT NULL,
     proof_signature TEXT NOT NULL UNIQUE,
     created_at_utc TEXT NOT NULL,
+    proof_payload TEXT NOT NULL,
     FOREIGN KEY (manifest_id, case_id) REFERENCES case_records (manifest_id, case_id) ON DELETE RESTRICT
 );
 
@@ -223,6 +277,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_consumed_cleanups_case
 ON consumed_cleanups (manifest_id, case_id);
 ```
 
+#### 9.1.3 Migration Prerequisites for Persistent Databases
+Existing production and campaign databases (`benchmark_ledger.sqlite3`, `budget.sqlite3`) must **NOT** be modified without an explicit, versioned, independently audited migration plan. Any migration to C5.2 must preserve existing records, verify schema integrity via `verify_sqlite_schema_compatibility`, and enforce foreign key constraints.
+
 ### 9.2 Relational and Lifecycle Rules
 1. **Single-Use Invariant:** A `proof_id` can be inserted into `consumed_cleanups` exactly once. Attempting to consume a proof more than once raises `ConflictingLedgerError`.
 2. **Atomic Recovery Transaction:** The transition of an orphaned case from `RUNNING` to `CRASH_ABORTED` must occur within a single `BEGIN IMMEDIATE` transaction that:
@@ -231,6 +288,11 @@ ON consumed_cleanups (manifest_id, case_id);
    - Verifies that case status is strictly `RUNNING` and updates it to `CRASH_ABORTED`.
    - Updates `benchmark_runs.status` to `ABORTED`.
 3. **Immutability:** Records in `cleanup_proofs` and `consumed_cleanups` are permanently immutable once committed.
+
+### 9.3 Relational Row Consistency Contract (F-06)
+When reconstructing proof objects from the relational database:
+1. Every duplicated relational column (`proof_id`, `manifest_id`, `case_id`, `cgroup_object_id`, `boot_id`, `mount_id`, `cgroup_path`, `primary_pid`, `primary_starttime`, `authority_type`, `verified_at_utc`, `created_at_utc`, `proof_signature`) must be strictly compared against the corresponding field inside the embedded signed `proof_payload`.
+2. Any discrepancy indicates database record tampering or partial overwrite and shall raise `ProofBindingMismatchError` fail-closed. Reconstructing proofs from rows lacking `proof_payload` is strictly prohibited.
 
 ---
 
