@@ -1,0 +1,114 @@
+'use strict';
+// JSON problem panel: solves through /v1/solve with the worker's opt-in evidence summary.
+(() => {
+const EXAMPLES = {
+  ra: {problem_id:'example_resource_allocation_01',problem_type:RA,tasks:['TaskA','TaskB','TaskC','TaskD'],resources:['Worker1','Worker2'],capacities:{Worker1:2,Worker2:1},cost_matrix:{TaskA:{Worker1:3,Worker2:2,DROP:10},TaskB:{Worker1:1,Worker2:5,DROP:10},TaskC:{Worker1:4,Worker2:2,DROP:10},TaskD:{Worker1:6,Worker2:7,DROP:8}},drop_enabled:true,drop_option:'DROP',task_eligibility:{TaskA:['Worker1','Worker2','DROP'],TaskB:['Worker1','Worker2','DROP'],TaskC:['Worker1','Worker2'],TaskD:['Worker1','Worker2','DROP']}},
+  sched: {problem_id:'scheduling-sample',problem_type:SCHED,jobs:['A','B','C','D'],machines:['M1','M2'],processing_times:{A:{M1:3,M2:5},B:{M1:4,M2:2},C:{M1:2,M2:3},D:{M1:4,M2:2}},job_eligibility:{D:['M2']},release_times:{C:1},due_dates:{A:8,B:8,C:8,D:8}},
+};
+const COMPARED = ['exact_reference','classical_heuristic','quantum_local'];
+const EVIDENCE = {VALIDATED_PROVEN_OPTIMAL:'Doğrulanmış, kanıtlanmış optimum',VALIDATED_FEASIBLE_HEURISTIC:'Doğrulanmış uygulanabilir (sezgisel)',VALIDATED_FEASIBLE_LOCAL_SIMULATOR:'Doğrulanmış uygulanabilir (yerel kuantum simülatörü)'};
+const LIMITS = {VALIDATED_PROVEN_OPTIMAL:'Kesin arama, kesin çözüm güvenlik sınırı içinde optimumu kanıtladı.',VALIDATED_FEASIBLE_HEURISTIC:'Çözüm geçerli ve bağımsız doğrulandı; optimum olduğu kanıtlanmadı.',VALIDATED_FEASIBLE_LOCAL_SIMULATOR:'Yerel CPU simülatöründeki en iyi uygulanabilir örnek; optimum kanıtlanmadı. Gerçek QPU çalıştırılmadı; donanım hazırlığı veya kuantum avantajı iddiası yoktur.'};
+const ERRORS = {INVALID_PROBLEM:'Problem geçersiz',INVALID_REQUEST:'İstek geçersiz',INVALID_JSON:'İstek geçersiz',UNSUPPORTED_SOLVER:'Desteklenmeyen çözücü',UNSUPPORTED_CAPABILITY:'Seçilen çözücü bu problemi desteklemiyor',EXACT_SAFETY_BOUND:'Problem kesin çözüm güvenlik sınırını aşıyor',SOLUTION_VALIDATION_FAILED:'Çözüm bağımsız doğrulamadan geçemedi',solver_validation_failed:'Çözüm bağımsız doğrulamadan geçemedi',NO_FEASIBLE_SCHEDULE:'Uygulanabilir çizelge yok',HEURISTIC_NO_SCHEDULE:'Sezgisel yöntem çizelge bulamadı',solver_timeout:'Süre doldu',solver_busy:'Çözücü meşgul',solver_resource_limit:'Bellek sınırı aşıldı'};
+let revision = 0;
+const seconds = s => s < 1 ? displayNumber(s * 1000) + ' ms' : displayNumber(s) + ' s';
+function explain(error) {
+  if (error instanceof TypeError) return 'Yerel sunucuya bağlanılamadı. Sunucuyu başlatıp yeniden deneyin.';
+  const match = /^([A-Za-z_]+): (.*)$/s.exec(error.message);
+  return match && ERRORS[match[1]] ? `${ERRORS[match[1]]} (${match[1]}): ${match[2]}` : error.message;
+}
+function readProblem() {
+  let problem;
+  try { problem = JSON.parse($('json-problem').value); } catch (e) { throw new Error('Geçersiz JSON: ' + e.message); }
+  if (!problem || typeof problem !== 'object' || Array.isArray(problem)) throw new Error('Problem bir JSON nesnesi olmalıdır.');
+  return problem;
+}
+// Fail closed: only an independently revalidated, feasible result with evidence is shown as success.
+async function solveOne(problem, solver) {
+  const result = await post('/v1/solve', {problem, solver, include_evidence: true});
+  const ev = result.evidence;
+  if (result.validation_status !== 'VALID' || !ev || ev.validation_status !== 'VALID' || ev.feasible !== true)
+    throw new Error('SOLUTION_VALIDATION_FAILED: Sonuç geçerli ve uygulanabilir olarak doğrulanmadı.');
+  return result;
+}
+function setRunning(value) { for (const id of ['json-solve','json-compare','json-load']) $(id).disabled = value; }
+function render(result) {
+  const node = $('json-result'), ev = result.evidence, meta = result.metadata || {};
+  node.replaceChildren();
+  const dl = el('dl'); dl.className = 'result-metrics';
+  pair(dl, 'Doğrulama', ev.validation_status);
+  pair(dl, 'Uygulanabilirlik', ev.feasible ? 'Uygulanabilir' : 'Uygulanamaz');
+  pair(dl, 'Kullanılan Çözücü', solvers[ev.solver] || ev.solver);
+  pair(dl, ev.objective_name === 'makespan' ? 'Tamamlanma Süresi (makespan)' : 'Toplam Maliyet', displayNumber(ev.objective));
+  pair(dl, 'Optimallik', ev.proof_status === 'PROVEN_OPTIMAL' ? 'Kanıtlanmış optimum' : 'Optimum kanıtlanmadı');
+  pair(dl, 'Kanıt Sınıfı', ev.evidence_class);
+  pair(dl, 'Çözücü Süresi', seconds(ev.solver_wall_seconds));
+  if (ev.seed !== null && ev.seed !== undefined) pair(dl, 'Seed', ev.seed);
+  node.append(dl, el('p', (EVIDENCE[ev.evidence_class] || ev.evidence_class) + ': ' + (LIMITS[ev.evidence_class] || ev.limitations), 'muted'));
+  if (ev.solver === 'quantum_local') {
+    node.append(el('h3', 'Kuantum simülasyonu'));
+    table(node, ['Arka uç', 'Toplam shot', 'Uygulanabilir örnek oranı', 'Yapısal geçerli örnek oranı'],
+      [[meta.backend_type ?? '—', meta.total_shots ?? '—', meta.feasible_sample_rate === undefined ? '—' : '%' + displayNumber(meta.feasible_sample_rate * 100), meta.structurally_valid_sample_rate === undefined ? '—' : '%' + displayNumber(meta.structurally_valid_sample_rate * 100)]]);
+  }
+  if (result.problem_type === RA) {
+    node.append(el('h3', 'Atama'));
+    table(node, ['Görev', 'Atanan kaynak'], Object.entries(result.assignment || {}));
+  } else {
+    node.append(el('h3', 'Çizelge'));
+    table(node, ['İş', 'Makine', 'Başlangıç', 'Bitiş'], (result.solution || []).map(x => [x.job_id, x.machine_id, displayNumber(x.start_time), displayNumber(x.completion_time)]));
+  }
+}
+async function solveJson() {
+  const current = ++revision;
+  $('json-result').replaceChildren();
+  let problem;
+  try { problem = readProblem(); } catch (e) { status('json-status', e.message, true); return; }
+  setRunning(true); status('json-status', 'Çözüm hesaplanıyor…');
+  try {
+    const result = await solveOne(problem, $('json-solver').value);
+    if (current !== revision) return;
+    render(result);
+    status('json-status', 'Çözüm tamamlandı: bağımsız doğrulandı (' + result.evidence.evidence_class + ').');
+  } catch (e) {
+    if (current !== revision) return;
+    const message = explain(e);
+    status('json-status', message, true); $('json-result').replaceChildren(el('p', message, 'message error'));
+  } finally { if (current === revision) setRunning(false); }
+}
+async function compareJson() {
+  const current = ++revision;
+  $('json-result').replaceChildren();
+  let problem;
+  try { problem = readProblem(); } catch (e) { status('json-status', e.message, true); return; }
+  setRunning(true);
+  const rows = [];
+  // Sequential on purpose: the isolated worker pool is small and rejects bursts as busy.
+  for (const solver of COMPARED) {
+    status('json-status', (solvers[solver] || solver) + ' çalışıyor…');
+    try { rows.push({solver, result: await solveOne(problem, solver)}); } catch (e) { rows.push({solver, error: explain(e)}); }
+    if (current !== revision) return;
+  }
+  const proven = rows.find(r => r.result?.evidence.proof_status === 'PROVEN_OPTIMAL')?.result.evidence.objective;
+  const node = $('json-result');
+  node.append(el('h3', 'Klasik ve Kuantum Karşılaştırması'));
+  table(node, ['Çözücü', 'Durum', 'Uygulanabilir', 'Amaç', 'Optimuma fark', 'Süre', 'Kanıt sınıfı'], rows.map(({solver, result, error}) => {
+    if (!result) return [solvers[solver] || solver, 'Sonuç yok', '—', '—', '—', '—', error];
+    const ev = result.evidence;
+    return [solvers[solver] || solver, ev.validation_status, ev.feasible ? 'Evet' : 'Hayır', displayNumber(ev.objective),
+      proven === undefined ? '—' : (ev.objective - proven >= 0 ? '+' : '') + displayNumber(ev.objective - proven), seconds(ev.solver_wall_seconds), ev.evidence_class];
+  }));
+  node.append(el('p', proven === undefined
+    ? 'Kesin çözücü optimum kanıtlamadı; fark hesaplanmadı. Sezgisel ve kuantum sonuçları optimum garantisi vermez.'
+    : 'Fark, kesin çözücünün kanıtlanmış optimumu ' + displayNumber(proven) + ' değerine göredir.', 'muted'));
+  node.append(el('p', 'Kuantum satırı yerel CPU üzerinde çalışan bir simülasyondur: gerçek QPU veya ücretli servis kullanılmaz, optimum ve kuantum avantajı iddia edilmez.', 'muted'));
+  const valid = rows.filter(r => r.result).length;
+  status('json-status', `Karşılaştırma tamamlandı: ${valid}/${rows.length} çözücü doğrulanmış sonuç verdi.`, valid === 0);
+  setRunning(false);
+}
+function loadExample() { revision++; setRunning(false); $('json-problem').value = JSON.stringify(EXAMPLES[$('json-example').value], null, 2); $('json-result').replaceChildren(); status('json-status', 'Örnek yüklendi. Çözücü seçip Çöz düğmesine basın.'); }
+document.addEventListener('DOMContentLoaded', () => {
+  $('json-load').addEventListener('click', loadExample);
+  $('json-solve').addEventListener('click', solveJson);
+  $('json-compare').addEventListener('click', compareJson);
+  $('json-problem').addEventListener('input', () => { revision++; setRunning(false); $('json-result').replaceChildren(); status('json-status', 'Problem değişti. Yeniden çözün.'); });
+});
+})();

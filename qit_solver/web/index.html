@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/scenario_contract.js" defer></script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/json_solve.js" defer></script>
   <script src="/static/business.js" defer></script>
   <script src="/static/production_import.js" defer></script>
   <script src="/static/production_calendar_editor.js" defer></script>
@@ -95,6 +96,15 @@
       <div id="model-preview" class="preview" aria-live="polite"></div>
     </section>
     <section class="card" aria-labelledby="result-title"><div class="section-head"><div><span class="step">04</span><h2 id="result-title">Sonuç</h2></div></div><div id="result" aria-live="polite"><p class="muted">Çözüm burada görünecek.</p></div></section>
+    <section class="card" aria-labelledby="json-title">
+      <div class="section-head"><div><span class="step">05</span><h2 id="json-title">JSON ile Çöz ve Karşılaştır</h2></div></div>
+      <p>Örnek problem seçin veya kendi kanonik problem JSON'unuzu yapıştırın. Sonuç bağımsız doğrulamadan geçmeden başarı olarak gösterilmez.</p>
+      <div class="actions"><label for="json-example">Örnek problem</label><select id="json-example"><option value="ra">Kaynak Atama (4 görev, 2 çalışan)</option><option value="sched">Makine Çizelgeleme (4 iş, 2 makine)</option></select><button id="json-load" type="button" class="subtle">Örneği Yükle</button></div>
+      <label for="json-problem">Problem JSON</label><textarea id="json-problem" rows="12" spellcheck="false" autocomplete="off"></textarea>
+      <div class="actions"><label for="json-solver">Çözücü</label><select id="json-solver"><option value="auto">Otomatik</option><option value="exact_reference">Kesin</option><option value="classical_heuristic">Klasik Sezgisel</option><option value="quantum_local">Deneysel Kuantum — yerel simülasyon</option></select><button id="json-solve" type="button">Çöz</button><button id="json-compare" type="button" class="subtle">Klasik ve Kuantumu Karşılaştır</button></div>
+      <div id="json-status" class="status" role="status" aria-live="polite">Örnek yükleyin veya JSON girin.</div>
+      <div id="json-result" class="preview" aria-live="polite"></div>
+    </section>
     <section class="card description" aria-labelledby="description-title"><div class="section-head"><div><span class="step">+</span><h2 id="description-title">Probleminizi Anlatın</h2></div></div><p>Ücretsiz, yerel yorumlayıcı açıklamanızdan bir taslak çıkarır. Taslağı inceleyip açıkça onayladıktan sonra çözebilirsiniz.</p><label for="description">Açıklama</label><textarea id="description" rows="3" placeholder="İşleri çalışanlara toplam atama maliyeti en düşük olacak şekilde dağıtmak istiyorum."></textarea><label class="check"><input id="include-data" type="checkbox"> Yukarıdaki form verilerini de taslağa ekle</label><div class="actions"><button id="interpret" type="button" class="subtle">Yorumla</button><label class="check"><input id="approve" type="checkbox" disabled> Taslağı inceledim ve onaylıyorum</label><button id="solve-draft" type="button" disabled>Onaylanan Taslağı Çöz</button></div><div id="draft-status" class="status" role="status" aria-live="polite"></div><div id="draft-preview" class="preview"></div></section>
     <footer>QIT · Veriler ve çözücü bu bilgisayarda çalışır.</footer>
   </main>

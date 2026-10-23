@@ -96,6 +96,8 @@ async def _envelope(request: Request, allowed: set[str]) -> dict[str, Any]:
         raise APIError("INVALID_REQUEST", "problem must be an object", 400)
     if "strict" in body and type(body["strict"]) is not bool:
         raise APIError("INVALID_REQUEST", "strict must be a boolean", 400)
+    if "include_evidence" in body and type(body["include_evidence"]) is not bool:
+        raise APIError("INVALID_REQUEST", "include_evidence must be a boolean", 400)
     if "solver" in body:
         if not isinstance(body["solver"], str):
             raise APIError("INVALID_REQUEST", "solver must be a supported string ID", 400)
@@ -204,15 +206,15 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
 
 
 async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "auto", operation: dict | None = None,
-                   quantum: dict | None = None) -> dict:
+                   quantum: dict | None = None, evidence: bool = False) -> dict:
     async def disconnected() -> None:
         # The request body has already been read by each caller. ASGI receive
         # now yields the connection close event without consuming request data.
         while (await request.receive())["type"] != "http.disconnect":
             await asyncio.sleep(0.05)
 
-    solver_task = asyncio.create_task(execute(kind, problem.to_dict(), solver=solver,
-                                              operation=operation, quantum=quantum))
+    solver_task = asyncio.create_task(execute(kind, problem.to_dict(), solver=solver, operation=operation,
+                                              quantum=quantum, evidence=evidence))
     disconnect_task = asyncio.create_task(disconnected())
     try:
         done, _ = await asyncio.wait((solver_task, disconnect_task), return_when=asyncio.FIRST_COMPLETED)
@@ -757,11 +759,12 @@ async def model(request: Request) -> JSONResponse:
 
 @app.post("/v1/solve")
 async def solve_canonical(request: Request) -> JSONResponse:
-    body = await _envelope(request, {"problem", "solver", "quantum"})
+    body = await _envelope(request, {"problem", "solver", "quantum", "include_evidence"})
     try:
         problem = parse_problem_dict(body["problem"])
         options = _solve_options(body, problem)
-        result = await _execute(request, "solve", problem, solver=options["solver_id"], quantum=options["quantum_config"])
+        result = await _execute(request, "solve", problem, solver=options["solver_id"], quantum=options["quantum_config"],
+                                evidence=body.get("include_evidence", False))
         return _result(result)
     except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc

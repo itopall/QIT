@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 
+from qit_solver.benchmark import evidence_class
+from qit_solver.constants import EXACT_REFERENCE_SOLVER_ID, QUANTUM_LOCAL_SOLVER_ID
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
 from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import parse_problem_dict
@@ -24,14 +27,43 @@ def _verify(problem, data):
             entries, data["selected_solver"], data.get("solver_status", "SUCCESS"), data["objective_value"]))
     if report.validation_status != "VALID" or report.objective_integrity_status != "MATCH":
         raise SolutionValidationError("Independent validation failed")
+    return report
+
+
+LIMITATIONS = {
+    "VALIDATED_PROVEN_OPTIMAL": "Exhaustive exact search within the exact safety bound.",
+    "VALIDATED_FEASIBLE_HEURISTIC": "Feasible and independently validated; optimality not proven.",
+    "VALIDATED_FEASIBLE_LOCAL_SIMULATOR": ("Best feasible sample from a local CPU simulator; optimality not proven; "
+                                           "no QPU execution, hardware readiness or quantum advantage claim."),
+}
+
+
+def _evidence(data, report, seconds):
+    """Summary built only after the worker's own independent revalidation succeeded."""
+    solver = data["selected_solver"]
+    status = data.get("solver_status") or ("OPTIMAL" if solver == EXACT_REFERENCE_SOLVER_ID else "SUCCESS")
+    proof = "PROVEN_OPTIMAL" if solver == EXACT_REFERENCE_SOLVER_ID and status == "OPTIMAL" else "NONE"
+    category = evidence_class(solver, {"status": "SUCCESS", "proof_status": proof})
+    return {"solver": solver, "requested_solver": data.get("requested_solver_mode", solver), "solver_status": status,
+            "objective_name": data["objective_name"], "objective": report.recalculated_objective,
+            "feasible": report.is_feasible, "validation_status": report.validation_status,
+            "objective_integrity_status": report.objective_integrity_status,
+            "validation": "worker_independent_revalidation", "proof_status": proof,
+            "evidence_class": category, "solver_wall_seconds": seconds,
+            "seed": (data.get("metadata") or {}).get("seed") if solver == QUANTUM_LOCAL_SOLVER_ID else None,
+            "limitations": LIMITATIONS[category]}
 
 
 def run(request):
     problem = parse_problem_dict(request["problem"])
     kind = request["kind"]
     if kind == "solve":
+        started = time.perf_counter()
         data = solve(problem, solver_id=request["solver"], quantum_config=request["quantum"]).to_dict()
-        _verify(problem, data)
+        seconds = time.perf_counter() - started
+        report = _verify(problem, data)
+        if request.get("evidence"):
+            data["evidence"] = _evidence(data, report, seconds)
         return data
     if kind == "decision_solve":
         data = solve_and_analyze(problem, request["solver"])

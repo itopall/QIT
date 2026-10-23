@@ -24,6 +24,16 @@ from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFail
 from qit_solver.version import __version__
 
 
+def _is_loopback(host: str) -> bool:
+    import ipaddress
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python3 -m qit_solver",
@@ -85,12 +95,21 @@ def main(argv: list[str] | None = None) -> int:
     web_parser.add_argument("--version", action="version", version=f"QIT Solver {__version__}")
     web_parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
     web_parser.add_argument("--port", type=int, default=8000, help="Port (default: 8000)")
+    web_parser.add_argument("--allow-non-loopback", action="store_true",
+                            help="Allow binding a non-loopback address (no authentication; local MVP only)")
 
     args = parser.parse_args(argv)
 
     if args.command == "web":
         import uvicorn
         import socket
+        if not _is_loopback(args.host) and not args.allow_non_loopback:
+            print(f"QIT başlatılamadı: {args.host} loopback adresi değil. Web arayüzünde kimlik doğrulaması yoktur; "
+                  "yalnızca 127.0.0.1, ::1 veya localhost kullanın (bilinçli olarak açmak için --allow-non-loopback).",
+                  file=sys.stderr)
+            return 2
+        if not _is_loopback(args.host):
+            print(f"UYARI: QIT {args.host} üzerinde kimlik doğrulaması olmadan erişilebilir olacak.", file=sys.stderr)
         try:
             with socket.socket() as check:
                 check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

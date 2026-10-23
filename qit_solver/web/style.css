@@ -12,3 +12,4 @@
 #calendar-editor .calendar-field-error,#calendar-horizon-error{display:block;color:#a82424}
 #calendar-errors:not(:empty){padding:8px;color:#a82424}
 #calendar-rows .actions button[aria-pressed=true]{background:#126545;color:#fff}
+#json-problem{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem;resize:vertical;margin-bottom:12px}
