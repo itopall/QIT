@@ -1,8 +1,8 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); M3 WP7 documentation rework prepared; Gate = DOCUMENTATION_INDEPENDENT_REVIEW
-Date: 2026-10-18
-Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014`, `DEC-0015`, `DEC-0021`, and `DEC-0022`; WP7 contract v1.0.1 and clarification addendum v1.
+Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); M3 WP7 C5.2-B `TECHNICAL_ACCEPT (SYNTHETIC SCOPE) / INDEPENDENT_SECURITY_AUDIT_PENDING / PRODUCTION_NOT_AUTHORIZED`; Gate = C5_2_DURABLE_BINDING_DESIGN_GATE
+Date: 2026-10-23 (previous: 2026-10-18)
+Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014`, `DEC-0015`, `DEC-0021`, `DEC-0022`, `DEC-0023`, and `DEC-0024`; WP7 contract v1.0.1, clarification addendum v1, and TASK-07C.2 Security Addendum `v1.0.0-canonical`.
 
 ---
 
@@ -116,6 +116,26 @@ Under TASK-06 (WP7.2 L2 Implementation — Solver Smoke Integration):
 2. **TASK-06B (Classical Solver Backends):** `experiments/m3/solver_backends.py` uygulandı (29/29 PASS). OR-Tools CP-SAT, pure Python DFS, Greedy, Randomized Search tam entegre. Bağımsız oracle `check_schedule` ile 0 hata. `is_optimal_makespan_proof: False` epistemik kuralı korundu.
 3. **TASK-06C (Worker Integration & Telemetry):** `experiments/m3/worker.py` solve modu eklendi (26/26 PASS). $C_1, C_4, C_5$ nanosaniye telemetrisi, $T_{\text{dynamic}} = C_4 + C_5$, $C_6$ ayrıştırması, $\le 1\text{ MiB}$ JSON IPC sağlandı. AST kontrolleri tam korundu.
 4. **TASK-06D (L2 Acceptance & Physical Smoke Tests):** 8 duman testi fiziksel delege cgroup altında 1 GiB tavan ve $\le 5.0\text{ s}$ sınırıyla başarıyla tamamlandı (`reports/task06_l2_physical_verification.json`). 552/552 test PASS (50/50 acceptance PASS).
+
+
+## M3 WP7 C5.2-B — Synthetic Cleanup Proof Persistence (2026-10-23)
+
+Status: `APPROVED_SYNTHETIC_SCOPE / GOVERNANCE_RECORDING_COMPLETE / INDEPENDENT_SECURITY_AUDIT_PENDING / PRODUCTION_NOT_AUTHORIZED` (`../../decisions/DEC-0024-m3-wp7-c5-2b-synthetic-proof-persistence.md`). C5.2-B final closure is **not declared**.
+
+1. **Technical (D2):** `ACCEPT` only for the audited content hashes of `experiments/m3/benchmark_ledger.py`, `experiments/m3/test_benchmark_ledger.py`, `experiments/m3/trusted_cleanup_proof.py`, `requirements.txt` (hashes in DEC-0024 §1). 508 PASS reported by both audits. Reports archived verbatim in `../../audits/` (AUDIT-01 `d1926e95…`, AUDIT-02 `837ca647…`; source integrity `LOCAL_SOURCE_MATCH_VERIFIED` — byte match against unsigned local session records, not cryptographic provenance). Full code hash: `FULL_MATCH` (DEC-0024 §1). Code is uncommitted on top of HEAD `9efb110`.
+2. **Audit independence:** `PARTIAL` — separate session only; not a full independent security audit. DEC-0023 independent security audit remains OPEN.
+3. **Human approval (D1):** DEC-0023 §6 deviation accepted retroactively solely for the synthetic/disposable C5.2-B scope. OS-separated authority requirement retained; no production recovery, persistent migration, live L3 or C6 authority.
+4. **DEC-0024 scope:** 14-column `cleanup_proofs` (DEC-0023 §4.2), `consumed_cleanups` single-use consumption, immutability triggers, test-only `DisposableMigrationHarness` migration (production ledger exposes no migration path), signed Ed25519 proof re-verification from persisted rows, Policy B strict terminal immutability (`COMPLETED`, `TIMEOUT`, `MEMORY_LIMIT_EXCEEDED`, `FAILED`, `CRASH_ABORTED`; identical rewrite also rejected; `max_retries = 0`).
+5. **GAP-C5.2-01:** `OPEN`. AUDIT-02 §6: an unissued `authorization_id`, a random worker PID/starttime, a random `cgroup_path` and a random `authority_identity` are accepted by the synthetic harness (a mismatched `cgroup_nonce`/`boot_id` is rejected). Closure: approved durable schema design, durable authorization and worker identity records, negative security tests, independent audit.
+6. **Open risks (reconciled against archived AUDIT-01/AUDIT-02, DEC-0024 §9; none closed):** AUDIT-01 P3-1 → AUDIT-02 P2-1 (read-only API file/WAL side effects); AUDIT-01 P3-2 (trigger body substring validation, `WHEN 0` accepted); AUDIT-01 BİLGİ → AUDIT-02 P2-3 (init repairs before validation); AUDIT-01 P3-3 (migration helper accepts any ledger; H2-A covers production isolation only); AUDIT-01 P3-4 (raw `OperationalError` on auto-init path); S-2/BİLGİ → AUDIT-02 P2-2 (`cryptography` transitive hard dependency, no upper bound); H2-6 pre-existing auto-init effects; AUDIT-02 P3-1 (= GAP-C5.2-01), P3-2 (60 s tolerance), P3-3 (SQLite ≥ 3.37); NORM-06 not implemented; GAP-01/B1 STRICTLY OPEN.
+7. **Production blockers:** DEC-0024 §10. Production recovery remains fail-closed (NORM-07, NORM-12); live L3 `BLOCKED_BY_AUTHORITY_DESIGN`; C6 not authorized.
+8. **Governance records:** DEC-0023 §7 status reconciliation appended; DEC-0024 created; `PROJECT_STATE.md` updated; handoff `../../handoffs/2026-10-23-m3-wp7-c5-2b-governance-closure.md`. Not committed.
+
+### Open reconciliation item — TASK-07A … C5.1 canonical records
+Commits `86c084c` (TASK-07C.2 security contract), `eb37b30` (C1 crash-recovery ledger preparation), `44d658c` (C2 durable spawn intent / pinned cgroup identity), `96466f2` (C3 pidfd termination / physical cleanup evidence) and `9efb110` (DEC-0023 + C5.1 synthetic proof foundation) are in Git history, but their acceptance status was never recorded in this file or `PROJECT_STATE.md`. This item remains **OPEN**; no acceptance is inferred here from commit messages.
+
+### Next gate
+`C5_2_DURABLE_BINDING_DESIGN_GATE` (design-only, DEC-0024 §11) and, separately, `DEC-0023_INDEPENDENT_SECURITY_AUDIT`. The earlier `M3_WP7_3_SCOPING_AND_AUDIT` gate and the 896-case campaign remain subject to these blockers.
 
 ---
 

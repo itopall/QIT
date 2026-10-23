@@ -8,6 +8,8 @@ Governing Contracts & Documents:
 - docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0.md §2.4 (BC-04: Atomic Ledger Integrity, Crash Recovery)
 - docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0_2_MEMORY_CAUSALITY_ADDENDUM.md §2.3 (Non-Expansion Invariant)
 - sources/decisions/DEC-0022-m3-wp7-budget-guard-architecture.md
+- sources/decisions/DEC-0023-m3-wp7-asymmetric-cleanup-proof-architecture.md §4 (C5.2 proof persistence)
+- docs/m3/QIT_M3_WP7_TASK_07C_2_SECURITY_ADDENDUM.md §9 (cleanup_proofs / consumed_cleanups)
 
 Strict Operational Invariants:
 1. Single Authoritative Persistence Store: All benchmark run metadata and case records
@@ -43,6 +45,21 @@ import sqlite3
 from typing import Any, Iterator, Mapping, Sequence
 import uuid
 
+from cryptography.exceptions import InvalidSignature
+
+from experiments.m3.trusted_cleanup_proof import (
+    IncompatibleSchemaError,
+    LEGACY_C1_CLEANUP_PROOFS_COLUMNS,
+    MIGRATED_C5_2_CLEANUP_PROOFS_COLUMNS,
+    ProofBindingMismatchError,
+    ProofKeyError,
+    ProofSchemaError,
+    ProofSignatureError,
+    SyntheticKeyStore,
+    TrustedCleanupProofV1,
+    authorize_persisted_proof_key,
+    verify_sqlite_schema_compatibility,
+)
 from experiments.m3.benchmark_runner import (
     CANONICAL_ALGORITHMS,
     EXPECTED_GIT_HEAD,
@@ -187,7 +204,32 @@ CREATE INDEX IF NOT EXISTS idx_consumed_auth_manifest_case
 ON consumed_authorizations(manifest_id, case_id);
 """
 
+# Canonical C5.2 cleanup_proofs table (14 columns, DEC-0023 §4.2 / Addendum §9.1.2).
+# proof_payload stores the complete RFC 8785 canonical signed proof so the Ed25519
+# signature can be re-verified from persisted state alone.
 CLEANUP_PROOFS_TABLE_DDL: str = """
+CREATE TABLE IF NOT EXISTS cleanup_proofs (
+    proof_id TEXT PRIMARY KEY NOT NULL,
+    manifest_id TEXT NOT NULL,
+    case_id TEXT NOT NULL,
+    cgroup_object_id INTEGER NOT NULL,
+    boot_id TEXT NOT NULL,
+    mount_id INTEGER NOT NULL,
+    cgroup_path TEXT NOT NULL,
+    primary_pid INTEGER NOT NULL,
+    primary_starttime INTEGER NOT NULL,
+    authority_type TEXT NOT NULL CHECK(authority_type IN ('ISOLATED_SERVICE_UID', 'NAMESPACED_DAEMON', 'HUMAN_AUDITED_MANUAL')),
+    verified_at_utc TEXT NOT NULL,
+    proof_signature TEXT NOT NULL UNIQUE,
+    created_at_utc TEXT NOT NULL,
+    proof_payload TEXT NOT NULL,
+    FOREIGN KEY (manifest_id, case_id) REFERENCES case_records (manifest_id, case_id) ON DELETE RESTRICT
+);
+"""
+
+# Historical C1 cleanup_proofs table (13 columns, Addendum §9.1.1). Retained only to
+# recognise legacy databases; it is never created by the ledger and cannot persist C5.1 proofs.
+LEGACY_C1_CLEANUP_PROOFS_TABLE_DDL: str = """
 CREATE TABLE IF NOT EXISTS cleanup_proofs (
     proof_id TEXT PRIMARY KEY NOT NULL,
     manifest_id TEXT NOT NULL,
@@ -205,6 +247,11 @@ CREATE TABLE IF NOT EXISTS cleanup_proofs (
     FOREIGN KEY (manifest_id, case_id) REFERENCES case_records (manifest_id, case_id) ON DELETE RESTRICT
 );
 """
+
+# Schema classification outcomes for cleanup_proofs
+CLEANUP_SCHEMA_ABSENT: str = "ABSENT"
+CLEANUP_SCHEMA_LEGACY_C1: str = "LEGACY_C1"
+CLEANUP_SCHEMA_CANONICAL_C5_2: str = "CANONICAL_C5_2"
 
 CLEANUP_PROOFS_INDEX_DDL: str = """
 CREATE INDEX IF NOT EXISTS idx_cleanup_proofs_case
@@ -930,6 +977,314 @@ def _row_to_consumed_cleanup_record(row: sqlite3.Row) -> ConsumedCleanupRecord:
     )
 
 
+# --- C5.2 Cleanup Proof Schema Validation (DEC-0023 §4, Addendum §9) ---
+
+# Column specifications: name -> (declared type, notnull, primary-key position)
+_LEGACY_C1_CLEANUP_PROOFS_COLUMN_SPEC: dict[str, tuple[str, int, int]] = {
+    "proof_id": ("TEXT", 1, 1),
+    "manifest_id": ("TEXT", 1, 0),
+    "case_id": ("TEXT", 1, 0),
+    "cgroup_object_id": ("INTEGER", 1, 0),
+    "boot_id": ("TEXT", 1, 0),
+    "mount_id": ("INTEGER", 1, 0),
+    "cgroup_path": ("TEXT", 1, 0),
+    "primary_pid": ("INTEGER", 1, 0),
+    "primary_starttime": ("INTEGER", 1, 0),
+    "authority_type": ("TEXT", 1, 0),
+    "verified_at_utc": ("TEXT", 1, 0),
+    "proof_signature": ("TEXT", 1, 0),
+    "created_at_utc": ("TEXT", 1, 0),
+}
+
+_CANONICAL_CLEANUP_PROOFS_COLUMN_SPEC: dict[str, tuple[str, int, int]] = {
+    **_LEGACY_C1_CLEANUP_PROOFS_COLUMN_SPEC,
+    "proof_payload": ("TEXT", 1, 0),
+}
+
+_CONSUMED_CLEANUPS_COLUMN_SPEC: dict[str, tuple[str, int, int]] = {
+    "proof_id": ("TEXT", 1, 1),
+    "manifest_id": ("TEXT", 1, 0),
+    "case_id": ("TEXT", 1, 0),
+    "consumed_at_utc": ("TEXT", 1, 0),
+    "recovery_execution_id": ("TEXT", 1, 0),
+}
+
+_AUTHORITY_TYPE_CHECK_FRAGMENT: str = (
+    "check(authority_typein('isolated_service_uid','namespaced_daemon','human_audited_manual'))"
+)
+
+# trigger name -> (table, compacted lowercase event clause)
+_REQUIRED_IMMUTABILITY_TRIGGERS: dict[str, tuple[str, str]] = {
+    "trg_cleanup_proofs_no_update": ("cleanup_proofs", "beforeupdateoncleanup_proofs"),
+    "trg_cleanup_proofs_no_delete": ("cleanup_proofs", "beforedeleteoncleanup_proofs"),
+    "trg_consumed_cleanups_no_update": ("consumed_cleanups", "beforeupdateonconsumed_cleanups"),
+    "trg_consumed_cleanups_no_delete": ("consumed_cleanups", "beforedeleteonconsumed_cleanups"),
+}
+
+assert set(_LEGACY_C1_CLEANUP_PROOFS_COLUMN_SPEC) == LEGACY_C1_CLEANUP_PROOFS_COLUMNS
+assert set(_CANONICAL_CLEANUP_PROOFS_COLUMN_SPEC) == MIGRATED_C5_2_CLEANUP_PROOFS_COLUMNS
+
+
+def _compact_sql(sql: str | None) -> str:
+    """Lowercase SQL text with all whitespace removed, for structural fragment checks."""
+    return "".join((sql or "").split()).lower()
+
+
+def _table_columns(cursor: sqlite3.Cursor, table: str) -> dict[str, tuple[str, int, int, Any]]:
+    cursor.execute(f"PRAGMA table_info({table});")
+    return {
+        str(row[1]): (str(row[2]).upper(), int(row[3]), int(row[5]), row[4])
+        for row in cursor.fetchall()
+    }
+
+
+def _require_columns(
+    table: str,
+    actual: Mapping[str, tuple[str, int, int, Any]],
+    expected: Mapping[str, tuple[str, int, int]],
+) -> None:
+    if set(actual) != set(expected):
+        raise IncompatibleSchemaError(
+            f"Schema column mismatch for {table!r}: missing={sorted(set(expected) - set(actual))}, "
+            f"extra={sorted(set(actual) - set(expected))}"
+        )
+    for name, spec in expected.items():
+        act_type, act_notnull, act_pk, act_default = actual[name]
+        if (act_type, act_notnull, act_pk) != spec:
+            raise IncompatibleSchemaError(
+                f"Column {table}.{name} mismatch: expected (type, notnull, pk)={spec}, "
+                f"got {(act_type, act_notnull, act_pk)}"
+            )
+        if act_default is not None:
+            raise IncompatibleSchemaError(
+                f"Column {table}.{name} declares DEFAULT {act_default!r}; defaults are forbidden."
+            )
+
+
+def _unique_indexes(cursor: sqlite3.Cursor, table: str) -> dict[tuple[str, ...], str]:
+    """Map the column tuple of every full UNIQUE index on table to its origin ('pk', 'u', 'c')."""
+    cursor.execute(f"PRAGMA index_list({table});")
+    found: dict[tuple[str, ...], str] = {}
+    for idx in cursor.fetchall():
+        if not int(idx[2]):
+            continue
+        if int(idx[4]):
+            raise IncompatibleSchemaError(f"Partial UNIQUE index {idx[1]!r} on {table!r} is forbidden.")
+        cursor.execute(f"PRAGMA index_info({idx[1]});")
+        found[tuple(str(c[2]) for c in cursor.fetchall())] = str(idx[3])
+    return found
+
+
+def _foreign_keys(cursor: sqlite3.Cursor, table: str) -> set[tuple[str, tuple[tuple[str, str], ...], str]]:
+    """Return {(referenced table, ((from, to), ...), ON DELETE action)} for table."""
+    cursor.execute(f"PRAGMA foreign_key_list({table});")
+    groups: dict[int, list[Any]] = {}
+    for fk in cursor.fetchall():
+        groups.setdefault(int(fk[0]), []).append(fk)
+    result: set[tuple[str, tuple[tuple[str, str], ...], str]] = set()
+    for rows in groups.values():
+        rows.sort(key=lambda r: int(r[1]))
+        result.add((
+            str(rows[0][2]),
+            tuple((str(r[3]), str(r[4])) for r in rows),
+            str(rows[0][6]).upper(),
+        ))
+    return result
+
+
+def _require_triggers(cursor: sqlite3.Cursor, table: str) -> None:
+    for name, (trg_table, event) in _REQUIRED_IMMUTABILITY_TRIGGERS.items():
+        if trg_table != table:
+            continue
+        cursor.execute(
+            "SELECT tbl_name, sql FROM sqlite_master WHERE type = 'trigger' AND name = ?;",
+            (name,),
+        )
+        row = cursor.fetchone()
+        sql = _compact_sql(row[1]) if row is not None else ""
+        if row is None or row[0] != table or event not in sql or "raise(abort" not in sql:
+            raise IncompatibleSchemaError(
+                f"Required immutability trigger {name!r} on {table!r} is missing or malformed."
+            )
+
+
+def _validate_cleanup_proofs_structure(
+    cursor: sqlite3.Cursor,
+    expected: Mapping[str, tuple[str, int, int]],
+) -> None:
+    _require_columns("cleanup_proofs", _table_columns(cursor, "cleanup_proofs"), expected)
+
+    if _unique_indexes(cursor, "cleanup_proofs") != {("proof_id",): "pk", ("proof_signature",): "u"}:
+        raise IncompatibleSchemaError(
+            "cleanup_proofs must have exactly PRIMARY KEY(proof_id) and UNIQUE(proof_signature)."
+        )
+
+    cursor.execute("PRAGMA index_info(idx_cleanup_proofs_case);")
+    if [str(c[2]) for c in cursor.fetchall()] != ["manifest_id", "case_id"]:
+        raise IncompatibleSchemaError("Index idx_cleanup_proofs_case(manifest_id, case_id) is missing.")
+
+    expected_fks = {(
+        "case_records",
+        (("manifest_id", "manifest_id"), ("case_id", "case_id")),
+        "RESTRICT",
+    )}
+    if _foreign_keys(cursor, "cleanup_proofs") != expected_fks:
+        raise IncompatibleSchemaError(
+            "cleanup_proofs must have exactly FOREIGN KEY (manifest_id, case_id) REFERENCES "
+            "case_records ON DELETE RESTRICT."
+        )
+
+    cursor.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'cleanup_proofs';")
+    row = cursor.fetchone()
+    if row is None or _AUTHORITY_TYPE_CHECK_FRAGMENT not in _compact_sql(row[0]):
+        raise IncompatibleSchemaError("cleanup_proofs.authority_type CHECK constraint is missing or altered.")
+
+    _require_triggers(cursor, "cleanup_proofs")
+
+
+def _validate_consumed_cleanups_structure(cursor: sqlite3.Cursor) -> None:
+    columns = _table_columns(cursor, "consumed_cleanups")
+    if not columns:
+        raise IncompatibleSchemaError("Table 'consumed_cleanups' does not exist.")
+    _require_columns("consumed_cleanups", columns, _CONSUMED_CLEANUPS_COLUMN_SPEC)
+
+    expected_unique = {
+        ("proof_id",): "pk",
+        ("recovery_execution_id",): "u",
+        ("manifest_id", "case_id"): "c",
+    }
+    if _unique_indexes(cursor, "consumed_cleanups") != expected_unique:
+        raise IncompatibleSchemaError(
+            "consumed_cleanups must have exactly PRIMARY KEY(proof_id), UNIQUE(recovery_execution_id) "
+            "and UNIQUE INDEX uq_consumed_cleanups_case(manifest_id, case_id)."
+        )
+
+    expected_fks = {
+        ("cleanup_proofs", (("proof_id", "proof_id"),), "RESTRICT"),
+        ("case_records", (("manifest_id", "manifest_id"), ("case_id", "case_id")), "RESTRICT"),
+    }
+    if _foreign_keys(cursor, "consumed_cleanups") != expected_fks:
+        raise IncompatibleSchemaError("consumed_cleanups foreign keys are missing or altered.")
+
+    _require_triggers(cursor, "consumed_cleanups")
+
+
+def classify_cleanup_proofs_schema(cursor: sqlite3.Cursor) -> str:
+    """Classify the cleanup proof schema as ABSENT, LEGACY_C1 or CANONICAL_C5_2.
+
+    Every recognised schema is validated structurally (columns, types, NOT NULL, defaults,
+    keys, indexes, foreign keys, CHECK constraint and immutability triggers) together with
+    `consumed_cleanups`. Unknown, partial or malformed schemas raise IncompatibleSchemaError.
+    """
+    columns = set(_table_columns(cursor, "cleanup_proofs"))
+    if not columns:
+        if _table_columns(cursor, "consumed_cleanups"):
+            raise IncompatibleSchemaError(
+                "Malformed schema: 'consumed_cleanups' exists without 'cleanup_proofs'."
+            )
+        return CLEANUP_SCHEMA_ABSENT
+
+    if columns == LEGACY_C1_CLEANUP_PROOFS_COLUMNS:
+        _validate_cleanup_proofs_structure(cursor, _LEGACY_C1_CLEANUP_PROOFS_COLUMN_SPEC)
+        _validate_consumed_cleanups_structure(cursor)
+        return CLEANUP_SCHEMA_LEGACY_C1
+
+    if columns == MIGRATED_C5_2_CLEANUP_PROOFS_COLUMNS:
+        _validate_cleanup_proofs_structure(cursor, _CANONICAL_CLEANUP_PROOFS_COLUMN_SPEC)
+        verify_sqlite_schema_compatibility(cursor, "cleanup_proofs")
+        _validate_consumed_cleanups_structure(cursor)
+        return CLEANUP_SCHEMA_CANONICAL_C5_2
+
+    raise IncompatibleSchemaError(
+        f"Unknown or partial cleanup_proofs schema with columns {sorted(columns)}; "
+        "only the legacy C1 (13-column) and canonical C5.2 (14-column) schemas are recognised."
+    )
+
+
+def verify_canonical_cleanup_schema(cursor: sqlite3.Cursor) -> None:
+    """Fail closed unless cleanup_proofs/consumed_cleanups match the canonical C5.2 schema."""
+    kind = classify_cleanup_proofs_schema(cursor)
+    if kind != CLEANUP_SCHEMA_CANONICAL_C5_2:
+        raise IncompatibleSchemaError(
+            f"cleanup_proofs schema is {kind}; C5.1 proofs may only be persisted into or read from "
+            "the canonical C5.2 schema containing 'proof_payload TEXT NOT NULL'."
+        )
+
+
+def cleanup_proof_relational_row(proof: TrustedCleanupProofV1) -> dict[str, Any]:
+    """Return the canonical 14-column row for a C5.1 proof, verified bidirectionally.
+
+    The row is derived from the signed payload and then reconstructed back through
+    TrustedCleanupProofV1.from_relational_row; any divergence fails closed. This helper only
+    serializes. It performs no signature validation and authorizes nothing.
+    """
+    if not isinstance(proof, TrustedCleanupProofV1):
+        raise IncompatibleSchemaError(
+            f"Only C5.1 TrustedCleanupProofV1 proofs can be persisted, got {type(proof).__name__}."
+        )
+    row = proof.to_relational_row(schema_version="C5.2")
+    if set(row) != MIGRATED_C5_2_CLEANUP_PROOFS_COLUMNS:
+        raise IncompatibleSchemaError(f"Proof row does not match the C5.2 column set: {sorted(row)}")
+    rebuilt = TrustedCleanupProofV1.from_relational_row(row)
+    if rebuilt.to_json() != row["proof_payload"]:
+        raise ProofBindingMismatchError("Proof payload does not round-trip to its canonical serialization.")
+    return row
+
+
+def trusted_cleanup_proof_from_row(
+    row: Mapping[str, Any] | sqlite3.Row,
+    *,
+    key_store: SyntheticKeyStore,
+) -> TrustedCleanupProofV1:
+    """Reconstruct a persisted C5.1 proof, enforcing row/payload consistency (Addendum §9.3).
+
+    The signing key must pass the C5.1 key lifecycle and authority checks (authorize_persisted_proof_key)
+    and the Ed25519 signature is always re-verified against key_store; an unverified or
+    unauthorized proof is never returned. Raises ProofKeyError when key_store is not a
+    SyntheticKeyStore, lacks the signing key or the key is not allowed for the proof's authority_type,
+    ProofRevokedKeyError for revoked keys, ProofExpiredKeyError for EXPIRED keys or when the
+    attestation or the trusted UTC clock lies outside not_before_utc/not_after_utc,
+    IncompatibleSchemaError for rows without the canonical 14 columns, ProofSchemaError for
+    malformed payloads, ProofBindingMismatchError when any relational column or the stored text
+    diverges from the canonical signed payload, and ProofSignatureError when the persisted
+    signature fails re-verification. No nonce is consumed and nothing is authorized.
+    """
+    _require_verification_key_store(key_store)
+    data = dict(zip(row.keys(), tuple(row))) if isinstance(row, sqlite3.Row) else dict(row)
+    if set(data) != MIGRATED_C5_2_CLEANUP_PROOFS_COLUMNS:
+        raise IncompatibleSchemaError(
+            f"Persisted proof row does not have the canonical C5.2 columns: {sorted(data)}"
+        )
+    payload_text = data["proof_payload"]
+    if not isinstance(payload_text, str):
+        raise ProofSchemaError(f"proof_payload must be TEXT, got {type(payload_text).__name__}.")
+    try:
+        proof = TrustedCleanupProofV1.from_relational_row(data)
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ProofSchemaError(f"Malformed persisted proof_payload: {exc!r}") from exc
+
+    if proof.to_json() != payload_text:
+        raise ProofBindingMismatchError(
+            "Persisted proof_payload is not the exact RFC 8785 canonical serialization of the signed proof."
+        )
+
+    pub_key = authorize_persisted_proof_key(proof, key_store=key_store)
+    try:
+        pub_key.verify(bytes.fromhex(proof.proof_signature), proof.payload.to_canonical_bytes())
+    except InvalidSignature as exc:
+        raise ProofSignatureError("Persisted proof signature failed Ed25519 re-verification.") from exc
+    return proof
+
+
+def _require_verification_key_store(key_store: Any) -> None:
+    """Fail closed unless a public-key SyntheticKeyStore is supplied as verification authority."""
+    if not isinstance(key_store, SyntheticKeyStore):
+        raise ProofKeyError(
+            "Persisted proof retrieval requires a SyntheticKeyStore of public keys as verification "
+            f"authority, got {type(key_store).__name__}; unverified proofs are never returned."
+        )
+
+
 # --- SQLite Ledger Implementation ---
 
 
@@ -1022,42 +1377,86 @@ class BenchmarkLedger:
             conn.close()
 
     def initialize_schema(self) -> None:
-        """Create schema tables and indexes if not exist, and migrate columns if needed."""
+        """Create schema tables and indexes if not exist, and migrate columns if needed.
+
+        cleanup_proofs is created with the canonical C5.2 14-column schema. An existing legacy
+        C1 (13-column) table is left untouched: this production ledger provides no migration
+        path (H2-A), so C5.1 proofs cannot be persisted into it. Upgrading a persistent ledger
+        requires an explicit, versioned, independently audited migration plan (Addendum §9).
+        Unknown, partial or malformed cleanup schemas raise IncompatibleSchemaError and the
+        transaction is rolled back without mutation.
+        """
         with self._transaction(immediate=True) as cursor:
-            cursor.execute(BENCHMARK_RUNS_TABLE_DDL)
-            cursor.execute(CASE_RECORDS_TABLE_DDL)
-            cursor.execute(CONSUMED_AUTHORIZATIONS_TABLE_DDL)
-            cursor.execute(CONSUMED_AUTHORIZATIONS_INDEX_DDL)
-            cursor.execute(CLEANUP_PROOFS_TABLE_DDL)
-            cursor.execute(CLEANUP_PROOFS_INDEX_DDL)
-            cursor.execute(CONSUMED_CLEANUPS_TABLE_DDL)
-            cursor.execute(CONSUMED_CLEANUPS_INDEX_DDL)
-
-            # Relational-level immutability triggers (Codex Medium Finding 1)
-            cursor.execute(TRG_CLEANUP_PROOFS_NO_UPDATE)
-            cursor.execute(TRG_CLEANUP_PROOFS_NO_DELETE)
-            cursor.execute(TRG_CONSUMED_CLEANUPS_NO_UPDATE)
-            cursor.execute(TRG_CONSUMED_CLEANUPS_NO_DELETE)
-
-            # Ensure backward-compatible column migration on case_records if opened on older database
-            cursor.execute("PRAGMA table_info(case_records);")
-            existing_cols = {row["name"] for row in cursor.fetchall()}
-            if "spawn_intent_committed" not in existing_cols:
-                cursor.execute(
-                    "ALTER TABLE case_records ADD COLUMN spawn_intent_committed INTEGER DEFAULT 0 CHECK(spawn_intent_committed IN (0, 1));"
+            existing = set(_table_columns(cursor, "cleanup_proofs"))
+            if existing and existing not in (
+                LEGACY_C1_CLEANUP_PROOFS_COLUMNS,
+                MIGRATED_C5_2_CLEANUP_PROOFS_COLUMNS,
+            ):
+                raise IncompatibleSchemaError(
+                    f"Unknown or partial cleanup_proofs schema with columns {sorted(existing)}."
                 )
-            if "t_spawn_intent_utc" not in existing_cols:
-                cursor.execute("ALTER TABLE case_records ADD COLUMN t_spawn_intent_utc TEXT;")
-            if "admitted_at_utc" not in existing_cols:
-                cursor.execute("ALTER TABLE case_records ADD COLUMN admitted_at_utc TEXT;")
-            if "cgroup_ino" not in existing_cols:
-                cursor.execute("ALTER TABLE case_records ADD COLUMN cgroup_ino INTEGER;")
-            if "cgroup_boot_id" not in existing_cols:
-                cursor.execute("ALTER TABLE case_records ADD COLUMN cgroup_boot_id TEXT;")
-            if "cgroup_mount_id" not in existing_cols:
-                cursor.execute("ALTER TABLE case_records ADD COLUMN cgroup_mount_id INTEGER;")
-            if "cgroup_nonce" not in existing_cols:
-                cursor.execute("ALTER TABLE case_records ADD COLUMN cgroup_nonce TEXT;")
+            self._create_schema(cursor)
+            classify_cleanup_proofs_schema(cursor)
+
+    def get_trusted_cleanup_proof(
+        self,
+        proof_id: str,
+        *,
+        key_store: SyntheticKeyStore,
+    ) -> TrustedCleanupProofV1 | None:
+        """Read a persisted C5.1 proof with row/payload consistency and signature checks (read-only).
+
+        key_store is mandatory: ProofKeyError is raised before any database access when it is not a
+        SyntheticKeyStore. The signing key must pass the C5.1 lifecycle and authority checks
+        (REVOKED/EXPIRED status, not_before_utc/not_after_utc, allowed_authority_types) and the
+        persisted Ed25519 signature is always re-verified. Returns None when proof_id is absent.
+        Reading a proof consumes no nonce and never authorizes recovery.
+        """
+        _require_verification_key_store(key_store)
+        if not isinstance(proof_id, str) or not proof_id.strip():
+            return None
+        with self._transaction(immediate=False) as cursor:
+            verify_canonical_cleanup_schema(cursor)
+            cursor.execute("SELECT * FROM cleanup_proofs WHERE proof_id = ?;", (proof_id.strip(),))
+            row = cursor.fetchone()
+            return trusted_cleanup_proof_from_row(row, key_store=key_store) if row is not None else None
+
+    def _create_schema(self, cursor: sqlite3.Cursor) -> None:
+        """Create all ledger tables, indexes and triggers inside the caller's transaction."""
+        cursor.execute(BENCHMARK_RUNS_TABLE_DDL)
+        cursor.execute(CASE_RECORDS_TABLE_DDL)
+        cursor.execute(CONSUMED_AUTHORIZATIONS_TABLE_DDL)
+        cursor.execute(CONSUMED_AUTHORIZATIONS_INDEX_DDL)
+        cursor.execute(CLEANUP_PROOFS_TABLE_DDL)
+        cursor.execute(CLEANUP_PROOFS_INDEX_DDL)
+        cursor.execute(CONSUMED_CLEANUPS_TABLE_DDL)
+        cursor.execute(CONSUMED_CLEANUPS_INDEX_DDL)
+
+        # Relational-level immutability triggers (Codex Medium Finding 1)
+        cursor.execute(TRG_CLEANUP_PROOFS_NO_UPDATE)
+        cursor.execute(TRG_CLEANUP_PROOFS_NO_DELETE)
+        cursor.execute(TRG_CONSUMED_CLEANUPS_NO_UPDATE)
+        cursor.execute(TRG_CONSUMED_CLEANUPS_NO_DELETE)
+
+        # Ensure backward-compatible column migration on case_records if opened on older database
+        cursor.execute("PRAGMA table_info(case_records);")
+        existing_cols = {row["name"] for row in cursor.fetchall()}
+        if "spawn_intent_committed" not in existing_cols:
+            cursor.execute(
+                "ALTER TABLE case_records ADD COLUMN spawn_intent_committed INTEGER DEFAULT 0 CHECK(spawn_intent_committed IN (0, 1));"
+            )
+        if "t_spawn_intent_utc" not in existing_cols:
+            cursor.execute("ALTER TABLE case_records ADD COLUMN t_spawn_intent_utc TEXT;")
+        if "admitted_at_utc" not in existing_cols:
+            cursor.execute("ALTER TABLE case_records ADD COLUMN admitted_at_utc TEXT;")
+        if "cgroup_ino" not in existing_cols:
+            cursor.execute("ALTER TABLE case_records ADD COLUMN cgroup_ino INTEGER;")
+        if "cgroup_boot_id" not in existing_cols:
+            cursor.execute("ALTER TABLE case_records ADD COLUMN cgroup_boot_id TEXT;")
+        if "cgroup_mount_id" not in existing_cols:
+            cursor.execute("ALTER TABLE case_records ADD COLUMN cgroup_mount_id INTEGER;")
+        if "cgroup_nonce" not in existing_cols:
+            cursor.execute("ALTER TABLE case_records ADD COLUMN cgroup_nonce TEXT;")
 
     def register_run(
         self,
@@ -2020,6 +2419,8 @@ class BenchmarkLedger:
         3. Even if caller provides caller flags or mock proofs, this production recovery API strictly fails closed
            with BlockedUnverifiedCleanupError. The case remains permanently in RUNNING status.
         4. Mock proofs are strictly forbidden in this production method.
+        5. C5.1 TrustedCleanupProofV1 proofs (signed SYNTHETIC_TEST_ONLY_MOCK_PROOF) are accepted only as
+           input types and are equally blocked: synthetic evidence never authorizes production recovery.
         """
         # 1. Prohibit raw boolean declaration (NORM-07)
         if "verified_cleanup" in kwargs:
@@ -2036,10 +2437,10 @@ class BenchmarkLedger:
                 "An authoritative TrustedCleanupProof must be provided before sealing status as CRASH_ABORTED."
             )
 
-        if not isinstance(cleanup_proof, TrustedCleanupProof):
+        if not isinstance(cleanup_proof, (TrustedCleanupProof, TrustedCleanupProofV1)):
             raise CrashRecoveryPreconditionError(
                 f"Invalid cleanup proof type for case {case_id!r}: "
-                f"expected TrustedCleanupProof, got {type(cleanup_proof).__name__}"
+                f"expected TrustedCleanupProof or TrustedCleanupProofV1, got {type(cleanup_proof).__name__}"
             )
 
         # 3. Strictly fail-closed production interlock (Codex Critical Finding 1 / NORM-06, NORM-07, NORM-12)

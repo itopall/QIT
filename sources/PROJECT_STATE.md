@@ -1,7 +1,7 @@
 # QIT — Canonical Project State
 
 Status: R&D platform bootstrap
-Canonical date: 2026-10-15
+Canonical date: 2026-10-23 (previous: 2026-10-15)
 
 ## Solver MVP ürün durumu
 Bu bölüm araştırma M1/M2 kilometre taşlarından ayrıdır. M1 ve M2 **ACCEPTED / COMPLETE / CLOSED** durumlarını korur; kuantum avantajı iddiası yoktur.
@@ -172,15 +172,20 @@ Governing documents: `docs/m3/M3_RESEARCH_CHARTER.md`, `docs/m3/M3_ACCEPTANCE_AN
     - TASK-06B (Classical Solver Backends): `experiments/m3/solver_backends.py` uygulandı. OR-Tools CP-SAT, pure Python DFS, Greedy, Randomized Search entegre edildi. Her aday çözüm bağımsız `scripts/task28a_pilot_oracle.py::check_schedule` tarafından 0 hata ile doğrulandı. `is_optimal_makespan_proof: False` epistemik kuralı korundu (29/29 PASS).
     - TASK-06C (Worker Integration & Telemetry): `experiments/m3/worker.py` dormant startup, cgroup denetimi, $C_1, C_4, C_5$ nanosaniye telemetrisi, $T_{\text{dynamic}} = C_4 + C_5$, $C_6$ ayrıştırması ve $\le 1\text{ MiB}$ JSON IPC sözleşmesi ile entegre edildi (26/26 PASS).
     - TASK-06D (L2 Acceptance & Physical Smoke Tests): 8 duman testi (`fixture_01`, `fixture_02` $\times$ 4 çözücü) delege cgroup v2 altında 1 GiB tavan ve $\le 5.0\text{ s}$ sınırıyla fiziksel olarak doğrulandı (`reports/task06_l2_physical_verification.json`). 552/552 test tam uyumlu (50/50 L2 acceptance PASS). 896 vakalık Track 4 kampanyası `NOT_AUTHORIZED` durumunda tutuldu.
+  - TASK-07A … C5.1 (commits `86c084c`, `eb37b30`, `44d658c`, `96466f2`, `9efb110`): present in Git history; canonical acceptance records **MISSING — OPEN RECONCILIATION ITEM** (see `workstreams/benchmark/STATE.md`).
+  - C5.2-B (Synthetic Cleanup Proof Persistence, 2026-10-23): **APPROVED_SYNTHETIC_SCOPE / GOVERNANCE_RECORDING_COMPLETE / INDEPENDENT_SECURITY_AUDIT_PENDING / PRODUCTION_NOT_AUTHORIZED** (`decisions/DEC-0024-m3-wp7-c5-2b-synthetic-proof-persistence.md`). Technical ACCEPT only for the four audited content hashes (uncommitted); 508 PASS (operator-reported); audit independence **PARTIAL** (session separation only). D1: human operator accepted the DEC-0023 §6 deviation solely for the synthetic/disposable scope; OS-separated authority, production recovery, persistent migration, live L3 and C6 remain unauthorized. GAP-C5.2-01 (durable authorization/worker/cgroup/authority binding) **OPEN**; GAP-01/B1 **STRICTLY OPEN**; H2-6, P2-1–P2-3 and P3 risks OPEN (DEC-0024 §9). DEC-0023 status reconciled in its §7; its independent security audit remains OPEN. C5.2-B final closure **not declared**.
 
 ## Active workstreams
 - architecture — M1 COMPLETE; M2 Stage 1 Protocol Architecture ACCEPTED / FROZEN; M2 COMPLETE / CLOSED.
 - quantum-core — M1 COMPLETE; baseline encoding (`ONE_HOT + FEASIBLE_SUBSPACE_XY_RING_MIXER`) accepted for M2; M2 COMPLETE / CLOSED.
-- benchmark — **M1 CLOSED; M2 CLOSED / COMPLETE** (`DEC-0021`); M3 Gate G-M3-4A (Track 4 protocol) PROTOCOL_FROZEN; Gate G-M3-4B (WP6 benchmark runner) COMPONENT_FROZEN; WP7 TASK-05 UNIFIED accepted by human operator; TASK-06 (WP7.2 L2 Implementation) completed (`TASK06_WP7_2_COMPLETED_READY_FOR_AUDIT`).
+- benchmark — **M1 CLOSED; M2 CLOSED / COMPLETE** (`DEC-0021`); M3 Gate G-M3-4A (Track 4 protocol) PROTOCOL_FROZEN; Gate G-M3-4B (WP6 benchmark runner) COMPONENT_FROZEN; WP7 TASK-05 UNIFIED accepted by human operator; TASK-06 (WP7.2 L2 Implementation) completed (`TASK06_WP7_2_COMPLETED_READY_FOR_AUDIT`). WP7 C5.2-B: technical ACCEPT (synthetic scope only), audit independence PARTIAL, independent security audit PENDING, production NOT_AUTHORIZED (`DEC-0024`).
 - ibm-qpu — PRIMARY_CAMPAIGN_CLOSED for M1 and M2. M2 hardware campaign closed with full verified provenance on `ibm_fez`. No further hardware campaign authorized.
 - decomposition — PARKED pending M3 scoping.
 - problem-library — PARKED pending next-milestone scoping.
 - research-lab — PARKED pending next-milestone scoping.
 
 ## Immediate next gate
+`C5_2_DURABLE_BINDING_DESIGN_GATE` (design-only; `DEC-0024` §11) and `DEC-0023_INDEPENDENT_SECURITY_AUDIT`. C5.2-B final closure is not declared; commit of the audited C5.2-B content requires separate human approval and hash verification. Production recovery, persistent DB migration, live L3 and C6 remain blocked (`DEC-0024` §10).
+
+Previous gate (retained, subject to the blockers above):
 `M3_WP7_3_SCOPING_AND_AUDIT`. TASK-06 WP7.2 L2 uygulaması başarıyla tamamlanmış, delege edilmiş cgroup altında 8 duman testi fiziksel olarak doğrulanmıştır. 896 vakalık nihai Track 4 benchmark kampanyası için WP7.3 SQLite defteri ve Gate G-M3-4B-EXEC insan onayı beklenmektedir.

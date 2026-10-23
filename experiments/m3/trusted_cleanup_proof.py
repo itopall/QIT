@@ -1051,51 +1051,17 @@ def sign_proof_payload(
     )
 
 
-def _validate_proof_internal(
-    proof: TrustedCleanupProofV1,
+def _authorize_signing_key(
+    payload: ProofPayload,
     *,
     key_store: SyntheticKeyStore,
-    nonce_tracker: InMemoryNonceTracker,
     verification_clock_utc: datetime | str | None,
-    expected_manifest_id: str | None,
-    expected_case_id: str | None,
-    expected_execution_id: str | None,
-    expected_authorization_id: str | None,
-    expected_boot_id: str | None,
-    expected_cgroup_object_id: int | None,
-    expected_trust_classification: str,
-    require_cgroup_admission: bool,
-) -> bool:
-    """Core verification engine shared by standard and test validation entry points."""
-    if not isinstance(proof, TrustedCleanupProofV1):
-        raise ProofValidationError(f"Expected TrustedCleanupProofV1, got {type(proof).__name__}")
+) -> SyntheticPublicKey:
+    """Resolve the signing key and enforce its lifecycle and authority authorization (steps 4-6).
 
-    # 1. Anti-Replay Check - Fail Closed on Missing/Invalid Tracker (F-02)
-    if not isinstance(nonce_tracker, InMemoryNonceTracker):
-        raise ProofReplayError(
-            "Replay tracking is mandatory: nonce_tracker must be provided as an instance of "
-            "InMemoryNonceTracker. In-memory tracking is TEST_HARNESS_ONLY; durable replay prevention "
-            "requires C5.2 SQLite consumed_cleanups."
-        )
-
-    payload = proof.payload
-
-    if nonce_tracker.is_consumed(payload.proof_nonce):
-        raise ProofReplayError(f"Proof nonce replay detected: {payload.proof_nonce!r} has already been consumed.")
-
-    # 2. Schema Version Check
-    if payload.schema_version != SCHEMA_VERSION_V1:
-        raise ProofSchemaError(
-            f"Unsupported schema_version: {payload.schema_version!r}, expected {SCHEMA_VERSION_V1!r}"
-        )
-
-    # 3. Signed Trust Classification Check (Finding 4)
-    if payload.trust_classification != expected_trust_classification:
-        raise ProofTrustClassificationError(
-            f"Trust classification mismatch: proof has {payload.trust_classification!r}, "
-            f"expected {expected_trust_classification!r}"
-        )
-
+    Shared by proof validation and persisted-proof retrieval so both apply one C5.1 key trust
+    model. Performs no signature verification and no nonce consumption.
+    """
     # 4. Authority Type Check
     if payload.authority.authority_type not in CANONICAL_AUTHORITY_TYPES:
         raise ProofSchemaError(f"Unauthorized authority_type: {payload.authority.authority_type!r}")
@@ -1162,6 +1128,57 @@ def _validate_proof_internal(
                 f"Signing key {key_id!r} is expired at verification time: "
                 f"{curr_dt.isoformat()} > not_after {pub_key.not_after_utc}"
             )
+
+    return pub_key
+
+
+def _validate_proof_internal(
+    proof: TrustedCleanupProofV1,
+    *,
+    key_store: SyntheticKeyStore,
+    nonce_tracker: InMemoryNonceTracker,
+    verification_clock_utc: datetime | str | None,
+    expected_manifest_id: str | None,
+    expected_case_id: str | None,
+    expected_execution_id: str | None,
+    expected_authorization_id: str | None,
+    expected_boot_id: str | None,
+    expected_cgroup_object_id: int | None,
+    expected_trust_classification: str,
+    require_cgroup_admission: bool,
+) -> bool:
+    """Core verification engine shared by standard and test validation entry points."""
+    if not isinstance(proof, TrustedCleanupProofV1):
+        raise ProofValidationError(f"Expected TrustedCleanupProofV1, got {type(proof).__name__}")
+
+    # 1. Anti-Replay Check - Fail Closed on Missing/Invalid Tracker (F-02)
+    if not isinstance(nonce_tracker, InMemoryNonceTracker):
+        raise ProofReplayError(
+            "Replay tracking is mandatory: nonce_tracker must be provided as an instance of "
+            "InMemoryNonceTracker. In-memory tracking is TEST_HARNESS_ONLY; durable replay prevention "
+            "requires C5.2 SQLite consumed_cleanups."
+        )
+
+    payload = proof.payload
+
+    if nonce_tracker.is_consumed(payload.proof_nonce):
+        raise ProofReplayError(f"Proof nonce replay detected: {payload.proof_nonce!r} has already been consumed.")
+
+    # 2. Schema Version Check
+    if payload.schema_version != SCHEMA_VERSION_V1:
+        raise ProofSchemaError(
+            f"Unsupported schema_version: {payload.schema_version!r}, expected {SCHEMA_VERSION_V1!r}"
+        )
+
+    # 3. Signed Trust Classification Check (Finding 4)
+    if payload.trust_classification != expected_trust_classification:
+        raise ProofTrustClassificationError(
+            f"Trust classification mismatch: proof has {payload.trust_classification!r}, "
+            f"expected {expected_trust_classification!r}"
+        )
+
+    # 4-6. Authority Type, Key Lifecycle, Authority Binding and Validity Window Checks
+    pub_key = _authorize_signing_key(payload, key_store=key_store, verification_clock_utc=verification_clock_utc)
 
     # 7. Cryptographic Signature Verification
     canonical_bytes = payload.to_canonical_bytes()
@@ -1268,6 +1285,26 @@ def validate_trusted_cleanup_proof(
         expected_trust_classification=expected_trust_classification,
         require_cgroup_admission=require_cgroup_admission,
     )
+
+
+def authorize_persisted_proof_key(
+    proof: TrustedCleanupProofV1,
+    *,
+    key_store: SyntheticKeyStore,
+) -> SyntheticPublicKey:
+    """Enforce C5.1 key lifecycle and authority authorization for a persisted proof (read-only).
+
+    Applies the same checks as validate_trusted_cleanup_proof steps 4-6 (canonical authority_type,
+    known key, REVOKED/EXPIRED status, allowed_authority_types, not_before_utc/not_after_utc for
+    both the attestation and the trusted internal UTC clock, future attestation rejection) and
+    returns the authorized public key. Caller control over verification time is not offered.
+
+    WARNING: The Ed25519 signature is NOT verified here and no nonce is consumed; the caller must
+    verify the signature with the returned key. Passing this check authorizes no recovery.
+    """
+    if not isinstance(proof, TrustedCleanupProofV1):
+        raise ProofValidationError(f"Expected TrustedCleanupProofV1, got {type(proof).__name__}")
+    return _authorize_signing_key(proof.payload, key_store=key_store, verification_clock_utc=None)
 
 
 def validate_trusted_cleanup_proof_for_testing(

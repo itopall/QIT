@@ -1,6 +1,6 @@
 # DEC-0023 — M3 WP7 Asymmetric Trusted Cleanup Proof Architecture
 
-- **Status:** `PROPOSED / PENDING INDEPENDENT AUDIT`
+- **Status:** `PROPOSED / PENDING INDEPENDENT AUDIT` (original 2026-10-20 status, preserved). Separated status dimensions as of 2026-10-23 are recorded in §7; none of them supersedes this line's pending independent audit.
 - **Decision Date:** 2026-10-20
 - **Scope:** Architectural specification of asymmetric Ed25519 cleanup proofs, RFC 8785 canonical serialization, key separation, and C5.2 relational schema requirements for Milestone M3 Work Package 7 (TASK-07C.2).
 - **Human Approval Source:** Human operator explicitly approved Ed25519 as the intended cleanup proof architecture in task conversation; recorded as operator-approved and pending independent audit per [`sources/AGENTS.md`](../AGENTS.md).
@@ -164,3 +164,27 @@ Before C5.2 ledger migration and C6 broker integration can proceed:
 1. Formal independent audit of DEC-0023 and the amended Security Addendum.
 2. Materialization of an isolated OS-level authority daemon or separate service UID (`qit_worker`).
 3. Explicit human operator implementation authorization for Stage 2.
+
+---
+
+## 7. Status Reconciliation (2026-10-23, C5.2-B Governance Recording)
+
+This section was appended under the C5.2-B governance-recording task. Sections 1–6 above are preserved unchanged. The four acceptance dimensions below are separate; acceptance in one dimension does not imply acceptance in another.
+
+| Dimension | Status | Evidence / Limit |
+| :--- | :--- | :--- |
+| Architecture (design) acceptance | `OPERATOR_REPORTED / UNVERIFIED` | Operator approval of Ed25519 is recorded in §1.1 from task conversation; commit `9efb110` materialized this file. No independently inspectable design-review report exists in the repository. |
+| C5.2-B synthetic implementation acceptance | `TECHNICAL_ACCEPT (SYNTHETIC SCOPE ONLY)` | D2 audit result, recorded in [`DEC-0024`](DEC-0024-m3-wp7-c5-2b-synthetic-proof-persistence.md): ACCEPT bound to the content hashes of the four audited files only; 508 PASS reported by both archived audits (DEC-0024 §3; archives `LOCAL_SOURCE_MATCH_VERIFIED` — byte-level match against mutable local session records, not cryptographic provenance verification). |
+| Independent security audit (this decision and the Security Addendum) | `PENDING / OPEN` | The D2 audit achieved session separation only; audit independence is `PARTIAL`. It is not a full independent security audit and does not satisfy §6 item 1. |
+| Production authorization | `NOT_AUTHORIZED` | No production recovery, persistent database migration, live L3, or C6 authorization exists. NORM-06, NORM-07 and NORM-12 remain in force. |
+
+### 7.1 D1 — Synthetic-Scope Deviation from §6 (Human-Approved)
+1. The human operator retroactively accepted the deviation from the §6 prerequisites **solely** for the synthetic/disposable C5.2-B implementation (test-only migration harness, synthetic keys, `SYNTHETIC_TEST_ONLY_MOCK_PROOF` trust classification).
+2. The §6 prerequisites are **not** deleted, waived for any other scope, or represented as retroactively satisfied:
+   - §6 item 1 (formal independent audit): **OPEN**.
+   - §6 item 2 (isolated OS-level authority / separate service UID): **OPEN**; the OS-separated authority requirement is not removed.
+   - §6 item 3 (explicit Stage 2 implementation authorization): satisfied only within the D1 synthetic scope; no Stage 2 authorization exists for production paths.
+3. D1 does not grant production recovery authority, persistent database migration authority, live L3 authority, or authority to start C6 development.
+
+### 7.2 Next Gate
+`DEC-0023_INDEPENDENT_SECURITY_AUDIT` remains the next gate for this decision. C5.2-B follow-up gates are recorded in DEC-0024 §11.
