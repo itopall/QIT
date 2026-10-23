@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); M3 WP7 C5.2-B `TECHNICAL_ACCEPT (SYNTHETIC SCOPE) / INDEPENDENT_SECURITY_AUDIT_PENDING / PRODUCTION_NOT_AUTHORIZED`; Gate = C5_2_DURABLE_BINDING_DESIGN_GATE
+Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); M3 WP7 C5.2-B `SYNTHETIC_SCOPE_CLOSED / TECHNICAL_ACCEPT / COMMITTED / PRODUCTION_BLOCKED` (closure record uncommitted); Gate = C5_2_DURABLE_BINDING_DESIGN_GATE
 Date: 2026-10-23 (previous: 2026-10-18)
 Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014`, `DEC-0015`, `DEC-0021`, `DEC-0022`, `DEC-0023`, and `DEC-0024`; WP7 contract v1.0.1, clarification addendum v1, and TASK-07C.2 Security Addendum `v1.0.0-canonical`.
 
@@ -120,7 +120,14 @@ Under TASK-06 (WP7.2 L2 Implementation — Solver Smoke Integration):
 
 ## M3 WP7 C5.2-B — Synthetic Cleanup Proof Persistence (2026-10-23)
 
-Status: `APPROVED_SYNTHETIC_SCOPE / GOVERNANCE_RECORDING_COMPLETE / INDEPENDENT_SECURITY_AUDIT_PENDING / PRODUCTION_NOT_AUTHORIZED` (`../../decisions/DEC-0024-m3-wp7-c5-2b-synthetic-proof-persistence.md`). C5.2-B final closure is **not declared**.
+Status: `APPROVED_SYNTHETIC_SCOPE / GOVERNANCE_RECORDING_COMPLETE / INDEPENDENT_SECURITY_AUDIT_PENDING / PRODUCTION_NOT_AUTHORIZED` (`../../decisions/DEC-0024-m3-wp7-c5-2b-synthetic-proof-persistence.md`).
+
+**C5.2-B: `SYNTHETIC_SCOPE_CLOSED / TECHNICAL_ACCEPT / COMMITTED / PRODUCTION_BLOCKED`** (2026-10-23, DEC-0024 §13).
+- The audited C5.2-B content is committed locally in `cfa85f81e71e9ef949e8c9f626e67e74573127f9` (not pushed).
+- This closure record itself is `UNCOMMITTED_GOVERNANCE_UPDATE`.
+- Evidence: `../../audits/2026-10-23-m3-wp7-c5-2b-audit-01-final-independent-technical-acceptance.md` (`d1926e95…`) and `../../audits/2026-10-23-m3-wp7-c5-2b-audit-02-d2-independent-technical-acceptance.md` (`837ca647…`); `LOCAL_SOURCE_MATCH_VERIFIED` (not cryptographic provenance); code hash `FULL_MATCH`.
+- Closure covers the synthetic/disposable scope only. Audit independence `PARTIAL`; independent security audit `PENDING`; GAP-C5.2-01 OPEN; NORM-06 OPEN; GAP-01/B1 OPEN; live L3 BLOCKED; persistent migration NOT_AUTHORIZED; C6 not started or authorized.
+- Earlier statement ("C5.2-B final closure is not declared") is superseded for the synthetic scope only.
 
 1. **Technical (D2):** `ACCEPT` only for the audited content hashes of `experiments/m3/benchmark_ledger.py`, `experiments/m3/test_benchmark_ledger.py`, `experiments/m3/trusted_cleanup_proof.py`, `requirements.txt` (hashes in DEC-0024 §1). 508 PASS reported by both audits. Reports archived verbatim in `../../audits/` (AUDIT-01 `d1926e95…`, AUDIT-02 `837ca647…`; source integrity `LOCAL_SOURCE_MATCH_VERIFIED` — byte match against unsigned local session records, not cryptographic provenance). Full code hash: `FULL_MATCH` (DEC-0024 §1). Code is uncommitted on top of HEAD `9efb110`.
 2. **Audit independence:** `PARTIAL` — separate session only; not a full independent security audit. DEC-0023 independent security audit remains OPEN.

@@ -3,7 +3,23 @@
 Status: `APPROVED_SYNTHETIC_SCOPE / GOVERNANCE_RECORDING_COMPLETE / INDEPENDENT_SECURITY_AUDIT_PENDING / PRODUCTION_NOT_AUTHORIZED`.
 Date: 2026-10-23.
 
-C5.2-B final closure is **not declared**. Nothing in this handoff has been committed.
+## Closure summary (2026-10-23)
+- **Status:** `C5_2B_SYNTHETIC_SCOPE_CLOSED / UNCOMMITTED_GOVERNANCE_UPDATE` (DEC-0024 §13). The status line above is kept as the original recording.
+- The synthetic scope is technically accepted, and the audited content was committed locally as `cfa85f81e71e9ef949e8c9f626e67e74573127f9`. That commit contains the earlier version of this handoff; this closure summary is uncommitted.
+- Both audit archives exist under `../audits/` (AUDIT-01 `d1926e95…`, AUDIT-02 `837ca647…`), with source status `LOCAL_SOURCE_MATCH_VERIFIED` (not cryptographic provenance).
+- Full code hash match (`FULL_MATCH`) is verified.
+- The closure covers the synthetic/disposable scope only. Production and independent-security gates are **not** open: production NOT_AUTHORIZED, live L3 BLOCKED, persistent migration NOT_AUTHORIZED, independent security audit PENDING, audit independence PARTIAL.
+- Nothing was pushed; `origin/main` remains `86c084c`.
+
+**Open work (not closed by this closure):**
+1. TASK-07A–C5.1 canonical-record reconciliation.
+2. TRACK4 SHA mismatch.
+3. GAP-C5.2-01 durable binding design.
+4. NORM-06 OS authority separation.
+5. Independent security audit.
+6. DEC-0024 §9 risks.
+
+Also open: `PROJECT_STATE.md` still says final closure is not declared (read-only in this task).
 
 Read `../decisions/DEC-0024-m3-wp7-c5-2b-synthetic-proof-persistence.md`, `../decisions/DEC-0023-m3-wp7-asymmetric-cleanup-proof-architecture.md` §7 and `../workstreams/benchmark/STATE.md` (C5.2-B section).
 

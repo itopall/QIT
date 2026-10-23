@@ -1,9 +1,10 @@
 # DEC-0024 — M3 WP7 C5.2-B Synthetic Cleanup Proof Persistence
 
 - **Status:** `APPROVED_SYNTHETIC_SCOPE / GOVERNANCE_RECORDING_COMPLETE / INDEPENDENT_SECURITY_AUDIT_PENDING / PRODUCTION_NOT_AUTHORIZED`
+- **Synthetic-scope closure (2026-10-23, §13):** `C5_2B_SYNTHETIC_SCOPE_CLOSED / UNCOMMITTED_GOVERNANCE_UPDATE`. Closes the synthetic/disposable scope only; the status line above remains in force for every other dimension.
 - **Decision Date:** 2026-10-23
 - **Scope:** Synthetic/disposable C5.2-B persistence of Ed25519 cleanup proofs (DEC-0023 §4) in `experiments/m3/benchmark_ledger.py`, verified through a test-only migration harness.
-- **Status meaning:** The status records only (a) the human-approved synthetic-scope exception (D1) and (b) the technical audit result (D2). It is **not** full security acceptance, **not** C5.2-B final closure, and **not** production authorization.
+- **Status meaning:** The status records only (a) the human-approved synthetic-scope exception (D1) and (b) the technical audit result (D2). It is **not** full security acceptance and **not** production authorization. (Original wording also stated "not C5.2-B final closure"; for the synthetic scope only, this is superseded by §13.)
 - **Governing documents:**
   - [`DEC-0023`](DEC-0023-m3-wp7-asymmetric-cleanup-proof-architecture.md) (§4 schema, §6 prerequisites, §7 status reconciliation)
   - [`docs/m3/QIT_M3_WP7_TASK_07C_2_SECURITY_ADDENDUM.md`](../../docs/m3/QIT_M3_WP7_TASK_07C_2_SECURITY_ADDENDUM.md) (`v1.0.0-canonical`, NORM-01–NORM-12)
@@ -177,9 +178,51 @@ Production use remains `BLOCKED` until all of the following are resolved under s
 
 ## 12. Closure State
 
+*Original pre-closure record, preserved. Items 1–3 are satisfied and the synthetic-scope closure is recorded in §13; items 4–5 remain open.*
+
 C5.2-B final closure is **not declared**. Remaining conditions:
 1. Archive source: `LOCAL_SOURCE_MATCH_VERIFIED` (§3.1) — done; not cryptographic provenance.
 2. Full code hash: `FULL_MATCH` (§1) — done.
 3. Commit of the audited content with hash verification (requires separate human approval).
 4. Reconciliation of the TASK-07A–C5.1 canonical records (recorded in benchmark `STATE.md`).
 5. All §9 risks remain OPEN; they are carried to later gates and do not block synthetic-scope closure per both audits, but none may be recorded as closed without evidence.
+
+## 13. C5.2-B Synthetic-Scope Closure (2026-10-23)
+
+**Closure status:** `C5_2B_SYNTHETIC_SCOPE_CLOSED`
+**Record state:** `UNCOMMITTED_GOVERNANCE_UPDATE`. This section exists only in the working tree. Git HEAD remains `cfa85f81e71e9ef949e8c9f626e67e74573127f9`, so the closure record is not yet durable in Git history.
+
+**Scope closed:** only synthetic/disposable cleanup-proof persistence, the test-only migration (`DisposableMigrationHarness`) and the synthetic recovery harness (`DisposableMockRecoveryHarness`).
+
+**Basis:**
+1. Technical ACCEPT (AUDIT-02, synthetic/disposable scope, four hashes only). Sub-verdicts:
+   - H1: satisfied (AUDIT-02) / `ACCEPT` (AUDIT-01).
+   - H2-A: satisfied (AUDIT-02) / `ACCEPT` (AUDIT-01).
+   - Synthetic recovery harness: audited in AUDIT-02 §6 and covered by the overall technical ACCEPT; AUDIT-02 gives no separate verdict label for the harness.
+2. 508 PASS, reported in both archived audits (AUDIT-01: 14.46 s; AUDIT-02: 14.24 s).
+3. AUDIT-01 (`d1926e9574f9d78cf203061da5753f3b092db2b41baf0fcc5031d8eeb97c5ca4`) and AUDIT-02 (`837ca647287cdae72cc6e3c9791507fc28dadc8f0849fa034bc179cfdca7780c`), archived under `../audits/`.
+4. Archive source `LOCAL_SOURCE_MATCH_VERIFIED`: byte-level match against mutable local session records; not cryptographic provenance verification.
+5. Code hash `FULL_MATCH` (§1).
+6. Local commit `cfa85f81e71e9ef949e8c9f626e67e74573127f9`, containing exactly the four audited code files, five governance files and two audit archives. Not pushed; `origin/main` remains `86c084c`.
+
+**Limits (unchanged by this closure):**
+- Audit independence: `PARTIAL`.
+- Independent security audit (DEC-0023 §6 item 1): `PENDING`.
+- Production: `NOT_AUTHORIZED`; production recovery remains fail-closed (NORM-07, NORM-12).
+- Live L3: `BLOCKED` (`BLOCKED_BY_AUTHORITY_DESIGN`).
+- Persistent migration: `NOT_AUTHORIZED`.
+- GAP-01/B1: OPEN. GAP-C5.2-01: OPEN. NORM-06: OPEN.
+- All §9 risks: OPEN.
+- C6: not started, not authorized.
+- D1 (§2) remains valid for the synthetic scope only.
+
+This closure creates no production, migration, L3 or C6 authority.
+
+**Open items not closed by this closure:**
+1. TASK-07A–C5.1 canonical-record reconciliation.
+2. TRACK4 SHA mismatch (§9 note).
+3. GAP-C5.2-01 durable binding design (`C5_2_DURABLE_BINDING_DESIGN_GATE`, §11).
+4. NORM-06 OS authority separation.
+5. Independent security audit.
+6. §9 risks.
+7. `PROJECT_STATE.md` still states that C5.2-B final closure is not declared; it was read-only for this task and needs a separate update.
