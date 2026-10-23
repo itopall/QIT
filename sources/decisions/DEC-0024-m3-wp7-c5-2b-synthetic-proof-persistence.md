@@ -1,7 +1,7 @@
 # DEC-0024 — M3 WP7 C5.2-B Synthetic Cleanup Proof Persistence
 
 - **Status:** `APPROVED_SYNTHETIC_SCOPE / GOVERNANCE_RECORDING_COMPLETE / INDEPENDENT_SECURITY_AUDIT_PENDING / PRODUCTION_NOT_AUTHORIZED`
-- **Synthetic-scope closure (2026-10-23, §13):** `C5_2B_SYNTHETIC_SCOPE_CLOSED / UNCOMMITTED_GOVERNANCE_UPDATE`. Closes the synthetic/disposable scope only; the status line above remains in force for every other dimension.
+- **Synthetic-scope closure (2026-10-23, §13):** `C5_2B_SYNTHETIC_SCOPE_CLOSED / CLOSURE_COMMITTED` (commit `71eee1da9715a5afea7ca1322b6cdce56313439d`). Closes the synthetic/disposable scope only; the status line above remains in force for every other dimension.
 - **Decision Date:** 2026-10-23
 - **Scope:** Synthetic/disposable C5.2-B persistence of Ed25519 cleanup proofs (DEC-0023 §4) in `experiments/m3/benchmark_ledger.py`, verified through a test-only migration harness.
 - **Status meaning:** The status records only (a) the human-approved synthetic-scope exception (D1) and (b) the technical audit result (D2). It is **not** full security acceptance and **not** production authorization. (Original wording also stated "not C5.2-B final closure"; for the synthetic scope only, this is superseded by §13.)
@@ -190,7 +190,7 @@ C5.2-B final closure is **not declared**. Remaining conditions:
 ## 13. C5.2-B Synthetic-Scope Closure (2026-10-23)
 
 **Closure status:** `C5_2B_SYNTHETIC_SCOPE_CLOSED`
-**Record state:** `UNCOMMITTED_GOVERNANCE_UPDATE`. This section exists only in the working tree. Git HEAD remains `cfa85f81e71e9ef949e8c9f626e67e74573127f9`, so the closure record is not yet durable in Git history.
+**Record state:** `CLOSURE_COMMITTED`. This closure record is committed in `71eee1da9715a5afea7ca1322b6cdce56313439d` (parent `cfa85f81e71e9ef949e8c9f626e67e74573127f9`) and is durable in local Git history; it is not pushed.
 
 **Scope closed:** only synthetic/disposable cleanup-proof persistence, the test-only migration (`DisposableMigrationHarness`) and the synthetic recovery harness (`DisposableMockRecoveryHarness`).
 

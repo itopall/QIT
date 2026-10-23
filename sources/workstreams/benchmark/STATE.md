@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); M3 WP7 C5.2-B `SYNTHETIC_SCOPE_CLOSED / TECHNICAL_ACCEPT / COMMITTED / PRODUCTION_BLOCKED` (closure record uncommitted); Gate = C5_2_DURABLE_BINDING_DESIGN_GATE
+Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); M3 WP7 C5.2-B `SYNTHETIC_SCOPE_CLOSED / TECHNICAL_ACCEPT / COMMITTED / PRODUCTION_BLOCKED` (closure record `CLOSURE_COMMITTED`, `71eee1da9715a5afea7ca1322b6cdce56313439d`); Gate = C5_2_DURABLE_BINDING_DESIGN_GATE
 Date: 2026-10-23 (previous: 2026-10-18)
 Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014`, `DEC-0015`, `DEC-0021`, `DEC-0022`, `DEC-0023`, and `DEC-0024`; WP7 contract v1.0.1, clarification addendum v1, and TASK-07C.2 Security Addendum `v1.0.0-canonical`.
 
@@ -124,7 +124,7 @@ Status: `APPROVED_SYNTHETIC_SCOPE / GOVERNANCE_RECORDING_COMPLETE / INDEPENDENT_
 
 **C5.2-B: `SYNTHETIC_SCOPE_CLOSED / TECHNICAL_ACCEPT / COMMITTED / PRODUCTION_BLOCKED`** (2026-10-23, DEC-0024 §13).
 - The audited C5.2-B content is committed locally in `cfa85f81e71e9ef949e8c9f626e67e74573127f9` (not pushed).
-- This closure record itself is `UNCOMMITTED_GOVERNANCE_UPDATE`.
+- This closure record itself is `CLOSURE_COMMITTED` (`71eee1da9715a5afea7ca1322b6cdce56313439d`; not pushed).
 - Evidence: `../../audits/2026-10-23-m3-wp7-c5-2b-audit-01-final-independent-technical-acceptance.md` (`d1926e95…`) and `../../audits/2026-10-23-m3-wp7-c5-2b-audit-02-d2-independent-technical-acceptance.md` (`837ca647…`); `LOCAL_SOURCE_MATCH_VERIFIED` (not cryptographic provenance); code hash `FULL_MATCH`.
 - Closure covers the synthetic/disposable scope only. Audit independence `PARTIAL`; independent security audit `PENDING`; GAP-C5.2-01 OPEN; NORM-06 OPEN; GAP-01/B1 OPEN; live L3 BLOCKED; persistent migration NOT_AUTHORIZED; C6 not started or authorized.
 - Earlier statement ("C5.2-B final closure is not declared") is superseded for the synthetic scope only.
