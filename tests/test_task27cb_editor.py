@@ -50,7 +50,7 @@ def payload(start, intervals=None, *, revision=0, horizon="10"):
 
 def test_editor_adjacent_windows_and_independent_candidate_validation(monkeypatch):
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
         h = tab()
         initial = source()
         initial["manual_problem"]["release_times"]["J"] = "0"
@@ -116,7 +116,7 @@ def test_editor_adjacent_windows_and_independent_candidate_validation(monkeypatc
 
 def test_editor_manual_422_retry_canonical_approval_and_old_ids(monkeypatch):
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
         h = tab()
         start = begin(client, h)
         invalid = payload(start, [(0, 5), (4, 8)])
@@ -158,7 +158,7 @@ def test_editor_manual_422_retry_canonical_approval_and_old_ids(monkeypatch):
 
 def test_editor_two_tabs_epoch_and_old_approval(monkeypatch):
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
         a, b = tab(), tab()
         start = begin(client, a)
         state_b = client.post("/v1/business/production/editor/state", json={}, headers=b).json()
@@ -183,7 +183,7 @@ def test_editor_concurrent_preview_same_revision_is_409(monkeypatch):
         assert release.wait(5)
         return actual(source_data, body)
     monkeypatch.setattr(api, "preview_problem", delayed)
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
         h = tab()
         started = begin(client, h)
         wire = payload(started)
@@ -202,7 +202,7 @@ def test_editor_concurrent_preview_same_revision_is_409(monkeypatch):
 
 def test_editor_wire_limits_and_interval_boundaries(monkeypatch):
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
         h = tab()
         start = begin(client, h)
         base = payload(start)
@@ -230,7 +230,7 @@ def test_editor_wire_limits_and_interval_boundaries(monkeypatch):
 def test_editor_body_limit_and_ttl(monkeypatch):
     now = [100.0]
     monkeypatch.setattr(api, "v2_store", SnapshotStore(clock=lambda: now[0]))
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
         h = tab()
         start = begin(client, h)
         too_big = '{"x":"' + "a" * (2 * 1024 * 1024) + '"}'
@@ -254,7 +254,7 @@ def test_editor_body_limit_and_ttl(monkeypatch):
         approved = client.post("/v1/business/production/approve", json={
             "preview_id": preview["preview_id"], "canonical_sha256": preview["canonical_sha256"],
             "session_epoch": preview["session_epoch"]}, headers=h).json()
-        with TestClient(api.app) as other:
+        with TestClient(api.app, base_url="http://127.0.0.1") as other:
             wrong_owner = other.post("/v1/business/production/decision/solve", json={
                 "approval_id": approved["approval_id"], "session_epoch": approved["session_epoch"],
                 "canonical_sha256": approved["canonical_sha256"]}, headers=tab())
@@ -284,7 +284,7 @@ def test_editor_late_decision_rechecked(monkeypatch, kind):
         return await real_execute(request, kind, problem, **kwargs)
     decision_kind = kind
     monkeypatch.setattr(api, "_execute", delayed)
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
         h = tab()
         start = begin(client, h)
         preview = client.post("/v1/business/production/editor/preview", json=payload(start), headers=h).json()
@@ -315,7 +315,7 @@ def test_editor_late_decision_rechecked(monkeypatch, kind):
 
 def test_editor_import_csv_xlsx_lossless_and_horizon(monkeypatch):
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
         h = tab()
         for files in (
             {kind: (kind + ".csv", template_bytes_v2(kind))
@@ -398,7 +398,7 @@ def test_editor_import_csv_xlsx_lossless_and_horizon(monkeypatch):
 
 def test_editor_2048_2049_total_and_maintenance_129(monkeypatch):
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
         h = tab()
         machines = [f"M{i}" for i in range(16)]
         manual = {"kind": "manual", "manual_problem": {
@@ -469,7 +469,7 @@ def test_editor_2048_2049_total_and_maintenance_129(monkeypatch):
 
 def test_editor_operation_id_cannot_move_to_new_approval(monkeypatch):
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
         h = tab()
         first = begin(client, h)
         initial = client.post("/v1/business/production/editor/preview",
@@ -514,7 +514,7 @@ def test_editor_operation_id_cannot_move_to_new_approval(monkeypatch):
 
 def test_editor_maintenance_empty_windows_and_horizon(monkeypatch):
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
         h = tab()
         for available, maintenance, expected_field in (
             ([(0, 10)], [(2, 5), (4, 6)], "start"),
@@ -601,7 +601,7 @@ def test_editor_maintenance_empty_windows_and_horizon(monkeypatch):
 
 def test_editor_approved_solve_compare_scenario_export(monkeypatch):
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(api.app) as client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
         h = tab()
         files = {kind: (kind + ".csv", template_bytes_v2(kind))
                  for kind in ("machines", "jobs", "calendar", "metadata")}

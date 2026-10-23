@@ -128,7 +128,7 @@ def _template_workbook_content(data):
 
 
 def test_http_templates_upload_and_no_model_from_preview():
-    with TestClient(app) as client:
+    with TestClient(app, base_url='http://127.0.0.1') as client:
         for kind in ('machines','jobs','excel'):
             response=client.get('/v1/business/production/template/'+kind)
             assert response.status_code==200

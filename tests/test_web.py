@@ -17,7 +17,7 @@ SCHED = {"problem_id":"web-local","problem_kind":"parallel_machine_scheduling","
 
 @pytest.fixture
 def client():
-    return TestClient(app, raise_server_exceptions=False)
+    return TestClient(app, base_url='http://127.0.0.1', raise_server_exceptions=False)
 
 
 def test_page_sections_assets_and_safe_rendering(client):
@@ -85,7 +85,7 @@ def test_draft_requires_approval_and_no_solver_before_it(client):
 
 def test_zero_key_api_compatibility_and_web_cli():
     env={k:v for k,v in os.environ.items() if k!='OPENAI_API_KEY'}
-    with TestClient(app) as client:
+    with TestClient(app, base_url='http://127.0.0.1') as client:
         assert client.get('/health').status_code==200
         caps=client.get('/v1/capabilities').json()
         assert caps['configured_llm_providers']==[]

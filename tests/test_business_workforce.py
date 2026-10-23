@@ -111,7 +111,7 @@ def test_business_api_boundary_without_socket(facts, monkeypatch):
         return {'type': 'http.request', 'body': json.dumps({'problem': facts}).encode(), 'more_body': False}
 
     monkeypatch.setattr(api, 'run_in_threadpool', direct)
-    request = Request({'type': 'http', 'method': 'POST', 'headers': []}, receive)
+    request = Request({'type': 'http', 'method': 'POST', 'headers': [(b'content-type', b'application/json')]}, receive)
     response = asyncio.run(api.workforce_business_model(request))
     assert response.status_code == 200
     assert json.loads(response.body)['canonical_problem']['cost_matrix']['Montaj']['Ahmet'] == 600

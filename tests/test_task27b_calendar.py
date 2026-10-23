@@ -159,7 +159,7 @@ def test_intake_and_api_round_trip():
         modeled = intake(raw, strict=strict)
         assert modeled.status == 'READY'
         assert modeled.canonical_problem.to_dict() == raw
-    client = TestClient(app)
+    client = TestClient(app, base_url='http://127.0.0.1')
     model = client.post('/v1/model', json={'problem': raw})
     assert model.status_code == 200
     assert model.json()['canonical_problem'] == raw
@@ -187,7 +187,7 @@ def test_bounds_and_safe_integer():
 
 
 def test_http_error_codes_and_import_rejection():
-    client = TestClient(app)
+    client = TestClient(app, base_url='http://127.0.0.1')
     raw = problem(calendars={'M': {'available': []}})
     assert client.post('/v1/solve', json={'problem': raw, 'solver': 'exact_reference'}).json()['error']['code'] == 'NO_FEASIBLE_SCHEDULE'
     assert client.post('/v1/solve', json={'problem': raw, 'solver': 'classical_heuristic'}).json()['error']['code'] == 'HEURISTIC_NO_SCHEDULE'
@@ -273,7 +273,7 @@ def test_cli_and_xlsx_v2_explicit_rejection(tmp_path):
     book.create_sheet('metadata').append(['schema_version', 'horizon', 'time_unit'])
     blob = BytesIO()
     book.save(blob)
-    response = TestClient(app).post('/v1/business/production/import',
+    response = TestClient(app, base_url='http://127.0.0.1').post('/v1/business/production/import',
                                     files={'workbook': ('calendar.xlsx', blob.getvalue(),
                                                         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')})
     assert response.status_code == 422
@@ -367,7 +367,7 @@ def test_i06_calendar_intent_never_dropped(key):
         modeled = intake(raw, strict=strict)
         assert modeled.status == 'INVALID'
         assert key in ' '.join(modeled.classification_reasons)
-    response = TestClient(app).post('/v1/model', json={'problem': raw, 'strict': False})
+    response = TestClient(app, base_url='http://127.0.0.1').post('/v1/model', json={'problem': raw, 'strict': False})
     assert response.json()['status'] == 'INVALID'
     unrelated = {**raw, 'tracking_note': 'example'}
     unrelated.pop(key)
@@ -388,7 +388,7 @@ def test_i01_i02_compare_scenario_and_model_http_round_trip():
     raw = problem(machines=['M1', 'M2'], calendars={'M1': {'available': [[0, 8]], 'maintenance': [[3, 5]]},
                                                     'M2': {'available': [[0, 8]]}},
                   durations={'J': {'M1': 2, 'M2': 3}}, horizon=8)
-    client = TestClient(app)
+    client = TestClient(app, base_url='http://127.0.0.1')
     for strict in (False, True):
         modeled = client.post('/v1/model', json={'problem': raw, 'strict': strict})
         assert modeled.status_code == 200
@@ -420,7 +420,7 @@ def test_i08_v1_preserved_and_v2_rejected_on_old_import_path():
     invalid = import_production(machines=('machines.csv', b'name\nM\n'), jobs=('jobs.csv', v2_header))
     assert not invalid['valid']
     assert 'UNSUPPORTED_CALENDAR_INPUT' in str(invalid['issues'])
-    response = TestClient(app).post('/v1/business/production/import', files={
+    response = TestClient(app, base_url='http://127.0.0.1').post('/v1/business/production/import', files={
         'machines': ('machines.csv', b'name\nM\n', 'text/csv'),
         'jobs': ('jobs.csv', b'name,processing_times,eligible_machines\nJ,"{""M"":2}",M\n', 'text/csv'),
         'metadata': ('metadata.csv', b'schema_version,horizon,time_unit\n2,10,minute\n', 'text/csv')})

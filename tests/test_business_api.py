@@ -11,7 +11,7 @@ def _facts():
 
 
 def test_business_model_http_and_existing_decision_stack():
-    with TestClient(app, raise_server_exceptions=False) as client:
+    with TestClient(app, base_url='http://127.0.0.1', raise_server_exceptions=False) as client:
         modeled = client.post('/v1/business/workforce/model', json={'problem': _facts()})
         assert modeled.status_code == 200
         data = modeled.json()

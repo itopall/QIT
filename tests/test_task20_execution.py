@@ -24,7 +24,7 @@ def problem():
 
 def test_http_success_paths_and_turkish_resource_error(monkeypatch):
     raw = problem()
-    with TestClient(app, raise_server_exceptions=False) as client:
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
         for solver in ("exact_reference", "classical_heuristic", "compare"):
             response = client.post("/v1/solve", json={"problem": raw, "solver": solver})
             assert response.status_code == 200, response.text
@@ -176,7 +176,7 @@ def test_http_solver_error_contract(monkeypatch):
         "validation_failed": (422, "solver_validation_failed", "doğrulamadan"),
         "crash": (500, "solver_execution_failed", "tamamlanamadı"),
     }
-    with TestClient(app, raise_server_exceptions=False) as client:
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
         for failure[0], (status, code, word) in expected.items():
             response = client.post("/v1/solve", json={"problem": problem()})
             assert response.status_code == status

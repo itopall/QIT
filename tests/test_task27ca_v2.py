@@ -73,7 +73,7 @@ def test_a01_a03_csv_xlsx_canonical_equality_and_roundtrip():
 
 
 def test_a04_a05_a06_a21_a22_preview_approval_ownership_replay_and_stale():
-    with TestClient(app) as client, TestClient(app) as other:
+    with TestClient(app, base_url="http://127.0.0.1") as client, TestClient(app, base_url="http://127.0.0.1") as other:
         first = preview(client); assert first.status_code == 200
         old = first.json()
         assert len(old["preview_id"]) >= 43 and len(old["canonical_sha256"]) == 64
@@ -96,7 +96,7 @@ def test_a04_a05_a06_a21_a22_preview_approval_ownership_replay_and_stale():
 
 
 def test_a05_initial_invalidate_establishes_session_before_first_preview():
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         response = client.post("/v1/business/production/invalidate")
         assert response.status_code == 200
         assert "qit_production_v2" in client.cookies
@@ -146,7 +146,7 @@ def test_a05_a22_clock_expiry_restart_and_generation():
     ("calendar", [["machine_id", "window_type", "start", "end"], ["M1", "maintenance", "4", "5"]], "INVALID_IMPORT_CELL"),
 ])
 def test_a14_a16_invalid_records_are_atomic(kind, rows, code):
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         response = preview(client, replace_csv(csv_files(), kind, rows))
         assert response.status_code == 422
         body = response.json()
@@ -190,7 +190,7 @@ def test_a09_a10_empty_calendar_and_independent_validator():
     report = validate_scheduling_candidate(original, SchedulingCandidate(
         [ScheduledJob("J1", "M1", 3, 5)], "independent", reported_makespan=5))
     assert report.validation_status != "VALID"
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         d = preview(client, files).json(); aid = approve(client, d).json()["approval_id"]
         exact = client.post("/v1/business/production/decision/solve", json={"approval_id": aid, "solver": "exact_reference"})
         heuristic = client.post("/v1/business/production/decision/solve", json={"approval_id": aid, "solver": "classical_heuristic"})
@@ -200,7 +200,7 @@ def test_a09_a10_empty_calendar_and_independent_validator():
 
 
 def test_a13_duplicate_multipart_and_wrong_structure():
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         files = [(k, (name, data)) for k, (name, data) in csv_files().items()]
         response = client.post("/v1/business/production/preview", files=files + [files[1]])
         assert response.status_code == 400 and response.json()["code"] == "INVALID_IMPORT"
@@ -216,7 +216,7 @@ def test_a13_duplicate_jobs_in_handcrafted_raw_multipart():
         body.extend(b"Content-Type: text/csv\r\n\r\n")
         body.extend(data + b"\r\n")
     body.extend(b"--" + boundary + b"--\r\n")
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         result = client.post("/v1/business/production/preview", content=bytes(body),
             headers={"Content-Type": "multipart/form-data; boundary=" + boundary.decode()})
         assert result.status_code == 400
@@ -232,7 +232,7 @@ def test_a14_each_table_header_shape(kind, variant):
     elif variant == "extra": header.append("extra")
     elif variant == "reordered": header = list(reversed(header)) if len(header) > 1 else ["other"]
     else: header = header + [header[0]]
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         result = preview(client, replace_csv(csv_files(), kind, [header]))
         assert result.status_code == 422
         assert result.json()["code"] == "INVALID_IMPORT_SCHEMA"
@@ -241,7 +241,7 @@ def test_a14_each_table_header_shape(kind, variant):
 
 
 def test_a17_a18_real_file_body_text_zip_member_limits():
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         files = csv_files(); files["machines"] = ("machines.csv", b"x" * 2_000_001)
         assert preview(client, files).status_code == 413
         files = {k: (k + ".csv", b"x" * 1_300_000) for k in KINDS}
@@ -278,7 +278,7 @@ def test_a17_2048_interval_and_8976_cell_boundary():
     files = csv_files()
     for kind, table in rows.items():
         files = replace_csv(files, kind, table)
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         result = preview(client, files)
         assert result.status_code == 200
         assert result.json()["counts"] == {"machines": 128, "jobs": 128, "calendar": 2048}
@@ -430,7 +430,7 @@ def test_a18_real_worker_wall_memory_cpu_limits_keep_api_alive(monkeypatch, prog
     with pytest.raises(ProcessLookupError):
         os.kill(workers[0].pid, 0)
     assert execution._active is False
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         assert client.get("/health").status_code == 200
 
 
@@ -459,7 +459,7 @@ def test_a18_single_concurrent_import_slot(monkeypatch):
 
 
 def test_a07_a08_a20_a24_decision_compare_scenario_export_and_model():
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         d = preview(client).json(); aid = approve(client, d).json()["approval_id"]
         base = client.post("/v1/business/production/decision/solve", json={"approval_id": aid, "solver": "exact_reference"})
         assert base.status_code == 200 and base.json()["analysis"]["validation_status"] == "VALID"
@@ -491,7 +491,7 @@ def test_a07_a08_a20_a24_decision_compare_scenario_export_and_model():
 
 def test_a11_a12_a23_v1_is_unchanged_and_v2_does_not_downgrade():
     from qit_solver.business.production_import import template_bytes
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         files = {k: (k + ".csv", template_bytes(k)) for k in ("machines", "jobs")}
         result = client.post("/v1/business/production/import", files=files)
         assert result.status_code == 200 and "canonical_problem" not in result.json()
@@ -507,7 +507,7 @@ def test_a09_maintenance_consumes_all_available_time():
             ["M1", "available", "0", "10"], ["M1", "maintenance", "0", "10"],
             ["M2", "available", "0", "10"], ["M2", "maintenance", "0", "10"]]
     files = replace_csv(csv_files(), "calendar", rows)
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         data = preview(client, files)
         assert data.status_code == 200
         aid = approve(client, data.json()).json()["approval_id"]
@@ -530,7 +530,7 @@ def test_a09_maintenance_consumes_all_available_time():
 def test_a10_a16_half_open_and_invalid_intervals(rows, valid):
     table = [["machine_id", "window_type", "start", "end"]] + [x.split(",") for x in rows]
     files = replace_csv(csv_files(), "calendar", table)
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         result = preview(client, files)
         assert result.status_code == (200 if valid else 422)
         if valid:
@@ -566,7 +566,7 @@ def test_a10_boundary_job_independent_candidate_validation():
     ("metadata", [["schema_version", "time_unit", "horizon"], ["2", "minute", "10"]]),
 ])
 def test_a14_all_table_headers_are_atomic(kind, rows):
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         result = preview(client, replace_csv(csv_files(), kind, rows))
         assert result.status_code == 422
         assert result.json()["code"] == "INVALID_IMPORT_SCHEMA"
@@ -582,7 +582,7 @@ def test_a14_all_table_headers_are_atomic(kind, rows):
     ("jobs", [["name", "processing_times", "eligible_machines", "release_time", "due_date"], ["J1", '{"M1":2}', "X", "0", "8"]], "eligible_machines"),
 ])
 def test_a15_cross_reference_issue_location(kind, rows, column):
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         result = preview(client, replace_csv(csv_files(), kind, rows))
         assert result.status_code == 422
         issue = result.json()["issues"][0]
@@ -591,7 +591,7 @@ def test_a15_cross_reference_issue_location(kind, rows, column):
 
 
 def test_a12_a13_http_structure_and_atomic_recovery():
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         good = preview(client).json()
         v2_two_files = {k: csv_files()[k] for k in ("machines", "jobs")}
         assert client.post("/v1/business/production/preview", files=http_files(v2_two_files)).status_code == 400
@@ -673,7 +673,7 @@ def test_a05_a22_two_concurrent_http_previews_complete_out_of_order(monkeypatch)
 
     async def run():
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             await client.post("/v1/business/production/invalidate")
             files = http_files()
             first = asyncio.create_task(client.post("/v1/business/production/preview", files=files))
@@ -740,7 +740,7 @@ def test_a20_file_canonical_model_and_worker_errors_are_distinct(monkeypatch):
     files = replace_csv(csv_files(), "calendar", [
         list(HEADERS["calendar"]), ["M1", "available", "0", "10"],
         ["M1", "maintenance", "4", "11"]])
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         invalid_file = preview(client, files)
         assert invalid_file.status_code == 422
         body = invalid_file.json()
@@ -790,7 +790,7 @@ def test_a20_model_interval_limit_has_real_source(kind, format, monkeypatch):
         out = io.BytesIO(); book.save(out)
         return {"workbook": ("limits.xlsx", out.getvalue())}
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         accepted = preview(client, files(128)) if format == "csv" else client.post(
             "/v1/business/production/preview", files=files(128))
         assert accepted.status_code == 200, accepted.json()
@@ -808,7 +808,7 @@ def test_a20_model_interval_limit_has_real_source(kind, format, monkeypatch):
 
 def test_a08_a24_scenario_operation_is_bound_to_export(monkeypatch):
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(app) as client, TestClient(app) as other:
+    with TestClient(app, base_url="http://127.0.0.1") as client, TestClient(app, base_url="http://127.0.0.1") as other:
         p = preview(client).json()
         aid = approve(client, p).json()["approval_id"]
         base = client.post("/v1/business/production/decision/solve", json={"approval_id": aid})

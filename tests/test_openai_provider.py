@@ -180,7 +180,7 @@ def test_api_and_cli_openai_route_mocked(tmp_path, monkeypatch, capsys):
     provider, _ = provider_response()
     monkeypatch.setenv("OPENAI_API_KEY", "test-only-key")
     PROVIDERS["openai"] = provider
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         caps = client.get("/v1/capabilities").json()
         assert "openai" in caps["configured_llm_providers"]
         reply = client.post("/v1/interpret", json={"text": RA_TEXT, "data": RA_DATA,

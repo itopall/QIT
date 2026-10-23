@@ -21,7 +21,7 @@ SCHED = json.loads((ROOT / "examples" / "parallel_machine_scheduling_sample.json
 
 @pytest.fixture(scope="module")
 def client():
-    with TestClient(app, raise_server_exceptions=False) as c:
+    with TestClient(app, base_url='http://127.0.0.1', raise_server_exceptions=False) as c:
         yield c
 
 

@@ -43,7 +43,7 @@ def _bounded_payload(size: int) -> bytes:
 
 def _http_xlsx(monkeypatch, data: bytes, expected_status: int, expected_code: str | None):
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         response = client.post("/v1/business/production/preview",
                                files={"workbook": ("workbook.xlsx", data)})
         assert response.status_code == expected_status
@@ -200,7 +200,7 @@ def _csv_package(machines, jobs, calendar, metadata=None):
 
 def _http_csv(monkeypatch, files, expected_status, expected_code=None):
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         response = client.post("/v1/business/production/preview", files=files)
         assert response.status_code == expected_status, response.json()
         if expected_code:
@@ -319,7 +319,7 @@ def test_a17_valid_four_csv_cannot_fill_five_megabyte_body():
     # cells are quoted, every delimiter and CRLF is present, every file has BOM.
     assert csv_upper == 4_031_558
     tiny = {kind: (kind + ".csv", template_bytes_v2(kind)) for kind in HEADERS}
-    request = httpx.Request("POST", "http://testserver/v1/business/production/preview", files=tiny)
+    request = httpx.Request("POST", "http://127.0.0.1/v1/business/production/preview", files=tiny)
     overhead = len(request.read()) - sum(len(data) for _, data in tiny.values())
     assert overhead < 10_000
     assert csv_upper + overhead < BODY_LIMIT
@@ -347,16 +347,16 @@ def test_a17_csv_physical_record_limit_is_shadowed_by_cell_shapes():
 @pytest.mark.parametrize("size", [BODY_LIMIT - 1, BODY_LIMIT, BODY_LIMIT + 1])
 def test_a17_multipart_body_gate_exact_bytes(size, monkeypatch):
     parts = {kind: (kind + ".csv", b"x" * 1_200_000) for kind in HEADERS}
-    request = httpx.Request("POST", "http://testserver/v1/business/production/preview", files=parts)
+    request = httpx.Request("POST", "http://127.0.0.1/v1/business/production/preview", files=parts)
     overhead = len(request.read()) - 4 * 1_200_000
     last = size - overhead - 3 * 1_200_000
     assert 0 < last < FILE_LIMIT
     parts["metadata"] = ("metadata.csv", b"x" * last)
-    request = httpx.Request("POST", "http://testserver/v1/business/production/preview", files=parts)
+    request = httpx.Request("POST", "http://127.0.0.1/v1/business/production/preview", files=parts)
     body = request.read()
     assert len(body) == size
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         response = client.post("/v1/business/production/preview", content=body,
                                headers={"content-type": request.headers["content-type"]})
         if size <= BODY_LIMIT:
@@ -370,7 +370,7 @@ def test_a17_http_active_snapshot_count_7_8_9(monkeypatch):
     snapshots = SnapshotStore()
     monkeypatch.setattr(api, "v2_store", snapshots)
     files = {kind: (kind + ".csv", template_bytes_v2(kind)) for kind in HEADERS}
-    clients = [TestClient(app) for _ in range(9)]
+    clients = [TestClient(app, base_url="http://127.0.0.1") for _ in range(9)]
     try:
         for i, client in enumerate(clients):
             response = client.post("/v1/business/production/preview", files=files)
@@ -394,7 +394,7 @@ def test_a17_http_tombstones_63_64_65(monkeypatch):
     snapshots = SnapshotStore()
     monkeypatch.setattr(api, "v2_store", snapshots)
     files = {kind: (kind + ".csv", template_bytes_v2(kind)) for kind in HEADERS}
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         first = None
         for i in range(66):
             response = client.post("/v1/business/production/preview", files=files)
@@ -455,7 +455,7 @@ def test_a17_http_one_import_slot_and_busy_second(monkeypatch):
 
     async def run():
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             assert (await client.post("/v1/business/production/invalidate")).status_code == 200
             first = asyncio.create_task(client.post("/v1/business/production/preview", files=files))
             await asyncio.wait_for(entered.wait(), 5)
@@ -498,7 +498,7 @@ def test_a18_real_worker_below_os_limits_and_exact_limit_configuration(workload,
     monkeypatch.setattr(execution.asyncio, "create_subprocess_exec", observed_spawn)
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
     files = {kind: (kind + ".csv", template_bytes_v2(kind)) for kind in HEADERS}
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         response = client.post("/v1/business/production/preview", files=files)
         assert response.status_code == 200, response.json()
         assert response.json()["valid"] is True
@@ -529,7 +529,7 @@ def test_a18_real_worker_above_os_limits_http_and_reaped(workload, monkeypatch):
     monkeypatch.setattr(execution.asyncio, "create_subprocess_exec", observed_spawn)
     monkeypatch.setattr(api, "v2_store", SnapshotStore())
     files = {kind: (kind + ".csv", template_bytes_v2(kind)) for kind in HEADERS}
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         response = client.post("/v1/business/production/preview", files=files)
         assert (response.status_code, response.json()["code"]) == (413, "IMPORT_RESOURCE_LIMIT")
         assert client.get("/health").status_code == 200

@@ -96,7 +96,8 @@ def main(argv: list[str] | None = None) -> int:
     web_parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
     web_parser.add_argument("--port", type=int, default=8000, help="Port (default: 8000)")
     web_parser.add_argument("--allow-non-loopback", action="store_true",
-                            help="Allow binding a non-loopback address (no authentication; local MVP only)")
+                            help="Allow binding a non-loopback address, e.g. inside a port-forwarded container "
+                                 "(no authentication; /v1 still requires a loopback Host header)")
 
     args = parser.parse_args(argv)
 
@@ -109,7 +110,8 @@ def main(argv: list[str] | None = None) -> int:
                   file=sys.stderr)
             return 2
         if not _is_loopback(args.host):
-            print(f"UYARI: QIT {args.host} üzerinde kimlik doğrulaması olmadan erişilebilir olacak.", file=sys.stderr)
+            print(f"UYARI: QIT {args.host} üzerinde kimlik doğrulaması olmadan dinleyecek. /v1 API yalnızca "
+                  "127.0.0.1, localhost veya [::1] Host başlığıyla gelen istekleri kabul eder.", file=sys.stderr)
         try:
             with socket.socket() as check:
                 check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

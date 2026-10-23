@@ -80,7 +80,7 @@ def test_business_scenario_api_mutation_validation_and_baseline(workforce_proble
         return {'type': 'http.request', 'body': json.dumps({'problem': original, 'operation': operation}).encode(), 'more_body': False}
 
     monkeypatch.setattr(api, 'run_in_threadpool', direct)
-    response = asyncio.run(api.decision_scenario(Request({'type': 'http', 'method': 'POST', 'headers': []}, receive)))
+    response = asyncio.run(api.decision_scenario(Request({'type': 'http', 'method': 'POST', 'headers': [(b'content-type', b'application/json')]}, receive)))
     routed = json.loads(response.body)
     assert response.status_code == 200
     assert routed['operation'] == operation

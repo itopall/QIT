@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_real_names_remain_canonical_and_units_are_presentation_only():
     ra = {"problem_id": "web-local", "problem_kind": "constrained_resource_allocation", "objective": "total_cost", "tasks": ["Paketleme", "Kalite Kontrol", "Montaj", "Sevkiyat"], "resources": ["Ahmet", "Mehmet", "Ayşe"], "capacities": {"Ahmet": 3, "Mehmet": 2, "Ayşe": 4}, "cost_matrix": {"Paketleme": {"Ahmet": 2, "Mehmet": 4, "Ayşe": 1}, "Kalite Kontrol": {"Ahmet": 5, "Mehmet": 2, "Ayşe": 1}, "Montaj": {"Ahmet": 1, "Mehmet": 4, "Ayşe": 3}, "Sevkiyat": {"Ahmet": 4, "Mehmet": 1, "Ayşe": 2}}, "drop_enabled": False}
     sched = {"problem_id": "web-local", "problem_kind": "parallel_machine_scheduling", "objective": "makespan", "jobs": ["Parça-A", "Parça-B", "Parça-C"], "machines": ["CNC-1", "CNC-2", "Lazer-1"], "processing_times": {"Parça-A": {"CNC-1": 10, "CNC-2": 14, "Lazer-1": 8}, "Parça-B": {"CNC-1": 6, "CNC-2": 7, "Lazer-1": 12}, "Parça-C": {"CNC-1": 15, "CNC-2": 9, "Lazer-1": 11}}}
-    with TestClient(app) as client:
+    with TestClient(app, base_url='http://127.0.0.1') as client:
         for raw, names in [(ra, ["Ahmet", "Ayşe", "Paketleme"]), (sched, ["CNC-1", "Lazer-1", "Parça-A"])]:
             model = client.post('/v1/model', json={'problem': raw}).json()
             assert model['status'] == 'READY'

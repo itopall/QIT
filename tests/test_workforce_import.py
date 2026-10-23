@@ -50,7 +50,7 @@ def test_csv_excel_manual_model_and_decision_equivalence():
 
 
 def test_template_endpoints_and_http_upload():
-    with TestClient(app) as client:
+    with TestClient(app, base_url='http://127.0.0.1') as client:
         for kind, expected in [('employees', 'text/csv'), ('tasks', 'text/csv'), ('excel', 'spreadsheetml')]:
             response = client.get(f'/v1/business/workforce/template/{kind}')
             assert response.status_code == 200 and expected in response.headers['content-type']
@@ -150,7 +150,7 @@ def test_cell_limit_and_safe_csv_templates():
 
 
 def test_http_rejects_invalid_file_without_model():
-    with TestClient(app) as client:
+    with TestClient(app, base_url='http://127.0.0.1') as client:
         response = client.post('/v1/business/workforce/import', files={
             'employees': ('employees.csv', b'name,capacity,hourly_cost,skills\nAhmet,2,300,Montaj\n', 'text/csv'),
             'tasks': ('tasks.csv', b'name,duration_hours,required_skill\nMontaj,2,Kaynak\n', 'text/csv')})
@@ -160,7 +160,7 @@ def test_http_rejects_invalid_file_without_model():
 
 
 def test_http_rejects_oversize_upload():
-    with TestClient(app) as client:
+    with TestClient(app, base_url='http://127.0.0.1') as client:
         response = client.post('/v1/business/workforce/import', files={
             'employees': ('employees.csv', b'x' * (MAX_FILE_BYTES + 1), 'text/csv'),
             'tasks': ('tasks.csv', files()['tasks'][1], 'text/csv')})

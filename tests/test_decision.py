@@ -126,7 +126,7 @@ def test_schedule_scenarios_and_infeasibility():
 
 
 def test_decision_api():
-    with TestClient(app) as client:
+    with TestClient(app, base_url='http://127.0.0.1') as client:
         for raw in (RA,SCH):
             response=client.post('/v1/decision/solve',json={'problem':raw})
             assert response.status_code==200,response.text

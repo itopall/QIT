@@ -15,7 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.datastructures import UploadFile
+from starlette.datastructures import Headers, UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pathlib import Path
 
@@ -68,6 +68,74 @@ async def unexpected_error_handler(_request: Request, _exc: Exception) -> JSONRe
     return _error("INTERNAL_ERROR", "Internal service error", 500)
 
 
+_LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+JSON_BODY_LIMIT = 2 * 1024 * 1024
+
+
+def _host_name(host: str) -> str | None:
+    """Host name of a Host header value; None if malformed. IPv6 literals must be bracketed."""
+    host = host.strip().lower()
+    if host.startswith("["):
+        name, bracket, rest = host[1:].partition("]")
+        if not bracket or rest and not rest.startswith(":"):
+            return None
+        port = rest[1:]
+    else:
+        name, _, port = host.partition(":")
+    if port and not port.isdecimal():
+        return None
+    return name or None
+
+
+def _boundary_problem(headers: Any, method: str) -> str | None:
+    """Reject non-loopback Host (DNS rebinding) and foreign Origin on state-changing requests."""
+    host = headers.get("host", "")
+    if _host_name(host) not in _LOCAL_HOSTS:
+        return "Yerel host gerekli."
+    origin = headers.get("origin")
+    if method not in ("GET", "HEAD", "OPTIONS") and origin is not None and \
+            origin.lower() not in (f"http://{host.lower()}", f"https://{host.lower()}"):
+        return "Origin uyuşmuyor."
+    return None
+
+
+class _LocalBoundary:
+    """Pure ASGI guard for /v1/*; applies under `qit web` and direct Uvicorn alike."""
+
+    def __init__(self, app: Any):
+        self.app = app
+
+    async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
+        # Starlette keeps a configured root_path (e.g. `uvicorn --root-path`) in scope["path"].
+        path, root = scope.get("path", ""), scope.get("root_path", "")
+        if root and path.startswith(root):
+            path = path[len(root):]
+        if scope["type"] == "http" and path.startswith("/v1/"):
+            problem = _boundary_problem(Headers(scope=scope), scope["method"])
+            if problem is not None:
+                await _error("INVALID_REQUEST", problem, 400)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(_LocalBoundary)
+
+
+async def _json_body(request: Request) -> bytes:
+    """application/json body read with a size limit, before any solver or provider can start."""
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        raise APIError("UNSUPPORTED_MEDIA_TYPE", "Content-Type must be application/json", 415)
+    length = request.headers.get("content-length")
+    if length and length.isdecimal() and int(length) > JSON_BODY_LIMIT:
+        raise APIError("REQUEST_TOO_LARGE", "JSON body exceeds the 2 MiB limit", 413)
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > JSON_BODY_LIMIT:
+            raise APIError("REQUEST_TOO_LARGE", "JSON body exceeds the 2 MiB limit", 413)
+    return bytes(body)
+
+
 def _reject_constant(value: str) -> None:
     raise ValueError(f"Non-finite JSON value {value} is not allowed")
 
@@ -83,8 +151,9 @@ def _finite(value: Any) -> bool:
 
 
 async def _envelope(request: Request, allowed: set[str]) -> dict[str, Any]:
+    raw = await _json_body(request)
     try:
-        body = json.loads(await request.body(), parse_constant=_reject_constant)
+        body = json.loads(raw, parse_constant=_reject_constant)
     except (ValueError, UnicodeDecodeError) as exc:
         raise APIError("INVALID_REQUEST", f"Malformed JSON body: {exc}", 400) from exc
     if not isinstance(body, dict) or not _finite(body):
@@ -376,12 +445,9 @@ def _v2_session(request: Request, *, create: bool = False) -> str | None:
 
 
 def _v2_origin(request: Request) -> None:
-    origin = request.headers.get('origin')
-    host = request.headers.get('host', '')
-    if origin and origin not in (f'http://{host}', f'https://{host}'):
-        raise APIError('INVALID_REQUEST', 'Origin uyuşmuyor.', 400)
-    if host.split(':')[0] not in ('127.0.0.1', 'localhost', 'testserver'):
-        raise APIError('INVALID_REQUEST', 'Yerel host gerekli.', 400)
+    problem = _boundary_problem(request.headers, request.method)
+    if problem is not None:
+        raise APIError('INVALID_REQUEST', problem, 400)
 
 
 def _editor_tab(request: Request) -> str:
@@ -703,8 +769,9 @@ async def production_v2_export(request: Request) -> JSONResponse:
 
 @app.post("/v1/interpret")
 async def interpret_request(request: Request) -> JSONResponse:
+    raw = await _json_body(request)
     try:
-        body = json.loads(await request.body(), parse_constant=_reject_constant)
+        body = json.loads(raw, parse_constant=_reject_constant)
         if not isinstance(body, dict) or set(body) - {"text", "data", "interpreter", "provider"} or not _finite(body):
             raise ValueError("Expected finite object with text and optional data")
         interpreter = body.get("interpreter", "deterministic")
@@ -727,8 +794,9 @@ async def interpret_request(request: Request) -> JSONResponse:
 
 @app.post("/v1/solve-draft")
 async def solve_from_draft(request: Request) -> JSONResponse:
+    raw = await _json_body(request)
     try:
-        body = json.loads(await request.body(), parse_constant=_reject_constant)
+        body = json.loads(raw, parse_constant=_reject_constant)
         if not isinstance(body, dict) or set(body) - {"draft", "approval", "solver", "quantum"} or not _finite(body):
             raise APIError("INVALID_REQUEST", "Malformed draft solve request", 400)
         if body.get("approval") is not True:

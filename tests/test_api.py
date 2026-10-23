@@ -23,7 +23,7 @@ SCHED = json.loads((ROOT / "examples/scheduling_intake.json").read_text())
 
 @pytest.fixture
 def client():
-    return TestClient(app, raise_server_exceptions=False)
+    return TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False)
 
 
 def post(client, path, problem, **options):
@@ -86,18 +86,22 @@ def test_equivalence_and_compare(client, data, objective):
         assert via_intake.status_code == 200 and via_intake.json() == direct_intake
 
 
+JSON = {"Content-Type": "application/json"}
+
+
 @pytest.mark.parametrize("path", ["/v1/model", "/v1/solve", "/v1/solve-intake"])
 def test_bad_envelopes(client, path):
-    assert_error(client.post(path), "INVALID_REQUEST", 400)
-    assert_error(client.post(path, data='{"problem":'), "INVALID_REQUEST", 400)
+    assert_error(client.post(path), "UNSUPPORTED_MEDIA_TYPE", 415)
+    assert_error(client.post(path, content=b"", headers=JSON), "INVALID_REQUEST", 400)
+    assert_error(client.post(path, content='{"problem":', headers=JSON), "INVALID_REQUEST", 400)
     assert_error(client.post(path, json={}), "INVALID_REQUEST", 400)
     for value in ([], "bad", None):
         assert_error(client.post(path, json={"problem": value}), "INVALID_REQUEST", 400)
     assert_error(client.post(path, json={"problem": RA, "allow_unsafe_exact": True}), "INVALID_REQUEST", 400)
     assert_error(client.post(path, json={"problem": RA, "unknown": 1}), "INVALID_REQUEST", 400)
-    assert_error(client.post(path, data='{"problem":{"x":NaN}}'), "INVALID_REQUEST", 400)
-    assert_error(client.post(path, data='{"problem":{"x":Infinity}}'), "INVALID_REQUEST", 400)
-    assert_error(client.post(path, data='{"problem":{"x":1e999}}'), "INVALID_REQUEST", 400)
+    assert_error(client.post(path, content='{"problem":{"x":NaN}}', headers=JSON), "INVALID_REQUEST", 400)
+    assert_error(client.post(path, content='{"problem":{"x":Infinity}}', headers=JSON), "INVALID_REQUEST", 400)
+    assert_error(client.post(path, content='{"problem":{"x":1e999}}', headers=JSON), "INVALID_REQUEST", 400)
 
 
 def test_bad_solver_strict_and_quantum(client):

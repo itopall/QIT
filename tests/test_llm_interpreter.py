@@ -155,7 +155,7 @@ def test_missing_unsupported_and_injection_isolation():
 
 
 def test_api_and_capabilities():
-    with TestClient(app, raise_server_exceptions=False) as client:
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
         body = {"text": RA_TEXT, "data": RA_DATA, "interpreter": "llm", "provider": "fake"}
         response = client.post("/v1/interpret", json=body)
         assert response.status_code == 200

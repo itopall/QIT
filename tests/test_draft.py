@@ -114,7 +114,7 @@ def test_solver_isolation_and_injection():
 
 
 def test_api():
-    with TestClient(app, raise_server_exceptions=False) as client:
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
         with ExitStack() as stack:
             spies = [stack.enter_context(patch(p, side_effect=AssertionError("solver invoked"))) for p in SOLVERS]
             response = client.post("/v1/interpret", json={"text": RA_TEXT, "data": RA_DATA})
