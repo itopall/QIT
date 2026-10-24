@@ -10,7 +10,7 @@ import pytest
 import scipy.optimize
 
 from qit_solver import benchmark
-from qit_solver.exceptions import ProblemValidationError
+from qit_solver.exceptions import ProblemValidationError, SolverExecutionError
 from qit_solver.lower_bound import RELATIVE_TOLERANCE, gap_fields, lagrangian_bound, lp_lower_bound
 from qit_solver.model import ResourceAllocationProblem, parse_problem_dict
 from qit_solver.quantum_quality import quality_fixtures
@@ -161,3 +161,26 @@ def test_lower_bound_is_opt_in_and_requires_problem(tmp_path):
     proc = subprocess.run([sys.executable, "-m", "qit_solver.benchmark", "--lower-bound"], cwd=ROOT,
                           capture_output=True, text=True, timeout=60)
     assert proc.returncode == 2 and "require --problem" in proc.stderr
+
+
+def test_lower_bound_rejects_insufficient_memory_mb_512(tmp_path):
+    out = tmp_path / "out_512.json"
+    with pytest.raises(SolverExecutionError, match="--lower-bound requires memory_mb >= 768"):
+        benchmark.run_external(ALLOCATION, ["classical_heuristic"], out, 1, 3, 5, 20, 512, lower_bound=True)
+    proc = subprocess.run([sys.executable, "-m", "qit_solver.benchmark", "--problem", str(ALLOCATION),
+                          "--lower-bound", "--memory-mb", "512", "--output", str(out)],
+                          cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert proc.returncode == 2 and "--lower-bound requires --memory-mb >= 768" in proc.stderr
+    assert not out.exists()
+
+
+def test_lower_bound_accepts_protective_memory_mb_768(tmp_path):
+    out = tmp_path / "out_768.json"
+    proc = subprocess.run([sys.executable, "-m", "qit_solver.benchmark", "--problem", str(ALLOCATION),
+                          "--solvers", "classical_heuristic", "--lower-bound", "--memory-mb", "768",
+                          "--repeats", "3", "--timeout", "30", "--total", "120", "--output", str(out)],
+                          cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(out.read_text())
+    assert payload["lower_bound_result"]["bound_status"] == "CERTIFIED"
+    assert payload["lower_bound_result"]["lower_bound"] == 14.0

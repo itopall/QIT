@@ -30,6 +30,12 @@ from qit_solver.validator import CandidateAssignment, validate_candidate_solutio
 SIZES = ((10, 5, 3), (25, 10, 5), (50, 20, 10), (100, 30, 15))
 SEED = 20261008
 EXACT_BOUND = 50_000
+# Protective virtual address space ceiling (RLIMIT_AS) for SciPy HiGHS LP relaxation in the observed 64-bit Linux
+# runtime environment. While HiGHS resident memory (RSS) is typically modest (~120 MiB), virtual address space
+# allocation during C++ runtime initialization and thread setups can exceed lower limits (e.g., 512 MiB RLIMIT_AS),
+# triggering std::terminate. 768 MiB is documented and enforced as a protective environment threshold,
+# not as an intrinsic universal mathematical requirement.
+LOWER_BOUND_MIN_MEMORY_MB = 768
 
 
 def datasets(seed: int = SEED):
@@ -280,6 +286,11 @@ def _feasible_assignment_count(problem, space):
 def run_external(problem_path: Path, solvers, output: Path, seed: int, repeats: int, timeout: float, total: float, memory_mb: int,
                  lower_bound: bool = False):
     """Benchmark one user-supplied instance through the same isolated worker and independent validation."""
+    if lower_bound and memory_mb < LOWER_BOUND_MIN_MEMORY_MB:
+        raise SolverExecutionError(
+            f"--lower-bound requires memory_mb >= {LOWER_BOUND_MIN_MEMORY_MB} MiB to protect against SciPy HiGHS "
+            f"virtual address space exhaustion (configured: {memory_mb} MiB)"
+        )
     raw, problem = load_external_problem(problem_path)
     registry = create_default_registry()
     _check_solvers(registry, solvers)
@@ -293,6 +304,11 @@ def run_external(problem_path: Path, solvers, output: Path, seed: int, repeats: 
 def run_external_set(problem_paths, solvers, output: Path, seed: int, repeats: int, timeout: float, total: float, memory_mb: int,
                      lower_bound: bool = False):
     """Benchmark several instances; every input is validated before any solver runs. Budgets apply per instance."""
+    if lower_bound and memory_mb < LOWER_BOUND_MIN_MEMORY_MB:
+        raise SolverExecutionError(
+            f"--lower-bound requires memory_mb >= {LOWER_BOUND_MIN_MEMORY_MB} MiB to protect against SciPy HiGHS "
+            f"virtual address space exhaustion (configured: {memory_mb} MiB)"
+        )
     loaded = [(path, *load_external_problem(path)) for path in problem_paths]
     registry = create_default_registry()
     _check_solvers(registry, solvers)
@@ -448,6 +464,11 @@ def main():
                 parser.error("--solvers and --lower-bound require --problem")
             run(args.output, args.seed, args.repeats, args.timeout, args.total, args.memory_mb)
             return
+        if args.lower_bound and args.memory_mb < LOWER_BOUND_MIN_MEMORY_MB:
+            parser.error(
+                f"--lower-bound requires --memory-mb >= {LOWER_BOUND_MIN_MEMORY_MB} "
+                f"to protect against SciPy HiGHS virtual address space exhaustion (configured: {args.memory_mb} MiB)"
+            )
         solvers = [s.strip() for s in (args.solvers or "exact_reference,classical_heuristic").split(",")]
         runner = run_external if len(args.problem) == 1 else run_external_set
         try:
