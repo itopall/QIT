@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from fractions import Fraction
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Tuple
 
 from qit_solver.model import ResourceAllocationProblem
 
@@ -83,10 +83,38 @@ def lp_lower_bound(problem: ResourceAllocationProblem, time_limit: float | None 
                    "certificate_gap": certificate_gap}
 
 
+GAP_COMPUTED = "COMPUTED"
+GAP_ZERO_WITHIN_TOLERANCE = "ZERO_WITHIN_TOLERANCE"
+GAP_INCONSISTENT_NEGATIVE = "INCONSISTENT_NEGATIVE"
+GAP_NON_FINITE = "NON_FINITE"
+GAP_UNAVAILABLE = "UNAVAILABLE"
+
+
+def checked_gap(objective, reference) -> Tuple[Optional[float], str]:
+    """Minimization gap objective - reference, where reference (proven optimum or certified bound) must not exceed objective.
+
+    Objectives are float sums of costs, so a valid objective can sit a few ulps below a reference computed
+    differently (e.g. a bound rounded down from exact rationals). A negative difference within the same
+    RELATIVE_TOLERANCE * max(1, |reference|) used for bound contradiction is that noise and is reported as
+    0.0 with status ZERO_WITHIN_TOLERANCE; a larger one is an inconsistency: no gap, status INCONSISTENT_NEGATIVE.
+    """
+    if objective is None or reference is None:
+        return None, GAP_UNAVAILABLE
+    if not (math.isfinite(objective) and math.isfinite(reference)):
+        return None, GAP_NON_FINITE
+    gap = objective - reference
+    if not math.isfinite(gap):
+        return None, GAP_NON_FINITE
+    if gap >= 0:
+        return gap, GAP_COMPUTED
+    if -gap <= RELATIVE_TOLERANCE * max(1.0, abs(reference)):
+        return 0.0, GAP_ZERO_WITHIN_TOLERANCE
+    return None, GAP_INCONSISTENT_NEGATIVE
+
+
 def gap_fields(objective, bound: Dict[str, Any]) -> Dict[str, Any]:
     """Optional benchmark fields; gaps only for a certified bound and a validated objective."""
     lower = bound.get("lower_bound")
-    if objective is None or lower is None:
-        return {"gap_to_lower_bound": None, "gap_percent": None}
-    gap = objective - lower
-    return {"gap_to_lower_bound": gap, "gap_percent": 100.0 * gap / lower if lower > 0 else None}
+    gap, status = checked_gap(objective, lower)
+    return {"gap_to_lower_bound": gap, "gap_to_lower_bound_status": status,
+            "gap_percent": 100.0 * gap / lower if gap is not None and lower > 0 else None}

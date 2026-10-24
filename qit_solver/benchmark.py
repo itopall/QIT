@@ -17,7 +17,8 @@ from pathlib import Path
 
 from qit_solver.constants import EXACT_REFERENCE_SOLVER_ID, QUANTUM_LOCAL_SOLVER_ID
 from qit_solver.exceptions import ProblemValidationError, SolverExecutionError
-from qit_solver.lower_bound import METHOD as LOWER_BOUND_METHOD, RELATIVE_TOLERANCE, gap_fields, lp_lower_bound
+from qit_solver.lower_bound import (GAP_INCONSISTENT_NEGATIVE, METHOD as LOWER_BOUND_METHOD, RELATIVE_TOLERANCE,
+                                    checked_gap, gap_fields, lp_lower_bound)
 from qit_solver.model import parse_problem_dict
 from qit_solver.optimality import PROVEN_OPTIMAL, optimality_scope, proof_status, reported_solver_status
 from qit_solver.registry import create_default_registry
@@ -212,8 +213,8 @@ def run(output: Path, seed: int, repeats: int, timeout: float, total: float, mem
     for s in summary:
         if s["solver"] == "classical_heuristic":
             exact = by_key[(s["dataset_id"], "exact_reference")]
-            s["gap_to_proven_exact"] = (s["objective"] - exact["objective"]) if s["objective"] is not None and exact["objective"] is not None and any(
-                r["proof_status"] == "PROVEN_OPTIMAL" for r in groups[(s["dataset_id"], "exact_reference")]) else None
+            proven = any(r["proof_status"] == "PROVEN_OPTIMAL" for r in groups[(s["dataset_id"], "exact_reference")])
+            s["gap_to_proven_exact"], s["gap_to_proven_exact_status"] = checked_gap(s["objective"], exact["objective"] if proven else None)
     output.mkdir(parents=True, exist_ok=True)
     payload = {"seed": seed, "repeats": repeats, "timeout_seconds": timeout, "total_budget_seconds": total,
                "memory_limit_mb": memory_mb, "memory_limit_enforced": sys.platform == "linux",
@@ -227,7 +228,7 @@ def run(output: Path, seed: int, repeats: int, timeout: float, total: float, mem
              "|---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|"]
     for s in summary:
         fmt = lambda x: "—" if x is None else f"{x:.4f}"
-        lines.append(f"| {s['dataset_id']} | {s['solver']} | {s['success_rate']:.0%} | {fmt(s['median_solver_seconds'])} | {fmt(s['worst_solver_seconds'])} | {fmt(s['worst_process_seconds'])} | {fmt(s['peak_memory_mb'])} | {s['timeouts']} | {s['unsupported']} | {s['deterministic']} | {fmt(s['objective'])} | {fmt(s.get('gap_to_proven_exact'))} |")
+        lines.append(f"| {s['dataset_id']} | {s['solver']} | {s['success_rate']:.0%} | {fmt(s['median_solver_seconds'])} | {fmt(s['worst_solver_seconds'])} | {fmt(s['worst_process_seconds'])} | {fmt(s['peak_memory_mb'])} | {s['timeouts']} | {s['unsupported']} | {s['deterministic']} | {fmt(s['objective'])} | {_gap_cell(s, fmt)} |")
     lines += ["", "Scheduling is always feasible for valid finite positive durations and nonempty eligibility; no invalid input is labeled infeasible.",
               "Exact gaps are shown only where exact completed with an independently validated OPTIMAL result.",
               "Quantum is excluded from default runs. All target Scheduling instances lack a quantum adapter; all target allocation instances exceed the 16-variable local limit. The infeasible allocation fixture is capability-eligible but was not run because it is a separate negative-control dataset."]
@@ -308,6 +309,13 @@ def run_external_set(problem_paths, solvers, output: Path, seed: int, repeats: i
     return payload, target
 
 
+def _gap_cell(summary, fmt):
+    """A validated objective below the proven exact optimum is shown as an inconsistency, never as a blank or zero."""
+    if summary.get("gap_to_proven_exact_status") == GAP_INCONSISTENT_NEGATIVE:
+        return "INCONSISTENT (objective below proven optimum)"
+    return fmt(summary.get("gap_to_proven_exact"))
+
+
 def _external_markdown(payload):
     fmt = lambda x: "—" if x is None else (f"{x:.4f}" if isinstance(x, float) else str(x))
     lines = ["# External instance benchmark", "",
@@ -328,7 +336,7 @@ def _external_markdown(payload):
             note = "; ".join(f"{st}: {rs}" for st, rs in zip(sorted({r["status"] for r in runs if r["status"] != "SUCCESS"}), reasons))
             lines.append(f"| {inst['problem_id']} | `{inst['instance_sha256'][:12]}` | {inst['tasks']} | {fmt(inst['logical_variables'])} | "
                          f"{inst['exact_search_bound']} | {fmt(inst['feasible_assignment_count'])} | {s['solver']} | {s['success_rate']:.0%} | "
-                         f"{sum(r['feasible'] is True for r in runs)}/{len(runs)} | {fmt(s['objective'])} | {fmt(s.get('gap_to_proven_exact'))} | "
+                         f"{sum(r['feasible'] is True for r in runs)}/{len(runs)} | {fmt(s['objective'])} | {_gap_cell(s, fmt)} | "
                          f"{fmt(s['median_solver_seconds'])} | {s['deterministic']} | {', '.join(classes)} | {note.replace('|', '/')[:160]} |")
     bounded = [inst for inst in payload["instances"] if "lower_bound_result" in inst]
     if bounded:
@@ -380,7 +388,7 @@ def _external_payload(problem_path, raw, problem, registry, solvers, seed, repea
     proven = next((r["objective"] for r in exact_rows if r["proof_status"] == "PROVEN_OPTIMAL"), None)
     for s in summary:
         if s["solver"] != EXACT_REFERENCE_SOLVER_ID:
-            s["gap_to_proven_exact"] = s["objective"] - proven if s["objective"] is not None and proven is not None else None
+            s["gap_to_proven_exact"], s["gap_to_proven_exact_status"] = checked_gap(s["objective"], proven)
     payload = {"mode": "external_problem", "problem_path": str(problem_path), "instance_sha256": digest,
                "problem_id": problem.problem_id, "family": problem.problem_type, "exact_search_bound": space,
                "optimality_scope": optimality_scope(problem),

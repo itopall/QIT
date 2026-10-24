@@ -92,7 +92,7 @@ def test_infeasible_and_unsupported_problems_report_no_bound():
     raw = next(raw for raw, expected, _ in benchmark.datasets(benchmark.SEED) if expected == "INFEASIBLE")
     bound = lp_lower_bound(parse_problem_dict(raw))
     assert bound["bound_status"] == "LP_INFEASIBLE" and bound["lower_bound"] is None
-    assert gap_fields(100.0, bound) == {"gap_to_lower_bound": None, "gap_percent": None}
+    assert gap_fields(100.0, bound) == {"gap_to_lower_bound": None, "gap_to_lower_bound_status": "UNAVAILABLE", "gap_percent": None}
     schedule = lp_lower_bound(parse_problem_dict(json.loads(SCHEDULING.read_text())))
     assert schedule["bound_status"] == "UNSUPPORTED" and schedule["lower_bound"] is None
 
@@ -116,9 +116,9 @@ def test_inaccurate_lp_duals_still_yield_a_valid_but_flagged_bound(monkeypatch):
 
 
 def test_gap_fields_only_when_meaningful():
-    assert gap_fields(None, {"lower_bound": 10.0}) == {"gap_to_lower_bound": None, "gap_percent": None}
-    assert gap_fields(12.0, {"lower_bound": 10.0}) == {"gap_to_lower_bound": 2.0, "gap_percent": 20.0}
-    assert gap_fields(3.0, {"lower_bound": 0.0}) == {"gap_to_lower_bound": 3.0, "gap_percent": None}
+    assert gap_fields(None, {"lower_bound": 10.0}) == {"gap_to_lower_bound": None, "gap_to_lower_bound_status": "UNAVAILABLE", "gap_percent": None}
+    assert gap_fields(12.0, {"lower_bound": 10.0}) == {"gap_to_lower_bound": 2.0, "gap_to_lower_bound_status": "COMPUTED", "gap_percent": 20.0}
+    assert gap_fields(3.0, {"lower_bound": 0.0}) == {"gap_to_lower_bound": 3.0, "gap_to_lower_bound_status": "COMPUTED", "gap_percent": None}
     assert gap_fields(-1.0, {"lower_bound": -4.0})["gap_percent"] is None
 
 
