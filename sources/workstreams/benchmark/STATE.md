@@ -1,6 +1,6 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); M3 WP7 C5.2-B `SYNTHETIC_SCOPE_CLOSED / TECHNICAL_ACCEPT / COMMITTED / PRODUCTION_BLOCKED` (closure record `CLOSURE_COMMITTED`, `71eee1da9715a5afea7ca1322b6cdce56313439d`); Gate = C5_2_DURABLE_BINDING_DESIGN_GATE
+Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); M3 WP7 C5.2-B `SYNTHETIC_SCOPE_CLOSED / TECHNICAL_ACCEPT / COMMITTED / PRODUCTION_BLOCKED` (closure record `CLOSURE_COMMITTED`, `71eee1da9715a5afea7ca1322b6cdce56313439d`); M7A P-2/P-5 pure verifiers `DEC-0026 LIMITED_ACCEPTANCE_APPROVED (pure verifiers only, production blocked)`; Gate = C5_2_DURABLE_BINDING_DESIGN_GATE
 Date: 2026-10-23 (previous: 2026-10-18)
 Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014`, `DEC-0015`, `DEC-0021`, `DEC-0022`, `DEC-0023`, and `DEC-0024`; WP7 contract v1.0.1, clarification addendum v1, and TASK-07C.2 Security Addendum `v1.0.0-canonical`.
 
@@ -143,6 +143,15 @@ Commits `86c084c` (TASK-07C.2 security contract), `eb37b30` (C1 crash-recovery l
 
 ### Next gate
 `C5_2_DURABLE_BINDING_DESIGN_GATE` (design-only, DEC-0024 §11) and, separately, `DEC-0023_INDEPENDENT_SECURITY_AUDIT`. The earlier `M3_WP7_3_SCOPING_AND_AUDIT` gate and the 896-case campaign remain subject to these blockers.
+
+## M3 WP7 M7A — Pure Verifiers P-2 / P-5 (2026-10-25, Limited Acceptance)
+
+Status: `DEC-0026 LIMITED_ACCEPTANCE_APPROVED / PURE_VERIFIERS_ONLY / PRODUCTION_BLOCKED` (`../../decisions/DEC-0026-m3-wp7-m7a-pure-verifiers-acceptance.md`); evidence index `../../audits/2026-10-23-m3-wp7-m7a-evidence-index.md`; handoff `../../handoffs/2026-10-23-m3-wp7-m7a-canonical-integration.md`.
+- Components: P-2 reduced-credential verifier (M7A-T1: `experiments/m3/m7_errors.py`, `m7_credential_verifier.py`, `test_m7_credential_verifier.py`) and P-5 cgroup v2 path verifier (M7A-T2: `m7_cgroup_path_verifier.py`, `test_m7_cgroup_path_verifier.py`). Pure parsing/comparison only; all five files **untracked** on HEAD `1a7e367`; hashes in DEC-0026 §1 (5/5 match).
+- `REPRODUCED_SYNTHETIC_TEST_RESULT` (QIT-M7A-EVIDENCE-01, 2026-10-25): P-2 231 PASS, P-5 240 PASS, combined 471 PASS (0.40s; Python 3.10.12, pytest 6.2.5, exit 0, 0 FAIL, 0 SKIP).
+- `ACCEPTED_GAP`: absence of original T1/T2 GATE-2 reports and raw logs is formally acknowledged and recorded as an accepted historical evidence gap.
+- Unchanged: identity binding `NOT_ESTABLISHED`; actual cgroup containment `NOT_VERIFIED`; DEC-0025 `DRAFT (not approved)`; GAP-C5.2-01 `OPEN`; NORM-06 `OPEN`; GAP-01/B1 `STRICTLY OPEN`; production recovery `BLOCKED`; live L3 `BLOCKED`; durable migration `NOT_AUTHORIZED`; C6 `NOT_AUTHORIZED`; no quantum advantage claim.
+- Next: separately authorized tracking commit of the five verifier files and governance records.
 
 ---
 
