@@ -20,7 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from pathlib import Path
 
 from qit_solver.constants import SUPPORTED_SOLVER_IDS
-from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
+from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.intake import IntakeError, OBJECTIVES, intake
 from qit_solver.model import SUPPORTED_PROBLEM_FAMILIES, parse_problem_dict
 from qit_solver.quantum_search import DEFAULT_MAX_PARAMETER_EVALUATIONS, DEFAULT_MAX_TOTAL_SHOTS
@@ -228,6 +228,8 @@ def _service_error(exc: Exception) -> APIError:
         return APIError("INVALID_PROBLEM", str(exc), 400)
     if isinstance(exc, SolutionValidationError):
         return APIError("SOLUTION_VALIDATION_FAILED", str(exc), 422)
+    if isinstance(exc, InfeasibleAllocationError):
+        return APIError("NO_FEASIBLE_ALLOCATION", str(exc), 422)
     if isinstance(exc, SolverExecutionError):
         msg = str(exc)
         if msg.startswith('NO_FEASIBLE_SCHEDULE'):
@@ -264,6 +266,7 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
         "invalid_problem": ("INVALID_PROBLEM", "Problem verileri geçersiz.", 400),
         "no_feasible_schedule": ("NO_FEASIBLE_SCHEDULE", "Tam arama uygulanabilir çizelge bulamadı.", 422),
         "heuristic_no_schedule": ("HEURISTIC_NO_SCHEDULE", "Sezgisel yöntem çizelge bulamadı; çözümsüzlük kanıtlanmadı.", 422),
+        "no_feasible_allocation": ("NO_FEASIBLE_ALLOCATION", "Tam arama uygulanabilir kaynak tahsisi bulamadı.", 422),
         "unsupported_platform": ("solver_execution_failed", "Bu sunucuda güvenli çözücü yürütmesi desteklenmiyor.", 503),
         "configuration": ("solver_execution_failed", "Çözücü yapılandırması geçersiz.", 503),
     }

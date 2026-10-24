@@ -5,7 +5,7 @@ import copy
 import math
 from typing import Any
 
-from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
+from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import ResourceAllocationProblem, parse_problem_dict
 from qit_solver.optimality import PROVEN_OPTIMAL, optimality_scope, proof_status
 from qit_solver.scheduling import SchedulingProblem, ScheduledJob, SchedulingCandidate, validate_scheduling_candidate
@@ -162,7 +162,7 @@ def scenario(problem: Any, operation: dict[str, Any], solver_id: str = 'auto') -
         # A scenario with no feasible assignment is a legitimate outcome.
         if not any(token in str(exc) for token in ('NO_FEASIBLE_SCHEDULE', 'HEURISTIC_NO_SCHEDULE', 'No feasible', 'no valid candidate', 'No valid')):
             raise
-        outcome = 'PROVEN_INFEASIBLE' if 'NO_FEASIBLE_SCHEDULE' in str(exc) else 'NO_SOLUTION_FOUND'
+        outcome = 'PROVEN_INFEASIBLE' if ('NO_FEASIBLE_SCHEDULE' in str(exc) or isinstance(exc, InfeasibleAllocationError)) else 'NO_SOLUTION_FOUND'
         return {'baseline': baseline, 'operation': copy.deepcopy(operation), 'scenario_problem': modified.to_dict(), 'scenario': None,
                 'impact': {'feasible': False, 'outcome': outcome, 'proof': 'complete_exact_search' if outcome == 'PROVEN_INFEASIBLE' else None,
                            'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': str(exc)}}

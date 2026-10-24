@@ -36,6 +36,7 @@ class CandidateRecord:
     rejection_reason: Optional[str]
     is_execution_failure: bool = False
     execution_error: Optional[str] = None
+    execution_exception: Any = field(default=None, repr=False, compare=False)
     # Process-local exact execution proof (qit_solver.optimality); never serialized, compared or shown.
     execution_proof: Any = field(default=None, repr=False, compare=False)
 

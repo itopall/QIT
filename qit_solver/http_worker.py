@@ -8,7 +8,7 @@ import time
 from qit_solver.benchmark import evidence_class
 from qit_solver.constants import QUANTUM_LOCAL_SOLVER_ID
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
-from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
+from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import parse_problem_dict
 from qit_solver.optimality import optimality_scope, proof_status, reported_solver_status
 from qit_solver.scheduling import ScheduledJob, SchedulingCandidate, validate_scheduling_candidate
@@ -95,6 +95,8 @@ def main():
         output = {"status": "error", "kind": "resource_limit"}
     except SolutionValidationError:
         output = {"status": "error", "kind": "validation_failed"}
+    except InfeasibleAllocationError:
+        output = {"status": "error", "kind": "no_feasible_allocation"}
     except SolverExecutionError as exc:
         msg = str(exc)
         if msg.startswith('NO_FEASIBLE_SCHEDULE'):

@@ -15,3 +15,7 @@ class SolutionValidationError(QITSolverError):
 class SolverExecutionError(QITSolverError):
     """Raised when solver execution encounters a failure."""
     pass
+
+class InfeasibleAllocationError(SolverExecutionError):
+    """Raised when a resource allocation problem is mathematically infeasible."""
+    pass

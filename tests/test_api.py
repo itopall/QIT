@@ -177,3 +177,55 @@ def test_concurrent_request_isolation(client):
         assert response.json()["problem_id"] == problem["problem_id"]
         assert response.json()["selected_solver"] == mode
         assert response.json()["validation_status"] == "VALID"
+
+
+def test_infeasible_allocation_error_semantics(client):
+    problem_valid = {
+        "problem_id": "product03_valid",
+        "problem_type": "constrained_resource_allocation",
+        "tasks": ["T1", "T2"],
+        "resources": ["R1", "R2"],
+        "capacities": {"R1": 1, "R2": 1},
+        "cost_matrix": {"T1": {"R1": 1.0, "R2": 5.0}, "T2": {"R1": 2.0, "R2": 6.0}},
+        "task_eligibility": {"T1": ["R1"], "T2": ["R2"]},
+        "drop_enabled": False,
+    }
+    # 1. Başarılı çözüm -> HTTP 200
+    res_200 = post(client, "/v1/solve", problem_valid, solver="exact_reference")
+    assert res_200.status_code == 200
+    assert res_200.json()["validation_status"] == "VALID"
+
+    # 2. Matematiksel çözümsüzlük -> HTTP 422
+    problem_infeasible = dict(
+        problem_valid,
+        problem_id="product03_infeasible",
+        task_eligibility={"T1": ["R1"], "T2": ["R1"]},
+    )
+    for solver in ("exact_reference", "auto"):
+        res_422 = post(client, "/v1/solve", problem_infeasible, solver=solver)
+        assert_error(res_422, "NO_FEASIBLE_ALLOCATION", 422)
+
+    res_decision = client.post(
+        "/v1/decision/solve",
+        json={"problem": problem_infeasible, "solver": "exact_reference"},
+    )
+    assert_error(res_decision, "NO_FEASIBLE_ALLOCATION", 422)
+
+    # 3. Geçersiz istek -> mevcut 400/422 davranışı korunur
+    res_400 = post(client, "/v1/solve", {"problem_type": "constrained_resource_allocation"})
+    assert_error(res_400, "INVALID_PROBLEM", 400)
+
+    problem_impossible = dict(problem_valid, capacities={"R1": 0, "R2": 0})
+    res_impossible = post(client, "/v1/solve", problem_impossible, solver="exact_reference")
+    assert_error(res_impossible, "INVALID_PROBLEM", 400)
+
+    res_unsupported = post(client, "/v1/solve", problem_valid, solver="nonexistent_solver")
+    assert_error(res_unsupported, "UNSUPPORTED_SOLVER", 422)
+
+    # 4. Gerçek solver yürütme hatası -> HTTP 500
+    from qit_solver.http_execution import ExecutionFailure
+
+    with patch("qit_solver.api.execute", side_effect=ExecutionFailure("solver_error")):
+        res_500 = post(client, "/v1/solve", problem_valid, solver="exact_reference")
+        assert_error(res_500, "solver_execution_failed", 500)
+        assert res_500.json()["error"]["details"]["status"] == "SOLVER_ERROR"

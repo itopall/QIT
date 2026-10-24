@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 from typing import Dict, List, Optional, Tuple
 
-from qit_solver.exceptions import SolverExecutionError
+from qit_solver.exceptions import InfeasibleAllocationError, SolverExecutionError
 from qit_solver.model import ResourceAllocationProblem
 from qit_solver.validator import CandidateAssignment
 
@@ -79,7 +79,7 @@ def solve_exact_reference(problem: ResourceAllocationProblem) -> CandidateAssign
                 best_assignment = option_tuple
 
     if best_assignment is None or best_objective is None:
-        raise SolverExecutionError(
+        raise InfeasibleAllocationError(
             f"No feasible assignment found for problem '{problem.problem_id}'."
         )
 

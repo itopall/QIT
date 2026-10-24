@@ -23,6 +23,7 @@ from qit_solver.constants import (
 )
 
 from qit_solver.exceptions import (
+    InfeasibleAllocationError,
     ProblemValidationError,
     SolutionValidationError,
     SolverExecutionError,
@@ -275,6 +276,7 @@ def solve_competition(
                         rejection_reason=f"Solver execution failed: {exc}",
                         is_execution_failure=True,
                         execution_error=str(exc),
+                        execution_exception=exc,
                     )
                 )
 
@@ -448,6 +450,9 @@ def solve(
         )
 
         if comp_res.winner_solver is None or comp_res.winner_assignment is None:
+            exact_rec = next((r for r in comp_res.candidates if r.solver_id == EXACT_REFERENCE_SOLVER_ID), None)
+            if exact_rec and isinstance(exact_rec.execution_exception, InfeasibleAllocationError):
+                raise exact_rec.execution_exception
             raise SolverExecutionError(
                 f"Competition mode failed: no valid candidate solution produced across {comp_res.candidate_count} candidates "
                 f"({comp_res.accepted_candidate_count} accepted, {comp_res.rejected_candidate_count} rejected, "
@@ -512,6 +517,8 @@ def solve(
         if comp_res.candidates:
             first_record = comp_res.candidates[0]
             if first_record.is_execution_failure:
+                if isinstance(first_record.execution_exception, InfeasibleAllocationError):
+                    raise first_record.execution_exception
                 raise SolverExecutionError(
                     f"Solver '{first_record.solver_id}' failed: {first_record.execution_error or first_record.rejection_reason}"
                 )

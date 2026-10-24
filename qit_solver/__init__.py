@@ -34,6 +34,7 @@ from qit_solver.constants import (
 from qit_solver.exact_reference import solve_exact_reference
 from qit_solver.intake import IntakeError, IntakeResult, intake, solve_intake
 from qit_solver.exceptions import (
+    InfeasibleAllocationError,
     ProblemValidationError,
     QITSolverError,
     SolutionValidationError,
@@ -91,6 +92,7 @@ __all__ = [
     "ProblemValidationError",
     "SolutionValidationError",
     "SolverExecutionError",
+    "InfeasibleAllocationError",
     "ResourceAllocationProblem",
     "is_finite_number",
     "CandidateAssignment",
