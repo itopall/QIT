@@ -1,0 +1,81 @@
+[Unit]
+Description=QIT Solver Backend (Localhost Pilot Unix Socket)
+Documentation=https://github.com/itopall/QIT
+After=network.target
+
+[Service]
+Type=simple
+
+# ------------------------------------------------------------------------------
+# Yetkisiz Dedicated Servis Kullanıcısı ve Nginx Grup İzinleri
+# ------------------------------------------------------------------------------
+User=qit
+Group=www-data
+WorkingDirectory=/opt/qit
+
+# ------------------------------------------------------------------------------
+# Güvenli Ortam Değişkeni Dosyası (İzinler: chmod 600, chown qit:qit)
+# ------------------------------------------------------------------------------
+EnvironmentFile=/etc/qit/pilot.env
+
+# ------------------------------------------------------------------------------
+# Çalıştırma Komutu:
+# - Unix domain socket üzerinden izole edilir (TCP portu kesinlikle dinlenmez).
+# - Soket izinleri 0660 ile qit:www-data erişimine açılır.
+# - Tek Uvicorn worker zorunludur.
+# ------------------------------------------------------------------------------
+ExecStart=/opt/qit/.venv/bin/python -m qit_solver web --uds /run/qit/qit.sock --uds-perms 0660
+
+# ------------------------------------------------------------------------------
+# Dizin Seviyesinde İzolasyon ve UMask Koruması
+# - RuntimeDirectory=qit: /run/qit dizini otomatik oluşturulur.
+# - RuntimeDirectoryMode=0750: Yalnızca qit:www-data erişebilir; diğerleri engellenir.
+# - UMask=0027: Yeni oluşturulan dosya/soketlerin diğer kullanıcılara kapalı olmasını garanti eder.
+# ------------------------------------------------------------------------------
+RuntimeDirectory=qit
+RuntimeDirectoryMode=0750
+UMask=0027
+
+# ------------------------------------------------------------------------------
+# Kontrollü Yeniden Başlatma ve Süreç Yaşam Döngüsü
+# ------------------------------------------------------------------------------
+Restart=on-failure
+RestartSec=5s
+KillMode=mixed
+TimeoutStopSec=15s
+
+# ------------------------------------------------------------------------------
+# Loglama: journald Entegrasyonu
+# ------------------------------------------------------------------------------
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=qit-api
+
+# ------------------------------------------------------------------------------
+# Kaynak Sınırları (Solver Alt Süreç Modeli ile Uyumlu)
+# ------------------------------------------------------------------------------
+LimitNOFILE=65536
+TasksMax=64
+MemoryMax=2G
+
+# ------------------------------------------------------------------------------
+# Güvenlik Sertleştirmesi (Systemd Hardening Sandbox)
+# ------------------------------------------------------------------------------
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictRealtime=yes
+ProtectHostname=yes
+ProtectClock=yes
+MemoryDenyWriteExecute=no
+
+[Install]
+WantedBy=multi-user.target

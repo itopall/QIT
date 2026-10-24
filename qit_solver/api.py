@@ -10,6 +10,7 @@ import logging
 import math
 import os
 import secrets
+import urllib.parse
 import uuid
 from typing import Any
 
@@ -213,14 +214,98 @@ def _get_allowed_origins() -> frozenset[str]:
     return frozenset(allowed)
 
 
-def _is_origin_allowed(origin: str, host_header: str) -> bool:
-    """Check if origin matches the request host (same-origin) or explicitly configured QIT_ALLOWED_ORIGINS."""
+def _is_proxy_trusted(scope: dict | None) -> bool:
+    """Determine whether the immediate connection is within the trusted reverse proxy boundary.
+
+    A connection is trusted if:
+    1. It arrives over a UNIX domain socket (client is None or server has None port / socket path),
+       which is protected by Linux filesystem permissions accessible only to Nginx.
+    2. Explicitly enabled via QIT_TRUST_PROXY_HEADERS=1 for loopback proxy architectures.
+    """
+    if scope is None:
+        return False
+    client = scope.get("client")
+    server = scope.get("server")
+
+    # 1. UNIX Domain Socket: Uvicorn sets client=None or server=(path, None)
+    if client is None:
+        return True
+    if isinstance(server, (list, tuple)) and len(server) >= 2 and server[1] is None:
+        return True
+
+    # 2. Configured trusted proxy headers for loopback / test clients
+    trust_env = os.getenv("QIT_TRUST_PROXY_HEADERS", "").strip().lower()
+    if trust_env in ("1", "true", "yes", "on"):
+        peer = client[0] if isinstance(client, (list, tuple)) and client else ""
+        if peer in ("127.0.0.1", "::1", "testclient"):
+            return True
+
+    return False
+
+
+def _effective_scheme(headers: Any, scope_scheme: str = "http", *, scope: dict | None = None) -> str:
+    """Determine effective request scheme, recognizing trusted proxy TLS indicator.
+
+    X-Forwarded-Proto is only trusted if the connection originated within the trusted
+    proxy boundary (UNIX domain socket or configured trusted proxy). Otherwise, the
+    underlying connection scheme is used to prevent header spoofing.
+    """
+    if scope is not None:
+        scope_scheme = scope.get("scheme", scope_scheme)
+        if _is_proxy_trusted(scope):
+            forwarded = headers.get("x-forwarded-proto")
+            if forwarded:
+                first = forwarded.split(",", 1)[0].strip().lower()
+                if first in ("http", "https"):
+                    return first
+        return scope_scheme if scope_scheme in ("http", "https") else "http"
+
+    return scope_scheme if scope_scheme in ("http", "https") else "http"
+
+
+def _extract_origin_from_url(url: str) -> str | None:
+    """Extract and normalize scheme://host[:port] from a full URL."""
+    val = url.strip()
+    if not val or val.lower() == "null":
+        return None
+    try:
+        parts = urllib.parse.urlsplit(val)
+    except Exception:
+        return None
+    scheme = parts.scheme.lower()
+    if scheme not in ("http", "https") or not parts.netloc:
+        return None
+    return _parse_origin(f"{scheme}://{parts.netloc}")
+
+
+def _is_origin_allowed(origin: str, host_header: str, effective_scheme: str = "http") -> bool:
+    """Check if origin matches the request host (same-origin) or explicitly configured QIT_ALLOWED_ORIGINS.
+
+    When effective_scheme is 'https', plain http:// origins are rejected to prevent scheme-downgrade CSRF.
+    """
     parsed_origin = _parse_origin(origin)
     if not parsed_origin:
         return False
     host_norm = host_header.strip().lower()
-    if parsed_origin in (f"http://{host_norm}", f"https://{host_norm}"):
+    parsed_host = _parse_host(host_norm, allow_unbracketed_ipv6=False)
+    if parsed_host:
+        h_name, h_port = parsed_host
+        formatted_host = f"[{h_name}]" if ":" in h_name else h_name
+        same_origins = {
+            f"{effective_scheme}://{formatted_host}:{h_port}" if h_port is not None else f"{effective_scheme}://{formatted_host}",
+            f"{effective_scheme}://{formatted_host}",
+        }
+        if effective_scheme == "https" and h_port == 443:
+            same_origins.add(f"https://{formatted_host}")
+            same_origins.add(f"https://{formatted_host}:443")
+        elif effective_scheme == "http" and h_port == 80:
+            same_origins.add(f"http://{formatted_host}")
+            same_origins.add(f"http://{formatted_host}:80")
+        if parsed_origin in same_origins:
+            return True
+    elif parsed_origin == f"{effective_scheme}://{host_norm}":
         return True
+
     if parsed_origin in _get_allowed_origins():
         return True
     return False
@@ -232,16 +317,45 @@ def _host_name(host: str) -> str | None:
     return parsed[0] if parsed else None
 
 
-def _boundary_problem(headers: Any, method: str) -> str | None:
-    """Reject non-allowlisted Host (DNS rebinding) and foreign Origin on state-changing requests."""
+def _boundary_problem(headers: Any, method: str, scheme: str = "http", *, scope: dict | None = None) -> str | None:
+    """Reject non-allowlisted Host (DNS rebinding) and untrusted Origin on state-changing requests."""
     host = headers.get("host", "")
     parsed_host = _parse_host(host, allow_unbracketed_ipv6=False)
     if not parsed_host or not _is_host_allowed(parsed_host[0], parsed_host[1]):
         return "Yerel host gerekli."
+
+    if method in ("GET", "HEAD", "OPTIONS"):
+        return None
+
+    effective_scheme = _effective_scheme(headers, scope_scheme=scheme, scope=scope)
+
+    # 1. Reject explicit cross-site and same-site browser requests (W3C Fetch Metadata)
+    sec_fetch_site = headers.get("sec-fetch-site", "").strip().lower()
+    if sec_fetch_site in ("cross-site", "same-site"):
+        return "Origin uyuşmuyor."
+
     origin = headers.get("origin")
-    if method not in ("GET", "HEAD", "OPTIONS") and origin is not None:
-        if not _is_origin_allowed(origin, host):
+    if origin is not None:
+        if not _is_origin_allowed(origin, host, effective_scheme):
             return "Origin uyuşmuyor."
+        return None
+
+    # 2. Origin header is absent: inspect Referer header if present
+    referer = headers.get("referer")
+    if referer is not None:
+        ref_origin = _extract_origin_from_url(referer)
+        if not ref_origin or not _is_origin_allowed(ref_origin, host, effective_scheme):
+            return "Origin uyuşmuyor."
+        return None
+
+    # 3. Origin and Referer both absent:
+    # If browser fetch metadata indicates a cross-origin context, reject.
+    sec_fetch_mode = headers.get("sec-fetch-mode", "").strip().lower()
+    if sec_fetch_mode and sec_fetch_site and sec_fetch_site not in ("same-origin", "none"):
+        return "Origin uyuşmuyor."
+
+    # Programmatic clients (curl, python SDK, CLI, TestClient) without browser fetch metadata
+    # are permitted when Host is valid and allowlisted.
     return None
 
 
@@ -257,7 +371,9 @@ class _LocalBoundary:
         if root and path.startswith(root):
             path = path[len(root):]
         if scope["type"] == "http" and path.startswith("/v1/"):
-            problem = _boundary_problem(Headers(scope=scope), scope["method"])
+            headers = Headers(scope=scope)
+            scheme = scope.get("scheme", "http")
+            problem = _boundary_problem(headers, scope["method"], scheme=scheme, scope=scope)
             if problem is not None:
                 await _error("INVALID_REQUEST", problem, 400)(scope, receive, send)
                 return
@@ -594,9 +710,21 @@ def _v2_session(request: Request, *, create: bool = False) -> str | None:
 
 
 def _v2_origin(request: Request) -> None:
-    problem = _boundary_problem(request.headers, request.method)
+    problem = _boundary_problem(request.headers, request.method, scheme=request.url.scheme, scope=request.scope)
     if problem is not None:
         raise APIError('INVALID_REQUEST', problem, 400)
+
+
+def _cookie_secure(request: Request) -> bool:
+    """Determine whether session cookies should have the Secure flag.
+
+    Under HTTPS localhost pilot (behind trusted Nginx TLS termination or direct TLS),
+    the Secure flag is mandatory. Under direct HTTP development mode, cookies remain
+    non-Secure so that local development workflows are not broken.
+    """
+    if os.getenv("QIT_SECURE_COOKIES", "").strip().lower() in ("1", "true", "yes", "on"):
+        return True
+    return _effective_scheme(request.headers, scope_scheme=request.url.scheme, scope=request.scope) == "https"
 
 
 def _editor_tab(request: Request) -> str:
@@ -689,7 +817,7 @@ async def production_editor_start(request: Request) -> JSONResponse:
         raise _v2_exception(exc) from exc
     response = JSONResponse(result)
     response.set_cookie('qit_production_v2', session, httponly=True, samesite='strict',
-                        secure=request.url.scheme == 'https', path='/v1/business/production', max_age=3600)
+                        secure=_cookie_secure(request), path='/v1/business/production', max_age=3600)
     return response
 
 
@@ -774,7 +902,7 @@ async def production_v2_preview(request: Request) -> JSONResponse:
         saved = v2_store.create(session, result['canonical_problem'], generation=generation)
         response = JSONResponse({**result, **saved})
         response.set_cookie('qit_production_v2', session, httponly=True, samesite='strict',
-                            secure=request.url.scheme == 'https', path='/v1/business/production', max_age=3600)
+                            secure=_cookie_secure(request), path='/v1/business/production', max_age=3600)
         return response
     except V2Error as exc:
         return _v2_error(exc.code, exc.issue, exc.status)
@@ -815,7 +943,7 @@ async def production_v2_invalidate(request: Request) -> JSONResponse:
     response = JSONResponse(result)
     if not existing:
         response.set_cookie('qit_production_v2', session, httponly=True, samesite='strict',
-                            secure=request.url.scheme == 'https', path='/v1/business/production', max_age=3600)
+                            secure=_cookie_secure(request), path='/v1/business/production', max_age=3600)
     return response
 
 

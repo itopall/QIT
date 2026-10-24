@@ -25,6 +25,11 @@ from qit_solver.model import parse_problem_dict
 from qit_solver.scheduling import SchedulingCandidate, ScheduledJob, validate_scheduling_candidate
 
 
+@pytest.fixture(autouse=True)
+def isolate_snapshot_store(monkeypatch):
+    monkeypatch.setattr(api, "v2_store", SnapshotStore())
+
+
 KINDS = ("machines", "jobs", "calendar", "metadata")
 
 

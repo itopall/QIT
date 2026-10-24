@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 from qit_solver.constants import (
@@ -95,6 +96,10 @@ def main(argv: list[str] | None = None) -> int:
     web_parser.add_argument("--version", action="version", version=f"QIT Solver {__version__}")
     web_parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
     web_parser.add_argument("--port", type=int, default=8000, help="Port (default: 8000)")
+    web_parser.add_argument("--uds", default=None,
+                            help="Bind to a UNIX domain socket path instead of TCP host:port (localhost pilot profile)")
+    web_parser.add_argument("--uds-perms", default="0660",
+                            help="Octal permissions for UNIX domain socket (default: 0660; rejects world-writable permissions)")
     web_parser.add_argument("--allow-non-loopback", action="store_true",
                             help="Allow binding a non-loopback address, e.g. inside a port-forwarded container "
                                  "(no authentication; /v1 still requires a loopback Host header)")
@@ -104,6 +109,64 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "web":
         import uvicorn
         import socket
+        if args.uds:
+            uds_path = os.path.abspath(args.uds)
+            parent_dir = os.path.dirname(uds_path)
+            if not os.path.isdir(parent_dir):
+                print(f"QIT başlatılamadı: Soket dizini mevcut değil: {parent_dir}", file=sys.stderr)
+                return 2
+
+            try:
+                perms = int(args.uds_perms, 8)
+            except ValueError:
+                print(f"QIT başlatılamadı: Geçersiz soket izinleri: {args.uds_perms}", file=sys.stderr)
+                return 2
+
+            if perms & 0o002:
+                print(f"QIT başlatılamadı: Güvensiz soket izinleri ({args.uds_perms}). "
+                      "Diğer kullanıcıların yazma iznine (world-writable) izin verilmez.", file=sys.stderr)
+                return 2
+
+            if os.path.exists(uds_path):
+                test_sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                try:
+                    test_sock.connect(uds_path)
+                    test_sock.close()
+                    print(f"QIT başlatılamadı: {uds_path} soketi kullanımda.", file=sys.stderr)
+                    return 2
+                except OSError:
+                    try:
+                        os.unlink(uds_path)
+                    except OSError as exc:
+                        print(f"QIT başlatılamadı: Eski soket {uds_path} silinemedi ({exc.strerror}).", file=sys.stderr)
+                        return 2
+
+            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            old_umask = os.umask(0o027)
+            try:
+                sock.bind(uds_path)
+                os.chmod(uds_path, perms)
+                sock.listen(2048)
+            except OSError as exc:
+                print(f"QIT başlatılamadı: {uds_path} soketine bağlanılamadı ({exc.strerror}).", file=sys.stderr)
+                return 2
+            finally:
+                os.umask(old_umask)
+
+            print(f"QIT running on unix socket {uds_path} (mode: {oct(perms)})", flush=True)
+            try:
+                uvicorn.run("qit_solver.api:app", fd=sock.fileno(), workers=1)
+            finally:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
+                if os.path.exists(uds_path):
+                    try:
+                        os.unlink(uds_path)
+                    except OSError:
+                        pass
+            return 0
         if not _is_loopback(args.host) and not args.allow_non_loopback:
             print(f"QIT başlatılamadı: {args.host} loopback adresi değil. Web arayüzünde kimlik doğrulaması yoktur; "
                   "yalnızca 127.0.0.1, ::1 veya localhost kullanın (bilinçli olarak açmak için --allow-non-loopback).",
