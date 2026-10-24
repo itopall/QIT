@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-import json
-import math
-import secrets
 import hashlib
+import ipaddress
+import json
+import logging
+import math
+import os
+import secrets
 import uuid
 from typing import Any
 
@@ -63,8 +66,17 @@ async def api_error_handler(_request: Request, exc: APIError) -> JSONResponse:
     return _error(exc.code, exc.message, exc.status, exc.details)
 
 
+logger = logging.getLogger("qit_solver.api")
+
+
 @app.exception_handler(Exception)
-async def unexpected_error_handler(_request: Request, _exc: Exception) -> JSONResponse:
+async def unexpected_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception(
+        "Unexpected server error during %s %s: %s",
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+    )
     return _error("INTERNAL_ERROR", "Internal service error", 500)
 
 
@@ -72,30 +84,164 @@ _LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 JSON_BODY_LIMIT = 2 * 1024 * 1024
 
 
-def _host_name(host: str) -> str | None:
-    """Host name of a Host header value; None if malformed. IPv6 literals must be bracketed."""
-    host = host.strip().lower()
-    if host.startswith("["):
-        name, bracket, rest = host[1:].partition("]")
-        if not bracket or rest and not rest.startswith(":"):
-            return None
-        port = rest[1:]
-    else:
-        name, _, port = host.partition(":")
-    if port and not port.isdecimal():
+def _parse_host(val: str, allow_unbracketed_ipv6: bool = False) -> tuple[str, int | None] | None:
+    """Parse and validate a host[:port] string.
+
+    Returns (normalized_host, port_or_none) or None if malformed or containing
+    forbidden characters (wildcards, paths, credentials, spaces, etc.).
+    """
+    val = val.strip().lower()
+    if not val or any(c in val for c in ("*", "?", "/", "\\", "%", " ", "\t", "\r", "\n", "@")):
         return None
-    return name or None
+    port_str: str | None = None
+    if val.startswith("["):
+        name, bracket, rest = val[1:].partition("]")
+        if not bracket or (rest and not rest.startswith(":")):
+            return None
+        port_str = rest[1:] if rest.startswith(":") else None
+        try:
+            name = str(ipaddress.IPv6Address(name))
+        except ValueError:
+            return None
+    elif allow_unbracketed_ipv6 and ":" in val:
+        try:
+            name = str(ipaddress.IPv6Address(val))
+            port_str = None
+        except ValueError:
+            name, sep, port_str = val.partition(":")
+            if not sep:
+                port_str = None
+            try:
+                name = str(ipaddress.IPv4Address(name))
+            except ValueError:
+                labels = name.split(".")
+                for l in labels:
+                    if not l or len(l) > 63 or l.startswith("-") or l.endswith("-") or not all(c.isalnum() or c == "-" for c in l):
+                        return None
+    else:
+        name, sep, port_str = val.partition(":")
+        if not sep:
+            port_str = None
+        try:
+            name = str(ipaddress.IPv4Address(name))
+        except ValueError:
+            labels = name.split(".")
+            for l in labels:
+                if not l or len(l) > 63 or l.startswith("-") or l.endswith("-") or not all(c.isalnum() or c == "-" for c in l):
+                    return None
+    if port_str is not None:
+        if not port_str.isdecimal():
+            return None
+        port = int(port_str)
+        if not (1 <= port <= 65535):
+            return None
+    else:
+        port = None
+    return name, port
+
+
+def _get_allowed_hosts() -> frozenset[tuple[str, int | None]]:
+    """Parse QIT_ALLOWED_HOSTS into a set of (host, optional_port). Fails closed on any invalid entry."""
+    raw = os.getenv("QIT_ALLOWED_HOSTS", "").strip()
+    if not raw:
+        return frozenset()
+    allowed: set[tuple[str, int | None]] = set()
+    for item in raw.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        parsed = _parse_host(item, allow_unbracketed_ipv6=True)
+        if parsed is None:
+            logger.warning("Invalid entry in QIT_ALLOWED_HOSTS: %r; failing closed.", item)
+            return frozenset()
+        allowed.add(parsed)
+    return frozenset(allowed)
+
+
+def _is_host_allowed(req_host: str, req_port: int | None) -> bool:
+    """Check if request host and port match loopback or explicitly configured QIT_ALLOWED_HOSTS."""
+    if req_host in _LOCAL_HOSTS:
+        return True
+    for allowed_host, allowed_port in _get_allowed_hosts():
+        if allowed_host == req_host:
+            if allowed_port is None or allowed_port == req_port:
+                return True
+    return False
+
+
+def _parse_origin(val: str) -> str | None:
+    """Parse and normalize an Origin string (scheme://host[:port]).
+
+    Returns normalized origin or None if invalid or contains path/query/wildcards.
+    """
+    val = val.strip().lower()
+    if not val or any(c in val for c in ("*", "?", " ", "\t", "\r", "\n", "@")):
+        return None
+    if val.startswith("http://"):
+        scheme = "http"
+        rest = val[len("http://"):]
+    elif val.startswith("https://"):
+        scheme = "https"
+        rest = val[len("https://"):]
+    else:
+        return None
+    if "/" in rest or "?" in rest or "#" in rest:
+        return None
+    parsed = _parse_host(rest, allow_unbracketed_ipv6=False)
+    if not parsed:
+        return None
+    host_part, port = parsed
+    formatted_host = f"[{host_part}]" if ":" in host_part else host_part
+    return f"{scheme}://{formatted_host}:{port}" if port is not None else f"{scheme}://{formatted_host}"
+
+
+def _get_allowed_origins() -> frozenset[str]:
+    """Parse QIT_ALLOWED_ORIGINS into normalized origin strings. Fails closed on any invalid entry."""
+    raw = os.getenv("QIT_ALLOWED_ORIGINS", "").strip()
+    if not raw:
+        return frozenset()
+    allowed: set[str] = set()
+    for item in raw.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        parsed = _parse_origin(item)
+        if parsed is None:
+            logger.warning("Invalid entry in QIT_ALLOWED_ORIGINS: %r; failing closed.", item)
+            return frozenset()
+        allowed.add(parsed)
+    return frozenset(allowed)
+
+
+def _is_origin_allowed(origin: str, host_header: str) -> bool:
+    """Check if origin matches the request host (same-origin) or explicitly configured QIT_ALLOWED_ORIGINS."""
+    parsed_origin = _parse_origin(origin)
+    if not parsed_origin:
+        return False
+    host_norm = host_header.strip().lower()
+    if parsed_origin in (f"http://{host_norm}", f"https://{host_norm}"):
+        return True
+    if parsed_origin in _get_allowed_origins():
+        return True
+    return False
+
+
+def _host_name(host: str) -> str | None:
+    """Host name of a Host header value; None if malformed. Retained for backward compatibility."""
+    parsed = _parse_host(host, allow_unbracketed_ipv6=False)
+    return parsed[0] if parsed else None
 
 
 def _boundary_problem(headers: Any, method: str) -> str | None:
-    """Reject non-loopback Host (DNS rebinding) and foreign Origin on state-changing requests."""
+    """Reject non-allowlisted Host (DNS rebinding) and foreign Origin on state-changing requests."""
     host = headers.get("host", "")
-    if _host_name(host) not in _LOCAL_HOSTS:
+    parsed_host = _parse_host(host, allow_unbracketed_ipv6=False)
+    if not parsed_host or not _is_host_allowed(parsed_host[0], parsed_host[1]):
         return "Yerel host gerekli."
     origin = headers.get("origin")
-    if method not in ("GET", "HEAD", "OPTIONS") and origin is not None and \
-            origin.lower() not in (f"http://{host.lower()}", f"https://{host.lower()}"):
-        return "Origin uyuşmuyor."
+    if method not in ("GET", "HEAD", "OPTIONS") and origin is not None:
+        if not _is_origin_allowed(origin, host):
+            return "Origin uyuşmuyor."
     return None
 
 
