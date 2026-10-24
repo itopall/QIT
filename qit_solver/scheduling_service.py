@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from qit_solver.exceptions import SolutionValidationError, SolverExecutionError
+from qit_solver.optimality import INJECTED_CANDIDATE, SOLVER_EXECUTION, _mint_exact_execution_proof
 from qit_solver.registry import SolverRegistry, create_default_registry
 from qit_solver.scheduling import (EXACT_AUTO_THRESHOLD, EXACT_SAFETY_BOUND,
     SchedulingCandidate, SchedulingProblem, estimate_exact_complexity,
@@ -24,9 +25,12 @@ class SchedulingResult:
     solution: List[Dict[str, Any]]
     metadata: Dict[str, Any]
     problem: Optional[Dict[str, Any]] = None
+    # Process-local exact execution proof (qit_solver.optimality); never serialized, compared or shown.
+    execution_proof: Any = field(default=None, repr=False, compare=False)
 
     def to_dict(self) -> Dict[str, Any]:
         data = vars(self).copy()
+        data.pop("execution_proof")
         if self.problem is None:
             data.pop("problem")
         return data
@@ -46,9 +50,12 @@ class SchedulingCompetitionResult:
     winner_validation_status: Optional[str]
     skipped_solvers: Dict[str, str]
     problem: Optional[Dict[str, Any]] = None
+    # Process-local exact execution proof (qit_solver.optimality); never serialized, compared or shown.
+    winner_execution_proof: Any = field(default=None, repr=False, compare=False)
 
     def to_dict(self) -> Dict[str, Any]:
         d = vars(self).copy()
+        d.pop("winner_execution_proof")
         d.update({"requested_solver_mode": self.requested_mode, "selected_solver": self.winner_solver,
                   "validation_status": self.winner_validation_status or "INVALID",
                   "objective_name": "makespan", "objective_value": self.winner_recalculated_objective,
@@ -91,6 +98,7 @@ def scheduling_competition(
         skipped["quantum_local"] = "Unsupported capability for parallel_machine_scheduling"
     records: List[Dict[str, Any]] = []
     successful = []
+    proofs: Dict[int, Any] = {}
     inputs = [(c.solver_id, c) for c in candidate_pool_injected] if candidate_pool_injected is not None else [(sid, None) for sid in ids]
     for sid, supplied in inputs:
         try:
@@ -118,6 +126,8 @@ def scheduling_competition(
                       "validation_report": report.to_dict(), "solver_metadata": candidate.metadata}
             records.append(record)
             if record["is_accepted"]:
+                if supplied is None:
+                    proofs[id(record)] = _mint_exact_execution_proof(problem, adapter, record["solution"])
                 successful.append(record)
         except Exception as exc:
             records.append({"solver_id": sid, "solver_status": "FAILED", "is_accepted": False,
@@ -134,7 +144,8 @@ def scheduling_competition(
                                        winner["recalculated_objective"] if winner else None,
                                        winner["solution"] if winner else None,
                                        "VALID" if winner else None, skipped,
-                                       problem.to_dict() if problem.machine_calendars is not None else None)
+                                       problem.to_dict() if problem.machine_calendars is not None else None,
+                                       proofs.get(id(winner)) if winner else None)
 
 
 def solve_scheduling(problem: SchedulingProblem, solver_id: str = "auto",
@@ -164,10 +175,14 @@ def solve_scheduling(problem: SchedulingProblem, solver_id: str = "auto",
     metadata = dict(winner_record.get("solver_metadata") or {})
     metadata.update({"estimated_exact_complexity": comp.estimated_exact_complexity,
                      "threshold": comp.threshold,
-                     "selection_reason": f"{solver_id}: selected {comp.winner_solver} from complexity {comp.estimated_exact_complexity}"})
+                     "selection_reason": f"{solver_id}: selected {comp.winner_solver} from complexity {comp.estimated_exact_complexity}",
+                     # Set after solver metadata so an injected candidate cannot claim service execution.
+                     "solver_status": winner_record.get("solver_status"),
+                     "candidate_source": INJECTED_CANDIDATE if candidate is not None else SOLVER_EXECUTION})
     if solver_id == "compare":
         metadata["competition"] = comp.to_dict()
     return SchedulingResult(problem.problem_id, problem.problem_type, solver_id, comp.winner_solver,
                             "VALID", "makespan", comp.winner_recalculated_objective,
                             comp.winner_solution, metadata,
-                            problem.to_dict() if problem.machine_calendars is not None else None)
+                            problem.to_dict() if problem.machine_calendars is not None else None,
+                            comp.winner_execution_proof)

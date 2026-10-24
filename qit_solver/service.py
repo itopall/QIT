@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional
 
 from qit_solver.competition import (
@@ -29,6 +29,7 @@ from qit_solver.exceptions import (
 )
 from qit_solver.execution_plan import ExecutionPlan, build_execution_plan
 from qit_solver.model import ResourceAllocationProblem
+from qit_solver.optimality import INJECTED_CANDIDATE, SOLVER_EXECUTION, _mint_exact_execution_proof
 from qit_solver.scheduling import SchedulingProblem, SchedulingCandidate, validate_scheduling_candidate
 from qit_solver.registry import SolverRegistry, create_default_registry
 from qit_solver.selector import SolverDecision, compute_exact_search_space, select_solver
@@ -59,6 +60,8 @@ class SolverResult:
     objective_integrity_status: str = "MATCH"
     is_objective_consistent: Optional[bool] = True
     metadata: Optional[Dict[str, Any]] = None
+    # Process-local exact execution proof (qit_solver.optimality); never serialized, compared or shown.
+    execution_proof: Any = field(default=None, repr=False, compare=False)
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert result to clean JSON-serializable dictionary."""
@@ -254,6 +257,8 @@ def solve_competition(
                     metadata=cand.metadata,
                 )
                 rec = validate_and_record_candidate(problem, cand_fixed, claimed_solver_id=sid)
+                if rec.is_accepted:
+                    rec = replace(rec, execution_proof=_mint_exact_execution_proof(problem, adapter, rec.assignment))
                 records.append(rec)
             except Exception as exc:
                 records.append(
@@ -409,6 +414,8 @@ def solve(
         result_metadata["selection_reason"] = (
             f"Evaluated precomputed candidate with provenance '{candidate_solver}'."
         )
+        # Set after caller metadata so an injected candidate cannot claim service execution.
+        result_metadata["candidate_source"] = INJECTED_CANDIDATE
 
         return SolverResult(
             problem_id=problem.problem_id,
@@ -460,6 +467,7 @@ def solve(
         result_metadata["exact_selection_threshold"] = threshold
         result_metadata["selection_reason"] = comp_res.execution_plan.reason
         result_metadata["competition"] = comp_res.to_dict()
+        result_metadata["candidate_source"] = SOLVER_EXECUTION
 
         return SolverResult(
             problem_id=problem.problem_id,
@@ -475,7 +483,7 @@ def solve(
             validation_report=winner_record.validation_report,
             objective_integrity_status=winner_record.objective_integrity_status,
             is_objective_consistent=winner_record.validation_report.is_objective_consistent,
-            metadata=result_metadata,
+            metadata=result_metadata,            execution_proof=winner_record.execution_proof,
         )
 
     # Standard solve mode (auto, exact_reference, classical_heuristic)
@@ -532,6 +540,7 @@ def solve(
     result_metadata["estimated_exact_search_space"] = estimated_search_space
     result_metadata["exact_selection_threshold"] = threshold
     result_metadata["selection_reason"] = comp_res.execution_plan.reason
+    result_metadata["candidate_source"] = SOLVER_EXECUTION
 
     return SolverResult(
         problem_id=problem.problem_id,
@@ -547,5 +556,5 @@ def solve(
         validation_report=winner_record.validation_report,
         objective_integrity_status=winner_record.objective_integrity_status,
         is_objective_consistent=winner_record.validation_report.is_objective_consistent,
-        metadata=result_metadata,
+        metadata=result_metadata,        execution_proof=winner_record.execution_proof,
     )

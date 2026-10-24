@@ -7,6 +7,7 @@ from typing import Any
 
 from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import ResourceAllocationProblem, parse_problem_dict
+from qit_solver.optimality import PROVEN_OPTIMAL, optimality_scope, proof_status
 from qit_solver.scheduling import SchedulingProblem, ScheduledJob, SchedulingCandidate, validate_scheduling_candidate
 from qit_solver.service import solve
 from qit_solver.validator import CandidateAssignment, validate_candidate_solution
@@ -74,17 +75,17 @@ def analyze(problem: ResourceAllocationProblem | SchedulingProblem, result: Any)
         summary = [f"Çözüm geçerli. Tüm işler {_fmt(makespan)} zaman biriminde tamamlanmaktadır."]
         summary += [f"{m['machine']} kullanım oranı %{_fmt(m['utilization_percent'])}." for m in machines]
         objective_name = 'makespan'
-    # A caller supplied candidate can claim OPTIMAL; only the service's completed
-    # exhaustive solver metadata is accepted as a proof signal.
-    metadata = data.get('metadata') or {}
-    proven = solver == 'exact_reference' and data.get('solver_status', 'OPTIMAL') == 'OPTIMAL' and metadata.get('method') in ('exhaustive_enumeration', 'exhaustive_order_and_machine_enumeration')
-    if isinstance(problem, SchedulingProblem) and problem.machine_calendars is not None:
-        proven = proven and metadata.get('search_complete') is True
+    # Shared proof rule: a caller supplied candidate or a bare solver name never proves optimality.
+    proven = proof_status(problem, result, report) == PROVEN_OPTIMAL
+    scope = optimality_scope(problem)
     optimality = 'PROVEN_MODEL_OPTIMUM' if proven else 'NOT_PROVEN'
     summary.append('Bu çözüm mevcut matematiksel model için optimaldir.' if proven else 'Geçerli bir çözüm bulundu; global optimum olduğu kanıtlanmamıştır.')
+    if scope['not_enforced_input_fields']:
+        summary.append(scope['statement_tr'])
     return {'problem_id': problem.problem_id, 'problem_type': problem.problem_type, 'solver': solver,
             'validation_status': 'VALID', 'objective_name': objective_name,
             'objective_value': report.recalculated_objective, 'optimality_status': optimality,
+            'optimality_scope': scope,
             'quantum_status': 'EXPERIMENTAL_ONLY' if solver == 'quantum_local' else None,
             'summary': summary, 'metrics': metrics}
 

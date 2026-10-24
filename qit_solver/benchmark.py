@@ -19,6 +19,7 @@ from qit_solver.constants import EXACT_REFERENCE_SOLVER_ID, QUANTUM_LOCAL_SOLVER
 from qit_solver.exceptions import ProblemValidationError, SolverExecutionError
 from qit_solver.lower_bound import METHOD as LOWER_BOUND_METHOD, RELATIVE_TOLERANCE, gap_fields, lp_lower_bound
 from qit_solver.model import parse_problem_dict
+from qit_solver.optimality import PROVEN_OPTIMAL, optimality_scope, proof_status, reported_solver_status
 from qit_solver.registry import create_default_registry
 from qit_solver.scheduling import estimate_exact_complexity
 from qit_solver.selector import compute_exact_search_space
@@ -101,14 +102,14 @@ def worker():
             from qit_solver.scheduling import ScheduledJob, SchedulingCandidate, validate_scheduling_candidate
             entries = [ScheduledJob(**entry) for entry in data["solution"]]
             independent = validate_scheduling_candidate(problem, SchedulingCandidate(
-                entries, request["solver"], "OPTIMAL" if request["solver"] == "exact_reference" else "SUCCESS", data["objective_value"]))
+                entries, request["solver"], reported_solver_status(data) or "UNKNOWN", data["objective_value"]))
             verified = independent.is_feasible and independent.is_structurally_valid and independent.objective_integrity_status == "MATCH"
             objective = independent.recalculated_objective
-        solver_status = data.get("solver_status", "OPTIMAL" if request["solver"] == "exact_reference" else "SUCCESS")
+        solver_status = reported_solver_status(data) or "UNKNOWN"
         payload = {"status": "SUCCESS" if verified else "INVALID", "solver_status": solver_status,
                    "validator_status": independent.validation_status, "objective": objective if verified else None,
                    "signature": hashlib.sha256(json.dumps(data.get("assignment", data.get("solution")), sort_keys=True).encode()).hexdigest() if verified else None,
-                   "proof_status": "PROVEN_OPTIMAL" if verified and solver_status == "OPTIMAL" else "NONE",
+                   "proof_status": proof_status(problem, result, independent) if verified else "NONE",
                    "reason": None if verified else str(independent.error_messages)}
         if "seed" in request:
             payload["feasible"] = independent.is_feasible and independent.is_structurally_valid
@@ -237,7 +238,8 @@ def run(output: Path, seed: int, repeats: int, timeout: float, total: float, mem
 def evidence_class(solver, result):
     if result["status"] != "SUCCESS":
         return "NO_VALID_SOLUTION"
-    if result["proof_status"] == "PROVEN_OPTIMAL":
+    # The worker's shared proof rule already requires exact_reference; contradictory rows never upgrade.
+    if result["proof_status"] == PROVEN_OPTIMAL and solver == EXACT_REFERENCE_SOLVER_ID:
         return "VALIDATED_PROVEN_OPTIMAL"
     return "VALIDATED_FEASIBLE_LOCAL_SIMULATOR" if solver == QUANTUM_LOCAL_SOLVER_ID else "VALIDATED_FEASIBLE_HEURISTIC"
 
@@ -381,6 +383,7 @@ def _external_payload(problem_path, raw, problem, registry, solvers, seed, repea
             s["gap_to_proven_exact"] = s["objective"] - proven if s["objective"] is not None and proven is not None else None
     payload = {"mode": "external_problem", "problem_path": str(problem_path), "instance_sha256": digest,
                "problem_id": problem.problem_id, "family": problem.problem_type, "exact_search_bound": space,
+               "optimality_scope": optimality_scope(problem),
                "tasks": len(raw.get("tasks", raw.get("jobs", []))),
                "logical_variables": sum(len(problem.get_eligible_options(t)) for t in problem.tasks) if allocation else None,
                "feasible_assignment_count": _feasible_assignment_count(problem, space),

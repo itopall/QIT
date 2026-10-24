@@ -55,6 +55,7 @@ function renderProductionPreview(data){
     node.append(el('p',`Ufuk: ${p.horizon} · Birim: ${p.time_unit} · SHA-256: ${data.canonical_sha256}`));
     table(node,['Makine','Tür','Başlangıç','Bitiş'],Object.entries(p.machine_calendars).flatMap(([m,c])=>['available','maintenance'].flatMap(kind=>(c[kind]||[]).map(([a,b])=>[m,kind,a,b]))));
     table(node,['İş','Release','Due'],p.jobs.map(j=>[j,p.release_times?.[j]??'—',p.due_dates?.[j]??'—']));
+    if(p.due_dates&&Object.keys(p.due_dates).length)node.append(el('p','Due (teslim tarihi) değerleri yalnızca bilgi amaçlıdır: optimizasyonda kısıt veya amaç olarak kullanılmaz; plan teslim tarihlerini garanti etmez.','message warning'));
   }
   for(const problem of data.issues||[]){
     const location=[problem.file,problem.sheet,problem.cell||[problem.row,problem.column].filter(x=>x!=null).join(':')].filter(Boolean).join(' · ');

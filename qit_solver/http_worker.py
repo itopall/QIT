@@ -6,10 +6,11 @@ import sys
 import time
 
 from qit_solver.benchmark import evidence_class
-from qit_solver.constants import EXACT_REFERENCE_SOLVER_ID, QUANTUM_LOCAL_SOLVER_ID
+from qit_solver.constants import QUANTUM_LOCAL_SOLVER_ID
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
 from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import parse_problem_dict
+from qit_solver.optimality import optimality_scope, proof_status, reported_solver_status
 from qit_solver.scheduling import ScheduledJob, SchedulingCandidate, validate_scheduling_candidate
 from qit_solver.service import solve
 from qit_solver.validator import CandidateAssignment, validate_candidate_solution
@@ -38,11 +39,12 @@ LIMITATIONS = {
 }
 
 
-def _evidence(data, report, seconds):
+def _evidence(problem, result, report, seconds):
     """Summary built only after the worker's own independent revalidation succeeded."""
+    data = result.to_dict()
     solver = data["selected_solver"]
-    status = data.get("solver_status") or ("OPTIMAL" if solver == EXACT_REFERENCE_SOLVER_ID else "SUCCESS")
-    proof = "PROVEN_OPTIMAL" if solver == EXACT_REFERENCE_SOLVER_ID and status == "OPTIMAL" else "NONE"
+    status = reported_solver_status(data) or "UNKNOWN"
+    proof = proof_status(problem, result, report)
     category = evidence_class(solver, {"status": "SUCCESS", "proof_status": proof})
     return {"solver": solver, "requested_solver": data.get("requested_solver_mode", solver), "solver_status": status,
             "objective_name": data["objective_name"], "objective": report.recalculated_objective,
@@ -51,7 +53,7 @@ def _evidence(data, report, seconds):
             "validation": "worker_independent_revalidation", "proof_status": proof,
             "evidence_class": category, "solver_wall_seconds": seconds,
             "seed": (data.get("metadata") or {}).get("seed") if solver == QUANTUM_LOCAL_SOLVER_ID else None,
-            "limitations": LIMITATIONS[category]}
+            "limitations": LIMITATIONS[category], "optimality_scope": optimality_scope(problem)}
 
 
 def run(request):
@@ -59,11 +61,13 @@ def run(request):
     kind = request["kind"]
     if kind == "solve":
         started = time.perf_counter()
-        data = solve(problem, solver_id=request["solver"], quantum_config=request["quantum"]).to_dict()
+        # The proof lives on the in-process result object only, never on the JSON returned below.
+        result = solve(problem, solver_id=request["solver"], quantum_config=request["quantum"])
+        data = result.to_dict()
         seconds = time.perf_counter() - started
         report = _verify(problem, data)
         if request.get("evidence"):
-            data["evidence"] = _evidence(data, report, seconds)
+            data["evidence"] = _evidence(problem, result, report, seconds)
         return data
     if kind == "decision_solve":
         data = solve_and_analyze(problem, request["solver"])

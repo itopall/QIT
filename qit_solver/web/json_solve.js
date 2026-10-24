@@ -44,6 +44,7 @@ function render(result) {
   pair(dl, 'Çözücü Süresi', seconds(ev.solver_wall_seconds));
   if (ev.seed !== null && ev.seed !== undefined) pair(dl, 'Seed', ev.seed);
   node.append(dl, el('p', (EVIDENCE[ev.evidence_class] || ev.evidence_class) + ': ' + (LIMITS[ev.evidence_class] || ev.limitations), 'muted'));
+  if (ev.optimality_scope) node.append(el('p', 'Optimumluk kapsamı: ' + ev.optimality_scope.statement_tr, ev.optimality_scope.not_enforced_input_fields?.length ? 'message warning optimality-scope' : 'muted optimality-scope'));
   if (ev.solver === 'quantum_local') {
     node.append(el('h3', 'Kuantum simülasyonu'));
     table(node, ['Arka uç', 'Toplam shot', 'Uygulanabilir örnek oranı', 'Yapısal geçerli örnek oranı'],

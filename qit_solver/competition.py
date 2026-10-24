@@ -36,6 +36,8 @@ class CandidateRecord:
     rejection_reason: Optional[str]
     is_execution_failure: bool = False
     execution_error: Optional[str] = None
+    # Process-local exact execution proof (qit_solver.optimality); never serialized, compared or shown.
+    execution_proof: Any = field(default=None, repr=False, compare=False)
 
     def to_dict(self) -> Dict[str, Any]:
         d: Dict[str, Any] = {
