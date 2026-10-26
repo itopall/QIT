@@ -15,6 +15,8 @@ from qit_solver.constants import (
     AUTO_SOLVER_ID,
     CLASSICAL_HEURISTIC_SOLVER_ID,
     COMPARE_MODE,
+    CONTROL_SOLVER_IDS,
+    CP_SAT_SOLVER_ID,
     DEFAULT_EXACT_SAFETY_GUARD,
     DEFAULT_EXACT_SEARCH_SPACE_LIMIT,
     EXACT_REFERENCE_SOLVER_ID,
@@ -32,7 +34,12 @@ from qit_solver.execution_plan import ExecutionPlan, build_execution_plan
 from qit_solver.model import ResourceAllocationProblem
 from qit_solver.optimality import INJECTED_CANDIDATE, SOLVER_EXECUTION, _mint_exact_execution_proof
 from qit_solver.scheduling import SchedulingProblem, SchedulingCandidate, validate_scheduling_candidate
-from qit_solver.registry import SolverRegistry, create_default_registry
+from qit_solver.registry import (
+    SolverRegistry,
+    create_default_registry,
+    register_control_solvers,
+    register_cp_sat_solver,
+)
 from qit_solver.selector import SolverDecision, compute_exact_search_space, select_solver
 from qit_solver.validator import (
     OBJECTIVE_INTEGRITY_MATCH,
@@ -110,6 +117,23 @@ def validate_and_record_candidate(
     Boundary rule: Never trust solver status, solver-reported objective, or claimed feasibility.
     """
     effective_solver_id = candidate.solver_id or claimed_solver_id or "unknown"
+
+    if candidate.assignment is None:
+        return CandidateRecord(
+            solver_id=effective_solver_id,
+            solver_status=candidate.solver_status or "UNKNOWN",
+            assignment=None,
+            solver_reported_objective=candidate.solver_reported_objective,
+            solver_metadata=dict(candidate.metadata) if candidate.metadata is not None else None,
+            validation_report=None,
+            recalculated_objective=None,
+            objective_integrity_status="UNCHECKED",
+            is_accepted=False,
+            rejection_reason=f"Solver returned no assignment (status: {candidate.solver_status or 'UNKNOWN'})",
+            is_execution_failure=False,
+            execution_error=None,
+        )
+
     report = validate_problem_candidate(problem, candidate)
 
     is_accepted = True
@@ -158,6 +182,8 @@ def solve_competition(
     candidate_pool_injected: Optional[List[CandidateAssignment]] = None,
     include_quantum: bool = False,
     quantum_config: Optional[Dict[str, Any]] = None,
+    cp_sat_config: Optional[Dict[str, Any]] = None,
+    prefer_cp_sat: bool = True,
 ) -> CompetitionResult:
     """Execute multi-solver competition according to structured execution plan.
 
@@ -176,6 +202,10 @@ def solve_competition(
                                       include_quantum=include_quantum)
     if registry is None:
         registry = create_default_registry()
+    if requested_mode in CONTROL_SOLVER_IDS and not registry.has(requested_mode):
+        register_control_solvers(registry)
+    if requested_mode == CP_SAT_SOLVER_ID and not registry.has(requested_mode):
+        register_cp_sat_solver(registry)
 
     plan = build_execution_plan(
         problem=problem,
@@ -184,6 +214,7 @@ def solve_competition(
         safety_guard=safety_guard,
         allow_unsafe_exact=allow_unsafe_exact,
         include_quantum=include_quantum,
+        prefer_cp_sat=prefer_cp_sat,
     )
 
 
@@ -244,7 +275,13 @@ def solve_competition(
 
             # Execute with failure isolation
             try:
-                cand = adapter.solve(problem, config=quantum_config if sid == QUANTUM_LOCAL_SOLVER_ID else None)
+                if sid == CP_SAT_SOLVER_ID:
+                    solver_cfg = cp_sat_config
+                elif sid == QUANTUM_LOCAL_SOLVER_ID or sid in CONTROL_SOLVER_IDS:
+                    solver_cfg = quantum_config
+                else:
+                    solver_cfg = None
+                cand = adapter.solve(problem, config=solver_cfg)
                 # Verify that candidate provenance matches the executed adapter
                 if cand.solver_id and cand.solver_id != sid:
                     raise SolverExecutionError(
@@ -259,7 +296,7 @@ def solve_competition(
                 )
                 rec = validate_and_record_candidate(problem, cand_fixed, claimed_solver_id=sid)
                 if rec.is_accepted:
-                    rec = replace(rec, execution_proof=_mint_exact_execution_proof(problem, adapter, rec.assignment))
+                    rec = replace(rec, execution_proof=_mint_exact_execution_proof(problem, adapter, rec.assignment, cand.solver_status))
                 records.append(rec)
             except Exception as exc:
                 records.append(
@@ -327,6 +364,8 @@ def solve(
     registry: Optional[SolverRegistry] = None,
     include_quantum: bool = False,
     quantum_config: Optional[Dict[str, Any]] = None,
+    cp_sat_config: Optional[Dict[str, Any]] = None,
+    prefer_cp_sat: bool = True,
 ) -> SolverResult:
     """Solve a canonical problem, independently validate the candidate, and return structured result.
 
@@ -370,6 +409,8 @@ def solve(
 
     if registry is None:
         registry = create_default_registry()
+    if solver_id in CONTROL_SOLVER_IDS and not registry.has(solver_id):
+        register_control_solvers(registry)
 
     # If candidate is directly provided (Task 1 / Task 2 test seam)
     if candidate is not None:
@@ -447,12 +488,19 @@ def solve(
             registry=registry,
             include_quantum=include_quantum,
             quantum_config=quantum_config,
+            cp_sat_config=cp_sat_config,
+            prefer_cp_sat=prefer_cp_sat,
         )
 
         if comp_res.winner_solver is None or comp_res.winner_assignment is None:
             exact_rec = next((r for r in comp_res.candidates if r.solver_id == EXACT_REFERENCE_SOLVER_ID), None)
             if exact_rec and isinstance(exact_rec.execution_exception, InfeasibleAllocationError):
                 raise exact_rec.execution_exception
+            cp_sat_rec = next((r for r in comp_res.candidates if r.solver_id == CP_SAT_SOLVER_ID), None)
+            if cp_sat_rec and cp_sat_rec.solver_status == "INFEASIBLE":
+                raise InfeasibleAllocationError(
+                    f"Problem proved infeasible by solver '{cp_sat_rec.solver_id}'."
+                )
             raise SolverExecutionError(
                 f"Competition mode failed: no valid candidate solution produced across {comp_res.candidate_count} candidates "
                 f"({comp_res.accepted_candidate_count} accepted, {comp_res.rejected_candidate_count} rejected, "
@@ -510,6 +558,8 @@ def solve(
         allow_unsafe_exact=allow_unsafe_exact,
         registry=registry,
         quantum_config=quantum_config,
+        cp_sat_config=cp_sat_config,
+        prefer_cp_sat=prefer_cp_sat,
     )
 
     if comp_res.winner_solver is None or comp_res.winner_assignment is None:
@@ -523,6 +573,18 @@ def solve(
                     f"Solver '{first_record.solver_id}' failed: {first_record.execution_error or first_record.rejection_reason}"
                 )
             if not first_record.is_accepted:
+                if first_record.solver_status == "INFEASIBLE":
+                    raise InfeasibleAllocationError(
+                        f"Problem proved infeasible by solver '{first_record.solver_id}'."
+                    )
+                if first_record.solver_status == "TIMEOUT":
+                    raise SolverExecutionError(
+                        f"SOLVER_TIMEOUT: Solver '{first_record.solver_id}' timed out before finding a feasible solution."
+                    )
+                if first_record.solver_status == "UNKNOWN":
+                    raise SolverExecutionError(
+                        f"SOLVER_UNKNOWN: Solver '{first_record.solver_id}' returned UNKNOWN status without finding a feasible solution."
+                    )
                 if first_record.validation_report and not first_record.validation_report.is_feasible:
                     raise SolutionValidationError(
                         f"Candidate solution from solver '{first_record.solver_id}' failed independent validation: "

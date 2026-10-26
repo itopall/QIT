@@ -1,0 +1,1866 @@
+{
+  "metadata": {
+    "campaign_type": "BOUNDED_ADVERSARIAL_BENCHMARK_DISCOVERY",
+    "completed_at": "2026-10-26T04:27:48.117946+00:00",
+    "cp_sat_time_limit_seconds": 15.0,
+    "duration_seconds": 7.327258110046387,
+    "generator_version": "1.0.0-adversarial",
+    "started_at": "2026-10-26T04:27:40.790686+00:00",
+    "task_id": "TASK_OPT_14A",
+    "total_candidates_examined": 48
+  },
+  "summary": {
+    "by_cohort": {
+      "EXPLORATORY_DISCOVERY": {
+        "max_gap_percent": 93.15068493150685,
+        "mean_cp_sat_runtime_ms": 7.102685124664276,
+        "mean_gap_percent": 30.30625866655913,
+        "mean_heuristic_runtime_ms": 22.761726282624295,
+        "min_gap_percent": 0.0,
+        "positive_gap_count": 26,
+        "positive_gap_rate": 0.8125,
+        "total_candidates": 32,
+        "zero_gap_count": 6
+      },
+      "INDEPENDENT_HOLDOUT": {
+        "max_gap_percent": 93.15068493150685,
+        "mean_cp_sat_runtime_ms": 7.230168248497648,
+        "mean_gap_percent": 30.41811267318738,
+        "mean_heuristic_runtime_ms": 23.34833387612889,
+        "min_gap_percent": 0.0,
+        "positive_gap_count": 13,
+        "positive_gap_rate": 0.8125,
+        "total_candidates": 16,
+        "zero_gap_count": 3
+      }
+    },
+    "by_family": {
+      "cyclic_permutation_trap": {
+        "max_gap_percent": 16.49484536082474,
+        "mean_cp_sat_runtime_ms": 6.958344080582417,
+        "mean_gap_percent": 9.871423329750735,
+        "mean_heuristic_runtime_ms": 13.691782083090706,
+        "min_gap_percent": 0.0,
+        "positive_gap_count": 9,
+        "positive_gap_rate": 0.75,
+        "total_candidates": 12,
+        "zero_gap_count": 3
+      },
+      "deceptive_chasing_chain": {
+        "max_gap_percent": 93.15068493150685,
+        "mean_cp_sat_runtime_ms": 7.147885834759411,
+        "mean_gap_percent": 76.737729745361,
+        "mean_heuristic_runtime_ms": 9.125636250246316,
+        "min_gap_percent": 64.67391304347827,
+        "positive_gap_count": 12,
+        "positive_gap_rate": 1.0,
+        "total_candidates": 12,
+        "zero_gap_count": 0
+      },
+      "four_way_exchange_cycle": {
+        "max_gap_percent": 46.30225080385852,
+        "mean_cp_sat_runtime_ms": 7.352817747838951,
+        "mean_gap_percent": 24.541502288642913,
+        "mean_heuristic_runtime_ms": 55.327772667321064,
+        "min_gap_percent": 0.0,
+        "positive_gap_count": 9,
+        "positive_gap_rate": 0.75,
+        "total_candidates": 12,
+        "zero_gap_count": 3
+      },
+      "interleaved_bottleneck_cliff": {
+        "max_gap_percent": 19.480519480519483,
+        "mean_cp_sat_runtime_ms": 7.1216703339208225,
+        "mean_gap_percent": 10.223517977986212,
+        "mean_heuristic_runtime_ms": 13.68385758784522,
+        "min_gap_percent": 0.0,
+        "positive_gap_count": 9,
+        "positive_gap_rate": 0.75,
+        "total_candidates": 12,
+        "zero_gap_count": 3
+      }
+    },
+    "by_size": {
+      "10": {
+        "max_gap_percent": 93.15068493150685,
+        "mean_cp_sat_runtime_ms": 2.5343544184579514,
+        "mean_gap_percent": 23.1827718129088,
+        "mean_heuristic_runtime_ms": 0.7379740806451688,
+        "min_gap_percent": 0.0,
+        "positive_gap_count": 3,
+        "positive_gap_rate": 0.25,
+        "total_candidates": 12,
+        "zero_gap_count": 9
+      },
+      "25": {
+        "max_gap_percent": 75.13812154696133,
+        "mean_cp_sat_runtime_ms": 4.438117915318192,
+        "mean_gap_percent": 30.660883007964753,
+        "mean_heuristic_runtime_ms": 3.13929208641639,
+        "min_gap_percent": 5.228758169934641,
+        "positive_gap_count": 12,
+        "positive_gap_rate": 1.0,
+        "total_candidates": 12,
+        "zero_gap_count": 0
+      },
+      "50": {
+        "max_gap_percent": 74.52054794520548,
+        "mean_cp_sat_runtime_ms": 7.411220251621368,
+        "mean_gap_percent": 32.58775956329077,
+        "mean_heuristic_runtime_ms": 15.042809665222498,
+        "min_gap_percent": 8.88888888888889,
+        "positive_gap_count": 12,
+        "positive_gap_rate": 1.0,
+        "total_candidates": 12,
+        "zero_gap_count": 0
+      },
+      "100": {
+        "max_gap_percent": 65.29492455418381,
+        "mean_cp_sat_runtime_ms": 14.19702541170409,
+        "mean_gap_percent": 34.94275895757654,
+        "mean_heuristic_runtime_ms": 72.90897275621926,
+        "min_gap_percent": 15.068493150684931,
+        "positive_gap_count": 12,
+        "positive_gap_rate": 1.0,
+        "total_candidates": 12,
+        "zero_gap_count": 0
+      }
+    },
+    "overall_positive_gap_rate": 0.8125,
+    "positive_gap_count": 39,
+    "proven_optimal_count": 48,
+    "total_candidates": 48,
+    "unproven_count": 0,
+    "zero_gap_count": 9
+  },
+  "trials": [
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 31.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 31.0,
+        "runtime_seconds": 0.0038182610005605966,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 31.0
+      },
+      "exact_feasible_fraction": 0.49677467346191406,
+      "family": "cyclic_permutation_trap",
+      "gap_analysis": {
+        "absolute_gap": 0.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": false,
+        "percentage_gap": 0.0,
+        "relative_gap": 0.0
+      },
+      "heuristic": {
+        "evaluations": 533,
+        "moves_accepted": 19,
+        "reported_objective": 31.0,
+        "runtime_seconds": 0.0006873229867778718,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 31.0
+      },
+      "instance_id": "ra_adv_cyclic_permutation_trap_n010_s20261201",
+      "num_tasks": 10,
+      "pressure_band": "MED",
+      "seed": 20261201,
+      "sha256": "1864b088c365c221be5fe834b5662434371f731293fcf67737257c96bba6e33b"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 31.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 31.0,
+        "runtime_seconds": 0.002188158017816022,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 31.0
+      },
+      "exact_feasible_fraction": 0.49677467346191406,
+      "family": "cyclic_permutation_trap",
+      "gap_analysis": {
+        "absolute_gap": 0.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": false,
+        "percentage_gap": 0.0,
+        "relative_gap": 0.0
+      },
+      "heuristic": {
+        "evaluations": 533,
+        "moves_accepted": 19,
+        "reported_objective": 31.0,
+        "runtime_seconds": 0.0006269979930948466,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 31.0
+      },
+      "instance_id": "ra_adv_cyclic_permutation_trap_n010_s20261202",
+      "num_tasks": 10,
+      "pressure_band": "MED",
+      "seed": 20261202,
+      "sha256": "146b56000fc7719dd1b54e2f4bf429c050fb2cfd7bf12aee13537c67d01483d7"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 74.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 74.5,
+        "runtime_seconds": 0.004667767992941663,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 74.5
+      },
+      "exact_feasible_fraction": 0.6387683968122158,
+      "family": "cyclic_permutation_trap",
+      "gap_analysis": {
+        "absolute_gap": 4.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 5.369127516778524,
+        "relative_gap": 0.053691275167785234
+      },
+      "heuristic": {
+        "evaluations": 2614,
+        "moves_accepted": 50,
+        "reported_objective": 78.5,
+        "runtime_seconds": 0.002616440993733704,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 78.5
+      },
+      "instance_id": "ra_adv_cyclic_permutation_trap_n025_s20261201",
+      "num_tasks": 25,
+      "pressure_band": "LOW",
+      "seed": 20261201,
+      "sha256": "5d91853592ce357b26295b6a7f407ed705ec46c199dc207d8d55bbca0e2cd8f8"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 76.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 76.5,
+        "runtime_seconds": 0.004071164992637932,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 76.5
+      },
+      "exact_feasible_fraction": 0.6387683968122158,
+      "family": "cyclic_permutation_trap",
+      "gap_analysis": {
+        "absolute_gap": 4.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 5.228758169934641,
+        "relative_gap": 0.05228758169934641
+      },
+      "heuristic": {
+        "evaluations": 2614,
+        "moves_accepted": 50,
+        "reported_objective": 80.5,
+        "runtime_seconds": 0.002610833995277062,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 80.5
+      },
+      "instance_id": "ra_adv_cyclic_permutation_trap_n025_s20261202",
+      "num_tasks": 25,
+      "pressure_band": "LOW",
+      "seed": 20261202,
+      "sha256": "908a42dc34de102717bf676b617efe402768680c3736403dfaa19f60967ed74c"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 147.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 147.0,
+        "runtime_seconds": 0.007103281008312479,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 147.0
+      },
+      "exact_feasible_fraction": 0.7768233958627517,
+      "family": "cyclic_permutation_trap",
+      "gap_analysis": {
+        "absolute_gap": 24.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 16.3265306122449,
+        "relative_gap": 0.16326530612244897
+      },
+      "heuristic": {
+        "evaluations": 7942,
+        "moves_accepted": 91,
+        "reported_objective": 171.0,
+        "runtime_seconds": 0.008638073020847514,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 171.0
+      },
+      "instance_id": "ra_adv_cyclic_permutation_trap_n050_s20261201",
+      "num_tasks": 50,
+      "pressure_band": "LOW",
+      "seed": 20261201,
+      "sha256": "5eb1a4f2328f6fbab7cc6af61ddf950867d4f442d845e5f996cf1432f4b03551"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 148.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 148.5,
+        "runtime_seconds": 0.006973839015699923,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 148.5
+      },
+      "exact_feasible_fraction": 0.7768233958627517,
+      "family": "cyclic_permutation_trap",
+      "gap_analysis": {
+        "absolute_gap": 24.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 16.161616161616163,
+        "relative_gap": 0.16161616161616163
+      },
+      "heuristic": {
+        "evaluations": 8036,
+        "moves_accepted": 92,
+        "reported_objective": 172.5,
+        "runtime_seconds": 0.009057738992851228,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 172.5
+      },
+      "instance_id": "ra_adv_cyclic_permutation_trap_n050_s20261202",
+      "num_tasks": 50,
+      "pressure_band": "LOW",
+      "seed": 20261202,
+      "sha256": "13e2fc257bf21e7eccf274abb5acd60f22299ce25c020adcc0dd8a040eed3945"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 291.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 291.5,
+        "runtime_seconds": 0.013774185994407162,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 291.5
+      },
+      "exact_feasible_fraction": 0.9284471528338031,
+      "family": "cyclic_permutation_trap",
+      "gap_analysis": {
+        "absolute_gap": 48.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 16.466552315608922,
+        "relative_gap": 0.1646655231560892
+      },
+      "heuristic": {
+        "evaluations": 28804,
+        "moves_accepted": 209,
+        "reported_objective": 339.5,
+        "runtime_seconds": 0.042825042008189484,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 339.5
+      },
+      "instance_id": "ra_adv_cyclic_permutation_trap_n100_s20261201",
+      "num_tasks": 100,
+      "pressure_band": "LOW",
+      "seed": 20261201,
+      "sha256": "ebfb325cef97b517b7ce607bc79618ad2ac9c1a12f1bcb4d5be83393691f277c"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 291.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 291.0,
+        "runtime_seconds": 0.013666804996319115,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 291.0
+      },
+      "exact_feasible_fraction": 0.9284471528338031,
+      "family": "cyclic_permutation_trap",
+      "gap_analysis": {
+        "absolute_gap": 48.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 16.49484536082474,
+        "relative_gap": 0.16494845360824742
+      },
+      "heuristic": {
+        "evaluations": 28965,
+        "moves_accepted": 210,
+        "reported_objective": 339.0,
+        "runtime_seconds": 0.04345124799874611,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 339.0
+      },
+      "instance_id": "ra_adv_cyclic_permutation_trap_n100_s20261202",
+      "num_tasks": 100,
+      "pressure_band": "LOW",
+      "seed": 20261202,
+      "sha256": "d553cd0a94c09240537584634037746242a30bbfbce82f6683c6a805e9048a8f"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 37.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 37.0,
+        "runtime_seconds": 0.002448700019158423,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 37.0
+      },
+      "exact_feasible_fraction": 0.39792633056640625,
+      "family": "deceptive_chasing_chain",
+      "gap_analysis": {
+        "absolute_gap": 34.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 91.8918918918919,
+        "relative_gap": 0.918918918918919
+      },
+      "heuristic": {
+        "evaluations": 491,
+        "moves_accepted": 26,
+        "reported_objective": 71.0,
+        "runtime_seconds": 0.0006105370121076703,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 71.0
+      },
+      "instance_id": "ra_adv_deceptive_chasing_chain_n010_s20261201",
+      "num_tasks": 10,
+      "pressure_band": "MED",
+      "seed": 20261201,
+      "sha256": "ba664b28d4abe1955e8ba9bd35e2ed32d7ea7ad1d17291f84c66a7e9f0ca423e"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 36.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 36.5,
+        "runtime_seconds": 0.0022607739956583828,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 36.5
+      },
+      "exact_feasible_fraction": 0.39792633056640625,
+      "family": "deceptive_chasing_chain",
+      "gap_analysis": {
+        "absolute_gap": 34.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 93.15068493150685,
+        "relative_gap": 0.9315068493150684
+      },
+      "heuristic": {
+        "evaluations": 491,
+        "moves_accepted": 26,
+        "reported_objective": 70.5,
+        "runtime_seconds": 0.0005910400068387389,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 70.5
+      },
+      "instance_id": "ra_adv_deceptive_chasing_chain_n010_s20261202",
+      "num_tasks": 10,
+      "pressure_band": "MED",
+      "seed": 20261202,
+      "sha256": "e46e08fed8fa6728b6cce9a678470c306ce6e9748623367566ade5682b308535"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 90.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 90.5,
+        "runtime_seconds": 0.00445965098333545,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 90.5
+      },
+      "exact_feasible_fraction": 0.3353280045688187,
+      "family": "deceptive_chasing_chain",
+      "gap_analysis": {
+        "absolute_gap": 68.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 75.13812154696133,
+        "relative_gap": 0.7513812154696132
+      },
+      "heuristic": {
+        "evaluations": 1950,
+        "moves_accepted": 64,
+        "reported_objective": 158.5,
+        "runtime_seconds": 0.0018656509928405285,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 158.5
+      },
+      "instance_id": "ra_adv_deceptive_chasing_chain_n025_s20261201",
+      "num_tasks": 25,
+      "pressure_band": "MED",
+      "seed": 20261201,
+      "sha256": "e3a573084261a76b68b4adefa056d87b5e1432f894b88aeaa7a3367d5a1540c8"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 90.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 90.5,
+        "runtime_seconds": 0.004346275993157178,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 90.5
+      },
+      "exact_feasible_fraction": 0.3353280045688187,
+      "family": "deceptive_chasing_chain",
+      "gap_analysis": {
+        "absolute_gap": 68.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 75.13812154696133,
+        "relative_gap": 0.7513812154696132
+      },
+      "heuristic": {
+        "evaluations": 1950,
+        "moves_accepted": 64,
+        "reported_objective": 158.5,
+        "runtime_seconds": 0.0018598760070744902,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 158.5
+      },
+      "instance_id": "ra_adv_deceptive_chasing_chain_n025_s20261202",
+      "num_tasks": 25,
+      "pressure_band": "MED",
+      "seed": 20261202,
+      "sha256": "f5e6b5de74c2ef5ab1ce2740ddcf66eb58aa0f7f82e1bdcf04caa60707aa99ff"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 182.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 182.5,
+        "runtime_seconds": 0.007360549992881715,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 182.5
+      },
+      "exact_feasible_fraction": 0.2538306738389831,
+      "family": "deceptive_chasing_chain",
+      "gap_analysis": {
+        "absolute_gap": 136.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 74.52054794520548,
+        "relative_gap": 0.7452054794520548
+      },
+      "heuristic": {
+        "evaluations": 7169,
+        "moves_accepted": 107,
+        "reported_objective": 318.5,
+        "runtime_seconds": 0.006826224009273574,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 318.5
+      },
+      "instance_id": "ra_adv_deceptive_chasing_chain_n050_s20261201",
+      "num_tasks": 50,
+      "pressure_band": "HIGH",
+      "seed": 20261201,
+      "sha256": "460d513a51793b7c780d345649bcb186c7ea735894e8ebbb400e67a30e4033ad"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 183.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 183.0,
+        "runtime_seconds": 0.007434819999616593,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 183.0
+      },
+      "exact_feasible_fraction": 0.2538306738389831,
+      "family": "deceptive_chasing_chain",
+      "gap_analysis": {
+        "absolute_gap": 136.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 74.31693989071039,
+        "relative_gap": 0.7431693989071039
+      },
+      "heuristic": {
+        "evaluations": 7169,
+        "moves_accepted": 107,
+        "reported_objective": 319.0,
+        "runtime_seconds": 0.006776881986297667,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 319.0
+      },
+      "instance_id": "ra_adv_deceptive_chasing_chain_n050_s20261202",
+      "num_tasks": 50,
+      "pressure_band": "HIGH",
+      "seed": 20261202,
+      "sha256": "65f2e64e1c3ed4edf5e0803a6680ae3ce94e444eb4a849fead7dbdc779c3d899"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 364.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 364.5,
+        "runtime_seconds": 0.014077337982598692,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 364.5
+      },
+      "exact_feasible_fraction": 0.1484264238769531,
+      "family": "deceptive_chasing_chain",
+      "gap_analysis": {
+        "absolute_gap": 238.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 65.29492455418381,
+        "relative_gap": 0.6529492455418381
+      },
+      "heuristic": {
+        "evaluations": 24723,
+        "moves_accepted": 223,
+        "reported_objective": 602.5,
+        "runtime_seconds": 0.027012821985408664,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 602.5
+      },
+      "instance_id": "ra_adv_deceptive_chasing_chain_n100_s20261201",
+      "num_tasks": 100,
+      "pressure_band": "HIGH",
+      "seed": 20261201,
+      "sha256": "90ecaf6f27633c4befeb49b5fc0cb56d6bdfe186b605d21af01edded964972bb"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 368.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 368.0,
+        "runtime_seconds": 0.014181356003973633,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 368.0
+      },
+      "exact_feasible_fraction": 0.1484264238769531,
+      "family": "deceptive_chasing_chain",
+      "gap_analysis": {
+        "absolute_gap": 238.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 64.67391304347827,
+        "relative_gap": 0.6467391304347826
+      },
+      "heuristic": {
+        "evaluations": 24720,
+        "moves_accepted": 224,
+        "reported_objective": 606.0,
+        "runtime_seconds": 0.026174969010753557,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 606.0
+      },
+      "instance_id": "ra_adv_deceptive_chasing_chain_n100_s20261202",
+      "num_tasks": 100,
+      "pressure_band": "HIGH",
+      "seed": 20261202,
+      "sha256": "1bc02a3bb294cbfa290925bcdfeb77e5cc49d77bfafeaf5f81e37c1d945f4591"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 149.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 149.5,
+        "runtime_seconds": 0.002589072013506666,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 149.5
+      },
+      "exact_feasible_fraction": 0.053630828857421875,
+      "family": "four_way_exchange_cycle",
+      "gap_analysis": {
+        "absolute_gap": 0.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": false,
+        "percentage_gap": 0.0,
+        "relative_gap": 0.0
+      },
+      "heuristic": {
+        "evaluations": 1113,
+        "moves_accepted": 33,
+        "reported_objective": 149.5,
+        "runtime_seconds": 0.0010837099980562925,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 149.5
+      },
+      "instance_id": "ra_adv_four_way_exchange_cycle_n010_s20261201",
+      "num_tasks": 10,
+      "pressure_band": "HIGH",
+      "seed": 20261201,
+      "sha256": "7703ca658c8154d2492bed14f0c044ed0078dfdb282662870982a837ab3995af"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 151.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 151.0,
+        "runtime_seconds": 0.002421871991828084,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 151.0
+      },
+      "exact_feasible_fraction": 0.053630828857421875,
+      "family": "four_way_exchange_cycle",
+      "gap_analysis": {
+        "absolute_gap": 0.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": false,
+        "percentage_gap": 0.0,
+        "relative_gap": 0.0
+      },
+      "heuristic": {
+        "evaluations": 1016,
+        "moves_accepted": 31,
+        "reported_objective": 151.0,
+        "runtime_seconds": 0.0009962320036720484,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 151.0
+      },
+      "instance_id": "ra_adv_four_way_exchange_cycle_n010_s20261202",
+      "num_tasks": 10,
+      "pressure_band": "HIGH",
+      "seed": 20261202,
+      "sha256": "4f71215e131002b6db8959962baa252e1e7d84b5dc4519d8918c9fb9a5385a52"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 198.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 198.0,
+        "runtime_seconds": 0.004817848006496206,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 198.0
+      },
+      "exact_feasible_fraction": 0.07913615848499234,
+      "family": "four_way_exchange_cycle",
+      "gap_analysis": {
+        "absolute_gap": 64.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 32.323232323232325,
+        "relative_gap": 0.32323232323232326
+      },
+      "heuristic": {
+        "evaluations": 5090,
+        "moves_accepted": 64,
+        "reported_objective": 262.0,
+        "runtime_seconds": 0.0053840480104554445,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 262.0
+      },
+      "instance_id": "ra_adv_four_way_exchange_cycle_n025_s20261201",
+      "num_tasks": 25,
+      "pressure_band": "HIGH",
+      "seed": 20261201,
+      "sha256": "e665bc05b61654529684af49521fc9ac2afca3b440cd11ca891828e94bf49e6c"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 202.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 202.0,
+        "runtime_seconds": 0.004746471007820219,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 202.0
+      },
+      "exact_feasible_fraction": 0.07913615848499234,
+      "family": "four_way_exchange_cycle",
+      "gap_analysis": {
+        "absolute_gap": 64.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 31.683168316831683,
+        "relative_gap": 0.31683168316831684
+      },
+      "heuristic": {
+        "evaluations": 5108,
+        "moves_accepted": 65,
+        "reported_objective": 266.0,
+        "runtime_seconds": 0.005474275007145479,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 266.0
+      },
+      "instance_id": "ra_adv_four_way_exchange_cycle_n025_s20261202",
+      "num_tasks": 25,
+      "pressure_band": "HIGH",
+      "seed": 20261202,
+      "sha256": "7c47847fa41a11f030d4da2691a7ed0f198dd667bc65f351b90ab6f4b8f18b1c"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 397.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 397.0,
+        "runtime_seconds": 0.007772509998176247,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 397.0
+      },
+      "exact_feasible_fraction": 0.048740754472884756,
+      "family": "four_way_exchange_cycle",
+      "gap_analysis": {
+        "absolute_gap": 128.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 32.241813602015114,
+        "relative_gap": 0.3224181360201511
+      },
+      "heuristic": {
+        "evaluations": 20397,
+        "moves_accepted": 144,
+        "reported_objective": 525.0,
+        "runtime_seconds": 0.03277584697934799,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 525.0
+      },
+      "instance_id": "ra_adv_four_way_exchange_cycle_n050_s20261201",
+      "num_tasks": 50,
+      "pressure_band": "HIGH",
+      "seed": 20261201,
+      "sha256": "835ab97c68a543a913f89624361b4a0629fcfd366c4646fcb4f12c942b3cd20a"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 404.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 404.0,
+        "runtime_seconds": 0.007809417991666123,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 404.0
+      },
+      "exact_feasible_fraction": 0.048740754472884756,
+      "family": "four_way_exchange_cycle",
+      "gap_analysis": {
+        "absolute_gap": 96.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 23.762376237623762,
+        "relative_gap": 0.2376237623762376
+      },
+      "heuristic": {
+        "evaluations": 21764,
+        "moves_accepted": 149,
+        "reported_objective": 500.0,
+        "runtime_seconds": 0.0345745469967369,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 500.0
+      },
+      "instance_id": "ra_adv_four_way_exchange_cycle_n050_s20261202",
+      "num_tasks": 50,
+      "pressure_band": "HIGH",
+      "seed": 20261202,
+      "sha256": "5f47940c0b576b122e03a8d2c4ca8cff8eec90b207a79edf48eb26482bd7cb19"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 622.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 622.0,
+        "runtime_seconds": 0.01415858999826014,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 622.0
+      },
+      "exact_feasible_fraction": 0.07574929360172881,
+      "family": "four_way_exchange_cycle",
+      "gap_analysis": {
+        "absolute_gap": 288.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 46.30225080385852,
+        "relative_gap": 0.4630225080385852
+      },
+      "heuristic": {
+        "evaluations": 75280,
+        "moves_accepted": 291,
+        "reported_objective": 910.0,
+        "runtime_seconds": 0.19484487400040962,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 910.0
+      },
+      "instance_id": "ra_adv_four_way_exchange_cycle_n100_s20261201",
+      "num_tasks": 100,
+      "pressure_band": "HIGH",
+      "seed": 20261201,
+      "sha256": "c0d38216118555b7a721d424073a26c56c221bfb283278e2c691bcceef88dd26"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 626.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 626.5,
+        "runtime_seconds": 0.014351101010106504,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 626.5
+      },
+      "exact_feasible_fraction": 0.07574929360172881,
+      "family": "four_way_exchange_cycle",
+      "gap_analysis": {
+        "absolute_gap": 224.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 35.754189944134076,
+        "relative_gap": 0.3575418994413408
+      },
+      "heuristic": {
+        "evaluations": 65164,
+        "moves_accepted": 261,
+        "reported_objective": 850.5,
+        "runtime_seconds": 0.16026130499085411,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 850.5
+      },
+      "instance_id": "ra_adv_four_way_exchange_cycle_n100_s20261202",
+      "num_tasks": 100,
+      "pressure_band": "HIGH",
+      "seed": 20261202,
+      "sha256": "9d3eb716157d50e2d4fc3f0773cbcbd19bcf329e6b4cc64dbf6e57dfa158e329"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 33.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 33.5,
+        "runtime_seconds": 0.002509390003979206,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 33.5
+      },
+      "exact_feasible_fraction": 0.49677467346191406,
+      "family": "interleaved_bottleneck_cliff",
+      "gap_analysis": {
+        "absolute_gap": 0.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": false,
+        "percentage_gap": 0.0,
+        "relative_gap": 0.0
+      },
+      "heuristic": {
+        "evaluations": 516,
+        "moves_accepted": 20,
+        "reported_objective": 33.5,
+        "runtime_seconds": 0.0006277950014919043,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 33.5
+      },
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n010_s20261201",
+      "num_tasks": 10,
+      "pressure_band": "MED",
+      "seed": 20261201,
+      "sha256": "0b6ca4afe868a32ae7adea2797d47bb77cba508caece856cce22ee88c1b0699a"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 32.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 32.0,
+        "runtime_seconds": 0.00221016799332574,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 32.0
+      },
+      "exact_feasible_fraction": 0.49677467346191406,
+      "family": "interleaved_bottleneck_cliff",
+      "gap_analysis": {
+        "absolute_gap": 0.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": false,
+        "percentage_gap": 0.0,
+        "relative_gap": 0.0
+      },
+      "heuristic": {
+        "evaluations": 516,
+        "moves_accepted": 20,
+        "reported_objective": 32.0,
+        "runtime_seconds": 0.0006132019916549325,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 32.0
+      },
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n010_s20261202",
+      "num_tasks": 10,
+      "pressure_band": "MED",
+      "seed": 20261202,
+      "sha256": "72bae5ced73a4756919bf7c4e01713f9db6c61be292da259075c6fca9d789685"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 82.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 82.5,
+        "runtime_seconds": 0.004426661995239556,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 82.5
+      },
+      "exact_feasible_fraction": 0.6387683968122158,
+      "family": "interleaved_bottleneck_cliff",
+      "gap_analysis": {
+        "absolute_gap": 6.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 7.2727272727272725,
+        "relative_gap": 0.07272727272727272
+      },
+      "heuristic": {
+        "evaluations": 2759,
+        "moves_accepted": 56,
+        "reported_objective": 88.5,
+        "runtime_seconds": 0.0025625390117056668,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 88.5
+      },
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n025_s20261201",
+      "num_tasks": 25,
+      "pressure_band": "LOW",
+      "seed": 20261201,
+      "sha256": "1bfa1153717984ba3774cccfe1d292280b0acb24a7ab6231d3d1a40a7bda3c7c"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 79.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 79.0,
+        "runtime_seconds": 0.004253683990100399,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 79.0
+      },
+      "exact_feasible_fraction": 0.6387683968122158,
+      "family": "interleaved_bottleneck_cliff",
+      "gap_analysis": {
+        "absolute_gap": 6.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 7.59493670886076,
+        "relative_gap": 0.0759493670886076
+      },
+      "heuristic": {
+        "evaluations": 2759,
+        "moves_accepted": 56,
+        "reported_objective": 85.0,
+        "runtime_seconds": 0.0025743550213519484,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 85.0
+      },
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n025_s20261202",
+      "num_tasks": 25,
+      "pressure_band": "LOW",
+      "seed": 20261202,
+      "sha256": "c00407d6738c6b3f94c4c5564a74242ead5513fb8b6cde00a8493118a6076eea"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 159.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 159.0,
+        "runtime_seconds": 0.007340119016589597,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 159.0
+      },
+      "exact_feasible_fraction": 0.7768233958627517,
+      "family": "interleaved_bottleneck_cliff",
+      "gap_analysis": {
+        "absolute_gap": 24.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 15.09433962264151,
+        "relative_gap": 0.1509433962264151
+      },
+      "heuristic": {
+        "evaluations": 9666,
+        "moves_accepted": 103,
+        "reported_objective": 183.0,
+        "runtime_seconds": 0.010745601000962779,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 183.0
+      },
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n050_s20261201",
+      "num_tasks": 50,
+      "pressure_band": "LOW",
+      "seed": 20261201,
+      "sha256": "32f3f942fd2fc9a915a4fbea6fe56de633baa384af1a87b301650c3ab2976e9e"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 157.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 157.5,
+        "runtime_seconds": 0.0072411099972669035,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 157.5
+      },
+      "exact_feasible_fraction": 0.7768233958627517,
+      "family": "interleaved_bottleneck_cliff",
+      "gap_analysis": {
+        "absolute_gap": 14.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 8.88888888888889,
+        "relative_gap": 0.08888888888888889
+      },
+      "heuristic": {
+        "evaluations": 9259,
+        "moves_accepted": 99,
+        "reported_objective": 171.5,
+        "runtime_seconds": 0.010467421991052106,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 171.5
+      },
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n050_s20261202",
+      "num_tasks": 50,
+      "pressure_band": "LOW",
+      "seed": 20261202,
+      "sha256": "543c2ede0cac61239d0064660302eb66cff054c30b49d8949d799556b5dcd859"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 310.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 310.5,
+        "runtime_seconds": 0.013856659992597997,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 310.5
+      },
+      "exact_feasible_fraction": 0.9284471528338031,
+      "family": "interleaved_bottleneck_cliff",
+      "gap_analysis": {
+        "absolute_gap": 60.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 19.32367149758454,
+        "relative_gap": 0.1932367149758454
+      },
+      "heuristic": {
+        "evaluations": 29723,
+        "moves_accepted": 208,
+        "reported_objective": 370.5,
+        "runtime_seconds": 0.043410344020230696,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 370.5
+      },
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n100_s20261201",
+      "num_tasks": 100,
+      "pressure_band": "LOW",
+      "seed": 20261201,
+      "sha256": "b861ae7ba504f44b37be47a71126b7c6ab0a6ecdcc23749b095c7b1f0b45f605"
+    },
+    {
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "cp_sat": {
+        "best_bound": 309.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 309.5,
+        "runtime_seconds": 0.013948320993222296,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 309.5
+      },
+      "exact_feasible_fraction": 0.9284471528338031,
+      "family": "interleaved_bottleneck_cliff",
+      "gap_analysis": {
+        "absolute_gap": 60.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 19.38610662358643,
+        "relative_gap": 0.1938610662358643
+      },
+      "heuristic": {
+        "evaluations": 29206,
+        "moves_accepted": 206,
+        "reported_objective": 369.5,
+        "runtime_seconds": 0.03974744601873681,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 369.5
+      },
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n100_s20261202",
+      "num_tasks": 100,
+      "pressure_band": "LOW",
+      "seed": 20261202,
+      "sha256": "c7d0bdb7c48231f78953a3f5c4fcd0778aa54f120eb7c7215f66b21d0f91ecf9"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 30.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 30.5,
+        "runtime_seconds": 0.0024352289910893887,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 30.5
+      },
+      "exact_feasible_fraction": 0.49677467346191406,
+      "family": "cyclic_permutation_trap",
+      "gap_analysis": {
+        "absolute_gap": 0.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": false,
+        "percentage_gap": 0.0,
+        "relative_gap": 0.0
+      },
+      "heuristic": {
+        "evaluations": 533,
+        "moves_accepted": 19,
+        "reported_objective": 30.5,
+        "runtime_seconds": 0.0006572999991476536,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 30.5
+      },
+      "instance_id": "ra_adv_cyclic_permutation_trap_n010_s20261401",
+      "num_tasks": 10,
+      "pressure_band": "MED",
+      "seed": 20261401,
+      "sha256": "f6b4105fc29b98bfd9350f0222a0deeb8799cd6b4e932e94326fd1666194bbd9"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 73.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 73.0,
+        "runtime_seconds": 0.004149800981394947,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 73.0
+      },
+      "exact_feasible_fraction": 0.6387683968122158,
+      "family": "cyclic_permutation_trap",
+      "gap_analysis": {
+        "absolute_gap": 8.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 10.95890410958904,
+        "relative_gap": 0.1095890410958904
+      },
+      "heuristic": {
+        "evaluations": 2876,
+        "moves_accepted": 53,
+        "reported_objective": 81.0,
+        "runtime_seconds": 0.0029435149917844683,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 81.0
+      },
+      "instance_id": "ra_adv_cyclic_permutation_trap_n025_s20261401",
+      "num_tasks": 25,
+      "pressure_band": "LOW",
+      "seed": 20261401,
+      "sha256": "0d2e8c6e515628b537d73da3afa1d9a30390775bd8ee1e145eb258960ca687db"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 146.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 146.5,
+        "runtime_seconds": 0.007015079987468198,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 146.5
+      },
+      "exact_feasible_fraction": 0.7768233958627517,
+      "family": "cyclic_permutation_trap",
+      "gap_analysis": {
+        "absolute_gap": 24.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 16.38225255972696,
+        "relative_gap": 0.16382252559726962
+      },
+      "heuristic": {
+        "evaluations": 7942,
+        "moves_accepted": 91,
+        "reported_objective": 170.5,
+        "runtime_seconds": 0.008832373016048223,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 170.5
+      },
+      "instance_id": "ra_adv_cyclic_permutation_trap_n050_s20261401",
+      "num_tasks": 50,
+      "pressure_band": "LOW",
+      "seed": 20261401,
+      "sha256": "90856fdcd37df088e3d2e6f9da7bcec754abc9131bd62204bd93a5d190365bc2"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 292.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 292.0,
+        "runtime_seconds": 0.01363655598834157,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 292.0
+      },
+      "exact_feasible_fraction": 0.9284471528338031,
+      "family": "cyclic_permutation_trap",
+      "gap_analysis": {
+        "absolute_gap": 44.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 15.068493150684931,
+        "relative_gap": 0.1506849315068493
+      },
+      "heuristic": {
+        "evaluations": 28386,
+        "moves_accepted": 208,
+        "reported_objective": 336.0,
+        "runtime_seconds": 0.041354499000590295,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 336.0
+      },
+      "instance_id": "ra_adv_cyclic_permutation_trap_n100_s20261401",
+      "num_tasks": 100,
+      "pressure_band": "LOW",
+      "seed": 20261401,
+      "sha256": "35903d88d80a351df39f03113f6e6ac7596570c6a7cc2e7891a1628195bd4f89"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 36.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 36.5,
+        "runtime_seconds": 0.002468960010446608,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 36.5
+      },
+      "exact_feasible_fraction": 0.39792633056640625,
+      "family": "deceptive_chasing_chain",
+      "gap_analysis": {
+        "absolute_gap": 34.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 93.15068493150685,
+        "relative_gap": 0.9315068493150684
+      },
+      "heuristic": {
+        "evaluations": 491,
+        "moves_accepted": 26,
+        "reported_objective": 70.5,
+        "runtime_seconds": 0.0006071699899621308,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 70.5
+      },
+      "instance_id": "ra_adv_deceptive_chasing_chain_n010_s20261401",
+      "num_tasks": 10,
+      "pressure_band": "MED",
+      "seed": 20261401,
+      "sha256": "806ff702707dc5632b00a6f1127bff872be0a92c06c667613d588f58ac2364e2"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 91.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 91.0,
+        "runtime_seconds": 0.004497027024626732,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 91.0
+      },
+      "exact_feasible_fraction": 0.3353280045688187,
+      "family": "deceptive_chasing_chain",
+      "gap_analysis": {
+        "absolute_gap": 68.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 74.72527472527473,
+        "relative_gap": 0.7472527472527473
+      },
+      "heuristic": {
+        "evaluations": 1950,
+        "moves_accepted": 64,
+        "reported_objective": 159.0,
+        "runtime_seconds": 0.00188990100286901,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 159.0
+      },
+      "instance_id": "ra_adv_deceptive_chasing_chain_n025_s20261401",
+      "num_tasks": 25,
+      "pressure_band": "MED",
+      "seed": 20261401,
+      "sha256": "07b0511c625acf8aee4c48f26d53433bcc61a5072ba2b9421e6b262f5ac015d3"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 184.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 184.0,
+        "runtime_seconds": 0.007636981026735157,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 184.0
+      },
+      "exact_feasible_fraction": 0.2538306738389831,
+      "family": "deceptive_chasing_chain",
+      "gap_analysis": {
+        "absolute_gap": 136.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 73.91304347826086,
+        "relative_gap": 0.7391304347826086
+      },
+      "heuristic": {
+        "evaluations": 7002,
+        "moves_accepted": 106,
+        "reported_objective": 320.0,
+        "runtime_seconds": 0.0065311329963151366,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 320.0
+      },
+      "instance_id": "ra_adv_deceptive_chasing_chain_n050_s20261401",
+      "num_tasks": 50,
+      "pressure_band": "HIGH",
+      "seed": 20261401,
+      "sha256": "3bee2601b1ea9c9ce1d92587de6522666e3360ce52677d4ddf85e144095fd1ef"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 366.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 366.5,
+        "runtime_seconds": 0.014602196984924376,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 366.5
+      },
+      "exact_feasible_fraction": 0.1484264238769531,
+      "family": "deceptive_chasing_chain",
+      "gap_analysis": {
+        "absolute_gap": 238.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 64.93860845839018,
+        "relative_gap": 0.6493860845839018
+      },
+      "heuristic": {
+        "evaluations": 25576,
+        "moves_accepted": 226,
+        "reported_objective": 604.5,
+        "runtime_seconds": 0.028761430003214628,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 604.5
+      },
+      "instance_id": "ra_adv_deceptive_chasing_chain_n100_s20261401",
+      "num_tasks": 100,
+      "pressure_band": "HIGH",
+      "seed": 20261401,
+      "sha256": "6cb00807134e4bc4c6fe196a888f93c1c537bd339ca1e781bb73406c5fd96f9b"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 150.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 150.0,
+        "runtime_seconds": 0.0026769739924930036,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 150.0
+      },
+      "exact_feasible_fraction": 0.053630828857421875,
+      "family": "four_way_exchange_cycle",
+      "gap_analysis": {
+        "absolute_gap": 0.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": false,
+        "percentage_gap": 0.0,
+        "relative_gap": 0.0
+      },
+      "heuristic": {
+        "evaluations": 1134,
+        "moves_accepted": 34,
+        "reported_objective": 150.0,
+        "runtime_seconds": 0.0011294319992884994,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 150.0
+      },
+      "instance_id": "ra_adv_four_way_exchange_cycle_n010_s20261401",
+      "num_tasks": 10,
+      "pressure_band": "HIGH",
+      "seed": 20261401,
+      "sha256": "0a5059e28ad46bb29f96b379b3307f3dc37fc68441d4ca52f2c8418ed4bf3847"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 198.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 198.5,
+        "runtime_seconds": 0.004637136997189373,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 198.5
+      },
+      "exact_feasible_fraction": 0.07913615848499234,
+      "family": "four_way_exchange_cycle",
+      "gap_analysis": {
+        "absolute_gap": 64.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 32.241813602015114,
+        "relative_gap": 0.3224181360201511
+      },
+      "heuristic": {
+        "evaluations": 4938,
+        "moves_accepted": 62,
+        "reported_objective": 262.5,
+        "runtime_seconds": 0.005205958004808053,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 262.5
+      },
+      "instance_id": "ra_adv_four_way_exchange_cycle_n025_s20261401",
+      "num_tasks": 25,
+      "pressure_band": "HIGH",
+      "seed": 20261401,
+      "sha256": "af66d83f1d16eec8d52926fc0520489a388ba49e1139a09ea64118631c2c08d5"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 399.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 399.0,
+        "runtime_seconds": 0.007875930983573198,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 399.0
+      },
+      "exact_feasible_fraction": 0.048740754472884756,
+      "family": "four_way_exchange_cycle",
+      "gap_analysis": {
+        "absolute_gap": 96.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 24.06015037593985,
+        "relative_gap": 0.24060150375939848
+      },
+      "heuristic": {
+        "evaluations": 21674,
+        "moves_accepted": 148,
+        "reported_objective": 495.0,
+        "runtime_seconds": 0.034230090997880325,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 495.0
+      },
+      "instance_id": "ra_adv_four_way_exchange_cycle_n050_s20261401",
+      "num_tasks": 50,
+      "pressure_band": "HIGH",
+      "seed": 20261401,
+      "sha256": "796d1ade6ae67446d9f140e59dc75f4ba77e2b2a1bb12bf2a741acc51756b491"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 620.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 620.0,
+        "runtime_seconds": 0.014376888982951641,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 620.0
+      },
+      "exact_feasible_fraction": 0.07574929360172881,
+      "family": "four_way_exchange_cycle",
+      "gap_analysis": {
+        "absolute_gap": 224.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 36.12903225806451,
+        "relative_gap": 0.36129032258064514
+      },
+      "heuristic": {
+        "evaluations": 73006,
+        "moves_accepted": 285,
+        "reported_objective": 844.0,
+        "runtime_seconds": 0.18797295301919803,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 844.0
+      },
+      "instance_id": "ra_adv_four_way_exchange_cycle_n100_s20261401",
+      "num_tasks": 100,
+      "pressure_band": "HIGH",
+      "seed": 20261401,
+      "sha256": "8b6404fbb0f7c31523ea00713b593e42158ca7f38084c2e92a1f2244262d2754"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 31.5,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 31.5,
+        "runtime_seconds": 0.002384694991633296,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 31.5
+      },
+      "exact_feasible_fraction": 0.49677467346191406,
+      "family": "interleaved_bottleneck_cliff",
+      "gap_analysis": {
+        "absolute_gap": 0.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": false,
+        "percentage_gap": 0.0,
+        "relative_gap": 0.0
+      },
+      "heuristic": {
+        "evaluations": 516,
+        "moves_accepted": 20,
+        "reported_objective": 31.5,
+        "runtime_seconds": 0.0006249499856494367,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 31.5
+      },
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n010_s20261401",
+      "num_tasks": 10,
+      "pressure_band": "MED",
+      "seed": 20261401,
+      "sha256": "6043384dacdbd558f7614e31ef58fef1c6e085b5e4200d3e1c4396be6c1d0492"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 78.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 78.0,
+        "runtime_seconds": 0.004183925018878654,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 78.0
+      },
+      "exact_feasible_fraction": 0.6387683968122158,
+      "family": "interleaved_bottleneck_cliff",
+      "gap_analysis": {
+        "absolute_gap": 8.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 10.256410256410255,
+        "relative_gap": 0.10256410256410256
+      },
+      "heuristic": {
+        "evaluations": 2825,
+        "moves_accepted": 57,
+        "reported_objective": 86.0,
+        "runtime_seconds": 0.002684111997950822,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 86.0
+      },
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n025_s20261401",
+      "num_tasks": 25,
+      "pressure_band": "LOW",
+      "seed": 20261401,
+      "sha256": "5efbe2d3feed7f848ebb77cdefe32b0f6be3636637b65ab2024651c055dbf9c5"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 156.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 156.0,
+        "runtime_seconds": 0.007371004001470283,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 156.0
+      },
+      "exact_feasible_fraction": 0.7768233958627517,
+      "family": "interleaved_bottleneck_cliff",
+      "gap_analysis": {
+        "absolute_gap": 24.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 15.384615384615385,
+        "relative_gap": 0.15384615384615385
+      },
+      "heuristic": {
+        "evaluations": 9725,
+        "moves_accepted": 103,
+        "reported_objective": 180.0,
+        "runtime_seconds": 0.011057783995056525,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 180.0
+      },
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n050_s20261401",
+      "num_tasks": 50,
+      "pressure_band": "LOW",
+      "seed": 20261401,
+      "sha256": "30f5584f41c3a200dfdbf0ecdcee3a6dff80828509269d1126bc01078191e327"
+    },
+    {
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "cp_sat": {
+        "best_bound": 308.0,
+        "optimality_gap": 0.0,
+        "proven_optimal": true,
+        "reported_objective": 308.0,
+        "runtime_seconds": 0.015734306012745947,
+        "solver_id": "cp_sat",
+        "status": "OPTIMAL",
+        "validated_objective": 308.0
+      },
+      "exact_feasible_fraction": 0.9284471528338031,
+      "family": "interleaved_bottleneck_cliff",
+      "gap_analysis": {
+        "absolute_gap": 60.0,
+        "gap_status": "CERTIFIED_PROVEN",
+        "is_positive_gap": true,
+        "percentage_gap": 19.480519480519483,
+        "relative_gap": 0.19480519480519481
+      },
+      "heuristic": {
+        "evaluations": 29244,
+        "moves_accepted": 208,
+        "reported_objective": 368.0,
+        "runtime_seconds": 0.03909074101829901,
+        "solver_id": "classical_heuristic",
+        "status": "SUCCESS",
+        "validated_objective": 368.0
+      },
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n100_s20261401",
+      "num_tasks": 100,
+      "pressure_band": "LOW",
+      "seed": 20261401,
+      "sha256": "39e29383c8a9a323f9d5f62ff1ed3287c12e08ced79ae124964287e3919ef62a"
+    }
+  ]
+}

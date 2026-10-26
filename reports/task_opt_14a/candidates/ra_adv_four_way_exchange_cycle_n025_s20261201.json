@@ -1,0 +1,436 @@
+{
+  "capacities": {
+    "R1": 6,
+    "R2": 6,
+    "R3": 6
+  },
+  "cost_matrix": {
+    "T01": {
+      "DROP": 80.0,
+      "R1": 2.5,
+      "R2": 4.5,
+      "R3": 40.0
+    },
+    "T02": {
+      "DROP": 80.0,
+      "R1": 2.5,
+      "R2": 4.5,
+      "R3": 40.0
+    },
+    "T03": {
+      "DROP": 80.0,
+      "R1": 2.0,
+      "R2": 4.0,
+      "R3": 40.0
+    },
+    "T04": {
+      "DROP": 80.0,
+      "R1": 2.0,
+      "R2": 4.0,
+      "R3": 40.0
+    },
+    "T05": {
+      "DROP": 80.0,
+      "R1": 2.5,
+      "R2": 4.5,
+      "R3": 40.0
+    },
+    "T06": {
+      "DROP": 80.0,
+      "R1": 2.0,
+      "R2": 4.0,
+      "R3": 40.0
+    },
+    "T07": {
+      "DROP": 80.0,
+      "R1": 40.0,
+      "R2": 2.0,
+      "R3": 4.0
+    },
+    "T08": {
+      "DROP": 80.0,
+      "R1": 40.0,
+      "R2": 2.0,
+      "R3": 4.0
+    },
+    "T09": {
+      "DROP": 80.0,
+      "R1": 40.0,
+      "R2": 2.0,
+      "R3": 4.0
+    },
+    "T10": {
+      "DROP": 80.0,
+      "R1": 40.0,
+      "R2": 2.0,
+      "R3": 4.0
+    },
+    "T11": {
+      "DROP": 80.0,
+      "R1": 40.0,
+      "R2": 2.0,
+      "R3": 4.0
+    },
+    "T12": {
+      "DROP": 80.0,
+      "R1": 40.0,
+      "R2": 2.5,
+      "R3": 4.5
+    },
+    "T13": {
+      "DROP": 15.5,
+      "R1": 40.0,
+      "R2": 40.0,
+      "R3": 2.5
+    },
+    "T14": {
+      "DROP": 15.0,
+      "R1": 40.0,
+      "R2": 40.0,
+      "R3": 2.0
+    },
+    "T15": {
+      "DROP": 15.0,
+      "R1": 40.0,
+      "R2": 40.0,
+      "R3": 2.0
+    },
+    "T16": {
+      "DROP": 15.5,
+      "R1": 40.0,
+      "R2": 40.0,
+      "R3": 2.5
+    },
+    "T17": {
+      "DROP": 15.0,
+      "R1": 40.0,
+      "R2": 40.0,
+      "R3": 2.0
+    },
+    "T18": {
+      "DROP": 15.5,
+      "R1": 40.0,
+      "R2": 40.0,
+      "R3": 2.5
+    },
+    "T19": {
+      "DROP": 50.0,
+      "R1": 1.0,
+      "R2": 40.0,
+      "R3": 40.0
+    },
+    "T20": {
+      "DROP": 50.0,
+      "R1": 1.0,
+      "R2": 40.0,
+      "R3": 40.0
+    },
+    "T21": {
+      "DROP": 50.0,
+      "R1": 1.0,
+      "R2": 40.0,
+      "R3": 40.0
+    },
+    "T22": {
+      "DROP": 50.0,
+      "R1": 1.0,
+      "R2": 40.0,
+      "R3": 40.0
+    },
+    "T23": {
+      "DROP": 50.0,
+      "R1": 1.0,
+      "R2": 40.0,
+      "R3": 40.0
+    },
+    "T24": {
+      "DROP": 50.5,
+      "R1": 1.5,
+      "R2": 40.0,
+      "R3": 40.0
+    },
+    "T25": {
+      "DROP": 50.0,
+      "R1": 1.0,
+      "R2": 40.0,
+      "R3": 40.0
+    }
+  },
+  "drop_penalties": {
+    "T01": 80.0,
+    "T02": 80.0,
+    "T03": 80.0,
+    "T04": 80.0,
+    "T05": 80.0,
+    "T06": 80.0,
+    "T07": 80.0,
+    "T08": 80.0,
+    "T09": 80.0,
+    "T10": 80.0,
+    "T11": 80.0,
+    "T12": 80.0,
+    "T13": 15.5,
+    "T14": 15.0,
+    "T15": 15.0,
+    "T16": 15.5,
+    "T17": 15.0,
+    "T18": 15.5,
+    "T19": 50.0,
+    "T20": 50.0,
+    "T21": 50.0,
+    "T22": 50.0,
+    "T23": 50.0,
+    "T24": 50.5,
+    "T25": 50.0
+  },
+  "exact_feasible_count": "89099393466136",
+  "exact_feasible_fraction": 0.07913615848499234,
+  "family": "four_way_exchange_cycle",
+  "feasibility_witness": {
+    "assignment": {
+      "T01": "R1",
+      "T02": "R1",
+      "T03": "R1",
+      "T04": "R1",
+      "T05": "R1",
+      "T06": "R1",
+      "T07": "R2",
+      "T08": "R2",
+      "T09": "R2",
+      "T10": "R2",
+      "T11": "R2",
+      "T12": "R2",
+      "T13": "R3",
+      "T14": "R3",
+      "T15": "R3",
+      "T16": "R3",
+      "T17": "R3",
+      "T18": "R3",
+      "T19": "DROP",
+      "T20": "DROP",
+      "T21": "DROP",
+      "T22": "DROP",
+      "T23": "DROP",
+      "T24": "DROP",
+      "T25": "DROP"
+    },
+    "objective": 390.0,
+    "validation_status": "VALID"
+  },
+  "generator_version": "1.0.0-adversarial",
+  "known_limitations": [
+    "Generated to probe 1-opt and 2-opt local search limitations against CP-SAT.",
+    "Certified optimality gaps apply only when CP-SAT proves mathematical optimality.",
+    "Heuristic optimality gaps do not imply quantum superiority.",
+    "Simulated gate-level quantum solvers (> 16 logical variables) cannot directly execute these instances."
+  ],
+  "metadata": {
+    "adversarial_family": "four_way_exchange_cycle",
+    "cohort": "EXPLORATORY_DISCOVERY",
+    "exact_feasible_count": "89099393466136",
+    "exact_feasible_fraction": 0.07913615848499234,
+    "generator_version": "1.0.0-adversarial",
+    "pressure_band": "HIGH",
+    "seed": 20261201,
+    "total_states": "1125899906842624"
+  },
+  "num_tasks": 25,
+  "num_variables": 100,
+  "options": [
+    "R1",
+    "R2",
+    "R3",
+    "DROP"
+  ],
+  "pressure_band": "HIGH",
+  "problem_id": "ra_adv_four_way_exchange_cycle_n025_s20261201",
+  "problem_type": "constrained_resource_allocation",
+  "resources": [
+    "R1",
+    "R2",
+    "R3"
+  ],
+  "seed": 20261201,
+  "sha256": "e665bc05b61654529684af49521fc9ac2afca3b440cd11ca891828e94bf49e6c",
+  "status": "CANDIDATE",
+  "task_eligibility": {
+    "T01": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T02": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T03": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T04": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T05": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T06": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T07": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T08": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T09": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T10": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T11": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T12": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T13": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T14": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T15": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T16": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T17": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T18": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T19": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T20": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T21": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T22": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T23": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T24": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T25": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ]
+  },
+  "tasks": [
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T06",
+    "T07",
+    "T08",
+    "T09",
+    "T10",
+    "T11",
+    "T12",
+    "T13",
+    "T14",
+    "T15",
+    "T16",
+    "T17",
+    "T18",
+    "T19",
+    "T20",
+    "T21",
+    "T22",
+    "T23",
+    "T24",
+    "T25"
+  ],
+  "total_states": "1125899906842624"
+}

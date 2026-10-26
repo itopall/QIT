@@ -6,7 +6,7 @@ import sys
 import time
 
 from qit_solver.benchmark import evidence_class
-from qit_solver.constants import QUANTUM_LOCAL_SOLVER_ID
+from qit_solver.constants import CP_SAT_SOLVER_ID, EXACT_REFERENCE_SOLVER_ID, QUANTUM_LOCAL_SOLVER_ID
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
 from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import parse_problem_dict
@@ -32,10 +32,12 @@ def _verify(problem, data):
 
 
 LIMITATIONS = {
-    "VALIDATED_PROVEN_OPTIMAL": "Exhaustive exact search within the exact safety bound.",
+    "VALIDATED_PROVEN_OPTIMAL": "Certified optimal solution or exhaustive exact search within the exact safety bound.",
+    "VALIDATED_FEASIBLE_CP_SAT": "Feasible and independently validated by CP-SAT; certified optimality gap not closed.",
     "VALIDATED_FEASIBLE_HEURISTIC": "Feasible and independently validated; optimality not proven.",
     "VALIDATED_FEASIBLE_LOCAL_SIMULATOR": ("Best feasible sample from a local CPU simulator; optimality not proven; "
                                            "no QPU execution, hardware readiness or quantum advantage claim."),
+    "VALIDATED_FEASIBLE_RANDOM_CONTROL": "Feasible and independently validated random baseline; optimality not proven.",
 }
 
 
@@ -46,14 +48,36 @@ def _evidence(problem, result, report, seconds):
     status = reported_solver_status(data) or "UNKNOWN"
     proof = proof_status(problem, result, report)
     category = evidence_class(solver, {"status": "SUCCESS", "proof_status": proof})
-    return {"solver": solver, "requested_solver": data.get("requested_solver_mode", solver), "solver_status": status,
-            "objective_name": data["objective_name"], "objective": report.recalculated_objective,
-            "feasible": report.is_feasible, "validation_status": report.validation_status,
-            "objective_integrity_status": report.objective_integrity_status,
-            "validation": "worker_independent_revalidation", "proof_status": proof,
-            "evidence_class": category, "solver_wall_seconds": seconds,
-            "seed": (data.get("metadata") or {}).get("seed") if solver == QUANTUM_LOCAL_SOLVER_ID else None,
-            "limitations": LIMITATIONS[category], "optimality_scope": optimality_scope(problem)}
+    meta = data.get("metadata") or {}
+
+    ev = {
+        "solver": solver,
+        "requested_solver": data.get("requested_solver_mode", solver),
+        "solver_status": status,
+        "objective_name": data["objective_name"],
+        "objective": report.recalculated_objective,
+        "feasible": report.is_feasible,
+        "validation_status": report.validation_status,
+        "objective_integrity_status": report.objective_integrity_status,
+        "validation": "worker_independent_revalidation",
+        "proof_status": proof,
+        "evidence_class": category,
+        "solver_wall_seconds": seconds,
+        "seed": meta.get("seed") if solver == QUANTUM_LOCAL_SOLVER_ID else None,
+        "limitations": LIMITATIONS.get(category, "Feasible solution."),
+        "optimality_scope": optimality_scope(problem),
+    }
+
+    if solver == CP_SAT_SOLVER_ID:
+        ev["best_objective_bound"] = meta.get("best_objective_bound")
+        ev["optimality_gap"] = meta.get("optimality_gap")
+        ev["optimality_gap_percent"] = meta.get("optimality_gap_percent")
+    elif solver == EXACT_REFERENCE_SOLVER_ID and proof == "PROVEN_OPTIMAL":
+        ev["best_objective_bound"] = report.recalculated_objective
+        ev["optimality_gap"] = 0.0
+        ev["optimality_gap_percent"] = 0.0
+
+    return ev
 
 
 def run(request):
@@ -62,7 +86,12 @@ def run(request):
     if kind == "solve":
         started = time.perf_counter()
         # The proof lives on the in-process result object only, never on the JSON returned below.
-        result = solve(problem, solver_id=request["solver"], quantum_config=request["quantum"])
+        result = solve(
+            problem,
+            solver_id=request["solver"],
+            quantum_config=request.get("quantum"),
+            cp_sat_config=request.get("cp_sat"),
+        )
         data = result.to_dict()
         seconds = time.perf_counter() - started
         report = _verify(problem, data)
@@ -103,6 +132,10 @@ def main():
             kind = 'no_feasible_schedule'
         elif msg.startswith('HEURISTIC_NO_SCHEDULE'):
             kind = 'heuristic_no_schedule'
+        elif "timed out" in msg.lower() or "timeout" in msg.lower():
+            kind = "solver_timeout"
+        elif "unknown status" in msg.lower() or "solver_unknown" in msg.lower():
+            kind = "solver_unknown"
         elif "safety guard" in msg or "safety bound" in msg:
             kind = "safety_bound"
         elif "Unsupported capability" in msg or "capability limit" in msg or "Unsupported problem type" in msg:

@@ -14,13 +14,31 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from qit_solver.constants import EXACT_REFERENCE_SOLVER_ID, QUANTUM_LOCAL_SOLVER_ID
-from qit_solver.exceptions import ProblemValidationError, SolverExecutionError
+from qit_solver.constants import (
+    BENCHMARK_SOLVER_MODES,
+    CANONICAL_SCALING_MATRIX_SLOTS,
+    CLASSICAL_HEURISTIC_SOLVER_ID,
+    CP_SAT_SOLVER_ID,
+    EXACT_REFERENCE_SOLVER_ID,
+    QUANTUM_LOCAL_SOLVER_ID,
+    QUANTUM_RAW_SOLVER_ID,
+    QUANTUM_REPAIRED_SOLVER_ID,
+    RANDOM_RAW_SOLVER_ID,
+    RANDOM_REPAIRED_SOLVER_ID,
+    STOCHASTIC_SOLVER_IDS,
+)
+from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.lower_bound import (GAP_INCONSISTENT_NEGATIVE, METHOD as LOWER_BOUND_METHOD, RELATIVE_TOLERANCE,
                                     checked_gap, gap_fields, lp_lower_bound)
 from qit_solver.model import parse_problem_dict
 from qit_solver.optimality import PROVEN_OPTIMAL, optimality_scope, proof_status, reported_solver_status
+from qit_solver.quantum_search import (
+    DEFAULT_BETA_GRID,
+    DEFAULT_GAMMA_GRID,
+    DEFAULT_QUANTUM_STRATEGY,
+)
 from qit_solver.registry import create_default_registry
 from qit_solver.scheduling import estimate_exact_complexity
 from qit_solver.selector import compute_exact_search_space
@@ -81,6 +99,68 @@ def _limit(memory_mb):
         resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
 
 
+def resolve_stochastic_sample_budget(
+    solver_id: str,
+    requested_total_shots: int,
+    quantum_config: Optional[Dict[str, Any]] = None,
+) -> Tuple[int, int, int]:
+    """Resolve exact sample budget allocation for stochastic solvers in benchmark execution.
+
+    Parameters:
+        solver_id: The identifier of the solver being executed.
+        requested_total_shots: Total sampling budget requested across the entire solver trial.
+        quantum_config: Optional solver configuration dictionary.
+
+    Returns:
+        (shots_per_configuration, parameter_configuration_count, requested_total_shots)
+
+    Raises:
+        SolverExecutionError: If budget cannot be distributed evenly across parameter configurations.
+    """
+    if not isinstance(requested_total_shots, int) or isinstance(requested_total_shots, bool) or requested_total_shots <= 0:
+        raise SolverExecutionError(f"Requested total sample budget must be a positive integer, got {requested_total_shots!r}")
+
+    # Random solvers do not use parameter search grids; total budget is sampled directly
+    if solver_id in (RANDOM_RAW_SOLVER_ID, RANDOM_REPAIRED_SOLVER_ID):
+        return requested_total_shots, 1, requested_total_shots
+
+    # Quantum solvers (quantum_local, quantum_raw, quantum_repaired)
+    cfg = quantum_config or {}
+    strategy = cfg.get("quantum_strategy", DEFAULT_QUANTUM_STRATEGY)
+    if strategy not in ("fixed", "parameter_search"):
+        raise SolverExecutionError(f"quantum_strategy must be 'fixed' or 'parameter_search', got {strategy!r}")
+
+    if strategy == "fixed":
+        num_configs = 1
+    else:
+        gamma_grid = tuple(cfg.get("gamma_grid", DEFAULT_GAMMA_GRID))
+        beta_grid = tuple(cfg.get("beta_grid", DEFAULT_BETA_GRID))
+        if not gamma_grid or not beta_grid:
+            raise SolverExecutionError("parameter grids must not be empty")
+        pairs = [(float(g), float(b)) for g in gamma_grid for b in beta_grid]
+        if len(set(pairs)) != len(pairs):
+            raise SolverExecutionError("parameter grid contains duplicate configurations")
+        num_configs = len(pairs)
+
+    if num_configs <= 0:
+        raise SolverExecutionError(f"Effective parameter configuration count must be positive, got {num_configs}")
+
+    if requested_total_shots < num_configs:
+        raise SolverExecutionError(
+            f"Requested total sample budget ({requested_total_shots}) is smaller than parameter configuration count ({num_configs})."
+        )
+
+    if requested_total_shots % num_configs != 0:
+        remainder = requested_total_shots % num_configs
+        raise SolverExecutionError(
+            f"Requested total sample budget ({requested_total_shots}) cannot be evenly distributed across "
+            f"{num_configs} parameter configurations without remainder ({remainder})."
+        )
+
+    shots_per_config = requested_total_shots // num_configs
+    return shots_per_config, num_configs, requested_total_shots
+
+
 def worker():
     request = json.load(sys.stdin)
     problem = parse_problem_dict(request["problem"])
@@ -96,13 +176,70 @@ def worker():
         print(json.dumps(payload, allow_nan=False))
         return
     try:
-        result = solve(problem, solver_id=request["solver"],
-                       quantum_config={"seed": request["seed"]} if "seed" in request else None)
-        data = result.to_dict()
+        solver_id = request["solver"]
+        q_cfg: Dict[str, Any] = {}
+        if "seed" in request:
+            q_cfg["seed"] = request["seed"]
+        if "max_repair_nodes" in request:
+            q_cfg["max_repair_nodes"] = request["max_repair_nodes"]
+        if "gamma_grid" in request:
+            q_cfg["gamma_grid"] = request["gamma_grid"]
+        if "beta_grid" in request:
+            q_cfg["beta_grid"] = request["beta_grid"]
+        if "quantum_strategy" in request:
+            q_cfg["quantum_strategy"] = request["quantum_strategy"]
+
+        if solver_id in (QUANTUM_RAW_SOLVER_ID, "quantum_raw"):
+            q_cfg["enable_classical_repair"] = False
+        elif solver_id in (QUANTUM_REPAIRED_SOLVER_ID, "quantum_repaired"):
+            q_cfg["enable_classical_repair"] = True
+        elif solver_id in (RANDOM_RAW_SOLVER_ID, "random_raw"):
+            q_cfg["enable_classical_repair"] = False
+        elif solver_id in (RANDOM_REPAIRED_SOLVER_ID, "random_repaired"):
+            q_cfg["enable_classical_repair"] = True
+
+        is_stochastic = solver_id in STOCHASTIC_SOLVER_IDS
+        if is_stochastic and "shots" in request:
+            shots_per_cfg, num_configs, req_total_shots = resolve_stochastic_sample_budget(
+                solver_id=solver_id,
+                requested_total_shots=request["shots"],
+                quantum_config=q_cfg,
+            )
+            q_cfg["shots"] = shots_per_cfg
+        elif "shots" in request:
+            shots_per_cfg = request["shots"]
+            num_configs = None
+            req_total_shots = request["shots"]
+            q_cfg["shots"] = request["shots"]
+        else:
+            shots_per_cfg = None
+            num_configs = None
+            req_total_shots = None
+
+        registry = create_default_registry(include_controls=True)
+        try:
+            result = solve(
+                problem,
+                solver_id=solver_id,
+                registry=registry,
+                quantum_config=q_cfg if q_cfg else None,
+            )
+            data = result.to_dict()
+        except SolutionValidationError:
+            adapter = registry.get(solver_id)
+            cand = adapter.solve(problem, config=q_cfg if q_cfg else None)
+            data = {
+                "assignment": cand.assignment,
+                "solver_reported_objective": cand.solver_reported_objective,
+                "solver_status": cand.solver_status,
+                "metadata": cand.metadata,
+            }
+            result = None
+
         # Recreate a candidate and independently recheck the allocation output.
         if problem.problem_type == "constrained_resource_allocation":
             independent = validate_candidate_solution(problem, CandidateAssignment(
-                data["assignment"], data["solver_reported_objective"]))
+                data["assignment"], data["solver_reported_objective"], solver_id=solver_id))
             verified = independent.is_feasible and independent.is_structurally_valid and independent.objective_integrity_status == "MATCH"
             objective = independent.recalculated_objective
         else:
@@ -112,17 +249,72 @@ def worker():
                 entries, request["solver"], reported_solver_status(data) or "UNKNOWN", data["objective_value"]))
             verified = independent.is_feasible and independent.is_structurally_valid and independent.objective_integrity_status == "MATCH"
             objective = independent.recalculated_objective
-        solver_status = reported_solver_status(data) or "UNKNOWN"
-        payload = {"status": "SUCCESS" if verified else "INVALID", "solver_status": solver_status,
-                   "validator_status": independent.validation_status, "objective": objective if verified else None,
-                   "signature": hashlib.sha256(json.dumps(data.get("assignment", data.get("solution")), sort_keys=True).encode()).hexdigest() if verified else None,
-                   "proof_status": proof_status(problem, result, independent) if verified else "NONE",
-                   "reason": None if verified else str(independent.error_messages)}
+        solver_status = reported_solver_status(data) or data.get("solver_status") or "UNKNOWN"
+        meta = data.get("metadata") or {}
+        provenance = meta.get("provenance")
+        raw_feasible_shots = meta.get("raw_feasible_shots")
+        raw_feasible_rate = meta.get("raw_feasible_rate")
+        repaired_candidate_count = meta.get("repaired_candidate_count")
+        repaired_success_rate = meta.get("repaired_success_rate")
+        best_raw_objective = meta.get("best_raw_objective")
+        best_repaired_objective = meta.get("best_repaired_objective")
+        unique_feasible_assignments = meta.get("unique_feasible_assignments")
+        quantum_sim_time = meta.get("quantum_simulation_time")
+        random_samp_time = meta.get("sampling_time_seconds") or meta.get("random_sampling_time")
+        classical_rep_time = meta.get("classical_repair_execution_time")
+
+        actual_total_shots = meta.get("total_shots")
+        actual_configs = meta.get("parameter_configurations_evaluated") or num_configs
+        actual_shots_per_cfg = meta.get("shots_per_configuration") or meta.get("shots") or shots_per_cfg
+
+        if is_stochastic:
+            budget_match_status = "MATCH" if (actual_total_shots is not None and actual_total_shots == req_total_shots) else "MISMATCH"
+        else:
+            budget_match_status = "NOT_APPLICABLE"
+
+        payload = {
+            "status": "SUCCESS" if verified else "INVALID",
+            "solver_status": solver_status,
+            "validator_status": independent.validation_status,
+            "objective": objective if verified else None,
+            "signature": hashlib.sha256(json.dumps(data.get("assignment", data.get("solution")), sort_keys=True).encode()).hexdigest() if verified else None,
+            "proof_status": proof_status(problem, result, independent) if verified else "NONE",
+            "reason": None if verified else str(independent.error_messages),
+            "provenance": provenance,
+            "raw_feasible_shots": raw_feasible_shots,
+            "raw_feasible_rate": raw_feasible_rate,
+            "repaired_candidate_count": repaired_candidate_count,
+            "repaired_success_rate": repaired_success_rate,
+            "best_raw_objective": best_raw_objective,
+            "best_repaired_objective": best_repaired_objective,
+            "unique_feasible_assignments": unique_feasible_assignments,
+            "quantum_simulation_time": quantum_sim_time,
+            "random_sampling_time": random_samp_time,
+            "classical_repair_time": classical_rep_time,
+            "requested_total_shots": req_total_shots,
+            "actual_total_shots": actual_total_shots,
+            "parameter_configuration_count": actual_configs,
+            "shots_per_configuration": actual_shots_per_cfg,
+            "budget_match_status": budget_match_status,
+        }
         if "seed" in request:
             payload["feasible"] = independent.is_feasible and independent.is_structurally_valid
     except Exception as exc:
-        payload = {"status": "ERROR", "solver_status": "ERROR", "validator_status": "NOT_RUN",
-                   "objective": None, "signature": None, "proof_status": "NONE", "reason": f"{type(exc).__name__}: {exc}"}
+        payload = {
+            "status": "ERROR", "solver_status": "ERROR", "validator_status": "NOT_RUN",
+            "objective": None, "signature": None, "proof_status": "NONE", "reason": f"{type(exc).__name__}: {exc}",
+            "provenance": None, "raw_feasible_shots": None, "raw_feasible_rate": None,
+            "repaired_candidate_count": None, "repaired_success_rate": None,
+            "best_raw_objective": None, "best_repaired_objective": None,
+            "unique_feasible_assignments": None,
+            "quantum_simulation_time": None, "random_sampling_time": None,
+            "classical_repair_time": None,
+            "requested_total_shots": request.get("shots"),
+            "actual_total_shots": None,
+            "parameter_configuration_count": None,
+            "shots_per_configuration": None,
+            "budget_match_status": "ERROR",
+        }
     payload.update(wall_seconds=time.perf_counter() - start_wall, cpu_seconds=time.process_time() - start_cpu,
                    peak_memory_mb=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
     print(json.dumps(payload, allow_nan=False))
@@ -149,7 +341,15 @@ def _run_worker(request, limit, memory_mb):
                   "process_wall_seconds": time.monotonic() - begin}
     for key, value in {"solver_status": "NOT_COMPLETED", "validator_status": "NOT_RUN", "objective": None,
                        "signature": None, "proof_status": "NONE", "wall_seconds": None,
-                       "cpu_seconds": None, "peak_memory_mb": None}.items():
+                       "cpu_seconds": None, "peak_memory_mb": None, "provenance": None,
+                       "raw_feasible_shots": None, "raw_feasible_rate": None,
+                       "repaired_candidate_count": None, "repaired_success_rate": None,
+                       "best_raw_objective": None, "best_repaired_objective": None,
+                       "unique_feasible_assignments": None, "quantum_simulation_time": None,
+                       "random_sampling_time": None, "classical_repair_time": None,
+                       "requested_total_shots": None, "actual_total_shots": None,
+                       "parameter_configuration_count": None, "shots_per_configuration": None,
+                       "budget_match_status": None}.items():
         result.setdefault(key, value)
     return result
 
@@ -243,12 +443,18 @@ def run(output: Path, seed: int, repeats: int, timeout: float, total: float, mem
 
 
 def evidence_class(solver, result):
-    if result["status"] != "SUCCESS":
+    if result.get("status") != "SUCCESS":
         return "NO_VALID_SOLUTION"
-    # The worker's shared proof rule already requires exact_reference; contradictory rows never upgrade.
-    if result["proof_status"] == PROVEN_OPTIMAL and solver == EXACT_REFERENCE_SOLVER_ID:
+    # The worker's shared proof rule already requires exact_reference or cp_sat with certified proof; contradictory rows never upgrade.
+    if result.get("proof_status") == PROVEN_OPTIMAL and solver in (EXACT_REFERENCE_SOLVER_ID, CP_SAT_SOLVER_ID):
         return "VALIDATED_PROVEN_OPTIMAL"
-    return "VALIDATED_FEASIBLE_LOCAL_SIMULATOR" if solver == QUANTUM_LOCAL_SOLVER_ID else "VALIDATED_FEASIBLE_HEURISTIC"
+    if solver == CP_SAT_SOLVER_ID:
+        return "VALIDATED_FEASIBLE_CP_SAT"
+    if solver in (QUANTUM_LOCAL_SOLVER_ID, QUANTUM_RAW_SOLVER_ID, QUANTUM_REPAIRED_SOLVER_ID):
+        return "VALIDATED_FEASIBLE_LOCAL_SIMULATOR"
+    if solver in (RANDOM_RAW_SOLVER_ID, RANDOM_REPAIRED_SOLVER_ID):
+        return "VALIDATED_FEASIBLE_RANDOM_CONTROL"
+    return "VALIDATED_FEASIBLE_HEURISTIC"
 
 
 def load_external_problem(path: Path):
@@ -292,7 +498,7 @@ def run_external(problem_path: Path, solvers, output: Path, seed: int, repeats: 
             f"virtual address space exhaustion (configured: {memory_mb} MiB)"
         )
     raw, problem = load_external_problem(problem_path)
-    registry = create_default_registry()
+    registry = create_default_registry(include_controls=True)
     _check_solvers(registry, solvers)
     payload = _external_payload(problem_path, raw, problem, registry, solvers, seed, repeats, timeout, total, memory_mb, lower_bound)
     target = output if output.suffix == ".json" else output / "external_benchmark.json"
@@ -310,7 +516,7 @@ def run_external_set(problem_paths, solvers, output: Path, seed: int, repeats: i
             f"virtual address space exhaustion (configured: {memory_mb} MiB)"
         )
     loaded = [(path, *load_external_problem(path)) for path in problem_paths]
-    registry = create_default_registry()
+    registry = create_default_registry(include_controls=True)
     _check_solvers(registry, solvers)
     instances = [_external_payload(path, raw, problem, registry, solvers, seed, repeats, timeout, total, memory_mb, lower_bound)
                  for path, raw, problem in loaded]
@@ -439,6 +645,290 @@ def _isolated_lower_bound(raw, timeout, memory_mb):
                                                "bound_status": result["bound_status"] if "bound_status" in result else result["status"]}
 
 
+def load_canonical_scaling_matrix(
+    catalog_path: Path = Path("sources/QIT_M2_INSTANCES.json"),
+    slots: Optional[Sequence[str]] = None,
+) -> Dict[str, Dict[str, Any]]:
+    """Load canonical scaling matrix slots from sealed catalog without modifying fixtures."""
+    target_slots = list(slots or CANONICAL_SCALING_MATRIX_SLOTS)
+    if not catalog_path.exists():
+        raise FileNotFoundError(f"Sealed catalog not found at {catalog_path}")
+    raw_catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    instances = raw_catalog.get("instances", {})
+    matrix = {}
+    for slot in target_slots:
+        if slot not in instances:
+            raise KeyError(f"Slot {slot} not present in catalog {catalog_path}")
+        matrix[slot] = instances[slot]
+    return matrix
+
+
+def _scaling_markdown(payload: Dict[str, Any]) -> str:
+    fmt = lambda x: "—" if x is None else (f"{x:.4f}" if isinstance(x, float) else str(x))
+    fmt_pct = lambda x: "—" if x is None else f"{x:.1%}"
+
+    lines = [
+        "# Canonical Scaling Matrix Benchmark",
+        "",
+        "> [!IMPORTANT]",
+        f"> **Fairness Disclosure:** {payload['fairness_notice']}",
+        "",
+        f"**Solvers:** {', '.join(payload['solvers'])}  ",
+        f"**Slots:** {', '.join(payload['slots'])}  ",
+        f"**Seed:** `{payload['seed']}` | **Repeats:** {payload['repeats']} | **Shots:** {payload['shots']} | **Repair Limit:** {payload['repair_search_limit']} nodes  ",
+        f"**Platform:** `{payload['platform']}`; Python `{payload['python']}`  ",
+        "",
+        "## Summary Matrix",
+        "",
+        "| Slot | N | Qubits | Pressure | Exact Opt | Solver | Success | Budget | Req Shots | Act Shots | Cfg | Shots/Cfg | Raw Feas % | Rep Feas % | Best Obj | Median Obj | Gap (Abs) | Gap (Rel) | Sim/Samp (s) | Repair (s) | Wall (s) | Evidence Class |",
+        "|---|---:|---:|---|---:|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+    ]
+    for s in payload["summary"]:
+        sim_samp = s["median_quantum_sim_seconds"] if s["median_quantum_sim_seconds"] is not None else s["median_random_sampling_seconds"]
+        lines.append(
+            f"| {s['slot_id']} | {s['num_tasks']} | {s['logical_qubits']} | {s['pressure_band']} | "
+            f"{fmt(s['exact_optimum'])} | {s['solver']} | {s['success_rate']:.0%} | "
+            f"{s.get('budget_match_status', '—')} | {fmt(s.get('requested_total_shots'))} | {fmt(s.get('actual_total_shots'))} | "
+            f"{fmt(s.get('parameter_configuration_count'))} | {fmt(s.get('shots_per_configuration'))} | "
+            f"{fmt_pct(s['mean_raw_feasible_rate'])} | {fmt_pct(s['mean_repaired_success_rate'])} | "
+            f"{fmt(s['best_objective'])} | {fmt(s['median_objective'])} | "
+            f"{fmt(s['median_gap_abs'])} | {fmt_pct(s['median_gap_rel'])} | "
+            f"{fmt(sim_samp)} | {fmt(s['median_classical_repair_seconds'])} | "
+            f"{fmt(s['median_wall_seconds'])} | {s['evidence_class']} |"
+        )
+    lines.extend([
+        "",
+        "## Methodological Distinctions",
+        "- **Native Quantum Sampling (`quantum_raw`):** Raw measurements evaluated directly for feasibility without repair.",
+        "- **Quantum + Classical Repair (`quantum_repaired`):** Quantum measurements projected to feasibility via minimum Hamming distance search.",
+        "- **Uniform Random Sampling (`random_raw`):** Independent Bernoulli(0.5) sampling across logical assignment space.",
+        "- **Random + Classical Repair (`random_repaired`):** Uniform random bitstrings repaired via identical minimum Hamming distance repair operator.",
+        "- **Exact Reference (`exact_reference`):** Certified global optimum through exhaustive search space verification.",
+        "- **Classical Heuristic (`classical_heuristic`):** Deterministic greedy allocation heuristic.",
+    ])
+    return "\n".join(lines) + "\n"
+
+
+def run_scaling_benchmark(
+    output: Path = Path("reports"),
+    slots: Optional[Sequence[str]] = None,
+    solvers: Optional[Sequence[str]] = None,
+    seed: int = SEED,
+    repeats: int = 3,
+    shots: int = 1024,
+    repair_search_limit: int = 1000,
+    timeout: float = 15.0,
+    total: float = 300.0,
+    memory_mb: int = 768,
+    catalog_path: Path = Path("sources/QIT_M2_INSTANCES.json"),
+) -> Tuple[Dict[str, Any], Path, Path]:
+    """Execute multi-solver benchmark across the canonical resource-allocation scaling matrix."""
+    target_slots = list(slots or CANONICAL_SCALING_MATRIX_SLOTS)
+    target_solvers = list(solvers or BENCHMARK_SOLVER_MODES)
+    matrix = load_canonical_scaling_matrix(catalog_path=catalog_path, slots=target_slots)
+    registry = create_default_registry(include_controls=True)
+    _check_solvers(registry, target_solvers)
+
+    # Exact budget pre-flight validation for stochastic solvers
+    for s in target_solvers:
+        if s in STOCHASTIC_SOLVER_IDS:
+            resolve_stochastic_sample_budget(s, shots)
+
+    started = time.monotonic()
+    records = []
+    catalog_summary = []
+
+    for slot_id in target_slots:
+        raw_instance = matrix[slot_id]
+        problem = parse_problem_dict(raw_instance)
+        digest = hashlib.sha256(json.dumps(raw_instance, sort_keys=True).encode()).hexdigest()
+        exact_optimum = raw_instance.get("exact_optimum_objective")
+        num_tasks = raw_instance.get("num_tasks", len(problem.tasks))
+        logical_vars = raw_instance.get("logical_qubit_count")
+        if logical_vars is None:
+            logical_vars = sum(len(problem.get_eligible_options(t)) for t in problem.tasks)
+        pressure_band = raw_instance.get("pressure_band", "UNKNOWN")
+
+        catalog_summary.append({
+            "slot_id": slot_id,
+            "problem_id": problem.problem_id,
+            "sha256": digest,
+            "num_tasks": num_tasks,
+            "logical_qubits": logical_vars,
+            "pressure_band": pressure_band,
+            "exact_optimum_objective": exact_optimum,
+        })
+
+        for solver in target_solvers:
+            capability = registry.get(solver).can_solve(problem)
+            for repeat in range(1, repeats + 1):
+                rep_seed = seed + (repeat - 1)
+                is_stochastic = solver in (
+                    QUANTUM_RAW_SOLVER_ID,
+                    QUANTUM_REPAIRED_SOLVER_ID,
+                    RANDOM_RAW_SOLVER_ID,
+                    RANDOM_REPAIRED_SOLVER_ID,
+                    QUANTUM_LOCAL_SOLVER_ID,
+                )
+                base = {
+                    "slot_id": slot_id,
+                    "problem_id": problem.problem_id,
+                    "num_tasks": num_tasks,
+                    "logical_qubits": logical_vars,
+                    "pressure_band": pressure_band,
+                    "exact_optimum": exact_optimum,
+                    "solver": solver,
+                    "repeat": repeat,
+                    "seed": rep_seed,
+                    "shots": shots if is_stochastic else None,
+                    "instance_sha256": digest,
+                }
+                not_run = {
+                    "solver_status": "NOT_RUN", "validator_status": "NOT_RUN", "objective": None, "signature": None,
+                    "proof_status": "NONE", "feasible": None, "wall_seconds": None, "cpu_seconds": None,
+                    "peak_memory_mb": None, "process_wall_seconds": None, "provenance": None,
+                    "raw_feasible_shots": None, "raw_feasible_rate": None,
+                    "repaired_candidate_count": None, "repaired_success_rate": None,
+                    "best_raw_objective": None, "best_repaired_objective": None,
+                    "unique_feasible_assignments": None, "quantum_simulation_time": None,
+                    "random_sampling_time": None, "classical_repair_time": None,
+                    "requested_total_shots": shots if is_stochastic else None,
+                    "actual_total_shots": None,
+                    "parameter_configuration_count": None,
+                    "shots_per_configuration": None,
+                    "budget_match_status": "NOT_RUN",
+                }
+                if not capability.can_solve:
+                    result = not_run | {"status": "UNSUPPORTED", "reason": capability.reason}
+                elif time.monotonic() - started >= total:
+                    result = not_run | {"status": "BUDGET_EXHAUSTED", "reason": "total benchmark time budget exhausted"}
+                else:
+                    req = {
+                        "problem": raw_instance,
+                        "solver": solver,
+                        "seed": rep_seed,
+                        "shots": shots,
+                        "max_repair_nodes": repair_search_limit,
+                    }
+                    remaining_time = max(0.1, total - (time.monotonic() - started))
+                    result = _run_worker(req, min(timeout, remaining_time), memory_mb)
+                    result.setdefault("feasible", None)
+
+                gap_abs, gap_status = checked_gap(result.get("objective"), exact_optimum)
+                gap_rel = None
+                if gap_abs is not None:
+                    if exact_optimum not in (None, 0):
+                        gap_rel = gap_abs / abs(exact_optimum)
+                    else:
+                        gap_rel = 0.0 if gap_abs == 0.0 else None
+
+                record = base | result | {
+                    "evidence_class": evidence_class(solver, result),
+                    "optimality_gap_abs": gap_abs,
+                    "optimality_gap_rel": gap_rel,
+                    "gap_status": gap_status,
+                }
+                records.append(record)
+
+    groups: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
+    for r in records:
+        groups.setdefault((r["slot_id"], r["solver"]), []).append(r)
+
+    summary = []
+    for (slot_id, solver), rows in groups.items():
+        ok = [r for r in rows if r["status"] == "SUCCESS"]
+        signatures = {(r["status"], r["signature"], r["objective"], r["reason"]) for r in rows}
+        first = rows[0]
+
+        ok_objs = [r["objective"] for r in ok if r["objective"] is not None]
+        best_obj = min(ok_objs) if ok_objs else None
+        median_obj = statistics.median(ok_objs) if ok_objs else None
+
+        ok_gaps_abs = [r["optimality_gap_abs"] for r in ok if r["optimality_gap_abs"] is not None]
+        median_gap_abs = statistics.median(ok_gaps_abs) if ok_gaps_abs else None
+
+        ok_gaps_rel = [r["optimality_gap_rel"] for r in ok if r["optimality_gap_rel"] is not None]
+        median_gap_rel = statistics.median(ok_gaps_rel) if ok_gaps_rel else None
+
+        executed_walls = [r["wall_seconds"] for r in rows if r.get("wall_seconds") is not None]
+        median_wall = statistics.median(executed_walls) if executed_walls else None
+
+        ok_q_sim = [r["quantum_simulation_time"] for r in rows if r.get("quantum_simulation_time") is not None]
+        median_q_sim = statistics.median(ok_q_sim) if ok_q_sim else None
+
+        ok_rnd_samp = [r["random_sampling_time"] for r in rows if r.get("random_sampling_time") is not None]
+        median_rnd_samp = statistics.median(ok_rnd_samp) if ok_rnd_samp else None
+
+        ok_cls_rep = [r["classical_repair_time"] for r in rows if r.get("classical_repair_time") is not None]
+        median_cls_rep = statistics.median(ok_cls_rep) if ok_cls_rep else None
+
+        raw_rates = [r["raw_feasible_rate"] for r in rows if r.get("raw_feasible_rate") is not None]
+        mean_raw_rate = statistics.mean(raw_rates) if raw_rates else None
+
+        rep_rates = [r["repaired_success_rate"] for r in rows if r.get("repaired_success_rate") is not None]
+        mean_rep_rate = statistics.mean(rep_rates) if rep_rates else None
+
+        summary.append({
+            "slot_id": slot_id,
+            "problem_id": first["problem_id"],
+            "num_tasks": first["num_tasks"],
+            "logical_qubits": first["logical_qubits"],
+            "pressure_band": first["pressure_band"],
+            "exact_optimum": first["exact_optimum"],
+            "solver": solver,
+            "evidence_class": first["evidence_class"] if ok else "NO_VALID_SOLUTION",
+            "runs": len(rows),
+            "success_rate": len(ok) / len(rows),
+            "deterministic": len(signatures) == 1,
+            "best_objective": best_obj,
+            "median_objective": median_obj,
+            "median_gap_abs": median_gap_abs,
+            "median_gap_rel": median_gap_rel,
+            "mean_raw_feasible_rate": mean_raw_rate,
+            "mean_repaired_success_rate": mean_rep_rate,
+            "median_wall_seconds": median_wall,
+            "median_quantum_sim_seconds": median_q_sim,
+            "median_random_sampling_seconds": median_rnd_samp,
+            "median_classical_repair_seconds": median_cls_rep,
+            "requested_total_shots": first.get("requested_total_shots"),
+            "actual_total_shots": first.get("actual_total_shots"),
+            "parameter_configuration_count": first.get("parameter_configuration_count"),
+            "shots_per_configuration": first.get("shots_per_configuration"),
+            "budget_match_status": first.get("budget_match_status"),
+        })
+
+    payload = {
+        "mode": "canonical_scaling_matrix",
+        "solvers": target_solvers,
+        "slots": target_slots,
+        "seed": seed,
+        "repeats": repeats,
+        "shots": shots,
+        "repair_search_limit": repair_search_limit,
+        "timeout_seconds": timeout,
+        "total_budget_seconds": total,
+        "memory_limit_mb": memory_mb,
+        "memory_limit_enforced": sys.platform == "linux",
+        "fairness_notice": (
+            "Equal sample counts do not imply equal computational cost. "
+            "Quantum simulation executes unitary matrix state operations, while random sampling uses pseudo-random Bernoulli operations. "
+            "Classical repair adds branch-and-bound search time. Repaired candidates are classical projections and are never counted as native quantum or random successes."
+        ),
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "instances": catalog_summary,
+        "records": records,
+        "summary": summary,
+    }
+
+    target_json = output if output.suffix == ".json" else output / "scaling_benchmark.json"
+    target_md = target_json.with_suffix(".md")
+    target_json.parent.mkdir(parents=True, exist_ok=True)
+    target_json.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n")
+    target_md.write_text(_scaling_markdown(payload))
+    return payload, target_json, target_md
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--worker", action="store_true")
@@ -448,20 +938,45 @@ def main():
     parser.add_argument("--timeout", type=float, default=5)
     parser.add_argument("--total", type=float, default=120)
     parser.add_argument("--memory-mb", type=int, default=768)
+    parser.add_argument("--scaling-matrix", action="store_true",
+                        help="run benchmark across canonical scaling matrix slots")
+    parser.add_argument("--slots", help="comma-separated slot IDs for --scaling-matrix (default: canonical 5 slots)")
+    parser.add_argument("--shots", type=int, default=1024, help="sample count for stochastic solvers (default: 1024)")
+    parser.add_argument("--repair-search-limit", type=int, default=1000, help="node budget for classical repair (default: 1000)")
     parser.add_argument("--problem", type=Path, action="append",
                         help="benchmark an external JSON instance instead of the generated datasets; repeat for a comparison set")
     parser.add_argument("--lower-bound", action="store_true",
                         help="with --problem: add a certified LP-relaxation lower bound and gaps to it")
-    parser.add_argument("--solvers", help="comma-separated solver ids for --problem (default: exact_reference,classical_heuristic)")
+    parser.add_argument("--solvers", help="comma-separated solver ids for --problem or --scaling-matrix")
     args = parser.parse_args()
     if args.worker:
         worker()
     else:
         if args.repeats < 3 or args.timeout <= 0 or args.total <= 0 or args.memory_mb < 128:
             parser.error("repeats >= 3, positive time budgets and memory >= 128 MiB required")
+        if args.scaling_matrix:
+            slots = [s.strip() for s in args.slots.split(",")] if args.slots else None
+            solvers = [s.strip() for s in args.solvers.split(",")] if args.solvers else None
+            payload, json_path, md_path = run_scaling_benchmark(
+                output=args.output,
+                slots=slots,
+                solvers=solvers,
+                seed=args.seed,
+                repeats=args.repeats,
+                shots=args.shots,
+                repair_search_limit=args.repair_search_limit,
+                timeout=args.timeout,
+                total=args.total,
+                memory_mb=args.memory_mb,
+            )
+            for s in payload["summary"]:
+                print(f"{s['slot_id']} {s['solver']}: success_rate={s['success_rate']:.0%} "
+                      f"best_obj={s['best_objective']} median_gap_abs={s['median_gap_abs']}")
+            print(f"wrote {json_path} and {md_path}")
+            return
         if args.problem is None:
             if args.solvers is not None or args.lower_bound:
-                parser.error("--solvers and --lower-bound require --problem")
+                parser.error("--solvers and --lower-bound require --problem (or --scaling-matrix)")
             run(args.output, args.seed, args.repeats, args.timeout, args.total, args.memory_mb)
             return
         if args.lower_bound and args.memory_mb < LOWER_BOUND_MIN_MEMORY_MB:

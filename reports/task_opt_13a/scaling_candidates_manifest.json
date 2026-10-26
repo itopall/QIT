@@ -1,0 +1,260 @@
+{
+  "generator_version": "1.0.0-scaling",
+  "instances": [
+    {
+      "actual_pressure_band": "LOW",
+      "capacities": {
+        "R1": 4,
+        "R2": 4,
+        "R3": 4
+      },
+      "exact_feasible_count": "465865",
+      "exact_feasible_fraction": 0.7898373074001737,
+      "feasibility_witness_objective": 26.0,
+      "file": "reports/task_opt_13a/candidates/ra_n10_low_s20261101.json",
+      "generator_version": "1.0.0-scaling",
+      "instance_id": "ra_n10_low_s20261101",
+      "num_tasks": 10,
+      "num_variables": 38,
+      "seed": 20261101,
+      "sha256": "ab3e566ad211f3d9fa6a3a9340fd136826e52569a46a7958f60d9a72fe679b94",
+      "status": "CANDIDATE",
+      "target_pressure_band": "LOW",
+      "total_states": "589824"
+    },
+    {
+      "actual_pressure_band": "MED",
+      "capacities": {
+        "R1": 3,
+        "R2": 3,
+        "R3": 3
+      },
+      "exact_feasible_count": "238393",
+      "exact_feasible_fraction": 0.4041765001085069,
+      "feasibility_witness_objective": 52.0,
+      "file": "reports/task_opt_13a/candidates/ra_n10_med_s20261102.json",
+      "generator_version": "1.0.0-scaling",
+      "instance_id": "ra_n10_med_s20261102",
+      "num_tasks": 10,
+      "num_variables": 38,
+      "seed": 20261102,
+      "sha256": "10af41a712f547148b21d12ac0c3fbca7d9da5206ca30699e8094b2f3f96f602",
+      "status": "CANDIDATE",
+      "target_pressure_band": "MED",
+      "total_states": "589824"
+    },
+    {
+      "actual_pressure_band": "HIGH",
+      "capacities": {
+        "R1": 2,
+        "R2": 2,
+        "R3": 2
+      },
+      "exact_feasible_count": "56236",
+      "exact_feasible_fraction": 0.053630828857421875,
+      "feasibility_witness_objective": 78.0,
+      "file": "reports/task_opt_13a/candidates/ra_n10_high_s20261103.json",
+      "generator_version": "1.0.0-scaling",
+      "instance_id": "ra_n10_high_s20261103",
+      "num_tasks": 10,
+      "num_variables": 40,
+      "seed": 20261103,
+      "sha256": "e8769094652979f56f2b8cac6205d56a4d5f2f6b3917be35e0fce0e2cacfe067",
+      "status": "CANDIDATE",
+      "target_pressure_band": "HIGH",
+      "total_states": "1048576"
+    },
+    {
+      "actual_pressure_band": "LOW",
+      "capacities": {
+        "R1": 9,
+        "R2": 9,
+        "R3": 9
+      },
+      "exact_feasible_count": "125234667840268",
+      "exact_feasible_fraction": 0.8332895610719069,
+      "feasibility_witness_objective": 92.0,
+      "file": "reports/task_opt_13a/candidates/ra_n25_low_s20261104.json",
+      "generator_version": "1.0.0-scaling",
+      "instance_id": "ra_n25_low_s20261104",
+      "num_tasks": 25,
+      "num_variables": 93,
+      "seed": 20261104,
+      "sha256": "609d0b3329e82960196b133d4ea7fe023f72f6fe00d2a61f32929e2808965551",
+      "status": "CANDIDATE",
+      "target_pressure_band": "LOW",
+      "total_states": "150289495621632"
+    },
+    {
+      "actual_pressure_band": "MED",
+      "capacities": {
+        "R1": 7,
+        "R2": 7,
+        "R3": 7
+      },
+      "exact_feasible_count": "194216921234592",
+      "exact_feasible_fraction": 0.3066653834331798,
+      "feasibility_witness_objective": 106.0,
+      "file": "reports/task_opt_13a/candidates/ra_n25_med_s20261105.json",
+      "generator_version": "1.0.0-scaling",
+      "instance_id": "ra_n25_med_s20261105",
+      "num_tasks": 25,
+      "num_variables": 98,
+      "seed": 20261105,
+      "sha256": "1f8f34b3baba7081418289c491f15c96f840122c9c5f70f5d3ec73336ce0aa78",
+      "status": "CANDIDATE",
+      "target_pressure_band": "MED",
+      "total_states": "633318697598976"
+    },
+    {
+      "actual_pressure_band": "HIGH",
+      "capacities": {
+        "R1": 5,
+        "R2": 5,
+        "R3": 5
+      },
+      "exact_feasible_count": "3841585405149",
+      "exact_feasible_fraction": 0.014378195771157298,
+      "feasibility_witness_objective": 191.0,
+      "file": "reports/task_opt_13a/candidates/ra_n25_high_s20261106.json",
+      "generator_version": "1.0.0-scaling",
+      "instance_id": "ra_n25_high_s20261106",
+      "num_tasks": 25,
+      "num_variables": 95,
+      "seed": 20261106,
+      "sha256": "404b611d6e059b65b45df2b9647e759dee73b599d56376b998b7d7a893cf2d83",
+      "status": "CANDIDATE",
+      "target_pressure_band": "HIGH",
+      "total_states": "267181325549568"
+    },
+    {
+      "actual_pressure_band": "LOW",
+      "capacities": {
+        "R1": 18,
+        "R2": 18,
+        "R3": 18
+      },
+      "exact_feasible_count": "28307316514008831647691691548",
+      "exact_feasible_fraction": 0.9399455809660757,
+      "feasibility_witness_objective": 169.0,
+      "file": "reports/task_opt_13a/candidates/ra_n50_low_s20261107.json",
+      "generator_version": "1.0.0-scaling",
+      "instance_id": "ra_n50_low_s20261107",
+      "num_tasks": 50,
+      "num_variables": 187,
+      "seed": 20261107,
+      "sha256": "3a5f44710ad25b46273bbbaffbb6418e94845ca1373499f8a294534b360130b5",
+      "status": "CANDIDATE",
+      "target_pressure_band": "LOW",
+      "total_states": "30115909992272725464141791232"
+    },
+    {
+      "actual_pressure_band": "MED",
+      "capacities": {
+        "R1": 14,
+        "R2": 14,
+        "R3": 14
+      },
+      "exact_feasible_count": "47605679781650445073953425193",
+      "exact_feasible_fraction": 0.37511903066214086,
+      "feasibility_witness_objective": 237.0,
+      "file": "reports/task_opt_13a/candidates/ra_n50_med_s20261108.json",
+      "generator_version": "1.0.0-scaling",
+      "instance_id": "ra_n50_med_s20261108",
+      "num_tasks": 50,
+      "num_variables": 192,
+      "seed": 20261108,
+      "sha256": "28aaf849753dc6de33c7f4f7349e879aba66b5961bf93d07070ee864a3c54116",
+      "status": "CANDIDATE",
+      "target_pressure_band": "MED",
+      "total_states": "126908196839865312243955531776"
+    },
+    {
+      "actual_pressure_band": "HIGH",
+      "capacities": {
+        "R1": 10,
+        "R2": 10,
+        "R3": 10
+      },
+      "exact_feasible_count": "87797131560605208257750483",
+      "exact_feasible_fraction": 0.002915307277220997,
+      "feasibility_witness_objective": 397.0,
+      "file": "reports/task_opt_13a/candidates/ra_n50_high_s20261109.json",
+      "generator_version": "1.0.0-scaling",
+      "instance_id": "ra_n50_high_s20261109",
+      "num_tasks": 50,
+      "num_variables": 187,
+      "seed": 20261109,
+      "sha256": "9b51f3d458f8414d1293cf32258b23f5c04de932c8677e29cdd1f85aa2b631ba",
+      "status": "CANDIDATE",
+      "target_pressure_band": "HIGH",
+      "total_states": "30115909992272725464141791232"
+    },
+    {
+      "actual_pressure_band": "LOW",
+      "capacities": {
+        "R1": 35,
+        "R2": 35,
+        "R3": 35
+      },
+      "exact_feasible_count": "8885243537865029417755258198917298184451084070803367329192",
+      "exact_feasible_fraction": 0.9807706527810564,
+      "feasibility_witness_objective": 362.0,
+      "file": "reports/task_opt_13a/candidates/ra_n100_low_s20261110.json",
+      "generator_version": "1.0.0-scaling",
+      "instance_id": "ra_n100_low_s20261110",
+      "num_tasks": 100,
+      "num_variables": 382,
+      "seed": 20261110,
+      "sha256": "3edd568d060a199c76b51beae29ad5d02e7d9a24c1f3a5b095c9ea88b22b0915",
+      "status": "CANDIDATE",
+      "target_pressure_band": "LOW",
+      "total_states": "9059450864144625014111977271885209051799967960812406964224"
+    },
+    {
+      "actual_pressure_band": "MED",
+      "capacities": {
+        "R1": 28,
+        "R2": 28,
+        "R3": 28
+      },
+      "exact_feasible_count": "6080280793329183163779322759499022461743356488517032896074",
+      "exact_feasible_fraction": 0.5033650122266493,
+      "feasibility_witness_objective": 523.0,
+      "file": "reports/task_opt_13a/candidates/ra_n100_med_s20261111.json",
+      "generator_version": "1.0.0-scaling",
+      "instance_id": "ra_n100_med_s20261111",
+      "num_tasks": 100,
+      "num_variables": 383,
+      "seed": 20261111,
+      "sha256": "c214a70cafc5db80d8ca2b3c012b145ebdb273352de3ccfc77227895de832df7",
+      "status": "CANDIDATE",
+      "target_pressure_band": "MED",
+      "total_states": "12079267818859500018815969695846945402399957281083209285632"
+    },
+    {
+      "actual_pressure_band": "HIGH",
+      "capacities": {
+        "R1": 20,
+        "R2": 20,
+        "R3": 20
+      },
+      "exact_feasible_count": "2362398114860027607397957566418575619221486399806555568",
+      "exact_feasible_fraction": 8.250803936564051e-05,
+      "feasibility_witness_objective": 713.0,
+      "file": "reports/task_opt_13a/candidates/ra_n100_high_s20261112.json",
+      "generator_version": "1.0.0-scaling",
+      "instance_id": "ra_n100_high_s20261112",
+      "num_tasks": 100,
+      "num_variables": 386,
+      "seed": 20261112,
+      "sha256": "d804e8dc29faaf03318a6cb31edc31f5233c526cb47496ad7f5e4616e1fe972e",
+      "status": "CANDIDATE",
+      "target_pressure_band": "HIGH",
+      "total_states": "28632338533592888933489705945711277990873972814419459047424"
+    }
+  ],
+  "status": "CANDIDATE_UNSEALED",
+  "suite": "QIT_SCALING_EVAL_CANDIDATES",
+  "total_instances": 12
+}

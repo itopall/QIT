@@ -1,0 +1,199 @@
+{
+  "capacities": {
+    "R1": 2,
+    "R2": 2,
+    "R3": 2
+  },
+  "cost_matrix": {
+    "T01": {
+      "DROP": 7.0,
+      "R1": 2.0,
+      "R2": 3.0,
+      "R3": 3.0
+    },
+    "T02": {
+      "DROP": 14.0,
+      "R1": 4.0,
+      "R2": 10.0,
+      "R3": 10.0
+    },
+    "T03": {
+      "DROP": 16.0,
+      "R1": 1.0,
+      "R2": 9.0,
+      "R3": 5.0
+    },
+    "T04": {
+      "DROP": 15.0,
+      "R1": 9.0,
+      "R2": 2.0,
+      "R3": 3.0
+    },
+    "T05": {
+      "DROP": 13.0,
+      "R1": 4.0,
+      "R2": 6.0,
+      "R3": 9.0
+    },
+    "T06": {
+      "DROP": 16.0,
+      "R1": 6.0,
+      "R2": 6.0,
+      "R3": 8.0
+    },
+    "T07": {
+      "DROP": 12.0,
+      "R1": 6.0,
+      "R2": 8.0,
+      "R3": 4.0
+    },
+    "T08": {
+      "DROP": 12.0,
+      "R1": 9.0,
+      "R2": 2.0,
+      "R3": 1.0
+    },
+    "T09": {
+      "DROP": 15.0,
+      "R1": 5.0,
+      "R2": 4.0,
+      "R3": 9.0
+    },
+    "T10": {
+      "DROP": 12.0,
+      "R1": 4.0,
+      "R2": 2.0,
+      "R3": 7.0
+    }
+  },
+  "drop_penalties": {
+    "T01": 7.0,
+    "T02": 14.0,
+    "T03": 16.0,
+    "T04": 15.0,
+    "T05": 13.0,
+    "T06": 16.0,
+    "T07": 12.0,
+    "T08": 12.0,
+    "T09": 15.0,
+    "T10": 12.0
+  },
+  "exact_feasible_count": "56236",
+  "exact_feasible_fraction": 0.053630828857421875,
+  "feasibility_witness": {
+    "assignment": {
+      "T01": "R1",
+      "T02": "R1",
+      "T03": "R3",
+      "T04": "R2",
+      "T05": "R2",
+      "T06": "R3",
+      "T07": "DROP",
+      "T08": "DROP",
+      "T09": "DROP",
+      "T10": "DROP"
+    },
+    "objective": 78.0,
+    "validation_status": "VALID"
+  },
+  "generator_version": "1.0.0-scaling",
+  "known_limitations": [
+    "Exact global optimum is unverified without certified solver proof or LP certificate.",
+    "Optimum degeneracy g* is unproven for large instances (exhaustive search prohibited).",
+    "Simulated quantum solvers (> 16 logical variables) are incapable and must be skipped."
+  ],
+  "num_tasks": 10,
+  "num_variables": 40,
+  "options": [
+    "R1",
+    "R2",
+    "R3",
+    "DROP"
+  ],
+  "pressure_band": "HIGH",
+  "problem_id": "ra_n10_high_s20261103",
+  "problem_type": "constrained_resource_allocation",
+  "resources": [
+    "R1",
+    "R2",
+    "R3"
+  ],
+  "seed": 20261103,
+  "sha256": "e8769094652979f56f2b8cac6205d56a4d5f2f6b3917be35e0fce0e2cacfe067",
+  "status": "CANDIDATE",
+  "task_eligibility": {
+    "T01": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T02": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T03": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T04": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T05": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T06": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T07": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T08": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T09": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T10": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ]
+  },
+  "tasks": [
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T06",
+    "T07",
+    "T08",
+    "T09",
+    "T10"
+  ],
+  "total_states": "1048576"
+}

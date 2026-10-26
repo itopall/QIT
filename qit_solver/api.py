@@ -438,7 +438,31 @@ async def _envelope(request: Request, allowed: set[str]) -> dict[str, Any]:
         body["quantum"] = _quantum_config(body["quantum"])
         if body.get("solver", "auto") != "quantum_local":
             raise APIError("INVALID_REQUEST", "quantum settings require solver quantum_local", 400)
+    if "cp_sat" in body:
+        body["cp_sat"] = _cp_sat_config(body["cp_sat"])
+        if body.get("solver", "auto") not in ("cp_sat", "auto"):
+            raise APIError("INVALID_REQUEST", "cp_sat settings require solver cp_sat or auto", 400)
     return body
+
+
+def _cp_sat_config(value: Any) -> dict[str, Any]:
+    allowed_keys = {"time_limit", "num_workers", "random_seed"}
+    if not isinstance(value, dict) or set(value) - allowed_keys:
+        unknown = sorted(set(value) - allowed_keys) if isinstance(value, dict) else []
+        raise APIError("INVALID_REQUEST", f"Malformed CP-SAT configuration: unknown or invalid keys {unknown}", 400)
+    if "time_limit" in value:
+        tl = value["time_limit"]
+        if type(tl) not in (int, float) or not math.isfinite(tl) or tl <= 0:
+            raise APIError("INVALID_REQUEST", "time_limit must be a positive finite number", 400)
+    if "num_workers" in value:
+        nw = value["num_workers"]
+        if type(nw) is not int or nw < 1:
+            raise APIError("INVALID_REQUEST", "num_workers must be an integer >= 1", 400)
+    if "random_seed" in value:
+        rs = value["random_seed"]
+        if type(rs) is not int or rs < 0:
+            raise APIError("INVALID_REQUEST", "random_seed must be an integer >= 0", 400)
+    return dict(value)
 
 
 def _quantum_config(value: Any) -> dict[str, Any]:
@@ -446,7 +470,9 @@ def _quantum_config(value: Any) -> dict[str, Any]:
             "max_parameter_evaluations", "max_total_shots"}
     if not isinstance(value, dict) or set(value) - keys:
         raise APIError("INVALID_REQUEST", "Malformed quantum configuration", 400)
-    strategy = value.get("quantum_strategy", "fixed")
+    strategy = value.get("quantum_strategy")
+    if strategy is None:
+        strategy = "fixed" if ("gamma" in value or "beta" in value) else "parameter_search"
     if strategy not in ("fixed", "parameter_search"):
         raise APIError("INVALID_REQUEST", "Invalid quantum_strategy", 400)
     for key in ("shots", "seed", "max_parameter_evaluations", "max_total_shots"):
@@ -498,6 +524,10 @@ def _service_error(exc: Exception) -> APIError:
             return APIError('NO_FEASIBLE_SCHEDULE', msg, 422)
         if msg.startswith('HEURISTIC_NO_SCHEDULE'):
             return APIError('HEURISTIC_NO_SCHEDULE', msg, 422)
+        if "timed out" in msg.lower() or "timeout" in msg.lower():
+            return APIError("SOLVER_TIMEOUT", msg, 504)
+        if "unknown status" in msg.lower() or "solver_unknown" in msg.lower():
+            return APIError("SOLVER_UNKNOWN", msg, 422)
         if "safety guard" in msg or "safety bound" in msg:
             return APIError("EXACT_SAFETY_BOUND", msg, 422)
         if "Unsupported capability" in msg or "capability limit" in msg or "Unsupported problem type" in msg:
@@ -520,6 +550,8 @@ def _result(result: Any) -> JSONResponse:
 def _execution_error(exc: ExecutionFailure) -> APIError:
     errors = {
         "timeout": ("solver_timeout", "Çözüm için ayrılan süre doldu. Yeniden deneyin.", 504),
+        "solver_timeout": ("solver_timeout", "Çözüm zaman aşımına uğradı.", 504),
+        "solver_unknown": ("solver_unknown", "Çözücü uygun bir çözüm bulamadı.", 422),
         "resource_limit": ("solver_resource_limit", "Çözüm bellek sınırını aştı.", 507),
         "busy": ("solver_busy", "Çözücü kapasitesi dolu. Lütfen tekrar deneyin.", 503),
         "validation_failed": ("solver_validation_failed", "Çözüm bağımsız doğrulamadan geçemedi.", 422),
@@ -533,14 +565,15 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
         "configuration": ("solver_execution_failed", "Çözücü yapılandırması geçersiz.", 503),
     }
     code, message, status = errors.get(exc.kind, ("solver_execution_failed", "Çözücü işlemi tamamlanamadı.", 500))
-    result_status = {"timeout": "TIMEOUT", "resource_limit": "RESOURCE_LIMIT",
+    result_status = {"timeout": "TIMEOUT", "solver_timeout": "TIMEOUT", "solver_unknown": "UNKNOWN",
+                     "resource_limit": "RESOURCE_LIMIT",
                      "validation_failed": "VALIDATION_FAILED", "solver_error": "SOLVER_ERROR",
                      "crash": "SOLVER_ERROR"}.get(exc.kind)
     return APIError(code, message, status, {"status": result_status} if result_status else {})
 
 
 async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "auto", operation: dict | None = None,
-                   quantum: dict | None = None, evidence: bool = False) -> dict:
+                   quantum: dict | None = None, cp_sat: dict | None = None, evidence: bool = False) -> dict:
     async def disconnected() -> None:
         # The request body has already been read by each caller. ASGI receive
         # now yields the connection close event without consuming request data.
@@ -548,7 +581,7 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
             await asyncio.sleep(0.05)
 
     solver_task = asyncio.create_task(execute(kind, problem.to_dict(), solver=solver, operation=operation,
-                                              quantum=quantum, evidence=evidence))
+                                              quantum=quantum, cp_sat=cp_sat, evidence=evidence))
     disconnect_task = asyncio.create_task(disconnected())
     try:
         done, _ = await asyncio.wait((solver_task, disconnect_task), return_when=asyncio.FIRST_COMPLETED)
@@ -569,11 +602,14 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
 
 def _solve_options(body: dict[str, Any], problem: Any) -> dict[str, Any]:
     solver_id = body.get("solver", "auto")
-    if solver_id == "quantum_local":
-        capability = create_default_registry().get(solver_id).can_solve(problem)
+    if solver_id in ("quantum_local", "cp_sat"):
+        registry = create_default_registry()
+        if not registry.has(solver_id):
+            raise APIError("UNSUPPORTED_SOLVER", f"Solver {solver_id!r} is not registered or unavailable", 422)
+        capability = registry.get(solver_id).can_solve(problem)
         if not capability.can_solve:
             raise APIError("UNSUPPORTED_CAPABILITY", capability.reason or "Unsupported capability", 422)
-    return {"solver_id": solver_id, "quantum_config": body.get("quantum")}
+    return {"solver_id": solver_id, "quantum_config": body.get("quantum"), "cp_sat_config": body.get("cp_sat")}
 
 
 @app.get("/health")
@@ -1074,7 +1110,7 @@ async def solve_from_draft(request: Request) -> JSONResponse:
     raw = await _json_body(request)
     try:
         body = json.loads(raw, parse_constant=_reject_constant)
-        if not isinstance(body, dict) or set(body) - {"draft", "approval", "solver", "quantum"} or not _finite(body):
+        if not isinstance(body, dict) or set(body) - {"draft", "approval", "solver", "quantum", "cp_sat"} or not _finite(body):
             raise APIError("INVALID_REQUEST", "Malformed draft solve request", 400)
         if body.get("approval") is not True:
             raise APIError("APPROVAL_REQUIRED", "Explicit approval is required", 409)
@@ -1084,10 +1120,22 @@ async def solve_from_draft(request: Request) -> JSONResponse:
         if solver_id not in SUPPORTED_SOLVER_IDS:
             raise APIError("UNSUPPORTED_SOLVER", "Unsupported solver", 422)
         modeled = draft_to_intake(body["draft"], approval=True)
-        options = _solve_options({"solver": solver_id, **({"quantum": _quantum_config(body["quantum"])} if "quantum" in body else {})}, modeled.canonical_problem)
-        if "quantum" in body and solver_id != "quantum_local":
-            raise APIError("INVALID_REQUEST", "quantum settings require solver quantum_local", 400)
-        result = await _execute(request, "solve", modeled.canonical_problem, solver=options["solver_id"], quantum=options["quantum_config"])
+        envelope_data = {"solver": solver_id}
+        if "quantum" in body:
+            envelope_data["quantum"] = _quantum_config(body["quantum"])
+            if solver_id != "quantum_local":
+                raise APIError("INVALID_REQUEST", "quantum settings require solver quantum_local", 400)
+        if "cp_sat" in body:
+            envelope_data["cp_sat"] = _cp_sat_config(body["cp_sat"])
+            if solver_id not in ("cp_sat", "auto"):
+                raise APIError("INVALID_REQUEST", "cp_sat settings require solver cp_sat or auto", 400)
+        options = _solve_options(envelope_data, modeled.canonical_problem)
+        result = await _execute(
+            request, "solve", modeled.canonical_problem,
+            solver=options["solver_id"],
+            quantum=options["quantum_config"],
+            cp_sat=options["cp_sat_config"],
+        )
         return _result(result)
     except (ValueError, UnicodeDecodeError, DraftError) as exc:
         raise APIError("INVALID_DRAFT", str(exc), 422) from exc
@@ -1104,12 +1152,17 @@ async def model(request: Request) -> JSONResponse:
 
 @app.post("/v1/solve")
 async def solve_canonical(request: Request) -> JSONResponse:
-    body = await _envelope(request, {"problem", "solver", "quantum", "include_evidence"})
+    body = await _envelope(request, {"problem", "solver", "quantum", "cp_sat", "include_evidence"})
     try:
         problem = parse_problem_dict(body["problem"])
         options = _solve_options(body, problem)
-        result = await _execute(request, "solve", problem, solver=options["solver_id"], quantum=options["quantum_config"],
-                                evidence=body.get("include_evidence", False))
+        result = await _execute(
+            request, "solve", problem,
+            solver=options["solver_id"],
+            quantum=options["quantum_config"],
+            cp_sat=options["cp_sat_config"],
+            evidence=body.get("include_evidence", False),
+        )
         return _result(result)
     except (ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc
@@ -1117,13 +1170,18 @@ async def solve_canonical(request: Request) -> JSONResponse:
 
 @app.post("/v1/solve-intake")
 async def solve_from_intake(request: Request) -> JSONResponse:
-    body = await _envelope(request, {"problem", "solver", "strict", "quantum"})
+    body = await _envelope(request, {"problem", "solver", "strict", "quantum", "cp_sat"})
     try:
         modeled = intake(body["problem"], strict=body.get("strict", False))
         if modeled.status != "READY":
             raise IntakeError(modeled)
         options = _solve_options(body, modeled.canonical_problem)
-        result = await _execute(request, "solve", modeled.canonical_problem, solver=options["solver_id"], quantum=options["quantum_config"])
+        result = await _execute(
+            request, "solve", modeled.canonical_problem,
+            solver=options["solver_id"],
+            quantum=options["quantum_config"],
+            cp_sat=options["cp_sat_config"],
+        )
         return _result(result)
     except (IntakeError, ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
         raise _service_error(exc) from exc

@@ -73,13 +73,16 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Include quantum_local candidate in comparison mode",
     )
-    solve_parser.add_argument("--quantum-strategy", choices=("fixed", "parameter_search"), default="fixed")
+    solve_parser.add_argument("--quantum-strategy", choices=("fixed", "parameter_search"), default="parameter_search")
     solve_parser.add_argument("--quantum-shots", type=int, default=1024)
     solve_parser.add_argument("--quantum-seed", type=int, default=20261005)
     solve_parser.add_argument("--gamma-grid", type=float, nargs="+", default=None)
     solve_parser.add_argument("--beta-grid", type=float, nargs="+", default=None)
     solve_parser.add_argument("--max-parameter-evaluations", type=int, default=16)
     solve_parser.add_argument("--max-total-shots", type=int, default=16384)
+    solve_parser.add_argument("--cp-sat-time-limit", type=float, default=None, help="CP-SAT time limit in seconds")
+    solve_parser.add_argument("--cp-sat-workers", type=int, default=None, help="CP-SAT worker thread count")
+    solve_parser.add_argument("--cp-sat-seed", type=int, default=None, help="CP-SAT random seed")
 
     model_parser = subparsers.add_parser("model", help="Classify and construct a canonical problem without solving")
     model_parser.add_argument("problem_file")
@@ -230,6 +233,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.beta_grid is not None:
             quantum_config["beta_grid"] = args.beta_grid
 
+        cp_sat_config = {}
+        if args.cp_sat_time_limit is not None:
+            cp_sat_config["time_limit"] = args.cp_sat_time_limit
+        if args.cp_sat_workers is not None:
+            cp_sat_config["num_workers"] = args.cp_sat_workers
+        if args.cp_sat_seed is not None:
+            cp_sat_config["random_seed"] = args.cp_sat_seed
+        if not cp_sat_config:
+            cp_sat_config = None
+
         if args.solver == COMPARE_MODE:
             # Produce full competition result JSON
             comp_res = solve_competition(
@@ -240,6 +253,7 @@ def main(argv: list[str] | None = None) -> int:
                 allow_unsafe_exact=args.allow_unsafe_exact,
                 include_quantum=args.include_quantum,
                 quantum_config=quantum_config,
+                cp_sat_config=cp_sat_config,
             )
             print(json.dumps(comp_res.to_dict(), indent=2))
             if comp_res.winner_solver is None:
@@ -254,6 +268,7 @@ def main(argv: list[str] | None = None) -> int:
                 allow_unsafe_exact=args.allow_unsafe_exact,
                 include_quantum=args.include_quantum,
                 quantum_config=quantum_config,
+                cp_sat_config=cp_sat_config,
             )
             # Emit structured JSON to stdout
             print(json.dumps(result.to_dict(), indent=2))

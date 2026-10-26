@@ -4,8 +4,11 @@ from qit_solver.version import __version__
 
 from qit_solver.adapter import (
     ClassicalHeuristicAdapter,
+    CPSATSolverAdapter,
     ExactReferenceAdapter,
     QuantumLocalAdapter,
+    RandomRawAdapter,
+    RandomRepairedAdapter,
     SolverAdapter,
     SolverCapability,
 )
@@ -23,15 +26,35 @@ from qit_solver.constants import (
     AUTO_SOLVER_ID,
     CLASSICAL_HEURISTIC_SOLVER_ID,
     COMPARE_MODE,
+    CONTROL_SOLVER_IDS,
+    CP_SAT_SOLVER_ID,
     DEFAULT_EXACT_SAFETY_GUARD,
     DEFAULT_EXACT_SEARCH_SPACE_LIMIT,
     DEFAULT_QUANTUM_MAX_QUBITS,
     EXACT_REFERENCE_SOLVER_ID,
     QUANTUM_LOCAL_SOLVER_ID,
+    RANDOM_RAW_SOLVER_ID,
+    RANDOM_REPAIRED_SOLVER_ID,
     SUPPORTED_SOLVER_IDS,
 )
+from qit_solver.cp_sat import solve_cp_sat
 
 from qit_solver.exact_reference import solve_exact_reference
+from qit_solver.scaling_generator import generate_scaling_instance
+from qit_solver.adversarial_generator import generate_adversarial_instance
+from qit_solver.decomposition import (
+    NeighborhoodSubproblem,
+    NeighborhoodSolveResult,
+    ReintegrationResult,
+    DecompositionStepRecord,
+    DecompositionCampaignResult,
+    extract_neighborhood,
+    solve_subproblem_enumeration,
+    solve_subproblem_cp_sat,
+    reintegrate_neighborhood,
+    select_neighborhoods,
+    run_decomposition_harness,
+)
 from qit_solver.intake import IntakeError, IntakeResult, intake, solve_intake
 from qit_solver.exceptions import (
     InfeasibleAllocationError,
@@ -54,6 +77,11 @@ from qit_solver.model import (
 from qit_solver.registry import (
     SolverRegistry,
     create_default_registry,
+    register_control_solvers,
+    register_cp_sat_solver,
+)
+from qit_solver.random_search import (
+    random_candidate,
 )
 from qit_solver.selector import (
     SolverDecision,
@@ -102,9 +130,15 @@ __all__ = [
     "SolverCapability",
     "ExactReferenceAdapter",
     "ClassicalHeuristicAdapter",
+    "CPSATSolverAdapter",
     "QuantumLocalAdapter",
+    "RandomRawAdapter",
+    "RandomRepairedAdapter",
     "SolverRegistry",
     "create_default_registry",
+    "register_control_solvers",
+    "register_cp_sat_solver",
+    "random_candidate",
     "ExecutionPlan",
     "build_execution_plan",
     "CandidateRecord",
@@ -113,7 +147,11 @@ __all__ = [
     "select_best_valid_candidate",
     "EXACT_REFERENCE_SOLVER_ID",
     "CLASSICAL_HEURISTIC_SOLVER_ID",
+    "CP_SAT_SOLVER_ID",
     "QUANTUM_LOCAL_SOLVER_ID",
+    "RANDOM_RAW_SOLVER_ID",
+    "RANDOM_REPAIRED_SOLVER_ID",
+    "CONTROL_SOLVER_IDS",
     "AUTO_SOLVER_ID",
     "COMPARE_MODE",
     "SUPPORTED_SOLVER_IDS",
@@ -126,7 +164,16 @@ __all__ = [
     "solve_competition",
     "validate_and_record_candidate",
     "solve_exact_reference",
+    "solve_cp_sat",
+    "generate_scaling_instance",
+    "generate_adversarial_instance",
     "solve_classical_heuristic",
+    "extract_neighborhood",
+    "solve_subproblem_enumeration",
+    "solve_subproblem_cp_sat",
+    "reintegrate_neighborhood",
+    "select_neighborhoods",
+    "run_decomposition_harness",
     "select_solver",
     "compute_exact_search_space",
     "SolverDecision",

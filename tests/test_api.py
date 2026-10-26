@@ -48,7 +48,7 @@ def test_health_capabilities_openapi(client):
         assert set(solvers) == {sid for sid in registry.list_solver_ids()
                                 if family in registry.get(sid).supported_problem_families}
     assert set(caps["family_solver_capabilities"]["constrained_resource_allocation"]) == {
-        "exact_reference", "classical_heuristic", "quantum_local"}
+        "exact_reference", "classical_heuristic", "quantum_local", "cp_sat"}
     assert set(caps["family_solver_capabilities"]["parallel_machine_scheduling"]) == {
         "exact_reference", "classical_heuristic"}
 
@@ -74,16 +74,21 @@ def test_equivalence_and_compare(client, data, objective):
     for mode in ("auto", "compare"):
         direct = solve(parse_problem_dict(canonical), solver_id=mode).to_dict()
         via = post(client, "/v1/solve", canonical, solver=mode)
+        def _strip_timing(d):
+            m = d.get("metadata") or {}
+            m.pop("wall_clock_runtime", None)
+            return d
+
         assert via.status_code == 200, via.text
-        assert via.json() == direct
+        assert _strip_timing(via.json()) == _strip_timing(direct)
         assert via.json()["validation_status"] == "VALID"
         assert via.json()["objective_name"] == objective
-        assert via.json()["selected_solver"] in ("exact_reference", "classical_heuristic")
+        assert via.json()["selected_solver"] in ("exact_reference", "classical_heuristic", "cp_sat")
         if mode == "compare":
             assert "competition" in via.json()["metadata"]
         direct_intake = solve_intake(data, solver_id=mode).to_dict()
         via_intake = post(client, "/v1/solve-intake", data, solver=mode)
-        assert via_intake.status_code == 200 and via_intake.json() == direct_intake
+        assert via_intake.status_code == 200 and _strip_timing(via_intake.json()) == _strip_timing(direct_intake)
 
 
 JSON = {"Content-Type": "application/json"}

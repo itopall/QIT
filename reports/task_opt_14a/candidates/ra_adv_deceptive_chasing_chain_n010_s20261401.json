@@ -1,0 +1,211 @@
+{
+  "capacities": {
+    "R1": 2,
+    "R2": 4,
+    "R3": 4
+  },
+  "cost_matrix": {
+    "T01": {
+      "DROP": 100.0,
+      "R1": 2.0,
+      "R2": 5.0,
+      "R3": 50.0
+    },
+    "T02": {
+      "DROP": 100.0,
+      "R1": 2.5,
+      "R2": 5.5,
+      "R3": 50.0
+    },
+    "T03": {
+      "DROP": 40.5,
+      "R1": 2.5,
+      "R2": 50.0,
+      "R3": 50.0
+    },
+    "T04": {
+      "DROP": 40.0,
+      "R1": 2.0,
+      "R2": 50.0,
+      "R3": 50.0
+    },
+    "T05": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.0,
+      "R3": 4.0
+    },
+    "T06": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.5,
+      "R3": 4.5
+    },
+    "T07": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.0,
+      "R3": 4.0
+    },
+    "T08": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.0,
+      "R3": 4.0
+    },
+    "T09": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 50.0,
+      "R3": 3.5
+    },
+    "T10": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 50.0,
+      "R3": 3.5
+    }
+  },
+  "drop_penalties": {
+    "T01": 100.0,
+    "T02": 100.0,
+    "T03": 40.5,
+    "T04": 40.0,
+    "T05": 100.0,
+    "T06": 100.0,
+    "T07": 100.0,
+    "T08": 100.0,
+    "T09": 100.0,
+    "T10": 100.0
+  },
+  "exact_feasible_count": "417256",
+  "exact_feasible_fraction": 0.39792633056640625,
+  "family": "deceptive_chasing_chain",
+  "feasibility_witness": {
+    "assignment": {
+      "T01": "R1",
+      "T02": "R1",
+      "T03": "DROP",
+      "T04": "DROP",
+      "T05": "R2",
+      "T06": "R2",
+      "T07": "R2",
+      "T08": "R2",
+      "T09": "R3",
+      "T10": "R3"
+    },
+    "objective": 104.5,
+    "validation_status": "VALID"
+  },
+  "generator_version": "1.0.0-adversarial",
+  "known_limitations": [
+    "Generated to probe 1-opt and 2-opt local search limitations against CP-SAT.",
+    "Certified optimality gaps apply only when CP-SAT proves mathematical optimality.",
+    "Heuristic optimality gaps do not imply quantum superiority.",
+    "Simulated gate-level quantum solvers (> 16 logical variables) cannot directly execute these instances."
+  ],
+  "metadata": {
+    "adversarial_family": "deceptive_chasing_chain",
+    "cohort": "INDEPENDENT_HOLDOUT",
+    "exact_feasible_count": "417256",
+    "exact_feasible_fraction": 0.39792633056640625,
+    "generator_version": "1.0.0-adversarial",
+    "pressure_band": "MED",
+    "seed": 20261401,
+    "total_states": "1048576"
+  },
+  "num_tasks": 10,
+  "num_variables": 40,
+  "options": [
+    "R1",
+    "R2",
+    "R3",
+    "DROP"
+  ],
+  "pressure_band": "MED",
+  "problem_id": "ra_adv_deceptive_chasing_chain_n010_s20261401",
+  "problem_type": "constrained_resource_allocation",
+  "resources": [
+    "R1",
+    "R2",
+    "R3"
+  ],
+  "seed": 20261401,
+  "sha256": "806ff702707dc5632b00a6f1127bff872be0a92c06c667613d588f58ac2364e2",
+  "status": "CANDIDATE",
+  "task_eligibility": {
+    "T01": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T02": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T03": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T04": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T05": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T06": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T07": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T08": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T09": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T10": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ]
+  },
+  "tasks": [
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T06",
+    "T07",
+    "T08",
+    "T09",
+    "T10"
+  ],
+  "total_states": "1048576"
+}

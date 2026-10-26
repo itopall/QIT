@@ -1,0 +1,3840 @@
+{
+  "metadata": {
+    "task_id": "TASK_OPT_16C",
+    "campaign_name": "Constraint-Preserving Quantum Simulation Comparison Pilot",
+    "git_commit": "ebc69aee860d9877dcd360ab80406d38dede2b51",
+    "iso_start": "2026-10-26T10:44:00.707671+00:00",
+    "iso_end": "2026-10-26T10:44:40.051307+00:00",
+    "total_wall_clock_seconds": 39.34363508224487,
+    "pilot_neighborhoods_count": 16,
+    "seeds_evaluated": [
+      20261005,
+      20261006,
+      20261007
+    ],
+    "shot_budget_per_trial": 1024,
+    "total_quantum_shots_executed": 98304,
+    "total_classical_control_shots": 49152,
+    "control_d_shots_referenced": 16384
+  },
+  "aggregate_summary": {
+    "improving_neighborhoods_certified": 8,
+    "non_improving_neighborhoods_certified": 8,
+    "formulation_a_one_hot_xy_ring": {
+      "logical_qubits": 16,
+      "circuit_depth": 61,
+      "cx_gate_count": 84,
+      "mean_simulation_time_ms": 570.5382394389744,
+      "mean_total_runtime_ms": 675.3944318788854,
+      "primary_seed_feasibility_rate": 0.3369140625,
+      "primary_seed_improving_rate": 0.00164794921875,
+      "primary_seed_improving_moves_found": 8,
+      "primary_seed_exact_optima_found": 16,
+      "primary_seed_reintegration_accepted": 8,
+      "multi_seed_pooled_feasibility_rate": 0.3275146484375,
+      "multi_seed_feasibility_ci_95": [
+        0.32337935566956644,
+        0.3316769001733013
+      ],
+      "multi_seed_improving_rate": 0.0016276041666666667,
+      "diff_vs_control_c_feasibility": -0.08988444010416669,
+      "diff_vs_control_c_feasibility_ci_95": [
+        -0.0958978378505342,
+        -0.08386180906586815
+      ],
+      "diff_vs_control_c_improving": -0.0008544921874999998,
+      "diff_vs_control_c_improving_ci_95": [
+        -0.0014315113138215593,
+        -0.00028870014106184636
+      ]
+    },
+    "formulation_b_compact_binary_x": {
+      "logical_qubits": 8,
+      "circuit_depth": 930,
+      "cx_gate_count": 780,
+      "mean_simulation_time_ms": 100.45450963298208,
+      "mean_total_runtime_ms": 171.27980487566674,
+      "primary_seed_feasibility_rate": 0.321533203125,
+      "primary_seed_improving_rate": 0.00177001953125,
+      "primary_seed_improving_moves_found": 8,
+      "primary_seed_exact_optima_found": 16,
+      "primary_seed_reintegration_accepted": 8,
+      "multi_seed_pooled_feasibility_rate": 0.322265625,
+      "multi_seed_feasibility_ci_95": [
+        0.3181480910828752,
+        0.3264109382923657
+      ],
+      "multi_seed_improving_rate": 0.0017293294270833333,
+      "diff_vs_control_c_feasibility": -0.09513346354166669,
+      "diff_vs_control_c_feasibility_ci_95": [
+        -0.10113466273334226,
+        -0.08912252622680804
+      ],
+      "diff_vs_control_c_improving": -0.0007527669270833333,
+      "diff_vs_control_c_improving_ci_95": [
+        -0.0013358885594852272,
+        -0.00017928249689302695
+      ]
+    },
+    "control_c_uniform_random_one_hot": {
+      "mean_runtime_ms": 5.686277874701773,
+      "primary_seed_feasibility_rate": 0.38232421875,
+      "primary_seed_improving_rate": 0.00225830078125,
+      "primary_seed_improving_moves_found": 8,
+      "primary_seed_exact_optima_found": 16,
+      "primary_seed_reintegration_accepted": 8,
+      "multi_seed_pooled_feasibility_rate": 0.4173990885416667,
+      "multi_seed_feasibility_ci_95": [
+        0.41304618777191604,
+        0.4217648995979877
+      ],
+      "multi_seed_improving_rate": 0.0024820963541666665
+    },
+    "control_d_existing_15b_x_qaoa": {
+      "logical_qubits": 16,
+      "circuit_depth": 4,
+      "mean_simulation_time_ms": 356.2829345028149,
+      "mean_total_runtime_ms": 374.02877519343747,
+      "feasibility_rate": 0.001708984375,
+      "feasibility_ci_95": [
+        0.001182702011287585,
+        0.0024688746146557107
+      ],
+      "improving_moves_found": 0,
+      "exact_optima_found": 0,
+      "reintegration_accepted": 0
+    },
+    "classical_reference_baselines": {
+      "exhaustive_enumeration_mean_ms": 0.569450434340979,
+      "cp_sat_mean_ms": 2.555999310061452,
+      "improving_moves_found": 8,
+      "exact_optima_found": 16,
+      "reintegration_accepted": 8
+    },
+    "classical_speedup_ratios": {
+      "enumeration_over_formulation_a_sim": 1001.9102717855582,
+      "enumeration_over_formulation_a_total": 1186.0460386873085,
+      "enumeration_over_formulation_b_sim": 176.40606376784555,
+      "enumeration_over_formulation_b_total": 300.78088371973524,
+      "enumeration_over_control_d_total": 656.8241108223903
+    }
+  },
+  "breakdown_by_family": {
+    "cyclic_permutation_trap": {
+      "neighborhoods_count": 4,
+      "feasibility_rate_formulation_a": 0.31982421875,
+      "feasibility_rate_formulation_b": 0.20703125,
+      "feasibility_rate_control_c": 0.4423828125,
+      "feasibility_rate_control_d": 0.00048828125,
+      "improving_moves_found": {
+        "formulation_a": 2,
+        "formulation_b": 2,
+        "control_c": 2,
+        "control_d": 0,
+        "certified_classical": 2
+      }
+    },
+    "deceptive_chasing_chain": {
+      "neighborhoods_count": 4,
+      "feasibility_rate_formulation_a": 0.425537109375,
+      "feasibility_rate_formulation_b": 0.483154296875,
+      "feasibility_rate_control_c": 0.439453125,
+      "feasibility_rate_control_d": 0.00146484375,
+      "improving_moves_found": {
+        "formulation_a": 2,
+        "formulation_b": 2,
+        "control_c": 2,
+        "control_d": 0,
+        "certified_classical": 2
+      }
+    },
+    "four_way_exchange_cycle": {
+      "neighborhoods_count": 4,
+      "feasibility_rate_formulation_a": 0.353515625,
+      "feasibility_rate_formulation_b": 0.37109375,
+      "feasibility_rate_control_c": 0.2490234375,
+      "feasibility_rate_control_d": 0.001953125,
+      "improving_moves_found": {
+        "formulation_a": 0,
+        "formulation_b": 0,
+        "control_c": 0,
+        "control_d": 0,
+        "certified_classical": 0
+      }
+    },
+    "interleaved_bottleneck_cliff": {
+      "neighborhoods_count": 4,
+      "feasibility_rate_formulation_a": 0.248779296875,
+      "feasibility_rate_formulation_b": 0.224853515625,
+      "feasibility_rate_control_c": 0.3984375,
+      "feasibility_rate_control_d": 0.0029296875,
+      "improving_moves_found": {
+        "formulation_a": 4,
+        "formulation_b": 4,
+        "control_c": 4,
+        "control_d": 0,
+        "certified_classical": 4
+      }
+    }
+  },
+  "breakdown_by_cohort": {
+    "EXPLORATORY_DISCOVERY": {
+      "neighborhoods_count": 8,
+      "feasibility_rate_formulation_a": 0.3299560546875,
+      "feasibility_rate_formulation_b": 0.326904296875,
+      "feasibility_rate_control_c": 0.38232421875,
+      "feasibility_rate_control_d": 0.001953125,
+      "improving_moves_found": {
+        "formulation_a": 4,
+        "formulation_b": 4,
+        "control_c": 4,
+        "control_d": 0,
+        "certified_classical": 4
+      }
+    },
+    "INDEPENDENT_HOLDOUT": {
+      "neighborhoods_count": 8,
+      "feasibility_rate_formulation_a": 0.3438720703125,
+      "feasibility_rate_formulation_b": 0.316162109375,
+      "feasibility_rate_control_c": 0.38232421875,
+      "feasibility_rate_control_d": 0.00146484375,
+      "improving_moves_found": {
+        "formulation_a": 4,
+        "formulation_b": 4,
+        "control_c": 4,
+        "control_d": 0,
+        "certified_classical": 4
+      }
+    }
+  },
+  "dec_0029_decision_gate": {
+    "criterion_a_feasibility_threshold_50_pct": {
+      "threshold": 0.5,
+      "formulation_a_rate": 0.3275146484375,
+      "formulation_a_passed": false,
+      "formulation_b_rate": 0.322265625,
+      "formulation_b_passed": false,
+      "control_c_rate": 0.4173990885416667,
+      "control_d_rate": 0.001708984375
+    },
+    "criterion_b_statistical_solution_quality_enrichment": {
+      "formulation_a_improving_rate": 0.0016276041666666667,
+      "formulation_b_improving_rate": 0.0017293294270833333,
+      "control_c_improving_rate": 0.0024820963541666665,
+      "formulation_a_diff_ci_95": [
+        -0.0014315113138215593,
+        -0.00028870014106184636
+      ],
+      "formulation_b_diff_ci_95": [
+        -0.0013358885594852272,
+        -0.00017928249689302695
+      ],
+      "formulation_a_passed": false,
+      "formulation_b_passed": false
+    },
+    "overall_decision_gate_passed": false,
+    "verdict": "FAIL_BOTH_GATES_A_AND_B"
+  },
+  "neighborhood_trials": [
+    {
+      "pilot_index": 1,
+      "instance_id": "ra_adv_cyclic_permutation_trap_n025_s20261201",
+      "family": "cyclic_permutation_trap",
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "step_index": 1,
+      "neighborhood_id": "step_001_T01_T02_T09_T16",
+      "selected_tasks": [
+        "T01",
+        "T02",
+        "T09",
+        "T16"
+      ],
+      "capacity_regime": "MODERATE_115",
+      "residual_capacities": {
+        "R1": 2,
+        "R2": 1,
+        "R3": 1
+      },
+      "incumbent_sub_cost": 16.0,
+      "certified_sub_optimum": 16.0,
+      "is_improving_certified": false,
+      "certified_delta": 0.0,
+      "enumeration": {
+        "objective": 16.0,
+        "delta": 0.0,
+        "is_improving": false,
+        "feasible_states_count": 115,
+        "feasible_fraction_in_256": 0.44921875,
+        "solve_time_ms": 0.4120029916521162,
+        "reintegration_accepted": false
+      },
+      "cp_sat": {
+        "objective": 16.0,
+        "delta": 0.0,
+        "is_improving": false,
+        "solve_time_ms": 3.3964399772230536
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 302,
+          "feasibility_rate": 0.294921875,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 16.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 61,
+          "cx_gate_count": 84,
+          "simulation_time_ms": 1357.3092430015095,
+          "total_runtime_ms": 1451.3658140203916
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 924,
+          "feasibility_rate": 0.30078125,
+          "feasibility_ci_95": [
+            0.2848213189078087,
+            0.3172387949222153
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": -0.1494140625,
+          "diff_vs_control_c_ci_95": [
+            -0.17320575799482535,
+            -0.1253765588292472
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.294921875,
+            "20261006": 0.296875,
+            "20261007": 0.310546875
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 209,
+          "feasibility_rate": 0.2041015625,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 16.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 930,
+          "cx_gate_count": 780,
+          "simulation_time_ms": 116.75898401881568,
+          "total_runtime_ms": 185.46635599341244
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 598,
+          "feasibility_rate": 0.19466145833333334,
+          "feasibility_ci_95": [
+            0.18104510323468667,
+            0.20904049606688604
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": -0.25553385416666663,
+          "diff_vs_control_c_ci_95": [
+            -0.27782130579809905,
+            -0.2328687372687185
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.2041015625,
+            "20261006": 0.1884765625,
+            "20261007": 0.19140625
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 453,
+          "feasibility_rate": 0.4423828125,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 16.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 2.3743280034977943,
+          "total_runtime_ms": 4.836302978219464
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1383,
+          "feasibility_rate": 0.4501953125,
+          "feasibility_ci_95": [
+            0.43267530114570224,
+            0.46783972731180373
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "seed_feasibility_rates": {
+            "20261005": 0.4423828125,
+            "20261006": 0.4423828125,
+            "20261007": 0.4658203125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 16,
+        "structural_validity_rate": 0.015625,
+        "feasible_shots": 0,
+        "feasibility_rate": 0.0,
+        "feasibility_ci_95": [
+          0.0,
+          0.0037374040400176777
+        ],
+        "best_feasible_objective": null,
+        "optimality_gap": null,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 1098.7613089964725,
+        "total_runtime_ms": 1120.7275220076554
+      }
+    },
+    {
+      "pilot_index": 2,
+      "instance_id": "ra_adv_cyclic_permutation_trap_n025_s20261201",
+      "family": "cyclic_permutation_trap",
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "step_index": 8,
+      "neighborhood_id": "step_008_T01_T09_T16_T22",
+      "selected_tasks": [
+        "T01",
+        "T09",
+        "T16",
+        "T22"
+      ],
+      "capacity_regime": "MODERATE_115",
+      "residual_capacities": {
+        "R1": 2,
+        "R2": 1,
+        "R3": 1
+      },
+      "incumbent_sub_cost": 14.0,
+      "certified_sub_optimum": 10.0,
+      "is_improving_certified": true,
+      "certified_delta": -4.0,
+      "enumeration": {
+        "objective": 10.0,
+        "delta": -4.0,
+        "is_improving": true,
+        "feasible_states_count": 115,
+        "feasible_fraction_in_256": 0.44921875,
+        "solve_time_ms": 0.6506339996121824,
+        "reintegration_accepted": true
+      },
+      "cp_sat": {
+        "objective": 10.0,
+        "delta": -4.0,
+        "is_improving": true,
+        "solve_time_ms": 3.6856360093224794
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 309,
+          "feasibility_rate": 0.3017578125,
+          "improving_shots": 5,
+          "improving_shot_rate": 0.0048828125,
+          "best_feasible_objective": 10.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 61,
+          "cx_gate_count": 84,
+          "simulation_time_ms": 1589.528255019104,
+          "total_runtime_ms": 1704.1626940190326
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 872,
+          "feasibility_rate": 0.2838541666666667,
+          "feasibility_ci_95": [
+            0.2681882062373946,
+            0.300060021839625
+          ],
+          "improving_shots": 11,
+          "improving_shot_rate": 0.0035807291666666665,
+          "diff_vs_control_c": -0.16634114583333331,
+          "diff_vs_control_c_ci_95": [
+            -0.1899366473160846,
+            -0.14247525930587285
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.3017578125,
+            "20261006": 0.28515625,
+            "20261007": 0.2646484375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0048828125,
+            "20261006": 0.00390625,
+            "20261007": 0.001953125
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 227,
+          "feasibility_rate": 0.2216796875,
+          "improving_shots": 4,
+          "improving_shot_rate": 0.00390625,
+          "best_feasible_objective": 10.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 930,
+          "cx_gate_count": 780,
+          "simulation_time_ms": 123.22367200977169,
+          "total_runtime_ms": 192.32836700393818
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 682,
+          "feasibility_rate": 0.22200520833333334,
+          "feasibility_ci_95": [
+            0.20766119684905904,
+            0.2370436025150594
+          ],
+          "improving_shots": 4,
+          "improving_shot_rate": 0.0013020833333333333,
+          "diff_vs_control_c": -0.22819010416666666,
+          "diff_vs_control_c_ci_95": [
+            -0.25092941021394943,
+            -0.20510105703562
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.2216796875,
+            "20261006": 0.2265625,
+            "20261007": 0.2177734375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.00390625,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": false,
+            "20261007": false
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 453,
+          "feasibility_rate": 0.4423828125,
+          "improving_shots": 5,
+          "improving_shot_rate": 0.0048828125,
+          "best_feasible_objective": 10.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 2.0321799966041,
+          "total_runtime_ms": 5.996824998874217
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1383,
+          "feasibility_rate": 0.4501953125,
+          "feasibility_ci_95": [
+            0.43267530114570224,
+            0.46783972731180373
+          ],
+          "improving_shots": 17,
+          "improving_shot_rate": 0.005533854166666667,
+          "seed_feasibility_rates": {
+            "20261005": 0.4423828125,
+            "20261006": 0.4423828125,
+            "20261007": 0.4658203125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0048828125,
+            "20261006": 0.005859375,
+            "20261007": 0.005859375
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 15,
+        "structural_validity_rate": 0.0146484375,
+        "feasible_shots": 1,
+        "feasibility_rate": 0.0009765625,
+        "feasibility_ci_95": [
+          0.0001724080656205127,
+          0.005510821357131506
+        ],
+        "best_feasible_objective": 208.5,
+        "optimality_gap": 198.5,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 824.5499509794172,
+        "total_runtime_ms": 844.3508950003888
+      }
+    },
+    {
+      "pilot_index": 3,
+      "instance_id": "ra_adv_cyclic_permutation_trap_n025_s20261401",
+      "family": "cyclic_permutation_trap",
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "step_index": 1,
+      "neighborhood_id": "step_001_T01_T02_T04_T09",
+      "selected_tasks": [
+        "T01",
+        "T02",
+        "T04",
+        "T09"
+      ],
+      "capacity_regime": "MODERATE_115",
+      "residual_capacities": {
+        "R1": 2,
+        "R2": 1,
+        "R3": 1
+      },
+      "incumbent_sub_cost": 19.0,
+      "certified_sub_optimum": 19.0,
+      "is_improving_certified": false,
+      "certified_delta": 0.0,
+      "enumeration": {
+        "objective": 19.0,
+        "delta": 0.0,
+        "is_improving": false,
+        "feasible_states_count": 115,
+        "feasible_fraction_in_256": 0.44921875,
+        "solve_time_ms": 0.6577289896085858,
+        "reintegration_accepted": false
+      },
+      "cp_sat": {
+        "objective": 19.0,
+        "delta": 0.0,
+        "is_improving": false,
+        "solve_time_ms": 3.6460419942159206
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 333,
+          "feasibility_rate": 0.3251953125,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 19.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 61,
+          "cx_gate_count": 84,
+          "simulation_time_ms": 1524.011072004214,
+          "total_runtime_ms": 1657.8235590131953
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1002,
+          "feasibility_rate": 0.326171875,
+          "feasibility_ci_95": [
+            0.3098197833886689,
+            0.3429581590708618
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": -0.1240234375,
+          "diff_vs_control_c_ci_95": [
+            -0.1480799599859364,
+            -0.09975967582209047
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.3251953125,
+            "20261006": 0.3056640625,
+            "20261007": 0.34765625
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 195,
+          "feasibility_rate": 0.1904296875,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 19.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 930,
+          "cx_gate_count": 780,
+          "simulation_time_ms": 121.4025029912591,
+          "total_runtime_ms": 220.51344701321796
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 551,
+          "feasibility_rate": 0.17936197916666666,
+          "feasibility_ci_95": [
+            0.1661981568298055,
+            0.1933266995796285
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": -0.27083333333333337,
+          "diff_vs_control_c_ci_95": [
+            -0.2928472287761541,
+            -0.24842877544733805
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.1904296875,
+            "20261006": 0.1787109375,
+            "20261007": 0.1689453125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 453,
+          "feasibility_rate": 0.4423828125,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 19.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 2.990973007399589,
+          "total_runtime_ms": 7.486411021091044
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1383,
+          "feasibility_rate": 0.4501953125,
+          "feasibility_ci_95": [
+            0.43267530114570224,
+            0.46783972731180373
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "seed_feasibility_rates": {
+            "20261005": 0.4423828125,
+            "20261006": 0.4423828125,
+            "20261007": 0.4658203125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 22,
+        "structural_validity_rate": 0.021484375,
+        "feasible_shots": 1,
+        "feasibility_rate": 0.0009765625,
+        "feasibility_ci_95": [
+          0.0001724080656205127,
+          0.005510821357131506
+        ],
+        "best_feasible_objective": 148.5,
+        "optimality_gap": 129.5,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 214.1703389934264,
+        "total_runtime_ms": 230.94237397890538
+      }
+    },
+    {
+      "pilot_index": 4,
+      "instance_id": "ra_adv_cyclic_permutation_trap_n025_s20261401",
+      "family": "cyclic_permutation_trap",
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "step_index": 7,
+      "neighborhood_id": "step_007_T01_T04_T09_T17",
+      "selected_tasks": [
+        "T01",
+        "T04",
+        "T09",
+        "T17"
+      ],
+      "capacity_regime": "MODERATE_115",
+      "residual_capacities": {
+        "R1": 2,
+        "R2": 1,
+        "R3": 1
+      },
+      "incumbent_sub_cost": 17.0,
+      "certified_sub_optimum": 13.0,
+      "is_improving_certified": true,
+      "certified_delta": -4.0,
+      "enumeration": {
+        "objective": 13.0,
+        "delta": -4.0,
+        "is_improving": true,
+        "feasible_states_count": 115,
+        "feasible_fraction_in_256": 0.44921875,
+        "solve_time_ms": 0.6144350045360625,
+        "reintegration_accepted": true
+      },
+      "cp_sat": {
+        "objective": 13.0,
+        "delta": -4.0,
+        "is_improving": true,
+        "solve_time_ms": 2.4414480139967054
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 366,
+          "feasibility_rate": 0.357421875,
+          "improving_shots": 12,
+          "improving_shot_rate": 0.01171875,
+          "best_feasible_objective": 13.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 61,
+          "cx_gate_count": 84,
+          "simulation_time_ms": 838.1389490386937,
+          "total_runtime_ms": 944.0269170154352
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1046,
+          "feasibility_rate": 0.3404947916666667,
+          "feasibility_ci_95": [
+            0.32394606765326567,
+            0.3574419319818843
+          ],
+          "improving_shots": 33,
+          "improving_shot_rate": 0.0107421875,
+          "diff_vs_control_c": -0.10970052083333331,
+          "diff_vs_control_c_ci_95": [
+            -0.13389113141931716,
+            -0.08532519801047833
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.357421875,
+            "20261006": 0.3291015625,
+            "20261007": 0.3349609375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.01171875,
+            "20261006": 0.0107421875,
+            "20261007": 0.009765625
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 217,
+          "feasibility_rate": 0.2119140625,
+          "improving_shots": 1,
+          "improving_shot_rate": 0.0009765625,
+          "best_feasible_objective": 13.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 930,
+          "cx_gate_count": 780,
+          "simulation_time_ms": 141.0418599843979,
+          "total_runtime_ms": 200.94615500420332
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 654,
+          "feasibility_rate": 0.212890625,
+          "feasibility_ci_95": [
+            0.198778307804288,
+            0.22772009153898182
+          ],
+          "improving_shots": 4,
+          "improving_shot_rate": 0.0013020833333333333,
+          "diff_vs_control_c": -0.2373046875,
+          "diff_vs_control_c_ci_95": [
+            -0.2598985554885359,
+            -0.21435117195911818
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.2119140625,
+            "20261006": 0.224609375,
+            "20261007": 0.2021484375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0009765625,
+            "20261006": 0.0029296875,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": false
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 453,
+          "feasibility_rate": 0.4423828125,
+          "improving_shots": 12,
+          "improving_shot_rate": 0.01171875,
+          "best_feasible_objective": 13.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 1.9930130220018327,
+          "total_runtime_ms": 5.990039004245773
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1383,
+          "feasibility_rate": 0.4501953125,
+          "feasibility_ci_95": [
+            0.43267530114570224,
+            0.46783972731180373
+          ],
+          "improving_shots": 33,
+          "improving_shot_rate": 0.0107421875,
+          "seed_feasibility_rates": {
+            "20261005": 0.4423828125,
+            "20261006": 0.4423828125,
+            "20261007": 0.4658203125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.01171875,
+            "20261006": 0.009765625,
+            "20261007": 0.0107421875
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 8,
+        "structural_validity_rate": 0.0078125,
+        "feasible_shots": 0,
+        "feasibility_rate": 0.0,
+        "feasibility_ci_95": [
+          0.0,
+          0.0037374040400176777
+        ],
+        "best_feasible_objective": null,
+        "optimality_gap": null,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 234.17057903134264,
+        "total_runtime_ms": 252.08098700386472
+      }
+    },
+    {
+      "pilot_index": 5,
+      "instance_id": "ra_adv_deceptive_chasing_chain_n025_s20261201",
+      "family": "deceptive_chasing_chain",
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "step_index": 1,
+      "neighborhood_id": "step_001_T01_T02_T07_T12",
+      "selected_tasks": [
+        "T01",
+        "T02",
+        "T07",
+        "T12"
+      ],
+      "capacity_regime": "ASYMMETRIC_127",
+      "residual_capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 3
+      },
+      "incumbent_sub_cost": 52.0,
+      "certified_sub_optimum": 52.0,
+      "is_improving_certified": false,
+      "certified_delta": 0.0,
+      "enumeration": {
+        "objective": 52.0,
+        "delta": 0.0,
+        "is_improving": false,
+        "feasible_states_count": 127,
+        "feasible_fraction_in_256": 0.49609375,
+        "solve_time_ms": 0.5921419942751527,
+        "reintegration_accepted": false
+      },
+      "cp_sat": {
+        "objective": 52.0,
+        "delta": 0.0,
+        "is_improving": false,
+        "solve_time_ms": 1.8594400025904179
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 374,
+          "feasibility_rate": 0.365234375,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 52.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 68,
+          "cx_gate_count": 90,
+          "simulation_time_ms": 1158.416539983591,
+          "total_runtime_ms": 1261.401833005948
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1104,
+          "feasibility_rate": 0.359375,
+          "feasibility_ci_95": [
+            0.3425929933866999,
+            0.3765082634344935
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": -0.130859375,
+          "diff_vs_control_c_ci_95": [
+            -0.15523510395713228,
+            -0.1062580080778856
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.365234375,
+            "20261006": 0.3349609375,
+            "20261007": 0.3779296875
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 500,
+          "feasibility_rate": 0.48828125,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 52.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 1718,
+          "cx_gate_count": 1482,
+          "simulation_time_ms": 132.03411898575723,
+          "total_runtime_ms": 211.85276898904704
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1546,
+          "feasibility_rate": 0.5032552083333334,
+          "feasibility_ci_95": [
+            0.4855815342609716,
+            0.52092075146076
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": 0.01302083333333337,
+          "diff_vs_control_c_ci_95": [
+            -0.011977150014104865,
+            0.03799581987002093
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.48828125,
+            "20261006": 0.4951171875,
+            "20261007": 0.5263671875
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 450,
+          "feasibility_rate": 0.439453125,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 52.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 2.239287015981972,
+          "total_runtime_ms": 5.159275984624401
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1506,
+          "feasibility_rate": 0.490234375,
+          "feasibility_ci_95": [
+            0.4725799551986937,
+            0.5079131876361113
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "seed_feasibility_rates": {
+            "20261005": 0.439453125,
+            "20261006": 0.50390625,
+            "20261007": 0.52734375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 7,
+        "structural_validity_rate": 0.0068359375,
+        "feasible_shots": 2,
+        "feasibility_rate": 0.001953125,
+        "feasibility_ci_95": [
+          0.0005357808273540998,
+          0.007093273978132259
+        ],
+        "best_feasible_objective": 200.0,
+        "optimality_gap": 148.0,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 813.7600990012288,
+        "total_runtime_ms": 826.9016290141735
+      }
+    },
+    {
+      "pilot_index": 6,
+      "instance_id": "ra_adv_deceptive_chasing_chain_n025_s20261201",
+      "family": "deceptive_chasing_chain",
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "step_index": 25,
+      "neighborhood_id": "step_025_T02_T07_T11_T12",
+      "selected_tasks": [
+        "T02",
+        "T07",
+        "T11",
+        "T12"
+      ],
+      "capacity_regime": "ASYMMETRIC_127",
+      "residual_capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 3
+      },
+      "incumbent_sub_cost": 50.0,
+      "certified_sub_optimum": 16.0,
+      "is_improving_certified": true,
+      "certified_delta": -34.0,
+      "enumeration": {
+        "objective": 16.0,
+        "delta": -34.0,
+        "is_improving": true,
+        "feasible_states_count": 127,
+        "feasible_fraction_in_256": 0.49609375,
+        "solve_time_ms": 0.6724169943481684,
+        "reintegration_accepted": true
+      },
+      "cp_sat": {
+        "objective": 16.0,
+        "delta": -34.0,
+        "is_improving": true,
+        "solve_time_ms": 2.1639199985656887
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 489,
+          "feasibility_rate": 0.4775390625,
+          "improving_shots": 3,
+          "improving_shot_rate": 0.0029296875,
+          "best_feasible_objective": 16.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 68,
+          "cx_gate_count": 90,
+          "simulation_time_ms": 842.784519016277,
+          "total_runtime_ms": 944.000496994704
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1406,
+          "feasibility_rate": 0.4576822916666667,
+          "feasibility_ci_95": [
+            0.44012848101461277,
+            0.475341804602876
+          ],
+          "improving_shots": 6,
+          "improving_shot_rate": 0.001953125,
+          "diff_vs_control_c": -0.032552083333333315,
+          "diff_vs_control_c_ci_95": [
+            -0.05746546697809121,
+            -0.007581361764566065
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.4775390625,
+            "20261006": 0.439453125,
+            "20261007": 0.4560546875
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0029296875,
+            "20261006": 0.0009765625,
+            "20261007": 0.001953125
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 485,
+          "feasibility_rate": 0.4736328125,
+          "improving_shots": 2,
+          "improving_shot_rate": 0.001953125,
+          "best_feasible_objective": 16.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 1718,
+          "cx_gate_count": 1482,
+          "simulation_time_ms": 143.36525701219216,
+          "total_runtime_ms": 230.4721290129237
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1350,
+          "feasibility_rate": 0.439453125,
+          "feasibility_ci_95": [
+            0.4219886292533834,
+            0.4570688563224082
+          ],
+          "improving_shots": 3,
+          "improving_shot_rate": 0.0009765625,
+          "diff_vs_control_c": -0.05078125,
+          "diff_vs_control_c_ci_95": [
+            -0.07563178375495824,
+            -0.025841471962815558
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.4736328125,
+            "20261006": 0.4169921875,
+            "20261007": 0.427734375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.001953125,
+            "20261006": 0.0,
+            "20261007": 0.0009765625
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": false,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 450,
+          "feasibility_rate": 0.439453125,
+          "improving_shots": 4,
+          "improving_shot_rate": 0.00390625,
+          "best_feasible_objective": 16.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 1.8624389776960015,
+          "total_runtime_ms": 4.278931999579072
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1506,
+          "feasibility_rate": 0.490234375,
+          "feasibility_ci_95": [
+            0.4725799551986937,
+            0.5079131876361113
+          ],
+          "improving_shots": 14,
+          "improving_shot_rate": 0.004557291666666667,
+          "seed_feasibility_rates": {
+            "20261005": 0.439453125,
+            "20261006": 0.50390625,
+            "20261007": 0.52734375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.00390625,
+            "20261006": 0.00390625,
+            "20261007": 0.005859375
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 3,
+        "structural_validity_rate": 0.0029296875,
+        "feasible_shots": 1,
+        "feasibility_rate": 0.0009765625,
+        "feasibility_ci_95": [
+          0.0001724080656205127,
+          0.005510821357131506
+        ],
+        "best_feasible_objective": 340.0,
+        "optimality_gap": 324.0,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 169.10422401269898,
+        "total_runtime_ms": 183.7166290206369
+      }
+    },
+    {
+      "pilot_index": 7,
+      "instance_id": "ra_adv_deceptive_chasing_chain_n025_s20261401",
+      "family": "deceptive_chasing_chain",
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "step_index": 1,
+      "neighborhood_id": "step_001_T01_T02_T07_T12",
+      "selected_tasks": [
+        "T01",
+        "T02",
+        "T07",
+        "T12"
+      ],
+      "capacity_regime": "ASYMMETRIC_127",
+      "residual_capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 3
+      },
+      "incumbent_sub_cost": 51.5,
+      "certified_sub_optimum": 51.5,
+      "is_improving_certified": false,
+      "certified_delta": 0.0,
+      "enumeration": {
+        "objective": 51.5,
+        "delta": 0.0,
+        "is_improving": false,
+        "feasible_states_count": 127,
+        "feasible_fraction_in_256": 0.49609375,
+        "solve_time_ms": 0.5152729863766581,
+        "reintegration_accepted": false
+      },
+      "cp_sat": {
+        "objective": 51.5,
+        "delta": 0.0,
+        "is_improving": false,
+        "solve_time_ms": 1.800976984668523
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 391,
+          "feasibility_rate": 0.3818359375,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 51.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 68,
+          "cx_gate_count": 90,
+          "simulation_time_ms": 179.06654201215133,
+          "total_runtime_ms": 278.7313190056011
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1151,
+          "feasibility_rate": 0.3746744791666667,
+          "feasibility_ci_95": [
+            0.357724371105323,
+            0.3919376286080091
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": -0.11555989583333331,
+          "diff_vs_control_c_ci_95": [
+            -0.1400516613783886,
+            -0.09086789576944876
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.3818359375,
+            "20261006": 0.34765625,
+            "20261007": 0.39453125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 509,
+          "feasibility_rate": 0.4970703125,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 51.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 1718,
+          "cx_gate_count": 1482,
+          "simulation_time_ms": 112.99207399133593,
+          "total_runtime_ms": 202.657988993451
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1554,
+          "feasibility_rate": 0.505859375,
+          "feasibility_ci_95": [
+            0.4881832863653119,
+            0.5235208279338052
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": 0.015625,
+          "diff_vs_control_c_ci_95": [
+            -0.009374690510965955,
+            0.040597093589720634
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.4970703125,
+            "20261006": 0.5009765625,
+            "20261007": 0.51953125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 450,
+          "feasibility_rate": 0.439453125,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 51.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 1.9398099975660443,
+          "total_runtime_ms": 5.844933009939268
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1506,
+          "feasibility_rate": 0.490234375,
+          "feasibility_ci_95": [
+            0.4725799551986937,
+            0.5079131876361113
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "seed_feasibility_rates": {
+            "20261005": 0.439453125,
+            "20261006": 0.50390625,
+            "20261007": 0.52734375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 8,
+        "structural_validity_rate": 0.0078125,
+        "feasible_shots": 2,
+        "feasibility_rate": 0.001953125,
+        "feasibility_ci_95": [
+          0.0005357808273540998,
+          0.007093273978132259
+        ],
+        "best_feasible_objective": 200.0,
+        "optimality_gap": 148.5,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 307.9497300204821,
+        "total_runtime_ms": 320.7114590040874
+      }
+    },
+    {
+      "pilot_index": 8,
+      "instance_id": "ra_adv_deceptive_chasing_chain_n025_s20261401",
+      "family": "deceptive_chasing_chain",
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "step_index": 25,
+      "neighborhood_id": "step_025_T02_T07_T11_T12",
+      "selected_tasks": [
+        "T02",
+        "T07",
+        "T11",
+        "T12"
+      ],
+      "capacity_regime": "ASYMMETRIC_127",
+      "residual_capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 3
+      },
+      "incumbent_sub_cost": 50.0,
+      "certified_sub_optimum": 16.0,
+      "is_improving_certified": true,
+      "certified_delta": -34.0,
+      "enumeration": {
+        "objective": 16.0,
+        "delta": -34.0,
+        "is_improving": true,
+        "feasible_states_count": 127,
+        "feasible_fraction_in_256": 0.49609375,
+        "solve_time_ms": 0.8029579767026007,
+        "reintegration_accepted": true
+      },
+      "cp_sat": {
+        "objective": 16.0,
+        "delta": -34.0,
+        "is_improving": true,
+        "solve_time_ms": 2.1577269944828004
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 489,
+          "feasibility_rate": 0.4775390625,
+          "improving_shots": 3,
+          "improving_shot_rate": 0.0029296875,
+          "best_feasible_objective": 16.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 68,
+          "cx_gate_count": 90,
+          "simulation_time_ms": 123.81360697327182,
+          "total_runtime_ms": 226.54348600190133
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1406,
+          "feasibility_rate": 0.4576822916666667,
+          "feasibility_ci_95": [
+            0.44012848101461277,
+            0.475341804602876
+          ],
+          "improving_shots": 6,
+          "improving_shot_rate": 0.001953125,
+          "diff_vs_control_c": -0.032552083333333315,
+          "diff_vs_control_c_ci_95": [
+            -0.05746546697809121,
+            -0.007581361764566065
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.4775390625,
+            "20261006": 0.439453125,
+            "20261007": 0.4560546875
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0029296875,
+            "20261006": 0.0009765625,
+            "20261007": 0.001953125
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 485,
+          "feasibility_rate": 0.4736328125,
+          "improving_shots": 2,
+          "improving_shot_rate": 0.001953125,
+          "best_feasible_objective": 16.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 1718,
+          "cx_gate_count": 1482,
+          "simulation_time_ms": 108.21516698342748,
+          "total_runtime_ms": 184.37992900726385
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1350,
+          "feasibility_rate": 0.439453125,
+          "feasibility_ci_95": [
+            0.4219886292533834,
+            0.4570688563224082
+          ],
+          "improving_shots": 3,
+          "improving_shot_rate": 0.0009765625,
+          "diff_vs_control_c": -0.05078125,
+          "diff_vs_control_c_ci_95": [
+            -0.07563178375495824,
+            -0.025841471962815558
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.4736328125,
+            "20261006": 0.4169921875,
+            "20261007": 0.427734375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.001953125,
+            "20261006": 0.0,
+            "20261007": 0.0009765625
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": false,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 450,
+          "feasibility_rate": 0.439453125,
+          "improving_shots": 4,
+          "improving_shot_rate": 0.00390625,
+          "best_feasible_objective": 16.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 3.489486000034958,
+          "total_runtime_ms": 7.711904007010162
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1506,
+          "feasibility_rate": 0.490234375,
+          "feasibility_ci_95": [
+            0.4725799551986937,
+            0.5079131876361113
+          ],
+          "improving_shots": 14,
+          "improving_shot_rate": 0.004557291666666667,
+          "seed_feasibility_rates": {
+            "20261005": 0.439453125,
+            "20261006": 0.50390625,
+            "20261007": 0.52734375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.00390625,
+            "20261006": 0.00390625,
+            "20261007": 0.005859375
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 3,
+        "structural_validity_rate": 0.0029296875,
+        "feasible_shots": 1,
+        "feasibility_rate": 0.0009765625,
+        "feasibility_ci_95": [
+          0.0001724080656205127,
+          0.005510821357131506
+        ],
+        "best_feasible_objective": 340.0,
+        "optimality_gap": 324.0,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 549.9875939858612,
+        "total_runtime_ms": 573.2514499977697
+      }
+    },
+    {
+      "pilot_index": 9,
+      "instance_id": "ra_adv_four_way_exchange_cycle_n025_s20261201",
+      "family": "four_way_exchange_cycle",
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "step_index": 1,
+      "neighborhood_id": "step_001_T01_T02_T08_T13",
+      "selected_tasks": [
+        "T01",
+        "T02",
+        "T08",
+        "T13"
+      ],
+      "capacity_regime": "TIGHT_73",
+      "residual_capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "incumbent_sub_cost": 26.5,
+      "certified_sub_optimum": 26.5,
+      "is_improving_certified": false,
+      "certified_delta": 0.0,
+      "enumeration": {
+        "objective": 26.5,
+        "delta": 0.0,
+        "is_improving": false,
+        "feasible_states_count": 73,
+        "feasible_fraction_in_256": 0.28515625,
+        "solve_time_ms": 0.4722320009022951,
+        "reintegration_accepted": false
+      },
+      "cp_sat": {
+        "objective": 26.5,
+        "delta": 0.0,
+        "is_improving": false,
+        "solve_time_ms": 2.7854999934788793
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 362,
+          "feasibility_rate": 0.353515625,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 26.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 41,
+          "cx_gate_count": 68,
+          "simulation_time_ms": 68.23597897891887,
+          "total_runtime_ms": 150.7657100155484
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1056,
+          "feasibility_rate": 0.34375,
+          "feasibility_ci_95": [
+            0.32715897805802135,
+            0.3607313072988602
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": 0.058268229166666685,
+          "diff_vs_control_c_ci_95": [
+            0.03505799671588371,
+            0.0813920362463639
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.353515625,
+            "20261006": 0.3466796875,
+            "20261007": 0.3310546875
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 394,
+          "feasibility_rate": 0.384765625,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 26.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 159,
+          "cx_gate_count": 132,
+          "simulation_time_ms": 67.16071601840667,
+          "total_runtime_ms": 113.22146901511587
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1176,
+          "feasibility_rate": 0.3828125,
+          "feasibility_ci_95": [
+            0.36578042594231747,
+            0.4001372880753437
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": 0.09733072916666669,
+          "diff_vs_control_c_ci_95": [
+            0.07380320426397995,
+            0.12070793896887155
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.384765625,
+            "20261006": 0.396484375,
+            "20261007": 0.3671875
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 255,
+          "feasibility_rate": 0.2490234375,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 26.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 1.985179987968877,
+          "total_runtime_ms": 5.80288001219742
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 877,
+          "feasibility_rate": 0.2854817708333333,
+          "feasibility_ci_95": [
+            0.26978636844025233,
+            0.30171300249763294
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "seed_feasibility_rates": {
+            "20261005": 0.2490234375,
+            "20261006": 0.2900390625,
+            "20261007": 0.3173828125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 6,
+        "structural_validity_rate": 0.005859375,
+        "feasible_shots": 3,
+        "feasibility_rate": 0.0029296875,
+        "feasibility_ci_95": [
+          0.0009968475014902932,
+          0.008578032686730408
+        ],
+        "best_feasible_objective": 255.5,
+        "optimality_gap": 229.0,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 175.82072300137952,
+        "total_runtime_ms": 189.49869100470096
+      }
+    },
+    {
+      "pilot_index": 10,
+      "instance_id": "ra_adv_four_way_exchange_cycle_n025_s20261201",
+      "family": "four_way_exchange_cycle",
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "step_index": 2,
+      "neighborhood_id": "step_002_T01_T02_T09_T13",
+      "selected_tasks": [
+        "T01",
+        "T02",
+        "T09",
+        "T13"
+      ],
+      "capacity_regime": "TIGHT_73",
+      "residual_capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "incumbent_sub_cost": 26.5,
+      "certified_sub_optimum": 26.5,
+      "is_improving_certified": false,
+      "certified_delta": 0.0,
+      "enumeration": {
+        "objective": 26.5,
+        "delta": 0.0,
+        "is_improving": false,
+        "feasible_states_count": 73,
+        "feasible_fraction_in_256": 0.28515625,
+        "solve_time_ms": 0.47777200234122574,
+        "reintegration_accepted": false
+      },
+      "cp_sat": {
+        "objective": 26.5,
+        "delta": 0.0,
+        "is_improving": false,
+        "solve_time_ms": 2.666251006303355
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 362,
+          "feasibility_rate": 0.353515625,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 26.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 41,
+          "cx_gate_count": 68,
+          "simulation_time_ms": 263.7254490109626,
+          "total_runtime_ms": 381.82490100734867
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1056,
+          "feasibility_rate": 0.34375,
+          "feasibility_ci_95": [
+            0.32715897805802135,
+            0.3607313072988602
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": 0.058268229166666685,
+          "diff_vs_control_c_ci_95": [
+            0.03505799671588371,
+            0.0813920362463639
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.353515625,
+            "20261006": 0.3466796875,
+            "20261007": 0.3310546875
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 394,
+          "feasibility_rate": 0.384765625,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 26.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 159,
+          "cx_gate_count": 132,
+          "simulation_time_ms": 56.17686302866787,
+          "total_runtime_ms": 99.71641600714065
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1176,
+          "feasibility_rate": 0.3828125,
+          "feasibility_ci_95": [
+            0.36578042594231747,
+            0.4001372880753437
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": 0.09733072916666669,
+          "diff_vs_control_c_ci_95": [
+            0.07380320426397995,
+            0.12070793896887155
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.384765625,
+            "20261006": 0.396484375,
+            "20261007": 0.3671875
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 255,
+          "feasibility_rate": 0.2490234375,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 26.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 1.9216009823139757,
+          "total_runtime_ms": 5.502810992766172
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 877,
+          "feasibility_rate": 0.2854817708333333,
+          "feasibility_ci_95": [
+            0.26978636844025233,
+            0.30171300249763294
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "seed_feasibility_rates": {
+            "20261005": 0.2490234375,
+            "20261006": 0.2900390625,
+            "20261007": 0.3173828125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 6,
+        "structural_validity_rate": 0.005859375,
+        "feasible_shots": 3,
+        "feasibility_rate": 0.0029296875,
+        "feasibility_ci_95": [
+          0.0009968475014902932,
+          0.008578032686730408
+        ],
+        "best_feasible_objective": 255.5,
+        "optimality_gap": 229.0,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 234.95332396123558,
+        "total_runtime_ms": 249.6165030170232
+      }
+    },
+    {
+      "pilot_index": 11,
+      "instance_id": "ra_adv_four_way_exchange_cycle_n025_s20261401",
+      "family": "four_way_exchange_cycle",
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "step_index": 1,
+      "neighborhood_id": "step_001_T01_T02_T08_T13",
+      "selected_tasks": [
+        "T01",
+        "T02",
+        "T08",
+        "T13"
+      ],
+      "capacity_regime": "TIGHT_73",
+      "residual_capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "incumbent_sub_cost": 25.5,
+      "certified_sub_optimum": 25.5,
+      "is_improving_certified": false,
+      "certified_delta": 0.0,
+      "enumeration": {
+        "objective": 25.5,
+        "delta": 0.0,
+        "is_improving": false,
+        "feasible_states_count": 73,
+        "feasible_fraction_in_256": 0.28515625,
+        "solve_time_ms": 0.4183650016784668,
+        "reintegration_accepted": false
+      },
+      "cp_sat": {
+        "objective": 25.5,
+        "delta": 0.0,
+        "is_improving": false,
+        "solve_time_ms": 1.866994018200785
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 362,
+          "feasibility_rate": 0.353515625,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 25.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 41,
+          "cx_gate_count": 68,
+          "simulation_time_ms": 146.27538502099924,
+          "total_runtime_ms": 237.5646449800115
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1046,
+          "feasibility_rate": 0.3404947916666667,
+          "feasibility_ci_95": [
+            0.32394606765326567,
+            0.3574419319818843
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": 0.05501302083333337,
+          "diff_vs_control_c_ci_95": [
+            0.031833004702798054,
+            0.07811174852869368
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.353515625,
+            "20261006": 0.3427734375,
+            "20261007": 0.3251953125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 366,
+          "feasibility_rate": 0.357421875,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 25.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 159,
+          "cx_gate_count": 132,
+          "simulation_time_ms": 53.658145014196634,
+          "total_runtime_ms": 103.50874799769372
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1100,
+          "feasibility_rate": 0.3580729166666667,
+          "feasibility_ci_95": [
+            0.34130607269559804,
+            0.3751942698369028
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": 0.07259114583333337,
+          "diff_vs_control_c_ci_95": [
+            0.04925490924535021,
+            0.09581799216813924
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.357421875,
+            "20261006": 0.375,
+            "20261007": 0.341796875
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 255,
+          "feasibility_rate": 0.2490234375,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 25.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 1.9246669835411012,
+          "total_runtime_ms": 5.6126889830920845
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 877,
+          "feasibility_rate": 0.2854817708333333,
+          "feasibility_ci_95": [
+            0.26978636844025233,
+            0.30171300249763294
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "seed_feasibility_rates": {
+            "20261005": 0.2490234375,
+            "20261006": 0.2900390625,
+            "20261007": 0.3173828125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 5,
+        "structural_validity_rate": 0.0048828125,
+        "feasible_shots": 1,
+        "feasibility_rate": 0.0009765625,
+        "feasibility_ci_95": [
+          0.0001724080656205127,
+          0.005510821357131506
+        ],
+        "best_feasible_objective": 177.0,
+        "optimality_gap": 151.5,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 243.97512202267535,
+        "total_runtime_ms": 261.379464995116
+      }
+    },
+    {
+      "pilot_index": 12,
+      "instance_id": "ra_adv_four_way_exchange_cycle_n025_s20261401",
+      "family": "four_way_exchange_cycle",
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "step_index": 2,
+      "neighborhood_id": "step_002_T01_T02_T09_T13",
+      "selected_tasks": [
+        "T01",
+        "T02",
+        "T09",
+        "T13"
+      ],
+      "capacity_regime": "TIGHT_73",
+      "residual_capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 1
+      },
+      "incumbent_sub_cost": 25.5,
+      "certified_sub_optimum": 25.5,
+      "is_improving_certified": false,
+      "certified_delta": 0.0,
+      "enumeration": {
+        "objective": 25.5,
+        "delta": 0.0,
+        "is_improving": false,
+        "feasible_states_count": 73,
+        "feasible_fraction_in_256": 0.28515625,
+        "solve_time_ms": 0.48539802082814276,
+        "reintegration_accepted": false
+      },
+      "cp_sat": {
+        "objective": 25.5,
+        "delta": 0.0,
+        "is_improving": false,
+        "solve_time_ms": 2.5166249834001064
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 362,
+          "feasibility_rate": 0.353515625,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 25.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 41,
+          "cx_gate_count": 68,
+          "simulation_time_ms": 154.34618803556077,
+          "total_runtime_ms": 283.2417900208384
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1046,
+          "feasibility_rate": 0.3404947916666667,
+          "feasibility_ci_95": [
+            0.32394606765326567,
+            0.3574419319818843
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": 0.05501302083333337,
+          "diff_vs_control_c_ci_95": [
+            0.031833004702798054,
+            0.07811174852869368
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.353515625,
+            "20261006": 0.3427734375,
+            "20261007": 0.3251953125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 366,
+          "feasibility_rate": 0.357421875,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 25.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 159,
+          "cx_gate_count": 132,
+          "simulation_time_ms": 70.88075601495802,
+          "total_runtime_ms": 129.09653497627005
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1100,
+          "feasibility_rate": 0.3580729166666667,
+          "feasibility_ci_95": [
+            0.34130607269559804,
+            0.3751942698369028
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "diff_vs_control_c": 0.07259114583333337,
+          "diff_vs_control_c_ci_95": [
+            0.04925490924535021,
+            0.09581799216813924
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.357421875,
+            "20261006": 0.375,
+            "20261007": 0.341796875
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 255,
+          "feasibility_rate": 0.2490234375,
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "best_feasible_objective": 25.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": false,
+          "reintegration_accepted": false,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 2.013229997828603,
+          "total_runtime_ms": 5.854547023773193
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 877,
+          "feasibility_rate": 0.2854817708333333,
+          "feasibility_ci_95": [
+            0.26978636844025233,
+            0.30171300249763294
+          ],
+          "improving_shots": 0,
+          "improving_shot_rate": 0.0,
+          "seed_feasibility_rates": {
+            "20261005": 0.2490234375,
+            "20261006": 0.2900390625,
+            "20261007": 0.3173828125
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0,
+            "20261006": 0.0,
+            "20261007": 0.0
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 5,
+        "structural_validity_rate": 0.0048828125,
+        "feasible_shots": 1,
+        "feasibility_rate": 0.0009765625,
+        "feasibility_ci_95": [
+          0.0001724080656205127,
+          0.005510821357131506
+        ],
+        "best_feasible_objective": 177.0,
+        "optimality_gap": 151.5,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 137.64517102390528,
+        "total_runtime_ms": 152.05874800449237
+      }
+    },
+    {
+      "pilot_index": 13,
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n025_s20261201",
+      "family": "interleaved_bottleneck_cliff",
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "step_index": 1,
+      "neighborhood_id": "step_001_T01_T02_T14_T24",
+      "selected_tasks": [
+        "T01",
+        "T02",
+        "T14",
+        "T24"
+      ],
+      "capacity_regime": "MODERATE_115",
+      "residual_capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 2
+      },
+      "incumbent_sub_cost": 22.5,
+      "certified_sub_optimum": 16.5,
+      "is_improving_certified": true,
+      "certified_delta": -6.0,
+      "enumeration": {
+        "objective": 16.5,
+        "delta": -6.0,
+        "is_improving": true,
+        "feasible_states_count": 115,
+        "feasible_fraction_in_256": 0.44921875,
+        "solve_time_ms": 0.632179988315329,
+        "reintegration_accepted": true
+      },
+      "cp_sat": {
+        "objective": 16.5,
+        "delta": -6.0,
+        "is_improving": true,
+        "solve_time_ms": 1.9153600151184946
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 257,
+          "feasibility_rate": 0.2509765625,
+          "improving_shots": 1,
+          "improving_shot_rate": 0.0009765625,
+          "best_feasible_objective": 16.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 62,
+          "cx_gate_count": 84,
+          "simulation_time_ms": 139.68319798004813,
+          "total_runtime_ms": 265.9786719887052
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 738,
+          "feasibility_rate": 0.240234375,
+          "feasibility_ci_95": [
+            0.2254571722681967,
+            0.25566042713761883
+          ],
+          "improving_shots": 6,
+          "improving_shot_rate": 0.001953125,
+          "diff_vs_control_c": -0.20345052083333331,
+          "diff_vs_control_c_ci_95": [
+            -0.22645297431157255,
+            -0.18013162906783328
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.2509765625,
+            "20261006": 0.2294921875,
+            "20261007": 0.240234375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0009765625,
+            "20261006": 0.0029296875,
+            "20261007": 0.001953125
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 226,
+          "feasibility_rate": 0.220703125,
+          "improving_shots": 5,
+          "improving_shot_rate": 0.0048828125,
+          "best_feasible_objective": 16.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 930,
+          "cx_gate_count": 780,
+          "simulation_time_ms": 87.81369600910693,
+          "total_runtime_ms": 170.9788070002105
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 740,
+          "feasibility_rate": 0.24088541666666666,
+          "feasibility_ci_95": [
+            0.2260934560761119,
+            0.2563246004740499
+          ],
+          "improving_shots": 18,
+          "improving_shot_rate": 0.005859375,
+          "diff_vs_control_c": -0.20279947916666666,
+          "diff_vs_control_c_ci_95": [
+            -0.2258114161462925,
+            -0.1794718983821803
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.220703125,
+            "20261006": 0.2373046875,
+            "20261007": 0.2646484375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0048828125,
+            "20261006": 0.005859375,
+            "20261007": 0.0068359375
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 408,
+          "feasibility_rate": 0.3984375,
+          "improving_shots": 3,
+          "improving_shot_rate": 0.0029296875,
+          "best_feasible_objective": 16.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 2.7673040167428553,
+          "total_runtime_ms": 6.984745996305719
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1363,
+          "feasibility_rate": 0.4436848958333333,
+          "feasibility_ci_95": [
+            0.4261975395832145,
+            0.46131291743082825
+          ],
+          "improving_shots": 11,
+          "improving_shot_rate": 0.0035807291666666665,
+          "seed_feasibility_rates": {
+            "20261005": 0.3984375,
+            "20261006": 0.4541015625,
+            "20261007": 0.478515625
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0029296875,
+            "20261006": 0.0029296875,
+            "20261007": 0.0048828125
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 15,
+        "structural_validity_rate": 0.0146484375,
+        "feasible_shots": 3,
+        "feasibility_rate": 0.0029296875,
+        "feasibility_ci_95": [
+          0.0009968475014902932,
+          0.008578032686730408
+        ],
+        "best_feasible_objective": 156.0,
+        "optimality_gap": 139.5,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 146.8418950389605,
+        "total_runtime_ms": 164.53213401837274
+      }
+    },
+    {
+      "pilot_index": 14,
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n025_s20261201",
+      "family": "interleaved_bottleneck_cliff",
+      "cohort": "EXPLORATORY_DISCOVERY",
+      "step_index": 2,
+      "neighborhood_id": "step_002_T01_T03_T14_T24",
+      "selected_tasks": [
+        "T01",
+        "T03",
+        "T14",
+        "T24"
+      ],
+      "capacity_regime": "MODERATE_115",
+      "residual_capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 2
+      },
+      "incumbent_sub_cost": 23.0,
+      "certified_sub_optimum": 17.0,
+      "is_improving_certified": true,
+      "certified_delta": -6.0,
+      "enumeration": {
+        "objective": 17.0,
+        "delta": -6.0,
+        "is_improving": true,
+        "feasible_states_count": 115,
+        "feasible_fraction_in_256": 0.44921875,
+        "solve_time_ms": 0.5834510084241629,
+        "reintegration_accepted": true
+      },
+      "cp_sat": {
+        "objective": 17.0,
+        "delta": -6.0,
+        "is_improving": true,
+        "solve_time_ms": 3.0506439798045903
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 248,
+          "feasibility_rate": 0.2421875,
+          "improving_shots": 1,
+          "improving_shot_rate": 0.0009765625,
+          "best_feasible_objective": 17.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 62,
+          "cx_gate_count": 84,
+          "simulation_time_ms": 151.90475198323838,
+          "total_runtime_ms": 238.92688800697215
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 769,
+          "feasibility_rate": 0.2503255208333333,
+          "feasibility_ci_95": [
+            0.23532487744643446,
+            0.26594980769674914
+          ],
+          "improving_shots": 6,
+          "improving_shot_rate": 0.001953125,
+          "diff_vs_control_c": -0.193359375,
+          "diff_vs_control_c_ci_95": [
+            -0.21650600428943778,
+            -0.16990887460856105
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.2421875,
+            "20261006": 0.2548828125,
+            "20261007": 0.25390625
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0009765625,
+            "20261006": 0.0029296875,
+            "20261007": 0.001953125
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 243,
+          "feasibility_rate": 0.2373046875,
+          "improving_shots": 5,
+          "improving_shot_rate": 0.0048828125,
+          "best_feasible_objective": 17.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 930,
+          "cx_gate_count": 780,
+          "simulation_time_ms": 102.4907240353059,
+          "total_runtime_ms": 180.39989497628994
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 783,
+          "feasibility_rate": 0.2548828125,
+          "feasibility_ci_95": [
+            0.23978490876439562,
+            0.2705929763892123
+          ],
+          "improving_shots": 17,
+          "improving_shot_rate": 0.005533854166666667,
+          "diff_vs_control_c": -0.18880208333333331,
+          "diff_vs_control_c_ci_95": [
+            -0.21201186236397732,
+            -0.16529427871349525
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.2373046875,
+            "20261006": 0.248046875,
+            "20261007": 0.279296875
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0048828125,
+            "20261006": 0.005859375,
+            "20261007": 0.005859375
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 408,
+          "feasibility_rate": 0.3984375,
+          "improving_shots": 3,
+          "improving_shot_rate": 0.0029296875,
+          "best_feasible_objective": 17.0,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 1.9946820102632046,
+          "total_runtime_ms": 4.482410993659869
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1363,
+          "feasibility_rate": 0.4436848958333333,
+          "feasibility_ci_95": [
+            0.4261975395832145,
+            0.46131291743082825
+          ],
+          "improving_shots": 11,
+          "improving_shot_rate": 0.0035807291666666665,
+          "seed_feasibility_rates": {
+            "20261005": 0.3984375,
+            "20261006": 0.4541015625,
+            "20261007": 0.478515625
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0029296875,
+            "20261006": 0.0029296875,
+            "20261007": 0.0048828125
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 16,
+        "structural_validity_rate": 0.015625,
+        "feasible_shots": 3,
+        "feasibility_rate": 0.0029296875,
+        "feasibility_ci_95": [
+          0.0009968475014902932,
+          0.008578032686730408
+        ],
+        "best_feasible_objective": 245.5,
+        "optimality_gap": 228.5,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 239.14222500752658,
+        "total_runtime_ms": 263.97616500617005
+      }
+    },
+    {
+      "pilot_index": 15,
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n025_s20261401",
+      "family": "interleaved_bottleneck_cliff",
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "step_index": 1,
+      "neighborhood_id": "step_001_T01_T02_T12_T24",
+      "selected_tasks": [
+        "T01",
+        "T02",
+        "T12",
+        "T24"
+      ],
+      "capacity_regime": "MODERATE_115",
+      "residual_capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 2
+      },
+      "incumbent_sub_cost": 22.5,
+      "certified_sub_optimum": 16.5,
+      "is_improving_certified": true,
+      "certified_delta": -6.0,
+      "enumeration": {
+        "objective": 16.5,
+        "delta": -6.0,
+        "is_improving": true,
+        "feasible_states_count": 115,
+        "feasible_fraction_in_256": 0.44921875,
+        "solve_time_ms": 0.540603999979794,
+        "reintegration_accepted": true
+      },
+      "cp_sat": {
+        "objective": 16.5,
+        "delta": -6.0,
+        "is_improving": true,
+        "solve_time_ms": 1.952895981958136
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 257,
+          "feasibility_rate": 0.2509765625,
+          "improving_shots": 1,
+          "improving_shot_rate": 0.0009765625,
+          "best_feasible_objective": 16.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 62,
+          "cx_gate_count": 84,
+          "simulation_time_ms": 383.82402498973534,
+          "total_runtime_ms": 474.8899369733408
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 738,
+          "feasibility_rate": 0.240234375,
+          "feasibility_ci_95": [
+            0.2254571722681967,
+            0.25566042713761883
+          ],
+          "improving_shots": 6,
+          "improving_shot_rate": 0.001953125,
+          "diff_vs_control_c": -0.20345052083333331,
+          "diff_vs_control_c_ci_95": [
+            -0.22645297431157255,
+            -0.18013162906783328
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.2509765625,
+            "20261006": 0.2294921875,
+            "20261007": 0.240234375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0009765625,
+            "20261006": 0.0029296875,
+            "20261007": 0.001953125
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 226,
+          "feasibility_rate": 0.220703125,
+          "improving_shots": 5,
+          "improving_shot_rate": 0.0048828125,
+          "best_feasible_objective": 16.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 930,
+          "cx_gate_count": 780,
+          "simulation_time_ms": 94.79879701393656,
+          "total_runtime_ms": 164.46600001654588
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 740,
+          "feasibility_rate": 0.24088541666666666,
+          "feasibility_ci_95": [
+            0.2260934560761119,
+            0.2563246004740499
+          ],
+          "improving_shots": 18,
+          "improving_shot_rate": 0.005859375,
+          "diff_vs_control_c": -0.20279947916666666,
+          "diff_vs_control_c_ci_95": [
+            -0.2258114161462925,
+            -0.1794718983821803
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.220703125,
+            "20261006": 0.2373046875,
+            "20261007": 0.2646484375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0048828125,
+            "20261006": 0.005859375,
+            "20261007": 0.0068359375
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 408,
+          "feasibility_rate": 0.3984375,
+          "improving_shots": 3,
+          "improving_shot_rate": 0.0029296875,
+          "best_feasible_objective": 16.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 2.054787997622043,
+          "total_runtime_ms": 5.877816991414875
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1363,
+          "feasibility_rate": 0.4436848958333333,
+          "feasibility_ci_95": [
+            0.4261975395832145,
+            0.46131291743082825
+          ],
+          "improving_shots": 11,
+          "improving_shot_rate": 0.0035807291666666665,
+          "seed_feasibility_rates": {
+            "20261005": 0.3984375,
+            "20261006": 0.4541015625,
+            "20261007": 0.478515625
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0029296875,
+            "20261006": 0.0029296875,
+            "20261007": 0.0048828125
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 15,
+        "structural_validity_rate": 0.0146484375,
+        "feasible_shots": 3,
+        "feasibility_rate": 0.0029296875,
+        "feasibility_ci_95": [
+          0.0009968475014902932,
+          0.008578032686730408
+        ],
+        "best_feasible_objective": 156.0,
+        "optimality_gap": 139.5,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 160.00376900774427,
+        "total_runtime_ms": 185.74430502485484
+      }
+    },
+    {
+      "pilot_index": 16,
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n025_s20261401",
+      "family": "interleaved_bottleneck_cliff",
+      "cohort": "INDEPENDENT_HOLDOUT",
+      "step_index": 2,
+      "neighborhood_id": "step_002_T01_T03_T12_T24",
+      "selected_tasks": [
+        "T01",
+        "T03",
+        "T12",
+        "T24"
+      ],
+      "capacity_regime": "MODERATE_115",
+      "residual_capacities": {
+        "R1": 1,
+        "R2": 1,
+        "R3": 2
+      },
+      "incumbent_sub_cost": 22.5,
+      "certified_sub_optimum": 16.5,
+      "is_improving_certified": true,
+      "certified_delta": -6.0,
+      "enumeration": {
+        "objective": 16.5,
+        "delta": -6.0,
+        "is_improving": true,
+        "feasible_states_count": 115,
+        "feasible_fraction_in_256": 0.44921875,
+        "solve_time_ms": 0.5836139898747206,
+        "reintegration_accepted": true
+      },
+      "cp_sat": {
+        "objective": 16.5,
+        "delta": -6.0,
+        "is_improving": true,
+        "solve_time_ms": 2.990089007653296
+      },
+      "formulation_a_one_hot_xy_ring": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 257,
+          "feasibility_rate": 0.2509765625,
+          "improving_shots": 1,
+          "improving_shot_rate": 0.0009765625,
+          "best_feasible_objective": 16.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 62,
+          "cx_gate_count": 84,
+          "simulation_time_ms": 207.54812797531486,
+          "total_runtime_ms": 305.0622479931917
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 738,
+          "feasibility_rate": 0.240234375,
+          "feasibility_ci_95": [
+            0.2254571722681967,
+            0.25566042713761883
+          ],
+          "improving_shots": 6,
+          "improving_shot_rate": 0.001953125,
+          "diff_vs_control_c": -0.20345052083333331,
+          "diff_vs_control_c_ci_95": [
+            -0.22645297431157255,
+            -0.18013162906783328
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.2509765625,
+            "20261006": 0.2294921875,
+            "20261007": 0.240234375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0009765625,
+            "20261006": 0.0029296875,
+            "20261007": 0.001953125
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "formulation_b_compact_binary_x": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 226,
+          "feasibility_rate": 0.220703125,
+          "improving_shots": 5,
+          "improving_shot_rate": 0.0048828125,
+          "best_feasible_objective": 16.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 930,
+          "cx_gate_count": 780,
+          "simulation_time_ms": 75.25882101617754,
+          "total_runtime_ms": 150.47186700394377
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 740,
+          "feasibility_rate": 0.24088541666666666,
+          "feasibility_ci_95": [
+            0.2260934560761119,
+            0.2563246004740499
+          ],
+          "improving_shots": 18,
+          "improving_shot_rate": 0.005859375,
+          "diff_vs_control_c": -0.20279947916666666,
+          "diff_vs_control_c_ci_95": [
+            -0.2258114161462925,
+            -0.1794718983821803
+          ],
+          "seed_feasibility_rates": {
+            "20261005": 0.220703125,
+            "20261006": 0.2373046875,
+            "20261007": 0.2646484375
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0048828125,
+            "20261006": 0.005859375,
+            "20261007": 0.0068359375
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_c_uniform_random_one_hot": {
+        "primary_seed": {
+          "seed": 20261005,
+          "total_shots": 1024,
+          "structurally_valid_shots": 1024,
+          "structural_validity_rate": 1.0,
+          "feasible_shots": 408,
+          "feasibility_rate": 0.3984375,
+          "improving_shots": 3,
+          "improving_shot_rate": 0.0029296875,
+          "best_feasible_objective": 16.5,
+          "optimality_gap": 0.0,
+          "found_exact_optimum": true,
+          "is_improving_move": true,
+          "reintegration_accepted": true,
+          "circuit_depth": 0,
+          "cx_gate_count": 0,
+          "simulation_time_ms": 1.5112569963093847,
+          "total_runtime_ms": 3.5579219984356314
+        },
+        "multi_seed_pooled": {
+          "seeds": [
+            20261005,
+            20261006,
+            20261007
+          ],
+          "total_shots": 3072,
+          "feasible_shots": 1363,
+          "feasibility_rate": 0.4436848958333333,
+          "feasibility_ci_95": [
+            0.4261975395832145,
+            0.46131291743082825
+          ],
+          "improving_shots": 11,
+          "improving_shot_rate": 0.0035807291666666665,
+          "seed_feasibility_rates": {
+            "20261005": 0.3984375,
+            "20261006": 0.4541015625,
+            "20261007": 0.478515625
+          },
+          "seed_improving_rates": {
+            "20261005": 0.0029296875,
+            "20261006": 0.0029296875,
+            "20261007": 0.0048828125
+          },
+          "seed_found_optimum": {
+            "20261005": true,
+            "20261006": true,
+            "20261007": true
+          }
+        }
+      },
+      "control_d_existing_15b_x_qaoa": {
+        "seed": 20261005,
+        "total_shots": 1024,
+        "structurally_valid_shots": 15,
+        "structural_validity_rate": 0.0146484375,
+        "feasible_shots": 3,
+        "feasibility_rate": 0.0029296875,
+        "feasibility_ci_95": [
+          0.0009968475014902932,
+          0.008578032686730408
+        ],
+        "best_feasible_objective": 156.0,
+        "optimality_gap": 139.5,
+        "found_exact_optimum": false,
+        "is_improving_move": false,
+        "reintegration_accepted": false,
+        "circuit_depth": 4,
+        "simulation_time_ms": 149.69089796068147,
+        "total_runtime_ms": 164.97144699678756
+      }
+    }
+  ]
+}

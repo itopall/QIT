@@ -1,0 +1,436 @@
+{
+  "capacities": {
+    "R1": 5,
+    "R2": 10,
+    "R3": 10
+  },
+  "cost_matrix": {
+    "T01": {
+      "DROP": 100.0,
+      "R1": 2.5,
+      "R2": 5.5,
+      "R3": 50.0
+    },
+    "T02": {
+      "DROP": 100.0,
+      "R1": 2.5,
+      "R2": 5.5,
+      "R3": 50.0
+    },
+    "T03": {
+      "DROP": 100.0,
+      "R1": 2.0,
+      "R2": 5.0,
+      "R3": 50.0
+    },
+    "T04": {
+      "DROP": 100.0,
+      "R1": 2.5,
+      "R2": 5.5,
+      "R3": 50.0
+    },
+    "T05": {
+      "DROP": 100.0,
+      "R1": 2.5,
+      "R2": 5.5,
+      "R3": 50.0
+    },
+    "T06": {
+      "DROP": 40.5,
+      "R1": 2.5,
+      "R2": 50.0,
+      "R3": 50.0
+    },
+    "T07": {
+      "DROP": 40.0,
+      "R1": 2.0,
+      "R2": 50.0,
+      "R3": 50.0
+    },
+    "T08": {
+      "DROP": 40.0,
+      "R1": 2.0,
+      "R2": 50.0,
+      "R3": 50.0
+    },
+    "T09": {
+      "DROP": 40.0,
+      "R1": 2.0,
+      "R2": 50.0,
+      "R3": 50.0
+    },
+    "T10": {
+      "DROP": 40.5,
+      "R1": 2.5,
+      "R2": 50.0,
+      "R3": 50.0
+    },
+    "T11": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.5,
+      "R3": 4.5
+    },
+    "T12": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.0,
+      "R3": 4.0
+    },
+    "T13": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.0,
+      "R3": 4.0
+    },
+    "T14": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.5,
+      "R3": 4.5
+    },
+    "T15": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.5,
+      "R3": 4.5
+    },
+    "T16": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.0,
+      "R3": 4.0
+    },
+    "T17": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.0,
+      "R3": 4.0
+    },
+    "T18": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.5,
+      "R3": 4.5
+    },
+    "T19": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.0,
+      "R3": 4.0
+    },
+    "T20": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 3.0,
+      "R3": 4.0
+    },
+    "T21": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 50.0,
+      "R3": 3.5
+    },
+    "T22": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 50.0,
+      "R3": 3.0
+    },
+    "T23": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 50.0,
+      "R3": 3.0
+    },
+    "T24": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 50.0,
+      "R3": 3.0
+    },
+    "T25": {
+      "DROP": 100.0,
+      "R1": 50.0,
+      "R2": 50.0,
+      "R3": 3.0
+    }
+  },
+  "drop_penalties": {
+    "T01": 100.0,
+    "T02": 100.0,
+    "T03": 100.0,
+    "T04": 100.0,
+    "T05": 100.0,
+    "T06": 40.5,
+    "T07": 40.0,
+    "T08": 40.0,
+    "T09": 40.0,
+    "T10": 40.5,
+    "T11": 100.0,
+    "T12": 100.0,
+    "T13": 100.0,
+    "T14": 100.0,
+    "T15": 100.0,
+    "T16": 100.0,
+    "T17": 100.0,
+    "T18": 100.0,
+    "T19": 100.0,
+    "T20": 100.0,
+    "T21": 100.0,
+    "T22": 100.0,
+    "T23": 100.0,
+    "T24": 100.0,
+    "T25": 100.0
+  },
+  "exact_feasible_count": "377545769105756",
+  "exact_feasible_fraction": 0.3353280045688187,
+  "family": "deceptive_chasing_chain",
+  "feasibility_witness": {
+    "assignment": {
+      "T01": "R1",
+      "T02": "R1",
+      "T03": "R1",
+      "T04": "R1",
+      "T05": "R1",
+      "T06": "DROP",
+      "T07": "DROP",
+      "T08": "DROP",
+      "T09": "DROP",
+      "T10": "DROP",
+      "T11": "R2",
+      "T12": "R2",
+      "T13": "R2",
+      "T14": "R2",
+      "T15": "R2",
+      "T16": "R2",
+      "T17": "R2",
+      "T18": "R2",
+      "T19": "R2",
+      "T20": "R2",
+      "T21": "R3",
+      "T22": "R3",
+      "T23": "R3",
+      "T24": "R3",
+      "T25": "R3"
+    },
+    "objective": 260.5,
+    "validation_status": "VALID"
+  },
+  "generator_version": "1.0.0-adversarial",
+  "known_limitations": [
+    "Generated to probe 1-opt and 2-opt local search limitations against CP-SAT.",
+    "Certified optimality gaps apply only when CP-SAT proves mathematical optimality.",
+    "Heuristic optimality gaps do not imply quantum superiority.",
+    "Simulated gate-level quantum solvers (> 16 logical variables) cannot directly execute these instances."
+  ],
+  "metadata": {
+    "adversarial_family": "deceptive_chasing_chain",
+    "cohort": "EXPLORATORY_DISCOVERY",
+    "exact_feasible_count": "377545769105756",
+    "exact_feasible_fraction": 0.3353280045688187,
+    "generator_version": "1.0.0-adversarial",
+    "pressure_band": "MED",
+    "seed": 20261201,
+    "total_states": "1125899906842624"
+  },
+  "num_tasks": 25,
+  "num_variables": 100,
+  "options": [
+    "R1",
+    "R2",
+    "R3",
+    "DROP"
+  ],
+  "pressure_band": "MED",
+  "problem_id": "ra_adv_deceptive_chasing_chain_n025_s20261201",
+  "problem_type": "constrained_resource_allocation",
+  "resources": [
+    "R1",
+    "R2",
+    "R3"
+  ],
+  "seed": 20261201,
+  "sha256": "e3a573084261a76b68b4adefa056d87b5e1432f894b88aeaa7a3367d5a1540c8",
+  "status": "CANDIDATE",
+  "task_eligibility": {
+    "T01": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T02": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T03": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T04": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T05": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T06": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T07": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T08": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T09": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T10": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T11": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T12": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T13": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T14": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T15": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T16": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T17": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T18": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T19": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T20": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T21": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T22": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T23": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T24": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ],
+    "T25": [
+      "R1",
+      "R2",
+      "R3",
+      "DROP"
+    ]
+  },
+  "tasks": [
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T06",
+    "T07",
+    "T08",
+    "T09",
+    "T10",
+    "T11",
+    "T12",
+    "T13",
+    "T14",
+    "T15",
+    "T16",
+    "T17",
+    "T18",
+    "T19",
+    "T20",
+    "T21",
+    "T22",
+    "T23",
+    "T24",
+    "T25"
+  ],
+  "total_states": "1125899906842624"
+}

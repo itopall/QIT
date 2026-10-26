@@ -36,16 +36,20 @@ def test_structural_fixture_suite():
 
 def test_fixed_and_grid_are_deterministic():
     problem = quality_fixtures()[0]
-    for config in ({"shots": 64, "seed": 21},
-                   {"quantum_strategy": "parameter_search", "shots": 64, "seed": 21}):
+    for config in ({"quantum_strategy": "fixed", "shots": 64, "seed": 21},
+                   {"quantum_strategy": "parameter_search", "shots": 64, "seed": 21},
+                   {"shots": 64, "seed": 21}):
         a = QuantumLocalAdapter().solve(problem, config)
         b = QuantumLocalAdapter().solve(problem, config)
-        assert a == b
+        assert a.assignment == b.assignment
+        assert a.solver_reported_objective == b.solver_reported_objective
+        assert {k: v for k, v in a.metadata.items() if "time" not in k} == {k: v for k, v in b.metadata.items() if "time" not in k}
         assert validate_candidate_solution(problem, a).is_feasible
         assert a.metadata["selected_gamma"] is not None
         assert a.metadata["total_shots"] == a.metadata["parameter_configurations_evaluated"] * 64
         assert a.metadata["circuit_executions"] == a.metadata["parameter_configurations_evaluated"]
-    assert QuantumLocalAdapter().solve(problem, {"shots": 64}).metadata["strategy"] == "fixed"
+    assert QuantumLocalAdapter().solve(problem, {"shots": 64}).metadata["strategy"] == "parameter_search"
+    assert QuantumLocalAdapter().solve(problem, {"quantum_strategy": "fixed", "shots": 64}).metadata["strategy"] == "fixed"
 
 
 @pytest.mark.parametrize("config,phrase", [
@@ -89,12 +93,20 @@ def test_invalid_samples_excluded_and_validator_ranks(monkeypatch):
     invalid = "0" * encoding.num_logical_variables
     monkeypatch.setattr(search, "execute_local_quantum_pipeline", lambda *a, **k: SimpleNamespace(
         backend_type="fake", counts={invalid: 50, worse: 40, best: 10}))
-    candidate = quantum_candidate(problem, {"shots": 100})
+    candidate = quantum_candidate(problem, {"quantum_strategy": "fixed", "shots": 100})
     assert candidate.assignment == {"A": "R1", "B": "R2"}
     assert candidate.solver_reported_objective == 2.0
+    assert candidate.metadata["strategy"] == "fixed"
     assert candidate.metadata["structurally_valid_samples"] == 50
     assert candidate.metadata["independently_feasible_candidates"] == 50
     assert candidate.metadata["selected_sample_count"] == 10
+
+    candidate_default = quantum_candidate(problem, {"shots": 100})
+    assert candidate_default.assignment == {"A": "R1", "B": "R2"}
+    assert candidate_default.solver_reported_objective == 2.0
+    assert candidate_default.metadata["strategy"] == "parameter_search"
+    assert candidate_default.metadata["structurally_valid_samples"] == 200
+    assert candidate_default.metadata["independently_feasible_candidates"] == 200
 
 
 def test_failed_configuration_is_visible(monkeypatch):
@@ -222,3 +234,17 @@ def test_explicit_strategy_through_service():
     })
     assert result.metadata["strategy"] == "parameter_search"
     assert result.metadata["parameter_configurations_evaluated"] == 4
+
+
+def test_default_strategy_is_parameter_search():
+    result = solve(quality_fixtures()[0], solver_id="quantum_local", quantum_config={"shots": 64})
+    assert result.metadata["strategy"] == "parameter_search"
+    assert result.metadata["parameter_configurations_evaluated"] == 4
+
+
+def test_explicit_fixed_strategy_through_service():
+    result = solve(quality_fixtures()[0], solver_id="quantum_local", quantum_config={
+        "quantum_strategy": "fixed", "shots": 64,
+    })
+    assert result.metadata["strategy"] == "fixed"
+    assert result.metadata["parameter_configurations_evaluated"] == 1

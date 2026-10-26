@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from qit_solver.api import app
+from qit_solver.cp_sat import is_ortools_available
 
 RA = {"problem_id":"web-local","problem_kind":"constrained_resource_allocation","objective":"total_cost","tasks":["T1","T2","T3"],"resources":["R1","R2"],"capacities":{"R1":2,"R2":1},"cost_matrix":{"T1":{"R1":1,"R2":5},"T2":{"R1":4,"R2":1},"T3":{"R1":2,"R2":3}},"drop_enabled":False}
 SCHED = {"problem_id":"web-local","problem_kind":"parallel_machine_scheduling","objective":"makespan","jobs":["J1","J2","J3"],"machines":["M1","M2"],"processing_times":{"J1":{"M1":2,"M2":4},"J2":{"M1":3,"M2":2},"J3":{"M1":1,"M2":5}}}
@@ -41,14 +42,18 @@ def test_example_model_and_solve(client,problem,family,objective):
     assert model['objective']==objective and model['canonical_problem']
     result = client.post('/v1/solve',json={'problem':model['canonical_problem'],'solver':'auto'}).json()
     assert result['validation_status']=='VALID' and result['objective_name']==objective
-    assert result['selected_solver'] in ('exact_reference','classical_heuristic')
-    assert result['objective_value'] is not None
-    if family=='constrained_resource_allocation':
-        assert set(result['assignment'])==set(problem['tasks'])
+    if family == 'constrained_resource_allocation':
+        if is_ortools_available():
+            assert result['selected_solver'] == 'cp_sat'
+        else:
+            assert result['selected_solver'] in ('exact_reference', 'classical_heuristic')
+        assert set(result['assignment']) == set(problem['tasks'])
         assert result['resource_usage']
     else:
-        assert {x['job_id'] for x in result['solution']}==set(problem['jobs'])
-        assert all(x['completion_time']>=x['start_time'] for x in result['solution'])
+        assert result['selected_solver'] in ('exact_reference', 'classical_heuristic')
+        assert {x['job_id'] for x in result['solution']} == set(problem['jobs'])
+        assert all(x['completion_time'] >= x['start_time'] for x in result['solution'])
+    assert result['objective_value'] is not None
 
 
 def test_missing_invalid_impossible_and_exact_guard(client):

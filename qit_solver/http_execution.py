@@ -80,7 +80,7 @@ async def _stop(proc: asyncio.subprocess.Process) -> None:
 
 
 async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: dict | None = None,
-                  quantum: dict | None = None, evidence: bool = False) -> dict:
+                  quantum: dict | None = None, cp_sat: dict | None = None, evidence: bool = False) -> dict:
     if sys.platform != "linux":
         raise ExecutionFailure("unsupported_platform")
     try:
@@ -110,7 +110,7 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
             # A spawn/pre-exec failure does not establish that RLIMIT_AS was hit.
             raise ExecutionFailure("crash") from None
         request = json.dumps({"kind": kind, "problem": problem, "solver": solver,
-                              "operation": operation, "quantum": quantum, "evidence": evidence}, allow_nan=False).encode()
+                              "operation": operation, "quantum": quantum, "cp_sat": cp_sat, "evidence": evidence}, allow_nan=False).encode()
         try:
             stdout, stderr = await asyncio.wait_for(proc.communicate(request),
                                                      max(0, deadline - asyncio.get_running_loop().time()))

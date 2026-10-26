@@ -1,0 +1,2023 @@
+{
+  "task_id": "TASK_OPT_17B",
+  "benchmark_title": "Guarded Classical Scaling Benchmark",
+  "timestamp_iso": "2026-10-26T12:44:55Z",
+  "total_campaign_time_seconds": 29.26086262098397,
+  "peak_rss_mb": 1152.53515625,
+  "resource_gate": {
+    "passed": true,
+    "memory_limit_mb": 2048.0,
+    "time_limit_seconds": 30.0,
+    "failure_reason": null
+  },
+  "scales_evaluated": [
+    "N_100",
+    "N_200",
+    "N_500",
+    "N_1000"
+  ],
+  "scale_summaries": {
+    "N_100": {
+      "scale": 100,
+      "trials_count": 16,
+      "wall_time_seconds": 4.520732951001264,
+      "peak_rss_mb": 1152.53515625,
+      "all_feasible": true,
+      "cp_sat_optimal_count": 4
+    },
+    "N_200": {
+      "scale": 200,
+      "trials_count": 16,
+      "wall_time_seconds": 3.364243552001426,
+      "peak_rss_mb": 1152.53515625,
+      "all_feasible": true,
+      "cp_sat_optimal_count": 4
+    },
+    "N_500": {
+      "scale": 500,
+      "trials_count": 16,
+      "wall_time_seconds": 9.599372191994917,
+      "peak_rss_mb": 1152.53515625,
+      "all_feasible": true,
+      "cp_sat_optimal_count": 4
+    },
+    "N_1000": {
+      "scale": 1000,
+      "trials_count": 16,
+      "wall_time_seconds": 11.776391141000204,
+      "peak_rss_mb": 1152.53515625,
+      "all_feasible": true,
+      "cp_sat_optimal_count": 4
+    }
+  },
+  "trial_records": [
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n100_s20261201",
+      "sha256": "92a13306cd22430ddcd0e3c0041d10b66b8b79775fa7f2ea8ae4f8570a1e8d4c",
+      "num_tasks": 100,
+      "family": "cyclic_permutation_trap",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 291.5,
+      "certified_bound": 291.5,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.018971765995956957,
+      "end_to_end_time_seconds": 0.025627144990721717,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n100_s20261201",
+      "sha256": "92a13306cd22430ddcd0e3c0041d10b66b8b79775fa7f2ea8ae4f8570a1e8d4c",
+      "num_tasks": 100,
+      "family": "cyclic_permutation_trap",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 343.5,
+      "certified_bound": null,
+      "optimality_gap": 52.0,
+      "optimality_gap_percent": 17.83876500857633,
+      "solver_only_time_seconds": 0.0696705829759594,
+      "end_to_end_time_seconds": 0.0696705829759594,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 28588,
+        "pair_evaluations_performed": 25457,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": false
+      },
+      "termination_reason": "local_optima_reached_or_max_iterations"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n100_s20261201",
+      "sha256": "92a13306cd22430ddcd0e3c0041d10b66b8b79775fa7f2ea8ae4f8570a1e8d4c",
+      "num_tasks": 100,
+      "family": "cyclic_permutation_trap",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 335.5,
+      "certified_bound": null,
+      "optimality_gap": 44.0,
+      "optimality_gap_percent": 15.09433962264151,
+      "solver_only_time_seconds": 0.13929041608935222,
+      "end_to_end_time_seconds": 0.15651109997997992,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 2,
+        "rejected_moves": 48
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n100_s20261201",
+      "sha256": "92a13306cd22430ddcd0e3c0041d10b66b8b79775fa7f2ea8ae4f8570a1e8d4c",
+      "num_tasks": 100,
+      "family": "cyclic_permutation_trap",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 335.5,
+      "certified_bound": null,
+      "optimality_gap": 44.0,
+      "optimality_gap_percent": 15.09433962264151,
+      "solver_only_time_seconds": 0.13315537307062186,
+      "end_to_end_time_seconds": 0.1497888429730665,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 2,
+        "rejected_moves": 48
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n100_s20261201",
+      "sha256": "12aed459999753b88388194e450e8877183990fad4e0e5e30e736f11fdc20d91",
+      "num_tasks": 100,
+      "family": "deceptive_chasing_chain",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 364.5,
+      "certified_bound": 364.5,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.01309443698846735,
+      "end_to_end_time_seconds": 0.018389228993328288,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n100_s20261201",
+      "sha256": "12aed459999753b88388194e450e8877183990fad4e0e5e30e736f11fdc20d91",
+      "num_tasks": 100,
+      "family": "deceptive_chasing_chain",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 568.5,
+      "certified_bound": null,
+      "optimality_gap": 204.0,
+      "optimality_gap_percent": 55.96707818930041,
+      "solver_only_time_seconds": 0.04525246800039895,
+      "end_to_end_time_seconds": 0.04525246800039895,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 25269,
+        "pair_evaluations_performed": 25708,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": false
+      },
+      "termination_reason": "local_optima_reached_or_max_iterations"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n100_s20261201",
+      "sha256": "12aed459999753b88388194e450e8877183990fad4e0e5e30e736f11fdc20d91",
+      "num_tasks": 100,
+      "family": "deceptive_chasing_chain",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 568.5,
+      "certified_bound": null,
+      "optimality_gap": 204.0,
+      "optimality_gap_percent": 55.96707818930041,
+      "solver_only_time_seconds": 0.1067227091116365,
+      "end_to_end_time_seconds": 0.12309897999512032,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n100_s20261201",
+      "sha256": "12aed459999753b88388194e450e8877183990fad4e0e5e30e736f11fdc20d91",
+      "num_tasks": 100,
+      "family": "deceptive_chasing_chain",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 568.5,
+      "certified_bound": null,
+      "optimality_gap": 204.0,
+      "optimality_gap_percent": 55.96707818930041,
+      "solver_only_time_seconds": 0.08816712201223709,
+      "end_to_end_time_seconds": 0.10353240399854258,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n100_s20261201",
+      "sha256": "dde97213d85161c1c6d003833d1bb6dbffbdcfcaecc7bf31cd576db55dc4f69e",
+      "num_tasks": 100,
+      "family": "four_way_exchange_cycle",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 622.0,
+      "certified_bound": 622.0,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.014484515006188303,
+      "end_to_end_time_seconds": 0.020393877988681197,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n100_s20261201",
+      "sha256": "dde97213d85161c1c6d003833d1bb6dbffbdcfcaecc7bf31cd576db55dc4f69e",
+      "num_tasks": 100,
+      "family": "four_way_exchange_cycle",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 846.0,
+      "certified_bound": null,
+      "optimality_gap": 224.0,
+      "optimality_gap_percent": 36.01286173633441,
+      "solver_only_time_seconds": 0.3260381809959654,
+      "end_to_end_time_seconds": 0.3260381809959654,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 72504,
+        "pair_evaluations_performed": 29368,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": false
+      },
+      "termination_reason": "local_optima_reached_or_max_iterations"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n100_s20261201",
+      "sha256": "dde97213d85161c1c6d003833d1bb6dbffbdcfcaecc7bf31cd576db55dc4f69e",
+      "num_tasks": 100,
+      "family": "four_way_exchange_cycle",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 846.0,
+      "certified_bound": null,
+      "optimality_gap": 224.0,
+      "optimality_gap_percent": 36.01286173633441,
+      "solver_only_time_seconds": 0.1497845761186909,
+      "end_to_end_time_seconds": 0.16801094700349495,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n100_s20261201",
+      "sha256": "dde97213d85161c1c6d003833d1bb6dbffbdcfcaecc7bf31cd576db55dc4f69e",
+      "num_tasks": 100,
+      "family": "four_way_exchange_cycle",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 846.0,
+      "certified_bound": null,
+      "optimality_gap": 224.0,
+      "optimality_gap_percent": 36.01286173633441,
+      "solver_only_time_seconds": 0.12639606607262976,
+      "end_to_end_time_seconds": 0.14475037599913776,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n100_s20261201",
+      "sha256": "4443c707cbf6fd148347f6ff3dc71beec464b149386b295c5848836758c35088",
+      "num_tasks": 100,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 310.5,
+      "certified_bound": 310.5,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.013234640995506197,
+      "end_to_end_time_seconds": 0.019233453000197187,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n100_s20261201",
+      "sha256": "4443c707cbf6fd148347f6ff3dc71beec464b149386b295c5848836758c35088",
+      "num_tasks": 100,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 362.5,
+      "certified_bound": null,
+      "optimality_gap": 52.0,
+      "optimality_gap_percent": 16.74718196457327,
+      "solver_only_time_seconds": 0.08038605001638643,
+      "end_to_end_time_seconds": 0.08038605001638643,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 29386,
+        "pair_evaluations_performed": 26020,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": false
+      },
+      "termination_reason": "local_optima_reached_or_max_iterations"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n100_s20261201",
+      "sha256": "4443c707cbf6fd148347f6ff3dc71beec464b149386b295c5848836758c35088",
+      "num_tasks": 100,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 362.5,
+      "certified_bound": null,
+      "optimality_gap": 52.0,
+      "optimality_gap_percent": 16.74718196457327,
+      "solver_only_time_seconds": 0.07916453407960944,
+      "end_to_end_time_seconds": 0.09478294299333356,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n100_s20261201",
+      "sha256": "4443c707cbf6fd148347f6ff3dc71beec464b149386b295c5848836758c35088",
+      "num_tasks": 100,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 356.5,
+      "certified_bound": null,
+      "optimality_gap": 46.0,
+      "optimality_gap_percent": 14.814814814814813,
+      "solver_only_time_seconds": 0.08802883588941768,
+      "end_to_end_time_seconds": 0.10568954501650296,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 1,
+        "rejected_moves": 49
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n200_s20261201",
+      "sha256": "632ad32c42ae3d0721863771402ba6a2f40c14efbc9e1041084bd2b2b1ef4b84",
+      "num_tasks": 200,
+      "family": "cyclic_permutation_trap",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 583.5,
+      "certified_bound": 583.5,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.02406725101172924,
+      "end_to_end_time_seconds": 0.03506213999935426,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n200_s20261201",
+      "sha256": "632ad32c42ae3d0721863771402ba6a2f40c14efbc9e1041084bd2b2b1ef4b84",
+      "num_tasks": 200,
+      "family": "cyclic_permutation_trap",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 695.5,
+      "certified_bound": null,
+      "optimality_gap": 112.0,
+      "optimality_gap_percent": 19.194515852613538,
+      "solver_only_time_seconds": 0.2555319409875665,
+      "end_to_end_time_seconds": 0.2555319409875665,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 69178,
+        "pair_evaluations_performed": 50000,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": true
+      },
+      "termination_reason": "pair_evaluation_budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n200_s20261201",
+      "sha256": "632ad32c42ae3d0721863771402ba6a2f40c14efbc9e1041084bd2b2b1ef4b84",
+      "num_tasks": 200,
+      "family": "cyclic_permutation_trap",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 687.5,
+      "certified_bound": null,
+      "optimality_gap": 104.0,
+      "optimality_gap_percent": 17.823479005998287,
+      "solver_only_time_seconds": 0.14008465502411127,
+      "end_to_end_time_seconds": 0.1662234519899357,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 2,
+        "rejected_moves": 48
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n200_s20261201",
+      "sha256": "632ad32c42ae3d0721863771402ba6a2f40c14efbc9e1041084bd2b2b1ef4b84",
+      "num_tasks": 200,
+      "family": "cyclic_permutation_trap",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 695.5,
+      "certified_bound": null,
+      "optimality_gap": 112.0,
+      "optimality_gap_percent": 19.194515852613538,
+      "solver_only_time_seconds": 0.14286467814235948,
+      "end_to_end_time_seconds": 0.17001731100026518,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n200_s20261201",
+      "sha256": "666f14b59fe8ae1b889855cb399d5f08c19833f3cbadb5d085932f9934b843f8",
+      "num_tasks": 200,
+      "family": "deceptive_chasing_chain",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 730.5,
+      "certified_bound": 730.5,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.024609052983578295,
+      "end_to_end_time_seconds": 0.03460273999371566,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n200_s20261201",
+      "sha256": "666f14b59fe8ae1b889855cb399d5f08c19833f3cbadb5d085932f9934b843f8",
+      "num_tasks": 200,
+      "family": "deceptive_chasing_chain",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 1410.5,
+      "certified_bound": null,
+      "optimality_gap": 680.0,
+      "optimality_gap_percent": 93.08692676249144,
+      "solver_only_time_seconds": 0.12537773299845867,
+      "end_to_end_time_seconds": 0.12537773299845867,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 52197,
+        "pair_evaluations_performed": 50000,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": true
+      },
+      "termination_reason": "pair_evaluation_budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n200_s20261201",
+      "sha256": "666f14b59fe8ae1b889855cb399d5f08c19833f3cbadb5d085932f9934b843f8",
+      "num_tasks": 200,
+      "family": "deceptive_chasing_chain",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 1410.5,
+      "certified_bound": null,
+      "optimality_gap": 680.0,
+      "optimality_gap_percent": 93.08692676249144,
+      "solver_only_time_seconds": 0.10185244705644436,
+      "end_to_end_time_seconds": 0.12412637198576704,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n200_s20261201",
+      "sha256": "666f14b59fe8ae1b889855cb399d5f08c19833f3cbadb5d085932f9934b843f8",
+      "num_tasks": 200,
+      "family": "deceptive_chasing_chain",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 1410.5,
+      "certified_bound": null,
+      "optimality_gap": 680.0,
+      "optimality_gap_percent": 93.08692676249144,
+      "solver_only_time_seconds": 0.08650968704023398,
+      "end_to_end_time_seconds": 0.10962793399812654,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n200_s20261201",
+      "sha256": "72d24a3a81dec0722b16d861657e7f0c442553a9b1051adb3b2e17668e7712f9",
+      "num_tasks": 200,
+      "family": "four_way_exchange_cycle",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 1247.0,
+      "certified_bound": 1247.0,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.023098037985619158,
+      "end_to_end_time_seconds": 0.031755733012687415,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n200_s20261201",
+      "sha256": "72d24a3a81dec0722b16d861657e7f0c442553a9b1051adb3b2e17668e7712f9",
+      "num_tasks": 200,
+      "family": "four_way_exchange_cycle",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 1855.0,
+      "certified_bound": null,
+      "optimality_gap": 608.0,
+      "optimality_gap_percent": 48.757016840417,
+      "solver_only_time_seconds": 1.38943223800743,
+      "end_to_end_time_seconds": 1.38943223800743,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 222987,
+        "pair_evaluations_performed": 50000,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": true
+      },
+      "termination_reason": "pair_evaluation_budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n200_s20261201",
+      "sha256": "72d24a3a81dec0722b16d861657e7f0c442553a9b1051adb3b2e17668e7712f9",
+      "num_tasks": 200,
+      "family": "four_way_exchange_cycle",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 1855.0,
+      "certified_bound": null,
+      "optimality_gap": 608.0,
+      "optimality_gap_percent": 48.757016840417,
+      "solver_only_time_seconds": 0.1507895820250269,
+      "end_to_end_time_seconds": 0.17769233300350606,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n200_s20261201",
+      "sha256": "72d24a3a81dec0722b16d861657e7f0c442553a9b1051adb3b2e17668e7712f9",
+      "num_tasks": 200,
+      "family": "four_way_exchange_cycle",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 1855.0,
+      "certified_bound": null,
+      "optimality_gap": 608.0,
+      "optimality_gap_percent": 48.757016840417,
+      "solver_only_time_seconds": 0.16196688095806167,
+      "end_to_end_time_seconds": 0.19421496099676006,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n200_s20261201",
+      "sha256": "055c9d1d2e566bceff90314e2f3e3af71bd2e350dbf2bfec6c195f4b812c7299",
+      "num_tasks": 200,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 617.0,
+      "certified_bound": 617.0,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.028166081989184022,
+      "end_to_end_time_seconds": 0.04207553798914887,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n200_s20261201",
+      "sha256": "055c9d1d2e566bceff90314e2f3e3af71bd2e350dbf2bfec6c195f4b812c7299",
+      "num_tasks": 200,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 707.0,
+      "certified_bound": null,
+      "optimality_gap": 90.0,
+      "optimality_gap_percent": 14.58670988654781,
+      "solver_only_time_seconds": 0.277653219003696,
+      "end_to_end_time_seconds": 0.277653219003696,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 75048,
+        "pair_evaluations_performed": 50000,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": true
+      },
+      "termination_reason": "pair_evaluation_budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n200_s20261201",
+      "sha256": "055c9d1d2e566bceff90314e2f3e3af71bd2e350dbf2bfec6c195f4b812c7299",
+      "num_tasks": 200,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 707.0,
+      "certified_bound": null,
+      "optimality_gap": 90.0,
+      "optimality_gap_percent": 14.58670988654781,
+      "solver_only_time_seconds": 0.07904397405218333,
+      "end_to_end_time_seconds": 0.1028329289983958,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n200_s20261201",
+      "sha256": "055c9d1d2e566bceff90314e2f3e3af71bd2e350dbf2bfec6c195f4b812c7299",
+      "num_tasks": 200,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 701.0,
+      "certified_bound": null,
+      "optimality_gap": 84.0,
+      "optimality_gap_percent": 13.614262560777956,
+      "solver_only_time_seconds": 0.07343722600489855,
+      "end_to_end_time_seconds": 0.09705992200179026,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 1,
+        "rejected_moves": 49
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n500_s20261201",
+      "sha256": "b3eb062187eab093bc3730dc132e11adce1ad23804aac68d97f41483302c786d",
+      "num_tasks": 500,
+      "family": "cyclic_permutation_trap",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 1464.5,
+      "certified_bound": 1464.5,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.06459828800871037,
+      "end_to_end_time_seconds": 0.08728077600244433,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n500_s20261201",
+      "sha256": "b3eb062187eab093bc3730dc132e11adce1ad23804aac68d97f41483302c786d",
+      "num_tasks": 500,
+      "family": "cyclic_permutation_trap",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 1732.5,
+      "certified_bound": null,
+      "optimality_gap": 268.0,
+      "optimality_gap_percent": 18.29976101058382,
+      "solver_only_time_seconds": 1.0583311849914026,
+      "end_to_end_time_seconds": 1.0583311849914026,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 225005,
+        "pair_evaluations_performed": 50000,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": true
+      },
+      "termination_reason": "pair_evaluation_budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n500_s20261201",
+      "sha256": "b3eb062187eab093bc3730dc132e11adce1ad23804aac68d97f41483302c786d",
+      "num_tasks": 500,
+      "family": "cyclic_permutation_trap",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 1732.5,
+      "certified_bound": null,
+      "optimality_gap": 268.0,
+      "optimality_gap_percent": 18.29976101058382,
+      "solver_only_time_seconds": 0.15700799899059348,
+      "end_to_end_time_seconds": 0.21177311800420284,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n500_s20261201",
+      "sha256": "b3eb062187eab093bc3730dc132e11adce1ad23804aac68d97f41483302c786d",
+      "num_tasks": 500,
+      "family": "cyclic_permutation_trap",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 1732.5,
+      "certified_bound": null,
+      "optimality_gap": 268.0,
+      "optimality_gap_percent": 18.29976101058382,
+      "solver_only_time_seconds": 0.17027327595860697,
+      "end_to_end_time_seconds": 0.23249382199719548,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n500_s20261201",
+      "sha256": "a8338bda965103c1038a5ed0fab9cb1602b7e3793bde5d7bc7845bca2161353d",
+      "num_tasks": 500,
+      "family": "deceptive_chasing_chain",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 1819.5,
+      "certified_bound": 1819.5,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.08845696499338374,
+      "end_to_end_time_seconds": 0.11642686498817056,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n500_s20261201",
+      "sha256": "a8338bda965103c1038a5ed0fab9cb1602b7e3793bde5d7bc7845bca2161353d",
+      "num_tasks": 500,
+      "family": "deceptive_chasing_chain",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 3383.5,
+      "certified_bound": null,
+      "optimality_gap": 1564.0,
+      "optimality_gap_percent": 85.9576806815059,
+      "solver_only_time_seconds": 0.543419419991551,
+      "end_to_end_time_seconds": 0.543419419991551,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 118061,
+        "pair_evaluations_performed": 50000,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": true
+      },
+      "termination_reason": "pair_evaluation_budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n500_s20261201",
+      "sha256": "a8338bda965103c1038a5ed0fab9cb1602b7e3793bde5d7bc7845bca2161353d",
+      "num_tasks": 500,
+      "family": "deceptive_chasing_chain",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 3383.5,
+      "certified_bound": null,
+      "optimality_gap": 1564.0,
+      "optimality_gap_percent": 85.9576806815059,
+      "solver_only_time_seconds": 0.11891250804183073,
+      "end_to_end_time_seconds": 0.1740214159945026,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n500_s20261201",
+      "sha256": "a8338bda965103c1038a5ed0fab9cb1602b7e3793bde5d7bc7845bca2161353d",
+      "num_tasks": 500,
+      "family": "deceptive_chasing_chain",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 3383.5,
+      "certified_bound": null,
+      "optimality_gap": 1564.0,
+      "optimality_gap_percent": 85.9576806815059,
+      "solver_only_time_seconds": 0.10670167588978074,
+      "end_to_end_time_seconds": 0.1575307959865313,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n500_s20261201",
+      "sha256": "4f04f534c9a0c518d86b234653f40618bf84bdf2201c0dcd2c46aeeda576d5c0",
+      "num_tasks": 500,
+      "family": "four_way_exchange_cycle",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 3128.0,
+      "certified_bound": 3128.0,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.07465384399984032,
+      "end_to_end_time_seconds": 0.09834375401260331,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n500_s20261201",
+      "sha256": "4f04f534c9a0c518d86b234653f40618bf84bdf2201c0dcd2c46aeeda576d5c0",
+      "num_tasks": 500,
+      "family": "four_way_exchange_cycle",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 4664.0,
+      "certified_bound": null,
+      "optimality_gap": 1536.0,
+      "optimality_gap_percent": 49.10485933503836,
+      "solver_only_time_seconds": 5.122630876983749,
+      "end_to_end_time_seconds": 5.122630876983749,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 1169688,
+        "pair_evaluations_performed": 50000,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": true
+      },
+      "termination_reason": "pair_evaluation_budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n500_s20261201",
+      "sha256": "4f04f534c9a0c518d86b234653f40618bf84bdf2201c0dcd2c46aeeda576d5c0",
+      "num_tasks": 500,
+      "family": "four_way_exchange_cycle",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 4664.0,
+      "certified_bound": null,
+      "optimality_gap": 1536.0,
+      "optimality_gap_percent": 49.10485933503836,
+      "solver_only_time_seconds": 0.16236291601671837,
+      "end_to_end_time_seconds": 0.21434302401030436,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n500_s20261201",
+      "sha256": "4f04f534c9a0c518d86b234653f40618bf84bdf2201c0dcd2c46aeeda576d5c0",
+      "num_tasks": 500,
+      "family": "four_way_exchange_cycle",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 4664.0,
+      "certified_bound": null,
+      "optimality_gap": 1536.0,
+      "optimality_gap_percent": 49.10485933503836,
+      "solver_only_time_seconds": 0.1311841350106988,
+      "end_to_end_time_seconds": 0.18301602100837044,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n500_s20261201",
+      "sha256": "f78590c74aaeef7a720b6f9487eee1a0a4c8f642667bcfb0f8cc85640dc48cd8",
+      "num_tasks": 500,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 1541.0,
+      "certified_bound": 1541.0,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.07447577198036015,
+      "end_to_end_time_seconds": 0.10084874500171281,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n500_s20261201",
+      "sha256": "f78590c74aaeef7a720b6f9487eee1a0a4c8f642667bcfb0f8cc85640dc48cd8",
+      "num_tasks": 500,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 1829.0,
+      "certified_bound": null,
+      "optimality_gap": 288.0,
+      "optimality_gap_percent": 18.689162881245945,
+      "solver_only_time_seconds": 0.9597206420148723,
+      "end_to_end_time_seconds": 0.9597206420148723,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 236936,
+        "pair_evaluations_performed": 50000,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": true
+      },
+      "termination_reason": "pair_evaluation_budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n500_s20261201",
+      "sha256": "f78590c74aaeef7a720b6f9487eee1a0a4c8f642667bcfb0f8cc85640dc48cd8",
+      "num_tasks": 500,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 1829.0,
+      "certified_bound": null,
+      "optimality_gap": 288.0,
+      "optimality_gap_percent": 18.689162881245945,
+      "solver_only_time_seconds": 0.08376111689722165,
+      "end_to_end_time_seconds": 0.13282611599424854,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 0,
+        "rejected_moves": 50
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n500_s20261201",
+      "sha256": "f78590c74aaeef7a720b6f9487eee1a0a4c8f642667bcfb0f8cc85640dc48cd8",
+      "num_tasks": 500,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 1823.0,
+      "certified_bound": null,
+      "optimality_gap": 282.0,
+      "optimality_gap_percent": 18.299805321219985,
+      "solver_only_time_seconds": 0.08539052301784977,
+      "end_to_end_time_seconds": 0.13818839899613522,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 1,
+        "rejected_moves": 49
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n1000_s20261201",
+      "sha256": "cfb163d9cb473866cf14167f31ac51ef34088a4c7e17a756537935dfb446c67d",
+      "num_tasks": 1000,
+      "family": "cyclic_permutation_trap",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 2917.5,
+      "certified_bound": 2917.5,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.1405601629812736,
+      "end_to_end_time_seconds": 0.1892608190246392,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n1000_s20261201",
+      "sha256": "cfb163d9cb473866cf14167f31ac51ef34088a4c7e17a756537935dfb446c67d",
+      "num_tasks": 1000,
+      "family": "cyclic_permutation_trap",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 4249.5,
+      "certified_bound": null,
+      "optimality_gap": 1332.0,
+      "optimality_gap_percent": 45.65552699228792,
+      "solver_only_time_seconds": 0.526885997998761,
+      "end_to_end_time_seconds": 0.526885997998761,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 35342,
+        "pair_evaluations_performed": 20000,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": true
+      },
+      "termination_reason": "pair_evaluation_budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n1000_s20261201",
+      "sha256": "cfb163d9cb473866cf14167f31ac51ef34088a4c7e17a756537935dfb446c67d",
+      "num_tasks": 1000,
+      "family": "cyclic_permutation_trap",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 4241.5,
+      "certified_bound": null,
+      "optimality_gap": 1324.0,
+      "optimality_gap_percent": 45.38131962296487,
+      "solver_only_time_seconds": 0.14816124996286817,
+      "end_to_end_time_seconds": 0.2454744330025278,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 1,
+        "rejected_moves": 49
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_cyclic_permutation_trap_n1000_s20261201",
+      "sha256": "cfb163d9cb473866cf14167f31ac51ef34088a4c7e17a756537935dfb446c67d",
+      "num_tasks": 1000,
+      "family": "cyclic_permutation_trap",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 4241.5,
+      "certified_bound": null,
+      "optimality_gap": 1324.0,
+      "optimality_gap_percent": 45.38131962296487,
+      "solver_only_time_seconds": 0.13984846000676043,
+      "end_to_end_time_seconds": 0.2376045790151693,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 2,
+        "rejected_moves": 48
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n1000_s20261201",
+      "sha256": "c8bdbb66db750c86b6ba138ab592dc58ec76e2cec309a35e6cb950e07936e0d5",
+      "num_tasks": 1000,
+      "family": "deceptive_chasing_chain",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 3644.0,
+      "certified_bound": 3644.0,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.28128423300222494,
+      "end_to_end_time_seconds": 0.33524117499473505,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n1000_s20261201",
+      "sha256": "c8bdbb66db750c86b6ba138ab592dc58ec76e2cec309a35e6cb950e07936e0d5",
+      "num_tasks": 1000,
+      "family": "deceptive_chasing_chain",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 10444.0,
+      "certified_bound": null,
+      "optimality_gap": 6800.0,
+      "optimality_gap_percent": 186.60812294182216,
+      "solver_only_time_seconds": 0.5711179799982347,
+      "end_to_end_time_seconds": 0.5711179799982347,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 30614,
+        "pair_evaluations_performed": 20000,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": true
+      },
+      "termination_reason": "pair_evaluation_budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n1000_s20261201",
+      "sha256": "c8bdbb66db750c86b6ba138ab592dc58ec76e2cec309a35e6cb950e07936e0d5",
+      "num_tasks": 1000,
+      "family": "deceptive_chasing_chain",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 10410.0,
+      "certified_bound": null,
+      "optimality_gap": 6766.0,
+      "optimality_gap_percent": 185.67508232711307,
+      "solver_only_time_seconds": 0.09885522403055802,
+      "end_to_end_time_seconds": 0.18510262700146995,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 1,
+        "rejected_moves": 49
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_deceptive_chasing_chain_n1000_s20261201",
+      "sha256": "c8bdbb66db750c86b6ba138ab592dc58ec76e2cec309a35e6cb950e07936e0d5",
+      "num_tasks": 1000,
+      "family": "deceptive_chasing_chain",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 10376.0,
+      "certified_bound": null,
+      "optimality_gap": 6732.0,
+      "optimality_gap_percent": 184.74204171240396,
+      "solver_only_time_seconds": 0.1118551149556879,
+      "end_to_end_time_seconds": 0.20363717997679487,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 2,
+        "rejected_moves": 48
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n1000_s20261201",
+      "sha256": "5fa3850414167f6437a6ae0d7c34e603773ad8e4a78e8c0f738df04c8ca3a8e2",
+      "num_tasks": 1000,
+      "family": "four_way_exchange_cycle",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 6253.0,
+      "certified_bound": 6253.0,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.1866875450068619,
+      "end_to_end_time_seconds": 0.23759125598007813,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n1000_s20261201",
+      "sha256": "5fa3850414167f6437a6ae0d7c34e603773ad8e4a78e8c0f738df04c8ca3a8e2",
+      "num_tasks": 1000,
+      "family": "four_way_exchange_cycle",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 10323.5,
+      "certified_bound": null,
+      "optimality_gap": 4070.5,
+      "optimality_gap_percent": 65.09675355829202,
+      "solver_only_time_seconds": 7.133149333007168,
+      "end_to_end_time_seconds": 7.133149333007168,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 2273440,
+        "pair_evaluations_performed": 22621,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": true
+      },
+      "termination_reason": "pair_evaluation_budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n1000_s20261201",
+      "sha256": "5fa3850414167f6437a6ae0d7c34e603773ad8e4a78e8c0f738df04c8ca3a8e2",
+      "num_tasks": 1000,
+      "family": "four_way_exchange_cycle",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 10323.0,
+      "certified_bound": null,
+      "optimality_gap": 4070.0,
+      "optimality_gap_percent": 65.08875739644971,
+      "solver_only_time_seconds": 0.17940364097012207,
+      "end_to_end_time_seconds": 0.2801750210055616,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 1,
+        "rejected_moves": 49
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_four_way_exchange_cycle_n1000_s20261201",
+      "sha256": "5fa3850414167f6437a6ae0d7c34e603773ad8e4a78e8c0f738df04c8ca3a8e2",
+      "num_tasks": 1000,
+      "family": "four_way_exchange_cycle",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 10323.0,
+      "certified_bound": null,
+      "optimality_gap": 4070.0,
+      "optimality_gap_percent": 65.08875739644971,
+      "solver_only_time_seconds": 0.14838131397846155,
+      "end_to_end_time_seconds": 0.2445282110129483,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 1,
+        "rejected_moves": 49
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n1000_s20261201",
+      "sha256": "661ace6a3c174ef907814b09446dd3aaabfbb9c1805366fc60688e4ab1091933",
+      "num_tasks": 1000,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "full_problem_cp_sat",
+      "configuration": {
+        "num_workers": 1,
+        "time_limit_seconds": 30.0,
+        "seed": 20261701
+      },
+      "status": "OPTIMAL",
+      "is_feasible": true,
+      "objective": 3082.5,
+      "certified_bound": 3082.5,
+      "optimality_gap": 0.0,
+      "optimality_gap_percent": 0.0,
+      "solver_only_time_seconds": 0.20965496500139125,
+      "end_to_end_time_seconds": 0.28995227001723833,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "time_limit_seconds": 30.0
+      },
+      "termination_reason": "proven_optimal"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n1000_s20261201",
+      "sha256": "661ace6a3c174ef907814b09446dd3aaabfbb9c1805366fc60688e4ab1091933",
+      "num_tasks": 1000,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "budget_limited_classical_heuristic",
+      "configuration": {
+        "max_restarts": 5,
+        "max_iterations_per_restart": 500,
+        "max_pair_evaluations_per_restart": 10000,
+        "seeds": [
+          20261001,
+          20261002,
+          20261003,
+          20261004,
+          20261005
+        ]
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 4416.5,
+      "certified_bound": null,
+      "optimality_gap": 1334.0,
+      "optimality_gap_percent": 43.276561232765616,
+      "solver_only_time_seconds": 0.5470748099905904,
+      "end_to_end_time_seconds": 0.5470748099905904,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "starts_executed": 5,
+        "evaluations_performed": 35619,
+        "pair_evaluations_performed": 20000,
+        "max_pair_evaluations_per_restart": 10000,
+        "pair_budget_exhausted": true
+      },
+      "termination_reason": "pair_evaluation_budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n1000_s20261201",
+      "sha256": "661ace6a3c174ef907814b09446dd3aaabfbb9c1805366fc60688e4ab1091933",
+      "num_tasks": 1000,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "fixed_k6_lns",
+      "configuration": {
+        "mode": "fixed_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 4410.5,
+      "certified_bound": null,
+      "optimality_gap": 1328.0,
+      "optimality_gap_percent": 43.08191403081914,
+      "solver_only_time_seconds": 0.13710158408503048,
+      "end_to_end_time_seconds": 0.22538902898668312,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 1,
+        "rejected_moves": 49
+      },
+      "termination_reason": "budget_exhausted"
+    },
+    {
+      "instance_id": "ra_adv_interleaved_bottleneck_cliff_n1000_s20261201",
+      "sha256": "661ace6a3c174ef907814b09446dd3aaabfbb9c1805366fc60688e4ab1091933",
+      "num_tasks": 1000,
+      "family": "interleaved_bottleneck_cliff",
+      "solver": "adaptive_k4_6_lns",
+      "configuration": {
+        "mode": "adaptive_k4_k6",
+        "budget": 50,
+        "seed": 20261601,
+        "patience": 2,
+        "policy": "cross_resource_diverse",
+        "subproblem_solver": "cp_sat"
+      },
+      "status": "FEASIBLE",
+      "is_feasible": true,
+      "objective": 4404.5,
+      "certified_bound": null,
+      "optimality_gap": 1322.0,
+      "optimality_gap_percent": 42.88726682887267,
+      "solver_only_time_seconds": 0.08659090890432708,
+      "end_to_end_time_seconds": 0.17135981799219735,
+      "peak_rss_mb": 1152.53515625,
+      "budget_usage": {
+        "steps_executed": 50,
+        "budget": 50,
+        "accepted_moves": 2,
+        "rejected_moves": 48
+      },
+      "termination_reason": "budget_exhausted"
+    }
+  ]
+}

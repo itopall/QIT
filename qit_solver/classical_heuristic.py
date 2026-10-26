@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from qit_solver.constants import CLASSICAL_HEURISTIC_SOLVER_ID
 from qit_solver.exceptions import SolverExecutionError
 from qit_solver.model import ResourceAllocationProblem
-from qit_solver.validator import CandidateAssignment
+from qit_solver.validator import CandidateAssignment, validate_candidate_solution
 
 # Predeclared deterministic base seeds for multi-start restarts
 DEFAULT_HEURISTIC_SEEDS: List[int] = [20261001, 20261002, 20261003, 20261004, 20261005]
@@ -96,6 +96,7 @@ def solve_classical_heuristic(
     max_restarts: int = 5,
     max_iterations_per_restart: int = 500,
     seeds: Optional[List[int]] = None,
+    max_pair_evaluations_per_restart: Optional[int] = None,
 ) -> CandidateAssignment:
     """Find a high-quality feasible solution using deterministic multi-start local search.
 
@@ -107,6 +108,7 @@ def solve_classical_heuristic(
     - Employs 1-opt local moves and 2-opt task-swap moves with adaptive penalty multipliers.
     - If DROP is enabled, can use DROP to achieve feasibility.
     - If DROP is disabled, aggressively resolves capacity violations to achieve feasibility.
+    - If max_pair_evaluations_per_restart is set, caps 2-opt pair evaluations per restart.
     - If no feasible solution can be constructed, raises SolverExecutionError.
 
     Returns:
@@ -123,42 +125,50 @@ def solve_classical_heuristic(
     else:
         run_seeds = list(seeds[:max_restarts])
 
+    capacities = problem.capacities
+    resources = list(problem.resources)
+    resources_set = set(resources)
+    tasks = list(problem.tasks)
+    num_tasks = len(tasks)
+
+    # Pre-cache eligible options (sets and lists) and costs to eliminate redundant allocations
+    eligible_lists = {t: list(problem.get_eligible_options(t)) for t in tasks}
+    eligible_sets = {t: set(eligible_lists[t]) for t in tasks}
+    cost_map = {(t, o): problem.get_cost(t, o) for t in tasks for o in eligible_lists[t]}
+
     # Calculate an adaptive penalty per capacity violation unit
     # Base penalty should strictly exceed max cost difference across options
-    all_costs: List[float] = []
-    for t in problem.tasks:
-        for opt in problem.get_eligible_options(t):
-            all_costs.append(problem.get_cost(t, opt))
+    all_costs = list(cost_map.values())
     max_c = max(all_costs) if all_costs else 1.0
     min_c = min(all_costs) if all_costs else 0.0
     base_penalty = max(100.0, (max_c - min_c) * 10.0 + 50.0)
 
+    # Precompute base task pairs once to avoid repeated O(N^2) inner-loop tuple allocations
+    base_task_pairs = [(tasks[i], tasks[j]) for i in range(num_tasks) for j in range(i + 1, num_tasks)]
+
     best_feasible_assignment: Optional[Dict[str, str]] = None
     best_feasible_cost: Optional[float] = None
 
-    best_any_assignment: Optional[Dict[str, str]] = None
     best_any_penalized_cost: Optional[float] = None
     best_any_violations: int = 10**9
 
     total_starts_executed = 0
     total_moves_accepted = 0
     total_evaluations = 0
-
-    capacities = problem.capacities
-    resources_set = set(problem.resources)
-    tasks = list(problem.tasks)
-    num_tasks = len(tasks)
+    total_pair_evaluations = 0
+    pair_budget_exhausted = False
 
     for start_idx, seed in enumerate(run_seeds):
         total_starts_executed += 1
         rng = random.Random(seed)
+        pair_evals_this_restart = 0
 
         # Start 0 uses deterministic greedy heuristic; subsequent starts use randomized constructions
         if start_idx == 0:
             # Deterministic greedy ordering: sort tasks by (min eligible options, task name)
             sorted_tasks = sorted(
                 tasks,
-                key=lambda t: (len(problem.get_eligible_options(t)), t),
+                key=lambda t: (len(eligible_lists[t]), t),
             )
             current_assignment = _construct_greedy_solution(problem, sorted_tasks)
         elif start_idx == 1:
@@ -166,7 +176,7 @@ def solve_classical_heuristic(
             sorted_tasks = sorted(
                 tasks,
                 key=lambda t: (
-                    -max(problem.get_cost(t, o) for o in problem.get_eligible_options(t)),
+                    -max(cost_map[(t, o)] for o in eligible_lists[t]),
                     t,
                 ),
             )
@@ -175,15 +185,15 @@ def solve_classical_heuristic(
             current_assignment = _construct_random_solution(problem, rng)
 
         # Track usage
-        usage: Dict[str, int] = {r: 0 for r in problem.resources}
+        usage: Dict[str, int] = {r: 0 for r in resources}
         raw_cost = 0.0
         for t, opt in current_assignment.items():
-            raw_cost += problem.get_cost(t, opt)
+            raw_cost += cost_map[(t, opt)]
             if opt in usage:
                 usage[opt] += 1
 
-        total_violations = sum(max(0, usage[r] - capacities[r]) for r in problem.resources)
-        penalized_cost = raw_cost + _compute_total_penalty(usage, capacities, base_penalty)
+        total_violations = sum(max(0, usage[r] - capacities[r]) for r in resources)
+        penalized_cost = raw_cost + sum(max(0, count - capacities[r]) for r, count in usage.items()) * base_penalty
         total_evaluations += 1
 
         # Check feasibility
@@ -198,7 +208,6 @@ def solve_classical_heuristic(
             or total_violations < best_any_violations
             or (total_violations == best_any_violations and penalized_cost < best_any_penalized_cost)
         ):
-            best_any_assignment = dict(current_assignment)
             best_any_penalized_cost = penalized_cost
             best_any_violations = total_violations
 
@@ -215,7 +224,7 @@ def solve_classical_heuristic(
             # 1-OPT Neighborhood: try changing each task's assignment
             for task in permuted_tasks:
                 curr_opt = current_assignment[task]
-                eligible_opts = [o for o in problem.get_eligible_options(task) if o != curr_opt]
+                eligible_opts = [o for o in eligible_lists[task] if o != curr_opt]
                 rng.shuffle(eligible_opts)
 
                 best_move_delta: Optional[float] = None
@@ -223,10 +232,11 @@ def solve_classical_heuristic(
                 best_move_raw_delta: float = 0.0
                 best_move_viol_delta: int = 0
 
+                curr_cost = cost_map[(task, curr_opt)]
                 for next_opt in eligible_opts:
                     total_evaluations += 1
                     # Delta cost
-                    delta_raw = problem.get_cost(task, next_opt) - problem.get_cost(task, curr_opt)
+                    delta_raw = cost_map[(task, next_opt)] - curr_cost
 
                     # Delta violations
                     # Effect on curr_opt:
@@ -279,7 +289,6 @@ def solve_classical_heuristic(
                         or total_violations < best_any_violations
                         or (total_violations == best_any_violations and penalized_cost < best_any_penalized_cost)
                     ):
-                        best_any_assignment = dict(current_assignment)
                         best_any_penalized_cost = penalized_cost
                         best_any_violations = total_violations
                     break
@@ -291,27 +300,42 @@ def solve_classical_heuristic(
             # 2-OPT Swap Neighborhood: try swapping resources between pairs of tasks
             # Swapping options between tasks preserving usage can escape local minima
             swap_improved = False
-            task_pairs = []
-            for i in range(num_tasks):
-                for j in range(i + 1, num_tasks):
-                    task_pairs.append((tasks[i], tasks[j]))
-            rng.shuffle(task_pairs)
+            if max_pair_evaluations_per_restart is not None:
+                rem = max_pair_evaluations_per_restart - pair_evals_this_restart
+                if rem <= 0:
+                    pair_budget_exhausted = True
+                    break
+                task_pairs = rng.sample(base_task_pairs, k=min(len(base_task_pairs), rem))
+            else:
+                task_pairs = list(base_task_pairs)
+                rng.shuffle(task_pairs)
 
+            restart_budget_exhausted = False
             for t1, t2 in task_pairs:
+                pair_evals_this_restart += 1
+                total_pair_evaluations += 1
+
+                if (
+                    max_pair_evaluations_per_restart is not None
+                    and pair_evals_this_restart >= max_pair_evaluations_per_restart
+                ):
+                    pair_budget_exhausted = True
+                    restart_budget_exhausted = True
+
                 opt1 = current_assignment[t1]
                 opt2 = current_assignment[t2]
                 if opt1 == opt2:
                     continue
 
-                # Check eligibility
-                if opt2 not in problem.get_eligible_options(t1) or opt1 not in problem.get_eligible_options(t2):
+                # Check eligibility via precomputed fast sets
+                if opt2 not in eligible_sets[t1] or opt1 not in eligible_sets[t2]:
                     continue
 
                 total_evaluations += 1
                 # Swapping preserves resource usage counts, so violations do not change!
                 delta_raw = (
-                    problem.get_cost(t1, opt2) + problem.get_cost(t2, opt1)
-                    - problem.get_cost(t1, opt1) - problem.get_cost(t2, opt2)
+                    cost_map[(t1, opt2)] + cost_map[(t2, opt1)]
+                    - cost_map[(t1, opt1)] - cost_map[(t2, opt2)]
                 )
 
                 if delta_raw < -1e-9:
@@ -332,13 +356,12 @@ def solve_classical_heuristic(
                         or total_violations < best_any_violations
                         or (total_violations == best_any_violations and penalized_cost < best_any_penalized_cost)
                     ):
-                        best_any_assignment = dict(current_assignment)
                         best_any_penalized_cost = penalized_cost
                         best_any_violations = total_violations
                     break
 
-            if not swap_improved:
-                # Reached local optimum for this restart
+            if restart_budget_exhausted or not swap_improved:
+                # Reached local optimum or exhausted pair evaluation budget for this restart
                 break
 
     if best_feasible_assignment is None or best_feasible_cost is None:
@@ -351,9 +374,29 @@ def solve_classical_heuristic(
     # Deterministic tie-breaking on final assignment dict is inherently stable (keys in problem.tasks order)
     ordered_assignment = {t: best_feasible_assignment[t] for t in problem.tasks}
 
-    return CandidateAssignment(
+    # Independent solution validation
+    cand_to_validate = CandidateAssignment(
         assignment=ordered_assignment,
         solver_reported_objective=best_feasible_cost,
+        solver_id=CLASSICAL_HEURISTIC_SOLVER_ID,
+        solver_status="SUCCESS",
+    )
+    val_report = validate_candidate_solution(problem, cand_to_validate)
+    if not val_report.is_feasible or not val_report.is_structurally_valid:
+        raise SolverExecutionError(
+            f"Heuristic best incumbent failed independent validation: {val_report.error_messages}"
+        )
+
+    if pair_budget_exhausted:
+        termination_reason = "pair_evaluation_budget_exhausted"
+        is_converged = False
+    else:
+        termination_reason = "local_optima_reached_or_max_iterations"
+        is_converged = True
+
+    return CandidateAssignment(
+        assignment=ordered_assignment,
+        solver_reported_objective=val_report.recalculated_objective,
         solver_id=CLASSICAL_HEURISTIC_SOLVER_ID,
         solver_status="SUCCESS",
         metadata={
@@ -361,6 +404,11 @@ def solve_classical_heuristic(
             "starts_executed": total_starts_executed,
             "moves_accepted": total_moves_accepted,
             "evaluations_performed": total_evaluations,
-            "termination_reason": "budget_exhausted_or_local_optima_reached",
+            "pair_evaluations_performed": total_pair_evaluations,
+            "max_pair_evaluations_per_restart": max_pair_evaluations_per_restart,
+            "pair_budget_exhausted": pair_budget_exhausted,
+            "termination_reason": termination_reason,
+            "is_converged": is_converged,
+            "independent_validation_status": val_report.validation_status,
         },
     )

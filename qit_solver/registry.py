@@ -6,14 +6,22 @@ from typing import Dict, List, Optional
 
 from qit_solver.adapter import (
     ClassicalHeuristicAdapter,
+    CPSATSolverAdapter,
     ExactReferenceAdapter,
     QuantumLocalAdapter,
+    RandomRawAdapter,
+    RandomRepairedAdapter,
     SolverAdapter,
 )
 from qit_solver.constants import (
     CLASSICAL_HEURISTIC_SOLVER_ID,
+    CP_SAT_SOLVER_ID,
     EXACT_REFERENCE_SOLVER_ID,
     QUANTUM_LOCAL_SOLVER_ID,
+    QUANTUM_RAW_SOLVER_ID,
+    QUANTUM_REPAIRED_SOLVER_ID,
+    RANDOM_RAW_SOLVER_ID,
+    RANDOM_REPAIRED_SOLVER_ID,
 )
 from qit_solver.exceptions import SolverExecutionError
 
@@ -50,10 +58,32 @@ class SolverRegistry:
         return sorted(self._solvers.keys())
 
 
-def create_default_registry() -> SolverRegistry:
-    """Create registry with standard production solvers."""
+def create_default_registry(include_controls: bool = False, include_cp_sat: bool = True) -> SolverRegistry:
+    """Create registry with standard production solvers, optionally including control solvers or CP-SAT."""
     registry = SolverRegistry()
     registry.register(ExactReferenceAdapter())
     registry.register(ClassicalHeuristicAdapter())
     registry.register(QuantumLocalAdapter())
+    if include_cp_sat:
+        register_cp_sat_solver(registry)
+    if include_controls:
+        register_control_solvers(registry)
     return registry
+
+
+def register_cp_sat_solver(registry: SolverRegistry) -> None:
+    """Register CP-SAT solver adapter into an existing registry."""
+    if not registry.has(CP_SAT_SOLVER_ID):
+        registry.register(CPSATSolverAdapter())
+
+
+def register_control_solvers(registry: SolverRegistry) -> None:
+    """Register random sampling control adapters and quantum variants into an existing registry."""
+    if not registry.has(QUANTUM_RAW_SOLVER_ID):
+        registry.register(QuantumLocalAdapter(solver_id=QUANTUM_RAW_SOLVER_ID, enable_repair=False))
+    if not registry.has(QUANTUM_REPAIRED_SOLVER_ID):
+        registry.register(QuantumLocalAdapter(solver_id=QUANTUM_REPAIRED_SOLVER_ID, enable_repair=True))
+    if not registry.has(RANDOM_RAW_SOLVER_ID):
+        registry.register(RandomRawAdapter())
+    if not registry.has(RANDOM_REPAIRED_SOLVER_ID):
+        registry.register(RandomRepairedAdapter())

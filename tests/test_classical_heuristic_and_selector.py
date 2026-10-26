@@ -11,6 +11,7 @@ from qit_solver.classical_heuristic import solve_classical_heuristic
 from qit_solver.constants import (
     AUTO_SOLVER_ID,
     CLASSICAL_HEURISTIC_SOLVER_ID,
+    CP_SAT_SOLVER_ID,
     DEFAULT_EXACT_SAFETY_GUARD,
     DEFAULT_EXACT_SEARCH_SPACE_LIMIT,
     EXACT_REFERENCE_SOLVER_ID,
@@ -308,7 +309,7 @@ def test_false_heuristic_reported_objective_rejected():
 def test_auto_path_executes_exact_for_small_problem():
     prob = make_problem_fixture(num_tasks=3, num_resources=2, drop_enabled=True)
     # Search space: 3^3 = 27
-    result = solve(prob, solver_id=AUTO_SOLVER_ID, threshold=100)
+    result = solve(prob, solver_id=AUTO_SOLVER_ID, threshold=100, prefer_cp_sat=False)
     assert result.solver_id == EXACT_REFERENCE_SOLVER_ID
     assert result.solver_status == "OPTIMAL"
     assert result.metadata["requested_solver"] == AUTO_SOLVER_ID
@@ -321,7 +322,7 @@ def test_auto_path_executes_exact_for_small_problem():
 def test_auto_path_executes_heuristic_for_large_problem():
     prob = make_problem_fixture(num_tasks=8, num_resources=3, drop_enabled=True)
     # Search space: 4^8 = 65,536 > 1000
-    result = solve(prob, solver_id=AUTO_SOLVER_ID, threshold=1000)
+    result = solve(prob, solver_id=AUTO_SOLVER_ID, threshold=1000, prefer_cp_sat=False)
     assert result.solver_id == CLASSICAL_HEURISTIC_SOLVER_ID
     assert result.solver_status == "SUCCESS"
     assert result.metadata["requested_solver"] == AUTO_SOLVER_ID
@@ -461,7 +462,7 @@ def test_larger_heuristic_only_fixture(monkeypatch):
     )
     assert compute_exact_search_space(prob) == 5**15
 
-    result = solve(prob, solver_id=AUTO_SOLVER_ID)
+    result = solve(prob, solver_id=AUTO_SOLVER_ID, prefer_cp_sat=False)
 
     assert len(called_exact) == 0
     assert result.solver_id == CLASSICAL_HEURISTIC_SOLVER_ID
@@ -499,7 +500,7 @@ def test_cli_modes(tmp_path):
         check=True,
     )
     out_auto = json.loads(proc_auto.stdout)
-    assert out_auto["solver_id"] == EXACT_REFERENCE_SOLVER_ID
+    assert out_auto["solver_id"] == CP_SAT_SOLVER_ID
     assert out_auto["metadata"]["requested_solver"] == AUTO_SOLVER_ID
 
     # Heuristic override

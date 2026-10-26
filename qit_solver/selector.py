@@ -8,9 +8,12 @@ from typing import Any, Dict
 
 from qit_solver.constants import (
     CLASSICAL_HEURISTIC_SOLVER_ID,
+    CP_SAT_SOLVER_ID,
     DEFAULT_EXACT_SEARCH_SPACE_LIMIT,
     EXACT_REFERENCE_SOLVER_ID,
 )
+from qit_solver.cp_sat import is_ortools_available
+from qit_solver.exceptions import SolverExecutionError
 from qit_solver.model import ResourceAllocationProblem
 
 
@@ -50,17 +53,37 @@ class SolverDecision:
 def select_solver(
     problem: ResourceAllocationProblem,
     threshold: int = DEFAULT_EXACT_SEARCH_SPACE_LIMIT,
+    prefer_cp_sat: bool = False,
 ) -> SolverDecision:
     """Deterministically select the appropriate solver for the given problem.
 
     Policy:
-    - Compute exact search space: product(len(eligible_options_for_task)).
+    - If prefer_cp_sat is True and problem is constrained_resource_allocation:
+      select cp_sat if OR-Tools is available; fail clearly if unavailable.
+    - Otherwise, compute exact search space: product(len(eligible_options_for_task)).
     - If search_space <= threshold: select exact_reference.
     - Otherwise: select classical_heuristic.
 
     Explainable, deterministic, no ML, no randomness.
     """
     estimated_space = compute_exact_search_space(problem)
+
+    if prefer_cp_sat and getattr(problem, "problem_type", None) == "constrained_resource_allocation":
+        if not is_ortools_available():
+            raise SolverExecutionError(
+                "OR-Tools CP-SAT is the default solver for constrained resource allocation, "
+                "but Google OR-Tools is not installed or unavailable."
+            )
+        reason = (
+            f"CP-SAT is the recommended default solver for constrained resource allocation. "
+            f"Estimated search space: {estimated_space}."
+        )
+        return SolverDecision(
+            selected_solver=CP_SAT_SOLVER_ID,
+            estimated_exact_search_space=estimated_space,
+            configured_threshold=threshold,
+            selection_reason=reason,
+        )
 
     if estimated_space <= threshold:
         reason = (

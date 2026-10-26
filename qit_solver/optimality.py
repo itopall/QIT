@@ -5,7 +5,7 @@ import hashlib
 import json
 from typing import Any, Dict, Mapping
 
-from qit_solver.constants import EXACT_REFERENCE_SOLVER_ID
+from qit_solver.constants import CP_SAT_SOLVER_ID, EXACT_REFERENCE_SOLVER_ID
 
 PROVEN_OPTIMAL = "PROVEN_OPTIMAL"
 NO_PROOF = "NONE"
@@ -70,10 +70,14 @@ def _execution_digests(problem: Any, solution: Any) -> tuple[str, str] | None:
         return None
 
 
-def _mint_exact_execution_proof(problem: Any, adapter: Any, solution: Any) -> "_ExactExecutionProof | None":
+def _mint_exact_execution_proof(problem: Any, adapter: Any, solution: Any, solver_status: str = "OPTIMAL") -> "_ExactExecutionProof | None":
     """Called by the service only, after independent validation; a subclass or impersonating adapter gets None."""
-    from qit_solver.adapter import ExactReferenceAdapter
-    if type(adapter) is not ExactReferenceAdapter:
+    from qit_solver.adapter import CPSATSolverAdapter, ExactReferenceAdapter
+    if type(adapter) is ExactReferenceAdapter:
+        pass
+    elif type(adapter) is CPSATSolverAdapter and solver_status == "OPTIMAL":
+        pass
+    else:
         return None
     digests = _execution_digests(problem, solution)
     return None if digests is None else _ExactExecutionProof(_MINT, *digests)
@@ -106,9 +110,9 @@ def proof_status(problem: Any, result: Any, report: Any) -> str:
       the built-in exact adapter produced exactly this solution for exactly this problem (metadata fields
       below are consistency checks, never proof sources);
     - the result belongs to this problem and the independent revalidation is VALID with a matching objective;
-    - solver identity is exact_reference and consistent across all identity fields;
+    - solver identity is exact_reference or cp_sat and consistent across all identity fields;
     - explicit solver status OPTIMAL;
-    - the family's exhaustive method, executed by the service rather than injected by a caller;
+    - the family's exhaustive method (or CP-SAT certified zero gap), executed by the service rather than injected;
     - calendar scheduling additionally reports a completed search.
     """
     from qit_solver.scheduling_service import SchedulingResult
@@ -127,19 +131,35 @@ def proof_status(problem: Any, result: Any, report: Any) -> str:
         return NO_PROOF
     identities = {data.get(k) for k in ("selected_solver", "solver_id")} | {metadata.get("selected_solver")}
     identities.discard(None)
-    if identities != {EXACT_REFERENCE_SOLVER_ID}:
-        return NO_PROOF
-    if reported_solver_status(data) != "OPTIMAL":
-        return NO_PROOF
-    if metadata.get("method") != EXHAUSTIVE_METHODS.get(problem.problem_type):
-        return NO_PROOF
-    if metadata.get("candidate_source") != SOLVER_EXECUTION:
-        return NO_PROOF
-    if getattr(problem, "machine_calendars", None) is not None and metadata.get("search_complete") is not True:
-        return NO_PROOF
-    if not _proof_matches(problem, data, result.execution_proof):
-        return NO_PROOF
-    return PROVEN_OPTIMAL
+    if identities == {EXACT_REFERENCE_SOLVER_ID}:
+        if reported_solver_status(data) != "OPTIMAL":
+            return NO_PROOF
+        if metadata.get("method") != EXHAUSTIVE_METHODS.get(problem.problem_type):
+            return NO_PROOF
+        if metadata.get("candidate_source") != SOLVER_EXECUTION:
+            return NO_PROOF
+        if getattr(problem, "machine_calendars", None) is not None and metadata.get("search_complete") is not True:
+            return NO_PROOF
+        if not _proof_matches(problem, data, result.execution_proof):
+            return NO_PROOF
+        return PROVEN_OPTIMAL
+    elif identities == {CP_SAT_SOLVER_ID}:
+        if reported_solver_status(data) != "OPTIMAL":
+            return NO_PROOF
+        if metadata.get("candidate_source") != SOLVER_EXECUTION:
+            return NO_PROOF
+        if not metadata.get("is_optimal"):
+            return NO_PROOF
+        best_bound = metadata.get("best_objective_bound")
+        recalc_obj = data.get("recalculated_objective")
+        if best_bound is None or recalc_obj is None:
+            return NO_PROOF
+        if abs(best_bound - recalc_obj) > 1e-4:
+            return NO_PROOF
+        if not _proof_matches(problem, data, result.execution_proof):
+            return NO_PROOF
+        return PROVEN_OPTIMAL
+    return NO_PROOF
 
 
 def optimality_scope(problem: Any) -> Dict[str, Any]:

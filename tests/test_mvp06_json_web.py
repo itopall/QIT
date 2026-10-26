@@ -115,10 +115,15 @@ def test_browser_json_solve_compare_and_errors():
 
             page.locator('#json-compare').click()
             page.wait_for_function(done)
+            assert [s['solver'] for s in solves[-4:]] == ['cp_sat', 'exact_reference', 'classical_heuristic', 'quantum_local']
+            rows = page.locator('#json-result table tbody tr')
+            assert rows.count() == 4
+            for row_text in rows.all_inner_texts():
+                assert 'VALID' in row_text
             table = page.locator('#json-result table').inner_text()
-            assert 'Kesin Çözüm' in table and 'Klasik Sezgisel' in table and 'Deneysel Kuantum' in table
+            assert 'CP-SAT' in table and 'Kesin Çözüm' in table and 'Klasik Sezgisel' in table and 'Deneysel Kuantum' in table
             assert '+0' in table and 'kanıtlanmış optimumu 14 ' in page.locator('#json-result').inner_text()
-            assert 'Karşılaştırma tamamlandı: 3/3' in page.locator('#json-status').inner_text()
+            assert 'Karşılaştırma tamamlandı: 4/4 çözücü doğrulanmış sonuç verdi.' in page.locator('#json-status').inner_text()
 
             page.locator('#json-example').select_option('sched')
             page.locator('#json-load').click()

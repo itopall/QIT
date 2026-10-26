@@ -1,0 +1,137 @@
+{
+  "encoding_dimensions": {
+    "tasks": 4,
+    "options_per_task": 4,
+    "logical_qubits_one_hot": 16,
+    "full_hilbert_dimension": 65536,
+    "one_hot_subspace_dimension": 256,
+    "one_hot_fraction": 0.00390625,
+    "logical_qubits_compact_binary": 8,
+    "compact_binary_dimension": 256,
+    "compact_binary_structural_validity": 1.0
+  },
+  "one_hot_mixer_graphs": {
+    "ring_mixer": {
+      "nodes": 256,
+      "edges": 1024,
+      "is_connected": true,
+      "regular_degree": 8
+    },
+    "k4_complete_mixer": {
+      "nodes": 256,
+      "edges": 1536,
+      "is_connected": true,
+      "regular_degree": 12
+    }
+  },
+  "capacity_scenarios": {
+    "step25_deceptive_chasing": {
+      "description": "R1:1, R2:1, R3:3, DROP:4 (Task 15B Step 25 subproblem)",
+      "capacities": [
+        1,
+        1,
+        3,
+        4
+      ],
+      "feasible_count_out_of_256": 127,
+      "feasible_fraction_in_one_hot": 0.49609375,
+      "feasible_fraction_in_hilbert_65536": 0.0019378662109375,
+      "ring_mixer": {
+        "edges": 360,
+        "is_connected": true,
+        "connected_components": 1
+      },
+      "k4_mixer": {
+        "edges": 516,
+        "is_connected": true,
+        "connected_components": 1
+      },
+      "swap_2task_mixer": {
+        "edges": 403,
+        "is_connected": false,
+        "connected_components": 15
+      }
+    },
+    "moderate_capacity": {
+      "description": "R1:2, R2:2, R3:2, DROP:4",
+      "capacities": [
+        2,
+        2,
+        2,
+        4
+      ],
+      "feasible_count_out_of_256": 217,
+      "feasible_fraction_in_one_hot": 0.84765625,
+      "feasible_fraction_in_hilbert_65536": 0.0033111572265625,
+      "ring_mixer": {
+        "edges": 760,
+        "is_connected": true,
+        "connected_components": 1
+      },
+      "k4_mixer": {
+        "edges": 1140,
+        "is_connected": true,
+        "connected_components": 1
+      },
+      "swap_2task_mixer": {
+        "edges": 715,
+        "is_connected": false,
+        "connected_components": 23
+      }
+    },
+    "tight_permutation_trap": {
+      "description": "R1:1, R2:1, R3:1, DROP:1 (Permutation trap)",
+      "capacities": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "feasible_count_out_of_256": 24,
+      "feasible_fraction_in_one_hot": 0.09375,
+      "feasible_fraction_in_hilbert_65536": 0.0003662109375,
+      "ring_mixer": {
+        "edges": 0,
+        "is_connected": false,
+        "connected_components": 24
+      },
+      "k4_mixer": {
+        "edges": 0,
+        "is_connected": false,
+        "connected_components": 24
+      },
+      "swap_2task_mixer": {
+        "edges": 72,
+        "is_connected": true,
+        "connected_components": 1
+      }
+    },
+    "saturated_no_drop": {
+      "description": "R1:1, R2:1, R3:2, DROP:0",
+      "capacities": [
+        1,
+        1,
+        2,
+        0
+      ],
+      "feasible_count_out_of_256": 12,
+      "feasible_fraction_in_one_hot": 0.046875,
+      "feasible_fraction_in_hilbert_65536": 0.00018310546875,
+      "ring_mixer": {
+        "edges": 0,
+        "is_connected": false,
+        "connected_components": 12
+      },
+      "k4_mixer": {
+        "edges": 0,
+        "is_connected": false,
+        "connected_components": 12
+      },
+      "swap_2task_mixer": {
+        "edges": 42,
+        "is_connected": true,
+        "connected_components": 1
+      }
+    }
+  }
+}

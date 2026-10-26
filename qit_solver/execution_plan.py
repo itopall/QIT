@@ -64,6 +64,7 @@ def build_execution_plan(
     allow_unsafe_exact: bool = False,
     include_quantum: bool = False,
     max_quantum_qubits: int = DEFAULT_QUANTUM_MAX_QUBITS,
+    prefer_cp_sat: bool = True,
 ) -> ExecutionPlan:
     """Build structured execution plan separating selection policy from execution.
 
@@ -97,7 +98,7 @@ def build_execution_plan(
     reason: str
 
     if requested_mode == AUTO_SOLVER_ID:
-        decision = select_solver(problem, threshold=threshold)
+        decision = select_solver(problem, threshold=threshold, prefer_cp_sat=prefer_cp_sat)
         target_solver = decision.selected_solver
         solvers_to_execute.append(target_solver)
         reason = decision.selection_reason
