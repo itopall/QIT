@@ -1,0 +1,72 @@
+[
+  {
+    "case_id": "ADV_01",
+    "name": "Missing required skill (drop_enabled=False)",
+    "expected": "INFEASIBLE (422)",
+    "actual": "PROVEN_INFEASIBLE (InfeasibleAllocationError caught as expected)",
+    "passed": true
+  },
+  {
+    "case_id": "ADV_02",
+    "name": "Impossible skill combination (drop_enabled=False)",
+    "expected": "INFEASIBLE (422)",
+    "actual": "PROVEN_INFEASIBLE (InfeasibleAllocationError caught as expected)",
+    "passed": true
+  },
+  {
+    "case_id": "ADV_03",
+    "name": "Min workload > attainable workload",
+    "expected": "INFEASIBLE (422)",
+    "actual": "PROVEN_INFEASIBLE (InfeasibleAllocationError caught as expected)",
+    "passed": true
+  },
+  {
+    "case_id": "ADV_04",
+    "name": "Max workload below required total (drop_enabled=False)",
+    "expected": "INFEASIBLE (422)",
+    "actual": "PROVEN_INFEASIBLE (InfeasibleAllocationError caught as expected)",
+    "passed": true
+  },
+  {
+    "case_id": "ADV_05",
+    "name": "Conflicting count capacity and min workload",
+    "expected": "INFEASIBLE (422)",
+    "actual": "PROVEN_INFEASIBLE (InfeasibleAllocationError caught as expected)",
+    "passed": true
+  },
+  {
+    "case_id": "ADV_06",
+    "name": "Zero-weight tasks (w=0)",
+    "expected": "VALID (feasible)",
+    "actual": "Status=VALID, Feasible=True",
+    "passed": true
+  },
+  {
+    "case_id": "ADV_07",
+    "name": "Empty skill requirements (req=[])",
+    "expected": "VALID (freely compatible)",
+    "actual": "Status=VALID, Feasible=True",
+    "passed": true
+  },
+  {
+    "case_id": "ADV_08",
+    "name": "Resource with no available skills",
+    "expected": "VALID (respects skills)",
+    "actual": "Status=VALID, T1=R1",
+    "passed": true
+  },
+  {
+    "case_id": "ADV_09",
+    "name": "Invalid workload types (negative/string)",
+    "expected": "REJECT (400)",
+    "actual": "REJECTED_400 (ProblemValidationError caught as expected)",
+    "passed": true
+  },
+  {
+    "case_id": "ADV_10",
+    "name": "Invalid workload bounds (min > max)",
+    "expected": "REJECT (400)",
+    "actual": "REJECTED_400 (ProblemValidationError caught as expected)",
+    "passed": true
+  }
+]

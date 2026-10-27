@@ -1,0 +1,90 @@
+[
+  {
+    "problem_id": "PILOT_SMALL_S1_BALANCED_SEED_20261021",
+    "scenario": "s1_balanced",
+    "scale": "small",
+    "all_surfaces_valid": true,
+    "all_objectives_match": true,
+    "all_assignments_identical": true,
+    "cli_exit_code": 0,
+    "api_status_code": 200,
+    "web_status_code": 200,
+    "objectives": {
+      "direct": 1575.6999999999991,
+      "service": 1575.6999999999991,
+      "cli": 1575.6999999999991,
+      "api": 1575.6999999999991,
+      "web": 1575.6999999999991
+    },
+    "proof_statuses": {
+      "service": "PROVEN_OPTIMAL",
+      "api_evidence_proof": "PROVEN_OPTIMAL"
+    }
+  },
+  {
+    "problem_id": "PILOT_SMALL_S2_SKILL_SCARCITY_SEED_20261021",
+    "scenario": "s2_skill_scarcity",
+    "scale": "small",
+    "all_surfaces_valid": true,
+    "all_objectives_match": true,
+    "all_assignments_identical": true,
+    "cli_exit_code": 0,
+    "api_status_code": 200,
+    "web_status_code": 200,
+    "objectives": {
+      "direct": 7881.399999999999,
+      "service": 7881.399999999999,
+      "cli": 7881.399999999999,
+      "api": 7881.399999999999,
+      "web": 7881.399999999999
+    },
+    "proof_statuses": {
+      "service": "PROVEN_OPTIMAL",
+      "api_evidence_proof": "PROVEN_OPTIMAL"
+    }
+  },
+  {
+    "problem_id": "PILOT_SMALL_S3_WORKLOAD_PRESSURE_SEED_20261021",
+    "scenario": "s3_workload_pressure",
+    "scale": "small",
+    "all_surfaces_valid": true,
+    "all_objectives_match": true,
+    "all_assignments_identical": true,
+    "cli_exit_code": 0,
+    "api_status_code": 200,
+    "web_status_code": 200,
+    "objectives": {
+      "direct": 1726.2000000000005,
+      "service": 1726.2000000000005,
+      "cli": 1726.2000000000005,
+      "api": 1726.2000000000005,
+      "web": 1726.2000000000005
+    },
+    "proof_statuses": {
+      "service": "PROVEN_OPTIMAL",
+      "api_evidence_proof": "PROVEN_OPTIMAL"
+    }
+  },
+  {
+    "problem_id": "PILOT_SMALL_S4_MIXED_STRESS_SEED_20261021",
+    "scenario": "s4_mixed_stress",
+    "scale": "small",
+    "all_surfaces_valid": true,
+    "all_objectives_match": true,
+    "all_assignments_identical": true,
+    "cli_exit_code": 0,
+    "api_status_code": 200,
+    "web_status_code": 200,
+    "objectives": {
+      "direct": 6245.4,
+      "service": 6245.4,
+      "cli": 6245.4,
+      "api": 6245.4,
+      "web": 6245.4
+    },
+    "proof_statuses": {
+      "service": "PROVEN_OPTIMAL",
+      "api_evidence_proof": "PROVEN_OPTIMAL"
+    }
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "primary_runs_planned": 36,
+  "primary_runs_completed": 36,
+  "feasible_runs": 36,
+  "proven_optimal_count": 35,
+  "feasible_not_proven_count": 1,
+  "proven_infeasible_count": 0,
+  "unknown_or_timeout_count": 0,
+  "feasible_solution_rate_pct": 100.0,
+  "proven_optimal_rate_pct": 97.22,
+  "n500_median_solver_ms": 1331.18,
+  "n500_p95_solver_ms": 4940.14,
+  "n500_sample_size": 12,
+  "correctness_audit": {
+    "skill_violations": 0,
+    "capacity_violations": 0,
+    "min_workload_violations": 0,
+    "max_workload_violations": 0,
+    "objective_mismatches": 0,
+    "proof_violations": 0,
+    "all_independent_validations_passed": true
+  }
+}
