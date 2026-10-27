@@ -178,7 +178,14 @@ def optimality_scope(problem: Any) -> Dict[str, Any]:
                              " kullanılmaz; işler teslim tarihinden sonra bitebilir.")
         return {"objective": "makespan", "enforced_constraints": enforced, "not_enforced_input_fields": ignored,
                 "statement": statement, "statement_tr": statement_tr}
-    return {"objective": "total_cost", "enforced_constraints": ["task_eligibility", "capacities", "drop_policy"],
+    enforced = ["task_eligibility", "capacities", "drop_policy"]
+    if getattr(problem, "required_skills", None) is not None or getattr(problem, "available_skills", None) is not None:
+        enforced.append("skill_compatibility")
+    if (getattr(problem, "task_workload", None) is not None or
+        getattr(problem, "min_workload", None) is not None or
+        getattr(problem, "max_workload", None) is not None):
+        enforced.append("workload_bounds")
+    return {"objective": "total_cost", "enforced_constraints": enforced,
             "not_enforced_input_fields": [],
             "statement": "Optimality, when proven, applies only to minimum total cost under the enforced constraints.",
             "statement_tr": "Optimumluk kanıtlandığında yalnızca zorunlu kısıtlar altında en düşük toplam maliyet için geçerlidir."}

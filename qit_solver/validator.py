@@ -78,9 +78,12 @@ class ValidationReport:
     objective_integrity_status: str  # "MATCH", "MISMATCH", "NOT_REPORTED", "UNCHECKED"
     is_objective_consistent: Optional[bool]
     error_messages: List[str] = field(default_factory=list)
+    resource_workload: Optional[Dict[str, int]] = None
+    workload_violations: Optional[Dict[str, int]] = None
+    total_workload_violations: int = 0
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        d: Dict[str, Any] = {
             "is_structurally_valid": self.is_structurally_valid,
             "is_feasible": self.is_feasible,
             "recalculated_objective": self.recalculated_objective,
@@ -92,6 +95,12 @@ class ValidationReport:
             "is_objective_consistent": self.is_objective_consistent,
             "error_messages": list(self.error_messages),
         }
+        if self.resource_workload is not None:
+            d["resource_workload"] = dict(self.resource_workload)
+        if self.workload_violations is not None:
+            d["workload_violations"] = dict(self.workload_violations)
+        d["total_workload_violations"] = self.total_workload_violations
+        return d
 
 
 def validate_candidate_solution(
@@ -207,7 +216,7 @@ def validate_candidate_solution(
             error_messages=errors,
         )
 
-    # 2. Check eligibility validity
+    # 2. Check eligibility and skill compatibility
     feasibility_errors: List[str] = []
     for t in problem.tasks:
         opt = assignment_map[t]
@@ -215,6 +224,13 @@ def validate_candidate_solution(
         if opt not in eligible_opts:
             feasibility_errors.append(
                 f"Task '{t}' assigned to option '{opt}' which is not in eligible options: {sorted(eligible_opts)}."
+            )
+        elif not problem.is_skill_compatible(t, opt):
+            req = problem.get_required_skills(t)
+            avail = problem.get_available_skills(opt)
+            feasibility_errors.append(
+                f"Skill compatibility violation: task '{t}' requires skills {sorted(req)}, "
+                f"but assigned resource '{opt}' has skills {sorted(avail)}."
             )
 
     # 3. Resource usage and capacity violations
@@ -236,7 +252,34 @@ def validate_candidate_solution(
                 f"Capacity violation on resource '{r}': usage {usage[r]} exceeds capacity {cap}."
             )
 
-    # 4. Objective recalculation
+    # 4. Resource workload and workload bounds
+    resource_workload: Dict[str, int] = {r: 0 for r in problem.resources}
+    for t in problem.tasks:
+        opt = assignment_map[t]
+        if opt in resource_workload:
+            resource_workload[opt] += problem.get_task_workload(t)
+
+    workload_violations: Dict[str, int] = {}
+    total_workload_violations = 0
+    for r in problem.resources:
+        load = resource_workload[r]
+        min_w = problem.get_min_workload(r)
+        max_w = problem.get_max_workload(r)
+        v = 0
+        if min_w is not None and load < min_w:
+            v += (min_w - load)
+            feasibility_errors.append(
+                f"Workload violation on resource '{r}': load {load} is below min_workload {min_w}."
+            )
+        if max_w is not None and load > max_w:
+            v += (load - max_w)
+            feasibility_errors.append(
+                f"Workload violation on resource '{r}': load {load} exceeds max_workload {max_w}."
+            )
+        workload_violations[r] = v
+        total_workload_violations += v
+
+    # 5. Objective recalculation
     recalculated_objective: float = 0.0
     for t in problem.tasks:
         opt = assignment_map[t]
@@ -245,7 +288,7 @@ def validate_candidate_solution(
     is_feasible = (len(feasibility_errors) == 0)
     validation_status = "VALID" if is_feasible else "INFEASIBLE"
 
-    # 5. Objective integrity evaluation
+    # 6. Objective integrity evaluation
     obj_status, is_consistent = check_objective_integrity(
         recalculated_objective=recalculated_objective,
         solver_reported_objective=solver_reported_objective,
@@ -269,4 +312,7 @@ def validate_candidate_solution(
         objective_integrity_status=obj_status,
         is_objective_consistent=is_consistent,
         error_messages=all_errors,
+        resource_workload=resource_workload,
+        workload_violations=workload_violations,
+        total_workload_violations=total_workload_violations,
     )

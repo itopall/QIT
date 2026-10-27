@@ -68,6 +68,7 @@ class SolverResult:
     objective_integrity_status: str = "MATCH"
     is_objective_consistent: Optional[bool] = True
     metadata: Optional[Dict[str, Any]] = None
+    resource_workload: Optional[Dict[str, int]] = None
     # Process-local exact execution proof (qit_solver.optimality); never serialized, compared or shown.
     execution_proof: Any = field(default=None, repr=False, compare=False)
 
@@ -88,6 +89,8 @@ class SolverResult:
             "is_objective_consistent": self.is_objective_consistent,
             "validation_report": self.validation_report.to_dict(),
         }
+        if self.resource_workload is not None:
+            d["resource_workload"] = dict(self.resource_workload)
         if self.metadata is not None:
             d["metadata"] = dict(self.metadata)
         d.update({"requested_solver_mode": (self.metadata or {}).get("requested_solver", self.solver_id),
@@ -475,6 +478,7 @@ def solve(
             objective_integrity_status=report.objective_integrity_status,
             is_objective_consistent=report.is_objective_consistent,
             metadata=result_metadata,
+            resource_workload=dict(report.resource_workload) if report.resource_workload is not None else None,
         )
 
     # If comparison mode was requested on solve(), run competition and return winner SolverResult
@@ -536,7 +540,9 @@ def solve(
             validation_report=winner_record.validation_report,
             objective_integrity_status=winner_record.objective_integrity_status,
             is_objective_consistent=winner_record.validation_report.is_objective_consistent,
-            metadata=result_metadata,            execution_proof=winner_record.execution_proof,
+            metadata=result_metadata,
+            execution_proof=winner_record.execution_proof,
+            resource_workload=dict(winner_record.validation_report.resource_workload) if winner_record.validation_report.resource_workload is not None else None,
         )
 
     # Standard solve mode (auto, exact_reference, classical_heuristic)
@@ -625,5 +631,7 @@ def solve(
         validation_report=winner_record.validation_report,
         objective_integrity_status=winner_record.objective_integrity_status,
         is_objective_consistent=winner_record.validation_report.is_objective_consistent,
-        metadata=result_metadata,        execution_proof=winner_record.execution_proof,
+        metadata=result_metadata,
+        execution_proof=winner_record.execution_proof,
+        resource_workload=dict(winner_record.validation_report.resource_workload) if winner_record.validation_report.resource_workload is not None else None,
     )

@@ -125,20 +125,29 @@ def build_cp_sat_model(
     capacities = problem.capacities
     all_options_set = set(problem.all_options)
 
-    # Validate task eligibility completeness
+    # Validate task eligibility and skill compatibility completeness
     x: Dict[Tuple[str, str], cp_model.IntVar] = {}
     for t in tasks:
-        eligible = [o for o in problem.get_eligible_options(t) if o in all_options_set]
+        eligible = [
+            o for o in problem.get_eligible_options(t)
+            if o in all_options_set and problem.is_skill_compatible(t, o)
+        ]
         if not eligible:
-            # Immediate structural infeasibility: task has no allowed options
+            # Immediate structural infeasibility: task has no allowed, skill-compatible options
             model.Add(model.NewConstant(0) == 1)
-            return model, {}, 1, {"immediate_infeasible": True, "reason": f"Task '{t}' has no eligible options."}
+            return model, {}, 1, {
+                "immediate_infeasible": True,
+                "reason": f"Task '{t}' has no eligible, skill-compatible options.",
+            }
         for o in eligible:
             x[(t, o)] = model.NewBoolVar(f"x_{t}_{o}")
 
     # 1. Exactly one eligible option per task
     for t in tasks:
-        eligible = [o for o in problem.get_eligible_options(t) if o in all_options_set]
+        eligible = [
+            o for o in problem.get_eligible_options(t)
+            if o in all_options_set and problem.is_skill_compatible(t, o)
+        ]
         model.Add(sum(x[(t, o)] for o in eligible) == 1)
 
     # 2. Resource capacity constraints (real resources only)
@@ -150,7 +159,28 @@ def build_cp_sat_model(
         elif cap < 0:
             model.Add(model.NewConstant(0) == 1)
 
-    # 3. Canonical objective with verified exact integer coefficients
+    # 3. Workload bound constraints (real resources only)
+    for r in resources:
+        min_w = problem.get_min_workload(r)
+        max_w = problem.get_max_workload(r)
+        if min_w is None and max_w is None:
+            continue
+        workload_terms = [
+            problem.get_task_workload(t) * x[(t, r)]
+            for t in tasks if (t, r) in x
+        ]
+        if min_w is not None:
+            if workload_terms:
+                model.Add(sum(workload_terms) >= min_w)
+            elif min_w > 0:
+                model.Add(model.NewConstant(0) == 1)
+        if max_w is not None:
+            if workload_terms:
+                model.Add(sum(workload_terms) <= max_w)
+            elif max_w < 0:
+                model.Add(model.NewConstant(0) == 1)
+
+    # 4. Canonical objective with verified exact integer coefficients
     all_costs: List[float] = []
     for (t, o) in x:
         all_costs.append(problem.get_cost(t, o))
