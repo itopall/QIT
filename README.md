@@ -556,3 +556,168 @@ A worker is eligible only when a required skill matches one of that worker's ski
 For workforce What-If analysis, select an employee explicitly. QIT checks that the validated scenario result uses the requested canonical capacity before showing it.
 
 The current recommendation uses only the entered labor cost, duration, skill, and capacity information. It does not model quality, fatigue, travel, labor rules, fairness, preferences, overtime, shifts, or safety. This local deterministic path needs no OpenAI key, network service, cloud, QPU, or paid API. Quantum remains `EXPERIMENTAL_ONLY` when the derived allocation model is within local simulator capability.
+
+## Milestone P2-A: Business Data Ingestion & CP-SAT Entegrasyonu (TASK_OPT_22A-S2)
+
+P2-A aşaması, işletme verilerini (CSV paketi, XLSX Excel çalışma kitabı, JSON veya ZIP arşivi) deterministik ve kayıpsız olarak alır (`QITBusinessIngestionV1` standardı), doğrular ve mevcut Milestone P1 CP-SAT çözücü motoruna bağlar.
+
+### CLI Kullanımı (`solve-business` / `business-solve`)
+
+Tek bir CLI komutu ile CSV dizini, Excel dosyası, JSON veya ZIP arşivi doğrudan çözülebilir:
+
+```bash
+# 1. CSV dizini ile çözüm
+python3 -m qit_solver solve-business examples/business/minimal
+
+# 2. Excel (.xlsx) ile çözüm
+python3 -m qit_solver solve-business examples/business/minimal.xlsx
+
+# 3. JSON formatı ile çözüm
+python3 -m qit_solver solve-business examples/business/minimal.json
+
+# 4. ZIP arşivi ile çözüm
+python3 -m qit_solver solve-business examples/business/minimal.zip
+
+# 5. Açık CSV dosya bayrakları ile çözüm
+python3 -m qit_solver solve-business \
+  --resources examples/business/minimal/resources.csv \
+  --tasks examples/business/minimal/tasks.csv \
+  --costs examples/business/minimal/costs.csv \
+  --metadata examples/business/minimal/metadata.csv \
+  --solver cp_sat \
+  --cp-sat-time-limit 10.0 \
+  --cp-sat-workers 1
+
+# Alias komutu (aynı işlev)
+python3 -m qit_solver business-solve examples/business/minimal.zip
+```
+
+#### Örnek Başarılı CLI Çıktısı (Exit Code 0)
+
+```json
+{
+  "problem_id": "p2a-minimal-sample",
+  "schema_version": "QITBusinessIngestionV1",
+  "canonical_sha256": "3a2c782cff13c91d08136dc24fca87a12eeedfe75366488f57ec83956e2fec7e",
+  "canonical_digest": "QIT_BIZ_V1:3a2c782cff13c91d08136dc24fca87a12eeedfe75366488f57ec83956e2fec7e",
+  "hash_domain": "QIT_BIZ_V1:",
+  "counts": {
+    "resources": 2,
+    "tasks": 2,
+    "costs": 3
+  },
+  "solver_id": "cp_sat",
+  "requested_solver_mode": "auto",
+  "solver_status": "OPTIMAL",
+  "is_feasible": true,
+  "validation_status": "VALID",
+  "total_cost": 35.0,
+  "assignment": {
+    "task_1": "res_1",
+    "task_2": "res_2"
+  },
+  "dropped_tasks": [],
+  "resource_usage": {
+    "res_1": 1,
+    "res_2": 1
+  },
+  "resource_workload": {
+    "res_1": 4,
+    "res_2": 5
+  },
+  "solver_result": { ... }
+}
+```
+
+#### CLI Hata Durumları ve Çıkış Kodları
+
+- **0**: Başarılı çözüm; yapılandırılmış JSON stdout'a yazılır.
+- **1**: CLI sözdizimi / eksik parametre hatası (örn. hem path hem açık bayrakların verilmesi veya zorunlu bayrakların eksik olması).
+- **2**: Veri doğrulama, dosya bulunamama veya kısıt ihlali hatası. Kaynak-konumlu Türkçe hata mesajı stderr'e yazılır:
+  ```text
+  Hata [INVALID_NUMBER_FORMAT]: 'cost' sonlu ve negatif olmayan bir sayı olmalıdır. (dosya: costs.csv, satır: 2, hücre: C2, alan: cost, değer: '-10.0')
+  ```
+- **3**: Beklenmeyen sistem hatası.
+
+---
+
+### HTTP API Kullanımı
+
+FastAPI HTTP servis uç noktaları, hem `application/json` hem de `multipart/form-data` dosya yüklemelerini kabul eder. İstekler izole Linux alt-süreçlerinde (`_execute`, `RLIMIT_AS` bellek sınırı ve zaman aşımı koruması) çalıştırılır.
+
+#### 1. Uçtan Uca Çözüm: `POST /v1/business/allocation/solve` (Alias: `POST /v1/business/solve`)
+
+**JSON İsteği (curl):**
+```bash
+curl -X POST http://127.0.0.1:8000/v1/business/allocation/solve \
+  -H "Host: 127.0.0.1:8000" \
+  -H "Content-Type: application/json" \
+  -d @examples/business/minimal.json
+```
+
+**Multipart ZIP Yüklemesi (curl):**
+```bash
+curl -X POST http://127.0.0.1:8000/v1/business/allocation/solve \
+  -H "Host: 127.0.0.1:8000" \
+  -F "bundle=@examples/business/minimal.zip;type=application/zip" \
+  -F "solver=cp_sat" \
+  -F "cp_sat_time_limit=15.0"
+```
+
+**Multipart CSV Paketi Yüklemesi (curl):**
+```bash
+curl -X POST http://127.0.0.1:8000/v1/business/allocation/solve \
+  -H "Host: 127.0.0.1:8000" \
+  -F "resources=@examples/business/minimal/resources.csv;type=text/csv" \
+  -F "tasks=@examples/business/minimal/tasks.csv;type=text/csv" \
+  -F "costs=@examples/business/minimal/costs.csv;type=text/csv" \
+  -F "metadata=@examples/business/minimal/metadata.csv;type=text/csv"
+```
+
+#### 2. Yalnızca Doğrulama ve İçe Aktarma: `POST /v1/business/allocation/import` (Alias: `POST /v1/business/import`)
+
+Solver çalıştırmadan veriyi doğrular, kanonik hash ve özetleri döner:
+```bash
+curl -X POST http://127.0.0.1:8000/v1/business/allocation/import \
+  -H "Host: 127.0.0.1:8000" \
+  -H "Content-Type: application/json" \
+  -d @examples/business/minimal.json
+```
+
+#### 3. Şablon İndirme: `GET /v1/business/allocation/template/{kind}`
+
+Desteklenen türler: `resources`, `tasks`, `costs`, `metadata`, `excel`, `zip`, `json`.
+```bash
+# Excel şablonu indir
+curl -O http://127.0.0.1:8000/v1/business/allocation/template/excel -H "Host: 127.0.0.1:8000"
+
+# ZIP CSV şablon paketi indir
+curl -O http://127.0.0.1:8000/v1/business/allocation/template/zip -H "Host: 127.0.0.1:8000"
+```
+
+#### HTTP Hata Yanıt Yapısı
+
+Bir hata oluştuğunda fail-closed prensibiyle kaynak-konumlu detaylar sunulur:
+```json
+{
+  "error": {
+    "code": "DROP_POLICY_VIOLATION",
+    "message": "allow_drop etkin olan görev 'task_1' için drop_penalty zorunludur.",
+    "details": {
+      "issue": {
+        "code": "DROP_POLICY_VIOLATION",
+        "file": "tasks.csv",
+        "sheet": "tasks",
+        "row": 2,
+        "column": "drop_penalty",
+        "cell": "E2",
+        "field": "drop_penalty",
+        "value_preview": null,
+        "message": "allow_drop etkin olan görev 'task_1' için drop_penalty zorunludur."
+      },
+      "issues": [ ... ]
+    }
+  }
+}
+```
+HTTP durum kodları: `400` (sözdizimi/parametre), `404` (şablon bulunamadı), `413` (boyut/zip bomb sınırı), `415` (desteklenmeyen medya türü), `422` (veri validasyonu).

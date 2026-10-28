@@ -1,0 +1,4 @@
+﻿task_id,resource_id,cost
+task_1,res_1,15.0
+task_2,res_1,25.0
+task_2,res_2,20.0
