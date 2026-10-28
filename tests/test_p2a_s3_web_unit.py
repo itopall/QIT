@@ -78,6 +78,11 @@ def test_static_business_allocation_js_served(client):
     assert "QITBusinessAllocationUI" in resp.text
     assert "downloadJSONResult" in resp.text
     assert "downloadCSVAssignments" in resp.text
+    assert "validateImportResponse" in resp.text
+    assert "validateSolveResponse" in resp.text
+    assert "sanitizeCsvCell" in resp.text
+    assert "sanitizeFilenameId" in resp.text
+    assert "AbortController" in resp.text
 
 
 def test_p2a_template_links_match_backend(client):
