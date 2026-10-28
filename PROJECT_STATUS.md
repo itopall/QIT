@@ -4,8 +4,12 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
+<!-- Açık, etiketlenmemiş işler gerekiyorsa: - [ ] Kısa görev -->
+
 ## Eksik
 
-- [ ] HTTP solver alt-süreç izolasyonunda aşırı düşük sanal adres (RLIMIT_AS 128 MB) durumunda dönen 500 vs 507 hata kodu uyumunu denetle (`tests/test_task20_execution.py:40`).
+<!-- Doğrulanmış hata, engel veya eksikler gerekiyorsa: - [ ] Kısa açıklama -->
 
 ## Yol haritası
+
+<!-- Planlanan somut hedefler gerekiyorsa: - [ ] Kısa hedef -->

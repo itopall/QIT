@@ -42,6 +42,6 @@ Proje Pusulası bu deponun `README.md` ve `PROJECT_STATUS.md` dosyalarını, aç
 
 - **İletişim ve Dil:** Issue/PR başlıkları, commit mesajları ve durum raporları **Türkçe** hazırlanır. Kod sembolleri, dosya yolları ve durum sabitleri orijinal biçiminde korunur.
 - **Tekil Sorumluluk:** Her görev adımında yalnızca tek bir hedef ajan (`codex` veya `antigravity`) yürütme yapar; diğer ajanlar salt okunur kalır.
-- **Korunan Çalışma Ağacı:** `/home/vest/QIT` ana ağacında `git checkout`, `git switch`, `git clean`, `git stash` veya `git reset` çalıştırılması kesinlikle yasaktır. 26 hariç tutulan yerel dosya ve 1490 M3 araştırma dosyası korunur. Tüm kod/doküman değişiklikleri `/home/vest/QIT-worktrees/<task-slug>` altında izole bir worktree ve branch üzerinde yapılır.
+- **Korunan Çalışma Ağacı:** `/home/vest/QIT` ana ağacında `git checkout`, `git switch`, `git clean`, `git stash` veya `git reset` çalıştırılması kesinlikle yasaktır. 26 git status satırı ve 1490 M3 araştırma kanıt dosyası korunur. Tüm kod/doküman değişiklikleri `/home/vest/QIT-worktrees/<task-slug>` altında izole bir worktree ve branch üzerinde yapılır.
 - **Merge Yasakları:** Doğrudan `main`e push yapmak ve ajanlar tarafından otomatik PR merge (`gh pr merge`, `--auto-merge`) çalıştırmak kesinlikle yasaktır. Yalnızca insan operatör inceleme (`ACCEPT`) sonrası PR merge eder.
 - **Bilimsel Ayrım:** Klasik kesin çözüm, sezgisel çözüm, kuantum simülasyonu ve QPU kanıtları kesin olarak ayrı tutulur. Doğrulanmamış hiçbir sonuç geçerli kabul edilmez.

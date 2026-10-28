@@ -35,7 +35,7 @@ Projeye katılan her yapay zekâ ajanı ve insan mühendis aşağıdaki rol sın
 
 ## 3. Çalışma Alanı Güvenliği ve Korunan Ağaç Kuralı
 
-- **Korunan Çalışma Ağacı:** `/home/vest/QIT` dizini ana çalışma ağacıdır. Bu dizinde commit edilmemiş 26 durum satırı, yerel M3 araştırma dosyaları ve 1490 kanıt kaydı bulunmaktadır.
+- **Korunan Çalışma Ağacı:** `/home/vest/QIT` dizini ana çalışma ağacıdır. Bu dizinde commit edilmemiş 26 git status satırı ve 1490 M3 araştırma kanıt dosyası bulunmaktadır.
 - **Kesinlikle Yasak Komutlar:** `/home/vest/QIT` ana ağacı üzerinde `git checkout`, `git switch`, `git reset`, `git clean`, `git stash`, `git pull` veya dosya silme/değiştirme işlemleri **kesinlikle yapılamaz**.
 - **İzole Worktree Zorunluluğu:** Bütün geliştirme, hata düzeltme ve dokümantasyon çalışmaları, `/home/vest/QIT-worktrees/<task-slug>` altında oluşturulan izole bir git worktree ve `task/<task-id>-<slug>` ya da `docs/<slug>` dalı üzerinde yürütülür.
 - **İş Bitimi:** İş tamamlandığında izole worktree'den GitHub'a dal push edilir, taslak PR açılır ve kullanıcı onayı beklenir.
