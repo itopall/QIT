@@ -37,11 +37,55 @@ def test_http_success_paths_and_turkish_resource_error(monkeypatch):
         assert response.status_code == 200, response.text
         monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "128")
         response = client.post("/v1/solve", json={"problem": raw})
+        # Under low virtual address ceiling (RLIMIT_AS 128 MB), a subprocess may
+        # either produce proven memory exhaustion (507 solver_resource_limit) or
+        # experience a bare dynamic-linker / runtime abort before emitting error text,
+        # which fails closed as 500 solver_execution_failed per the API contract.
+        assert response.status_code in (500, 507)
+        if response.status_code == 507:
+            assert response.json()["error"]["code"] == "solver_resource_limit"
+            assert "bellek" in response.json()["error"]["message"]
+        else:
+            assert response.json()["error"]["code"] == "solver_execution_failed"
+        monkeypatch.delenv("QIT_HTTP_SOLVER_MEMORY_MB")
+        assert client.post("/v1/solve", json={"problem": raw}).status_code == 200
+
+
+def test_deterministic_proven_memory_limit_returns_507(monkeypatch):
+    """Deterministic verification that proven memory exhaustion yields HTTP 507 with Turkish message."""
+    raw = problem()
+    import qit_solver.http_execution as execution
+    original = asyncio.create_subprocess_exec
+
+    async def worker_mem_err(*_args, **kwargs):
+        code = "import sys; sys.stderr.write('MemoryError\\n'); sys.exit(1)"
+        return await original(sys.executable, "-c", code, **kwargs)
+
+    monkeypatch.setattr(execution.asyncio, "create_subprocess_exec", worker_mem_err)
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+        response = client.post("/v1/solve", json={"problem": raw})
         assert response.status_code == 507
         assert response.json()["error"]["code"] == "solver_resource_limit"
         assert "bellek" in response.json()["error"]["message"]
-        monkeypatch.delenv("QIT_HTTP_SOLVER_MEMORY_MB")
-        assert client.post("/v1/solve", json={"problem": raw}).status_code == 200
+        assert response.json()["error"]["details"]["status"] == "RESOURCE_LIMIT"
+
+
+def test_deterministic_unexplained_crash_returns_500(monkeypatch):
+    """Deterministic verification that unproven/unexplained crash fails closed to HTTP 500."""
+    raw = problem()
+    import qit_solver.http_execution as execution
+    original = asyncio.create_subprocess_exec
+
+    async def worker_crash(*_args, **kwargs):
+        code = "import sys; sys.stderr.write('RuntimeError: internal crash\\n'); sys.exit(1)"
+        return await original(sys.executable, "-c", code, **kwargs)
+
+    monkeypatch.setattr(execution.asyncio, "create_subprocess_exec", worker_crash)
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+        response = client.post("/v1/solve", json={"problem": raw})
+        assert response.status_code == 500
+        assert response.json()["error"]["code"] == "solver_execution_failed"
+        assert response.json()["error"]["details"]["status"] == "SOLVER_ERROR"
 
 
 def test_real_timeout_group_cleanup_capacity_cancel_and_event_loop(monkeypatch, tmp_path):
