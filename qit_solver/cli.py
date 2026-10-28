@@ -22,6 +22,8 @@ from qit_solver.intake import intake, solve_intake, IntakeError
 from qit_solver.service import solve, solve_competition
 from qit_solver.draft import DeterministicProblemInterpreter
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure
+from qit_solver.business.p2a_ingestion import P2AIngestionError
+from qit_solver.business.p2a_workflow import load_p2a_source_from_path, solve_p2a_business
 from qit_solver.version import __version__
 
 
@@ -95,6 +97,32 @@ def main(argv: list[str] | None = None) -> int:
     interpret_parser.add_argument("request_file", help="JSON object with text and optional data")
     interpret_parser.add_argument("--interpreter", choices=("deterministic", "llm"), default="deterministic")
     interpret_parser.add_argument("--provider", help="Explicit configured LLM provider")
+
+    biz_parser = subparsers.add_parser(
+        "solve-business",
+        aliases=["business-solve"],
+        help="Solve a business resource allocation problem from CSV bundle, XLSX, JSON or ZIP",
+    )
+    biz_parser.add_argument(
+        "input_path",
+        nargs="?",
+        help="Path to business data file (.xlsx, .json, .zip) or directory of CSV files",
+    )
+    biz_parser.add_argument("--resources", help="Path to resources.csv")
+    biz_parser.add_argument("--tasks", help="Path to tasks.csv")
+    biz_parser.add_argument("--costs", help="Path to costs.csv")
+    biz_parser.add_argument("--metadata", help="Optional path to metadata.csv")
+    biz_parser.add_argument(
+        "--solver",
+        default=AUTO_SOLVER_ID,
+        choices=list(SUPPORTED_SOLVER_IDS),
+        help=f"Solver engine ID or mode (default: {AUTO_SOLVER_ID})",
+    )
+    biz_parser.add_argument("--cp-sat-time-limit", type=float, default=None, help="CP-SAT time limit in seconds")
+    biz_parser.add_argument("--cp-sat-workers", type=int, default=None, help="CP-SAT worker thread count")
+    biz_parser.add_argument("--cp-sat-seed", type=int, default=None, help="CP-SAT random seed")
+    biz_parser.add_argument("--json", action="store_true", help="Output result as JSON (default behavior)")
+
     web_parser = subparsers.add_parser("web", help="Run the local web application")
     web_parser.add_argument("--version", action="version", version=f"QIT Solver {__version__}")
     web_parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
@@ -189,11 +217,60 @@ def main(argv: list[str] | None = None) -> int:
         uvicorn.run("qit_solver.api:app", host=args.host, port=args.port, workers=1)
         return 0
 
-    if args.command not in ("solve", "model", "solve-intake", "interpret"):
+    if args.command not in ("solve", "model", "solve-intake", "interpret", "solve-business", "business-solve"):
         parser.print_help(sys.stderr)
         return 1
 
     try:
+        if args.command in ("solve-business", "business-solve"):
+            has_explicit_csv = bool(args.resources or args.tasks or args.costs)
+            if args.input_path and has_explicit_csv:
+                print("Hata: Hem input_path hem de açık CSV bayrakları (--resources, --tasks, --costs) birlikte belirtilemez.", file=sys.stderr)
+                return 1
+            if not args.input_path and not has_explicit_csv:
+                print("Hata: Bir girdi yolu (dosya/dizin) veya --resources, --tasks, --costs bayrakları belirtilmelidir.", file=sys.stderr)
+                return 1
+
+            if has_explicit_csv:
+                if not (args.resources and args.tasks and args.costs):
+                    print("Hata: Açık CSV girişi için --resources, --tasks ve --costs bayraklarının tümü zorunludur.", file=sys.stderr)
+                    return 1
+                from pathlib import Path
+                bundle: dict[str, tuple[str, bytes]] = {}
+                for key, flag_val in [("resources", args.resources), ("tasks", args.tasks), ("costs", args.costs)]:
+                    p = Path(flag_val)
+                    if not p.exists():
+                        print(f"Hata: {key} dosyası bulunamadı: {p}", file=sys.stderr)
+                        return 2
+                    bundle[key] = (p.name, p.read_bytes())
+                if args.metadata:
+                    mp = Path(args.metadata)
+                    if not mp.exists():
+                        print(f"Hata: metadata dosyası bulunamadı: {mp}", file=sys.stderr)
+                        return 2
+                    bundle["metadata"] = (mp.name, mp.read_bytes())
+                source = bundle
+            else:
+                source = load_p2a_source_from_path(args.input_path)
+
+            cp_sat_config = {}
+            if args.cp_sat_time_limit is not None:
+                cp_sat_config["time_limit"] = args.cp_sat_time_limit
+            if args.cp_sat_workers is not None:
+                cp_sat_config["num_workers"] = args.cp_sat_workers
+            if args.cp_sat_seed is not None:
+                cp_sat_config["random_seed"] = args.cp_sat_seed
+            if not cp_sat_config:
+                cp_sat_config = None
+
+            result = solve_p2a_business(
+                source,
+                solver_id=args.solver,
+                cp_sat_config=cp_sat_config,
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+
         if args.command == "interpret":
             with open(args.request_file, encoding="utf-8") as stream:
                 request = json.load(stream)
@@ -274,6 +351,26 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(result.to_dict(), indent=2))
             return 0
 
+    except P2AIngestionError as exc:
+        issue = exc.issue
+        loc_parts = []
+        if issue.get("file"):
+            loc_parts.append(f"dosya: {issue['file']}")
+        if issue.get("sheet"):
+            loc_parts.append(f"sayfa: {issue['sheet']}")
+        if issue.get("row") is not None:
+            loc_parts.append(f"satır: {issue['row']}")
+        if issue.get("column") is not None or issue.get("cell") is not None:
+            col_or_cell = issue.get("cell") or issue.get("column")
+            loc_parts.append(f"hücre: {col_or_cell}")
+        if issue.get("field"):
+            loc_parts.append(f"alan: {issue['field']}")
+        if issue.get("value_preview"):
+            loc_parts.append(f"değer: {issue['value_preview']!r}")
+        loc_str = f" ({', '.join(loc_parts)})" if loc_parts else ""
+        msg = issue.get("message") or str(exc)
+        print(f"Hata [{exc.code}]: {msg}{loc_str}", file=sys.stderr)
+        return 2
     except InterpretationFailure as exc:
         print(f"Error [{exc.code}]: {exc}", file=sys.stderr)
         return 2

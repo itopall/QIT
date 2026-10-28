@@ -1,0 +1,59 @@
+{
+  "resources": [
+    {
+      "resource_id": "res_1",
+      "capacity": 10,
+      "skills": "python, opt",
+      "min_workload": 0,
+      "max_workload": 10
+    },
+    {
+      "resource_id": "res_2",
+      "capacity": 10,
+      "skills": "python",
+      "min_workload": 0,
+      "max_workload": 10
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "task_1",
+      "workload": 4,
+      "required_skills": "opt",
+      "allow_drop": true,
+      "drop_penalty": 100.0,
+      "eligible_resources": "res_1"
+    },
+    {
+      "task_id": "task_2",
+      "workload": 5,
+      "required_skills": "python",
+      "allow_drop": true,
+      "drop_penalty": 100.0,
+      "eligible_resources": "res_1, res_2"
+    }
+  ],
+  "costs": [
+    {
+      "task_id": "task_1",
+      "resource_id": "res_1",
+      "cost": 15.0
+    },
+    {
+      "task_id": "task_2",
+      "resource_id": "res_1",
+      "cost": 25.0
+    },
+    {
+      "task_id": "task_2",
+      "resource_id": "res_2",
+      "cost": 20.0
+    }
+  ],
+  "metadata": {
+    "schema_version": "QITBusinessIngestionV1",
+    "problem_id": "p2a-minimal-sample",
+    "drop_enabled": true,
+    "drop_option": "__drop__"
+  }
+}

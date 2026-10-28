@@ -1,0 +1,2 @@
+﻿schema_version,problem_id,drop_enabled,drop_option
+QITBusinessIngestionV1,p2a-minimal-sample,true,__drop__
