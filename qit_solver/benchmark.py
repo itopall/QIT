@@ -324,7 +324,8 @@ def _run_worker(request, limit, memory_mb):
     """Run one solve in a fresh session-isolated, address-space-limited worker process."""
     begin = time.monotonic()
     env = os.environ.copy()
-    env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1")
+    env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1",
+               RAYON_NUM_THREADS="1", MALLOC_ARENA_MAX="2")
     proc = subprocess.Popen([sys.executable, "-m", "qit_solver.benchmark", "--worker"],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, start_new_session=True, env=env,

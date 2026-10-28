@@ -1,6 +1,7 @@
 """One request per process. Only this module runs solvers for HTTP requests."""
 from __future__ import annotations
 
+import errno
 import json
 import sys
 import time
@@ -122,6 +123,12 @@ def main():
         output = {"status": "ok", "result": result}
     except MemoryError:
         output = {"status": "error", "kind": "resource_limit"}
+    except (ImportError, OSError) as exc:
+        msg = str(exc)
+        if getattr(exc, "errno", None) == errno.ENOMEM or "failed to map segment" in msg or "Cannot allocate memory" in msg:
+            output = {"status": "error", "kind": "resource_limit"}
+        else:
+            output = {"status": "error", "kind": "crash"}
     except SolutionValidationError:
         output = {"status": "error", "kind": "validation_failed"}
     except InfeasibleAllocationError:

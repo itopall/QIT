@@ -153,6 +153,31 @@ def test_unexplained_signal_is_not_a_memory_limit(monkeypatch, exit_signal):
     asyncio.run(exercise())
 
 
+@pytest.mark.parametrize("stderr_msg,expected_kind", [
+    ("OSError: [Errno 12] Cannot allocate memory", "resource_limit"),
+    ("terminate called after throwing an instance of 'std::bad_alloc'", "resource_limit"),
+    ("RuntimeError: unexpected internal failure", "crash"),
+    ("OSError: [Errno 2] No such file or directory", "crash"),
+])
+def test_explicit_memory_exhaustion_vs_non_memory_stderr_classification(monkeypatch, stderr_msg, expected_kind):
+    import qit_solver.http_execution as execution
+    original = asyncio.create_subprocess_exec
+
+    async def worker_stderr(*_args, **kwargs):
+        code = f"import sys; sys.stderr.write({stderr_msg!r} + '\\n'); sys.exit(1)"
+        return await original(sys.executable, "-c", code, **kwargs)
+
+    monkeypatch.setattr(execution.asyncio, "create_subprocess_exec", worker_stderr)
+
+    async def exercise():
+        with pytest.raises(ExecutionFailure) as failure:
+            await execute("solve", problem())
+        assert failure.value.kind == expected_kind
+        assert capacity.active == 0
+
+    asyncio.run(exercise())
+
+
 def test_independent_validator_rejects_corrupt_result():
     canonical = parse_problem_dict(problem())
     data = solve(canonical, solver_id="exact_reference").to_dict()

@@ -92,7 +92,8 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
     proc = None
     try:
         env = os.environ.copy()
-        env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1")
+        env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1",
+                   RAYON_NUM_THREADS="1", MALLOC_ARENA_MAX="2")
         deadline = asyncio.get_running_loop().time() + config.timeout_seconds
         try:
             launch = asyncio.create_task(asyncio.create_subprocess_exec(
@@ -117,9 +118,18 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
         except asyncio.TimeoutError:
             raise ExecutionFailure("timeout") from None
         if proc.returncode != 0:
-            # SIGKILL/SIGSEGV alone cannot identify the cause. Python's explicit
-            # allocation failure is observable resource-exhaustion evidence.
-            memory_failure = b"MemoryError" in stderr or b"failed to map segment" in stderr
+            # SIGKILL/SIGSEGV alone cannot identify the cause. Explicit Python,
+            # dynamic-linker, C++, or OS ENOMEM allocation failure is observable
+            # resource-exhaustion evidence.
+            memory_failure = any(
+                marker in stderr
+                for marker in (
+                    b"MemoryError",
+                    b"failed to map segment",
+                    b"Cannot allocate memory",
+                    b"std::bad_alloc",
+                )
+            )
             raise ExecutionFailure("resource_limit" if memory_failure else "crash")
         try:
             payload = json.loads(stdout)

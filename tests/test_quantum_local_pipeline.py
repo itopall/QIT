@@ -28,6 +28,7 @@ from qit_solver.constants import (
     AUTO_SOLVER_ID,
     CLASSICAL_HEURISTIC_SOLVER_ID,
     COMPARE_MODE,
+    CP_SAT_SOLVER_ID,
     DEFAULT_EXACT_SAFETY_GUARD,
     DEFAULT_EXACT_SEARCH_SPACE_LIMIT,
     DEFAULT_QUANTUM_MAX_QUBITS,
@@ -551,11 +552,15 @@ def test_34_existing_compare_mode_compatible():
     assert set(solver_ids) == {EXACT_REFERENCE_SOLVER_ID, CLASSICAL_HEURISTIC_SOLVER_ID}
 
 
-# 35. default auto behavior remains unchanged
+# 35. default auto behavior routes to CP-SAT (or exact_reference when prefer_cp_sat=False) and never quantum_local
 def test_35_default_auto_behavior_unchanged():
     prob = make_small_problem()
     result = solve(prob, solver_id=AUTO_SOLVER_ID)
-    assert result.solver_id == EXACT_REFERENCE_SOLVER_ID
+    assert result.solver_id == CP_SAT_SOLVER_ID
+    assert result.solver_id != QUANTUM_LOCAL_SOLVER_ID
+
+    fallback = solve(prob, solver_id=AUTO_SOLVER_ID, prefer_cp_sat=False)
+    assert fallback.solver_id == EXACT_REFERENCE_SOLVER_ID
 
 
 # 36. exact safety guard remains unchanged
