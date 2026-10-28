@@ -1,9 +1,13 @@
-# QIT Agent Router
+# QIT Agent Router (Historical / Coordination Subsystem)
+
+> [!IMPORTANT]
+> **Kanonik Otorite Uyarısı / Canonical Authority Notice:**
+> Bu dosya tarihsel alt-workstream yönlendirmesi içindir. Depodaki tek kanonik giriş noktası ve ajan kuralları kök dizindeki [`/AGENTS.md`](../AGENTS.md) ve [`/PROJECT_INSTRUCTIONS.md`](../PROJECT_INSTRUCTIONS.md) belgeleridir. Güncel proje durumu için daima kök [`/PROJECT_STATE.md`](../PROJECT_STATE.md) dosyasını okuyun.
 
 QIT is a long-term, model-independent hybrid quantum optimization R&D project.
 
 ## Start here
-1. Read `PROJECT_STATE.md`.
+1. Read canonical root [`PROJECT_STATE.md`](../PROJECT_STATE.md) (or local [`PROJECT_STATE.md`](PROJECT_STATE.md) for historical M1/M2/M3 R&D context).
 2. Identify the active workstream and read only its `workstreams/<name>/STATE.md`.
 3. Read decisions/experiments only when required by the task.
 4. Do not infer unrecorded results from chat history.

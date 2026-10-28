@@ -2,6 +2,15 @@
 
 Yerel pilot sürüm adayı: **v0.1.0**. [Türkçe kullanıcı kılavuzu](docs/user_guide_tr.md), [sürüm notları](docs/release_notes_v0.1.0.md) ve [pilot kullanım kontrol listesi](docs/pilot_checklist_tr.md). Sürüm kimliğini `python -m qit_solver --version` veya `python scripts/start_local.py --version` ile kontrol edin; HTTP API yolu `/v1` olarak kalır.
 
+### Proje Hafızası ve Dokümantasyon Giriş Noktaları
+Projede çalışan yapay zekâ ajanları (ChatGPT, Codex, Antigravity) ve mühendisler için tek kanonik hafıza hiyerarşisi:
+- **[PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md)**: Ajan rolleri, çalışma kuralları, korunan ağaç ve iş akışı ilkeleri.
+- **[PROJECT_STATE.md](PROJECT_STATE.md)**: Kanonik çapraz-workstream güncel gerçek durumu, S1/S2/S3 merge SHA'ları, test kanıtları ve sistem limitleri.
+- **[SESSION_HANDOFF.md](SESSION_HANDOFF.md)**: Aktif görev, oturum devir bağlamı ve sıradaki somut adımlar.
+- **[AGENTS.md](AGENTS.md)**: Model-bağımsız ajan okuma hiyerarşisi ve Proje Pusulası izleme kuralları.
+- **[PROJECT_STATUS.md](PROJECT_STATUS.md)**: Proje Pusulası yalın panel durumu.
+
+
 ## Yerel kullanım ve ürün sınırları
 
 Linux üzerinde Python 3.10+ ile izole kurulum:

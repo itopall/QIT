@@ -1,6 +1,10 @@
-# QIT — Canonical Project State
+# QIT — Historical / Subsystem Project State
 
-Status: R&D platform bootstrap
+> [!IMPORTANT]
+> **Kanonik Otorite Uyarısı / Canonical Authority Notice:**
+> Bu dosya M1/M2/M3 Ar-Ge ve alt-workstream geçmişini ayrıntılandıran tarihsel durum kaydıdır. QIT'in tek kanonik güncel çapraz-workstream gerçek durumu (S1/S2/S3 merge SHA'ları, doğrulanmış test kanıtları, sistem limitleri ve güncel kapılar) kök dizindeki [`/PROJECT_STATE.md`](../PROJECT_STATE.md) dosyasında tutulmaktadır. Ajanlar ve insan mühendisler için birincil başvuru kaynağı kökteki dosyadır.
+
+Status: R&D platform bootstrap (Historical M1-M3 & L4/P1 archive)
 Canonical date: 2026-10-27 (previous: 2026-10-26)
 
 ## Solver MVP ürün durumu
