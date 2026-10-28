@@ -2335,7 +2335,9 @@ def _apply_worker_rlimits() -> None:
     _os_resource.setrlimit(_os_resource.RLIMIT_AS, (512 * 1024 * 1024,) * 2)
 
 
-async def ingest_p2a_isolated(files: Mapping[str, tuple[str, bytes]]) -> dict[str, Any]:
+async def ingest_p2a_isolated(
+    source: Mapping[str, tuple[str, bytes]] | tuple[str, bytes] | bytes | str | Mapping[str, Any],
+) -> dict[str, Any]:
     """Run P2-A ingestion in an isolated subprocess with Linux RLIMIT_CPU and RLIMIT_AS."""
     global _worker_active
     with _worker_lock:
@@ -2344,15 +2346,30 @@ async def ingest_p2a_isolated(files: Mapping[str, tuple[str, bytes]]) -> dict[st
         _worker_active = True
     proc = None
     try:
-        payload = json.dumps(
-            {
+        if isinstance(source, Mapping) and all(isinstance(v, tuple) and len(v) == 2 for v in source.values()):
+            req_payload = {
                 "files": {
                     key: {"name": name, "data": base64.b64encode(data).decode("ascii")}
-                    for key, (name, data) in files.items()
+                    for key, (name, data) in source.items()
                 }
-            },
-            separators=(",", ":"),
-        ).encode("utf-8")
+            }
+        elif isinstance(source, tuple) and len(source) == 2:
+            name, data = source
+            req_payload = {
+                "files": {
+                    "workbook": {"name": name, "data": base64.b64encode(data).decode("ascii")}
+                }
+            }
+        elif isinstance(source, (bytes, bytearray)):
+            req_payload = {"raw": base64.b64encode(bytes(source)).decode("ascii")}
+        elif isinstance(source, str):
+            req_payload = {"json_str": source}
+        elif isinstance(source, Mapping):
+            req_payload = {"json_str": json.dumps(source, ensure_ascii=False)}
+        else:
+            raise P2AIngestionError("INVALID_IMPORT_SCHEMA", "Desteklenmeyen P2-A girdi türü.", status=400)
+
+        payload = json.dumps(req_payload, separators=(",", ":")).encode("utf-8")
         launch = asyncio.create_task(
             asyncio.create_subprocess_exec(
                 sys.executable,
@@ -2380,7 +2397,7 @@ async def ingest_p2a_isolated(files: Mapping[str, tuple[str, bytes]]) -> dict[st
                 status=413,
             ) from None
         if proc.returncode != 0:
-            if proc.returncode == -signal.SIGXCPU or b"MemoryError" in stderr:
+            if proc.returncode == -signal.SIGXCPU or b"MemoryError" in stderr or b"Cannot allocate memory" in stderr:
                 raise P2AIngestionError(
                     "IMPORT_RESOURCE_LIMIT",
                     "İçe aktarma alt-süreç CPU veya bellek sınırını aştı.",
@@ -2423,11 +2440,19 @@ async def ingest_p2a_isolated(files: Mapping[str, tuple[str, bytes]]) -> dict[st
 def _worker_main() -> None:
     try:
         request = json.load(sys.stdin)
-        files = {
-            key: (item["name"], base64.b64decode(item["data"], validate=True))
-            for key, item in request["files"].items()
-        }
-        res = ingest_p2a(files)
+        if "files" in request:
+            files = {
+                key: (item["name"], base64.b64decode(item["data"], validate=True))
+                for key, item in request["files"].items()
+            }
+            res = ingest_p2a(files)
+        elif "raw" in request:
+            raw = base64.b64decode(request["raw"], validate=True)
+            res = ingest_p2a(raw)
+        elif "json_str" in request:
+            res = ingest_p2a(request["json_str"])
+        else:
+            raise P2AIngestionError("INVALID_IMPORT_SCHEMA", "Geçersiz işçi istek yapısı.", status=400)
         payload: dict[str, Any] = {"ok": True, "result": res.to_dict()}
     except P2AIngestionError as exc:
         payload = {"ok": False, "status": exc.status, "code": exc.code, "issue": exc.issue}

@@ -46,7 +46,9 @@ from qit_solver.business.p2a_ingestion import (
     MANDATORY_TABLES as P2A_MANDATORY_TABLES,
     MAX_FILE_BYTES as P2A_MAX_FILE_BYTES,
     P2AIngestionError,
+    P2AIngestionResult,
     ingest_p2a,
+    ingest_p2a_isolated,
 )
 from qit_solver.business.p2a_workflow import (
     extract_zip_csv_bundle,
@@ -1260,6 +1262,14 @@ async def _parse_p2a_request(request: Request) -> tuple[Any, dict[str, Any]]:
         if not isinstance(body, dict):
             raise APIError("INVALID_IMPORT_SCHEMA", "JSON gövdesi bir nesne (dict) olmalıdır.", 400)
 
+        allowed_json_keys = {"data", "resources", "tasks", "costs", "metadata", "solver", "cp_sat"}
+        extra_keys = set(body.keys()) - allowed_json_keys
+        if extra_keys:
+            raise APIError("INVALID_IMPORT_SCHEMA", f"Beklenmeyen JSON alanı: {sorted(extra_keys)!r}", 400)
+
+        if "data" in body and any(k in body for k in ("resources", "tasks", "costs", "metadata")):
+            raise APIError("CONFLICTING_INPUTS", "Hem 'data' nesnesi hem de üst düzey tablo alanları birlikte belirtilemez.", 400)
+
         solver_options = {
             "solver": body.get("solver", AUTO_SOLVER_ID),
             "cp_sat": body.get("cp_sat"),
@@ -1282,6 +1292,10 @@ async def _parse_p2a_request(request: Request) -> tuple[Any, dict[str, Any]]:
 
         bounded_request = Request(request.scope, receive)
         async with bounded_request.form(max_files=10, max_fields=10) as form:
+            raw_keys = [k for k, _ in form.multi_items()]
+            if len(raw_keys) != len(set(raw_keys)):
+                raise APIError("INVALID_IMPORT", "Formda yinelenen alanlar kabul edilmez.", 400)
+
             solver_id = form.get("solver") or AUTO_SOLVER_ID
             cp_sat_config: dict[str, Any] = {}
             if form.get("cp_sat_time_limit"):
@@ -1309,37 +1323,53 @@ async def _parse_p2a_request(request: Request) -> tuple[Any, dict[str, Any]]:
             if not upload_files:
                 raise APIError("MISSING_FILE", "Yüklenecek dosya bulunamadı.", 400)
 
-            if len(upload_files) == 1 and not set(upload_files.keys()).issubset({"resources", "tasks", "costs", "metadata"}):
+            # Check if this is a single archive/workbook/json upload
+            if len(upload_files) == 1 and not set(upload_files.keys()).issubset(P2A_ALL_TABLES):
                 field_name, upload = next(iter(upload_files.items()))
+                if field_name not in ("file", "workbook", "bundle"):
+                    raise APIError(
+                        "INVALID_IMPORT",
+                        f"Geçersiz tekil dosya alan adı: {field_name!r}. İzin verilenler: 'file', 'workbook', 'bundle'.",
+                        400,
+                    )
                 filename = upload.filename or "upload"
+                clean_name = Path(filename).name
+                ext = Path(clean_name).suffix.lower()
+                if ext not in (".xlsx", ".zip", ".json"):
+                    raise APIError(
+                        "INVALID_IMPORT",
+                        f"Desteklenmeyen dosya uzantısı: {clean_name!r}. Yalnızca .xlsx, .zip veya .json kabul edilir.",
+                        400,
+                    )
+
                 data = await upload.read(P2A_MAX_FILE_BYTES + 1)
                 if len(data) > P2A_MAX_FILE_BYTES:
                     raise APIError("IMPORT_SIZE_LIMIT", f"Yüklenen dosya {P2A_MAX_FILE_BYTES} bayt sınırını aşıyor.", 413)
 
-                clean_name = Path(filename).name
-                lower_name = clean_name.lower()
-                if lower_name.endswith(".zip"):
+                if ext == ".zip":
                     source = extract_zip_csv_bundle(data, zip_filename=clean_name)
-                elif lower_name.endswith(".xlsx") or data.startswith(b"PK\x03\x04"):
+                elif ext == ".xlsx" or data.startswith(b"PK\x03\x04"):
                     source = (clean_name, data)
-                elif lower_name.endswith(".json"):
+                elif ext == ".json":
                     source = data.decode("utf-8")
                 else:
-                    if data.startswith(b"PK\x03\x04"):
-                        source = (clean_name, data)
-                    else:
-                        source = data.decode("utf-8")
+                    raise APIError("INVALID_IMPORT", f"Tanınmayan dosya formatı: {clean_name}", 400)
                 return source, solver_options
+
+            # Multi-file CSV bundle path
+            allowed_form_keys = set(P2A_ALL_TABLES) | {"solver", "cp_sat_time_limit", "cp_sat_workers", "cp_sat_seed"}
+            extra_form = set(form.keys()) - allowed_form_keys
+            if extra_form:
+                raise APIError("INVALID_IMPORT", f"Beklenmeyen form alanı tespit edildi: {sorted(extra_form)!r}", 400)
 
             bundle: dict[str, tuple[str, bytes]] = {}
             for key, upload in upload_files.items():
                 clean_field = key.lower().strip()
-                if clean_field in P2A_ALL_TABLES:
-                    fname = upload.filename or f"{clean_field}.csv"
-                    fdata = await upload.read(P2A_MAX_FILE_BYTES + 1)
-                    if len(fdata) > P2A_MAX_FILE_BYTES:
-                        raise APIError("IMPORT_SIZE_LIMIT", f"{fname} dosyası {P2A_MAX_FILE_BYTES} bayt sınırını aşıyor.", 413)
-                    bundle[clean_field] = (Path(fname).name, fdata)
+                fname = upload.filename or f"{clean_field}.csv"
+                fdata = await upload.read(P2A_MAX_FILE_BYTES + 1)
+                if len(fdata) > P2A_MAX_FILE_BYTES:
+                    raise APIError("IMPORT_SIZE_LIMIT", f"{fname} dosyası {P2A_MAX_FILE_BYTES} bayt sınırını aşıyor.", 413)
+                bundle[clean_field] = (Path(fname).name, fdata)
 
             for mandatory in P2A_MANDATORY_TABLES:
                 if mandatory not in bundle:
@@ -1351,34 +1381,58 @@ async def _parse_p2a_request(request: Request) -> tuple[Any, dict[str, Any]]:
         raise APIError("UNSUPPORTED_MEDIA_TYPE", "Content-Type must be application/json or multipart/form-data", 415)
 
 
+def _reconstruct_ingestion_result(d: dict[str, Any]) -> tuple[ResourceAllocationProblem, P2AIngestionResult]:
+    problem = parse_problem_dict(d["canonical_problem"])
+    res = P2AIngestionResult(
+        valid=d["valid"],
+        schema_version=d["schema_version"],
+        canonical_problem=problem,
+        canonical_sha256=d["canonical_sha256"],
+        canonical_digest=d["canonical_digest"],
+        hash_domain=d["hash_domain"],
+        counts=dict(d["counts"]),
+        issues=list(d.get("issues", [])),
+    )
+    return problem, res
+
+
 @app.post("/v1/business/allocation/solve")
 @app.post("/v1/business/solve")
 async def business_allocation_solve(request: Request) -> JSONResponse:
     try:
         source, solver_opts = await _parse_p2a_request(request)
-        ingestion_res = await run_in_threadpool(ingest_p2a, source)
+        # Execute ingestion inside isolated subprocess with RLIMIT_AS (512MB) and RLIMIT_CPU (5s)
+        ingestion_dict = await ingest_p2a_isolated(source)
+        problem, ingestion_res = _reconstruct_ingestion_result(ingestion_dict)
     except P2AIngestionError as exc:
         return _handle_p2a_error(exc)
 
-    problem = ingestion_res.canonical_problem
     solver_id = solver_opts.get("solver", AUTO_SOLVER_ID)
     cp_sat = solver_opts.get("cp_sat")
 
-    solver_data = await _execute(
-        request,
-        "solve",
-        problem,
-        solver=solver_id,
-        cp_sat=cp_sat,
-    )
+    try:
+        # Execute solving inside isolated subprocess with RLIMIT_AS and timeout boundaries
+        solver_data = await _execute(
+            request,
+            "solve",
+            problem,
+            solver=solver_id,
+            cp_sat=cp_sat,
+        )
 
-    result = format_business_solution(
-        problem,
-        ingestion_res,
-        solver_data,
-        requested_solver=solver_id,
-    )
-    return JSONResponse(result, status_code=200)
+        result = format_business_solution(
+            problem,
+            ingestion_res,
+            solver_data,
+            requested_solver=solver_id,
+        )
+        return JSONResponse(result, status_code=200)
+    except SolutionValidationError as exc:
+        return _error("VALIDATION_FAILED", str(exc), 422)
+    except InfeasibleAllocationError:
+        return _error("NO_FEASIBLE_ALLOCATION", "Uygulanabilir bir atama bulunamadı.", 422)
+    except (ProblemValidationError, SolverExecutionError) as exc:
+        raise _service_error(exc) from exc
 
 
 @app.post("/v1/business/allocation/import")
@@ -1386,11 +1440,12 @@ async def business_allocation_solve(request: Request) -> JSONResponse:
 async def business_allocation_import(request: Request) -> JSONResponse:
     try:
         source, _ = await _parse_p2a_request(request)
-        ingestion_res = await run_in_threadpool(ingest_p2a, source)
+        # Execute ingestion inside isolated subprocess with RLIMIT_AS (512MB) and RLIMIT_CPU (5s)
+        ingestion_dict = await ingest_p2a_isolated(source)
     except P2AIngestionError as exc:
         return _handle_p2a_error(exc)
 
-    return JSONResponse(ingestion_res.to_dict(), status_code=200)
+    return JSONResponse(ingestion_dict, status_code=200)
 
 
 @app.get("/v1/business/allocation/template/{kind}")

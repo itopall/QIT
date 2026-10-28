@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any, Mapping
@@ -27,7 +28,12 @@ from qit_solver.business.p2a_ingestion import (
     export_p2a_xlsx_bytes,
 )
 from qit_solver.constants import AUTO_SOLVER_ID, CP_SAT_SOLVER_ID, SUPPORTED_SOLVER_IDS
-from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolverExecutionError
+from qit_solver.exceptions import (
+    InfeasibleAllocationError,
+    ProblemValidationError,
+    SolutionValidationError,
+    SolverExecutionError,
+)
 from qit_solver.model import DEFAULT_DROP_OPTION, ResourceAllocationProblem
 from qit_solver.service import solve
 
@@ -224,10 +230,76 @@ def format_business_solution(
     solver_data: dict[str, Any],
     requested_solver: str = AUTO_SOLVER_ID,
 ) -> dict[str, Any]:
-    """Format canonical problem, ingestion metadata, and solver result into standard P2-A business contract."""
-    assignment = solver_data.get("assignment") or {}
-    drop_option = getattr(problem, "drop_option", DEFAULT_DROP_OPTION)
+    """Format canonical problem, ingestion metadata, and solver result into standard P2-A business contract.
 
+    Enforces strict verification without synthetic fail-open defaults:
+    - Rejects missing or non-matching solvers.
+    - Rejects missing, invalid, or non-finite objectives (no 0.0 fallback).
+    - Rejects missing or invalid validation status (no synthetic VALID fallback).
+    - Rejects non-feasible solutions as successful allocations.
+    - Rejects missing or non-bijective task assignments.
+    """
+    if not isinstance(solver_data, dict):
+        raise SolutionValidationError("Çözücü sonucu geçerli bir sözlük (dict) olmalıdır.")
+
+    # 1. Selected solver verification
+    selected_solver = solver_data.get("selected_solver") or solver_data.get("solver_id")
+    if not selected_solver or not isinstance(selected_solver, str):
+        raise SolutionValidationError("Çözücü sonucunda 'selected_solver' veya 'solver_id' alanı eksik.")
+
+    if requested_solver not in (AUTO_SOLVER_ID, "compare") and selected_solver != requested_solver:
+        raise SolutionValidationError(
+            f"Çözücü uyumsuzluğu: Talep edilen '{requested_solver}', dönen '{selected_solver}'."
+        )
+
+    # 2. Validation status verification (fail-closed, no synthetic 'VALID')
+    validation_status = solver_data.get("validation_status")
+    if validation_status != "VALID":
+        raise SolutionValidationError(
+            f"Çözücü doğrulaması başarısız: validation_status={validation_status!r}."
+        )
+
+    # 3. Feasibility verification
+    is_feasible = solver_data.get("is_feasible")
+    if is_feasible is not True:
+        raise SolutionValidationError("Çözüm bağımsız doğrulayıcı tarafından uygulanabilir (feasible) bulunmadı.")
+
+    # 4. Solver status verification
+    solver_status = solver_data.get("solver_status")
+    if not solver_status or not isinstance(solver_status, str):
+        raise SolutionValidationError("Çözücü sonucunda 'solver_status' alanı eksik.")
+
+    # 5. Objective / Total Cost verification (fail-closed, no synthetic 0.0)
+    total_cost = solver_data.get("recalculated_objective")
+    if total_cost is None:
+        total_cost = solver_data.get("objective_value")
+    if total_cost is None or not isinstance(total_cost, (int, float)) or not math.isfinite(total_cost):
+        raise SolutionValidationError("Doğrulanmış maliyet (recalculated_objective / objective_value) eksik veya geçersiz.")
+    total_cost = float(total_cost)
+
+    # 6. Assignment verification
+    raw_assignment = solver_data.get("assignment")
+    if not isinstance(raw_assignment, dict):
+        raise SolutionValidationError("Çözücü sonucunda 'assignment' bir sözlük olmalıdır.")
+
+    assignment: dict[str, str] = {str(k): str(v) for k, v in raw_assignment.items()}
+
+    # Check assignment completeness: every problem task must be assigned
+    problem_tasks = set(problem.tasks)
+    assigned_tasks = set(assignment.keys())
+    if problem_tasks and not assigned_tasks:
+        raise SolutionValidationError("Problem görevleri mevcut olmasına rağmen atama (assignment) boş döndü.")
+    if problem_tasks != assigned_tasks:
+        missing = sorted(problem_tasks - assigned_tasks)
+        extra = sorted(assigned_tasks - problem_tasks)
+        err_parts = []
+        if missing:
+            err_parts.append(f"eksik görevler: {missing}")
+        if extra:
+            err_parts.append(f"tanımsız görevler: {extra}")
+        raise SolutionValidationError(f"Görev atama uyuşmazlığı: {', '.join(err_parts)}.")
+
+    drop_option = getattr(problem, "drop_option", DEFAULT_DROP_OPTION)
     dropped_tasks = sorted([task for task, res in assignment.items() if res == drop_option])
 
     # Compute resource usage (count of assigned tasks)
@@ -243,13 +315,6 @@ def format_business_solution(
         if res in resource_workload:
             resource_workload[res] += task_workload.get(task, 1)
 
-    total_cost = solver_data.get("objective_value")
-    if total_cost is None:
-        total_cost = solver_data.get("recalculated_objective", 0.0)
-
-    solver_status = solver_data.get("solver_status") or "SUCCESS"
-    selected_solver = solver_data.get("selected_solver") or solver_data.get("solver_id") or "cp_sat"
-
     return {
         "problem_id": problem.problem_id,
         "schema_version": ingestion_res.schema_version,
@@ -260,10 +325,10 @@ def format_business_solution(
         "solver_id": selected_solver,
         "requested_solver_mode": requested_solver,
         "solver_status": solver_status,
-        "is_feasible": solver_data.get("is_feasible", True),
-        "validation_status": solver_data.get("validation_status", "VALID"),
+        "is_feasible": True,
+        "validation_status": "VALID",
         "total_cost": total_cost,
-        "assignment": dict(assignment),
+        "assignment": assignment,
         "dropped_tasks": dropped_tasks,
         "resource_usage": resource_usage,
         "resource_workload": resource_workload,

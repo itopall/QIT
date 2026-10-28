@@ -38,6 +38,7 @@ from qit_solver.business.p2a_workflow import (
     load_p2a_source_from_path,
     solve_p2a_business,
 )
+from qit_solver.exceptions import SolutionValidationError
 
 
 @pytest.fixture(scope="module")
@@ -467,3 +468,177 @@ def test_corrupted_zip_archive():
         extract_zip_csv_bundle(b"PK\x03\x04corrupted_header_data")
     assert exc_info.value.code == "INVALID_ZIP_ARCHIVE"
     assert exc_info.value.status == 400
+
+
+# ==============================================================================
+# 7. Result Integrity & Strict Verification Tests (Blocker 1 negative tests)
+# ==============================================================================
+
+def test_format_solution_rejects_missing_solver(sample_data):
+    ingestion_res = ingest_p2a(sample_data)
+    problem = ingestion_res.canonical_problem
+    raw_solver_data = {
+        "solver_status": "OPTIMAL",
+        "validation_status": "VALID",
+        "is_feasible": True,
+        "objective_value": 35.0,
+        "recalculated_objective": 35.0,
+        "assignment": {"task_1": "res_1", "task_2": "res_2"},
+    }
+    with pytest.raises(SolutionValidationError) as exc:
+        format_business_solution(problem, ingestion_res, raw_solver_data)
+    assert "solver_id" in str(exc.value)
+
+
+def test_format_solution_rejects_solver_mismatch(sample_data):
+    ingestion_res = ingest_p2a(sample_data)
+    problem = ingestion_res.canonical_problem
+    raw_solver_data = {
+        "solver_id": "classical_heuristic",
+        "solver_status": "FEASIBLE",
+        "validation_status": "VALID",
+        "is_feasible": True,
+        "objective_value": 35.0,
+        "recalculated_objective": 35.0,
+        "assignment": {"task_1": "res_1", "task_2": "res_2"},
+    }
+    with pytest.raises(SolutionValidationError) as exc:
+        format_business_solution(problem, ingestion_res, raw_solver_data, requested_solver="cp_sat")
+    assert "Çözücü uyumsuzluğu" in str(exc.value)
+
+
+def test_format_solution_rejects_invalid_validation_status(sample_data):
+    ingestion_res = ingest_p2a(sample_data)
+    problem = ingestion_res.canonical_problem
+    raw_solver_data = {
+        "solver_id": "cp_sat",
+        "solver_status": "OPTIMAL",
+        "validation_status": "INVALID",
+        "is_feasible": True,
+        "objective_value": 35.0,
+        "recalculated_objective": 35.0,
+        "assignment": {"task_1": "res_1", "task_2": "res_2"},
+    }
+    with pytest.raises(SolutionValidationError) as exc:
+        format_business_solution(problem, ingestion_res, raw_solver_data)
+    assert "validation_status='INVALID'" in str(exc.value)
+
+
+def test_format_solution_rejects_non_feasible(sample_data):
+    ingestion_res = ingest_p2a(sample_data)
+    problem = ingestion_res.canonical_problem
+    raw_solver_data = {
+        "solver_id": "cp_sat",
+        "solver_status": "INFEASIBLE",
+        "validation_status": "VALID",
+        "is_feasible": False,
+        "objective_value": None,
+        "assignment": {},
+    }
+    with pytest.raises(SolutionValidationError) as exc:
+        format_business_solution(problem, ingestion_res, raw_solver_data)
+    assert "uygulanabilir" in str(exc.value)
+
+
+def test_format_solution_rejects_missing_objective(sample_data):
+    ingestion_res = ingest_p2a(sample_data)
+    problem = ingestion_res.canonical_problem
+    raw_solver_data = {
+        "solver_id": "cp_sat",
+        "solver_status": "OPTIMAL",
+        "validation_status": "VALID",
+        "is_feasible": True,
+        "assignment": {"task_1": "res_1", "task_2": "res_2"},
+    }
+    # Notice: no objective_value or recalculated_objective (must not fallback to 0.0)
+    with pytest.raises(SolutionValidationError) as exc:
+        format_business_solution(problem, ingestion_res, raw_solver_data)
+    assert "maliyet" in str(exc.value)
+
+
+def test_format_solution_rejects_empty_assignment_when_tasks_exist(sample_data):
+    ingestion_res = ingest_p2a(sample_data)
+    problem = ingestion_res.canonical_problem
+    raw_solver_data = {
+        "solver_id": "cp_sat",
+        "solver_status": "OPTIMAL",
+        "validation_status": "VALID",
+        "is_feasible": True,
+        "objective_value": 35.0,
+        "recalculated_objective": 35.0,
+        "assignment": {},
+    }
+    with pytest.raises(SolutionValidationError) as exc:
+        format_business_solution(problem, ingestion_res, raw_solver_data)
+    assert "atama (assignment) boş döndü" in str(exc.value)
+
+
+def test_format_solution_rejects_incomplete_assignment(sample_data):
+    ingestion_res = ingest_p2a(sample_data)
+    problem = ingestion_res.canonical_problem
+    raw_solver_data = {
+        "solver_id": "cp_sat",
+        "solver_status": "OPTIMAL",
+        "validation_status": "VALID",
+        "is_feasible": True,
+        "objective_value": 35.0,
+        "recalculated_objective": 35.0,
+        "assignment": {"task_1": "res_1"},  # task_2 is missing
+    }
+    with pytest.raises(SolutionValidationError) as exc:
+        format_business_solution(problem, ingestion_res, raw_solver_data)
+    assert "eksik görevler" in str(exc.value)
+
+
+# ==============================================================================
+# 8. HTTP Isolation & Multipart Fail-Closed Tests (Blocker 2 & Extra controls)
+# ==============================================================================
+
+def test_api_rejects_unexpected_form_fields(api_client, sample_artifacts_dir):
+    bundle = sample_artifacts_dir["csv_bundle"]
+    files = {
+        "resources": (bundle["resources"][0], bundle["resources"][1], "text/csv"),
+        "tasks": (bundle["tasks"][0], bundle["tasks"][1], "text/csv"),
+        "costs": (bundle["costs"][0], bundle["costs"][1], "text/csv"),
+        "metadata": (bundle["metadata"][0], bundle["metadata"][1], "text/csv"),
+        "unauthorized_payload": ("payload.exe", b"malicious", "application/octet-stream"),
+    }
+    resp = api_client.post("/v1/business/allocation/solve", files=files)
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "INVALID_IMPORT"
+    assert "unauthorized_payload" in resp.json()["error"]["message"]
+
+
+def test_api_rejects_invalid_single_file_field_name(api_client, sample_artifacts_dir):
+    content = sample_artifacts_dir["xlsx"].read_bytes()
+    files = {"custom_field": ("minimal.xlsx", content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
+    resp = api_client.post("/v1/business/allocation/solve", files=files)
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "INVALID_IMPORT"
+    assert "custom_field" in resp.json()["error"]["message"]
+
+
+def test_api_rejects_unsupported_single_file_extension(api_client):
+    files = {"file": ("script.py", b"print('hello')", "text/x-python")}
+    resp = api_client.post("/v1/business/allocation/solve", files=files)
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "INVALID_IMPORT"
+    assert "script.py" in resp.json()["error"]["message"]
+
+
+def test_api_rejects_json_conflicting_inputs(api_client, sample_data):
+    body = {
+        "data": sample_data,
+        "resources": sample_data["resources"],
+    }
+    resp = api_client.post("/v1/business/allocation/solve", json=body)
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "CONFLICTING_INPUTS"
+
+
+def test_api_rejects_unexpected_json_root_keys(api_client, sample_data):
+    body = dict(sample_data)
+    body["malicious_flag"] = True
+    resp = api_client.post("/v1/business/allocation/solve", json=body)
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "INVALID_IMPORT_SCHEMA"
