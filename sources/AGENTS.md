@@ -36,5 +36,13 @@ Documentation must be understandable by ChatGPT, Codex, Claude Code, other AI ag
 - Accepted work is not reopened without new contradictory evidence.
 - Pushes, remote mutations, and costly or real-QPU execution require explicit human approval.
 
+## GitHub sequential multi-agent workflow (ChatGPT / Codex / Antigravity MVP)
+- Issue titles, PR titles, commits, comments, and reports use Turkish; code symbols, file paths, JSON keys, and status literals remain in their original form.
+- Duplicate issues for the same `task_id` are prohibited; search open/closed issues before opening a new one.
+- MVP concurrency model is strictly human-dispatched and sequential: each issue stage names a single `target_agent` (`codex` or `antigravity`), while non-target agents remain strictly read-only. Concurrent multi-agent execution is deferred to a future phase.
+- GitHub comments and `op_id` tags are audit logs with best-effort deduplication only (not atomic locks or exactly-once guarantees). Never auto-takeover on timeout; reassignment requires human confirmation that the prior agent stopped, an updated target assignment, and clean worktree isolation.
+- Never run `git checkout`, `git switch`, `git clean`, `git stash`, or `git reset` in `/home/vest/QIT` without separate human approval and protection review for the 26 excluded local entries and 1,490 M3 files. Approved code/doc changes must use an isolated `git worktree`, a `task/<task-id>-<slug>` branch, and a PR.
+- Direct pushes to `main` and agent-initiated or automatic PR merges (`auto-merge`, `gh pr merge`) are strictly prohibited; only the human operator merges after `ACCEPT`. Report `PASS` or hash verification only for checks actually executed in that step.
+
 ## Before ending meaningful work
 Update the affected workstream state; update `PROJECT_STATE.md` only if project-wide truth changed; record any durable decision/experiment; create a handoff when another chat/agent should continue.
