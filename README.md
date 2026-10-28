@@ -721,3 +721,32 @@ Bir hata oluştuğunda fail-closed prensibiyle kaynak-konumlu detaylar sunulur:
 }
 ```
 HTTP durum kodları: `400` (sözdizimi/parametre), `404` (şablon bulunamadı), `413` (boyut/zip bomb sınırı), `415` (desteklenmeyen medya türü), `422` (veri validasyonu).
+
+---
+
+### Web Arayüzü Kullanımı (TASK_OPT_22A-S3)
+
+Teknik olmayan kullanıcıların tarayıcı üzerinden kolayca optimizasyon yapabilmesi için yerel web arayüzüne **P2-A İşletme Dosyası ile Kaynak Atama ve Optimizasyon** paneli entegre edilmiştir.
+
+#### Yerel Başlatma ve Erişim
+```bash
+python3 -m qit_solver web --port 8000
+# veya
+python scripts/start_local.py --port 8000
+```
+Tarayıcınızdan `http://127.0.0.1:8000/` adresini açın.
+
+#### Adım Adım Kullanım Yolculuğu
+1. **Hedef Kartı Seçimi**: Ana ekranda yer alan **"İşletme Dosyası ile Dağıt (P2-A)"** kartına tıklayarak doğrudan P2-A paneline gidebilirsiniz.
+2. **Dosya Yükleme**:
+   - **Tekil Dosya Yükle**: Excel çalışma kitabı (`.xlsx`), ZIP arşivi (`.zip`) veya JSON (`.json`) dosyanızı seçin.
+   - **Ayrı CSV Dosyaları Yükle**: `resources.csv`, `tasks.csv`, `costs.csv` (ve opsiyonel `metadata.csv`) dosyalarını ilgili alanlara yükleyin.
+   - **Hızlı Test**: **Örnek Veri Yükle** butonuna basarak örnek minimal JSON verisini otomatik olarak form alanına doldurabilirsiniz.
+   - **Şablonlar**: Panel üzerindeki indirme bağlantılarını kullanarak Excel, ZIP, JSON ve CSV şablonlarını bilgisayarınıza indirebilirsiniz.
+3. **Veriyi Doğrula**: **"Veriyi Doğrula"** butonuna basarak verinizin kurallara uygunluğunu (`POST /v1/business/allocation/import`) alt-süreç izolasyonunda test edin. Doğrulama başarılı olduğunda problem ID, kaynak, görev ve maliyet sayıları ile kanonik SHA-256 digest gösterilir ve optimizasyon butonu etkinleşir.
+4. **Optimizasyonu Başlat**: **"Optimizasyonu Başlat"** butonuna basarak CP-SAT çözücüyü çalıştırın.
+5. **Sonuçların İncelenmesi ve İndirilmesi**:
+   - Çözüm durumunu (`OPTIMAL` / `FEASIBLE`), toplam maliyeti, görev-kaynak atama tablosunu ve kaynak iş yüklerini inceleyin.
+   - **Sonucu İndir (JSON)**: Doğrulanmış tam çözüm nesnesini (`qit-solution-{id}.json`) indirin.
+   - **Atama Tablosunu İndir (CSV)**: Atama eşleşmelerini içeren CSV tablosunu (`qit-assignment-{id}.csv`) indirin.
+6. **Hata Bildirimleri**: Dosyada kural ihlali veya hatalı veri varsa (örn. negatif maliyet, eksik alan, boyut aşımı), hata paneli dosya adı, sayfa, satır, hücre ve alan bilgilerini Türkçe rehberlik mesajıyla açıkça gösterir.

@@ -11,6 +11,7 @@
   <script src="/static/business.js" defer></script>
   <script src="/static/production_import.js" defer></script>
   <script src="/static/production_calendar_editor.js" defer></script>
+  <script src="/static/business_allocation.js" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -22,6 +23,7 @@
     <section class="goal-grid" aria-label="Optimizasyon hedefi">
       <button class="goal-card" type="button" data-workflow="workforce"><strong>İşleri çalışanlara dağıt</strong><span>Görevleri uygun çalışanlara maliyet ve kapasiteyi dikkate alarak dağıt.</span></button>
       <button class="goal-card" type="button" data-workflow="production"><strong>Üretim işlerini makinelere planla</strong><span>Üretim emirlerini uygun makinelere dağıt ve toplam tamamlanma süresini azalt.</span></button>
+      <button class="goal-card" type="button" data-workflow="business-allocation"><strong>İşletme Dosyası ile Dağıt (P2-A)</strong><span>CSV paketi, Excel, JSON veya ZIP yükleyerek kısıtlı kaynak atamayı optimize et.</span></button>
       <button class="goal-card" type="button" data-workflow="advanced"><strong>Gelişmiş / Matematiksel Model</strong><span>Kaynak atama veya çizelgeleme modelini doğrudan düzenle.</span></button>
     </section>
     <section id="workflow-intro" class="card" hidden><h2 id="workflow-title"></h2><div id="workflow-guide"></div></section>
@@ -96,6 +98,87 @@
       <div id="model-preview" class="preview" aria-live="polite"></div>
     </section>
     <section class="card" aria-labelledby="result-title"><div class="section-head"><div><span class="step">04</span><h2 id="result-title">Sonuç</h2></div></div><div id="result" aria-live="polite"><p class="muted">Çözüm burada görünecek.</p></div></section>
+    <section id="business-allocation-section" class="card" aria-labelledby="business-alloc-title">
+      <div class="section-head">
+        <div><span class="step">P2-A</span><h2 id="business-alloc-title">İşletme Dosyası ile Kaynak Atama ve Optimizasyon</h2></div>
+        <button id="p2a-load-example-btn" type="button" class="subtle">Örnek Veri Yükle</button>
+      </div>
+      <p>Teknik kod veya formül yazmadan; CSV paketi, Excel (.xlsx), JSON veya ZIP arşivi yükleyerek çalışan/kaynak atama probleminizi doğrulayın ve CP-SAT ile optimize edin.</p>
+
+      <div class="actions" id="p2a-mode-tabs" role="tablist">
+        <button id="p2a-tab-single" type="button" class="subtle active" role="tab" aria-selected="true">Tekil Dosya Yükle (.xlsx / .zip / .json)</button>
+        <button id="p2a-tab-bundle" type="button" class="subtle" role="tab" aria-selected="false">Ayrı CSV Dosyaları Yükle</button>
+      </div>
+
+      <div id="p2a-single-panel" class="import-files">
+        <label for="p2a-single-file">Dosya Seçin (.xlsx, .zip veya .json)</label>
+        <input id="p2a-single-file" type="file" accept=".xlsx,.zip,.json">
+        <small>Azami dosya boyutu: 5 MB. Excel (.xlsx) için resources, tasks, costs (ve opsiyonel metadata) sayfaları bulunmalıdır.</small>
+      </div>
+
+      <div id="p2a-bundle-panel" class="grid two import-files" hidden>
+        <div>
+          <label for="p2a-resources-file">resources.csv (Zorunlu)</label>
+          <input id="p2a-resources-file" type="file" accept=".csv">
+          <small>resource_id, capacity, skills, min_workload, max_workload</small>
+        </div>
+        <div>
+          <label for="p2a-tasks-file">tasks.csv (Zorunlu)</label>
+          <input id="p2a-tasks-file" type="file" accept=".csv">
+          <small>task_id, workload, required_skills, allow_drop, drop_penalty, eligible_resources</small>
+        </div>
+        <div>
+          <label for="p2a-costs-file">costs.csv (Zorunlu)</label>
+          <input id="p2a-costs-file" type="file" accept=".csv">
+          <small>task_id, resource_id, cost</small>
+        </div>
+        <div>
+          <label for="p2a-metadata-file">metadata.csv (Opsiyonel)</label>
+          <input id="p2a-metadata-file" type="file" accept=".csv">
+          <small>schema_version, problem_id, drop_enabled, drop_option</small>
+        </div>
+      </div>
+
+      <div class="actions" style="margin-top: 14px;">
+        <span style="font-weight: 600; font-size: 0.9rem;">Örnek Şablonlar:</span>
+        <a href="/v1/business/allocation/template/excel" download="allocation-template.xlsx">Excel Şablonu (.xlsx)</a>
+        <a href="/v1/business/allocation/template/zip" download="allocation-template.zip">ZIP CSV Paketi (.zip)</a>
+        <a href="/v1/business/allocation/template/json" download="allocation-template.json">JSON Şablonu (.json)</a>
+        <a href="/v1/business/allocation/template/resources" download="resources.csv">resources.csv</a>
+        <a href="/v1/business/allocation/template/tasks" download="tasks.csv">tasks.csv</a>
+        <a href="/v1/business/allocation/template/costs" download="costs.csv">costs.csv</a>
+      </div>
+
+      <details id="p2a-solver-details" style="margin-top: 14px;">
+        <summary>Çözüm Yöntemi ve Parametreler (Varsayılan: Otomatik CP-SAT)</summary>
+        <div class="grid two" style="margin-top: 10px;">
+          <div>
+            <label for="p2a-solver-select">Çözücü</label>
+            <select id="p2a-solver-select">
+              <option value="auto">Otomatik (Önerilen: CP-SAT)</option>
+              <option value="cp_sat">CP-SAT (Kısıt Programlama)</option>
+              <option value="exact_reference">Kesin Çözüm (Küçük Modeller)</option>
+              <option value="classical_heuristic">Klasik Sezgisel</option>
+            </select>
+          </div>
+          <div>
+            <label for="p2a-time-limit">Zaman Sınırı (saniye, opsiyonel)</label>
+            <input id="p2a-time-limit" type="number" step="1" min="1" max="120" placeholder="Varsayılan: 30">
+          </div>
+        </div>
+      </details>
+
+      <div class="actions" style="margin-top: 18px;">
+        <button id="p2a-validate-btn" type="button">Veriyi Doğrula</button>
+        <button id="p2a-solve-btn" type="button" disabled>Optimizasyonu Başlat</button>
+        <button id="p2a-clear-btn" type="button" class="subtle">Temizle</button>
+      </div>
+
+      <div id="p2a-status" class="status" role="status" aria-live="polite">Lütfen bir dosya seçin veya örnek yükleyin.</div>
+      <div id="p2a-error" class="message error" role="alert" hidden></div>
+      <div id="p2a-preview" class="preview" aria-live="polite" hidden></div>
+      <div id="p2a-result" class="preview" aria-live="polite" hidden></div>
+    </section>
     <section class="card" aria-labelledby="json-title">
       <div class="section-head"><div><span class="step">05</span><h2 id="json-title">JSON ile Çöz ve Karşılaştır</h2></div></div>
       <p>Örnek problem seçin veya kendi kanonik problem JSON'unuzu yapıştırın. Sonuç bağımsız doğrulamadan geçmeden başarı olarak gösterilmez.</p>
