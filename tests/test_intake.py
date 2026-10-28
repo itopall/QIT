@@ -201,3 +201,61 @@ def test_cli(command, file):
     assert run.returncode == 0, run.stderr
     output = json.loads(run.stdout)
     assert output["status"] == "READY" if command == "model" else output["validation_status"] == "VALID"
+
+
+def test_p1_fields_strict_and_passthrough():
+    p1_data = dict(
+        RA,
+        required_skills={"A": ["python", "ml"], "B": ["sql"]},
+        available_skills={"R1": ["python", "ml"], "R2": ["sql", "java"]},
+        task_workload={"A": 3, "B": 2},
+        min_workload={"R1": 1, "R2": 0},
+        max_workload={"R1": 5, "R2": 4},
+    )
+    res_strict = modeled(p1_data, status="READY", classification="constrained_resource_allocation", strict=True)
+    assert not res_strict.unconsumed_fields
+    prob = res_strict.canonical_problem
+    assert isinstance(prob, ResourceAllocationProblem)
+    assert prob.required_skills == {"A": ["python", "ml"], "B": ["sql"]}
+    assert prob.available_skills == {"R1": ["python", "ml"], "R2": ["sql", "java"]}
+    assert prob.task_workload == {"A": 3, "B": 2}
+    assert prob.min_workload == {"R1": 1, "R2": 0}
+    assert prob.max_workload == {"R1": 5, "R2": 4}
+
+    # Canonical to_dict() passthrough with strict=True
+    canonical_dict = prob.to_dict()
+    res_passthrough = modeled(canonical_dict, status="READY", strict=True)
+    assert res_passthrough.canonical_problem == prob
+    assert res_passthrough.normalized_input == canonical_dict
+
+
+@pytest.mark.parametrize(
+    "alias_key,canonical_key,val,conflict_val",
+    [
+        ("task_skills", "required_skills", {"A": ["python"], "B": []}, {"A": ["java"], "B": []}),
+        ("resource_skills", "available_skills", {"R1": ["python"], "R2": []}, {"R1": ["go"], "R2": []}),
+        ("skills", "available_skills", {"R1": ["python"], "R2": []}, {"R1": ["go"], "R2": []}),
+        ("task_workloads", "task_workload", {"A": 2, "B": 3}, {"A": 9, "B": 3}),
+        ("workload", "task_workload", {"A": 2, "B": 3}, {"A": 9, "B": 3}),
+        ("workloads", "task_workload", {"A": 2, "B": 3}, {"A": 9, "B": 3}),
+        ("min_workloads", "min_workload", {"R1": 1, "R2": 0}, {"R1": 2, "R2": 0}),
+        ("resource_min_workload", "min_workload", {"R1": 1, "R2": 0}, {"R1": 2, "R2": 0}),
+        ("resource_min_workloads", "min_workload", {"R1": 1, "R2": 0}, {"R1": 2, "R2": 0}),
+        ("max_workloads", "max_workload", {"R1": 5, "R2": 4}, {"R1": 3, "R2": 4}),
+        ("resource_max_workload", "max_workload", {"R1": 5, "R2": 4}, {"R1": 3, "R2": 4}),
+        ("resource_max_workloads", "max_workload", {"R1": 5, "R2": 4}, {"R1": 3, "R2": 4}),
+    ],
+)
+def test_p1_field_aliases_and_collisions(alias_key, canonical_key, val, conflict_val):
+    aliased = dict(RA, **{alias_key: copy.deepcopy(val)})
+    res = modeled(aliased, status="READY", strict=True)
+    assert getattr(res.canonical_problem, canonical_key) == val
+    assert {"from": alias_key, "to": canonical_key} in res.field_mappings
+
+    # Matching alias and canonical value succeeds
+    both_same = dict(RA, **{alias_key: copy.deepcopy(val), canonical_key: copy.deepcopy(val)})
+    modeled(both_same, status="READY", strict=True)
+
+    # Conflicting alias and canonical value fails closed
+    both_conflict = dict(RA, **{alias_key: copy.deepcopy(val), canonical_key: copy.deepcopy(conflict_val)})
+    modeled(both_conflict, status="INVALID", strict=True)

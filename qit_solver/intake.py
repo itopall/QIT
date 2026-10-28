@@ -18,7 +18,17 @@ RA_FIELDS = {"tasks": "tasks", "items": "tasks", "resources": "resources",
              "task_eligibility": "task_eligibility", "eligible_resources": "task_eligibility",
              "drop_enabled": "drop_enabled", "allow_unassigned": "drop_enabled",
              "drop_penalties": "drop_penalties", "unassigned_penalty": "drop_penalties",
-             "drop_option": "drop_option", "metadata": "metadata"}
+             "drop_option": "drop_option",
+             "required_skills": "required_skills", "task_skills": "required_skills",
+             "available_skills": "available_skills", "resource_skills": "available_skills",
+             "skills": "available_skills",
+             "task_workload": "task_workload", "task_workloads": "task_workload",
+             "workload": "task_workload", "workloads": "task_workload",
+             "min_workload": "min_workload", "min_workloads": "min_workload",
+             "resource_min_workload": "min_workload", "resource_min_workloads": "min_workload",
+             "max_workload": "max_workload", "max_workloads": "max_workload",
+             "resource_max_workload": "max_workload", "resource_max_workloads": "max_workload",
+             "metadata": "metadata"}
 SCHED_FIELDS = {"jobs": "jobs", "operations": "jobs", "machines": "machines",
                 "workers": "machines", "processing_times": "processing_times",
                 "durations": "processing_times", "job_eligibility": "job_eligibility",
@@ -212,6 +222,11 @@ def intake(data: Any, *, strict: bool = False) -> IntakeResult:
                 drop_option=normalized.get("drop_option", "DROP"),
                 drop_penalties=normalized.get("drop_penalties"),
                 task_eligibility=normalized.get("task_eligibility"),
+                required_skills=normalized.get("required_skills"),
+                available_skills=normalized.get("available_skills"),
+                task_workload=normalized.get("task_workload"),
+                min_workload=normalized.get("min_workload"),
+                max_workload=normalized.get("max_workload"),
                 metadata=normalized.get("metadata"))
         else:
             canonical = SchedulingProblem(
