@@ -25,6 +25,7 @@ from qit_solver.constants import (
     AUTO_SOLVER_ID,
     CLASSICAL_HEURISTIC_SOLVER_ID,
     COMPARE_MODE,
+    CP_SAT_SOLVER_ID,
     DEFAULT_EXACT_SAFETY_GUARD,
     DEFAULT_EXACT_SEARCH_SPACE_LIMIT,
     EXACT_REFERENCE_SOLVER_ID,
@@ -249,20 +250,32 @@ def test_duplicate_registry_id_rejected():
         registry.register(dup)
 
 
-# 7. Task 2 auto small -> exact still works
+# 7. Task 2 auto small -> CP-SAT by default, exact_reference when prefer_cp_sat=False
 def test_task2_auto_small_selects_exact():
     prob = make_problem_fixture(num_tasks=3, num_resources=2, drop_enabled=True)
-    res = solve(prob, solver_id=AUTO_SOLVER_ID, threshold=100)
+    default_res = solve(prob, solver_id=AUTO_SOLVER_ID, threshold=100)
+    assert default_res.solver_id == CP_SAT_SOLVER_ID
+    assert default_res.is_feasible is True
+    assert default_res.validation_status == "VALID"
+    assert default_res.metadata["selected_solver"] == CP_SAT_SOLVER_ID
+
+    res = solve(prob, solver_id=AUTO_SOLVER_ID, threshold=100, prefer_cp_sat=False)
     assert res.solver_id == EXACT_REFERENCE_SOLVER_ID
     assert res.is_feasible is True
     assert res.validation_status == "VALID"
     assert res.metadata["selected_solver"] == EXACT_REFERENCE_SOLVER_ID
 
 
-# 8. Task 2 auto large -> heuristic still works
+# 8. Task 2 auto large -> CP-SAT by default, classical_heuristic when prefer_cp_sat=False
 def test_task2_auto_large_selects_heuristic():
     prob = make_problem_fixture(num_tasks=10, num_resources=3, drop_enabled=True)
-    res = solve(prob, solver_id=AUTO_SOLVER_ID, threshold=1000)
+    default_res = solve(prob, solver_id=AUTO_SOLVER_ID, threshold=1000)
+    assert default_res.solver_id == CP_SAT_SOLVER_ID
+    assert default_res.is_feasible is True
+    assert default_res.validation_status == "VALID"
+    assert default_res.metadata["selected_solver"] == CP_SAT_SOLVER_ID
+
+    res = solve(prob, solver_id=AUTO_SOLVER_ID, threshold=1000, prefer_cp_sat=False)
     assert res.solver_id == CLASSICAL_HEURISTIC_SOLVER_ID
     assert res.is_feasible is True
     assert res.validation_status == "VALID"
@@ -708,7 +721,7 @@ def test_cli_default_auto_works(tmp_path):
         check=True,
     )
     out = json.loads(proc.stdout)
-    assert out["solver_id"] == "exact_reference"
+    assert out["solver_id"] == "cp_sat"
     assert out["metadata"]["requested_solver"] == "auto"
 
 

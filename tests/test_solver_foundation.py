@@ -317,13 +317,17 @@ def test_end_to_end_solve():
 
     assert result.problem_id == "prob_valid_01"
     assert result.problem_type == "constrained_resource_allocation"
-    assert result.solver_id == "exact_reference"
+    assert result.solver_id == "cp_sat"
     assert result.solver_status == "OPTIMAL"
     assert result.is_feasible
     assert result.validation_status == "VALID"
     assert result.recalculated_objective == result.solver_reported_objective
     assert result.resource_usage["R1"] <= prob.capacities["R1"]
     assert result.resource_usage["R2"] <= prob.capacities["R2"]
+
+    exact_result = solve(prob, prefer_cp_sat=False)
+    assert exact_result.solver_id == "exact_reference"
+    assert exact_result.recalculated_objective == result.recalculated_objective
 
 
 # 13. CLI smoke test

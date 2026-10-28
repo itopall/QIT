@@ -85,7 +85,8 @@ def test_guided_browser_workforce_and_production():
             page.wait_for_function("document.querySelector('#run-scenario') !== null")
             result = page.locator('#result').inner_text()
             assert 'Paketleme' in result and 'Ayşe' in result and 'Ceza puanı' in result
-            assert 'Kesin Çözüm:' in result and 'Karar Özeti' in result
+            assert 'CP-SAT:' in result and 'Karar Özeti' in result
+            assert 'Kesin Çözüm:' in page.evaluate("solverExplanation({solver:'exact_reference', optimality_status:'PROVEN_MODEL_OPTIMUM'})")
             assert 'global optimum olduğu kanıtlanmamıştır' in page.evaluate("solverExplanation({solver:'classical_heuristic'})")
             quantum_words = page.evaluate("solverExplanation({solver:'quantum_local'})")
             assert 'Deneysel Kuantum' in quantum_words and 'bağımsız olarak doğrulanmıştır' in quantum_words

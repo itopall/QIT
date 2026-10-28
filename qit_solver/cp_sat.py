@@ -4,16 +4,28 @@ from __future__ import annotations
 
 from decimal import Decimal
 from fractions import Fraction
+import importlib.util
 import math
 import time
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 try:
-    from ortools.sat.python import cp_model
-    HAS_ORTOOLS = True
-except ImportError:
-    cp_model = None
+    HAS_ORTOOLS = importlib.util.find_spec("ortools") is not None
+except (ModuleNotFoundError, ValueError):
     HAS_ORTOOLS = False
+
+cp_model: Any = None
+
+
+def _get_cp_model() -> Any:
+    """Lazily import ortools.sat.python.cp_model on first CP-SAT use."""
+    global cp_model
+    if not HAS_ORTOOLS:
+        return None
+    if cp_model is None:
+        from ortools.sat.python import cp_model as _cp_model
+        cp_model = _cp_model
+    return cp_model
 
 
 def is_ortools_available() -> bool:
@@ -114,6 +126,7 @@ def build_cp_sat_model(
         4. Eligibility restrictions: x[t, o] defined only for options in problem.get_eligible_options(t).
         5. Exact canonical objective minimization: sum_{t, o} c(t, o) * x[t, o] using verified integer coefficients.
     """
+    _get_cp_model()
     if not HAS_ORTOOLS or cp_model is None:
         raise SolverExecutionError(
             "Google OR-Tools is not installed or unavailable; cannot build CP-SAT model."
@@ -228,6 +241,7 @@ def solve_cp_sat(
             f"CP-SAT solver adapter only supports 'constrained_resource_allocation', got '{problem.problem_type}'."
         )
 
+    _get_cp_model()
     if not HAS_ORTOOLS or cp_model is None:
         raise SolverExecutionError(
             "Google OR-Tools is not installed or unavailable; cannot execute CP-SAT solver."
