@@ -558,10 +558,11 @@ def _read_csv_table(
     max_rows = ROW_LIMITS[kind]
     try:
         for values in reader:
-            row_idx = len(rows) + 1
+            record_num = len(rows) + 1
+            row_idx = reader.line_num
             line_stream.record_bytes = 0
             line_stream.current_row = row_idx + 1
-            if row_idx > max_rows + 1:
+            if record_num > max_rows + 1:
                 _err(
                     "INVALID_IMPORT_SCHEMA" if kind == "metadata" else "IMPORT_ROW_LIMIT",
                     "Metadata en fazla 1 veri satırı içerebilir."
@@ -592,7 +593,7 @@ def _read_csv_table(
         _err(
             "INVALID_CSV_FORMAT",
             "CSV biçimi bozuk veya tırnaklama kurallarına uymuyor.",
-            {"file": filename, "sheet": kind, "row": len(rows) + 1},
+            {"file": filename, "sheet": kind, "row": reader.line_num or (len(rows) + 1)},
         )
         raise AssertionError from exc
 
@@ -1749,7 +1750,8 @@ def _build_canonical_from_tables(
                 )
             task_allow_drop_map[tid] = False
         else:
-            if explicit_allow_drop is False:
+            effective_allow_drop = explicit_allow_drop if explicit_allow_drop is not None else True
+            if not effective_allow_drop:
                 if penalty_val is not None:
                     dp_entry = rec["drop_penalty"]
                     _err(
@@ -1766,12 +1768,12 @@ def _build_canonical_from_tables(
                         value=dp_entry.value,
                     )
                 task_allow_drop_map[tid] = False
-            elif explicit_allow_drop is True:
+            else:
                 if penalty_val is None:
                     err_entry = rec.get("drop_penalty", tid_entry)
                     _err(
                         "DROP_POLICY_VIOLATION",
-                        f"allow_drop=true olan görev '{tid}' için drop_penalty zorunludur.",
+                        f"allow_drop etkin olan görev '{tid}' için drop_penalty zorunludur.",
                         {
                             "file": task_file,
                             "sheet": task_sheet,
@@ -1784,12 +1786,6 @@ def _build_canonical_from_tables(
                 assert penalty_val is not None
                 task_allow_drop_map[tid] = True
                 drop_penalties_map[tid] = penalty_val
-            else:
-                if penalty_val is not None:
-                    task_allow_drop_map[tid] = True
-                    drop_penalties_map[tid] = penalty_val
-                else:
-                    task_allow_drop_map[tid] = False
 
         if "eligible_resources" in rec:
             el_entry = rec["eligible_resources"]

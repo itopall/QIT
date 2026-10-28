@@ -69,8 +69,8 @@ EQUIVALENCE_VECTORS: dict[str, dict[str, Any]] = {
                 {"resource_id": "R2", "capacity": 1},
             ],
             "tasks": [
-                {"task_id": "T1"},
-                {"task_id": "T2"},
+                {"task_id": "T1", "drop_penalty": 50},
+                {"task_id": "T2", "drop_penalty": 50},
             ],
             "costs": [
                 {"task_id": "T1", "resource_id": "R1", "cost": 10},
@@ -91,9 +91,10 @@ EQUIVALENCE_VECTORS: dict[str, dict[str, Any]] = {
             },
             "drop_enabled": True,
             "drop_option": "DROP",
+            "drop_penalties": {"T1": 50.0, "T2": 50.0},
             "task_eligibility": {
-                "T1": ["R1", "R2"],
-                "T2": ["R1", "R2"],
+                "T1": ["R1", "R2", "DROP"],
+                "T2": ["R1", "R2", "DROP"],
             },
         },
     },
@@ -324,11 +325,48 @@ EQUIVALENCE_VECTORS: dict[str, dict[str, Any]] = {
             "task_workload": {"T1": 1},
         },
     },
+    "V06_MANDATORY_TASKS_ALLOW_DROP_FALSE": {
+        "payload": {
+            "resources": [
+                {"resource_id": "R1", "capacity": 2},
+                {"resource_id": "R2", "capacity": 1},
+            ],
+            "tasks": [
+                {"task_id": "T1", "allow_drop": False},
+                {"task_id": "T2", "allow_drop": False},
+            ],
+            "costs": [
+                {"task_id": "T1", "resource_id": "R1", "cost": 10},
+                {"task_id": "T1", "resource_id": "R2", "cost": 20},
+                {"task_id": "T2", "resource_id": "R1", "cost": 15},
+                {"task_id": "T2", "resource_id": "R2", "cost": 5},
+            ],
+        },
+        "expected_canonical": {
+            "problem_id": DEFAULT_PROBLEM_ID,
+            "problem_type": "constrained_resource_allocation",
+            "tasks": ["T1", "T2"],
+            "resources": ["R1", "R2"],
+            "capacities": {"R1": 2, "R2": 1},
+            "cost_matrix": {
+                "T1": {"R1": 10.0, "R2": 20.0},
+                "T2": {"R1": 15.0, "R2": 5.0},
+            },
+            "drop_enabled": True,
+            "drop_option": "DROP",
+            "task_eligibility": {
+                "T1": ["R1", "R2"],
+                "T2": ["R1", "R2"],
+            },
+        },
+    },
 }
 
 PINNED_DIGESTS: dict[str, str] = {
+    # V01: Omitted allow_drop under default drop_enabled=True resolves to effective_allow_drop=True
+    # and requires explicit drop_penalty (50.0), appending DROP to task_eligibility.
     "V01_MINIMAL_DEFAULTS": (
-        "QIT_BIZ_V1:4b509502dcd746acf64ec0f338cf4515637207da2c2c71440698de6a3fe2eab1"
+        "QIT_BIZ_V1:5eb375120a0f5574664625c33f36c682f0042a7f70f998cf545d83d7c732141b"
     ),
     "V02_SKILLS_AND_MIXED_ALLOW_DROP": (
         "QIT_BIZ_V1:21f67457fe2a44854ef35289e9ebb75b5b31da1a178f098546133a249121e67b"
@@ -341,6 +379,10 @@ PINNED_DIGESTS: dict[str, str] = {
     ),
     "V05_UNICODE_NFKC_AND_WHITESPACE_NORMALIZATION": (
         "QIT_BIZ_V1:a1b98fd13cab2382b4ab1543eac106fe3863350792a853f5acefcdf2c3f216e8"
+    ),
+    # V06: Explicit allow_drop=False under default drop_enabled=True keeps tasks mandatory without DROP.
+    "V06_MANDATORY_TASKS_ALLOW_DROP_FALSE": (
+        "QIT_BIZ_V1:4b509502dcd746acf64ec0f338cf4515637207da2c2c71440698de6a3fe2eab1"
     ),
 }
 
@@ -829,6 +871,139 @@ def test_n20_allow_drop_true_missing_drop_penalty_rejected():
     )
 
 
+def _build_drop_policy_payload(
+    *,
+    drop_enabled: bool,
+    allow_drop_state: str,  # "omitted", "empty", "true", "false"
+    drop_penalty_state: str,  # "omitted", "empty", "present"
+) -> dict[str, Any]:
+    task_row: dict[str, Any] = {"task_id": "T1"}
+    if allow_drop_state == "empty":
+        task_row["allow_drop"] = None
+    elif allow_drop_state == "true":
+        task_row["allow_drop"] = True
+    elif allow_drop_state == "false":
+        task_row["allow_drop"] = False
+
+    if drop_penalty_state == "empty":
+        task_row["drop_penalty"] = None
+    elif drop_penalty_state == "present":
+        task_row["drop_penalty"] = 75.5
+
+    return {
+        "metadata": {
+            "schema_version": "QITBusinessIngestionV1",
+            "problem_id": "drop_matrix_test",
+            "drop_enabled": drop_enabled,
+        },
+        "resources": [
+            {"resource_id": "R1", "capacity": 1},
+            {"resource_id": "R2", "capacity": 1},
+        ],
+        "tasks": [task_row],
+        "costs": [
+            {"task_id": "T1", "resource_id": "R1", "cost": 10.0},
+            {"task_id": "T1", "resource_id": "R2", "cost": 20.0},
+        ],
+    }
+
+
+def _ingest_in_format(payload: dict[str, Any], fmt: str):
+    if fmt == "csv":
+        return ingest_p2a_csv(export_p2a_csv_bundle(payload))
+    if fmt == "xlsx":
+        return ingest_p2a_xlsx(("matrix.xlsx", export_p2a_xlsx_bytes(payload)))
+    if fmt == "json":
+        return ingest_p2a_json(json.dumps(payload), filename="matrix.json")
+    raise ValueError(fmt)
+
+
+@pytest.mark.parametrize("fmt", ["csv", "xlsx", "json"])
+@pytest.mark.parametrize(
+    ("drop_enabled", "allow_drop_state", "drop_penalty_state", "expected_eligibility", "expected_penalties"),
+    [
+        (True, "omitted", "present", ["R1", "R2", "DROP"], {"T1": 75.5}),
+        (True, "empty", "present", ["R1", "R2", "DROP"], {"T1": 75.5}),
+        (True, "true", "present", ["R1", "R2", "DROP"], {"T1": 75.5}),
+        (True, "false", "omitted", ["R1", "R2"], None),
+        (True, "false", "empty", ["R1", "R2"], None),
+        (False, "omitted", "omitted", ["R1", "R2"], None),
+        (False, "empty", "empty", ["R1", "R2"], None),
+        (False, "false", "omitted", ["R1", "R2"], None),
+        (False, "false", "empty", ["R1", "R2"], None),
+    ],
+)
+def test_n20b_drop_policy_valid_matrix_csv_xlsx_json(
+    fmt: str,
+    drop_enabled: bool,
+    allow_drop_state: str,
+    drop_penalty_state: str,
+    expected_eligibility: list[str],
+    expected_penalties: dict[str, float] | None,
+):
+    payload = _build_drop_policy_payload(
+        drop_enabled=drop_enabled,
+        allow_drop_state=allow_drop_state,
+        drop_penalty_state=drop_penalty_state,
+    )
+    res = _ingest_in_format(payload, fmt)
+    assert res.valid is True
+    assert res.canonical_problem.drop_enabled is drop_enabled
+    assert res.canonical_problem.task_eligibility == {"T1": expected_eligibility}
+    assert res.canonical_problem.drop_penalties == expected_penalties
+
+
+@pytest.mark.parametrize("fmt", ["csv", "xlsx", "json"])
+@pytest.mark.parametrize(
+    ("drop_enabled", "allow_drop_state", "drop_penalty_state", "expected_column", "expected_cell", "expected_field"),
+    [
+        # drop_enabled=True, allow_drop omitted/empty/true => effective_allow_drop=True => missing/empty drop_penalty must fail closed
+        (True, "omitted", "omitted", "drop_penalty", "A2", "drop_penalty"),
+        (True, "omitted", "empty", "drop_penalty", "B2", "drop_penalty"),
+        (True, "empty", "omitted", "drop_penalty", "A2", "drop_penalty"),
+        (True, "empty", "empty", "drop_penalty", "C2", "drop_penalty"),
+        (True, "true", "omitted", "drop_penalty", "A2", "drop_penalty"),
+        (True, "true", "empty", "drop_penalty", "C2", "drop_penalty"),
+        # drop_enabled=True, allow_drop=False + drop_penalty present => DROP_POLICY_VIOLATION on drop_penalty
+        (True, "false", "present", "drop_penalty", "C2", "drop_penalty"),
+        # drop_enabled=False + allow_drop=True or drop_penalty present => DROP_POLICY_VIOLATION
+        (False, "true", "omitted", "allow_drop", "B2", "allow_drop"),
+        (False, "true", "empty", "allow_drop", "B2", "allow_drop"),
+        (False, "true", "present", "allow_drop", "B2", "allow_drop"),
+        (False, "omitted", "present", "drop_penalty", "B2", "drop_penalty"),
+        (False, "empty", "present", "drop_penalty", "C2", "drop_penalty"),
+        (False, "false", "present", "drop_penalty", "C2", "drop_penalty"),
+    ],
+)
+def test_n20c_drop_policy_error_matrix_csv_xlsx_json(
+    fmt: str,
+    drop_enabled: bool,
+    allow_drop_state: str,
+    drop_penalty_state: str,
+    expected_column: str,
+    expected_cell: str,
+    expected_field: str,
+):
+    payload = _build_drop_policy_payload(
+        drop_enabled=drop_enabled,
+        allow_drop_state=allow_drop_state,
+        drop_penalty_state=drop_penalty_state,
+    )
+    expected_file = {"csv": "tasks.csv", "xlsx": "matrix.xlsx", "json": "matrix.json"}[fmt]
+    with pytest.raises(P2AIngestionError) as exc:
+        _ingest_in_format(payload, fmt)
+    _assert_issue_contract(
+        exc,
+        expected_code="DROP_POLICY_VIOLATION",
+        expected_file=expected_file,
+        expected_sheet="tasks",
+        expected_row=2,
+        expected_column=expected_column,
+        expected_cell=expected_cell,
+        expected_field=expected_field,
+    )
+
+
 def test_n21_drop_option_in_eligible_resources_or_costs_rejected():
     payload = _base_valid_payload()
     payload["tasks"][0]["eligible_resources"] = "R1, DROP"
@@ -1133,7 +1308,7 @@ def test_n33_file_cell_and_row_limits():
 def test_n34_exact_scale_ceiling_500_tasks_100_resources_50000_costs():
     """Verify maximum allowed scale (500 tasks, 100 resources, 50,000 cost rows) succeeds, and 50,001 fails."""
     res_rows = [["resource_id", "capacity"]] + [[f"R{r:03d}", "10"] for r in range(MAX_RESOURCES)]
-    task_rows = [["task_id", "workload"]] + [[f"T{t:03d}", "1"] for t in range(MAX_TASKS)]
+    task_rows = [["task_id", "workload", "allow_drop"]] + [[f"T{t:03d}", "1", "false"] for t in range(MAX_TASKS)]
     cost_rows = [["task_id", "resource_id", "cost"]]
     for t in range(MAX_TASKS):
         tid = f"T{t:03d}"
@@ -1182,3 +1357,69 @@ def test_n35_isolated_subprocess_worker_success_and_resource_limits(monkeypatch)
         asyncio.run(ingest_p2a_isolated(files))
     assert exc.value.code == "IMPORT_RESOURCE_LIMIT"
     assert exc.value.status == 413
+
+
+def test_n36_csv_multiline_quoted_cell_physical_line_number_and_logical_row_limit():
+    """Verify csv.reader.line_num preserves physical CSV line numbers while ROW_LIMITS uses logical records."""
+    from qit_solver.business.p2a_ingestion import _read_csv_table
+
+    # 1. Multiline quoted cell in record 1 (physical lines 2-3) shifts record 2 to physical line 4:
+    # An invalid integer in record 2 must report physical row=4, cell='B4' (not logical row=3).
+    files = export_p2a_csv_bundle(_base_valid_payload())
+    multiline_resources_csv = (
+        "resource_id,capacity,skills\r\n"
+        "\"R1\r\nLine2\",2,python\r\n"
+        "R2,-5,sql\r\n"
+    ).encode("utf-8")
+    parsed_rows = _read_csv_table(multiline_resources_csv, "resources", "resources.csv", IngestionBudget())
+    assert len(parsed_rows) == 3  # 1 header + 2 logical records
+    assert parsed_rows[0][0].row == 1
+    assert parsed_rows[1][0].row == 3
+    assert parsed_rows[2][0].row == 4
+    assert parsed_rows[2][1].cell == "B4"
+
+    # If record 1 (physical lines 2-3) has a control char (newline) in skills, it is reported at physical row=3, cell='C3':
+    files["resources"] = ("resources.csv", (
+        "resource_id,capacity,skills\r\n"
+        "R1,2,\"python,\r\nml\"\r\n"
+        "R2,2,sql\r\n"
+    ).encode("utf-8"))
+    with pytest.raises(P2AIngestionError) as exc_line:
+        ingest_p2a_csv(files)
+    _assert_issue_contract(
+        exc_line,
+        expected_code="INVALID_LIST_FORMAT",
+        expected_file="resources.csv",
+        expected_sheet="resources",
+        expected_row=3,
+        expected_column="skills",
+        expected_cell="C3",
+        expected_field="skills",
+    )
+
+    # 2. Metadata has ROW_LIMITS["metadata"] == 1 logical data record.
+    # A single logical data record spanning 3 physical lines (lines 2..4) must NOT trigger metadata row-limit error in _read_csv_table,
+    # whereas a second logical data record on physical line 4 MUST trigger INVALID_IMPORT_SCHEMA at physical row=4, cell='A4'.
+    one_logical_multiline_meta = (
+        "schema_version,problem_id\r\n"
+        "QITBusinessIngestionV1,\"multi\r\nline\r\nid\"\r\n"
+    ).encode("utf-8")
+    meta_rows = _read_csv_table(one_logical_multiline_meta, "metadata", "metadata.csv", IngestionBudget())
+    assert len(meta_rows) == 2  # 1 header + 1 logical data row (spanning physical lines 2..4)
+    assert meta_rows[1][0].row == 4
+
+    two_logical_meta = (
+        "schema_version,problem_id\r\n"
+        "QITBusinessIngestionV1,\"multi\r\nline\"\r\n"
+        "QITBusinessIngestionV1,second_row\r\n"
+    ).encode("utf-8")
+    with pytest.raises(P2AIngestionError) as exc_meta_limit:
+        _read_csv_table(two_logical_meta, "metadata", "metadata.csv", IngestionBudget())
+    _assert_issue_contract(
+        exc_meta_limit,
+        expected_code="INVALID_IMPORT_SCHEMA",
+        expected_file="metadata.csv",
+        expected_sheet="metadata",
+        expected_row=4,
+        expected_cell="A4",
+    )
