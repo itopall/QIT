@@ -181,6 +181,53 @@
       <div id="p2a-error" class="message error" role="alert" hidden></div>
       <div id="p2a-preview" class="preview" aria-live="polite" hidden></div>
       <div id="p2a-result" class="preview" aria-live="polite" hidden></div>
+
+      <!-- İnteraktif 4 Tablolu Düzenleyici (P2-B/S2 What-If) -->
+      <div id="p2a-editor-container" class="card" style="margin-top: 18px; border: 1px solid #b8d4c2; background: #fbfdfb;" hidden>
+        <div class="section-head" style="margin-bottom: 10px;">
+          <div>
+            <h3 style="margin: 0;">İnteraktif Veri Düzenleyici (P2-A Tabloları & What-If)</h3>
+            <span id="p2a-modified-badge" class="p2a-badge" hidden>0 Değişiklik</span>
+          </div>
+          <div class="actions">
+            <button id="p2a-reset-edits-btn" type="button" class="subtle" title="Tüm hücreleri temel senaryo değerlerine geri döndürür" disabled>Değişiklikleri Sıfırla</button>
+          </div>
+        </div>
+        <p class="muted" style="margin-top: 0; font-size: 0.9rem;">
+          Aşağıdaki 4 tablonun hücrelerini doğrudan düzenleyebilir, senaryoyu yeniden doğrulayıp çözebilir ve temel senaryo ile karşılaştırabilirsiniz.
+        </p>
+
+        <div id="p2a-table-tabs" class="actions" role="tablist" style="margin-bottom: 14px;">
+          <button id="p2a-tab-resources" type="button" class="subtle active" role="tab" aria-selected="true">1. Kaynaklar (resources)</button>
+          <button id="p2a-tab-tasks" type="button" class="subtle" role="tab" aria-selected="false">2. Görevler (tasks)</button>
+          <button id="p2a-tab-costs" type="button" class="subtle" role="tab" aria-selected="false">3. Maliyetler (costs)</button>
+          <button id="p2a-tab-metadata" type="button" class="subtle" role="tab" aria-selected="false">4. Üst Veri (metadata)</button>
+        </div>
+
+        <div id="p2a-panel-resources" role="tabpanel" class="table-scroll"></div>
+        <div id="p2a-panel-tasks" role="tabpanel" class="table-scroll" hidden></div>
+        <div id="p2a-panel-costs" role="tabpanel" class="table-scroll" hidden></div>
+        <div id="p2a-panel-metadata" role="tabpanel" class="table-scroll" hidden></div>
+
+        <div class="actions" style="margin-top: 16px; border-top: 1px solid #d9e3dc; padding-top: 14px;">
+          <button id="p2a-whatif-validate-btn" type="button">Alternatif Senaryoyu Doğrula</button>
+          <button id="p2a-whatif-solve-btn" type="button" disabled>Alternatifi Çöz ve Karşılaştır</button>
+        </div>
+      </div>
+
+      <!-- Alternatif Senaryo Sonucu -->
+      <div id="p2a-whatif-result" class="preview" aria-live="polite" hidden></div>
+
+      <!-- Karşılaştırma Paneli (What-If Sonuç Karşılaştırması) -->
+      <div id="p2a-comparison-container" class="card" style="margin-top: 18px; border: 2px solid #126545; background: #fff;" hidden>
+        <div class="section-head" style="margin-bottom: 12px;">
+          <div>
+            <h3 style="margin: 0;">Temel ve Alternatif Senaryo Karşılaştırması</h3>
+          </div>
+        </div>
+        <div id="p2a-comparison-summary" class="preview"></div>
+        <div id="p2a-comparison-diff" class="table-scroll" style="margin-top: 16px;"></div>
+      </div>
     </section>
     <section class="card" aria-labelledby="json-title">
       <div class="section-head"><div><span class="step">05</span><h2 id="json-title">JSON ile Çöz ve Karşılaştır</h2></div></div>

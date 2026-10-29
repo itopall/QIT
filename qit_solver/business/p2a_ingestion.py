@@ -304,6 +304,7 @@ class P2AIngestionResult:
     canonical_digest: str
     hash_domain: str
     counts: dict[str, int]
+    canonical_tables: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     issues: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -315,6 +316,7 @@ class P2AIngestionResult:
             "canonical_digest": self.canonical_digest,
             "hash_domain": self.hash_domain,
             "counts": dict(self.counts),
+            "canonical_tables": dict(self.canonical_tables),
             "issues": list(self.issues),
         }
 
@@ -2006,6 +2008,23 @@ def _build_canonical_from_tables(
     problem = modeled.canonical_problem
     sha_hex = canonical_sha256_hex(problem)
     digest_str = f"{HASH_DOMAIN_PREFIX}{sha_hex}"
+
+    canonical_tables: dict[str, list[dict[str, Any]]] = {}
+    for kind in ALL_TABLES:
+        rows = []
+        for rec in table_records.get(kind, []):
+            row_dict = {col: entry.value for col, entry in rec.items()}
+            rows.append(row_dict)
+        canonical_tables[kind] = rows
+
+    if not canonical_tables.get("metadata"):
+        canonical_tables["metadata"] = [{
+            "schema_version": SCHEMA_VERSION,
+            "problem_id": problem.problem_id,
+            "drop_enabled": problem.drop_enabled,
+            "drop_option": problem.drop_option,
+        }]
+
     return P2AIngestionResult(
         valid=True,
         schema_version=SCHEMA_VERSION,
@@ -2018,6 +2037,7 @@ def _build_canonical_from_tables(
             "tasks": len(task_ids),
             "costs": len(table_records["costs"]),
         },
+        canonical_tables=canonical_tables,
         issues=[],
     )
 

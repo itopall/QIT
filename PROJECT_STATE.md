@@ -29,15 +29,20 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **Merge Commit SHA:** `5a28a598d22099d10d65a054f8d0bc4acd3c35fe`
   - **İçerik:** `RLIMIT_AS 128 MB` sanal adres tavanı altında alt-sürecin dinamik yükleme veya başlatma aşamasında sessizce çökmesi durumunda fail-closed 500 (`solver_execution_failed`), açık `MemoryError` durumunda ise 507 (`solver_resource_limit`) üretmesi semantiği korundu; deterministik mock testleri eklendi.
 
-### Aktif P2-B Pilot Hazırlık Aşaması (Issue #20 & #21)
+- **TASK_P2B_S1_PILOT_UI_GUIDE (Pilot UI Sadeleştirme & Türkçe Kılavuz):** **ACCEPTED / MERGED**.
+  - **PR:** #22 (`task/TASK_P2B_S1_PILOT_UI_GUIDE`)
+  - **Merge Commit SHA:** `7938da8b9876362af78f0b89d3e60adfb3e1c89f`
+  - **İçerik:** Web UI üzerinde "İşleri çalışanlara dağıt" tıklandığında veya klavyeden seçildiğinde doğrudan modern P2-A Tabular Model paneline odaklanma (`document.activeElement.id === 'business-allocation-section'`) ve görünür alana kaydırma sağlandı. Eski form `#jump-to-p2a-btn` banner'ı ile korundu. `docs/user_guide_tr.md` ve `docs/pilot_checklist_tr.md` güncellendi.
+- **TASK_P2B_S2_WHATIF_COMPARISON (İnteraktif Tabular Düzenleme & What-If Karşılaştırması):** **IN REVIEW / DRAFT PR**.
+  - **Issue:** #23 (`[P2-B/S2] İnteraktif P2-A tablo düzenleme ve What-If senaryo karşılaştırması`)
+  - **Branch:** `task/TASK_P2B_S2_WHATIF_COMPARISON`
+  - **İçerik:** 4 tablolu (`resources`, `tasks`, `costs`, `metadata`) interaktif hücre düzenleme, `.p2a-cell-modified` rozeti, sıfırlama (`handleResetEdits`), alternatif senaryoyu bağımsız doğrulama (`handleWhatIfValidate`), CP-SAT ile çözme (`handleWhatIfSolve`), temel-alternatif metrik karşılaştırması (maliyet, durum, fark, atanan/düşürülen işler), görev atama diff tablosu, fail-closed hata konumu vurgulama (`.p2a-cell-error`) ve temel senaryo dokunulmazlığı.
+
+### Aktif P2-B Pilot Hazırlık Aşaması (Issue #20, #21, #23)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
-  1. *Dilim 1 (P2-B/S1):* Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme (İş gücü yönlendirme, Türkçe kılavuz/pilot checklist uyumu, kanonik handoff). [Aktif — Issue #21 / PR #22].
-  2. *Dilim 2 (P2-B/S2):* İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru (UI üzerinde doğrudan hücre düzenleme, senaryo çözümü ve temel çözümle yan yana karşılaştırma).
+  1. *Dilim 1 (P2-B/S1):* Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme (İş gücü yönlendirme, Türkçe kılavuz/pilot checklist uyumu, kanonik handoff). [Merge edildi — Issue #21 / PR #22].
+  2. *Dilim 2 (P2-B/S2):* İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru (UI üzerinde doğrudan hücre düzenleme, senaryo çözümü ve temel çözümle yan yana karşılaştırma). [Geliştirildi / Taslak PR — Issue #23].
   3. *Dilim 3 (P2-B/S3):* Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi).
-- **TASK_P2B_S1_PILOT_UI_GUIDE (Issue #21 / PR #22):**
-  - Web UI üzerinde "İşleri çalışanlara dağıt" tıklandığında veya klavyeden seçildiğinde doğrudan modern P2-A Tabular Model paneline odaklanma (`document.activeElement.id === 'business-allocation-section'`) ve görünür alana kaydırma sağlandı.
-  - Eski mini form geriye dönük testleri kırmayacak biçimde `#jump-to-p2a-btn` yönlendirme banner'ı ile korundu.
-  - `docs/user_guide_tr.md` ve `docs/pilot_checklist_tr.md` belgeleri 4 tablolu P2-A formatı, CLI (`solve-business`), API rotaları, kapasite/kuyruk sözleşmesi ve sistem sınırlarıyla tam olarak eşitlendi.
 
 ---
 

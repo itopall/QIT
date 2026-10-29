@@ -322,6 +322,7 @@ def format_business_solution(
         "canonical_digest": ingestion_res.canonical_digest,
         "hash_domain": ingestion_res.hash_domain,
         "counts": dict(ingestion_res.counts),
+        "canonical_tables": dict(getattr(ingestion_res, "canonical_tables", {})),
         "solver_id": selected_solver,
         "requested_solver_mode": requested_solver,
         "solver_status": solver_status,

@@ -1277,7 +1277,7 @@ async def _parse_p2a_request(request: Request) -> tuple[Any, dict[str, Any]]:
         if "data" in body and isinstance(body["data"], (dict, str)):
             source = body["data"]
         else:
-            source = body
+            source = {k: v for k, v in body.items() if k not in ("solver", "cp_sat")}
         return source, solver_options
 
     elif content_type == "multipart/form-data":
@@ -1391,6 +1391,7 @@ def _reconstruct_ingestion_result(d: dict[str, Any]) -> tuple[ResourceAllocation
         canonical_digest=d["canonical_digest"],
         hash_domain=d["hash_domain"],
         counts=dict(d["counts"]),
+        canonical_tables=dict(d.get("canonical_tables", {})),
         issues=list(d.get("issues", [])),
     )
     return problem, res

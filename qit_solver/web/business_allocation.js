@@ -1,11 +1,13 @@
 'use strict';
 
 /**
- * Milestone P2-A (TASK_OPT_22A-S3): MVP Web UI Integration for Business Allocation.
+ * Milestone P2-A (TASK_OPT_22A-S3) + Milestone P2-B/S2 (TASK_P2B_S2_WHATIF_COMPARISON):
+ * MVP Web UI Integration for Business Allocation, Interactive Tabular Editing,
+ * Baseline vs Alternative What-If Scenarios, and Verified Result Comparison.
  *
- * Consumes existing S2 backend endpoints:
- *   - POST /v1/business/allocation/import (Validation)
- *   - POST /v1/business/allocation/solve (Optimization)
+ * Backend Endpoints:
+ *   - POST /v1/business/allocation/import (Validation, supports multipart and application/json)
+ *   - POST /v1/business/allocation/solve  (Optimization, supports multipart and application/json)
  *   - GET  /v1/business/allocation/template/{kind} (Template downloads)
  *
  * Fail-Closed Security & Integrity:
@@ -17,6 +19,7 @@
  *   - CSV Formula Injection defense: Neutralizes =, +, -, @, \t, \r prefixes
  *   - Filename sanitization against path traversal in client-side downloads
  *   - Fail-closed XSS-safe DOM rendering (textContent / document.createElement)
+ *   - Independent what-if scenario validation & solving with isolated error propagation and baseline immutability
  */
 
 (function () {
@@ -26,12 +29,52 @@
   let p2aMode = 'single'; // 'single' | 'bundle'
   let isP2ABusy = false;
 
+  // P2-B/S2 What-If & Tabular Editing State
+  let baselineTables = null;
+  let baselineDigest = null;
+  let baselineResult = null;
+  let currentTables = null;
+  const modifiedCells = new Set(); // Set of "table:rowIndex:colKey"
+  let whatifImportData = null;
+  let whatifSolveResult = null;
+  let activeTableTab = 'resources';
+
   let activeValidateController = null;
   let activeSolveController = null;
+  let activeWhatIfValidateController = null;
+  let activeWhatIfSolveController = null;
   let validateSeq = 0;
   let solveSeq = 0;
+  let whatifValidateSeq = 0;
+  let whatifSolveSeq = 0;
 
   const ALLOWED_SOLVER_STATUSES = Object.freeze(['OPTIMAL', 'FEASIBLE', 'SUCCESS']);
+
+  const CANONICAL_COLUMNS = Object.freeze({
+    resources: Object.freeze(['resource_id', 'capacity', 'skills', 'min_workload', 'max_workload']),
+    tasks: Object.freeze(['task_id', 'workload', 'required_skills', 'allow_drop', 'drop_penalty', 'eligible_resources']),
+    costs: Object.freeze(['task_id', 'resource_id', 'cost']),
+    metadata: Object.freeze(['schema_version', 'problem_id', 'drop_enabled', 'drop_option']),
+  });
+
+  const COLUMN_LABELS = Object.freeze({
+    resource_id: 'Kaynak ID',
+    capacity: 'Kapasite',
+    skills: 'Yetkinlikler',
+    min_workload: 'Min İş Yükü',
+    max_workload: 'Azami İş Yükü',
+    task_id: 'Görev ID',
+    workload: 'İş Yükü',
+    required_skills: 'Gerekli Yetkinlik',
+    allow_drop: 'Düşürmeye İzin Ver',
+    drop_penalty: 'Düşürme Cezası',
+    eligible_resources: 'Uygun Kaynaklar',
+    cost: 'Maliyet',
+    schema_version: 'Şema Sürümü',
+    problem_id: 'Problem Kimliği',
+    drop_enabled: 'Düşürme Aktif',
+    drop_option: 'Düşürme Seçeneği',
+  });
 
   const SAMPLE_MINIMAL = Object.freeze({
     resources: [
@@ -47,12 +90,14 @@
       { task_id: 'task_2', resource_id: 'res_1', cost: 25.0 },
       { task_id: 'task_2', resource_id: 'res_2', cost: 20.0 }
     ],
-    metadata: {
-      schema_version: 'QITBusinessIngestionV1',
-      problem_id: 'p2a-minimal-sample',
-      drop_enabled: true,
-      drop_option: '__drop__'
-    }
+    metadata: [
+      {
+        schema_version: 'QITBusinessIngestionV1',
+        problem_id: 'p2a-minimal-sample',
+        drop_enabled: true,
+        drop_option: '__drop__'
+      }
+    ]
   });
 
   function $(id) {
@@ -109,8 +154,8 @@
       guidance = 'Desteklenmeyen dosya türü. Lütfen Excel (.xlsx), ZIP (.zip), JSON (.json) veya CSV dosyaları seçin.';
     } else if (statusCode === 422) {
       guidance = 'Veri doğrulama hatası. Aşağıda belirtilen hücre ve tablo kısıtlarını kontrol edin.';
-    } else if (statusCode === 429) {
-      guidance = 'Sunucu şu anda başka bir işlemi yürütüyor. Lütfen birkaç saniye sonra tekrar deneyin.';
+    } else if (statusCode === 429 || statusCode === 503) {
+      guidance = 'Sunucu şu anda meşgul veya başka bir işlemi yürütüyor. Lütfen birkaç saniye sonra tekrar deneyin.';
     } else if (statusCode === 504 || statusCode === 507) {
       guidance = 'Çözücü zaman aşımına uğradı veya bellek sınırını aştı. Daha küçük bir problem ile deneyin.';
     }
@@ -157,6 +202,9 @@
     if ($('p2a-validate-btn')) $('p2a-validate-btn').disabled = val;
     if ($('p2a-load-example-btn')) $('p2a-load-example-btn').disabled = val;
     if ($('p2a-solve-btn')) $('p2a-solve-btn').disabled = val || !lastImportData;
+    if ($('p2a-whatif-validate-btn')) $('p2a-whatif-validate-btn').disabled = val || !currentTables;
+    if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = val || !whatifImportData;
+    if ($('p2a-reset-edits-btn')) $('p2a-reset-edits-btn').disabled = val || modifiedCells.size === 0;
   }
 
   function fileMeta(file) {
@@ -256,6 +304,7 @@
     }
 
     clearError();
+    clearCellErrors();
     if (reason) {
       setStatus(reason);
     }
@@ -412,8 +461,17 @@
       previewBox.append(pDigest);
     }
 
-    const tip = el('p', 'Veriler bağımsız olarak doğrulandı. Optimizasyonu başlatabilirsiniz.');
+    const tip = el('p', 'Veriler bağımsız olarak doğrulandı. Optimizasyonu başlatabilir veya aşağıdaki tablodan What-If düzenlemeleri yapabilirsiniz.');
     previewBox.append(tip);
+
+    // Initialize baseline tables from canonical_tables if available
+    if (data.canonical_tables && typeof data.canonical_tables === 'object') {
+      baselineTables = JSON.parse(JSON.stringify(data.canonical_tables));
+      baselineDigest = data.canonical_digest;
+      currentTables = JSON.parse(JSON.stringify(baselineTables));
+      modifiedCells.clear();
+      renderTableEditor();
+    }
   }
 
   function renderSolutionResult(data) {
@@ -422,7 +480,7 @@
     resultBox.replaceChildren();
     resultBox.hidden = false;
 
-    const hHead = el('h3', 'Optimizasyon Sonucu');
+    const hHead = el('h3', 'Temel Senaryo Optimizasyon Sonucu');
     resultBox.append(hHead);
 
     // Summary Metric Cards - Strict Rendering without fail-open defaults
@@ -550,6 +608,604 @@
     }
   }
 
+  function renderWhatIfResult(data) {
+    const resultBox = $('p2a-whatif-result');
+    if (!resultBox) return;
+    resultBox.replaceChildren();
+    resultBox.hidden = false;
+
+    const hHead = el('h3', 'Alternatif Senaryo Optimizasyon Sonucu');
+    resultBox.append(hHead);
+
+    const metricsDiv = el('div', '', 'result-metrics');
+    function addMetric(key, val) {
+      const d = el('div');
+      d.append(el('dt', key), el('dd', val));
+      metricsDiv.append(d);
+    }
+
+    addMetric('Alternatif Durum', data.solver_status);
+    addMetric('Çözücü', data.solver_id);
+    addMetric('Alternatif Maliyet', Number(data.total_cost).toLocaleString('tr-TR', { maximumFractionDigits: 3 }));
+    addMetric('Doğrulama', data.validation_status);
+    addMetric('Atanan Görevler', Object.keys(data.assignment).length);
+    addMetric('Düşürülen Görevler', Array.isArray(data.dropped_tasks) ? data.dropped_tasks.length : 0);
+
+    resultBox.append(metricsDiv);
+  }
+
+  function renderTableEditor() {
+    const editorCard = $('p2a-editor-container');
+    if (!editorCard) return;
+
+    if (!currentTables) {
+      editorCard.hidden = true;
+      return;
+    }
+    editorCard.hidden = false;
+
+    for (const kind of ['resources', 'tasks', 'costs', 'metadata']) {
+      const panel = $(`p2a-panel-${kind}`);
+      if (!panel) continue;
+      panel.replaceChildren();
+
+      const rawRows = currentTables[kind] || [];
+      const rows = Array.isArray(rawRows) ? rawRows : [rawRows];
+      const cols = CANONICAL_COLUMNS[kind] || [];
+
+      const tbl = el('table', '', 'p2a-data-table');
+      const thead = el('thead');
+      const trH = el('tr');
+      trH.append(el('th', '#', 'muted'));
+      for (const col of cols) {
+        const th = el('th', COLUMN_LABELS[col] || col);
+        th.title = col;
+        trH.append(th);
+      }
+      thead.append(trH);
+      tbl.append(thead);
+
+      const tbody = el('tbody');
+      if (rows.length === 0) {
+        const trEmpty = el('tr');
+        const tdEmpty = el('td', 'Bu tabloda kayıt bulunmuyor.', 'muted');
+        tdEmpty.colSpan = cols.length + 1;
+        trEmpty.append(tdEmpty);
+        tbody.append(trEmpty);
+      } else {
+        rows.forEach((row, rowIdx) => {
+          const tr = el('tr');
+          tr.append(el('td', String(rowIdx + 1), 'muted'));
+
+          for (const col of cols) {
+            const td = el('td');
+            const cellKey = `${kind}:${rowIdx}:${col}`;
+            const val = row[col] !== undefined && row[col] !== null ? row[col] : '';
+
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'p2a-cell-input';
+            input.dataset.table = kind;
+            input.dataset.row = String(rowIdx);
+            input.dataset.col = col;
+            input.id = `cell-${kind}-${rowIdx}-${col}`;
+            input.value = typeof val === 'boolean' ? (val ? 'true' : 'false') : String(val);
+
+            if (modifiedCells.has(cellKey)) {
+              input.classList.add('p2a-cell-modified');
+            }
+
+            input.addEventListener('input', handleCellInput);
+            td.append(input);
+            tr.append(td);
+          }
+          tbody.append(tr);
+        });
+      }
+      tbl.append(tbody);
+      panel.append(tbl);
+    }
+
+    updateModifiedBadge();
+  }
+
+  function handleCellInput(evt) {
+    const input = evt.target;
+    const kind = input.dataset.table;
+    const rowIdx = parseInt(input.dataset.row, 10);
+    const col = input.dataset.col;
+    if (!kind || isNaN(rowIdx) || !col || !currentTables) return;
+
+    const cellKey = `${kind}:${rowIdx}:${col}`;
+    const rawVal = input.value;
+
+    const baseRow = Array.isArray(baselineTables?.[kind]) ? baselineTables[kind][rowIdx] : baselineTables?.[kind];
+    const baseVal = baseRow ? baseRow[col] : undefined;
+
+    let convertedVal = rawVal;
+    if (typeof baseVal === 'boolean' || col === 'allow_drop' || col === 'drop_enabled') {
+      const lower = rawVal.trim().toLowerCase();
+      if (lower === 'true' || lower === '1') convertedVal = true;
+      else if (lower === 'false' || lower === '0') convertedVal = false;
+      else convertedVal = rawVal;
+    } else if (typeof baseVal === 'number' || col === 'cost' || col === 'drop_penalty') {
+      const trimmed = rawVal.trim();
+      const num = parseFloat(trimmed);
+      if (trimmed !== '' && !isNaN(num) && String(num) === trimmed) {
+        convertedVal = num;
+      } else {
+        convertedVal = rawVal;
+      }
+    } else if (col === 'capacity' || col === 'min_workload' || col === 'max_workload' || col === 'workload') {
+      const trimmed = rawVal.trim();
+      const intVal = parseInt(trimmed, 10);
+      if (trimmed !== '' && !isNaN(intVal) && String(intVal) === trimmed) {
+        convertedVal = intVal;
+      } else {
+        convertedVal = rawVal;
+      }
+    }
+
+    if (Array.isArray(currentTables[kind])) {
+      currentTables[kind][rowIdx][col] = convertedVal;
+    } else if (currentTables[kind]) {
+      currentTables[kind][col] = convertedVal;
+    }
+
+    const baseStr = baseVal !== undefined && baseVal !== null ? String(baseVal).trim() : '';
+    const currentStr = String(rawVal).trim();
+
+    if (baseStr !== currentStr) {
+      modifiedCells.add(cellKey);
+      input.classList.add('p2a-cell-modified');
+    } else {
+      modifiedCells.delete(cellKey);
+      input.classList.remove('p2a-cell-modified');
+    }
+    input.classList.remove('p2a-cell-error');
+    input.removeAttribute('aria-invalid');
+
+    // Invalidate what-if solve state on modification
+    whatifImportData = null;
+    whatifSolveResult = null;
+    if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
+    if ($('p2a-whatif-result')) $('p2a-whatif-result').hidden = true;
+    if ($('p2a-comparison-container')) $('p2a-comparison-container').hidden = true;
+
+    updateModifiedBadge();
+  }
+
+  function updateModifiedBadge() {
+    const badge = $('p2a-modified-badge');
+    const resetBtn = $('p2a-reset-edits-btn');
+    const count = modifiedCells.size;
+
+    if (badge) {
+      if (count > 0) {
+        badge.textContent = `${count} Hücre Değiştirildi (What-If)`;
+        badge.className = 'p2a-badge modified';
+        badge.hidden = false;
+      } else {
+        badge.textContent = 'Temel Senaryo (0 Değişiklik)';
+        badge.className = 'p2a-badge';
+        badge.hidden = true;
+      }
+    }
+    if (resetBtn) {
+      resetBtn.disabled = count === 0;
+    }
+  }
+
+  function handleResetEdits() {
+    if (!baselineTables) return;
+    currentTables = JSON.parse(JSON.stringify(baselineTables));
+    modifiedCells.clear();
+    clearError();
+    clearCellErrors();
+    renderTableEditor();
+
+    whatifImportData = null;
+    whatifSolveResult = null;
+    if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
+    if ($('p2a-whatif-result')) $('p2a-whatif-result').hidden = true;
+    if ($('p2a-comparison-container')) $('p2a-comparison-container').hidden = true;
+
+    setStatus('Tüm tablo düzenlemeleri temel senaryo değerlerine sıfırlandı.');
+  }
+
+  function switchTableTab(kind) {
+    activeTableTab = kind;
+    for (const k of ['resources', 'tasks', 'costs', 'metadata']) {
+      const btn = $(`p2a-tab-${k}`);
+      const panel = $(`p2a-panel-${k}`);
+      const isAct = k === kind;
+      if (btn) {
+        btn.classList.toggle('active', isAct);
+        btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      }
+      if (panel) {
+        panel.hidden = !isAct;
+      }
+    }
+  }
+
+  function highlightErrorCell(issue) {
+    if (!issue || typeof issue !== 'object') return;
+    clearCellErrors();
+
+    let targetKind = null;
+    const sheetOrFile = (issue.sheet || issue.file || '').toLowerCase();
+    for (const k of ['resources', 'tasks', 'costs', 'metadata']) {
+      if (sheetOrFile.includes(k)) {
+        targetKind = k;
+        break;
+      }
+    }
+
+    const field = issue.field;
+    const rowNum = issue.row;
+
+    if (targetKind) {
+      switchTableTab(targetKind);
+      if (rowNum !== null && rowNum !== undefined && field) {
+        const rowIdx = rowNum - 2;
+        const targetInput = $(`cell-${targetKind}-${rowIdx}-${field}`);
+        if (targetInput) {
+          targetInput.classList.add('p2a-cell-error');
+          targetInput.setAttribute('aria-invalid', 'true');
+          targetInput.focus();
+        }
+      }
+    }
+  }
+
+  function clearCellErrors() {
+    document.querySelectorAll('.p2a-cell-error').forEach((node) => {
+      node.classList.remove('p2a-cell-error');
+      node.removeAttribute('aria-invalid');
+    });
+  }
+
+  async function handleWhatIfValidate() {
+    clearError();
+    clearCellErrors();
+
+    if (!currentTables) {
+      setStatus('Doğrulanacak tablo verisi bulunamadı.', true);
+      return;
+    }
+
+    if (activeWhatIfValidateController) {
+      activeWhatIfValidateController.abort();
+    }
+    activeWhatIfValidateController = new AbortController();
+    const currentSeq = ++whatifValidateSeq;
+
+    setBusy(true);
+    setStatus('Alternatif senaryo bağımsız alt-süreçte doğrulanıyor…');
+
+    const solverVal = $('p2a-solver-select') ? $('p2a-solver-select').value : 'auto';
+    const timeLimitVal = $('p2a-time-limit') ? $('p2a-time-limit').value.trim() : '';
+
+    const payload = {
+      resources: currentTables.resources || [],
+      tasks: currentTables.tasks || [],
+      costs: currentTables.costs || [],
+      metadata: currentTables.metadata?.[0] || currentTables.metadata || undefined,
+      solver: solverVal
+    };
+    if (timeLimitVal) {
+      const parsed = parseFloat(timeLimitVal);
+      if (!isNaN(parsed) && parsed > 0) {
+        payload.cp_sat = { time_limit: parsed };
+      }
+    }
+
+    try {
+      const res = await fetch('/v1/business/allocation/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: activeWhatIfValidateController.signal
+      });
+
+      let data;
+      try {
+        data = await res.json();
+      } catch (parseErr) {
+        if (currentSeq !== whatifValidateSeq) return;
+        whatifImportData = null;
+        if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
+        renderError(res.status, {
+          code: 'INVALID_JSON_RESPONSE',
+          message: 'Sunucudan geçerli bir JSON yanıtı alınamadı.',
+          details: {}
+        });
+        setStatus('Sunucu yanıtı ayrıştırılamadı.', true);
+        return;
+      }
+
+      if (currentSeq !== whatifValidateSeq) return;
+
+      if (!res.ok) {
+        whatifImportData = null;
+        if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
+        renderError(res.status, data?.error);
+        if (data?.error?.details?.issue) {
+          highlightErrorCell(data.error.details.issue);
+        }
+        setStatus('Alternatif senaryo doğrulama başarısız oldu.', true);
+        return;
+      }
+
+      const guard = validateImportResponse(data);
+      if (!guard.ok) {
+        whatifImportData = null;
+        if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
+        renderError(res.status, { code: 'FAIL_CLOSED_VALIDATION', message: guard.message, details: {} });
+        setStatus('Alternatif senaryo doğrulama sözleşmeyi karşılamadı.', true);
+        return;
+      }
+
+      whatifImportData = data;
+      if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = false;
+      const shortDigest = (data.canonical_digest || '').slice(0, 16);
+      setStatus(`Alternatif senaryo başarıyla doğrulandı (${shortDigest}…). Çöz ve Karşılaştır düğmesine basabilirsiniz.`);
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      if (currentSeq !== whatifValidateSeq) return;
+      whatifImportData = null;
+      if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
+      setStatus('Alternatif senaryo doğrulanırken sunucu ile iletişim kurulamadı.', true);
+    } finally {
+      if (currentSeq === whatifValidateSeq) {
+        activeWhatIfValidateController = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  async function handleWhatIfSolve() {
+    clearError();
+    clearCellErrors();
+
+    if (!whatifImportData) {
+      setStatus('Lütfen önce alternatif senaryoyu doğrulayın.', true);
+      if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
+      return;
+    }
+
+    if (activeWhatIfSolveController) {
+      activeWhatIfSolveController.abort();
+    }
+    activeWhatIfSolveController = new AbortController();
+    const currentSeq = ++whatifSolveSeq;
+
+    setBusy(true);
+    setStatus('Alternatif senaryo CP-SAT ile izole süreçte çözülüyor…');
+
+    const solverVal = $('p2a-solver-select') ? $('p2a-solver-select').value : 'auto';
+    const timeLimitVal = $('p2a-time-limit') ? $('p2a-time-limit').value.trim() : '';
+
+    const payload = {
+      resources: currentTables.resources || [],
+      tasks: currentTables.tasks || [],
+      costs: currentTables.costs || [],
+      metadata: currentTables.metadata?.[0] || currentTables.metadata || undefined,
+      solver: solverVal
+    };
+    if (timeLimitVal) {
+      const parsed = parseFloat(timeLimitVal);
+      if (!isNaN(parsed) && parsed > 0) {
+        payload.cp_sat = { time_limit: parsed };
+      }
+    }
+
+    try {
+      const res = await fetch('/v1/business/allocation/solve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: activeWhatIfSolveController.signal
+      });
+
+      let data;
+      try {
+        data = await res.json();
+      } catch (parseErr) {
+        if (currentSeq !== whatifSolveSeq) return;
+        whatifSolveResult = null;
+        renderError(res.status, {
+          code: 'INVALID_JSON_RESPONSE',
+          message: 'Sunucudan geçerli bir JSON yanıtı alınamadı.',
+          details: {}
+        });
+        setStatus('Alternatif optimizasyon yanıtı ayrıştırılamadı.', true);
+        return;
+      }
+
+      if (currentSeq !== whatifSolveSeq) return;
+
+      if (!res.ok) {
+        whatifSolveResult = null;
+        if ($('p2a-whatif-result')) $('p2a-whatif-result').hidden = true;
+        if ($('p2a-comparison-container')) $('p2a-comparison-container').hidden = true;
+        renderError(res.status, data?.error);
+        setStatus('Alternatif senaryo optimizasyonu başarısız oldu.', true);
+        return;
+      }
+
+      const guard = validateSolveResponse(data, whatifImportData);
+      if (!guard.ok) {
+        whatifSolveResult = null;
+        if ($('p2a-whatif-result')) $('p2a-whatif-result').hidden = true;
+        if ($('p2a-comparison-container')) $('p2a-comparison-container').hidden = true;
+        renderError(res.status, { code: 'FAIL_CLOSED_VALIDATION', message: guard.message, details: {} });
+        setStatus('Alternatif çözüm yanıtı sözleşmeyi karşılamadı.', true);
+        return;
+      }
+
+      whatifSolveResult = data;
+      renderWhatIfResult(data);
+
+      if (baselineResult) {
+        renderComparison(baselineResult, whatifSolveResult);
+      }
+
+      setStatus(`Alternatif senaryo çözüldü ve karşılaştırıldı. Toplam Maliyet: ${Number(data.total_cost).toLocaleString('tr-TR', { maximumFractionDigits: 3 })} (${data.solver_status})`);
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      if (currentSeq !== whatifSolveSeq) return;
+      whatifSolveResult = null;
+      setStatus('Alternatif optimizasyon isteği tamamlanamadı.', true);
+    } finally {
+      if (currentSeq === whatifSolveSeq) {
+        activeWhatIfSolveController = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  function renderComparison(base, alt) {
+    const compBox = $('p2a-comparison-container');
+    const summaryBox = $('p2a-comparison-summary');
+    const diffBox = $('p2a-comparison-diff');
+    if (!compBox || !summaryBox || !diffBox) return;
+
+    compBox.hidden = false;
+    summaryBox.replaceChildren();
+    diffBox.replaceChildren();
+
+    const diffCost = alt.total_cost - base.total_cost;
+    const diffPercent = base.total_cost !== 0 ? (diffCost / base.total_cost) * 100 : 0;
+
+    let costDiffBadgeClass = 'diff-neutral';
+    let costDiffText = 'Fark Yok (0.00)';
+    if (diffCost < -0.0001) {
+      costDiffBadgeClass = 'diff-negative';
+      costDiffText = `${diffCost.toFixed(2)} (%${Math.abs(diffPercent).toFixed(1)} Tasarruf)`;
+    } else if (diffCost > 0.0001) {
+      costDiffBadgeClass = 'diff-positive';
+      costDiffText = `+${diffCost.toFixed(2)} (+%${diffPercent.toFixed(1)} Maliyet Artışı)`;
+    }
+
+    const metricsGrid = el('div', '', 'result-metrics');
+    function addC(title, bVal, aVal, diffVal, badgeCls) {
+      const d = el('div');
+      d.append(el('dt', title));
+      const valWrap = el('dd');
+      valWrap.append(el('span', `Temel: ${bVal} `), el('span', `→ Alternatif: ${aVal} `));
+      if (diffVal) {
+        const bdg = el('span', diffVal, `p2a-badge ${badgeCls || ''}`);
+        bdg.style.marginLeft = '6px';
+        valWrap.append(bdg);
+      }
+      d.append(valWrap);
+      metricsGrid.append(d);
+    }
+
+    addC(
+      'Toplam Maliyet',
+      Number(base.total_cost).toLocaleString('tr-TR', { maximumFractionDigits: 3 }),
+      Number(alt.total_cost).toLocaleString('tr-TR', { maximumFractionDigits: 3 }),
+      costDiffText,
+      costDiffBadgeClass
+    );
+
+    addC(
+      'Çözücü Durumu',
+      base.solver_status,
+      alt.solver_status,
+      base.solver_status === alt.solver_status ? 'Aynı' : 'Değişti',
+      base.solver_status === alt.solver_status ? 'diff-neutral' : 'diff-positive'
+    );
+
+    const baseAssigned = Object.keys(base.assignment || {}).length;
+    const altAssigned = Object.keys(alt.assignment || {}).length;
+    addC(
+      'Atanan Görev Sayısı',
+      String(baseAssigned),
+      String(altAssigned),
+      altAssigned !== baseAssigned ? `${altAssigned - baseAssigned > 0 ? '+' : ''}${altAssigned - baseAssigned}` : 'Aynı',
+      altAssigned === baseAssigned ? 'diff-neutral' : 'diff-negative'
+    );
+
+    const baseDropped = Array.isArray(base.dropped_tasks) ? base.dropped_tasks.length : 0;
+    const altDropped = Array.isArray(alt.dropped_tasks) ? alt.dropped_tasks.length : 0;
+    addC(
+      'Düşürülen Görev Sayısı',
+      String(baseDropped),
+      String(altDropped),
+      altDropped !== baseDropped ? `${altDropped - baseDropped > 0 ? '+' : ''}${altDropped - baseDropped}` : 'Aynı',
+      altDropped === baseDropped ? 'diff-neutral' : (altDropped < baseDropped ? 'diff-negative' : 'diff-positive')
+    );
+
+    summaryBox.append(metricsGrid);
+
+    const pDigests = el('p', '', 'muted');
+    pDigests.style.fontSize = '0.82rem';
+    pDigests.style.marginTop = '10px';
+    const isSameDigest = base.canonical_digest === alt.canonical_digest;
+    pDigests.textContent = `Temel Digest: ${base.canonical_digest.slice(0, 16)}… · Alternatif Digest: ${alt.canonical_digest.slice(0, 16)}… · ${isSameDigest ? 'Digestler Eşit (Girdi Değişmedi)' : 'Digestler Farklı (Girdi Değişti)'}`;
+    summaryBox.append(pDigests);
+
+    const hDiff = el('h4', 'Görev Atama Karşılaştırma Tablosu (Assignment Diff)');
+    hDiff.style.marginTop = '16px';
+    diffBox.append(hDiff);
+
+    const allTasks = Array.from(new Set([...Object.keys(base.assignment || {}), ...Object.keys(alt.assignment || {})])).sort();
+    const baseDropSet = new Set(base.dropped_tasks || []);
+    const altDropSet = new Set(alt.dropped_tasks || []);
+
+    const diffTbl = el('table');
+    const theadD = el('thead');
+    const trHD = el('tr');
+    trHD.append(el('th', 'Görev ID'));
+    trHD.append(el('th', 'Temel Senaryo'));
+    trHD.append(el('th', 'Alternatif Senaryo'));
+    trHD.append(el('th', 'Değişim Durumu'));
+    theadD.append(trHD);
+    diffTbl.append(theadD);
+
+    const tbodyD = el('tbody');
+    allTasks.forEach((t) => {
+      const tr = el('tr');
+      const bRes = base.assignment?.[t] || '—';
+      const aRes = alt.assignment?.[t] || '—';
+      const bIsDrop = baseDropSet.has(t) || bRes === '__drop__';
+      const aIsDrop = altDropSet.has(t) || aRes === '__drop__';
+
+      const bDisplay = bIsDrop ? '(Düşürüldü)' : bRes;
+      const aDisplay = aIsDrop ? '(Düşürüldü)' : aRes;
+
+      let statusText = 'Aynı';
+      let statusClass = 'p2a-badge diff-neutral';
+
+      if (bDisplay !== aDisplay) {
+        if (bIsDrop && !aIsDrop) {
+          statusText = 'Kurtarıldı / Atandı';
+          statusClass = 'p2a-badge diff-negative';
+        } else if (!bIsDrop && aIsDrop) {
+          statusText = 'Düşürüldü';
+          statusClass = 'p2a-badge diff-positive';
+        } else {
+          statusText = `${bDisplay} → ${aDisplay}`;
+          statusClass = 'p2a-badge modified';
+        }
+      }
+
+      tr.append(el('td', t));
+      tr.append(el('td', bDisplay));
+      tr.append(el('td', aDisplay));
+      const tdStat = el('td');
+      tdStat.append(el('span', statusText, statusClass));
+      tr.append(tdStat);
+      tbodyD.append(tr);
+    });
+    diffTbl.append(tbodyD);
+    diffBox.append(diffTbl);
+  }
+
   function triggerDownload(blob, filename) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -561,22 +1217,15 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  /**
-   * Path Traversal and Special Character Sanitizer for Filenames.
-   */
   function sanitizeFilenameId(id) {
     if (!id || typeof id !== 'string') return 'solution';
     const clean = id.replace(/[^a-zA-Z0-9_-]/g, '_').replace(/^_+|_+$/g, '');
     return clean || 'solution';
   }
 
-  /**
-   * CSV Formula Injection Sanitizer (RFC 4180 + OWASP Prefix Neutralization).
-   */
   function sanitizeCsvCell(val) {
     if (val === null || val === undefined) return '""';
     let str = String(val);
-    // Neutralize formula execution triggers: =, +, -, @, \t, \r
     if (/^[=+\-@\t\r]/.test(str)) {
       str = "'" + str;
     }
@@ -613,6 +1262,7 @@
 
   async function handleValidate() {
     clearError();
+    clearCellErrors();
     const previewBox = $('p2a-preview');
     if (previewBox) previewBox.hidden = true;
     const resultBox = $('p2a-result');
@@ -668,6 +1318,9 @@
         lastValidatedSnapshot = null;
         $('p2a-solve-btn').disabled = true;
         renderError(res.status, data?.error);
+        if (data?.error?.details?.issue) {
+          highlightErrorCell(data.error.details.issue);
+        }
         setStatus('Veri doğrulama başarısız oldu.', true);
         return;
       }
@@ -704,6 +1357,7 @@
 
   async function handleSolve() {
     clearError();
+    clearCellErrors();
     const resultBox = $('p2a-result');
     if (resultBox) resultBox.hidden = true;
 
@@ -767,7 +1421,6 @@
         return;
       }
 
-      // Fail-closed verification with digest matching
       const guard = validateSolveResponse(data, lastImportData);
       if (!guard.ok) {
         lastSolveResult = null;
@@ -777,6 +1430,16 @@
       }
 
       lastSolveResult = data;
+      baselineResult = data;
+      baselineDigest = data.canonical_digest;
+
+      if (lastImportData.canonical_tables) {
+        baselineTables = JSON.parse(JSON.stringify(lastImportData.canonical_tables));
+        currentTables = JSON.parse(JSON.stringify(baselineTables));
+        modifiedCells.clear();
+        renderTableEditor();
+      }
+
       renderSolutionResult(data);
       setStatus(`Optimizasyon tamamlandı. Toplam Maliyet: ${Number(data.total_cost).toLocaleString('tr-TR', { maximumFractionDigits: 3 })} (${data.solver_status})`);
     } catch (err) {
@@ -795,12 +1458,11 @@
   function handleLoadExample() {
     invalidateValidation(null);
     clearError();
+    clearCellErrors();
 
-    // In single file mode, create an in-memory File for the minimal JSON sample
     const jsonStr = JSON.stringify(SAMPLE_MINIMAL, null, 2);
     const file = new File([jsonStr], 'minimal-sample.json', { type: 'application/json' });
 
-    // Set it to single input
     switchTab('single');
     const input = $('p2a-single-file');
     if (input) {
@@ -809,12 +1471,18 @@
       input.files = dt.files;
     }
 
+    baselineTables = JSON.parse(JSON.stringify(SAMPLE_MINIMAL));
+    currentTables = JSON.parse(JSON.stringify(baselineTables));
+    modifiedCells.clear();
+    renderTableEditor();
+
     setStatus('Örnek veri (minimal-sample.json) yüklendi. Veriyi Doğrula düğmesine basın.');
     $('p2a-solve-btn').disabled = true;
   }
 
   function handleClear() {
     invalidateValidation('Lütfen bir dosya seçin veya örnek yükleyin.');
+    clearCellErrors();
 
     if ($('p2a-single-file')) $('p2a-single-file').value = '';
     if ($('p2a-resources-file')) $('p2a-resources-file').value = '';
@@ -823,6 +1491,19 @@
     if ($('p2a-metadata-file')) $('p2a-metadata-file').value = '';
     if ($('p2a-time-limit')) $('p2a-time-limit').value = '';
     if ($('p2a-solver-select')) $('p2a-solver-select').value = 'auto';
+
+    baselineTables = null;
+    baselineDigest = null;
+    baselineResult = null;
+    currentTables = null;
+    modifiedCells.clear();
+    whatifImportData = null;
+    whatifSolveResult = null;
+
+    if ($('p2a-editor-container')) $('p2a-editor-container').hidden = true;
+    if ($('p2a-whatif-result')) $('p2a-whatif-result').hidden = true;
+    if ($('p2a-comparison-container')) $('p2a-comparison-container').hidden = true;
+    updateModifiedBadge();
 
     setBusy(false);
   }
@@ -849,6 +1530,16 @@
     $('p2a-solve-btn')?.addEventListener('click', handleSolve);
     $('p2a-load-example-btn')?.addEventListener('click', handleLoadExample);
     $('p2a-clear-btn')?.addEventListener('click', handleClear);
+
+    // What-If Table tabs and buttons
+    $('p2a-tab-resources')?.addEventListener('click', () => switchTableTab('resources'));
+    $('p2a-tab-tasks')?.addEventListener('click', () => switchTableTab('tasks'));
+    $('p2a-tab-costs')?.addEventListener('click', () => switchTableTab('costs'));
+    $('p2a-tab-metadata')?.addEventListener('click', () => switchTableTab('metadata'));
+
+    $('p2a-reset-edits-btn')?.addEventListener('click', handleResetEdits);
+    $('p2a-whatif-validate-btn')?.addEventListener('click', handleWhatIfValidate);
+    $('p2a-whatif-solve-btn')?.addEventListener('click', handleWhatIfSolve);
 
     // Invalidate ready state when file selections or options change
     const fileInputs = ['p2a-single-file', 'p2a-resources-file', 'p2a-tasks-file', 'p2a-costs-file', 'p2a-metadata-file'];
@@ -879,15 +1570,33 @@
     handleSolve,
     handleLoadExample,
     handleClear,
+    handleWhatIfValidate,
+    handleWhatIfSolve,
+    handleResetEdits,
     switchTab,
+    switchTableTab,
+    renderTableEditor,
+    renderComparison,
     validateImportResponse,
     validateSolveResponse,
     sanitizeCsvCell,
     sanitizeFilenameId,
+    getBaselineTables: () => baselineTables,
+    getCurrentTables: () => currentTables,
+    getBaselineResult: () => baselineResult,
+    getWhatIfSolveResult: () => whatifSolveResult,
+    getModifiedCells: () => Array.from(modifiedCells),
     getState: () => ({
       lastImportData,
       lastValidatedSnapshot,
       lastSolveResult,
+      baselineTables,
+      baselineDigest,
+      baselineResult,
+      currentTables,
+      whatifImportData,
+      whatifSolveResult,
+      modifiedCellsCount: modifiedCells.size,
       p2aMode,
       isP2ABusy
     })
