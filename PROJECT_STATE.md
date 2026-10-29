@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Solver MVP Ürün Durumu (P2-A / S1, S2, S3)
+## 1. Solver MVP Ürün Durumu (P2-A ve P2-B Hazırlığı)
 
 QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, CP-SAT tabanlı çözücüyle optimize eden ve sonuçları web/CLI/API üzerinden sunan çalışan bir üretim çekirdeğidir.
 
@@ -24,37 +24,49 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **PR:** #15 (`task/TASK_OPT_22A-S3-business-ui`)
   - **Merge Commit SHA:** `3a64462b2c1fa4d65ff5ca8af8f522d8c7f81202`
   - **İçerik:** Yerel tarayıcı arayüzü (`http://127.0.0.1:8000/`), dosya seçimi ve form üzerinden yükleme, anlık veri doğrulama kartı, CSV formül enjeksiyonu (`=`, `+`, `-`, `@`) sanitizasyonu, kanonik SHA-256 digest gösterimi ve doğrulanmış çözüm indirme (JSON/CSV).
+- **TASK_QIT_ISSUE18_HTTP_RESOURCE_STATUS (HTTP Subprocess Memory/Crash Handling):** **ACCEPTED / MERGED**.
+  - **PR:** #19 (`fix/TASK_QIT_ISSUE18_HTTP_RESOURCE_STATUS`)
+  - **Merge Commit SHA:** `5a28a598d22099d10d65a054f8d0bc4acd3c35fe`
+  - **İçerik:** `RLIMIT_AS 128 MB` sanal adres tavanı altında alt-sürecin dinamik yükleme veya başlatma aşamasında sessizce çökmesi durumunda fail-closed 500 (`solver_execution_failed`), açık `MemoryError` durumunda ise 507 (`solver_resource_limit`) üretmesi semantiği korundu; deterministik mock testleri eklendi.
+
+### Aktif P2-B Pilot Hazırlık Aşaması (Issue #20 & #21)
+- **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
+  1. *Dilim 1 (P2-B/S1):* Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme (İş gücü yönlendirme, Türkçe kılavuz/pilot checklist uyumu, kanonik handoff). [Aktif — Issue #21 / PR #22].
+  2. *Dilim 2 (P2-B/S2):* İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru (UI üzerinde doğrudan hücre düzenleme, senaryo çözümü ve temel çözümle yan yana karşılaştırma).
+  3. *Dilim 3 (P2-B/S3):* Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi).
+- **TASK_P2B_S1_PILOT_UI_GUIDE (Issue #21 / PR #22):**
+  - Web UI üzerinde "İşleri çalışanlara dağıt" tıklandığında veya klavyeden seçildiğinde doğrudan modern P2-A Tabular Model paneline odaklanma (`document.activeElement.id === 'business-allocation-section'`) ve görünür alana kaydırma sağlandı.
+  - Eski mini form geriye dönük testleri kırmayacak biçimde `#jump-to-p2a-btn` yönlendirme banner'ı ile korundu.
+  - `docs/user_guide_tr.md` ve `docs/pilot_checklist_tr.md` belgeleri 4 tablolu P2-A formatı, CLI (`solve-business`), API rotaları, kapasite/kuyruk sözleşmesi ve sistem sınırlarıyla tam olarak eşitlendi.
 
 ---
 
-## 2. Doğrulanmış Test Kanıtları (Issue #18 ve Tam Regresyon)
+## 2. Doğrulanmış Test Kanıtları (P2-B/S1 ve Tam Regresyon)
 
-Güncel `main` ağacı (`d1d7c4252ebf2971d8e7224f6f6ea2d0cacd7287`) temel alınarak izole worktree içinde tam regresyon testi çalıştırılmıştır (2026-10-29):
+Güncel `main` ağacı (`5a28a598d22099d10d65a054f8d0bc4acd3c35fe`) temel alınarak izole worktree içinde tam regresyon testi çalıştırılmıştır (2026-10-29):
 
-- **Toplam Test:** 1209
-- **Başarılı (PASS):** 1208
+- **Toplam Test:** 1210
+- **Başarılı (PASS):** 1209
 - **Atlanan (SKIP):** 1 (`tests/test_openai_live.py` — harici canlı API anahtarı gerekmediği için beklenen atlama)
 - **Başarısız (FAIL):** **0**
-- **Issue #18 Çözüm ve Doğrulama Kanıtı:**
-  - `tests/test_task20_execution.py` içinde `RLIMIT_AS 128 MB` sanal adres tavanı altında alt-sürecin dynamic linker veya çalışma zamanı başlatma aşamasında sessizce çökmesi durumunda fail-closed 500 (`solver_execution_failed`), açık `MemoryError` veya bellek haritalama hatası durumunda ise 507 (`solver_resource_limit`) üretmesi semantiği tam olarak korundu.
-  - İki ayrık deterministik test eklendi:
-    1. `test_deterministic_proven_memory_limit_returns_507`: Açık bellek tükenmesi durumunda HTTP 507 (`solver_resource_limit`) ve Türkçe `"bellek"` mesajı koşulsuz doğrulandı.
-    2. `test_deterministic_unexplained_crash_returns_500`: Kanıtlanmamış çökme durumunda HTTP 500 (`solver_execution_failed`) fail-closed davranışı koşulsuz doğrulandı.
-  - `tests/test_task20_execution.py` paketindeki 13 testin tamamı (13/13) PASS.
+- **P2-B/S1 Hedef Testleri:**
+  - `tests/test_p2a_s3_browser_e2e.py::test_p2b_s1_workforce_goal_navigation_and_legacy_compatibility`: PASS (Odak, viewport görünürlüğü, banner butonu ve klavye gezinmesi deterministik olarak kanıtlandı).
+  - `tests/test_guided_web.py`: 2/2 PASS (Geriye uyumluluk korundu).
 - **P2-A Özel Test Paketi:**
   - `tests/test_p2a_ingestion.py`: PASS (tüm durumlar)
   - `tests/test_p2a_s2_workflow.py`: PASS (tüm durumlar)
   - `tests/test_p2a_s3_browser_e2e.py`: PASS (tüm durumlar)
   - `tests/test_p2a_s3_web_unit.py`: PASS (tüm durumlar)
-  - **P2-A Paket Toplamı:** 130/130 PASS.
+  - **P2-A Paket Toplamı:** 131/131 PASS.
 
 ---
 
 ## 3. Güncel Sistem ve Güvenlik Sınırları
 
 1. **İşletim ve Dağıtım:** Yalnızca yerel Linux ortamında `127.0.0.1` üzerinden tek Uvicorn worker ile çalıştırılmalıdır. Çoklu worker senaryoları küresel kapasite denetleyicisi bulunmadığı için desteklenmez.
-2. **Kaynak İzolasyonu:** Her optimizasyon isteği bağımsız bir alt-süreçte (`RLIMIT_AS` 512 MiB sanal adres tavanı, 30s varsayılan süre) çalıştırılır. Linux cgroup tabanlı katı bellek izolasyonu henüz üretim hattına alınmamıştır.
-3. **Kuantum Avantajı Durumu:** **Kuantum avantajı / kuantum hızlanması iddiası kesinlikle YOKTUR.** Çözücü motorumuz klasik CP-SAT'tır. Kuantum simülatörü küçük modellerde deneysel amaçlıdır.
+2. **Kapasite ve Kuyruk Sözleşmesi:** Tek Uvicorn worker süreci kapsamında en fazla 2 aktif optimizasyon alt-süreci (`QIT_HTTP_SOLVER_MAX_ACTIVE=2`) çalışabilir. İstekler kuyruğa alınmaz veya bekletilmez; yuvalar doluysa anında HTTP 503 `solver_busy` döner.
+3. **Kaynak İzolasyonu:** Her optimizasyon isteği bağımsız bir alt-süreçte (`RLIMIT_AS` 512 MiB sanal adres tavanı, 30s varsayılan süre, en fazla 120s) çalıştırılır.
+4. **Kuantum Avantajı Durumu:** **Kuantum avantajı / kuantum hızlanması iddiası kesinlikle YOKTUR.** Çözücü motorumuz klasik CP-SAT'tır. Kuantum simülatörü küçük modellerde deneysel amaçlıdır.
 
 ---
 
@@ -72,6 +84,7 @@ Güncel `main` ağacı (`d1d7c4252ebf2971d8e7224f6f6ea2d0cacd7287`) temel alına
 
 ## 5. Sıradaki Karar Kapıları (Next Gates)
 
-1. **Hata Düzeltme & Doğrulama Hattı:** `TASK_QIT_ISSUE18_HTTP_RESOURCE_STATUS_ACCEPTANCE_GATE` (GitHub Issue #18 kapsamında HTTP subprocess RLIMIT_AS 500/507 uyumunun, deterministik testlerin ve 1208 PASS tam regresyon kanıtlarının ChatGPT ve insan operatör tarafından incelenmesi ve onaylanması).
-2. **Pratik Ürün Hattı (Solver MVP):** `MILESTONE_P2_POST_S3_EVALUATION_GATE` (P2-A S1/S2/S3 tamamlandıktan sonra kullanıcı pilot geri bildirimlerinin toplanması, Issue #18 takip maddesinin değerlendirilmesi ve P2-B kapsamının belirlenmesi).
-3. **Ayrık Araştırma Hattı (M3):** `C5_2_DURABLE_BINDING_DESIGN_GATE` ve `DEC-0023_INDEPENDENT_SECURITY_AUDIT` (insan onayına ve güvenlik denetimine tabi).
+1. **P2-B/S1 Onay Kapısı:** `P2B_S1_PILOT_UI_GUIDE_ACCEPTANCE_GATE` (GitHub Issue #21 / PR #22 kapsamında UI tekilleştirme, Türkçe kılavuz uyumu ve kanonik handoff güncellemesini içeren taslak PR'ın ChatGPT ve insan operatör tarafından incelenmesi ve onaylanması).
+2. **P2-B/S2 Dilim Kapısı:** `P2B_S2_TABULAR_WHATIF_GATE` (Dilim 2: İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru).
+3. **P2-B/S3 Dilim Kapısı:** `P2B_S3_SCHEDULING_OPERATIONAL_EXPORT_GATE` (Dilim 3: Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım).
+4. **Ayrık Araştırma Hattı (M3):** `C5_2_DURABLE_BINDING_DESIGN_GATE` ve `DEC-0023_INDEPENDENT_SECURITY_AUDIT` (insan onayına ve güvenlik denetimine tabi).

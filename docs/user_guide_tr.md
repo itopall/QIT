@@ -14,25 +14,92 @@ python scripts/start_local.py --port 8000
 
 Tarayıcıda `http://127.0.0.1:8000/` adresini açın. Başka bir terminalde `curl http://127.0.0.1:8000/health` yanıtının `status: ok` içerdiğini denetleyin. Kapatmak için sunucu terminalinde Ctrl+C kullanın. Port doluysa `--port` ile başka bir yerel port seçin. Desteklenen çalışma biçimi yalnızca localhost ve tek Uvicorn worker'dır. Kurulum için paket indirme gerekebilir; kullanım sırasında OpenAI anahtarı, dış servis veya QPU gerekmez.
 
-## İlk çözüm: iş gücü atama
+## İlk çözüm: iş gücü atama (P2-A Gerçek İşletme Verileri)
 
-1. **İşleri çalışanlara dağıt** seçeneğini açın. **Gerçek İşletme Verileri** bölümünde **İşletme Örneği Yükle** ile örnek veriyi görün veya çalışanları ve işleri girin.
-2. Her çalışan için ad, günlük **iş sayısı kapasitesi**, saatlik maliyet ve virgülle ayrılmış yetkinlikleri; her iş için ad, tahmini süreyi **saat** cinsinden ve gerekli yetkinliği yazın. Uygunluk yetkinliğin eşleşmesine bağlıdır. Uygun atamanın tahmini maliyeti saatlik maliyet × iş süresidir. Para birimi yalnızca gösterim etiketidir.
-3. **Problemi Doğrula** ile oluşan modeli ve varsa hata mesajlarını inceleyin. Ardından **Çöz** düğmesini kullanın. Sonuçta iş atamaları, toplam tahmini maliyet, kaynak kullanımı ve doğrulama durumu görünür.
+Kullanıcı arayüzünde üstteki hedef butonlarından **İşleri çalışanlara dağıt** seçeneğine tıklandığında veya klavyeden odaklanıp Enter/Space ile seçildiğinde, sayfa doğrudan modern **Gerçek İşletme Verileri (P2-A Tabular Model)** bölümüne odaklanır (`document.activeElement.id === 'business-allocation-section'`) ve bu bölümü ekranın görünür alanına kaydırır.
 
-Bu model vardiya, fazla mesai, adalet, seyahat, kalite, iş hukuku veya güvenlik koşullarını kendiliğinden hesaba katmaz. Gerçek kararı vermeden önce bu koşulları ayrıca değerlendirin.
+1. **Şablon Edinme veya Veri Yükleme:**
+   - Sayfadaki **Excel Şablonu (.xlsx)**, **ZIP CSV Paketi (.zip)** veya **JSON Şablonu (.json)** bağlantılarıyla ya da API üzerinden örnek veri setini indirin.
+   - Kendi işletme verinizi tekil bir Excel (`.xlsx`), ZIP arşivi (`.zip`), JSON (`.json`) dosyası veya dört ayrı UTF-8 CSV dosyası (`resources.csv`, `tasks.csv`, `costs.csv`, opsiyonel `metadata.csv`) olarak sürükleyip bırakın veya **Dosya Seç** ile yükleyin. Her dosya en fazla 5 MB olabilir.
+   - Hızlı deneme için arayüzdeki **Örnek İşletme Verisi Doldur** düğmesini kullanabilirsiniz.
 
-## Üretim çizelgeleme
+2. **Gerçek P2-A 4 Tablolu Veri Yapısı ve Alanlar:**
+   - **`resources` (zorunlu):** Kaynak / çalışan tablosu.
+     * `resource_id` (zorunlu): Kaynağın tekil kimliği (`resource`, `worker_id`, `employee_id`, `kaynak_id`, `calisan_id`, `çalışan_id`, `id`).
+     * `capacity` (zorunlu): Kaynağın alabileceği azami iş/görev sayısı (`max_tasks`, `task_capacity`, `kapasite`).
+     * `skills` (opsiyonel): Virgülle ayrılmış yetkinlik listesi (`available_skills`, `resource_skills`, `beceriler`, `yetkinlikler`).
+     * `min_workload` (opsiyonel): Kaynağın alması gereken asgari iş yükü alt sınırı (`min_load`, `resource_min_workload`, `min_is_yuku`, `min_iş_yükü`).
+     * `max_workload` (opsiyonel): Kaynağın alabileceği azami iş yükü üst sınırı (`max_load`, `resource_max_workload`, `max_is_yuku`, `max_iş_yükü`).
+   - **`tasks` (zorunlu):** Görev / iş tablosu.
+     * `task_id` (zorunlu): Görevin tekil kimliği (`task`, `job_id`, `gorev_id`, `görev_id`, `is_id`, `iş_id`, `id`).
+     * `workload` (opsiyonel, varsayılan 1): Görevin iş yükü/ağırlığı (`task_workload`, `load`, `weight`, `is_yuku`, `iş_yükü`).
+     * `required_skills` (opsiyonel): Virgülle ayrılmış zorunlu yetkinlikler (`task_skills`, `skills_required`, `gerekli_beceriler`, `gerekli_yetkinlikler`).
+     * `allow_drop` (opsiyonel, varsayılan true): Görevin açıkta bırakılabilirliği (`droppable`, `can_drop`, `allow_unassigned`, `birakilabilir`, `bırakılabilir`).
+     * `drop_penalty` (`allow_drop=true` ise zorunlu): Görev atanmadığında uygulanacak pozitif ceza maliyeti (`unassigned_penalty`, `penalty`, `birakma_cezasi`, `bırakma_cezası`). `allow_drop=false` olan görevde ceza tanımlanamaz; negatif değer verilemez.
+     * `eligible_resources` (opsiyonel): Virgülle ayrılmış atanabilecek kaynak ID listesi (`allowed_resources`, `uygun_kaynaklar`).
+   - **`costs` (zorunlu):** Görev-kaynak maliyet matrisi.
+     * `task_id` (zorunlu): Görev ID (`task`, `job_id`, `gorev_id`, `is_id`).
+     * `resource_id` (zorunlu): Kaynak ID (`resource`, `worker_id`, `employee_id`, `kaynak_id`, `calisan_id`).
+     * `cost` (zorunlu): Atama maliyeti (`maliyet`, `weight`, `ucret`, `ücret`, `rate`).
+   - **`metadata` (opsiyonel):** Problem parametreleri.
+     * `schema_version`: Şema sürümü (örn. `QITBusinessIngestionV1`).
+     * `problem_id`: Problem tanımlayıcısı (varsayılan: `p2a-business-allocation`).
+     * `drop_enabled`: Genel görev bırakma izni (`true`/`false`, varsayılan `true`). `false` ise hiçbir görevde `allow_drop=true` veya `drop_penalty` bulunamaz.
+     * `drop_option`: İsteğe bağlı bırakma seçeneği gösterim etiketi.
 
-1. **Üretim işlerini makinelere planla** seçeneğini açın; **Örnek Yükle** ile başlayabilir veya makineleri, üretim emirlerini ve her makinedeki pozitif işlem sürelerini girip düzenleyebilirsiniz.
-2. **Problemi Doğrula**, sonra **Çöz** seçin. İşin atandığı makine, başlangıç/bitiş zamanı, makine kullanımı ve Gantt görünümünü inceleyin.
-3. Amaç, son işin bitiş zamanını (**makespan**) en aza indirmektir. Zaman birimi formdaki gösterim seçimine göre yorumlanır; giriş sürelerini aynı birimde tutun.
+3. **Güvenlik, Şema ve Doğrulama Rolleri:**
+   - **İçe Alım Güvenlik Reddi:** `qit_solver.business.p2a_ingestion` modülü dosyaları ayrıştırırken dosya boyutu (en fazla 5 MB), açılmış Excel/ZIP boyutu (en fazla 15 MB), zip sıkıştırma oranı (en fazla 200), hücre uzunluğu (en fazla 500 karakter) ve tablo boyut sınırlarını (500 görev, 100 kaynak, 50.000 maliyet satırı) katı biçimde denetler; geçersiz veri fail-closed olarak doğrudan reddedilir.
+   - **Kanonik Model ve SHA-256 Digest:** Doğrulanan veriler kanonik `ResourceAllocationProblem` modeline dönüştürülür ve girdi için tekil kanonik **SHA-256 digest** (`QIT_BIZ_V1:...`) üretilir. Doğrulama kartında kayıt sayıları ve durum gösterilir.
+   - **Çıktı Formül Sanitizasyonu:** Web arayüzü üzerinden indirilen operasyonel CSV tablolarında `=`, `+`, `-`, `@` ile başlayan potansiyel formül enjeksiyonu hücreleri tek tırnak (`'`) ile güvenli hale getirilir.
 
-## CSV ve XLSX ile veri yükleme
+4. **Problemi Çöz:**
+   - Doğrulama başarılı olduğunda **Problemi Çöz** düğmesini kullanın.
+   - Çözüm bağımsız bir alt-süreçte (`RLIMIT_AS` sanal adres tavanı ve zaman aşımı koruması altında) Google OR-Tools CP-SAT motoruyla hesaplanır.
+   - Ekranda toplam maliyet, atama sayısı, düşürülen iş sayısı, çözücü çalışma süresi ve `VALID` doğrulama durumu görüntülenir.
 
-İlgili akışta **Excel / CSV yükle** bölümünü açın. Önce ekrandaki şablon bağlantılarını indirin; sütun sırası ve adları şablondaki gibi olmalıdır. İş gücü için iki UTF-8 CSV (`employees`, `tasks`) veya bu iki sayfayı içeren tek `.xlsx`; üretim için iki UTF-8 CSV (`machines`, `jobs`) veya bu iki sayfayı içeren tek `.xlsx` kullanın. Her dosya en fazla 1 MB'dir. Ondalık ayırıcı noktadır.
+5. **Doğrulanmış Çıktıları İndirme:**
+   - **Doğrulanmış JSON İndir:** Kanonik problem tanımını, tam atama çözümünü, özet metrikleri ve SHA-256 özetini içeren denetlenebilir JSON paketini yerel diskinize indirir.
+   - **Çözüm Tablosu (CSV) İndir:** Operatörlerin ve yöneticilerin Excel veya ERP sistemlerine aktarabilmesi için `task_id`, `task_name`, `resource_id`, `resource_name`, `cost`, `status` sütunlarını içeren formül-korumalı UTF-8 CSV dosyasını indirir.
 
-**Dosyaları Önizle** ile satır/sütun hata mesajlarını ve verileri inceleyin. Geçerli önizleme için **Verileri İnceledim, Forma Aktar** seçin. Bu işlem çözümü başlatmaz. Aktarılan hücreleri formda düzenleyebilir, sonra **Problemi Doğrula** ve **Çöz** kullanabilirsiniz. Hatalı dosya onaylanamaz.
+### Hızlı Deneme: Manuel İş Gücü Editörü
+
+Küçük ölçekli senaryoları veya elle hızlı denemeleri çalıştırmak için sayfada alternatif olarak **Hızlı İş Gücü Editörü (Manuel Form)** yer alır. İçerisindeki yönlendirme banner'ı (`#jump-to-p2a-btn`) tıklandığında veya klavyeden Enter ile seçildiğinde doğrudan modern P2-A paneline odaklanılır. Bu form vardiya, fazla mesai, adalet, seyahat veya iş hukuku kurallarını kendiliğinden hesaba katmaz.
+
+## Üretim çizelgeleme (Parallel Machine Scheduling)
+
+İş gücü atamadan ayrı bir problem ailesi olan üretim çizelgelemede amaç, üretim işlerinin paralel makineler üzerindeki sıralamasını ve son işin bitiş zamanını (**makespan**) en aza indirmektir:
+
+1. **Üretim işlerini makinelere planla** hedefini seçin. **Örnek Yükle** ile başlayabilir veya makineleri, üretim emirlerini ve işlem sürelerini manuel/dosya ile girebilirsiniz.
+2. Dosya yüklemede iki UTF-8 CSV (`machines.csv`, `jobs.csv`) veya bu iki sayfayı içeren tek bir `.xlsx` dosyası kullanılır (her dosya en fazla 1 MB, en fazla 100 veri satırı). Takvimli v2 akışında ise dört CSV (`machines`, `jobs`, `calendar`, `metadata`) veya dört sayfalı `.xlsx` (en fazla 2 MB) desteklenir.
+3. **Problemi Doğrula**, ardından **Çöz** düğmesini seçin. İşin atandığı makine, başlangıç/bitiş zamanı, makine kullanımı ve Gantt çizelgesini inceleyin.
+
+## Komut satırı (CLI) ve API entegrasyonu
+
+### CLI ile İşletme Verisi Çözme (P2-A)
+
+Komut satırından tek bir dosya (`.xlsx`, `.zip`, `.json`) veya 4 CSV dosyasını içeren bir dizin üzerinden optimizasyon çalıştırmak için `solve-business` (alias: `business-solve`) komutunu kullanın:
+
+```bash
+# Tekil Excel dosyasını çözme (JSON çıktısı standart çıktıya yazılır)
+python3 -m qit_solver solve-business ornek_isletme.xlsx
+
+# 4 CSV içeren dizini çözme ve sonucu kabuk yönlendirmesiyle JSON dosyasına kaydetme
+python3 -m qit_solver solve-business ./veri_klasoru/ > cozum.json
+
+# Ayrık CSV dosyalarını belirterek ve CP-SAT zaman sınırını (saniye) vererek çözme
+python3 -m qit_solver solve-business --resources resources.csv --tasks tasks.csv --costs costs.csv --cp-sat-time-limit 30.0
+```
+
+*(Not: Genel ham problem JSON dosyalarını çözmek için `python3 -m qit_solver solve <problem.json>` komutu kullanılır.)*
+
+### HTTP API Uç Noktaları
+
+Yerel HTTP sunucusu (`http://127.0.0.1:8000`) üzerinden P2-A rotaları doğrudan entegrasyon için kullanılabilir:
+
+- `POST /v1/business/allocation/import`: Tekil dosya (`.xlsx`, `.zip`, `.json`) veya çoklu CSV dosyalarını yükleyip fail-closed güvenlik denetimi, Pydantic/şema ayrıştırması ve SHA-256 digest sonucunu döner.
+- `POST /v1/business/allocation/solve`: Gönderilen işletme verisini bağımsız alt-süreçte CP-SAT ile çözer ve doğrulanmış sonuç paketini döner.
+- `GET /v1/business/allocation/template/{kind}`: Desteklenen şablon paketini indirir. `kind` parametresi tekil CSV tabloları için `resources`, `tasks`, `costs`, `metadata`; arşiv ve paketler için `excel` (veya `xlsx`), `zip`, `json` olabilir (genel tekil bir `csv` türü bulunmaz).
+- `GET /health`: Sunucu çalışma ve canlılık durumunu döner.
 
 ## Yöntem, karşılaştırma ve What-If
 
@@ -40,14 +107,17 @@ Bu model vardiya, fazla mesai, adalet, seyahat, kalite, iş hukuku veya güvenli
 
 Temel sonuçtan sonra **Çözücüleri Karşılaştır** ile mümkünse kesin ve sezgisel sonuçları karşılaştırın. **What-If Analizi** ile iş gücünde seçilen bir çalışanın kapasitesini, üretimde bir makinenin kullanılabilirliğini değiştirin. Değişen senaryoyu **Temel Senaryo** ile yan yana inceleyin. Çözümsüz senaryo, mevcut temel sonucu silmez.
 
-## Doğrulama ve JSON dışa aktarma
+## Doğrulama ve bağımsız denetim
 
-Ekrandaki `VALID`, çözümün bağımsız validator tarafından yapısal ve kısıt uygunluğu açısından onaylandığını gösterir. Amaç değeri ayrıca yeniden hesaplanır. Dışa aktarılan canonical problem ve sonuç bağımsız validator ile yeniden denetlenebilir; bu denetimde amaç bütünlüğü `MATCH` olmalıdır. JSON dosyasının kendisinde her aile için ayrı bir `objective_integrity_status` alanı bulunması gerekmez. `VALID` işletme varsayımlarınızın doğruluğunu veya üretim ölçeğinde performansı kanıtlamaz.
+Ekrandaki `VALID`, çözümün bağımsız validator tarafından yapısal ve kısıt uygunluğu açısından onaylandığını gösterir. Amaç değeri ayrıca yeniden hesaplanır. Dışa aktarılan canonical problem ve sonuç bağımsız validator ile yeniden denetlenebilir; bu denetimde amaç bütünlüğü `MATCH` olmalıdır. `VALID` işletme varsayımlarınızın doğruluğunu veya üretim ölçeğinde performansı kanıtlamaz.
 
-**JSON İndir** düğmesi doğrulanmış temel problem, sonuç, çözücü kökeni ve analiz ölçülerini yerel dosyaya kaydeder. Bu dosyayı gerçek iş verisi gibi koruyun. Yüklediğiniz CSV/XLSX dosyaları ve JSON çıktısı için erişim ve saklama kararlarını pilot sorumlusu vermelidir.
+İndirilen doğrulanmış JSON ve CSV çıktılarını gerçek iş verisi gibi koruyun. Yüklediğiniz dosyalar ve çıktılar için erişim, saklama ve silme kararlarını pilot sorumlusu vermelidir.
 
-## Hata ve yeniden deneme
+## Sistem ve güvenlik sınırları
 
-Hata görülürse model/alan uyarılarını düzeltip tekrar doğrulayın. Bazı manuel form hataları ilgili hücrenin yanında değil durum bölümünde görünür. Uzun işlem zaman aşımına uğrarsa veya iki çözüm yuvası doluysa isteği daha sonra yeniden deneyin. Bağlantı kesilirse yerel sunucunun açık olduğunu `/health` ile kontrol edin; eski sonuç yeni doğrulama yerine geçmez.
+- **Yerel ve Tek Worker:** Desteklenen çalışma biçimi yalnızca yerel makinede (`127.0.0.1`) tek Uvicorn worker'dır. Ortak veya çok worker'lı dağıtım küresel koordinatör bulunmadığı için desteklenmez.
+- **Eşzamanlı Çözüm Sınırı ve Kuyruk Yokluğu:** Tek Uvicorn worker süreci kapsamında aynı anda en fazla 2 aktif optimizasyon alt-süreci (`QIT_HTTP_SOLVER_MAX_ACTIVE=2`) çalışabilir. İstekler bekletilmez veya sıraya alınmaz; yuvalar doluysa sunucu anında **HTTP 503 `solver_busy`** durum kodu döner.
+- **Süreç İzolasyonu ve Bellek:** Her optimizasyon bağımsız bir alt-süreçte çalıştırılır. Linux `RLIMIT_AS` ile 512 MiB sanal adres tavanı ve varsayılan 30 saniye (en fazla 120 saniye) zaman aşımı uygulanır.
+- **Kuantum Avantajı Durumu:** Sistemde kuantum üstünlüğü veya kuantum hızlanması iddiası **kesinlikle yoktur**. Birincil ve varsayılan endüstriyel çözücü motorumuz klasik Google OR-Tools CP-SAT'tır.
 
 Bilinen sınırlar için [sürüm notlarına](release_notes_v0.1.0.md), gerçek veriyle kontrollü deneme için [pilot kontrol listesine](pilot_checklist_tr.md) bakın.

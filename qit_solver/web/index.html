@@ -21,9 +21,9 @@
       <p>QIT, verdiğiniz iş, kaynak, maliyet ve kısıtları matematiksel bir optimizasyon problemine dönüştürür. Uygun çözüm yöntemini seçer, sonucu bağımsız olarak doğrular ve kararınızın etkisini incelemenize yardımcı olur.</p>
     </header>
     <section class="goal-grid" aria-label="Optimizasyon hedefi">
-      <button class="goal-card" type="button" data-workflow="workforce"><strong>İşleri çalışanlara dağıt</strong><span>Görevleri uygun çalışanlara maliyet ve kapasiteyi dikkate alarak dağıt.</span></button>
+      <button class="goal-card" type="button" data-workflow="workforce" aria-controls="business-allocation-section"><strong>İşleri çalışanlara dağıt</strong><span>P2-A işletme paneliyle (Excel/CSV/JSON) görevleri çalışanlara en uygun maliyetle dağıtın.</span></button>
       <button class="goal-card" type="button" data-workflow="production"><strong>Üretim işlerini makinelere planla</strong><span>Üretim emirlerini uygun makinelere dağıt ve toplam tamamlanma süresini azalt.</span></button>
-      <button class="goal-card" type="button" data-workflow="business-allocation"><strong>İşletme Dosyası ile Dağıt (P2-A)</strong><span>CSV paketi, Excel, JSON veya ZIP yükleyerek kısıtlı kaynak atamayı optimize et.</span></button>
+      <button class="goal-card" type="button" data-workflow="business-allocation" aria-controls="business-allocation-section"><strong>İşletme Dosyası ile Dağıt (P2-A)</strong><span>CSV paketi, Excel, JSON veya ZIP yükleyerek kısıtlı kaynak atamayı optimize et.</span></button>
       <button class="goal-card" type="button" data-workflow="advanced"><strong>Gelişmiş / Matematiksel Model</strong><span>Kaynak atama veya çizelgeleme modelini doğrudan düzenle.</span></button>
     </section>
     <section id="workflow-intro" class="card" hidden><h2 id="workflow-title"></h2><div id="workflow-guide"></div></section>
@@ -36,6 +36,9 @@
       <div class="section-head"><div><span class="step">02</span><h2 id="editor-title">Problem Verileri</h2></div><button id="example" type="button" class="subtle">Örnek Yükle</button></div>
       <div id="workforce-modes" class="actions" hidden><button id="business-mode" type="button" class="subtle">Gerçek İşletme Verileri</button><button id="manual-mode" type="button" class="subtle">Doğrudan Atama Değerleri</button></div>
       <div id="business-editor" hidden>
+        <div class="p2a-redirect-notice" style="margin-bottom: 14px; padding: 10px 14px; background: #e8f4fd; border-left: 4px solid #1a73e8; border-radius: 4px;">
+          <strong>Önerilen Modern Yöntem:</strong> Kurumsal CSV paketi, Excel veya ZIP yüklemek için <button id="jump-to-p2a-btn" type="button" class="subtle" style="font-weight:600; color:#1a73e8; text-decoration:underline; display:inline; padding:0 4px;">P2-A İşletme Atama Paneline Geçin ↓</button>
+        </div>
         <p>Çalışanların saatlik maliyeti, iş kapasitesi ve yetkinlikleri ile işlerin süresini ve gerekli yetkinliğini girin. <strong>Uygunluk:</strong> Bu çalışan bu işi yapabilir mi? <strong>Maliyet:</strong> Yapabiliyorsa tahmini işçilik maliyeti nedir?</p>
         <div class="actions" id="business-entry-modes"><button id="entry-manual" type="button" class="subtle active">Elle veri gir</button><button id="entry-import" type="button" class="subtle">Excel / CSV yükle</button></div>
         <div id="import-editor" hidden>
@@ -98,7 +101,7 @@
       <div id="model-preview" class="preview" aria-live="polite"></div>
     </section>
     <section class="card" aria-labelledby="result-title"><div class="section-head"><div><span class="step">04</span><h2 id="result-title">Sonuç</h2></div></div><div id="result" aria-live="polite"><p class="muted">Çözüm burada görünecek.</p></div></section>
-    <section id="business-allocation-section" class="card" aria-labelledby="business-alloc-title">
+    <section id="business-allocation-section" class="card" aria-labelledby="business-alloc-title" tabindex="-1">
       <div class="section-head">
         <div><span class="step">P2-A</span><h2 id="business-alloc-title">İşletme Dosyası ile Kaynak Atama ve Optimizasyon</h2></div>
         <button id="p2a-load-example-btn" type="button" class="subtle">Örnek Veri Yükle</button>

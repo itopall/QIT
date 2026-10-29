@@ -96,9 +96,16 @@ function chooseWorkflow(next){if(window.QITCalendarEditor?.state.status!=='YOK'&
  for(const [i,title] of ['Bu optimizasyon ne yapar?','QIT neyi en aza indiriyor?','Hangi bilgileri vermeliyim?','Sonuçta ne alacağım?'].entries())$('workflow-guide').append(el('strong',title),el('p',answers[i]));
  drawGrid();
  invalidateDraft();
- if(next==='business-allocation')$('business-allocation-section')?.scrollIntoView({behavior:'smooth'});
+ if(next==='business-allocation'||next==='workforce'){
+  const p2a=$('business-allocation-section');
+  if(p2a){
+   p2a.scrollIntoView({behavior:'smooth'});
+   p2a.focus();
+  }
+ }
 }
 document.querySelectorAll('[data-workflow]').forEach(card=>card.addEventListener('click',()=>chooseWorkflow(card.dataset.workflow)));
+$('jump-to-p2a-btn')?.addEventListener('click',()=>{const p2a=$('business-allocation-section');if(p2a){p2a.scrollIntoView({behavior:'smooth'});p2a.focus();}});
 for(const id of ['cost-unit','time-unit'])$(id).addEventListener('change',()=>{if(canonical)renderModel({canonical_problem:canonical,classification:canonical.problem_type,status:'READY'});if(baselineDecision)renderDecision()});
 $('family').addEventListener('change',()=>{matrixValues={};capacityValues={};currentFamily=$('family').value;drawGrid();invalidateDraft()});$('entities').addEventListener('input',drawGrid);$('targets').addEventListener('input',drawGrid);$('drop').addEventListener('change',drawGrid);$('capacities').addEventListener('input',invalidate);$('matrix').addEventListener('input',invalidate);$('example').addEventListener('click',example);$('validate').addEventListener('click',validate);$('solve').addEventListener('click',solve);$('interpret').addEventListener('click',interpret);$('approve').addEventListener('change',()=>{$('solve-draft').disabled=busy||!draft||draft.status!=='DRAFT_READY'||!$('approve').checked});$('solve-draft').addEventListener('click',solveDraft);$('description').addEventListener('input',invalidateDraft);$('include-data').addEventListener('change',invalidateDraft);for(const id of ['entities','targets','drop','capacities','matrix'])$(id).addEventListener('input',()=>{if(draft&&$('include-data').checked)invalidateDraft()});drawGrid();
 
