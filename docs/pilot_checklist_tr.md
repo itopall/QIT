@@ -6,13 +6,14 @@ Bu liste gerçek şirket verisi istemez. Pilot ancak veri sahibi ve operatörün
 - [ ] İlk deneme sentetik örneklerle ve [kılavuzdaki](user_guide_tr.md) temiz kurulum adımlarıyla yapılır; sürüm `0.1.0`, `/health` ve tek worker doğrulanır.
 - [ ] Gerçek veri gerekiyorsa gereksiz kişi/şirket tanımlayıcıları kaldırılır veya takma adlarla değiştirilir. Dosya izinleri, yedekleme, saklama süresi ve silme sahibi belirlenir.
 - [ ] Sunucu yalnızca `127.0.0.1` üzerinde başlatılır; dosyalar, JSON çıktıları ve ekran görüntüleri dış servise gönderilmez. İsteğe bağlı LLM özelliği için API anahtarı ayarlanmaz.
-- [ ] Şablonlardan CSV/XLSX hazırlanır; önizlemedeki kayıt sayısı, sütunlar, birimler, yetkinlikler ve uygun makineler veri sahibiyle karşılaştırılır. Hatalı dosya onaylanmaz.
-- [ ] Forma aktarılan veri düzenlendikten sonra model yeniden doğrulanır. İş gücü için saatlik maliyet × saat, iş sayısı kapasitesi ve gerçek iş kuralları; üretim için işlem süresi birimi ve makine uygunluğu ayrıca kontrol edilir.
-- [ ] Sonuç ekranında `VALID` görülür. **JSON İndir** ile temel senaryoyu yerel dosyaya kaydedip aşağıdaki bağımsız validator yeniden denetiminde `VALID` ve `MATCH` alınır. Hata veya `MISMATCH` varsa sonuç kabul edilmez; veri ve çözüm yeniden incelenir. Kesin ve sezgisel sonuçlar yalnızca uygun arama sınırında karşılaştırılır. What-If sonucu temel senaryodan ayrı kaydedilir.
-- [ ] Öneri, saha sorumlusu tarafından mevcut vardiya, güvenlik, sözleşme, kalite ve operasyon kurallarıyla karşılaştırılır; otomatik uygulamaya geçirilmez.
-- [ ] Zaman aşımı, kapasite reddi ve bağlantı kesintisi için yeniden deneme sorumlusu belirlenir. Toplam süreç ağacı bellek garantisi ve çok worker desteği olmadığı kabul edilir.
-- [ ] Pilot çıktıları yerel erişim denetimiyle saklanır; görev sonunda veri ve JSON kopyaları belirlenen saklama politikasına göre temizlenir.
-- [ ] Gözlenen sonuçlar, veri büyüklüğü, süre, manuel karar ve sapmalar ayrı pilot raporuna kaydedilir. Başarı kararı ancak gerçek pilot kanıtı incelendikten sonra verilir.
+- [ ] **P2-A İş Gücü Atama Veri Hazırlığı:** Şablonlardan 4 tablolu yapı (`resources`, `tasks`, `costs`, opsiyonel `metadata`) hazırlanır veya tekil `.xlsx`, `.zip`, `.json` kullanılır. UTF-8 kodlama, en fazla 1 MB dosya boyutu ve CSV formül enjeksiyonu (`=`, `+`, `-`, `@`) koruması göz önünde bulundurulur.
+- [ ] **İşletme Kuralı Kontrolleri:** `metadata` içinde `allow_drop=true` ise `drop_penalty` pozitif ceza kuralı kontrol edilir (aksi halde katı karşılama zorunludur). Kaynak kapasiteleri, iş gereksinimleri ve maliyet matrisi doğrulanır.
+- [ ] **Üretim Çizelgeleme Veri Hazırlığı (Ayrık Problem Ailesi):** Çizelgeleme akışı için iki UTF-8 CSV (`machines`, `jobs`) veya iki sayfalı `.xlsx` hazırlanır; işlem süresi birimi ve makine uygunluğu kontrol edilir.
+- [ ] **Model Doğrulama ve Digest Kontrolü:** Veri yüklendikten sonra **Verileri Doğrula** çalıştırılır; Pydantic şema denetimi, kayıt sayıları ve kanonik SHA-256 digest UI veya CLI üzerinde teyit edilir. Hatalı dosya onaylanamaz.
+- [ ] **Çözüm ve Bağımsız Yeniden Denetim:** Sonuç ekranında `VALID` görülür. **Doğrulanmış JSON İndir** ile temel senaryoyu yerel dosyaya kaydedip aşağıdaki bağımsız validator yeniden denetiminde `VALID` ve `MATCH` alınır. Hata veya `MISMATCH` varsa sonuç kabul edilmez; veri ve çözüm yeniden incelenir. Operasyonel kullanım için **Çözüm Tablosu (CSV)** indirilir.
+- [ ] **Sistem ve Güvenlik Limitleri:** Tek worker çalıştığı, aynı anda en fazla 2 optimizasyon yuvası bulunduğu, alt-süreç başına 512 MiB sanal adres tavanı (`RLIMIT_AS`) ve 30s/120s zaman aşımı uygulandığı bilinir. Kuantum avantajı iddiası kesinlikle yoktur; motor CP-SAT'tır.
+- [ ] **Saha Doğrulaması:** Öneri, saha sorumlusu tarafından mevcut vardiya, güvenlik, sözleşme, kalite ve operasyon kurallarıyla karşılaştırılır; otomatik uygulamaya geçirilmez.
+- [ ] **Kayıt ve Arşiv:** Gözlenen sonuçlar, veri büyüklüğü, süre, SHA-256 digest, manuel kararlar ve sapmalar ayrı pilot raporuna kaydedilir. Pilot bitiminde yerel veri ve çıktı dosyaları saklama politikasına göre güvenle temizlenir.
 
 ## JSON ile bağımsız yeniden denetim
 

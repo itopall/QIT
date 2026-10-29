@@ -522,3 +522,39 @@ def test_p2a_e2e_race_and_clear_during_inflight(local_web_server):
 
         page.unroute("**/v1/business/allocation/import")
         browser.close()
+
+
+def test_p2b_s1_workforce_goal_navigation_and_legacy_compatibility(local_web_server):
+    """Test P2-B/S1 unified navigation: clicking workforce goal leads to P2-A panel while keeping legacy compatibility."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    chrome = "/usr/bin/google-chrome"
+
+    with playwright.sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=chrome, headless=True, args=["--no-sandbox"])
+        page = browser.new_page()
+
+        page.goto(f"{local_web_server}/")
+        assert "QIT" in page.title()
+
+        # 1. Click workforce goal card
+        workforce_card = page.locator('[data-workflow="workforce"]')
+        assert workforce_card.is_visible()
+        workforce_card.click()
+
+        # P2-A section must be visible and focused
+        p2a_section = page.locator("#business-allocation-section")
+        assert p2a_section.is_visible()
+
+        # Legacy business editor remains visible for backwards compatibility
+        assert page.locator("#business-editor").is_visible()
+        assert page.locator("#jump-to-p2a-btn").is_visible()
+
+        # 2. Test in-editor jump button
+        page.locator("#jump-to-p2a-btn").click()
+        assert p2a_section.is_visible()
+
+        # 3. Direct business-allocation goal card still functions identically
+        page.locator('[data-workflow="business-allocation"]').click()
+        assert p2a_section.is_visible()
+
+        browser.close()
