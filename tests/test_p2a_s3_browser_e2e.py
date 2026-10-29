@@ -525,36 +525,66 @@ def test_p2a_e2e_race_and_clear_during_inflight(local_web_server):
 
 
 def test_p2b_s1_workforce_goal_navigation_and_legacy_compatibility(local_web_server):
-    """Test P2-B/S1 unified navigation: clicking workforce goal leads to P2-A panel while keeping legacy compatibility."""
+    """Test P2-B/S1 unified navigation: clicking workforce goal leads to P2-A panel with deterministic focus, scroll and keyboard nav."""
     playwright = pytest.importorskip("playwright.sync_api")
     chrome = "/usr/bin/google-chrome"
 
     with playwright.sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=chrome, headless=True, args=["--no-sandbox"])
-        page = browser.new_page()
+        page = browser.new_page(viewport={"width": 1280, "height": 720})
 
         page.goto(f"{local_web_server}/")
         assert "QIT" in page.title()
 
-        # 1. Click workforce goal card
+        p2a_section = page.locator("#business-allocation-section")
+        assert p2a_section.is_visible()
+
+        # 1. Mouse click on workforce goal card
         workforce_card = page.locator('[data-workflow="workforce"]')
         assert workforce_card.is_visible()
         workforce_card.click()
 
-        # P2-A section must be visible and focused
-        p2a_section = page.locator("#business-allocation-section")
-        assert p2a_section.is_visible()
+        # Deterministic activeElement check: focus must be transferred to P2-A section
+        assert page.evaluate("() => document.activeElement ? document.activeElement.id : null") == "business-allocation-section"
 
-        # Legacy business editor remains visible for backwards compatibility
+        # Viewport visibility check: P2-A section must be within viewport
+        page.wait_for_function(
+            "() => { const r = document.getElementById('business-allocation-section').getBoundingClientRect(); return r.top < window.innerHeight && r.bottom > 0; }"
+        )
+
+        # Legacy business editor remains visible and functional for backwards compatibility
         assert page.locator("#business-editor").is_visible()
         assert page.locator("#jump-to-p2a-btn").is_visible()
+        assert page.locator("#business-employees").is_visible()
+        assert page.locator("#business-tasks").is_visible()
 
-        # 2. Test in-editor jump button
-        page.locator("#jump-to-p2a-btn").click()
-        assert p2a_section.is_visible()
+        # 2. Test banner jump button with keyboard navigation (Enter key)
+        # First focus another element, then focus the jump button
+        page.locator("#jump-to-p2a-btn").focus()
+        assert page.evaluate("() => document.activeElement ? document.activeElement.id : null") == "jump-to-p2a-btn"
+        page.keyboard.press("Enter")
 
-        # 3. Direct business-allocation goal card still functions identically
+        # Focus must be transferred to P2-A section
+        assert page.evaluate("() => document.activeElement ? document.activeElement.id : null") == "business-allocation-section"
+        page.wait_for_function(
+            "() => { const r = document.getElementById('business-allocation-section').getBoundingClientRect(); return r.top < window.innerHeight && r.bottom > 0; }"
+        )
+
+        # 3. Test keyboard navigation on the workforce goal card
+        # Scroll back to top and focus workforce card directly
+        page.evaluate("() => window.scrollTo(0, 0)")
+        workforce_card.focus()
+        assert page.evaluate("() => document.activeElement ? document.activeElement.getAttribute('data-workflow') : null") == "workforce"
+        page.keyboard.press("Enter")
+
+        # Deterministic focus and viewport verification after keyboard activation
+        assert page.evaluate("() => document.activeElement ? document.activeElement.id : null") == "business-allocation-section"
+        page.wait_for_function(
+            "() => { const r = document.getElementById('business-allocation-section').getBoundingClientRect(); return r.top < window.innerHeight && r.bottom > 0; }"
+        )
+
+        # 4. Direct business-allocation goal card still functions identically
         page.locator('[data-workflow="business-allocation"]').click()
-        assert p2a_section.is_visible()
+        assert page.evaluate("() => document.activeElement ? document.activeElement.id : null") == "business-allocation-section"
 
         browser.close()

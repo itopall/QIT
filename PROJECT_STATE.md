@@ -30,14 +30,14 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **İçerik:** `RLIMIT_AS 128 MB` sanal adres tavanı altında alt-sürecin dinamik yükleme veya başlatma aşamasında sessizce çökmesi durumunda fail-closed 500 (`solver_execution_failed`), açık `MemoryError` durumunda ise 507 (`solver_resource_limit`) üretmesi semantiği korundu; deterministik mock testleri eklendi.
 
 ### Aktif P2-B Pilot Hazırlık Aşaması (Issue #20 & #21)
-- **Issue #20 S0 Ön Denetimi:** Salt-okunur mimari ve risk denetimi tamamlandı; P2-B süreci 3 net uygulama dilimine bölündü:
-  1. *Dilim 1 (S1):* Pilot arayüzü tekilleştirme, Türkçe kılavuz uyumu ve kanonik handoff (Aktif — Issue #21).
-  2. *Dilim 2 (S2):* Doğrulama, dışa aktarma ve pilot çıktı paritesi.
-  3. *Dilim 3 (S3):* Paralel makine çizelgeleme için P2-A paritesi ve çoklu senaryo doğrulama.
-- **TASK_P2B_S1_PILOT_UI_GUIDE (Issue #21):**
-  - Web UI üzerinde "İşleri çalışanlara dağıt" tıklandığında doğrudan modern P2-A Tabular Model paneline odaklanma ve yumuşak kaydırma sağlandı.
+- **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
+  1. *Dilim 1 (P2-B/S1):* Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme (İş gücü yönlendirme, Türkçe kılavuz/pilot checklist uyumu, kanonik handoff). [Aktif — Issue #21 / PR #22].
+  2. *Dilim 2 (P2-B/S2):* İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru (UI üzerinde doğrudan hücre düzenleme, senaryo çözümü ve temel çözümle yan yana karşılaştırma).
+  3. *Dilim 3 (P2-B/S3):* Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi).
+- **TASK_P2B_S1_PILOT_UI_GUIDE (Issue #21 / PR #22):**
+  - Web UI üzerinde "İşleri çalışanlara dağıt" tıklandığında veya klavyeden seçildiğinde doğrudan modern P2-A Tabular Model paneline odaklanma (`document.activeElement.id === 'business-allocation-section'`) ve görünür alana kaydırma sağlandı.
   - Eski mini form geriye dönük testleri kırmayacak biçimde `#jump-to-p2a-btn` yönlendirme banner'ı ile korundu.
-  - `docs/user_guide_tr.md` ve `docs/pilot_checklist_tr.md` belgeleri 4 tablolu P2-A formatı, CLI (`solve-business`), API rotaları ve sistem sınırlarıyla eşitlendi.
+  - `docs/user_guide_tr.md` ve `docs/pilot_checklist_tr.md` belgeleri 4 tablolu P2-A formatı, CLI (`solve-business`), API rotaları, kapasite/kuyruk sözleşmesi ve sistem sınırlarıyla tam olarak eşitlendi.
 
 ---
 
@@ -50,8 +50,8 @@ Güncel `main` ağacı (`5a28a598d22099d10d65a054f8d0bc4acd3c35fe`) temel alına
 - **Atlanan (SKIP):** 1 (`tests/test_openai_live.py` — harici canlı API anahtarı gerekmediği için beklenen atlama)
 - **Başarısız (FAIL):** **0**
 - **P2-B/S1 Hedef Testleri:**
-  - `tests/test_p2a_s3_browser_e2e.py::test_p2b_s1_workforce_goal_navigation_and_legacy_compatibility`: PASS
-  - `tests/test_guided_web.py`: 2/2 PASS (Geriye uyumluluk korundu)
+  - `tests/test_p2a_s3_browser_e2e.py::test_p2b_s1_workforce_goal_navigation_and_legacy_compatibility`: PASS (Odak, viewport görünürlüğü, banner butonu ve klavye gezinmesi deterministik olarak kanıtlandı).
+  - `tests/test_guided_web.py`: 2/2 PASS (Geriye uyumluluk korundu).
 - **P2-A Özel Test Paketi:**
   - `tests/test_p2a_ingestion.py`: PASS (tüm durumlar)
   - `tests/test_p2a_s2_workflow.py`: PASS (tüm durumlar)
@@ -64,8 +64,9 @@ Güncel `main` ağacı (`5a28a598d22099d10d65a054f8d0bc4acd3c35fe`) temel alına
 ## 3. Güncel Sistem ve Güvenlik Sınırları
 
 1. **İşletim ve Dağıtım:** Yalnızca yerel Linux ortamında `127.0.0.1` üzerinden tek Uvicorn worker ile çalıştırılmalıdır. Çoklu worker senaryoları küresel kapasite denetleyicisi bulunmadığı için desteklenmez.
-2. **Kaynak İzolasyonu:** Her optimizasyon isteği bağımsız bir alt-süreçte (`RLIMIT_AS` 512 MiB sanal adres tavanı, 30s varsayılan süre, en fazla 120s) çalıştırılır. Eşzamanlı en fazla 2 aktif çözücü yuvası mevcuttur.
-3. **Kuantum Avantajı Durumu:** **Kuantum avantajı / kuantum hızlanması iddiası kesinlikle YOKTUR.** Çözücü motorumuz klasik CP-SAT'tır. Kuantum simülatörü küçük modellerde deneysel amaçlıdır.
+2. **Kapasite ve Kuyruk Sözleşmesi:** Tek Uvicorn worker süreci kapsamında en fazla 2 aktif optimizasyon alt-süreci (`QIT_HTTP_SOLVER_MAX_ACTIVE=2`) çalışabilir. İstekler kuyruğa alınmaz veya bekletilmez; yuvalar doluysa anında HTTP 503 `solver_busy` döner.
+3. **Kaynak İzolasyonu:** Her optimizasyon isteği bağımsız bir alt-süreçte (`RLIMIT_AS` 512 MiB sanal adres tavanı, 30s varsayılan süre, en fazla 120s) çalıştırılır.
+4. **Kuantum Avantajı Durumu:** **Kuantum avantajı / kuantum hızlanması iddiası kesinlikle YOKTUR.** Çözücü motorumuz klasik CP-SAT'tır. Kuantum simülatörü küçük modellerde deneysel amaçlıdır.
 
 ---
 
@@ -83,7 +84,7 @@ Güncel `main` ağacı (`5a28a598d22099d10d65a054f8d0bc4acd3c35fe`) temel alına
 
 ## 5. Sıradaki Karar Kapıları (Next Gates)
 
-1. **P2-B/S1 Onay Kapısı:** `P2B_S1_PILOT_UI_GUIDE_ACCEPTANCE_GATE` (GitHub Issue #21 kapsamında UI tekilleştirme, Türkçe kılavuz uyumu ve kanonik handoff güncellemesini içeren taslak PR'ın ChatGPT ve insan operatör tarafından incelenmesi ve onaylanması).
-2. **P2-B/S2 Dilim Kapısı:** `P2B_S2_VALIDATION_EXPORT_GATE` (Doğrulama kartı, bağımsız denetim ve operasyonel CSV/JSON dışa aktarma paritesi).
-3. **P2-B/S3 Dilim Kapısı:** `P2B_S3_SCHEDULING_PARITY_GATE` (Paralel makine çizelgeleme problem ailesi için P2-A paritesi ve çoklu senaryo doğrulama).
+1. **P2-B/S1 Onay Kapısı:** `P2B_S1_PILOT_UI_GUIDE_ACCEPTANCE_GATE` (GitHub Issue #21 / PR #22 kapsamında UI tekilleştirme, Türkçe kılavuz uyumu ve kanonik handoff güncellemesini içeren taslak PR'ın ChatGPT ve insan operatör tarafından incelenmesi ve onaylanması).
+2. **P2-B/S2 Dilim Kapısı:** `P2B_S2_TABULAR_WHATIF_GATE` (Dilim 2: İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru).
+3. **P2-B/S3 Dilim Kapısı:** `P2B_S3_SCHEDULING_OPERATIONAL_EXPORT_GATE` (Dilim 3: Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım).
 4. **Ayrık Araştırma Hattı (M3):** `C5_2_DURABLE_BINDING_DESIGN_GATE` ve `DEC-0023_INDEPENDENT_SECURITY_AUDIT` (insan onayına ve güvenlik denetimine tabi).
