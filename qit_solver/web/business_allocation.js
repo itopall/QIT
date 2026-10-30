@@ -48,6 +48,18 @@
   let whatifValidateSeq = 0;
   let whatifSolveSeq = 0;
 
+  // P2-B/S2 REWORK: Girdiye bağlı sürüm/snapshot kimlikleri.
+  //  - scenarioRevision: currentTables her değiştiğinde (hücre, sıfırlama, temizleme,
+  //    örnek/yeni dosya, yeni temel) artar. Uçuştaki what-if isteği yanıt anında
+  //    kendi revizyonunu bununla karşılaştırır; eşleşmezse yanıt yok sayılır.
+  //  - baselineEpoch: temel bağlam (içe aktarma/doğrulama/çözüm) her değiştiğinde artar.
+  //    baselineResult yalnız kendi epoch'u ve digest'i ile birlikte geçerlidir.
+  let scenarioRevision = 0;
+  let baselineEpoch = 0;
+  let baselineResultEpoch = -1;
+  // Doğrulanan değişmez what-if snapshot'ı: { revision, epoch, solver, timeLimit, body, importData }
+  let whatifValidated = null;
+
   const ALLOWED_SOLVER_STATUSES = Object.freeze(['OPTIMAL', 'FEASIBLE', 'SUCCESS']);
 
   const CANONICAL_COLUMNS = Object.freeze({
@@ -276,6 +288,7 @@
   }
 
   function invalidateValidation(reason) {
+    const hadInflight = Boolean(activeValidateController || activeSolveController);
     if (activeValidateController) {
       activeValidateController.abort();
       activeValidateController = null;
@@ -284,6 +297,8 @@
       activeSolveController.abort();
       activeSolveController = null;
     }
+    validateSeq++;
+    solveSeq++;
 
     lastImportData = null;
     lastValidatedSnapshot = null;
@@ -305,9 +320,108 @@
 
     clearError();
     clearCellErrors();
+    // Temel girdi değişti: önceki temel çözüm ve tüm what-if durumu bu bağlamda geçersizdir.
+    invalidateBaselineResult();
+    if (hadInflight) setBusy(false);
     if (reason) {
       setStatus(reason);
     }
+  }
+
+  /**
+   * Uçuştaki tüm what-if doğrulama/çözüm isteklerini iptal eder, sıra numaralarını
+   * artırarak geç gelen yanıtları geçersiz kılar ve doğrulanmış/çözülmüş alternatif
+   * durumunu temizler. Temel senaryo sonucuna dokunmaz.
+   */
+  function invalidateWhatIf() {
+    const hadInflight = Boolean(activeWhatIfValidateController || activeWhatIfSolveController);
+    if (activeWhatIfValidateController) {
+      activeWhatIfValidateController.abort();
+      activeWhatIfValidateController = null;
+    }
+    if (activeWhatIfSolveController) {
+      activeWhatIfSolveController.abort();
+      activeWhatIfSolveController = null;
+    }
+    whatifValidateSeq++;
+    whatifSolveSeq++;
+    whatifImportData = null;
+    whatifValidated = null;
+    whatifSolveResult = null;
+    if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
+    const wr = $('p2a-whatif-result');
+    if (wr) {
+      wr.replaceChildren();
+      wr.hidden = true;
+    }
+    hideComparison();
+    if (hadInflight && !activeValidateController && !activeSolveController) {
+      setBusy(false);
+    }
+  }
+
+  /** currentTables değişti: revizyonu artır ve what-if durumunu geçersiz kıl. */
+  function bumpScenarioRevision() {
+    scenarioRevision++;
+    invalidateWhatIf();
+  }
+
+  /** Temel bağlam değişti: temel çözümü epoch'u ile birlikte düşür, what-if'i geçersiz kıl. */
+  function invalidateBaselineResult() {
+    baselineEpoch++;
+    baselineResult = null;
+    baselineResultEpoch = -1;
+    bumpScenarioRevision();
+  }
+
+  function hideComparison() {
+    const compBox = $('p2a-comparison-container');
+    if (compBox) compBox.hidden = true;
+    if ($('p2a-comparison-summary')) $('p2a-comparison-summary').replaceChildren();
+    if ($('p2a-comparison-diff')) $('p2a-comparison-diff').replaceChildren();
+  }
+
+  /** Temel sonuç yalnız güncel epoch'a ve güncel temel digest'e bağlıysa karşılaştırılabilir. */
+  function isBaselineResultCurrent() {
+    return Boolean(
+      baselineResult &&
+      baselineResultEpoch === baselineEpoch &&
+      typeof baselineDigest === 'string' &&
+      baselineResult.canonical_digest === baselineDigest
+    );
+  }
+
+  function clearEditorTables() {
+    baselineTables = null;
+    baselineDigest = null;
+    currentTables = null;
+    modifiedCells.clear();
+    if ($('p2a-editor-container')) $('p2a-editor-container').hidden = true;
+    updateModifiedBadge();
+  }
+
+  function readSolverOptions() {
+    const solverVal = $('p2a-solver-select') ? $('p2a-solver-select').value : 'auto';
+    const timeLimitVal = $('p2a-time-limit') ? $('p2a-time-limit').value.trim() : '';
+    return { solver: solverVal, timeLimit: timeLimitVal };
+  }
+
+  /** currentTables'ın o anki halinden değişmez (string) bir istek gövdesi üretir. */
+  function buildWhatIfBody(tables, opts) {
+    const payload = {
+      resources: tables.resources || [],
+      tasks: tables.tasks || [],
+      costs: tables.costs || [],
+      metadata: tables.metadata?.[0] || tables.metadata || undefined,
+      solver: opts.solver
+    };
+    if (opts.timeLimit) {
+      const parsed = parseFloat(opts.timeLimit);
+      if (!isNaN(parsed) && parsed > 0) {
+        payload.cp_sat = { time_limit: parsed };
+      }
+    }
+    return JSON.stringify(payload);
   }
 
   function buildFormDataFromSnapshot(snap) {
@@ -464,13 +578,17 @@
     const tip = el('p', 'Veriler bağımsız olarak doğrulandı. Optimizasyonu başlatabilir veya aşağıdaki tablodan What-If düzenlemeleri yapabilirsiniz.');
     previewBox.append(tip);
 
-    // Initialize baseline tables from canonical_tables if available
+    // Yeni içe aktarma = yeni temel bağlam. Önceki temel çözüm (baselineResult) bu yeni
+    // tablolarla asla karşılaştırılmamalıdır; epoch artırılır ve sonuç düşürülür.
+    invalidateBaselineResult();
     if (data.canonical_tables && typeof data.canonical_tables === 'object') {
       baselineTables = JSON.parse(JSON.stringify(data.canonical_tables));
       baselineDigest = data.canonical_digest;
       currentTables = JSON.parse(JSON.stringify(baselineTables));
       modifiedCells.clear();
       renderTableEditor();
+    } else {
+      clearEditorTables();
     }
   }
 
@@ -765,12 +883,9 @@
     input.classList.remove('p2a-cell-error');
     input.removeAttribute('aria-invalid');
 
-    // Invalidate what-if solve state on modification
-    whatifImportData = null;
-    whatifSolveResult = null;
-    if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
-    if ($('p2a-whatif-result')) $('p2a-whatif-result').hidden = true;
-    if ($('p2a-comparison-container')) $('p2a-comparison-container').hidden = true;
+    // Girdi değişti: uçuştaki what-if isteklerini iptal et, sıra numaralarını ve
+    // senaryo revizyonunu artır; doğrulanmış/çözülmüş alternatif durumu düşür.
+    bumpScenarioRevision();
 
     updateModifiedBadge();
   }
@@ -804,11 +919,7 @@
     clearCellErrors();
     renderTableEditor();
 
-    whatifImportData = null;
-    whatifSolveResult = null;
-    if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
-    if ($('p2a-whatif-result')) $('p2a-whatif-result').hidden = true;
-    if ($('p2a-comparison-container')) $('p2a-comparison-container').hidden = true;
+    bumpScenarioRevision();
 
     setStatus('Tüm tablo düzenlemeleri temel senaryo değerlerine sıfırlandı.');
   }
@@ -866,6 +977,15 @@
     });
   }
 
+  /** İstek başlatıldığından beri girdi/temel bağlamı değişmediyse true. */
+  function isWhatIfRequestCurrent(ctx, seq, currentSeqValue) {
+    return (
+      seq === currentSeqValue &&
+      ctx.revision === scenarioRevision &&
+      ctx.epoch === baselineEpoch
+    );
+  }
+
   async function handleWhatIfValidate() {
     clearError();
     clearCellErrors();
@@ -875,46 +995,41 @@
       return;
     }
 
-    if (activeWhatIfValidateController) {
-      activeWhatIfValidateController.abort();
-    }
-    activeWhatIfValidateController = new AbortController();
+    // Önceki tüm what-if istekleri (doğrulama ve çözüm) iptal edilir; yeni doğrulama
+    // eski doğrulanmış snapshot'ı geçersiz kılar.
+    invalidateWhatIf();
+    const controller = new AbortController();
+    activeWhatIfValidateController = controller;
     const currentSeq = ++whatifValidateSeq;
+
+    // İstek anındaki değişmez snapshot: gövde string olarak dondurulur, revizyon/epoch kaydedilir.
+    const opts = readSolverOptions();
+    const ctx = Object.freeze({
+      revision: scenarioRevision,
+      epoch: baselineEpoch,
+      solver: opts.solver,
+      timeLimit: opts.timeLimit,
+      body: buildWhatIfBody(currentTables, opts)
+    });
 
     setBusy(true);
     setStatus('Alternatif senaryo bağımsız alt-süreçte doğrulanıyor…');
-
-    const solverVal = $('p2a-solver-select') ? $('p2a-solver-select').value : 'auto';
-    const timeLimitVal = $('p2a-time-limit') ? $('p2a-time-limit').value.trim() : '';
-
-    const payload = {
-      resources: currentTables.resources || [],
-      tasks: currentTables.tasks || [],
-      costs: currentTables.costs || [],
-      metadata: currentTables.metadata?.[0] || currentTables.metadata || undefined,
-      solver: solverVal
-    };
-    if (timeLimitVal) {
-      const parsed = parseFloat(timeLimitVal);
-      if (!isNaN(parsed) && parsed > 0) {
-        payload.cp_sat = { time_limit: parsed };
-      }
-    }
 
     try {
       const res = await fetch('/v1/business/allocation/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: activeWhatIfValidateController.signal
+        body: ctx.body,
+        signal: controller.signal
       });
 
       let data;
       try {
         data = await res.json();
       } catch (parseErr) {
-        if (currentSeq !== whatifValidateSeq) return;
+        if (!isWhatIfRequestCurrent(ctx, currentSeq, whatifValidateSeq)) return;
         whatifImportData = null;
+        whatifValidated = null;
         if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
         renderError(res.status, {
           code: 'INVALID_JSON_RESPONSE',
@@ -925,10 +1040,12 @@
         return;
       }
 
-      if (currentSeq !== whatifValidateSeq) return;
+      // Stale response koruması: sıra, senaryo revizyonu ve temel epoch'u eşleşmeli.
+      if (!isWhatIfRequestCurrent(ctx, currentSeq, whatifValidateSeq)) return;
 
       if (!res.ok) {
         whatifImportData = null;
+        whatifValidated = null;
         if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
         renderError(res.status, data?.error);
         if (data?.error?.details?.issue) {
@@ -941,6 +1058,7 @@
       const guard = validateImportResponse(data);
       if (!guard.ok) {
         whatifImportData = null;
+        whatifValidated = null;
         if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
         renderError(res.status, { code: 'FAIL_CLOSED_VALIDATION', message: guard.message, details: {} });
         setStatus('Alternatif senaryo doğrulama sözleşmeyi karşılamadı.', true);
@@ -948,17 +1066,19 @@
       }
 
       whatifImportData = data;
+      whatifValidated = Object.freeze({ ...ctx, importData: data });
       if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = false;
       const shortDigest = (data.canonical_digest || '').slice(0, 16);
       setStatus(`Alternatif senaryo başarıyla doğrulandı (${shortDigest}…). Çöz ve Karşılaştır düğmesine basabilirsiniz.`);
     } catch (err) {
       if (err.name === 'AbortError') return;
-      if (currentSeq !== whatifValidateSeq) return;
+      if (!isWhatIfRequestCurrent(ctx, currentSeq, whatifValidateSeq)) return;
       whatifImportData = null;
+      whatifValidated = null;
       if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
       setStatus('Alternatif senaryo doğrulanırken sunucu ile iletişim kurulamadı.', true);
     } finally {
-      if (currentSeq === whatifValidateSeq) {
+      if (currentSeq === whatifValidateSeq && activeWhatIfValidateController === controller) {
         activeWhatIfValidateController = null;
         setBusy(false);
       }
@@ -969,51 +1089,53 @@
     clearError();
     clearCellErrors();
 
-    if (!whatifImportData) {
+    const validated = whatifValidated;
+    if (!validated || !whatifImportData || validated.importData !== whatifImportData) {
       setStatus('Lütfen önce alternatif senaryoyu doğrulayın.', true);
       if ($('p2a-whatif-solve-btn')) $('p2a-whatif-solve-btn').disabled = true;
+      return;
+    }
+
+    // Doğrulanan senaryo == çözülecek senaryo: doğrulamadan sonra tablo, temel bağlam veya
+    // çözücü seçenekleri değiştiyse çözüm reddedilir ve yeniden doğrulama istenir.
+    const opts = readSolverOptions();
+    if (
+      validated.revision !== scenarioRevision ||
+      validated.epoch !== baselineEpoch ||
+      validated.solver !== opts.solver ||
+      validated.timeLimit !== opts.timeLimit ||
+      !currentTables ||
+      buildWhatIfBody(currentTables, opts) !== validated.body
+    ) {
+      invalidateWhatIf();
+      setStatus('Alternatif senaryo doğrulamadan sonra değişti. Lütfen yeniden doğrulayın.', true);
       return;
     }
 
     if (activeWhatIfSolveController) {
       activeWhatIfSolveController.abort();
     }
-    activeWhatIfSolveController = new AbortController();
+    const controller = new AbortController();
+    activeWhatIfSolveController = controller;
     const currentSeq = ++whatifSolveSeq;
 
     setBusy(true);
     setStatus('Alternatif senaryo CP-SAT ile izole süreçte çözülüyor…');
 
-    const solverVal = $('p2a-solver-select') ? $('p2a-solver-select').value : 'auto';
-    const timeLimitVal = $('p2a-time-limit') ? $('p2a-time-limit').value.trim() : '';
-
-    const payload = {
-      resources: currentTables.resources || [],
-      tasks: currentTables.tasks || [],
-      costs: currentTables.costs || [],
-      metadata: currentTables.metadata?.[0] || currentTables.metadata || undefined,
-      solver: solverVal
-    };
-    if (timeLimitVal) {
-      const parsed = parseFloat(timeLimitVal);
-      if (!isNaN(parsed) && parsed > 0) {
-        payload.cp_sat = { time_limit: parsed };
-      }
-    }
-
     try {
+      // Canlı currentTables değil, doğrulanmış değişmez gövde gönderilir.
       const res = await fetch('/v1/business/allocation/solve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: activeWhatIfSolveController.signal
+        body: validated.body,
+        signal: controller.signal
       });
 
       let data;
       try {
         data = await res.json();
       } catch (parseErr) {
-        if (currentSeq !== whatifSolveSeq) return;
+        if (!isWhatIfRequestCurrent(validated, currentSeq, whatifSolveSeq)) return;
         whatifSolveResult = null;
         renderError(res.status, {
           code: 'INVALID_JSON_RESPONSE',
@@ -1024,22 +1146,22 @@
         return;
       }
 
-      if (currentSeq !== whatifSolveSeq) return;
+      if (!isWhatIfRequestCurrent(validated, currentSeq, whatifSolveSeq)) return;
 
       if (!res.ok) {
         whatifSolveResult = null;
         if ($('p2a-whatif-result')) $('p2a-whatif-result').hidden = true;
-        if ($('p2a-comparison-container')) $('p2a-comparison-container').hidden = true;
+        hideComparison();
         renderError(res.status, data?.error);
         setStatus('Alternatif senaryo optimizasyonu başarısız oldu.', true);
         return;
       }
 
-      const guard = validateSolveResponse(data, whatifImportData);
+      const guard = validateSolveResponse(data, validated.importData);
       if (!guard.ok) {
         whatifSolveResult = null;
         if ($('p2a-whatif-result')) $('p2a-whatif-result').hidden = true;
-        if ($('p2a-comparison-container')) $('p2a-comparison-container').hidden = true;
+        hideComparison();
         renderError(res.status, { code: 'FAIL_CLOSED_VALIDATION', message: guard.message, details: {} });
         setStatus('Alternatif çözüm yanıtı sözleşmeyi karşılamadı.', true);
         return;
@@ -1048,18 +1170,23 @@
       whatifSolveResult = data;
       renderWhatIfResult(data);
 
-      if (baselineResult) {
+      const costText = `${Number(data.total_cost).toLocaleString('tr-TR', { maximumFractionDigits: 3 })} (${data.solver_status})`;
+      if (isBaselineResultCurrent()) {
         renderComparison(baselineResult, whatifSolveResult);
+        setStatus(`Alternatif senaryo çözüldü ve karşılaştırıldı. Toplam Maliyet: ${costText}`);
+      } else {
+        hideComparison();
+        setStatus(`Alternatif senaryo çözüldü. Toplam Maliyet: ${costText}. Güncel temel çözüm bulunmadığı için karşılaştırma yapılmadı; önce temel senaryoyu çözün.`);
       }
-
-      setStatus(`Alternatif senaryo çözüldü ve karşılaştırıldı. Toplam Maliyet: ${Number(data.total_cost).toLocaleString('tr-TR', { maximumFractionDigits: 3 })} (${data.solver_status})`);
     } catch (err) {
       if (err.name === 'AbortError') return;
-      if (currentSeq !== whatifSolveSeq) return;
+      if (!isWhatIfRequestCurrent(validated, currentSeq, whatifSolveSeq)) return;
       whatifSolveResult = null;
+      if ($('p2a-whatif-result')) $('p2a-whatif-result').hidden = true;
+      hideComparison();
       setStatus('Alternatif optimizasyon isteği tamamlanamadı.', true);
     } finally {
-      if (currentSeq === whatifSolveSeq) {
+      if (currentSeq === whatifSolveSeq && activeWhatIfSolveController === controller) {
         activeWhatIfSolveController = null;
         setBusy(false);
       }
@@ -1284,6 +1411,12 @@
     activeValidateController = new AbortController();
     const currentSeq = ++validateSeq;
 
+    // Yeni temel doğrulama = yeni temel bağlam. Önceki temel çözüm, uçuştaki what-if
+    // istekleri ve doğrulanmış alternatif bu andan itibaren geçersizdir (sonuç kutusu
+    // zaten gizlendi). Başarısız doğrulamada eski temel çözüm geri getirilmez.
+    lastSolveResult = null;
+    invalidateBaselineResult();
+
     setBusy(true);
     setStatus('Veriler bağımsız alt-süreçte doğrulanıyor…');
 
@@ -1302,6 +1435,7 @@
         lastImportData = null;
         lastValidatedSnapshot = null;
         $('p2a-solve-btn').disabled = true;
+        clearEditorTables();
         renderError(res.status, {
           code: 'INVALID_JSON_RESPONSE',
           message: 'Sunucudan geçerli bir JSON yanıtı alınamadı.',
@@ -1317,6 +1451,7 @@
         lastImportData = null;
         lastValidatedSnapshot = null;
         $('p2a-solve-btn').disabled = true;
+        clearEditorTables();
         renderError(res.status, data?.error);
         if (data?.error?.details?.issue) {
           highlightErrorCell(data.error.details.issue);
@@ -1330,6 +1465,7 @@
         lastImportData = null;
         lastValidatedSnapshot = null;
         $('p2a-solve-btn').disabled = true;
+        clearEditorTables();
         renderError(res.status, { code: 'FAIL_CLOSED_VALIDATION', message: guard.message, details: {} });
         setStatus('Doğrulama yanıtı sözleşmeyi karşılamadı.', true);
         return;
@@ -1346,6 +1482,7 @@
       lastImportData = null;
       lastValidatedSnapshot = null;
       $('p2a-solve-btn').disabled = true;
+      clearEditorTables();
       setStatus('Sunucu ile iletişim kurulamadı.', true);
     } finally {
       if (currentSeq === validateSeq) {
@@ -1387,6 +1524,15 @@
     activeSolveController = new AbortController();
     const currentSeq = ++solveSeq;
 
+    // Yeni temel çözüm denemesi: önceki temel çözüm ve ona bağlı karşılaştırma düşürülür.
+    // Başarısız/geçersiz çözümde baselineResult null kalır (fail-closed); yalnız
+    // doğrulanmış başarılı yanıt, istek anındaki epoch'a bağlanarak saklanır.
+    const solveImport = lastImportData;
+    baselineResult = null;
+    baselineResultEpoch = -1;
+    invalidateWhatIf();
+    const solveEpoch = baselineEpoch;
+
     setBusy(true);
     setStatus('CP-SAT optimizasyonu izole süreçte yürütülüyor…');
 
@@ -1401,7 +1547,7 @@
       try {
         data = await res.json();
       } catch (parseErr) {
-        if (currentSeq !== solveSeq) return;
+        if (currentSeq !== solveSeq || solveEpoch !== baselineEpoch || solveImport !== lastImportData) return;
         lastSolveResult = null;
         renderError(res.status, {
           code: 'INVALID_JSON_RESPONSE',
@@ -1412,7 +1558,7 @@
         return;
       }
 
-      if (currentSeq !== solveSeq) return;
+      if (currentSeq !== solveSeq || solveEpoch !== baselineEpoch || solveImport !== lastImportData) return;
 
       if (!res.ok) {
         lastSolveResult = null;
@@ -1421,7 +1567,7 @@
         return;
       }
 
-      const guard = validateSolveResponse(data, lastImportData);
+      const guard = validateSolveResponse(data, solveImport);
       if (!guard.ok) {
         lastSolveResult = null;
         renderError(res.status, { code: 'FAIL_CLOSED_VALIDATION', message: guard.message, details: {} });
@@ -1431,20 +1577,23 @@
 
       lastSolveResult = data;
       baselineResult = data;
+      baselineResultEpoch = baselineEpoch;
       baselineDigest = data.canonical_digest;
 
-      if (lastImportData.canonical_tables) {
-        baselineTables = JSON.parse(JSON.stringify(lastImportData.canonical_tables));
+      if (solveImport.canonical_tables) {
+        baselineTables = JSON.parse(JSON.stringify(solveImport.canonical_tables));
         currentTables = JSON.parse(JSON.stringify(baselineTables));
         modifiedCells.clear();
         renderTableEditor();
+        // Tablolar temel değerlere döndü: revizyon artar, eski what-if durumu geçersizdir.
+        bumpScenarioRevision();
       }
 
       renderSolutionResult(data);
       setStatus(`Optimizasyon tamamlandı. Toplam Maliyet: ${Number(data.total_cost).toLocaleString('tr-TR', { maximumFractionDigits: 3 })} (${data.solver_status})`);
     } catch (err) {
       if (err.name === 'AbortError') return;
-      if (currentSeq !== solveSeq) return;
+      if (currentSeq !== solveSeq || solveEpoch !== baselineEpoch || solveImport !== lastImportData) return;
       lastSolveResult = null;
       setStatus('Optimizasyon isteği tamamlanamadı.', true);
     } finally {
@@ -1471,10 +1620,13 @@
       input.files = dt.files;
     }
 
+    // invalidateValidation(null) yukarıda temel epoch'u artırdı ve what-if'i iptal etti.
     baselineTables = JSON.parse(JSON.stringify(SAMPLE_MINIMAL));
+    baselineDigest = null;
     currentTables = JSON.parse(JSON.stringify(baselineTables));
     modifiedCells.clear();
     renderTableEditor();
+    bumpScenarioRevision();
 
     setStatus('Örnek veri (minimal-sample.json) yüklendi. Veriyi Doğrula düğmesine basın.');
     $('p2a-solve-btn').disabled = true;
@@ -1492,18 +1644,10 @@
     if ($('p2a-time-limit')) $('p2a-time-limit').value = '';
     if ($('p2a-solver-select')) $('p2a-solver-select').value = 'auto';
 
-    baselineTables = null;
-    baselineDigest = null;
-    baselineResult = null;
-    currentTables = null;
-    modifiedCells.clear();
-    whatifImportData = null;
-    whatifSolveResult = null;
-
-    if ($('p2a-editor-container')) $('p2a-editor-container').hidden = true;
-    if ($('p2a-whatif-result')) $('p2a-whatif-result').hidden = true;
-    if ($('p2a-comparison-container')) $('p2a-comparison-container').hidden = true;
-    updateModifiedBadge();
+    // invalidateValidation yukarıda uçuştaki temel + what-if isteklerini iptal etti,
+    // epoch/revizyonu artırdı ve baselineResult'ı düşürdü.
+    clearEditorTables();
+    invalidateBaselineResult();
 
     setBusy(false);
   }
@@ -1546,6 +1690,8 @@
     for (const id of fileInputs) {
       $(id)?.addEventListener('change', () => {
         invalidateValidation('Dosya seçildi. Veriyi Doğrula düğmesine basın.');
+        // Yeni dosya: eski dosyanın tabloları yeni temel ile karıştırılmamalı.
+        clearEditorTables();
       });
     }
 
@@ -1586,6 +1732,9 @@
     getBaselineResult: () => baselineResult,
     getWhatIfSolveResult: () => whatifSolveResult,
     getModifiedCells: () => Array.from(modifiedCells),
+    getScenarioRevision: () => scenarioRevision,
+    getBaselineEpoch: () => baselineEpoch,
+    isBaselineResultCurrent,
     getState: () => ({
       lastImportData,
       lastValidatedSnapshot,
@@ -1596,6 +1745,12 @@
       currentTables,
       whatifImportData,
       whatifSolveResult,
+      whatifValidatedBody: whatifValidated ? whatifValidated.body : null,
+      scenarioRevision,
+      baselineEpoch,
+      baselineResultEpoch,
+      whatifValidateInflight: Boolean(activeWhatIfValidateController),
+      whatifSolveInflight: Boolean(activeWhatIfSolveController),
       modifiedCellsCount: modifiedCells.size,
       p2aMode,
       isP2ABusy
