@@ -8,7 +8,8 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Antigravity) ve insan mühendis
 
 - **Aktif Görev Kimliği:** `TASK_P2B_S2_WHATIF_COMPARISON`
 - **İlgili GitHub Issue:** [Issue #23](https://github.com/itopall/QIT/issues/23) (`[P2-B/S2] İnteraktif P2-A tablo düzenleme ve What-If senaryo karşılaştırması`)
-- **İlgili GitHub PR:** Taslak PR (Draft PR) hazırlanmaktadır.
+- **İlgili GitHub PR:** [Taslak PR #24](https://github.com/itopall/QIT/pull/24) — ChatGPT son doğrulama incelemesinde; merge edilmedi.
+- **Ayrı açık kusur:** [Issue #25](https://github.com/itopall/QIT/issues/25) — temiz `origin/main` ve PR HEAD üzerinde tekrar edilen 128 MiB HTTP worker 504 timeout / 500-507 beklentisi uyuşmazlığı.
 - **Önceki Kapanan PR:** [Pull Request #22](https://github.com/itopall/QIT/pull/22) (`feat(p2b-s1): pilot arayüzü tekilleştirme, Türkçe kılavuz uyumu ve kanonik handoff (#21)`) — `main`e merge edildi (`7938da8b9876362af78f0b89d3e60adfb3e1c89f`).
 - **Önceki Kapanan Issue:** [Issue #21](https://github.com/itopall/QIT/issues/21) — çözüldü ve kapatıldı.
 - **Kanonik Ön Denetim:** [Issue #20](https://github.com/itopall/QIT/issues/20) (`[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı`) — 3 uygulama dilimi:
@@ -22,37 +23,24 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Antigravity) ve insan mühendis
 
 - **Temel Alınan Commit SHA:** `7938da8b9876362af78f0b89d3e60adfb3e1c89f` (origin/main — PR #22 merge noktası).
 - **Aktif Çalışma Dalı:** `task/TASK_P2B_S2_WHATIF_COMPARISON`
+- **Son doğrulanmış kod commit'i:** `996bd43c31e2e190b5755ef9886577d230557570` (REWORK düzeltmesi; kanonik belge güncellemesi bu commit'ten sonradır).
 - **Çalışma Alanı İzolasyonu:**
-  - Ana çalışma ağacı (`/home/vest/QIT`) üzerinde hiçbir `checkout`, `switch`, `clean`, `stash`, `reset` veya dosya değişikliği yapılmamıştır. **27 git status satırı** (24 untracked, 3 modified) ve 1490 M3 araştırma kanıt dosyası aynen korunmaktadır.
+  - Ana çalışma ağacı (`/home/vest/QIT`) üzerinde hiçbir `checkout`, `switch`, `clean`, `stash`, `reset` veya dosya değişikliği yapılmamıştır. Görev sırasında **28 git status satırı** (25 untracked, 3 modified) salt okunur biçimde gözlenmiştir; korunan M3 araştırma dosyalarına dokunulmamıştır.
   - Tüm geliştirme, dokümantasyon ve test çalışmaları `/home/vest/QIT-worktrees/task-p2b-s2-whatif-comparison` izole worktree'sinde yürütülmektedir.
 
 ---
 
 ## 3. Doğrulama ve Test Kanıtları
 
-- **Hedef UI, What-If ve Karşılaştırma Testleri:**
-  - `tests/test_p2a_s3_browser_e2e.py::test_p2b_s2_e2e_interactive_whatif_solve_and_comparison`: **PASS**
-    * İnteraktif hücre düzenleme (15.0 -> 60.0 maliyet değişimi).
-    * `p2a-cell-modified` sınıfı ve rozet güncellemesi (`1 Hücre Değiştirildi`).
-    * Alternatif senaryonun bağımsız doğrulanması ve çözülmesi.
-    * Temel-alternatif maliyet, durum ve digest karşılaştırması.
-    * Görev atama diff tablosunda değişikliklerin listelenmesi.
-    * Değişiklikleri Sıfırla (Reset) butonu ile temel değerlere dönülmesi.
-  - `tests/test_p2a_s3_browser_e2e.py::test_p2b_s2_e2e_whatif_validation_error_and_fail_closed_baseline_preservation`: **PASS**
-    * Geçersiz hücre girişinde (negatif kapasite) fail-closed sunucu doğrulaması.
-    * İlgili input hücresinin kırmızı vurgulanması (`p2a-cell-error`).
-    * **Temel senaryo sonucunun (`#p2a-result`) kesinlikle bozulmadan korunması.**
-  - `tests/test_p2a_s3_web_unit.py`: **9/9 PASS** (Tüm HTML/CSS/JS bileşen varlığı ve What-If işlev sözleşmeleri).
-  - `tests/test_p2a_s3_browser_e2e.py`: **12/12 PASS** (Tarayıcı E2E tam seti).
-- **Tam Regresyon (`python3 -m pytest tests/`):** 1215 test toplandı; **1213 PASS, 1 SKIP, 1 FAIL** (474 s).
-  - SKIP: canlı OpenAI testi (ağ/anahtar gerektirir, beklenen).
-  - FAIL: `tests/test_task27cb_editor.py::test_editor_import_csv_xlsx_lossless_and_horizon` — 512 MiB RLIMIT_AS sınırlı production-v2 import worker'ı tam paket yükü altında `IMPORT_RESOURCE_LIMIT` (413) döndürdü. Bu dalda `qit_solver/business/production*` modüllerinde diff yoktur; test worktree'de tek başına 3/3 PASS, `test_task27ca_v2.py` ile birlikte 101/101 PASS. Ortam/bellek kaynaklı kararsızlık olarak değerlendirilmiştir; hakem incelemesine açık bırakılmıştır.
-- **Biçim ve Bütünlük:** `git diff --check` ile biçim ve whitespace hatası olmadığı (PASS) doğrulanmıştır.
+- **Güncel PR #24 tam regresyonu (2026-10-30; kod commit'i `996bd43`):** `python3 -m pytest -q tests/` — **1234 PASS, 1 SKIP, 1 FAIL** (530 s). SKIP canlı OpenAI testi; FAIL `tests/test_task20_execution.py::test_http_success_paths_and_turkish_resource_error` (128 MiB worker 504 timeout). Temiz `origin/main` ve PR HEAD üzerinde aynı iki testlik karşılaştırmada bu FAIL tekrarlandı; [Issue #25](https://github.com/itopall/QIT/issues/25) açık. 0 FAIL iddiası yoktur.
+- **Tarihsel ilk PR koşumu (2026-10-29):** 1213 PASS, 1 SKIP, 1 FAIL; `test_task27cb_editor.py::test_editor_import_csv_xlsx_lossless_and_horizon` 413 verdi. Son tam koşum ve iki dal karşılaştırmasında bu editör testi PASS; 413'ün kesin tetikleyicisi yeniden üretilemedi.
+- **REWORK davranış ve P2-A tarayıcı testleri (`996bd43`):** `python3 -m pytest -q tests/test_p2b_s2_whatif_behavior_e2e.py tests/test_p2a_s3_browser_e2e.py` — **34 PASS / 0 FAIL** (98,06 s; 2026-10-30). Yeni dosya gecikmeli yanıt, snapshot, yeni temel, 503/504, hatalı hücre, reset, yeniden yükleme, digest ve atama farklarını gerçek tarayıcıda sınar.
+- **Biçim ve bütünlük:** `git diff --check` sonucu son belge commit'inde yeniden doğrulanır.
 
 ---
 
 ## 4. Sıradaki Somut Adım ve Bekleyen Onaylar
 
-1. **Taslak PR Açma:** Issue #23'e bağlı draft PR açılır. Doğrudan merge yapılmaz.
-2. **ChatGPT Koordinasyon & İncelemesi:** PR ve kanıt raporu ChatGPT hakem ajanının incelemesine sunulur.
-3. **Kullanıcı / İnsan Operatör Onayı:** İnceleme ve onay sonrası operatör tarafından merge edilir.
+1. **PR #24 incelemesi:** Son hedef test kanıtı ve güncel belgeler incelenir; taslak PR merge edilmez.
+2. **Issue #25 takibi:** `main` üzerinde de görülen 128 MiB HTTP timeout kusuru ayrı iş olarak açık kalır; PR #24 için 0 FAIL iddiası yapılmaz.
+3. **İnsan operatör kararı:** İnceleme ve açık risk değerlendirmesinden sonra merge kararı operatöre aittir.
