@@ -4,12 +4,10 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
-<!-- Açık, etiketlenmemiş işler gerekiyorsa: - [ ] Kısa görev -->
+- [ ] [P2-B/S3] Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi)
 
 ## Eksik
 
-<!-- Doğrulanmış hata, engel veya eksikler gerekiyorsa: - [ ] Kısa açıklama -->
-
 ## Yol haritası
 
-<!-- Planlanan somut hedefler gerekiyorsa: - [ ] Kısa hedef -->
+- [ ] Solver MVP Pilot Dağıtım Hazırlığı ve Saha Denetimi (P2-B)

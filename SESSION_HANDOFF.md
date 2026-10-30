@@ -6,48 +6,41 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Antigravity) ve insan mühendis
 
 ## 1. Aktif Görev ve Kapsam
 
-- **Aktif Görev Kimliği:** `TASK_P2B_S1_PILOT_UI_GUIDE`
-- **İlgili GitHub Issue:** [Issue #21](https://github.com/itopall/QIT/issues/21) (`[P2-B/S1] Pilot arayüzü tekilleştirme, Türkçe kılavuz uyumu ve kanonik handoff`)
-- **İlgili GitHub PR:** [Pull Request #22](https://github.com/itopall/QIT/pull/22) — `feat(p2b-s1): pilot arayüzü tekilleştirme, Türkçe kılavuz uyumu ve kanonik handoff (#21)`
-- **Önceki Kapanan PR:** [Pull Request #19](https://github.com/itopall/QIT/pull/19) (`fix(http): RLIMIT_AS bellek/çökme 500/507 uyumu ve deterministik testler (#18)`) — `main`e merge edildi (`5a28a59`).
-- **Önceki Kapanan Issue:** [Issue #18](https://github.com/itopall/QIT/issues/18) (`[BUG/RISK] HTTP solver alt-süreç izolasyonunda RLIMIT_AS 128 MB durumunda 500 vs 507 durum kodu uyumsuzluğu`) — çözüldü ve kapatıldı.
-- **Kanonik Ön Denetim:** [Issue #20](https://github.com/itopall/QIT/issues/20) (`[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı`) — S0 salt-okunur mimari/risk denetimi tamamlandı, 3 uygulama dilimi belirlendi:
-  * **Dilim 1 (P2-B/S1):** Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme (İş gücü yönlendirme, Türkçe kılavuz/pilot checklist uyumu, kanonik handoff). [Aktif - Issue #21 / PR #22]
-  * **Dilim 2 (P2-B/S2):** İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru.
+- **Aktif Görev Kimliği:** `TASK_P2B_S2_WHATIF_COMPARISON`
+- **İlgili GitHub Issue:** [Issue #23](https://github.com/itopall/QIT/issues/23) (`[P2-B/S2] İnteraktif P2-A tablo düzenleme ve What-If senaryo karşılaştırması`)
+- **İlgili GitHub PR:** [Taslak PR #24](https://github.com/itopall/QIT/pull/24) — ChatGPT son doğrulama incelemesinde; merge edilmedi.
+- **Ayrı açık kusur:** [Issue #25](https://github.com/itopall/QIT/issues/25) — temiz `origin/main` ve PR HEAD üzerinde tekrar edilen 128 MiB HTTP worker 504 timeout / 500-507 beklentisi uyuşmazlığı.
+- **Önceki Kapanan PR:** [Pull Request #22](https://github.com/itopall/QIT/pull/22) (`feat(p2b-s1): pilot arayüzü tekilleştirme, Türkçe kılavuz uyumu ve kanonik handoff (#21)`) — `main`e merge edildi (`7938da8b9876362af78f0b89d3e60adfb3e1c89f`).
+- **Önceki Kapanan Issue:** [Issue #21](https://github.com/itopall/QIT/issues/21) — çözüldü ve kapatıldı.
+- **Kanonik Ön Denetim:** [Issue #20](https://github.com/itopall/QIT/issues/20) (`[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı`) — 3 uygulama dilimi:
+  * **Dilim 1 (P2-B/S1):** Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme. [TAMAMLANDI — PR #22]
+  * **Dilim 2 (P2-B/S2):** İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru. [AKTİF / TAMAMLANDI — Issue #23]
   * **Dilim 3 (P2-B/S3):** Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım.
 
 ---
 
 ## 2. Temel Alınan Git Durumu ve Çalışma Alanı
 
-- **Temel Alınan Commit SHA:** `5a28a598d22099d10d65a054f8d0bc4acd3c35fe` (origin/main — PR #19 merge noktası).
-- **Aktif Çalışma Dalı:** `task/TASK_P2B_S1_PILOT_UI_GUIDE`
+- **Temel Alınan Commit SHA:** `7938da8b9876362af78f0b89d3e60adfb3e1c89f` (origin/main — PR #22 merge noktası).
+- **Aktif Çalışma Dalı:** `task/TASK_P2B_S2_WHATIF_COMPARISON`
+- **Son doğrulanmış kod commit'i:** `996bd43c31e2e190b5755ef9886577d230557570` (REWORK düzeltmesi; kanonik belge güncellemesi bu commit'ten sonradır).
 - **Çalışma Alanı İzolasyonu:**
-  - Ana çalışma ağacı (`/home/vest/QIT`) üzerinde hiçbir `checkout`, `switch`, `clean`, `stash`, `reset` veya dosya değişikliği yapılmamıştır. **27 git status satırı** (24 untracked, 3 modified) ve 1490 M3 araştırma kanıt dosyası aynen korunmaktadır.
-  - Tüm geliştirme, dokümantasyon ve test çalışmaları `/home/vest/QIT-worktrees/task-p2b-s1-pilot-ui-guide` izole worktree'sinde yürütülmektedir.
+  - Ana çalışma ağacı (`/home/vest/QIT`) üzerinde hiçbir `checkout`, `switch`, `clean`, `stash`, `reset` veya dosya değişikliği yapılmamıştır. Görev sırasında **28 git status satırı** (25 untracked, 3 modified) salt okunur biçimde gözlenmiştir; korunan M3 araştırma dosyalarına dokunulmamıştır.
+  - Tüm geliştirme, dokümantasyon ve test çalışmaları `/home/vest/QIT-worktrees/task-p2b-s2-whatif-comparison` izole worktree'sinde yürütülmektedir.
 
 ---
 
 ## 3. Doğrulama ve Test Kanıtları
 
-- **Hedef UI, Odak ve Geriye Uyumluluk Testleri:**
-  - `tests/test_p2a_s3_browser_e2e.py::test_p2b_s1_workforce_goal_navigation_and_legacy_compatibility`: **PASS**
-    * Fare tıklaması sonrası `document.activeElement.id === 'business-allocation-section'` ve viewport içi görünürlük doğrulandı.
-    * Banner `#jump-to-p2a-btn` butonunun odaklanması ve Enter klavye tuşuyla P2-A bölümüne odak aktarımı doğrulandı.
-    * Klavyeden `[data-workflow="workforce"]` butonuna odaklanıp Enter ile tetikleme ve P2-A bölümüne odak/kaydırma davranışı doğrulandı.
-    * Eski `#business-editor` formunun ve elemanlarının geriye dönük uyumluluğu korundu.
-  - `tests/test_guided_web.py`: **2/2 PASS** (Geriye dönük guided wizard akışları kırılmadan korundu).
-- **Tam Regresyon Paketi:** İzole worktree üzerinde tam regresyon paketi çalıştırılmıştır (Python 3.10.12, pytest 6.2.5).
-- **Sonuç:** **1209 PASS**, **0 FAIL**, **1 SKIP** (Toplam: 1210 test; `tests/test_openai_live.py` harici canlı anahtar gerektirmediği için beklenen atlama).
-- **Biçim ve Bütünlük:** `git diff --check` ile biçim ve whitespace hatası olmadığı doğrulanmıştır.
+- **Güncel PR #24 tam regresyonu (2026-10-30; kod commit'i `996bd43`):** `python3 -m pytest -q tests/` — **1234 PASS, 1 SKIP, 1 FAIL** (530 s). SKIP canlı OpenAI testi; FAIL `tests/test_task20_execution.py::test_http_success_paths_and_turkish_resource_error` (128 MiB worker 504 timeout). Temiz `origin/main` ve PR HEAD üzerinde aynı iki testlik karşılaştırmada bu FAIL tekrarlandı; [Issue #25](https://github.com/itopall/QIT/issues/25) açık. 0 FAIL iddiası yoktur.
+- **Tarihsel ilk PR koşumu (2026-10-29):** 1213 PASS, 1 SKIP, 1 FAIL; `test_task27cb_editor.py::test_editor_import_csv_xlsx_lossless_and_horizon` 413 verdi. Son tam koşum ve iki dal karşılaştırmasında bu editör testi PASS; 413'ün kesin tetikleyicisi yeniden üretilemedi.
+- **REWORK davranış ve P2-A tarayıcı testleri (`996bd43`):** `python3 -m pytest -q tests/test_p2b_s2_whatif_behavior_e2e.py tests/test_p2a_s3_browser_e2e.py` — **34 PASS / 0 FAIL** (98,06 s; 2026-10-30). Yeni dosya gecikmeli yanıt, snapshot, yeni temel, 503/504, hatalı hücre, reset, yeniden yükleme, digest ve atama farklarını gerçek tarayıcıda sınar.
+- **Biçim ve bütünlük:** Son belge commit'inde `git diff HEAD^ HEAD --check` PASS; worktree temiz.
 
 ---
 
 ## 4. Sıradaki Somut Adım ve Bekleyen Onaylar
 
-1. **ChatGPT Koordinasyon & İncelemesi:** Issue #21 kapsamında açılan PR #22'nin incelenmesi ve `ACCEPT` onayı verilmesi.
-2. **Kullanıcı / İnsan Operatör Onayı:** PR #22'nin incelenmesi ve insan operatör tarafından ana dala birleştirilmesi (`merge`). Ajanlar tarafından doğrudan veya otomatik merge kesinlikle yapılmaz.
-3. **PR Merge Sonrası Handoff Bakım Kuralı:** PR merge edildiğinde, bir sonraki göreve (P2-B/S2: İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru) başlayacak olan ajan veya geliştirici bu belgedeki:
-   - `Temel Alınan Commit SHA` değerini yeni merge commit SHA'sı ile günceller,
-   - `Aktif Görev` ve `PR` alanlarını yeni atanacak task/issue bilgileriyle yeniler,
-   - Kapanan PR'ı geçmiş durum olarak `PROJECT_STATE.md` içine işler.
+1. **PR #24 incelemesi:** Son hedef test kanıtı ve güncel belgeler incelenir; taslak PR merge edilmez.
+2. **Issue #25 takibi:** `main` üzerinde de görülen 128 MiB HTTP timeout kusuru ayrı iş olarak açık kalır; PR #24 için 0 FAIL iddiası yapılmaz.
+3. **İnsan operatör kararı:** İnceleme ve açık risk değerlendirmesinden sonra merge kararı operatöre aittir.

@@ -588,3 +588,143 @@ def test_p2b_s1_workforce_goal_navigation_and_legacy_compatibility(local_web_ser
         assert page.evaluate("() => document.activeElement ? document.activeElement.id : null") == "business-allocation-section"
 
         browser.close()
+
+
+def test_p2b_s2_e2e_interactive_whatif_solve_and_comparison(local_web_server):
+    """P2-B/S2 Acceptance: Verify interactive cell editing, What-If solve, and baseline-alternative comparison."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    chrome = "/usr/bin/google-chrome"
+
+    with playwright.sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=chrome, headless=True, args=["--no-sandbox"])
+        page = browser.new_page()
+        page_errors = []
+        page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+        page.goto(f"{local_web_server}/")
+
+        # 1. Load sample and validate baseline
+        page.locator('[data-workflow="business-allocation"]').click()
+        page.locator("#p2a-load-example-btn").click()
+        page.wait_for_function("document.querySelector('#p2a-status').textContent.includes('minimal-sample.json')")
+
+        page.locator("#p2a-validate-btn").click()
+        page.wait_for_function("!document.querySelector('#p2a-solve-btn').disabled")
+
+        # Table editor must be populated and visible
+        assert page.locator("#p2a-editor-container").is_visible()
+        assert page.locator("#p2a-tab-resources").is_visible()
+        assert page.locator("#p2a-tab-costs").is_visible()
+
+        # 2. Solve baseline scenario
+        page.locator("#p2a-solve-btn").click()
+        page.wait_for_function("!document.querySelector('#p2a-result').hidden")
+        result_text = page.locator("#p2a-result").inner_text()
+        assert "Temel Senaryo Optimizasyon Sonucu" in result_text
+        assert "Toplam Maliyet" in result_text
+        assert "35" in result_text  # Baseline cost is 35.0
+
+        # 3. Interactive editing: Switch to Costs tab and modify cell
+        page.locator("#p2a-tab-costs").click()
+        assert page.locator("#p2a-panel-costs").is_visible()
+
+        # Cell task_1:res_1 cost input (index 0)
+        cost_cell = page.locator("#cell-costs-0-cost")
+        assert cost_cell.is_visible()
+        assert cost_cell.input_value() == "15" or cost_cell.input_value() == "15.0"
+
+        # Edit cell from 15 to 60 (making task_1 on res_1 very expensive)
+        cost_cell.fill("60.0")
+
+        # Badge and reset button must update
+        page.wait_for_function("document.querySelector('#p2a-modified-badge') && !document.querySelector('#p2a-modified-badge').hidden")
+        badge_text = page.locator("#p2a-modified-badge").inner_text()
+        assert "1 Hücre Değiştirildi" in badge_text
+        assert cost_cell.evaluate("el => el.classList.contains('p2a-cell-modified')")
+        assert not page.locator("#p2a-reset-edits-btn").is_disabled()
+
+        # 4. Validate What-If Alternative
+        page.locator("#p2a-whatif-validate-btn").click()
+        page.wait_for_function("!document.querySelector('#p2a-whatif-solve-btn').disabled")
+        status_text = page.locator("#p2a-status").inner_text()
+        assert "Alternatif senaryo başarıyla doğrulandı" in status_text
+
+        # 5. Solve What-If Alternative and verify Comparison
+        page.locator("#p2a-whatif-solve-btn").click()
+        page.wait_for_function("!document.querySelector('#p2a-comparison-container').hidden")
+
+        # Comparison summary metrics
+        comp_summary = page.locator("#p2a-comparison-summary").inner_text()
+        assert "Toplam Maliyet" in comp_summary
+        assert "Temel:" in comp_summary
+        assert "Alternatif:" in comp_summary
+        assert "Çözücü Durumu" in comp_summary
+        assert "Temel Digest:" in comp_summary
+        assert "Alternatif Digest:" in comp_summary
+        assert "Digestler Farklı" in comp_summary
+
+        # Assignment Diff Table
+        comp_diff = page.locator("#p2a-comparison-diff").inner_text()
+        assert "Görev Atama Karşılaştırma Tablosu" in comp_diff
+        assert "task_1" in comp_diff
+        assert "task_2" in comp_diff
+
+        # 6. Test Reset button: returns cells to baseline
+        page.locator("#p2a-reset-edits-btn").click()
+        page.wait_for_function("document.querySelector('#p2a-modified-badge').hidden")
+        assert page.locator("#p2a-reset-edits-btn").is_disabled()
+        assert page.locator("#cell-costs-0-cost").input_value() == "15" or page.locator("#cell-costs-0-cost").input_value() == "15.0"
+        assert not page.locator("#cell-costs-0-cost").evaluate("el => el.classList.contains('p2a-cell-modified')")
+
+        browser.close()
+
+
+def test_p2b_s2_e2e_whatif_validation_error_and_fail_closed_baseline_preservation(local_web_server):
+    """P2-B/S2 Acceptance: Verify fail-closed behavior on invalid What-If inputs, error highlighting, and baseline preservation."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    chrome = "/usr/bin/google-chrome"
+
+    with playwright.sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=chrome, headless=True, args=["--no-sandbox"])
+        page = browser.new_page()
+
+        page.goto(f"{local_web_server}/")
+
+        # 1. Load sample, validate, and solve baseline
+        page.locator('[data-workflow="business-allocation"]').click()
+        page.locator("#p2a-load-example-btn").click()
+        page.wait_for_function("document.querySelector('#p2a-status').textContent.includes('minimal-sample.json')")
+        page.locator("#p2a-validate-btn").click()
+        page.wait_for_function("!document.querySelector('#p2a-solve-btn').disabled")
+        page.locator("#p2a-solve-btn").click()
+        page.wait_for_function("!document.querySelector('#p2a-result').hidden")
+
+        baseline_html_before = page.locator("#p2a-result").inner_html()
+        assert "35" in baseline_html_before
+
+        # 2. Switch to Resources tab and input negative capacity (violates validator)
+        page.locator("#p2a-tab-resources").click()
+        cap_input = page.locator("#cell-resources-0-capacity")
+        assert cap_input.is_visible()
+        cap_input.fill("-5")
+
+        # 3. Click Validate Alternative
+        page.locator("#p2a-whatif-validate-btn").click()
+        page.wait_for_function("!document.querySelector('#p2a-error').hidden")
+
+        # Error details rendered
+        error_text = page.locator("#p2a-error").inner_text()
+        assert "Hata" in error_text
+        assert "capacity" in error_text or "kapasite" in error_text or "geçersiz" in error_text
+
+        # Error cell must receive highlight
+        assert cap_input.evaluate("el => el.classList.contains('p2a-cell-error')")
+
+        # What-If solve button remains disabled (fail-closed)
+        assert page.locator("#p2a-whatif-solve-btn").is_disabled()
+
+        # CRITICAL ACCEPTANCE: Baseline result is strictly preserved and not corrupted
+        assert page.locator("#p2a-result").is_visible()
+        assert page.locator("#p2a-result").inner_html() == baseline_html_before
+
+        browser.close()

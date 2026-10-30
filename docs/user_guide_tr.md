@@ -61,6 +61,13 @@ Kullanıcı arayüzünde üstteki hedef butonlarından **İşleri çalışanlara
    - **Doğrulanmış JSON İndir:** Kanonik problem tanımını, tam atama çözümünü, özet metrikleri ve SHA-256 özetini içeren denetlenebilir JSON paketini yerel diskinize indirir.
    - **Çözüm Tablosu (CSV) İndir:** Operatörlerin ve yöneticilerin Excel veya ERP sistemlerine aktarabilmesi için `task_id`, `task_name`, `resource_id`, `resource_name`, `cost`, `status` sütunlarını içeren formül-korumalı UTF-8 CSV dosyasını indirir.
 
+6. **İnteraktif Tablo Düzenleme ve What-If Senaryo Karşılaştırması (P2-B/S2):**
+   - **Hücre Bazında Düzenleme:** İçe aktarılan veya örnek olarak yüklenen veriler doğrulandıktan sonra sayfa altında **İnteraktif Veri Düzenleyici** görünür. `resources`, `tasks`, `costs` ve `metadata` sekmeleri arasında geçiş yaparak hücre değerlerini doğrudan klavyeden düzenleyebilirsiniz.
+   - **Değişiklik Takibi ve Sıfırlama:** Değiştirilen hücreler sarı renkle (`p2a-cell-modified`) vurgulanır ve başlıkta kaç hücrenin değiştirildiği rozetle (`#p2a-modified-badge`) bildirilir. İstendiğinde **Değişiklikleri Sıfırla** düğmesiyle tek tıkla orijinal temel senaryo değerlerine dönülebilir.
+   - **Alternatif Senaryoyu Doğrula & Çöz:** Düzenlenen veriler için **Alternatif Senaryoyu Doğrula** düğmesine basılır; sunucu tarafı bağımsız alt-süreçte (`RLIMIT_AS` korumalı) kanonik doğrulamayı yineler. Doğrulama geçerli olduğunda **Alternatifi Çöz ve Karşılaştır** aktifleşir.
+   - **Yan Yana Sonuç Karşılaştırması:** Temel ve Alternatif senaryolar için doğrulanmış ölçüler (Toplam Maliyet, Değişim %, Çözücü Durumu, Atanan/Düşürülen Görevler, Kanonik SHA-256 Digest'ler) yan yana gösterilir. Ayrıca **Görev Atama Karşılaştırma Tablosu (Assignment Diff)** üzerinden hangi görevin hangi çalışana geçtiği veya düşürüldüğü renkli durum rozetleriyle incelenebilir.
+   - **Güvenli Durum ve Temel Senaryo Dokunulmazlığı:** Alternatif senaryoda hatalı bir değer (örn. eksi kapasite, bilinmeyen kaynak kimliği) girildiğinde sunucu hatanın tam konumunu bildirir ve ilgili hücre kırmızı renkle (`p2a-cell-error`) işaretlenir. Bu sırada çözülmüş olan **Temel Senaryo sonucu kesinlikle silinmez veya bozulmaz**.
+
 ### Hızlı Deneme: Manuel İş Gücü Editörü
 
 Küçük ölçekli senaryoları veya elle hızlı denemeleri çalıştırmak için sayfada alternatif olarak **Hızlı İş Gücü Editörü (Manuel Form)** yer alır. İçerisindeki yönlendirme banner'ı (`#jump-to-p2a-btn`) tıklandığında veya klavyeden Enter ile seçildiğinde doğrudan modern P2-A paneline odaklanılır. Bu form vardiya, fazla mesai, adalet, seyahat veya iş hukuku kurallarını kendiliğinden hesaba katmaz.

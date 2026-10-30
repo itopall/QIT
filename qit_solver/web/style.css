@@ -15,3 +15,16 @@
 #calendar-rows .actions button[aria-pressed=true]{background:#126545;color:#fff}
 #json-problem{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem;resize:vertical;margin-bottom:12px}
 .message.warning{background:#fff6dd;color:#6a4a00}
+/* P2-B/S2 What-If & Tabular Editor Styles */
+.p2a-cell-input{width:100%;min-height:34px!important;padding:4px 8px!important;font-size:.88rem!important;border:1px solid #c2d4c7!important;border-radius:6px!important;background:#fff;transition:border-color .2s,background-color .2s}
+.p2a-cell-modified{background-color:#fffde6!important;border-color:#d4a72c!important;font-weight:600}
+.p2a-cell-error{background-color:#fff0ed!important;border-color:#c93b2b!important}
+.p2a-badge{display:inline-block;padding:3px 8px;border-radius:12px;font-size:.78rem;font-weight:700;background:#eef5ef;color:#1b5337;border:1px solid #b8d4c2}
+.p2a-badge.modified{background:#fff7d6;color:#7a5800;border-color:#ebd188}
+.p2a-badge.diff-positive{background:#fff0ed;color:#9c2718;border-color:#f5b8b0}
+.p2a-badge.diff-negative{background:#eaf7ed;color:#126545;border-color:#9fd8b5}
+.p2a-badge.diff-neutral{background:#f0f2f1;color:#55635c;border-color:#d1d8d4}
+.p2a-tag-optimal{color:#126545;font-weight:700}
+.p2a-tag-feasible{color:#8c5b00;font-weight:700}
+.diff-highlight{font-weight:700}
+.table-scroll table th{position:sticky;top:0;z-index:2}

@@ -1,7 +1,7 @@
 # QIT — Kanonik Proje Durumu (PROJECT_STATE)
 
 - **Durum:** QIT Solver MVP v0.1.0 (Yerel Pilot Sürüm Adayı) ve Hibrit Optimizasyon Platformu
-- **Kanonik Tarih:** 2026-10-29
+- **Kanonik Tarih:** 2026-10-30
 - **Otorite:** Tek kanonik çapraz-workstream gerçek durumu.
 
 ---
@@ -29,21 +29,27 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **Merge Commit SHA:** `5a28a598d22099d10d65a054f8d0bc4acd3c35fe`
   - **İçerik:** `RLIMIT_AS 128 MB` sanal adres tavanı altında alt-sürecin dinamik yükleme veya başlatma aşamasında sessizce çökmesi durumunda fail-closed 500 (`solver_execution_failed`), açık `MemoryError` durumunda ise 507 (`solver_resource_limit`) üretmesi semantiği korundu; deterministik mock testleri eklendi.
 
-### Aktif P2-B Pilot Hazırlık Aşaması (Issue #20 & #21)
+- **TASK_P2B_S1_PILOT_UI_GUIDE (Pilot UI Sadeleştirme & Türkçe Kılavuz):** **ACCEPTED / MERGED**.
+  - **PR:** #22 (`task/TASK_P2B_S1_PILOT_UI_GUIDE`)
+  - **Merge Commit SHA:** `7938da8b9876362af78f0b89d3e60adfb3e1c89f`
+  - **İçerik:** Web UI üzerinde "İşleri çalışanlara dağıt" tıklandığında veya klavyeden seçildiğinde doğrudan modern P2-A Tabular Model paneline odaklanma (`document.activeElement.id === 'business-allocation-section'`) ve görünür alana kaydırma sağlandı. Eski form `#jump-to-p2a-btn` banner'ı ile korundu. `docs/user_guide_tr.md` ve `docs/pilot_checklist_tr.md` güncellendi.
+- **TASK_P2B_S2_WHATIF_COMPARISON (İnteraktif Tabular Düzenleme & What-If Karşılaştırması):** **IN REVIEW / DRAFT PR**.
+  - **Issue:** #23 (`[P2-B/S2] İnteraktif P2-A tablo düzenleme ve What-If senaryo karşılaştırması`)
+  - **PR:** #24 (taslak; insan incelemesi ve merge onayı bekleniyor)
+  - **Branch:** `task/TASK_P2B_S2_WHATIF_COMPARISON`
+  - **İçerik:** 4 tablolu (`resources`, `tasks`, `costs`, `metadata`) interaktif hücre düzenleme, `.p2a-cell-modified` rozeti, sıfırlama (`handleResetEdits`), alternatif senaryoyu bağımsız doğrulama (`handleWhatIfValidate`), CP-SAT ile çözme (`handleWhatIfSolve`), temel-alternatif metrik karşılaştırması (maliyet, durum, fark, atanan/düşürülen işler), görev atama diff tablosu, fail-closed hata konumu vurgulama (`.p2a-cell-error`) ve temel senaryo dokunulmazlığı.
+
+### Aktif P2-B Pilot Hazırlık Aşaması (Issue #20, #21, #23)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
-  1. *Dilim 1 (P2-B/S1):* Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme (İş gücü yönlendirme, Türkçe kılavuz/pilot checklist uyumu, kanonik handoff). [Aktif — Issue #21 / PR #22].
-  2. *Dilim 2 (P2-B/S2):* İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru (UI üzerinde doğrudan hücre düzenleme, senaryo çözümü ve temel çözümle yan yana karşılaştırma).
+  1. *Dilim 1 (P2-B/S1):* Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme (İş gücü yönlendirme, Türkçe kılavuz/pilot checklist uyumu, kanonik handoff). [Merge edildi — Issue #21 / PR #22].
+  2. *Dilim 2 (P2-B/S2):* İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru (UI üzerinde doğrudan hücre düzenleme, senaryo çözümü ve temel çözümle yan yana karşılaştırma). [Geliştirildi / Taslak PR — Issue #23].
   3. *Dilim 3 (P2-B/S3):* Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi).
-- **TASK_P2B_S1_PILOT_UI_GUIDE (Issue #21 / PR #22):**
-  - Web UI üzerinde "İşleri çalışanlara dağıt" tıklandığında veya klavyeden seçildiğinde doğrudan modern P2-A Tabular Model paneline odaklanma (`document.activeElement.id === 'business-allocation-section'`) ve görünür alana kaydırma sağlandı.
-  - Eski mini form geriye dönük testleri kırmayacak biçimde `#jump-to-p2a-btn` yönlendirme banner'ı ile korundu.
-  - `docs/user_guide_tr.md` ve `docs/pilot_checklist_tr.md` belgeleri 4 tablolu P2-A formatı, CLI (`solve-business`), API rotaları, kapasite/kuyruk sözleşmesi ve sistem sınırlarıyla tam olarak eşitlendi.
 
 ---
 
-## 2. Doğrulanmış Test Kanıtları (P2-B/S1 ve Tam Regresyon)
+## 2. Doğrulanmış Test Kanıtları (P2-B/S1 ve P2-B/S2)
 
-Güncel `main` ağacı (`5a28a598d22099d10d65a054f8d0bc4acd3c35fe`) temel alınarak izole worktree içinde tam regresyon testi çalıştırılmıştır (2026-10-29):
+**Tarihsel P2-B/S1 kanıtı:** `main` ağacı (`5a28a598d22099d10d65a054f8d0bc4acd3c35fe`) temel alınarak izole worktree içinde tam regresyon testi çalıştırılmıştır (2026-10-29). Bu sonuç güncel PR #24 regresyon sonucu değildir:
 
 - **Toplam Test:** 1210
 - **Başarılı (PASS):** 1209
@@ -58,6 +64,8 @@ Güncel `main` ağacı (`5a28a598d22099d10d65a054f8d0bc4acd3c35fe`) temel alına
   - `tests/test_p2a_s3_browser_e2e.py`: PASS (tüm durumlar)
   - `tests/test_p2a_s3_web_unit.py`: PASS (tüm durumlar)
   - **P2-A Paket Toplamı:** 131/131 PASS.
+
+**PR #24 / P2-B/S2 güncel tam regresyon kanıtı (2026-10-30):** `996bd43c31e2e190b5755ef9886577d230557570` üzerinde `python3 -m pytest -q tests/` koşumu **1234 PASS / 1 SKIP / 1 FAIL** (530 s) verdi. Önceki 1213 PASS / 1 SKIP / 1 FAIL koşumunda başarısız olan `test_task27cb_editor.py::test_editor_import_csv_xlsx_lossless_and_horizon` bu koşumda PASS oldu; eski 413'ün kesin tetikleyicisi yeniden üretilemedi. Güncel FAIL `tests/test_task20_execution.py::test_http_success_paths_and_turkish_resource_error`: 128 MiB HTTP worker için beklenen 500/507 yerine 504 timeout. Bu test temiz `origin/main` (`7938da8`) ve PR HEAD üzerinde aynı iki testlik sırada da başarısız oldu; PR değişikliğinden bağımsız mevcut kusur [Issue #25](https://github.com/itopall/QIT/issues/25) ile izleniyor. 0 FAIL iddiası yoktur; bellek sınırları ve test atlama durumu değiştirilmedi. Son hedef koşumu `python3 -m pytest -q tests/test_p2b_s2_whatif_behavior_e2e.py tests/test_p2a_s3_browser_e2e.py` **34 PASS / 0 FAIL** (98,06 s; kod commit'i `996bd43`).
 
 ---
 
@@ -84,7 +92,7 @@ Güncel `main` ağacı (`5a28a598d22099d10d65a054f8d0bc4acd3c35fe`) temel alına
 
 ## 5. Sıradaki Karar Kapıları (Next Gates)
 
-1. **P2-B/S1 Onay Kapısı:** `P2B_S1_PILOT_UI_GUIDE_ACCEPTANCE_GATE` (GitHub Issue #21 / PR #22 kapsamında UI tekilleştirme, Türkçe kılavuz uyumu ve kanonik handoff güncellemesini içeren taslak PR'ın ChatGPT ve insan operatör tarafından incelenmesi ve onaylanması).
+1. **P2-B/S1 Onay Kapısı:** `P2B_S1_PILOT_UI_GUIDE_ACCEPTANCE_GATE` (Issue #21 / PR #22 kapsamında kabul edilip merge edildi).
 2. **P2-B/S2 Dilim Kapısı:** `P2B_S2_TABULAR_WHATIF_GATE` (Dilim 2: İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru).
 3. **P2-B/S3 Dilim Kapısı:** `P2B_S3_SCHEDULING_OPERATIONAL_EXPORT_GATE` (Dilim 3: Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım).
 4. **Ayrık Araştırma Hattı (M3):** `C5_2_DURABLE_BINDING_DESIGN_GATE` ve `DEC-0023_INDEPENDENT_SECURITY_AUDIT` (insan onayına ve güvenlik denetimine tabi).
