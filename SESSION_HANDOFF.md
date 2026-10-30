@@ -35,7 +35,7 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Antigravity) ve insan mühendis
 - **Güncel PR #24 tam regresyonu (2026-10-30; kod commit'i `996bd43`):** `python3 -m pytest -q tests/` — **1234 PASS, 1 SKIP, 1 FAIL** (530 s). SKIP canlı OpenAI testi; FAIL `tests/test_task20_execution.py::test_http_success_paths_and_turkish_resource_error` (128 MiB worker 504 timeout). Temiz `origin/main` ve PR HEAD üzerinde aynı iki testlik karşılaştırmada bu FAIL tekrarlandı; [Issue #25](https://github.com/itopall/QIT/issues/25) açık. 0 FAIL iddiası yoktur.
 - **Tarihsel ilk PR koşumu (2026-10-29):** 1213 PASS, 1 SKIP, 1 FAIL; `test_task27cb_editor.py::test_editor_import_csv_xlsx_lossless_and_horizon` 413 verdi. Son tam koşum ve iki dal karşılaştırmasında bu editör testi PASS; 413'ün kesin tetikleyicisi yeniden üretilemedi.
 - **REWORK davranış ve P2-A tarayıcı testleri (`996bd43`):** `python3 -m pytest -q tests/test_p2b_s2_whatif_behavior_e2e.py tests/test_p2a_s3_browser_e2e.py` — **34 PASS / 0 FAIL** (98,06 s; 2026-10-30). Yeni dosya gecikmeli yanıt, snapshot, yeni temel, 503/504, hatalı hücre, reset, yeniden yükleme, digest ve atama farklarını gerçek tarayıcıda sınar.
-- **Biçim ve bütünlük:** `git diff --check` sonucu son belge commit'inde yeniden doğrulanır.
+- **Biçim ve bütünlük:** Son belge commit'inde `git diff HEAD^ HEAD --check` PASS; worktree temiz.
 
 ---
 
