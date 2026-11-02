@@ -48,7 +48,7 @@ Bu belge:
 2. **Tarihsel Kaydın Değişmezliği:**
    - [`docs/m3/G_M3_4A_FREEZE_RECORD.md`](G_M3_4A_FREEZE_RECORD.md) (SHA-256: `cb3ae1af082d3dbe560a3129127bbac0e62332339d809ef47bd2dc6bb70a9bc8`) belgesindeki hiçbir alan (tarih, saat, onay metni, `Git HEAD: a21f9c2...`) tahrif edilmemiş veya geriye dönük yeniden yazılmamıştır.
 3. **Git Dalı ve Commit Sürekliliği:**
-   - Bu erratum ile birlikte dondurulan normatif protokol ve dondurma kaydı, güncel `origin/main` commit'i `0e3f655453e75d33224401931c74fbc63f123d92` üzerine açılan izole bir PR aracılığıyla depoya dahil edilmiştir.
+   - Bu erratum ile birlikte dondurulan normatif protokol ve dondurma kaydı, güncel `origin/main` commit'i `0e3f655453e75d33224401931c74fbc63f123d92` üzerinden açılan izole görev dalına (`task/TASK_M3_G4A_FREEZE_RECONCILE`) commit edilmiştir. `main` dalına dahil edilmesi ise bağımsız PR incelemesi ve insan operatörün açık merge onayına bağlıdır; PR süreci devam ederken durum taslak (DRAFT) olarak korunmaktadır.
 
 ---
 
