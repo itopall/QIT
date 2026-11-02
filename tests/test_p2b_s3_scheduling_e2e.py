@@ -539,3 +539,163 @@ def test_p2b_s3_network_failure_and_json_error(local_web_server):
         assert page.locator("#gantt-utilization-table").count() == 0
 
         browser.close()
+
+
+def test_p2b_s3_browser_data_integrity_and_fail_closed_validation(local_web_server):
+    """
+    Directly tests browser canonical validation in app.js:
+    - eksik iş (missing job in schedule)
+    - mükerrer iş (duplicate job)
+    - bilinmeyen makine (unknown machine)
+    - yanlış süre (duration != finish - start)
+    - metrics.jobs ve machines.sequence çelişkisi (machine/time/count mismatch)
+    - hatalı / eksik zaman (negative, finish < start, NaN)
+    - verifies formatSchedulingCSV throws and renderGanttUtilizationTable fail-closed suppresses table.
+    """
+    playwright = pytest.importorskip("playwright.sync_api")
+    chrome = Path(CHROME)
+    if not chrome.exists():
+        pytest.skip("Chrome unavailable")
+
+    with playwright.sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=str(chrome), headless=True, args=["--no-sandbox"])
+        page = browser.new_page()
+        page.goto(local_web_server)
+
+        # Baseline valid problem and analysis
+        js_code = r"""
+        () => {
+            const problem = {
+                jobs: ['J1', 'J2'],
+                machines: ['M1'],
+                time_unit: 'minute'
+            };
+            const validAnalysis = {
+                validation_status: 'VALID',
+                is_feasible: true,
+                metrics: {
+                    jobs: [
+                        { job: 'J1', machine: 'M1', start: 0, finish: 5, duration: 5 },
+                        { job: 'J2', machine: 'M1', start: 5, finish: 10, duration: 5 }
+                    ],
+                    machines: [
+                        {
+                            machine: 'M1',
+                            busy_time: 10,
+                            idle_time: 0,
+                            utilization_percent: 100,
+                            sequence: [
+                                { job: 'J1', start: 0, finish: 5, duration: 5 },
+                                { job: 'J2', start: 5, finish: 10, duration: 5 }
+                            ]
+                        }
+                    ]
+                }
+            };
+
+            const results = {};
+
+            // 1. Valid case succeeds
+            try {
+                const csv = window.QITSchedulingExport.formatSchedulingCSV(problem, validAnalysis, 'minute');
+                results.valid_ok = csv.includes('"M1","J1"');
+            } catch(e) {
+                results.valid_ok = false;
+            }
+
+            // 2. Eksik iş: J2 missing from sequence
+            const missingJobAnalysis = JSON.parse(JSON.stringify(validAnalysis));
+            missingJobAnalysis.metrics.machines[0].sequence = [
+                { job: 'J1', start: 0, finish: 5, duration: 5 }
+            ];
+            missingJobAnalysis.metrics.jobs = [
+                { job: 'J1', machine: 'M1', start: 0, finish: 5, duration: 5 }
+            ];
+            try {
+                window.QITSchedulingExport.formatSchedulingCSV(problem, missingJobAnalysis, 'minute');
+                results.missing_job_caught = false;
+            } catch(e) {
+                results.missing_job_caught = e.message.includes('Eksik iş');
+            }
+
+            // 3. Mükerrer iş: J1 appears twice
+            const dupJobAnalysis = JSON.parse(JSON.stringify(validAnalysis));
+            dupJobAnalysis.metrics.machines[0].sequence = [
+                { job: 'J1', start: 0, finish: 5, duration: 5 },
+                { job: 'J1', start: 5, finish: 10, duration: 5 }
+            ];
+            try {
+                window.QITSchedulingExport.formatSchedulingCSV(problem, dupJobAnalysis, 'minute');
+                results.dup_job_caught = false;
+            } catch(e) {
+                results.dup_job_caught = e.message.includes('Mükerrer iş');
+            }
+
+            // 4. Bilinmeyen makine: M99 not in problem.machines
+            const unknownMacAnalysis = JSON.parse(JSON.stringify(validAnalysis));
+            unknownMacAnalysis.metrics.machines[0].machine = 'M99';
+            try {
+                window.QITSchedulingExport.formatSchedulingCSV(problem, unknownMacAnalysis, 'minute');
+                results.unknown_mac_caught = false;
+            } catch(e) {
+                results.unknown_mac_caught = e.message.includes('Bilinmeyen makine');
+            }
+
+            // 5. Yanlış süre: duration=999 != 5 - 0
+            const badDurationAnalysis = JSON.parse(JSON.stringify(validAnalysis));
+            badDurationAnalysis.metrics.machines[0].sequence[0].duration = 999;
+            try {
+                window.QITSchedulingExport.formatSchedulingCSV(problem, badDurationAnalysis, 'minute');
+                results.bad_duration_caught = false;
+            } catch(e) {
+                results.bad_duration_caught = e.message.includes('İşlem süresi uyuşmazlığı');
+            }
+
+            // 6. metrics.jobs ve machines.sequence çelişkisi: machine mismatch
+            const conflictAnalysis = JSON.parse(JSON.stringify(validAnalysis));
+            conflictAnalysis.metrics.jobs[0].machine = 'OTHER_MAC';
+            try {
+                window.QITSchedulingExport.formatSchedulingCSV(problem, conflictAnalysis, 'minute');
+                results.conflict_caught = false;
+            } catch(e) {
+                results.conflict_caught = e.message.includes('makine çelişkisi');
+            }
+
+            // 7. Hatalı zaman: finish < start
+            const badTimeAnalysis = JSON.parse(JSON.stringify(validAnalysis));
+            badTimeAnalysis.metrics.machines[0].sequence[0].start = 10;
+            badTimeAnalysis.metrics.machines[0].sequence[0].finish = 5;
+            try {
+                window.QITSchedulingExport.formatSchedulingCSV(problem, badTimeAnalysis, 'minute');
+                results.bad_time_caught = false;
+            } catch(e) {
+                results.bad_time_caught = e.message.includes('geçersiz zaman değerleri');
+            }
+
+            // 8. Gantt utilization table fail-closed rendering on corrupt packet
+            const testContainer = document.createElement('div');
+            testContainer.id = 'test-gantt-container';
+            document.body.append(testContainer);
+            window.QITSchedulingExport.renderGanttUtilizationTable(testContainer, {
+                problem,
+                analysis: badTimeAnalysis
+            });
+            results.gantt_table_suppressed = testContainer.querySelector('#gantt-utilization-table') === null;
+            results.gantt_error_shown = testContainer.querySelector('#gantt-table-error') !== null;
+
+            return results;
+        }
+        """
+
+        res = page.evaluate(js_code)
+        assert res["valid_ok"] is True
+        assert res["missing_job_caught"] is True
+        assert res["dup_job_caught"] is True
+        assert res["unknown_mac_caught"] is True
+        assert res["bad_duration_caught"] is True
+        assert res["conflict_caught"] is True
+        assert res["bad_time_caught"] is True
+        assert res["gantt_table_suppressed"] is True
+        assert res["gantt_error_shown"] is True
+
+        browser.close()

@@ -36,10 +36,11 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **PR:** #24 (`task/TASK_P2B_S2_WHATIF_COMPARISON`)
   - **Merge Commit SHA:** `c640fec7e8b64f6b9f13da69894d06a80e761247`
   - **İçerik:** 4 tablolu (`resources`, `tasks`, `costs`, `metadata`) interaktif hücre düzenleme, `.p2a-cell-modified` rozeti, sıfırlama (`handleResetEdits`), alternatif senaryoyu bağımsız doğrulama (`handleWhatIfValidate`), CP-SAT ile çözme (`handleWhatIfSolve`), temel-alternatif metrik karşılaştırması (maliyet, durum, fark, atanan/düşürülen işler), görev atama diff tablosu, fail-closed hata konumu vurgulama (`.p2a-cell-error`) ve temel senaryo dokunulmazlığı.
-- **TASK_P2B_S3_CSV_GANTT (Çizelgeleme Güvenli Operasyonel CSV & Gantt Kullanım Tablosu):** **IN REVIEW / DRAFT PR**.
+- **TASK_P2B_S3_CSV_GANTT (Çizelgeleme Güvenli Operasyonel CSV & Gantt Kullanım Tablosu):** **IN REVIEW / DRAFT PR #27**.
   - **Issue:** #26 (`[P2-B/S3] Çizelgeleme için güvenli operasyonel CSV ve Gantt kullanım tablosu`)
+  - **PR:** #27 (`[P2-B/S3] Çizelgeleme için güvenli operasyonel CSV ve Gantt kullanım tablosu (#26)`) — **Aktif Taslak PR (Merge Edilmedi; ChatGPT REWORK İncelemesinde)**
   - **Branch:** `task/TASK_P2B_S3_CSV_GANTT`
-  - **İçerik:** Paralel makine çizelgeleme çözümlerinin operasyonel CSV olarak dışa aktarımı (`qit_solver.scheduling.export_scheduling_csv` ve `#export-csv`), RFC 4180 çift tırnak koruması, UTF-8 BOM (`\ufeff`), formül enjeksiyonu (`=`, `+`, `-`, `@`, `\t`, `\r`) koruması, `machine_id,start_time,completion_time,job_id` deterministik sıralaması, çakışma durumunda fail-closed denetim, web arayüzünde erişilebilir anlamsal Gantt kullanım tablosu (`#gantt-utilization-table`), durum rozetleri, makine kullanım oranı özetleri ve sıfırlama/hata/infeasible What-If durumlarında bayat verinin temizlenmesi.
+  - **İçerik:** Paralel makine çizelgeleme çözümlerinin operasyonel CSV olarak dışa aktarımı (`qit_solver.scheduling.export_scheduling_csv` ve `#export-csv`), RFC 4180 çift tırnak koruması, UTF-8 BOM (`\ufeff`), formül enjeksiyonu (`=`, `+`, `-`, `@`, `\t`, `\r`) ve tek tırnak (`'`) kayıpsız desanitizasyonu (`desanitize_csv_cell`), kanonik `SchedulingProblem` doğrulayıcısı (`validate_scheduling_candidate`), açık `trusted_verified_result=True` sınırı, `machine_id,start_time,completion_time,job_id` deterministik sıralaması, çakışma ve süre uyuşmazlığında fail-closed denetim, web arayüzünde tekil `extractVerifiedSchedulingRows` hattı üzerinden beslenen erişilebilir anlamsal Gantt kullanım tablosu (`#gantt-utilization-table`), durum rozetleri, makine kullanım oranı özetleri ve sıfırlama/hata/infeasible What-If durumlarında bayat verinin temizlenmesi.
 
 ### Aktif P2-B Pilot Hazırlık Aşaması (Issue #20, #21, #23, #26)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -51,15 +52,15 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ## 2. Doğrulanmış Test Kanıtları (P2-B/S1, P2-B/S2 ve P2-B/S3)
 
-**P2-B/S3 güncel tam regresyon kanıtı (2026-11-02):** `task/TASK_P2B_S3_CSV_GANTT` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1253 PASS / 1 SKIP / 0 FAIL** (648.76 s) verdi:
-- **Toplam Test:** 1254
-- **Başarılı (PASS):** 1253
+**P2-B/S3 güncel tam regresyon kanıtı (2026-11-02):** `task/TASK_P2B_S3_CSV_GANTT` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1261 PASS / 1 SKIP / 0 FAIL** (571.20 s) verdi:
+- **Toplam Test:** 1262
+- **Başarılı (PASS):** 1261
 - **Atlanan (SKIP):** 1 (`tests/test_openai_live.py` — harici canlı API anahtarı gerekmediği için beklenen atlama)
 - **Başarısız (FAIL):** **0**
 - **P2-B/S3 Hedef Testleri:**
-  - `tests/test_scheduling_csv_export.py`: 8/8 PASS (RFC 4180 çift tırnak, UTF-8 BOM `\ufeff`, formül enjeksiyonu `=,+,-,@,\t,\r` tek tırnak sanitizasyonu, dosya adı sanitizasyonu, v1/v2 normalizasyonu, deterministik sıralama `machine_id,start_time,completion_time,job_id`, çakışmada fail-closed ret).
-  - `tests/test_p2b_s3_scheduling_e2e.py`: 9/9 PASS (Gerçek Playwright Chromium headless tarayıcıda Gantt tablosu `#gantt-utilization-table`, CSV indirme `#export-csv`, formül sanitizasyonu, sıfırlama/hata/503/504 ve infeasible What-If senaryolarında bayat veri temizliği, görsel `.gantt` çubuk grafiğinin korunması).
-  - **P2-B/S3 Paket Toplamı:** 17/17 PASS.
+  - `tests/test_scheduling_csv_export.py`: 15/15 PASS (RFC 4180 çift tırnak, UTF-8 BOM `\ufeff`, formül enjeksiyonu `=,+,-,@,\t,\r` ve tek tırnak sanitizasyonu, lossless desanitization round-trip, kanonik SchedulingProblem doğrulaması, eksik/mükerrer/bilinmeyen iş/makine ve süre uyuşmazlığında fail-closed ret, trusted_verified_result sınırı).
+  - `tests/test_p2b_s3_scheduling_e2e.py`: 10/10 PASS (Gerçek Playwright Chromium headless tarayıcıda Gantt tablosu `#gantt-utilization-table`, CSV indirme `#export-csv`, formül sanitizasyonu, sıfırlama/hata/503/504 ve infeasible What-If senaryolarında bayat veri temizliği, görsel `.gantt` çubuk grafiğinin korunması, eksik/mükerrer/çelişkili metriklerde fail-closed veri bütünlüğü).
+  - **P2-B/S3 Paket Toplamı:** 25/25 PASS.
 - **Ayrı Kusur Takibi (Issue #25):** Bu tam koşumda ve münferit çalıştırmada `tests/test_task20_execution.py` (13/13 PASS) başarılı olmuştur; ancak 128 MiB HTTP worker altındaki sıralama/yük bağımlı 504 zaman aşımı davranışı [Issue #25](https://github.com/itopall/QIT/issues/25) ile bağımsız olarak takip edilmeye devam etmektedir.
 
 **Tarihsel P2-B/S1 kanıtı:** `main` ağacı (`5a28a598d22099d10d65a054f8d0bc4acd3c35fe`) temel alınarak izole worktree içinde tam regresyon testi çalıştırılmıştır (2026-10-29). Bu sonuç güncel PR #24 regresyon sonucu değildir:

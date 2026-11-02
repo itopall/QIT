@@ -146,35 +146,139 @@ async function solve(){if(!canonical)return;const revision=++resultRevision;base
 async function runComparison(){if(!baselineDecision)return;const output=$('comparison-output'),revision=resultRevision,approval=productionV2Approval,epoch=window.QITCalendarEditor?.state.epoch,digest=window.QITCalendarEditor?.state.digest;output.replaceChildren(el('p','Çözücüler karşılaştırılıyor…'));const current=()=>revision===resultRevision&&approval===productionV2Approval&&epoch===window.QITCalendarEditor?.state.epoch&&digest===window.QITCalendarEditor?.state.digest&&output.isConnected;try{const data=await (approval?post('/v1/business/production/decision/compare',{approval_id:approval}):post('/v1/decision/compare',{problem:baselineDecision.problem}));if(!current())return;output.replaceChildren();heading(output,'Çözücü Karşılaştırması');output.append(el('p','Kesin çözüm optimumu kanıtlayabilir. Klasik sezgisel yöntem daha büyük problemlerde daha hızlı çalışabilir ancak optimum garantisi vermez.'));table(output,['Çözücü','Geçerli','Amaç','Fark','Durum'],data.rows.map(x=>[solvers[x.solver]||x.solver,x.valid?'Evet':'Hayır',x.objective===null?'—':displayNumber(x.objective),x.gap===null?'—':displayNumber(x.gap),x.status]));output.append(el('p','Karşılaştırma tabanı: en iyi bağımsız doğrulanmış amaç '+displayNumber(data.best_valid_objective)+'.'))}catch(e){if(current())output.replaceChildren(el('p',friendlyError(e),'message error'))}}
 async function runScenario(){if(!baselineDecision)return;scenarioDownload=null;const baseline=baselineDecision;const output=$('scenario-output');const family=baseline.analysis.problem_type;let operation;try{operation=QITScenario.operation(family,$('scenario-target').value,family===RA?$('scenario-capacity').value:null)}catch(e){output.replaceChildren(el('p',e.message,'message error'));return}const requestRevision=++scenarioRevision,operationId=productionV2Approval?crypto.randomUUID():null;productionV2ScenarioOperationId=operationId;scenarioDownload=null;output.replaceChildren(el('p','Senaryo çözülüyor…'));try{const data=await (productionV2Approval?post('/v1/business/production/decision/scenario',{approval_id:productionV2Approval,solver:baseline.result.requested_solver_mode||'auto',operation,operation_id:operationId}):post('/v1/decision/scenario',{problem:baseline.problem,solver:baseline.result.requested_solver_mode||'auto',operation}));if(baselineDecision!==baseline||requestRevision!==scenarioRevision||!output.isConnected)return;if(operationId&&data.operation_id!==operationId)throw new Error('Senaryo kimliği uyuşmuyor.');try{QITScenario.verify(data,baseline.problem,operation)}catch(error){output.replaceChildren(el('p',error.message,'message error'));return}scenarioDownload=data;output.replaceChildren();heading(output,'Senaryo Etkisi');const subject=family===RA?`${operation.resource} kapasitesi ${baselineDecision.problem.capacities[operation.resource]} → ${operation.capacity} ${operation.capacity<baselineDecision.problem.capacities[operation.resource]?'azaltıldı':operation.capacity>baselineDecision.problem.capacities[operation.resource]?'artırıldı':'değişmedi'}.`:`${operation.machine} bugün kullanılamıyor.`;output.append(el('p',subject));if(family===RA)output.append(el('p',`${operation.resource} bugün yalnızca ${operation.capacity} iş yapabilir.`));if(!data.impact.feasible){output.append(el('p','Bu senaryoda geçerli çözüm bulunamadı.'));output.append(el('p',family===RA?(businessActive()?'Tüm işleri atamak için yeterli uygun çalışan kapasitesi bulunmuyor.':friendlyIssue({...baselineDecision.problem,problem_kind:RA,capacities:{...baselineDecision.problem.capacities,[operation.resource]:operation.capacity}}).message):(data.impact.outcome==='NO_SOLUTION_FOUND'?'Seçilen yöntem bu koşullarda plan bulamadı; çözümsüzlük kanıtlanmadı.':'Bu koşullarda tüm üretim emirleri planlanamıyor.'),'message error'));output.append(el('p',family===RA?'Olası seçenekler: Bir çalışanın kapasitesini artırın. Ek çalışan ekleyin. Görev bırakmaya izin verin.':'Olası seçenekler: Makineyi yeniden kullanılabilir yapın veya uygun başka bir makine ekleyin.'));return}const impact=data.impact;const labels={worsened:'Kötüleşti',improved:'İyileşti',unchanged:'Değişmedi'};output.append(el('p','Yeni plan uygulanabilir.'));output.append(el('p',`${family===RA?(businessActive()?'Toplam tahmini işçilik maliyeti':'Toplam '+unit(RA)):'Planın toplam süresi'}: ${displayNumber(impact.objective_before)}${family===SCHED||businessActive()?' '+unit(family):''} → ${displayNumber(impact.objective_after)}${family===SCHED||businessActive()?' '+unit(family):''} · Δ ${impact.delta>=0?'+':''}${displayNumber(impact.delta)}${family===SCHED||businessActive()?' '+unit(family):''} · ${labels[impact.direction]}`));output.append(el('p',`${impact.changed_decisions.length} ${family===RA?'görevin ataması':'üretim emrinin planı'} değişti.`));if(impact.changed_decisions.length){heading(output,'Değişen kararlar');table(output,['Öğe','Önce','Sonra'],impact.changed_decisions.map(x=>[x.item,typeof x.before==='string'?x.before:`${x.before.machine} ${displayNumber(x.before.start)}→${displayNumber(x.before.finish)}`,typeof x.after==='string'?x.after:`${x.after.machine} ${displayNumber(x.after.start)}→${displayNumber(x.after.finish)}`]))}heading(output,'Senaryo Sonucu');renderAnalysis(output,data.scenario);if(businessActive())appendBusinessResult(output,data.scenario)}catch(e){if(requestRevision!==scenarioRevision||baselineDecision!==baseline||!output.isConnected)return;scenarioDownload=null;output.replaceChildren(el('p',friendlyError(e),'message error'))}}
 
-function renderGanttUtilizationTable(container,packet){
- heading(container,'Gantt Kullanım Tablosu');
- const m=packet?.analysis?.metrics;
- if(!m||!Array.isArray(m.machines))return;
- const timeU=packet.problem?.time_unit||(packet.analysis?.problem_type===SCHED?unit(SCHED):'')||'';
- let hasIntegrityError=false;
- let errorMessage='';
+function extractVerifiedSchedulingRows(problem,analysis,timeUnit){
+ if(!analysis||!analysis.metrics||!Array.isArray(analysis.metrics.machines)){
+  throw new Error('Geçerli bir çizelgeleme çözümü veya metrik bulunamadı.');
+ }
+ if(analysis.validation_status!==undefined&&analysis.validation_status!=='VALID'){
+  throw new Error(`Çözüm geçerli veya doğrulanmış değil (validation_status: ${analysis.validation_status}).`);
+ }
+ if(analysis.is_feasible===false){
+  throw new Error('Uygulanabilir bir çizelgeleme çözümü bulunamadı.');
+ }
+ const m=analysis.metrics;
+ const unitStr=problem?.time_unit||timeUnit||'';
+ const validMachines=problem?.machines&&Array.isArray(problem.machines)?new Set(problem.machines):null;
+ const expectedJobs=problem?.jobs&&Array.isArray(problem.jobs)?new Set(problem.jobs):null;
+ const seenJobs=new Set();
+ const seqJobsMap=new Map();
+ const rows=[];
+ const seenMachines=new Set();
+
  for(const mac of m.machines){
+  const macId=mac.machine;
+  if(typeof macId!=='string'||!macId.trim()){
+   throw new Error('Geçersiz veya boş makine kimliği.');
+  }
+  if(validMachines&&!validMachines.has(macId)){
+   throw new Error(`Bilinmeyen makine tespit edildi: ${macId}`);
+  }
+  if(seenMachines.has(macId)){
+   throw new Error(`Mükerrer makine tanımı: ${macId}`);
+  }
+  seenMachines.add(macId);
+
   const seq=mac.sequence||[];
   for(let i=0;i<seq.length;i++){
    const j=seq[i];
-   if(typeof j.start!=='number'||typeof j.finish!=='number'||!Number.isFinite(j.start)||!Number.isFinite(j.finish)||j.start<0||j.finish<j.start){
-    hasIntegrityError=true;
-    errorMessage=`Çizelgeleme veri bütünlüğü hatası: ${mac.machine} makinesindeki ${j.job} işi için geçersiz zaman değerleri.`;
-    break;
+   const jobId=j.job;
+   if(typeof jobId!=='string'||!jobId.trim()){
+    throw new Error(`${macId} makinesinde geçersiz iş kimliği.`);
    }
+   if(expectedJobs&&!expectedJobs.has(jobId)){
+    throw new Error(`Problem tanımında yer almayan bilinmeyen iş: ${jobId}`);
+   }
+   if(seenJobs.has(jobId)){
+    throw new Error(`Mükerrer iş tespit edildi: ${jobId}`);
+   }
+   seenJobs.add(jobId);
+
+   if(typeof j.start!=='number'||typeof j.finish!=='number'||!Number.isFinite(j.start)||!Number.isFinite(j.finish)||j.start<0||j.finish<j.start){
+    throw new Error(`${macId} makinesindeki ${jobId} işi için geçersiz zaman değerleri: start=${j.start}, finish=${j.finish}`);
+   }
+
+   if(j.duration!==undefined&&j.duration!==null){
+    if(typeof j.duration!=='number'||!Number.isFinite(j.duration)||j.duration<0||Math.abs(j.duration-(j.finish-j.start))>1e-9){
+     throw new Error(`İşlem süresi uyuşmazlığı: ${jobId} için duration=${j.duration}, bitiş-başlangıç=${j.finish-j.start}`);
+    }
+   }
+   const dur=j.duration!==undefined&&j.duration!==null?j.duration:(j.finish-j.start);
+
    if(i>0){
     const prev=seq[i-1];
     if(j.start<prev.finish&&Math.abs(j.start-prev.finish)>1e-9){
-     hasIntegrityError=true;
-     errorMessage=`Çizelgeleme veri bütünlüğü hatası: ${mac.machine} üzerinde çakışma tespit edildi (${prev.job} bitiş: ${prev.finish}, ${j.job} başlangıç: ${j.start}).`;
-     break;
+     throw new Error(`${macId} üzerinde çakışma tespit edildi (${prev.job} bitiş: ${prev.finish}, ${jobId} başlangıç: ${j.start}).`);
     }
    }
+
+   const jobData={
+    machine_id:macId,
+    job_id:jobId,
+    start_time:j.start,
+    completion_time:j.finish,
+    duration:dur,
+    time_unit:unitStr,
+    status:'SCHEDULED'
+   };
+   seqJobsMap.set(jobId,jobData);
+   rows.push(jobData);
   }
-  if(hasIntegrityError)break;
  }
- if(hasIntegrityError){
-  const errBox=el('p',errorMessage,'message error');
+
+ if(expectedJobs){
+  for(const ej of expectedJobs){
+   if(!seenJobs.has(ej)){
+    throw new Error(`Eksik iş tespit edildi: ${ej} çizelgede yer almıyor.`);
+   }
+  }
+ }
+
+ if(m.jobs&&Array.isArray(m.jobs)){
+  if(m.jobs.length!==seenJobs.size){
+   throw new Error(`metrics.jobs (${m.jobs.length}) ve machines.sequence (${seenJobs.size}) iş sayısı uyuşmazlığı.`);
+  }
+  for(const mj of m.jobs){
+   const seqJob=seqJobsMap.get(mj.job);
+   if(!seqJob){
+    throw new Error(`metrics.jobs içindeki ${mj.job} makine sekansında bulunamadı.`);
+   }
+   if(seqJob.machine_id!==mj.machine){
+    throw new Error(`metrics.jobs ve sequence makine çelişkisi: ${mj.job} (jobs=${mj.machine}, seq=${seqJob.machine_id})`);
+   }
+   if(Math.abs(seqJob.start_time-mj.start)>1e-9){
+    throw new Error(`metrics.jobs ve sequence başlangıç zamanı çelişkisi: ${mj.job} (jobs=${mj.start}, seq=${seqJob.start_time})`);
+   }
+   if(Math.abs(seqJob.completion_time-mj.finish)>1e-9){
+    throw new Error(`metrics.jobs ve sequence bitiş zamanı çelişkisi: ${mj.job} (jobs=${mj.finish}, seq=${seqJob.completion_time})`);
+   }
+   if(mj.duration!==undefined&&mj.duration!==null&&Math.abs(seqJob.duration-mj.duration)>1e-9){
+    throw new Error(`metrics.jobs ve sequence süre çelişkisi: ${mj.job} (jobs=${mj.duration}, seq=${seqJob.duration})`);
+   }
+  }
+ }
+
+ rows.sort((a,b)=>{
+  if(a.machine_id!==b.machine_id)return a.machine_id.localeCompare(b.machine_id);
+  if(a.start_time!==b.start_time)return a.start_time-b.start_time;
+  if(a.completion_time!==b.completion_time)return a.completion_time-b.completion_time;
+  return a.job_id.localeCompare(b.job_id);
+ });
+
+ return {
+  rows,
+  machines:m.machines,
+  timeUnit:unitStr
+ };
+}
+
+function renderGanttUtilizationTable(container,packet){
+ heading(container,'Gantt Kullanım Tablosu');
+ const timeU=packet?.problem?.time_unit||(packet?.analysis?.problem_type===SCHED?unit(SCHED):'')||'';
+ let verified;
+ try{
+  verified=extractVerifiedSchedulingRows(packet?.problem,packet?.analysis,timeU);
+ }catch(err){
+  const errBox=el('p',`Çizelgeleme veri bütünlüğü hatası: ${err.message}`,'message error');
   errBox.id='gantt-table-error';
   container.append(errBox);
   return;
@@ -197,7 +301,7 @@ function renderGanttUtilizationTable(container,packet){
  thead.append(trHead);
  tbl.append(thead);
  const tbody=el('tbody');
- for(const mac of m.machines){
+ for(const mac of verified.machines){
   const seq=mac.sequence||[];
   const utilSummary=`Meşgul: ${displayNumber(mac.busy_time)}${timeU?' '+timeU:''} · Boş: ${displayNumber(mac.idle_time)}${timeU?' '+timeU:''} · %${displayNumber(mac.utilization_percent)}`;
   if(seq.length===0){
@@ -250,7 +354,7 @@ function renderGanttUtilizationTable(container,packet){
 function sanitizeCsvCell(val){
  if(val===null||val===undefined)return '""';
  let str=String(val);
- if(/^[=+\-@\t\r]/.test(str)){
+ if(/^['=+\-@\t\r]/.test(str)){
   str="'"+str;
  }
  return `"${str.replace(/"/g,'""')}"`;
@@ -263,42 +367,10 @@ function sanitizeFilenameId(id){
 }
 
 function formatSchedulingCSV(problem,analysis,timeUnit){
- if(!analysis||!analysis.metrics||!Array.isArray(analysis.metrics.machines)){
-  throw new Error('Geçerli bir çizelgeleme çözümü bulunamadı.');
- }
- const m=analysis.metrics;
- const unitStr=problem?.time_unit||timeUnit||'';
- const rows=[];
- for(const mac of m.machines){
-  const seq=mac.sequence||[];
-  for(let i=0;i<seq.length;i++){
-   const j=seq[i];
-   if(typeof j.start!=='number'||typeof j.finish!=='number'||!Number.isFinite(j.start)||!Number.isFinite(j.finish)||j.start<0||j.finish<j.start){
-    throw new Error(`Çizelgeleme veri bütünlüğü hatası: ${mac.machine} makinesindeki ${j.job} işi için geçersiz zaman değerleri.`);
-   }
-   if(i>0&&j.start<seq[i-1].finish&&Math.abs(j.start-seq[i-1].finish)>1e-9){
-    throw new Error(`Çizelgeleme veri bütünlüğü hatası: ${mac.machine} üzerinde çakışma tespit edildi.`);
-   }
-   rows.push({
-    machine_id:mac.machine,
-    job_id:j.job,
-    start_time:j.start,
-    completion_time:j.finish,
-    duration:j.duration!==undefined?j.duration:(j.finish-j.start),
-    time_unit:unitStr,
-    status:'SCHEDULED'
-   });
-  }
- }
- rows.sort((a,b)=>{
-  if(a.machine_id!==b.machine_id)return a.machine_id.localeCompare(b.machine_id);
-  if(a.start_time!==b.start_time)return a.start_time-b.start_time;
-  if(a.completion_time!==b.completion_time)return a.completion_time-b.completion_time;
-  return a.job_id.localeCompare(b.job_id);
- });
+ const verified=extractVerifiedSchedulingRows(problem,analysis,timeUnit);
  const headers=['machine_id','job_id','start_time','completion_time','duration','time_unit','status'];
  let csv='\ufeff'+headers.map(sanitizeCsvCell).join(',')+'\r\n';
- for(const r of rows){
+ for(const r of verified.rows){
   const line=[
    sanitizeCsvCell(r.machine_id),
    sanitizeCsvCell(r.job_id),
@@ -356,6 +428,7 @@ if(typeof window!=='undefined'){
  window.QITSchedulingExport={
   sanitizeCsvCell,
   sanitizeFilenameId,
+  extractVerifiedSchedulingRows,
   formatSchedulingCSV,
   downloadSchedulingCSV,
   renderGanttUtilizationTable

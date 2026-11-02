@@ -99,7 +99,7 @@ from qit_solver.scheduling import (
     SchedulingProblem, ScheduledJob, SchedulingCandidate, SchedulingValidationReport,
     validate_scheduling_candidate, solve_scheduling_exact, solve_scheduling_heuristic,
     estimate_exact_complexity, export_scheduling_csv, parse_scheduling_csv,
-    sanitize_csv_cell, sanitize_filename_id, SCHEDULING_CSV_HEADERS,
+    sanitize_csv_cell, desanitize_csv_cell, sanitize_filename_id, SCHEDULING_CSV_HEADERS,
 )
 from qit_solver.validator import (
     OBJECTIVE_INTEGRITY_MATCH,
@@ -193,5 +193,5 @@ __all__ = [
     "validate_scheduling_candidate", "solve_scheduling_exact", "solve_scheduling_heuristic",
     "estimate_exact_complexity", "validate_problem_candidate",
     "export_scheduling_csv", "parse_scheduling_csv", "sanitize_csv_cell",
-    "sanitize_filename_id", "SCHEDULING_CSV_HEADERS",
+    "desanitize_csv_cell", "sanitize_filename_id", "SCHEDULING_CSV_HEADERS",
 ]
