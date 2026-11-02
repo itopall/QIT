@@ -38,5 +38,11 @@ id_rsa*
 id_ed25519*
 qiskit-ibm.json
 
+# Sensitive authorization tokens and runtime budget ledgers
+authorization.json
+**/authorization.json
+budget.sqlite3
+**/budget.sqlite3
+
 # Jupyter checkpoints
 .ipynb_checkpoints/
