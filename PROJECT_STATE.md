@@ -1,7 +1,7 @@
 # QIT — Kanonik Proje Durumu (PROJECT_STATE)
 
 - **Durum:** QIT Solver MVP v0.1.0 (Yerel Pilot Sürüm Adayı) ve Hibrit Optimizasyon Platformu
-- **Kanonik Tarih:** 2026-10-30
+- **Kanonik Tarih:** 2026-11-02
 - **Otorite:** Tek kanonik çapraz-workstream gerçek durumu.
 
 ---
@@ -28,26 +28,40 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **PR:** #19 (`fix/TASK_QIT_ISSUE18_HTTP_RESOURCE_STATUS`)
   - **Merge Commit SHA:** `5a28a598d22099d10d65a054f8d0bc4acd3c35fe`
   - **İçerik:** `RLIMIT_AS 128 MB` sanal adres tavanı altında alt-sürecin dinamik yükleme veya başlatma aşamasında sessizce çökmesi durumunda fail-closed 500 (`solver_execution_failed`), açık `MemoryError` durumunda ise 507 (`solver_resource_limit`) üretmesi semantiği korundu; deterministik mock testleri eklendi.
-
 - **TASK_P2B_S1_PILOT_UI_GUIDE (Pilot UI Sadeleştirme & Türkçe Kılavuz):** **ACCEPTED / MERGED**.
   - **PR:** #22 (`task/TASK_P2B_S1_PILOT_UI_GUIDE`)
   - **Merge Commit SHA:** `7938da8b9876362af78f0b89d3e60adfb3e1c89f`
   - **İçerik:** Web UI üzerinde "İşleri çalışanlara dağıt" tıklandığında veya klavyeden seçildiğinde doğrudan modern P2-A Tabular Model paneline odaklanma (`document.activeElement.id === 'business-allocation-section'`) ve görünür alana kaydırma sağlandı. Eski form `#jump-to-p2a-btn` banner'ı ile korundu. `docs/user_guide_tr.md` ve `docs/pilot_checklist_tr.md` güncellendi.
-- **TASK_P2B_S2_WHATIF_COMPARISON (İnteraktif Tabular Düzenleme & What-If Karşılaştırması):** **IN REVIEW / DRAFT PR**.
-  - **Issue:** #23 (`[P2-B/S2] İnteraktif P2-A tablo düzenleme ve What-If senaryo karşılaştırması`)
-  - **PR:** #24 (taslak; insan incelemesi ve merge onayı bekleniyor)
-  - **Branch:** `task/TASK_P2B_S2_WHATIF_COMPARISON`
+- **TASK_P2B_S2_WHATIF_COMPARISON (İnteraktif Tabular Düzenleme & What-If Karşılaştırması):** **ACCEPTED / MERGED**.
+  - **PR:** #24 (`task/TASK_P2B_S2_WHATIF_COMPARISON`)
+  - **Merge Commit SHA:** `c640fec7e8b64f6b9f13da69894d06a80e761247`
   - **İçerik:** 4 tablolu (`resources`, `tasks`, `costs`, `metadata`) interaktif hücre düzenleme, `.p2a-cell-modified` rozeti, sıfırlama (`handleResetEdits`), alternatif senaryoyu bağımsız doğrulama (`handleWhatIfValidate`), CP-SAT ile çözme (`handleWhatIfSolve`), temel-alternatif metrik karşılaştırması (maliyet, durum, fark, atanan/düşürülen işler), görev atama diff tablosu, fail-closed hata konumu vurgulama (`.p2a-cell-error`) ve temel senaryo dokunulmazlığı.
+- **TASK_P2B_S3_CSV_GANTT (Çizelgeleme Güvenli Operasyonel CSV & Gantt Kullanım Tablosu):** **IN REVIEW / DRAFT PR #27**.
+  - **Issue:** #26 (`[P2-B/S3] Çizelgeleme için güvenli operasyonel CSV ve Gantt kullanım tablosu`)
+  - **PR:** #27 (`[P2-B/S3] Çizelgeleme için güvenli operasyonel CSV ve Gantt kullanım tablosu (#26)`) — **Aktif Taslak PR (Merge Edilmedi; ChatGPT REWORK İncelemesinde)**
+  - **Branch:** `task/TASK_P2B_S3_CSV_GANTT`
+  - **İçerik:** Paralel makine çizelgeleme çözümlerinin operasyonel CSV olarak dışa aktarımı (`qit_solver.scheduling.export_scheduling_csv` ve `#export-csv`), RFC 4180 çift tırnak koruması, UTF-8 BOM (`\ufeff`), formül enjeksiyonu (`=`, `+`, `-`, `@`, `\t`, `\r`) ve tek tırnak (`'`) kayıpsız desanitizasyonu (`desanitize_csv_cell`), kanonik `SchedulingProblem` doğrulayıcısı (`validate_scheduling_candidate`), açık `trusted_verified_result=True` sınırı, `machine_id,start_time,completion_time,job_id` deterministik sıralaması, çakışma ve süre uyuşmazlığında fail-closed denetim, web arayüzünde tekil `extractVerifiedSchedulingRows` hattı üzerinden beslenen erişilebilir anlamsal Gantt kullanım tablosu (`#gantt-utilization-table`), durum rozetleri, makine kullanım oranı özetleri ve sıfırlama/hata/infeasible What-If durumlarında bayat verinin temizlenmesi.
 
-### Aktif P2-B Pilot Hazırlık Aşaması (Issue #20, #21, #23)
+### Aktif P2-B Pilot Hazırlık Aşaması (Issue #20, #21, #23, #26)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
   1. *Dilim 1 (P2-B/S1):* Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme (İş gücü yönlendirme, Türkçe kılavuz/pilot checklist uyumu, kanonik handoff). [Merge edildi — Issue #21 / PR #22].
-  2. *Dilim 2 (P2-B/S2):* İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru (UI üzerinde doğrudan hücre düzenleme, senaryo çözümü ve temel çözümle yan yana karşılaştırma). [Geliştirildi / Taslak PR — Issue #23].
-  3. *Dilim 3 (P2-B/S3):* Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi).
+  2. *Dilim 2 (P2-B/S2):* İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru (UI üzerinde doğrudan hücre düzenleme, senaryo çözümü ve temel çözümle yan yana karşılaştırma). [Merge edildi — Issue #23 / PR #24].
+  3. *Dilim 3 (P2-B/S3):* Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi). [Geliştirildi / Taslak PR — Issue #26].
 
 ---
 
-## 2. Doğrulanmış Test Kanıtları (P2-B/S1 ve P2-B/S2)
+## 2. Doğrulanmış Test Kanıtları (P2-B/S1, P2-B/S2 ve P2-B/S3)
+
+**P2-B/S3 güncel tam regresyon kanıtı (2026-11-02):** `task/TASK_P2B_S3_CSV_GANTT` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1261 PASS / 1 SKIP / 0 FAIL** (571.20 s) verdi:
+- **Toplam Test:** 1262
+- **Başarılı (PASS):** 1261
+- **Atlanan (SKIP):** 1 (`tests/test_openai_live.py` — harici canlı API anahtarı gerekmediği için beklenen atlama)
+- **Başarısız (FAIL):** **0**
+- **P2-B/S3 Hedef Testleri:**
+  - `tests/test_scheduling_csv_export.py`: 15/15 PASS (RFC 4180 çift tırnak, UTF-8 BOM `\ufeff`, formül enjeksiyonu `=,+,-,@,\t,\r` ve tek tırnak sanitizasyonu, lossless desanitization round-trip, kanonik SchedulingProblem doğrulaması, eksik/mükerrer/bilinmeyen iş/makine ve süre uyuşmazlığında fail-closed ret, trusted_verified_result sınırı).
+  - `tests/test_p2b_s3_scheduling_e2e.py`: 10/10 PASS (Gerçek Playwright Chromium headless tarayıcıda Gantt tablosu `#gantt-utilization-table`, CSV indirme `#export-csv`, formül sanitizasyonu, sıfırlama/hata/503/504 ve infeasible What-If senaryolarında bayat veri temizliği, görsel `.gantt` çubuk grafiğinin korunması, eksik/mükerrer/çelişkili metriklerde fail-closed veri bütünlüğü).
+  - **P2-B/S3 Paket Toplamı:** 25/25 PASS.
+- **Ayrı Kusur Takibi (Issue #25):** Bu tam koşumda ve münferit çalıştırmada `tests/test_task20_execution.py` (13/13 PASS) başarılı olmuştur; ancak 128 MiB HTTP worker altındaki sıralama/yük bağımlı 504 zaman aşımı davranışı [Issue #25](https://github.com/itopall/QIT/issues/25) ile bağımsız olarak takip edilmeye devam etmektedir.
 
 **Tarihsel P2-B/S1 kanıtı:** `main` ağacı (`5a28a598d22099d10d65a054f8d0bc4acd3c35fe`) temel alınarak izole worktree içinde tam regresyon testi çalıştırılmıştır (2026-10-29). Bu sonuç güncel PR #24 regresyon sonucu değildir:
 
@@ -93,6 +107,6 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 ## 5. Sıradaki Karar Kapıları (Next Gates)
 
 1. **P2-B/S1 Onay Kapısı:** `P2B_S1_PILOT_UI_GUIDE_ACCEPTANCE_GATE` (Issue #21 / PR #22 kapsamında kabul edilip merge edildi).
-2. **P2-B/S2 Dilim Kapısı:** `P2B_S2_TABULAR_WHATIF_GATE` (Dilim 2: İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru).
-3. **P2-B/S3 Dilim Kapısı:** `P2B_S3_SCHEDULING_OPERATIONAL_EXPORT_GATE` (Dilim 3: Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım).
+2. **P2-B/S2 Onay Kapısı:** `P2B_S2_TABULAR_WHATIF_GATE` (Issue #23 / PR #24 kapsamında kabul edilip merge edildi).
+3. **P2-B/S3 Dilim Kapısı:** `P2B_S3_SCHEDULING_OPERATIONAL_EXPORT_GATE` (Issue #26 / Dilim 3: Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım).
 4. **Ayrık Araştırma Hattı (M3):** `C5_2_DURABLE_BINDING_DESIGN_GATE` ve `DEC-0023_INDEPENDENT_SECURITY_AUDIT` (insan onayına ve güvenlik denetimine tabi).
