@@ -36,17 +36,18 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **PR:** #24 (`task/TASK_P2B_S2_WHATIF_COMPARISON`)
   - **Merge Commit SHA:** `c640fec7e8b64f6b9f13da69894d06a80e761247`
   - **İçerik:** 4 tablolu (`resources`, `tasks`, `costs`, `metadata`) interaktif hücre düzenleme, `.p2a-cell-modified` rozeti, sıfırlama (`handleResetEdits`), alternatif senaryoyu bağımsız doğrulama (`handleWhatIfValidate`), CP-SAT ile çözme (`handleWhatIfSolve`), temel-alternatif metrik karşılaştırması (maliyet, durum, fark, atanan/düşürülen işler), görev atama diff tablosu, fail-closed hata konumu vurgulama (`.p2a-cell-error`) ve temel senaryo dokunulmazlığı.
-- **TASK_P2B_S3_CSV_GANTT (Çizelgeleme Güvenli Operasyonel CSV & Gantt Kullanım Tablosu):** **IN REVIEW / DRAFT PR #27**.
-  - **Issue:** #26 (`[P2-B/S3] Çizelgeleme için güvenli operasyonel CSV ve Gantt kullanım tablosu`)
-  - **PR:** #27 (`[P2-B/S3] Çizelgeleme için güvenli operasyonel CSV ve Gantt kullanım tablosu (#26)`) — **Aktif Taslak PR (Merge Edilmedi; ChatGPT REWORK İncelemesinde)**
-  - **Branch:** `task/TASK_P2B_S3_CSV_GANTT`
+- **TASK_P2B_S3_CSV_GANTT (Çizelgeleme Güvenli Operasyonel CSV & Gantt Kullanım Tablosu):** **ACCEPTED / MERGED**.
+  - **Issue:** #26 (`[P2-B/S3] Çizelgeleme için güvenli operasyonel CSV ve Gantt kullanım tablosu` — CLOSED)
+  - **PR:** #27 (`[P2-B/S3] Çizelgeleme için güvenli operasyonel CSV ve Gantt kullanım tablosu (#26)`)
+  - **Merge Commit SHA:** `0e3f655453e75d33224401931c74fbc63f123d92` (`merged_at`: `2026-11-02T07:36:19Z`)
+  - **Branch:** `task/TASK_P2B_S3_CSV_GANTT` (Head SHA: `5d9e4f9dee8c6fe5b76a0498c84f82c613663161`)
   - **İçerik:** Paralel makine çizelgeleme çözümlerinin operasyonel CSV olarak dışa aktarımı (`qit_solver.scheduling.export_scheduling_csv` ve `#export-csv`), RFC 4180 çift tırnak koruması, UTF-8 BOM (`\ufeff`), formül enjeksiyonu (`=`, `+`, `-`, `@`, `\t`, `\r`) ve tek tırnak (`'`) kayıpsız desanitizasyonu (`desanitize_csv_cell`), kanonik `SchedulingProblem` doğrulayıcısı (`validate_scheduling_candidate`), açık `trusted_verified_result=True` sınırı, `machine_id,start_time,completion_time,job_id` deterministik sıralaması, çakışma ve süre uyuşmazlığında fail-closed denetim, web arayüzünde tekil `extractVerifiedSchedulingRows` hattı üzerinden beslenen erişilebilir anlamsal Gantt kullanım tablosu (`#gantt-utilization-table`), durum rozetleri, makine kullanım oranı özetleri ve sıfırlama/hata/infeasible What-If durumlarında bayat verinin temizlenmesi.
 
 ### Aktif P2-B Pilot Hazırlık Aşaması (Issue #20, #21, #23, #26)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
   1. *Dilim 1 (P2-B/S1):* Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme (İş gücü yönlendirme, Türkçe kılavuz/pilot checklist uyumu, kanonik handoff). [Merge edildi — Issue #21 / PR #22].
   2. *Dilim 2 (P2-B/S2):* İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru (UI üzerinde doğrudan hücre düzenleme, senaryo çözümü ve temel çözümle yan yana karşılaştırma). [Merge edildi — Issue #23 / PR #24].
-  3. *Dilim 3 (P2-B/S3):* Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi). [Geliştirildi / Taslak PR — Issue #26].
+  3. *Dilim 3 (P2-B/S3):* Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi). [Merge edildi — Issue #26 / PR #27, Commit 0e3f655].
 
 ---
 
@@ -98,7 +99,11 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 - **Milestone M1 (Gate-Level QAOA & IBM Fez QPU Doğrulama):** **ACCEPTED / CLOSED** ([`DEC-0011`](sources/decisions/DEC-0011-m1-real-qpu.md), [`DEC-0012`](sources/decisions/DEC-0012-m1-real-qpu-provenance-disposition.md), [`DEC-0013`](sources/decisions/DEC-0013-m1-milestone-closure.md)). `ibm_fez` üzerinde 12×256 shot ile doğrulanmış deneysel optimizasyon sinyali; kuantum avantajı iddiası yoktur.
 - **Milestone M2 (Çoklu Örneklem Genelleme ve Ölçekleme):** **ACCEPTED / CLOSED** ([`DEC-0014`](sources/decisions/DEC-0014-m2-protocol-architecture-freeze.md), [`DEC-0021`](sources/decisions/DEC-0021-m2-milestone-closure.md)). Çoklu örneklemde fizibilite ve kıyaslama protokolü dondurulmuştur.
-- **Milestone M3 (Ayrık Araştırma Kolu & İleri Doğrulama):** Gate G-M3-4A (Track 4) ve Gate G-M3-4B donduruldu; C5.2-B sentetik kapsamı kapatıldı ([`DEC-0024`](sources/decisions/DEC-0024-m3-wp7-c5-2b-synthetic-proof-persistence.md)); saf doğrulayıcılar (M7A) kabul edildi ([`DEC-0026`](sources/decisions/DEC-0026-m3-wp7-m7a-pure-verifiers-acceptance.md)). Kurumsal güvenlik denetimi ve üretim geçişi beklemededir.
+- **Milestone M3 (Ayrık Araştırma Kolu & İleri Doğrulama):**
+  - **Gate G-M3-4A (Track 4 Protokol Git Uzlaştırması):** **MERGED / CONSOLIDATED** via PR [#31](https://github.com/itopall/QIT/pull/31) (`7f2b5d3527f17def6d27d27ed39873999bc394cd` -> `main`; Issue #28, #29, #30). 2026-10-15 tarihinde dondurulan normatif protokol [`docs/m3/TRACK4_COMPARISON_PROTOCOL.md`](docs/m3/TRACK4_COMPARISON_PROTOCOL.md) (SHA-256 `a0dc9e8c2d772b5113ecce5b040764c60d2699cc3f38f584f386309bbb42c81d`) ve tarihsel dondurma kaydı [`docs/m3/G_M3_4A_FREEZE_RECORD.md`](docs/m3/G_M3_4A_FREEZE_RECORD.md) (SHA-256 `cb3ae1af082d3dbe560a3129127bbac0e62332339d809ef47bd2dc6bb70a9bc8`) 2026-11-02'de Git'e uzlaştırıldı; erratum kaydı [`docs/m3/G_M3_4A_ERRATUM_01.md`](docs/m3/G_M3_4A_ERRATUM_01.md) eklendi.
+  - **H4.2 Karar Kılavuzu Durumu:** [`docs/m3/G_M3_4A_H42_DECISION_CLARIFICATION_01.md`](docs/m3/G_M3_4A_H42_DECISION_CLARIFICATION_01.md) belgesi **PROPOSED / AWAITING_HUMAN_APPROVAL** durumundadır (D4 telemetri kuralı, karar matrisi, baseline ve ölçüm gürültüsü gibi yeni normatif öneriler henüz insan operatör tarafından onaylanmamıştır; Issue #32, #33).
+  - **Gate G-M3-4B / 896-Vaka Kampanyası:** **NOT_AUTHORIZED / NOT_RUN**. Kuantum avantajı / hızlanması iddiası kesinlikle **YOKTUR**. 0 Aer simülasyonu, 0 shot, 0 QPU çağrısı, 0 ücretli API kullanımı.
+  - **WP7 Güvenlik & İzolasyon:** C5.2-B sentetik kapsamı kapatıldı ([`DEC-0024`](sources/decisions/DEC-0024-m3-wp7-c5-2b-synthetic-proof-persistence.md)); saf doğrulayıcılar (M7A) kabul edildi ([`DEC-0026`](sources/decisions/DEC-0026-m3-wp7-m7a-pure-verifiers-acceptance.md)). Bağımsız kurumsal güvenlik denetimi ([`DEC-0023`](sources/decisions/DEC-0023-m3-wp7-task-07c-3-independent-security-audit.md)) ve üretim geçişi beklemededir.
 - **Milestone L4 (Klasik CP-SAT Seçimi):** **ACCEPTED / CLOSED** ([`DEC-0032`](sources/decisions/DEC-0032-milestone-l4-closure-and-product-roadmap.md)). Hibrit ayrıştırma ve benchmarking sonucunda CP-SAT varsayılan üretim çözücüsü olarak seçildi.
 - **Milestone P1 (Pilot Doğrulama):** **ACCEPTED / CLOSED** ([`DEC-0033`](sources/decisions/DEC-0033-milestone-p1-closure-and-scope-acceptance.md)).
 
@@ -108,5 +113,6 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 1. **P2-B/S1 Onay Kapısı:** `P2B_S1_PILOT_UI_GUIDE_ACCEPTANCE_GATE` (Issue #21 / PR #22 kapsamında kabul edilip merge edildi).
 2. **P2-B/S2 Onay Kapısı:** `P2B_S2_TABULAR_WHATIF_GATE` (Issue #23 / PR #24 kapsamında kabul edilip merge edildi).
-3. **P2-B/S3 Dilim Kapısı:** `P2B_S3_SCHEDULING_OPERATIONAL_EXPORT_GATE` (Issue #26 / Dilim 3: Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım).
-4. **Ayrık Araştırma Hattı (M3):** `C5_2_DURABLE_BINDING_DESIGN_GATE` ve `DEC-0023_INDEPENDENT_SECURITY_AUDIT` (insan onayına ve güvenlik denetimine tabi).
+3. **P2-B/S3 Onay Kapısı:** `P2B_S3_SCHEDULING_OPERATIONAL_EXPORT_GATE` (Issue #26 / PR #27 kapsamında kabul edilip merge edildi — `0e3f655453e75d33224401931c74fbc63f123d92`).
+4. **M3 G-M3-4A H4.2 Normatif Onay Kapısı:** `G_M3_4A_H42_CLARIFICATION_HUMAN_APPROVAL_GATE` (H4.2 karar matrisi, D4 zorunlu telemetri kuralı ve ölçüm gürültüsü önerilerinin insan operatör incelemesi ve onayı; Issue #32, #33).
+5. **M3 Ayrık Araştırma ve Güvenlik Kapıları:** `C5_2_DURABLE_BINDING_DESIGN_GATE`, `DEC-0023_INDEPENDENT_SECURITY_AUDIT` ve henüz yetkilendirilmemiş olan `G_M3_4B_CAMPAIGN_AUTHORIZATION_GATE` (`NOT_AUTHORIZED / NOT_RUN`).
