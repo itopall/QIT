@@ -58,6 +58,10 @@ flowchart TD
 | **Greedy** | Constructive Heuristic | Pure Python / Custom | Earliest-deadline / shortest-processing-time list scheduling without backtracking | `CLASSICAL_HEURISTIC` |
 | **Randomized Search** | Monte Carlo Stochastic Search | Pure Python / `random.Random` | Uniform independent one-hot state sampling with replacement ($K=4096, R=10$ repeats, locked seed) | `CLASSICAL_EMPIRICAL` |
 
+#### Execution Repetition Policies
+- **CP-SAT, DFS, and Greedy (Deterministic Solvers):** Evaluated under a primary $R=1$ execution policy for canonical benchmark scoring. In addition, a separate 5-repetition diagnostic profiling campaign ($R_{\text{diag}} = 5$) is mandatory to capture timing jitter without mixing into primary metrics (see §7.2).
+- **Randomized Search (Stochastic Heuristic):** Evaluated under $K=4096$ draws across $R=10$ independent repetitions with locked PRNG seeds.
+
 ### 3.2 Candidate Solvers for Future Scoping (Deferred)
 - **Simulated Annealing (SA):** Metropolis-Hastings state transitions over candidate one-hot subspace.
 - **Tabu Search (TS):** Local neighborhood search with short-term recency memory.
@@ -210,7 +214,8 @@ Every solver run on every fixture must capture and serialize the following metri
 | :--- | :--- | :--- | :--- | :--- |
 | **Wall-Clock Time to First Solution** | $T_{\text{wall}}$ | Milliseconds (ms) | Elapsed monotonic wall-clock time from invocation start to independent verification acceptance. | Recorded as `TIMEOUT` if exceeded. |
 | **CPU Time** | $T_{\text{CPU}}$ | Milliseconds (ms) | Sum of user and system CPU time consumed by solver process. | Recorded as `NOT_AVAILABLE` if process killed. |
-| **Peak Memory Usage** | $\text{RSS}_{\text{peak}}$ | Megabytes (MiB) | Maximum physical resident set size tracked via Linux cgroups / `/proc/<pid>/statm`. | Must be reported for all completed runs. |
+| **Peak Memory Usage** | $\text{RSS}_{\text{peak}}$ | Megabytes (MiB) | Maximum physical resident set size tracked via Linux cgroups / `/proc/<pid>/statm` (enforced under 1 GiB cgroup v2 ceiling; violation triggers `MEMORY_LIMIT_EXCEEDED`). | Must be reported for all completed runs; ceiling violation triggers fail-closed abortion. |
+| **Diagnostic Timing Jitter** | $\text{CV}_{\text{jitter}}, \{T_{\text{wall}, r}\}_{r=1}^5$ | Milliseconds / % | 5-repetition timing volatility diagnostic for CP-SAT, DFS, and Greedy (min, median, max, std dev, CV%); segregated in separate diagnostic block. | Mandatory for deterministic solvers; labeled `NOT_APPLICABLE` for stochastic/quantum solvers. |
 | **Single-Candidate Feasibility Yield** | $P_F$ ($P_{\text{feas}}$) | Probability $[0, 1]$ | Empirical proportion of measured candidates that are independently valid. | Must be verifiable by independent oracle. |
 | **Batch Feasibility Probability** | $P_{\text{success}}(K)$ | Probability $[0, 1]$ | Cumulative probability of $\ge 1$ feasible solution in $K$ shots: $1 - (1 - P_F)^K$. | Labeled `NOT_APPLICABLE` for deterministic solvers. |
 | **Terminal Outcome Status** | `status` | Categorical String | Solver termination classification: `SUCCESS` (feasible schedule verified), `TIMEOUT` (cutoff exceeded), or `UNSAT` (certified infeasibility). | Mandatory field for all runs. |
@@ -248,7 +253,97 @@ Every solver run on every fixture must capture and serialize the following metri
 
 ---
 
-## 7. Classical Benchmark Re-Profiling (Gate G-M3-4B Roadmap)
+## 7. Execution Environment, Resource Guardrails & Execution Policies
+
+### 7.1 Linux cgroup v2 Hard Memory Limit (1 GiB) and Failure Execution Policy
+To guarantee deterministic execution, protect the host operating environment from runaway memory allocation, and maintain strict parity across solver runs:
+1. **Hard Memory Ceiling (1 GiB):**
+   - All solver evaluations (CP-SAT, DFS, Greedy, Randomized Search, and QAOA simulation/harness workers) must execute inside a dedicated Linux cgroup v2 slice with a kernel-enforced hard memory ceiling:
+     $$\text{memory.max} = 1073741824 \text{ bytes} \quad (1024\text{ MiB / 1 GiB})$$
+   - Swap allocation is disabled or set to zero (`memory.swap.max = 0`) to prevent unmetered memory ballooning.
+2. **Pre-Execution Boundary Verification:**
+   - Before executing any solver or evaluation worker, the harness must verify via `/proc/self/cgroup` and `/sys/fs/cgroup` that the active process is contained within a valid cgroup v2 boundary with `memory.max` $\le 1073741824$.
+   - If the cgroup boundary cannot be verified or is unconfigured, the harness must terminate immediately fail-closed with status `RESOURCE_GUARD_INIT_FAILED`.
+3. **Active Memory Monitoring:**
+   - In addition to kernel-level cgroup enforcement, the execution harness monitors worker physical resident set size ($\text{RSS}$) via `/proc/<pid>/statm` and watches `memory.events` for `oom` and `oom_kill` notifications.
+4. **Failure Execution Policy on Limit Violation:**
+   - Any violation of the 1 GiB memory ceiling (kernel OOM trigger or RSS exceeding 1024 MiB) invokes the strict fail-closed failure policy:
+     - The entire worker process group is immediately terminated via `SIGKILL` (`os.killpg(pgrp, signal.SIGKILL)`).
+     - The terminal execution status is durably recorded as **`MEMORY_LIMIT_EXCEEDED`** (or `FAILED` with failure stage `MEMORY_LIMIT_EXCEEDED`).
+     - **Strict Non-Recovery / Non-Retry:** Zero credit refund, zero automatic retry, zero state rollback. The run is classified as an unrecoverable execution failure.
+     - The instance is tracked as an uncompleted/failed run, $T_{\text{e2e}}$ is recorded as undefined / censored, and the failure is incorporated into the failure rate accounting.
+
+### 7.2 Primary Run Policy ($R=1$) and Mandatory Timing Jitter Diagnostic ($R_{\text{diag}} = 5$)
+To balance benchmarking rigor with computational reproducibility and runtime volatility characterization:
+1. **Primary Benchmark Run Policy ($R=1$):**
+   - For deterministic exact and heuristic solvers (**CP-SAT**, **DFS**, **Greedy**), the canonical benchmark evaluation uses a single primary run ($R = 1$) per fixture.
+   - The primary $R = 1$ run is authoritative and strictly determines the primary benchmark outcome:
+     - Terminal status (`SUCCESS`, `TIMEOUT`, `UNSAT`).
+     - Independent oracle verification by `check_schedule`.
+     - Primary wall-clock time ($T_{\text{wall}}$) and CPU time ($T_{\text{CPU}}$).
+     - Canonical end-to-end cost metrics ($T_{\text{e2e}}$, $C_{\text{success}}^{\text{exact}}$, and $\mathbb{E}[C_{\text{success}}]$).
+     - Solved status contributing to Problem Solve Rate ($R_{\text{solve}}$).
+2. **Mandatory 5-Repetition Timing Jitter Diagnostic ($R_{\text{diag}} = 5$):**
+   - In addition to the primary $R = 1$ run, a mandatory timing jitter profiling campaign consisting of five consecutive repetitions ($R_{\text{diag}} = 5$) must be executed for CP-SAT, DFS, and Greedy on every fixture.
+   - **Diagnostic Purpose:** Sub-millisecond classical solvers (such as DFS $\le 0.038\text{ ms}$ and CP-SAT $\le 2.35\text{ ms}$) are sensitive to OS scheduling noise, CPU frequency governor scaling, memory bus contention, and instruction/data cache warmup. The diagnostic campaign quantifies this environmental volatility.
+   - **Captured Diagnostic Estimands:**
+     - Ordered runtimes vector: $(T_{\text{wall}, 1}, T_{\text{wall}, 2}, T_{\text{wall}, 3}, T_{\text{wall}, 4}, T_{\text{wall}, 5})$.
+     - Minimum, median, and maximum wall-clock runtimes.
+     - Sample standard deviation:
+       $$s_{\text{jitter}} = \sqrt{\frac{1}{R_{\text{diag}} - 1} \sum_{r=1}^5 \left( T_{\text{wall}, r} - \bar{T}_{\text{wall}} \right)^2}$$
+     - Coefficient of variation (timing jitter percentage):
+       $$\text{CV}_{\text{jitter}} = \frac{s_{\text{jitter}}}{\bar{T}_{\text{wall}}} \times 100\%$$
+3. **Strict Telemetry Segregation Rule (Non-Conflation):**
+   - Diagnostic timing jitter data must be recorded, serialized, and reported strictly in a dedicated diagnostic telemetry block (e.g., `diagnostics.timing_jitter`).
+   - Diagnostic repetitions must **NEVER** be merged with, averaged into, or substituted for the primary $R=1$ wall-clock runtime $T_{\text{wall}}$ or $T_{\text{e2e}}$.
+   - Primary solve rates ($R_{\text{solve}}$), terminal status classifications, and benchmark competitive rankings must **NEVER** depend on or be altered by diagnostic repetition outcomes.
+   - For Randomized Search, the pre-registered stochastic repetition policy ($K=4096, R=10$) is preserved as its primary evaluation, with independent diagnostic jitter reporting maintained separately if applicable.
+
+---
+
+## 8. Hypotheses Formalization & Pre-Registered Decision Rules (H4.1–H4.3)
+
+In strict alignment with the canonical research charter ([`docs/m3/M3_RESEARCH_CHARTER.md`](M3_RESEARCH_CHARTER.md) §3.2), Track 4 pre-registers three formal hypotheses governing the competitive classical comparison:
+
+### 8.1 Research Question 4 (RQ4)
+*Under an end-to-end resource and wall-clock cost model—accounting for circuit compilation, parameter optimization, execution/sampling, and independent validation—can fixed-angle single-layer XY-QAOA be competitive with classical exact solvers (CP-SAT, DFS) or classical heuristics on the task of finding a first verified feasible schedule?*
+
+### 8.2 Formal Hypotheses Specification Table
+
+| Hypothesis | Proposition | Epistemic Classification | Measurable Estimand | Comparison / Test | Support / Rejection Criteria | Evidence Class |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **H4.1** | On the current synthetic scheduling family ($n \le 18$), classical exact solvers (CP-SAT, DFS) maintain an overwhelming end-to-end wall-clock and computational cost advantage over QAOA when all lifecycle costs are included. | **Testable Empirical Baseline Hypothesis** | Total end-to-end wall-clock time $T_{\text{e2e}}$ to first verified feasible solution | Ratio $\frac{T_{\text{e2e}}(\text{QAOA})}{T_{\text{e2e}}(\text{CP-SAT})}$ and $\frac{T_{\text{e2e}}(\text{QAOA})}{T_{\text{e2e}}(\text{DFS})}$ | **Supported** if classical exact solvers achieve smaller wall-clock and zero failure rate across 100% (32/32) of fixtures against measured quantum costs. **Mandatory Telemetry Rule:** If quantum execution costs are unmeasured, telemetry must be recorded as `NOT_MEASURED` and the outcome evaluated as `INCONCLUSIVE`. Inferring algorithmic superiority from unmeasured channels is prohibited. **Not Supported** if QAOA matches or outperforms classical exact solvers on any fixture under complete telemetry. | `CLASSICAL_EXACT` vs `TRANSPILED_RESOURCE` / `IDEAL_STATEVECTOR_DERIVED_ANALYTIC` |
+| **H4.2** | Probability enrichment ($\Delta P_F > 0$) achieved by QAOA does not translate into practical algorithmic superiority over classical randomized or greedy heuristics when decoding and validation overheads are incorporated. | **Testable Comparative Hypothesis** | Expected wall-clock cost per verified success $\mathbb{E}[C_{\text{success}}]$ according to solver paradigm: sequential streaming $C_{\text{setup}} + \frac{c_{\text{sample}} + c_{\text{decode}}}{P_F}$, batch $K$-shot $C_{\text{setup}} + \frac{1-q}{q}\mathbb{E}[C_{\text{fail}}] + \mathbb{E}[C_{\text{success\_batch}}]$ with $q = 1 - (1-P_F)^K$ (or $C_{\text{setup}} + \frac{C_{\text{batch}}(K)}{q}$ under constant batch cost), or deterministic exact $T_{\text{e2e}} = C_{\text{success}}^{\text{exact}}$ strictly conditional on `SUCCESS` | $\mathbb{E}[C_{\text{success}}](\text{QAOA, batch } K)$ vs $\mathbb{E}[C_{\text{success}}](\text{Randomized, seq})$ vs $C_{\text{success}}(\text{Greedy})$ | **Supported** if $\mathbb{E}[C_{\text{success}}](\text{QAOA}) > \mathbb{E}[C_{\text{success}}](\text{Classical})$ across $\ge 80\%$ of fixtures where all cost components are empirically measured. **Mandatory Telemetry Rule:** If quantum sampling, decoding, or execution times are missing or `NOT_MEASURED`, the outcome must evaluate to `INCONCLUSIVE`. Inferring algorithmic superiority or inferiority from unmeasured channels is prohibited. **Not Supported** otherwise. | `CLASSICAL_HEURISTIC` vs `CLASSICAL_EMPIRICAL` vs `IDEAL_STATEVECTOR_DERIVED_ANALYTIC` |
+| **H4.3** | When accounting for parameter discovery amortization, state preparation, circuit transpilation, execution, and verification, the break-even problem scale cannot be directly extrapolated from small synthetic instances ($n \le 18$). | **Methodological Boundary Statement** | Extrapolation error and scaling fit variance across instance sizes | Goodness-of-fit of runtime scaling models across $n \in [7, 18]$ | **Supported** if runtime variance and overhead components dominate asymptotic exponents in this regime. | Multi-Class Analytical Synthesis |
+
+> [!WARNING]
+> **No Pre-Judged Findings & Telemetry Integrity:** None of H4.1, H4.2, or H4.3 are considered pre-validated findings. They are structured hypotheses subject to formal pre-registration and benchmark execution gates. If key quantum cost telemetry is `NOT_MEASURED`, outcomes must strictly evaluate to `INCONCLUSIVE` rather than asserting confirmed classical or quantum performance superiority.
+
+### 8.3 Detailed Hypothesis Testing and Decision Policies
+
+#### Hypothesis H4.1 (Classical Exact Dominance on Small Instances)
+- **Proposition:** Classical exact solvers (CP-SAT and DFS) maintain an overwhelming end-to-end wall-clock advantage over single-layer XY-QAOA on all 32 synthetic instances ($n \le 18$) when all lifecycle costs ($C_1$ through $C_7$) are symmetrically accounted.
+- **Decision Rule:**
+  - **SUPPORTED:** Classical exact solvers achieve strictly smaller end-to-end wall-clock time ($T_{\text{e2e}}(\text{Classical}) < T_{\text{e2e}}(\text{QAOA})$) and zero failure rate ($R_{\text{timeout}} = 0$) across 100% (32/32) of the frozen fixtures against measured quantum costs.
+  - **NOT SUPPORTED:** QAOA matches or outperforms classical exact solvers ($T_{\text{e2e}}(\text{QAOA}) \le T_{\text{e2e}}(\text{Classical})$) on at least one fixture under complete, verified telemetry.
+  - **INCONCLUSIVE (Mandatory Telemetry Rule):** If quantum execution costs are unmeasured on physical hardware or missing from empirical telemetry, telemetry must be recorded as `NOT_MEASURED` and the empirical outcome must evaluate strictly to **`INCONCLUSIVE`**. Asserting empirical classical superiority over physical QPUs based on unmeasured channels or simulation proxies is strictly prohibited.
+
+#### Hypothesis H4.2 (Enrichment-to-Practical Advantage Translation)
+- **Proposition:** The probability enrichment observed in Task 31D ($\Delta P_F > 0$) does not translate into practical expected cost superiority ($\mathbb{E}[C_{\text{success}}]$) over classical heuristics (Greedy or Randomized Search) once decoding ($C_5$), verification, and batch retries ($C_6$) are included.
+- **Decision Rule:**
+  - **SUPPORTED:** $\mathbb{E}[C_{\text{success}}](\text{QAOA}) > \mathbb{E}[C_{\text{success}}](\text{Classical})$ across $\ge 80\%$ (at least 26/32) of fixtures where all cost components are empirically measured.
+  - **NOT SUPPORTED:** QAOA achieves lower expected cost than classical heuristics on $> 20\%$ of fixtures under complete empirical telemetry.
+  - **INCONCLUSIVE (Mandatory Telemetry Rule):** If quantum sampling, decoding, or execution times are missing or labeled `NOT_MEASURED`, the outcome must evaluate strictly to **`INCONCLUSIVE`**. Inferring algorithmic superiority or inferiority from unmeasured channels is prohibited.
+
+#### Hypothesis H4.3 (Scale Extrapolation Boundary)
+- **Proposition:** Due to the dominance of fixed constant overheads ($C_1$, $C_2$, $C_3$) and runtime variance in the $n \le 18$ regime, empirical scaling exponents cannot be reliably extrapolated to predict asymptotic break-even problem sizes.
+- **Decision Rule:**
+  - **SUPPORTED:** Asymptotic scaling model fits (e.g., exponential vs polynomial regressions of $T_{\text{e2e}}$ on $n$) exhibit high sensitivity, regression residuals, or dominance of variance over scaling exponents across $n \in [7, 18]$.
+  - **NOT SUPPORTED:** A clean, statistically robust asymptotic scaling trajectory with negligible constant-overhead distortion is established across the instance suite.
+
+---
+
+## 9. Classical Benchmark Re-Profiling (Gate G-M3-4B Roadmap)
 
 While Task 31C provided initial runtimes for CP-SAT, DFS, Greedy, and Randomized Search, those measurements captured solver-core runtimes without instrumenting all 7 cost components (specifically problem ingestion and detailed memory profiling).
 
