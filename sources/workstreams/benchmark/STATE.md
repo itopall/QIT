@@ -1,8 +1,8 @@
 # Benchmark — canonical workstream state
 
-Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); M3 WP7 C5.2-B `SYNTHETIC_SCOPE_CLOSED / TECHNICAL_ACCEPT / COMMITTED / PRODUCTION_BLOCKED` (closure record `CLOSURE_COMMITTED`, `71eee1da9715a5afea7ca1322b6cdce56313439d`); M7A P-2/P-5 pure verifiers `DEC-0026 LIMITED_ACCEPTANCE_APPROVED (pure verifiers only, production blocked)`; Gate = C5_2_DURABLE_BINDING_DESIGN_GATE
-Date: 2026-10-27 (previous: 2026-10-26)
-Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014`, `DEC-0015`, `DEC-0021`, `DEC-0022`, `DEC-0023`, `DEC-0024`, `DEC-0027`, `DEC-0028`, `DEC-0029`, `DEC-0030`, and `DEC-0031`; WP7 contract v1.0.1, clarification addendum v1, and TASK-07C.2 Security Addendum `v1.0.0-canonical`.
+Status: M1_CLOSED; M2_CLOSED / COMPLETE (DEC-0021); M3 G-M3-4A `TRACK4_PROTOCOL_RECONCILED / MERGED` (PR #31 `7f2b5d3527f17def6d27d27ed39873999bc394cd`); M3 H4.2 Guidance `PROPOSED / AWAITING_HUMAN_APPROVAL`; M3 G-M3-4B `NOT_AUTHORIZED / NOT_RUN`; M3 WP7 C5.2-B `SYNTHETIC_SCOPE_CLOSED / TECHNICAL_ACCEPT / COMMITTED / PRODUCTION_BLOCKED` (closure record `CLOSURE_COMMITTED`, `71eee1da9715a5afea7ca1322b6cdce56313439d`); M7A P-2/P-5 pure verifiers `DEC-0026 LIMITED_ACCEPTANCE_APPROVED (pure verifiers only, production blocked)`; Gate = C5_2_DURABLE_BINDING_DESIGN_GATE / G_M3_4A_H42_CLARIFICATION_HUMAN_APPROVAL_GATE
+Date: 2026-11-02 (previous: 2026-10-27)
+Basis: `../../QIT_M2_BENCHMARK_PROTOCOL.md`, `../../QIT_M2_BENCHMARK_CONFIG.json`, decisions `DEC-0014`, `DEC-0015`, `DEC-0021`, `DEC-0022`, `DEC-0023`, `DEC-0024`, `DEC-0027`, `DEC-0028`, `DEC-0029`, `DEC-0030`, and `DEC-0031`; PR #31, WP7 contract v1.0.1, clarification addendum v1, and TASK-07C.2 Security Addendum `v1.0.0-canonical`.
 
 ---
 
@@ -103,7 +103,17 @@ M1 completed under documented provenance exception DEC-0012 and formal closure d
 
 `TASK05_UNIFIED_HUMAN_ACCEPTED / TASK06_WP7_2_COMPLETED_READY_FOR_AUDIT`
 
-Milestone M2 remains formally CLOSED under DEC-0021; Quantum Advantage Claim: NONE. M3 Track 4 protocol freeze and WP6 component freeze remain in force. The WP7 contract is `QIT-M3-WP7-CONTRACT-01 v1.0.1` at `../../../docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0.md` (SHA-256 `018ea8361e0c52b09656ec895498190acba7d509ee094f5f3f8067715b9e8ed8`), clarified by `Clarification Addendum v1` and normatively superseded on causality by `QIT-M3-WP7-CONTRACT-01 v1.0.2 — Memory Causality & Attribution Addendum` (`docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0_2_MEMORY_CAUSALITY_ADDENDUM.md`).
+Milestone M2 remains formally CLOSED under DEC-0021; Quantum Advantage Claim: NONE.
+
+### M3 Gate G-M3-4A Track 4 Protocol Reconciliation (PR #31, 2026-11-02)
+- **Status:** **ACCEPTED / MERGED** via PR [#31](https://github.com/itopall/QIT/pull/31) (squash merge `7f2b5d3527f17def6d27d27ed39873999bc394cd` -> `main`; issues #28, #29, #30, #32, #33).
+- **Canonical Normative Protocol:** `docs/m3/TRACK4_COMPARISON_PROTOCOL.md` (SHA-256 `a0dc9e8c2d772b5113ecce5b040764c60d2699cc3f38f584f386309bbb42c81d`). Uncommitted normative working copy reconciled into main.
+- **Historical Freeze Record:** `docs/m3/G_M3_4A_FREEZE_RECORD.md` (SHA-256 `cb3ae1af082d3dbe560a3129127bbac0e62332339d809ef47bd2dc6bb70a9bc8`).
+- **Erratum Record:** `docs/m3/G_M3_4A_ERRATUM_01.md`.
+- **H4.2 Decision Clarification:** `docs/m3/G_M3_4A_H42_DECISION_CLARIFICATION_01.md` is **PROPOSED / AWAITING_HUMAN_APPROVAL**. Proposed rules (D4 mandatory telemetry, D1-D9 decision matrix priority, synthetic baseline, and measurement noise separation) are pending human operator review and not yet operative.
+- **Gate G-M3-4B / 896-Case Campaign:** **NOT_AUTHORIZED / NOT_RUN**. Zero Aer simulations, zero shots, zero QPU jobs, zero paid APIs executed. Quantum Advantage Claim: NONE (`NO_DEMONSTRATED_QUANTUM_ADVANTAGE`).
+
+The WP7 contract is `QIT-M3-WP7-CONTRACT-01 v1.0.1` at `../../../docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0.md` (SHA-256 `018ea8361e0c52b09656ec895498190acba7d509ee094f5f3f8067715b9e8ed8`), clarified by `Clarification Addendum v1` and normatively superseded on causality by `QIT-M3-WP7-CONTRACT-01 v1.0.2 — Memory Causality & Attribution Addendum` (`docs/m3/QIT_M3_WP7_CONTRACT_01_V1_0_2_MEMORY_CAUSALITY_ADDENDUM.md`).
 
 Under TASK-05 UNIFIED:
 1. **Human Acceptance:** Commit `e34fa018e922ca5ada6221029d2e6f9d94f8bf0b` formally accepted by human operator.

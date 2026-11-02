@@ -6,74 +6,71 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Antigravity) ve insan mühendis
 
 ## 1. Aktif Görev ve Kapsam
 
-- **Aktif Görev Kimliği:** `TASK_P2B_S3_CSV_GANTT`
-- **İlgili GitHub Issue:** [Issue #26](https://github.com/itopall/QIT/issues/26) (`[P2-B/S3] Çizelgeleme için güvenli operasyonel CSV ve Gantt kullanım tablosu`)
-- **İlgili GitHub PR:** [Pull Request #27](https://github.com/itopall/QIT/pull/27) (`[P2-B/S3] Çizelgeleme için güvenli operasyonel CSV ve Gantt kullanım tablosu (#26)`) — **Aktif Taslak (Draft) PR** (ChatGPT REWORK incelemesinde; MERGE EDİLMEDİ).
-- **Ayrı açık kusur:** [Issue #25](https://github.com/itopall/QIT/issues/25) — 128 MiB HTTP worker 504 timeout / 500-507 beklentisi uyuşmazlığı. (Tam regresyonda ve münferit testlerde PASS vermiştir; sıralama/yük bağımlılığı nedeniyle bağımsız açık tutulmaktadır; maskelenmemiştir).
-- **Önceki Kapanan PR:** [Pull Request #24](https://github.com/itopall/QIT/pull/24) (`feat(p2b-s2): interaktif P2-A tablo duzenleme ve What-If senaryo karsilastirmasi (#23)`) — `main`e merge edildi (`c640fec7e8b64f6b9f13da69894d06a80e761247`).
-- **Önceki Kapanan Issue:** [Issue #23](https://github.com/itopall/QIT/issues/23) — çözüldü ve kapatıldı.
-- **Kanonik Ön Denetim:** [Issue #20](https://github.com/itopall/QIT/issues/20) (`[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı`) — 3 uygulama dilimi:
-  * **Dilim 1 (P2-B/S1):** Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme. [TAMAMLANDI — PR #22]
-  * **Dilim 2 (P2-B/S2):** İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru. [TAMAMLANDI — PR #24]
-  * **Dilim 3 (P2-B/S3):** Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım. [AKTİF / TASLAK PR #27 — Issue #26]
+- **Aktif Görev Kimliği:** `TASK_QIT_POST_PR31_CANONICAL_STATE_SYNC_01`
+- **İlgili GitHub Issue:** [Issue #34](https://github.com/itopall/QIT/issues/34) (`[QIT/M3] PR #31 sonrası kanonik proje durumu ve handoff belgelerini eşitle`)
+- **Bağımlılık ve Merge Edilen PR:** [Pull Request #31](https://github.com/itopall/QIT/pull/31) (`docs(m3): reconcile frozen Track 4 protocol and H4.2 guidance (#30)`)
+  - **Squash Merge Commit SHA:** `7f2b5d3527f17def6d27d27ed39873999bc394cd` -> `main`.
+  - **İlgili M3 Issue'ları:**
+    - [Issue #28](https://github.com/itopall/QIT/issues/28): `[M3/AUDIT-01] Bilimsel araştırma durumu ve yerel–GitHub kanıt uzlaştırması` (Salt okunur denetim).
+    - [Issue #29](https://github.com/itopall/QIT/issues/29): `[M3/G-M3-4A] Track 4 protokolü ve freeze SHA uzlaştırma analizi` (Salt okunur SHA analizi).
+    - [Issue #30](https://github.com/itopall/QIT/issues/30): `[M3/G-M3-4A] Track 4 normatif protokol ve freeze kaydını güvenli PR ile kanonikleştir` (Uygulama yetkilendirmesi).
+    - [Issue #32](https://github.com/itopall/QIT/issues/32): `[REWORK PR #31] Erratum durum dili ve H4.2 karar sınırlarını freeze SHA bozmadan netleştir`.
+    - [Issue #33](https://github.com/itopall/QIT/issues/33): `[REWORK PR #31] H4.2 karar matrisi D4–D5 çelişkisi ve eşitlik toleransı`.
+- **Paralel Çalışma Kollarındaki Açık İşler:**
+  - [Issue #26](https://github.com/itopall/QIT/issues/26) / [PR #27](https://github.com/itopall/QIT/pull/27): `[P2-B/S3] Çizelgeleme için güvenli operasyonel CSV ve Gantt kullanım tablosu` (ChatGPT REWORK incelemesinde aktif taslak PR; MERGE EDİLMEDİ).
+  - [Issue #25](https://github.com/itopall/QIT/issues/25): 128 MiB HTTP worker 504 timeout / 500-507 beklentisi uyuşmazlığı (bağımsız açık kusur).
 
 ---
 
-## 2. ChatGPT REWORK Doğrulaması (4 Maddenin Tamamı)
+## 2. Kanonik Gerçekler ve M3 Durumu (PR #31 Sonrası)
 
-1. **Kanonik Çözüm Doğrulama (`qit_solver/scheduling.py`):**
-   - `export_scheduling_csv` artık tam problem tanımı (`SchedulingProblem`) üzerinden bağımsız kanonik doğrulayıcıyı (`validate_scheduling_candidate`) çalıştırır.
-   - `problem.jobs` kapsamı (eksik iş reddi), iş tekilliği (mükerrer iş reddi), bilinmeyen iş/makine reddi, uygun makine/süre sözleşmesi (`duration == finish - start == processing_time`) zorunlu kılındı.
-   - Salt tablo dönüşümü için açık `trusted_verified_result=True` sınırı kuruldu; tam problem olmadan bu bayrak verilmezse `SolutionValidationError` fırlatılır.
-   - v1/v2 ve negatif testler (`test_export_scheduling_csv_fail_closed_on_missing_jobs`, `test_export_scheduling_csv_fail_closed_on_duplicate_jobs`, vb.) eklendi.
+1. **G-M3-4A Normatif Protokol ve Dondurma Kaydı Uzlaştırması:**
+   - PR #31 başarıyla `main` dalına squash merge edilmiştir (`7f2b5d3527f17def6d27d27ed39873999bc394cd`).
+   - Kanonik Normatif Protokol: [`docs/m3/TRACK4_COMPARISON_PROTOCOL.md`](docs/m3/TRACK4_COMPARISON_PROTOCOL.md) (SHA-256 `a0dc9e8c2d772b5113ecce5b040764c60d2699cc3f38f584f386309bbb42c81d`).
+   - Tarihsel Dondurma Kaydı: [`docs/m3/G_M3_4A_FREEZE_RECORD.md`](docs/m3/G_M3_4A_FREEZE_RECORD.md) (SHA-256 `cb3ae1af082d3dbe560a3129127bbac0e62332339d809ef47bd2dc6bb70a9bc8`).
+   - Erratum ve Uzlaştırma Belgesi: [`docs/m3/G_M3_4A_ERRATUM_01.md`](docs/m3/G_M3_4A_ERRATUM_01.md).
+   - Bu dosyalar dokunulmazdır; bit düzeyinde SHA-256 özetleri doğrulanmış ve korunmuştur.
 
-2. **Tarayıcıda Tekil Doğrulama Hattı (`qit_solver/web/app.js`):**
-   - `extractVerifiedSchedulingRows` tek kanonik doğrulama ve veri hazırlama fonksiyonu geliştirildi.
-   - Hem `#gantt-utilization-table` hem de `formatSchedulingCSV` aynı doğrulanmış satırlardan beslenir.
-   - Eksik iş, mükerrer iş, bilinmeyen makine, yanlış süre (`duration != finish - start`), `metrics.jobs` ve `machines.sequence` arasındaki makine/zaman/süre/adet çelişkilerinde fail-closed olarak tablo gizlenir (`#gantt-table-error`) ve CSV indirme reddedilir.
-   - E2E Playwright testi `test_p2b_s3_browser_data_integrity_and_fail_closed_validation` ile tüm uyuşmazlık senaryoları doğrulandı.
+2. **H4.2 Açıklama Kılavuzu Durumu:**
+   - [`docs/m3/G_M3_4A_H42_DECISION_CLARIFICATION_01.md`](docs/m3/G_M3_4A_H42_DECISION_CLARIFICATION_01.md) belgesi **PROPOSED / AWAITING_HUMAN_APPROVAL** durumundadır.
+   - Belge içerisindeki D4 zorunlu telemetri kuralı, D1–D9 karar matrisi öncelik sırası, baseline tanımları ve ölçüm gürültüsü/tolerans kuralları gibi yeni normatif öneriler henüz insan operatör tarafından onaylanmamıştır; yürürlükte değildir.
 
-3. **Kayıpsız / Reversible CSV Formül Savunması:**
-   - `sanitize_csv_cell` artık apostrof (`'`) veya formül önekleri (`=`, `+`, `-`, `@`, `\t`, `\r`) ile başlayan hücrelere tek tırnak ekler.
-   - `desanitize_csv_cell` ve `parse_scheduling_csv` yalnızca savunma amaçlı eklenen ilk tırnağı geri alır; başında gerçek apostrof bulunan `'CNC`, `'=FORMULA` gibi değerler CSV round-trip sonrası kayıpsız korunur.
+3. **G-M3-4B / 896-Vaka Kıyaslama Kampanyası:**
+   - Durum: **NOT_AUTHORIZED / NOT_RUN**.
+   - 896-vakalık kıyaslama kampanyası kesinlikle çalıştırılmamıştır.
+   - 0 Aer simülasyonu, 0 shot tüketimi, 0 QPU çağrısı, 0 ücretli API kullanımı.
+   - Kuantum avantajı / kuantum hızlanması iddiası kesinlikle **YOKTUR (`NO_DEMONSTRATED_QUANTUM_ADVANTAGE`)**.
+   - PR #31'in merge edilmiş olması Milestone M3'ün tümüyle tamamlandığı veya kapılarının kapandığı anlamına gelmez.
 
-4. **Kanonik Devir ve Durum:**
-   - `SESSION_HANDOFF.md`, `PROJECT_STATUS.md` ve `PROJECT_STATE.md` aktif PR #27, HEAD commit SHA, açık Issue #25 ve güncel test sayılarıyla güncellendi; `PROJECT_STATUS.md` tamamlandı kutusu merge tamamlandı anlamına gelmeyecek şekilde açık olarak belirtildi.
-
----
-
-## 3. Temel Alınan Git Durumu ve Çalışma Alanı
-
-- **Temel Alınan Commit SHA:** `c640fec7e8b64f6b9f13da69894d06a80e761247` (origin/main — PR #24 merge noktası).
-- **Aktif Çalışma Dalı:** `task/TASK_P2B_S3_CSV_GANTT`
-- **Aktif GitHub PR:** #27 (Taslak / Draft PR)
-- **Çalışma Alanı İzolasyonu:**
-  - Ana çalışma ağacı (`/home/vest/QIT`) üzerinde hiçbir `checkout`, `switch`, `clean`, `stash`, `reset` veya dosya değişikliği yapılmamıştır. Görev sırasında **26 git status satırı** (23 untracked, 3 modified) salt okunur biçimde gözlenmiştir; korunan M3 araştırma dosyalarına dokunulmamıştır.
-  - Tüm geliştirme, dokümantasyon ve test çalışmaları `/home/vest/QIT-worktrees/task-p2b-s3-csv-gantt` izole worktree'sinde yürütülmektedir.
+4. **Tarihsel M1 ve M2 Durumu:**
+   - Milestone M1 ve Milestone M2 **ACCEPTED / CLOSED** durumlarını korumaktadır; tarihsel kararlar ve dondurulmuş kanıtlar geriye dönük değiştirilemez.
 
 ---
 
-## 4. Doğrulama ve Test Kanıtları
+## 3. Çalışma Alanı İzolasyonu ve Korunan Ağaç
 
-- **P2-B/S3 tam regresyonu (2026-11-02):** `python3 -m pytest -q tests/` — **1261 PASS, 1 SKIP, 0 FAIL** (571.20 s). SKIP canlı OpenAI testi (`tests/test_openai_live.py`).
-- **P2-B/S3 Hedef Testleri:**
-  - `tests/test_scheduling_csv_export.py`: 15/15 PASS (Kayıpsız roundtrip desanitizasyonu, kanonik SchedulingProblem doğrulaması, eksik/mükerrer/bilinmeyen iş, süre uyuşmazlığı, fail-closed ret).
-  - `tests/test_p2b_s3_scheduling_e2e.py`: 10/10 PASS (Playwright Chromium headless; browser-level data integrity, fail-closed tablo gizleme ve CSV ret).
-- **Hedef Regresyon Kontrolleri:**
-  - `tests/test_scheduling.py`: 46/46 PASS.
-  - `tests/test_task27ca_web.py`: 1/1 PASS.
-  - `tests/test_p2b_s2_whatif_behavior_e2e.py`: 22/22 PASS.
-  - `tests/test_p2a_s3_web_unit.py`: 9/9 PASS.
-  - `tests/test_task20_execution.py`: 13/13 PASS.
-  - Hedef toplam: 106/106 PASS.
-- **Biçim ve Bütünlük:**
-  - `node --check qit_solver/web/app.js`: PASS.
-  - `git diff --check`: PASS.
+- **Temel Alınan Git Commit:** `7f2b5d3527f17def6d27d27ed39873999bc394cd` (origin/main — PR #31 squash merge noktası).
+- **Aktif Çalışma Dalı:** `task/TASK_QIT_POST_PR31_CANONICAL_STATE_SYNC_01`
+- **İzole Worktree:** `/home/vest/QIT-worktrees/task-qit-post-pr31-state-sync`
+- **Korunan Çalışma Ağacı:**
+  - Ana çalışma ağacı (`/home/vest/QIT`) üzerinde hiçbir `checkout`, `switch`, `clean`, `stash`, `reset` veya dosya değişikliği yapılmamıştır.
+  - Ana ağaçtaki **26 git status satırı** (23 untracked, 3 modified) ve 1490 M3 araştırma kanıt dosyası dokunulmadan korunmaktadır.
 
 ---
 
-## 5. Sıradaki Somut Adım ve Bekleyen Onaylar
+## 4. Değişiklik Yapılan Belgeler
 
-1. **Aktif Taslak PR #27 ve ChatGPT İncelemesi:** PR #27 güncellenir; merge yapılmaz; ChatGPT ve insan mühendis incelemesine sunulur.
-2. **Issue #25 Takibi:** 128 MiB HTTP timeout kusuru ayrı iş olarak açık tutulur.
-3. **İnsan Operatör Kararı:** İnceleme ve açık risk değerlendirmesinden sonra merge kararı operatöre aittir.
+1. `PROJECT_STATE.md`: Bölüm 4'e PR #31 merge özeti, dondurulmuş SHA'lar, H4.2 `PROPOSED / AWAITING_HUMAN_APPROVAL` durumu, G-M3-4B `NOT_AUTHORIZED / NOT_RUN` kuralı ve kuantum avantajı olmama taahhüdü işlendi; Bölüm 5 sıradaki karar kapılarına `G_M3_4A_H42_CLARIFICATION_HUMAN_APPROVAL_GATE` eklendi.
+2. `SESSION_HANDOFF.md`: Aktif görev `TASK_QIT_POST_PR31_CANONICAL_STATE_SYNC_01` olarak güncellendi; PR #31 merge ve M3 kanonik gerçekleri kaydedildi.
+3. `PROJECT_STATUS.md`: Proje Pusulası paneli için H4.2 insan onay kapısı ve PR #31 durum eşitleme taslak PR maddeleri açık iş olarak eklendi.
+4. `sources/workstreams/benchmark/STATE.md`: Alt-workstream durum kaydına PR #31 ile G-M3-4A uzlaştırmasının merge edildiği, H4.2'nin öneri durumunda olduğu ve 896-vaka kampanyasının yetkilendirilmediği işlendi.
+5. `sources/handoffs/2026-11-02-m3-pr31-canonical-state-sync.md`: M3 tarihsel handoff arşivine PR #31 sonrası devir kaydı eklendi.
+
+---
+
+## 5. Sıradaki Somut Adımlar ve Karar Kapıları
+
+1. **Taslak (Draft) PR Açılması:** `task/TASK_QIT_POST_PR31_CANONICAL_STATE_SYNC_01` dalından GitHub üzerinde yeni bir Draft PR açılır; ajanlar tarafından merge yapılmaz (`MERGE EDİLMEDİ`).
+2. **Issue #34 Sonuç Raporu:** GitHub Issue #34 altına `[QIT_POST_PR31_CANONICAL_STATE_SYNC_01]` Türkçe sonuç raporu ve yeni Draft PR bağlantısı sunulur.
+3. **M3 H4.2 İnsan Operatör Kararı:** `G_M3_4A_H42_CLARIFICATION_HUMAN_APPROVAL_GATE` kapsamında insan operatör incelemesi beklenir.
+4. **P2-B/S3 Taslak PR #27 İncelemesi:** Paralel ürün hattındaki PR #27 için inceleme süreci bağımsız olarak devam eder.
