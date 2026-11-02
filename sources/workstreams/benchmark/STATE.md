@@ -107,7 +107,7 @@ Milestone M2 remains formally CLOSED under DEC-0021; Quantum Advantage Claim: NO
 
 ### M3 Gate G-M3-4A Track 4 Protocol Reconciliation (PR #31, 2026-11-02)
 - **Status:** **ACCEPTED / MERGED** via PR [#31](https://github.com/itopall/QIT/pull/31) (squash merge `7f2b5d3527f17def6d27d27ed39873999bc394cd` -> `main`; issues #28, #29, #30, #32, #33).
-- **Canonical Normative Protocol:** `docs/m3/TRACK4_COMPARISON_PROTOCOL.md` (SHA-256 `a0dc9e8c2d772b5113ecce5b040764c60d2699cc3f38f584f386309bbb42c81d`). Uncommitted normative working copy reconciled into main.
+- **Canonical Normative Protocol:** `docs/m3/TRACK4_COMPARISON_PROTOCOL.md` (SHA-256 `a0dc9e8c2d772b5113ecce5b040764c60d2699cc3f38f584f386309bbb42c81d`). Originally frozen on 2026-10-15 and reconciled into `main` on 2026-11-02 via PR #31.
 - **Historical Freeze Record:** `docs/m3/G_M3_4A_FREEZE_RECORD.md` (SHA-256 `cb3ae1af082d3dbe560a3129127bbac0e62332339d809ef47bd2dc6bb70a9bc8`).
 - **Erratum Record:** `docs/m3/G_M3_4A_ERRATUM_01.md`.
 - **H4.2 Decision Clarification:** `docs/m3/G_M3_4A_H42_DECISION_CLARIFICATION_01.md` is **PROPOSED / AWAITING_HUMAN_APPROVAL**. Proposed rules (D4 mandatory telemetry, D1-D9 decision matrix priority, synthetic baseline, and measurement noise separation) are pending human operator review and not yet operative.

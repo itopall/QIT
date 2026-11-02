@@ -10,7 +10,7 @@
 
 ## 1. Context and Scope
 
-Following the successful squash merge of PR #31 (`7f2b5d3527f17def6d27d27ed39873999bc394cd`), the uncommitted Track 4 normative comparison protocol and historical freeze record were reconciled into `main`. This handoff document records the canonical state across research documentation, cryptographic digests, and pending decision gates.
+Following the successful squash merge of PR #31 (`7f2b5d3527f17def6d27d27ed39873999bc394cd`), the Track 4 normative comparison protocol (originally frozen on 2026-10-15) and historical freeze record were reconciled into `main` on 2026-11-02. This handoff document records the canonical state across research documentation, cryptographic digests, and pending decision gates.
 
 ## 2. Cryptographic Integrity and Verification
 
