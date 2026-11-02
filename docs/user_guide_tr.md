@@ -78,7 +78,14 @@ Küçük ölçekli senaryoları veya elle hızlı denemeleri çalıştırmak iç
 
 1. **Üretim işlerini makinelere planla** hedefini seçin. **Örnek Yükle** ile başlayabilir veya makineleri, üretim emirlerini ve işlem sürelerini manuel/dosya ile girebilirsiniz.
 2. Dosya yüklemede iki UTF-8 CSV (`machines.csv`, `jobs.csv`) veya bu iki sayfayı içeren tek bir `.xlsx` dosyası kullanılır (her dosya en fazla 1 MB, en fazla 100 veri satırı). Takvimli v2 akışında ise dört CSV (`machines`, `jobs`, `calendar`, `metadata`) veya dört sayfalı `.xlsx` (en fazla 2 MB) desteklenir.
-3. **Problemi Doğrula**, ardından **Çöz** düğmesini seçin. İşin atandığı makine, başlangıç/bitiş zamanı, makine kullanımı ve Gantt çizelgesini inceleyin.
+3. **Problemi Doğrula**, ardından **Çöz** düğmesini seçin. İşin atandığı makine, başlangıç/bitiş zamanı, makine kullanımı ve görsel Gantt çizelgesini (`.gantt`) inceleyin.
+4. **Erişilebilir Gantt Kullanım Tablosu (`#gantt-utilization-table`):** Görsel Gantt çubuklarının hemen altında, ekran okuyucu ve erişilebilirlik standartlarına uygun anlamsal tablo yer alır. Tabloda her iş için sıra no (`#`), makine kimliği, iş kimliği, başlangıç zamanı, bitiş zamanı, işlem süresi (zaman birimiyle), makine kullanım oranı (%) ve durum rozeti (`SCHEDULED`) listelenir.
+5. **Güvenli Operasyonel CSV Dışa Aktarımı (`#export-csv`):**
+   - Karar kontrolleri altında yer alan **Çizelge Tablosu (CSV) İndir** düğmesiyle operasyonel çizelgeleme tablosu indirilebilir.
+   - **Kanonik Sütun Başlıkları:** `machine_id,job_id,start_time,completion_time,duration,time_unit,status`.
+   - **Sıralama Garantisi:** Deterministik olarak `machine_id ASC, start_time ASC, completion_time ASC, job_id ASC` sırasında dışa aktarılır.
+   - **Excel ve Formül Güvenliği:** Türkçe ve uluslararası Excel sürümlerinde sorunsuz açılması için UTF-8 BOM (`\ufeff`) eklenir; RFC 4180 çift tırnak kuralları uygulanır; `=`, `+`, `-`, `@`, `\t`, `\r` ile başlayan hücreler tek tırnak (`'`) ile korunarak CSV formül enjeksiyonu engellenir. Dosya adı `qit_scheduling_{problem_id}_{timestamp}.csv` biçiminde sanitize edilir.
+   - **Durum Bütünlüğü ve Fail-Closed:** Çözüm henüz üretilmemişse veya geçersizse CSV indirme düğmesi devre dışı kalır. Girdi değiştirildiğinde, form sıfırlandığında, HTTP 503/504 veya ağ hatası alındığında ya da çözümsüz bir What-If senaryosu çalıştırıldığında eski/bayat CSV indirmesi engellenir. Aynı makinede zaman çakışması tespit edilirse dışa aktarım fail-closed olarak reddedilir.
 
 ## Komut satırı (CLI) ve API entegrasyonu
 

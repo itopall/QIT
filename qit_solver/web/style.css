@@ -28,3 +28,10 @@
 .p2a-tag-feasible{color:#8c5b00;font-weight:700}
 .diff-highlight{font-weight:700}
 .table-scroll table th{position:sticky;top:0;z-index:2}
+
+/* P2-B/S3 Gantt Utilization Table & Badges */
+.gantt-utilization-table{margin-top:8px;border-collapse:collapse;width:100%}
+.gantt-utilization-table th, .gantt-utilization-table td{padding:9px 12px;border-bottom:1px solid #d9e3dc;font-size:.92rem}
+.gantt-utilization-table th[scope="row"]{background:#f4f8f5;font-weight:700;color:#173b2b;vertical-align:top}
+.badge-scheduled{display:inline-block;padding:3px 8px;border-radius:10px;font-size:.78rem;font-weight:700;background:#dcefe3;color:#165a3c;border:1px solid #a6d8ba}
+.util-summary-cell{vertical-align:top;background:#f7faf8;font-size:.85rem;color:#244e38;border-left:2px solid #b9d6c3}

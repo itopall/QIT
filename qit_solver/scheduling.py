@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
-from qit_solver.exceptions import ProblemValidationError, SolverExecutionError
+from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import is_finite_number
 from qit_solver.validator import check_objective_integrity
 
@@ -407,3 +410,251 @@ def solve_scheduling_heuristic(p: SchedulingProblem) -> SchedulingCandidate:
     return SchedulingCandidate(schedule, "classical_heuristic", "SUCCESS", max(x.completion_time for x in schedule),
                                {"method": "deterministic_eligibility_aware_list_scheduling",
                                 "machine_evaluations": evaluations, "budget": sum(len(p.eligible(j)) for j in p.jobs)})
+
+
+SCHEDULING_CSV_HEADERS: Tuple[str, ...] = (
+    "machine_id",
+    "job_id",
+    "start_time",
+    "completion_time",
+    "duration",
+    "time_unit",
+    "status",
+)
+
+
+def sanitize_csv_cell(value: Any) -> str:
+    """RFC 4180 quoting and formula injection defense for spreadsheet cells."""
+    if value is None:
+        return '""'
+    s = str(value)
+    # Neutralize Excel / LibreOffice formula injection prefixes: =, +, -, @, \t, \r
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        s = "'" + s
+    escaped = s.replace('"', '""')
+    return f'"{escaped}"'
+
+
+def sanitize_filename_id(raw_id: Any) -> str:
+    """Produce a safe ASCII identifier for exported file names."""
+    if not isinstance(raw_id, str) or not raw_id.strip():
+        return "solution"
+    clean = re.sub(r"[^a-zA-Z0-9_-]+", "_", raw_id).strip("_")
+    return clean or "solution"
+
+
+def _fmt_coord(n: Any) -> str:
+    if isinstance(n, (int, float)) and math.isfinite(n):
+        return str(int(n)) if float(n).is_integer() else f"{float(n):g}"
+    return str(n)
+
+
+def export_scheduling_csv(
+    problem: Any,
+    solution: Any,
+    *,
+    time_unit: Optional[str] = None,
+) -> str:
+    """
+    Produce a deterministic, secure operational CSV for parallel machine scheduling.
+
+    Normalized Schema:
+      machine_id,job_id,start_time,completion_time,duration,time_unit,status
+
+    Security & Encoding:
+      - Formula injection prefixes (=, +, -, @, \\t, \\r) neutralized with leading apostrophe.
+      - RFC 4180 compliant: all cells quoted, embedded double quotes escaped as "".
+      - UTF-8 with BOM (\\ufeff) for seamless Excel / LibreOffice Turkish character support.
+      - CRLF (\\r\\n) row terminators.
+      - Deterministic sorting: (machine_id ASC, start_time ASC, completion_time ASC, job_id ASC).
+
+    Validation & Fail-Closed:
+      - Validates finite non-negative times, completion_time >= start_time, duration >= 0.
+      - Disallows overlapping jobs on the same machine.
+      - Raises SolutionValidationError on empty, stale, or invalid schedules.
+    """
+    if solution is None:
+        raise SolutionValidationError("Cannot export empty or missing scheduling solution")
+
+    raw_jobs = None
+    if hasattr(solution, "scheduled_jobs"):
+        raw_jobs = solution.scheduled_jobs
+    elif hasattr(solution, "solution"):
+        raw_jobs = solution.solution
+    elif isinstance(solution, dict):
+        if "solution" in solution and isinstance(solution["solution"], list):
+            raw_jobs = solution["solution"]
+        elif "scheduled_jobs" in solution and isinstance(solution["scheduled_jobs"], list):
+            raw_jobs = solution["scheduled_jobs"]
+        elif "analysis" in solution and isinstance(solution["analysis"], dict):
+            raw_jobs = solution["analysis"].get("metrics", {}).get("jobs")
+    elif isinstance(solution, list):
+        raw_jobs = solution
+
+    if not isinstance(raw_jobs, list) or not raw_jobs:
+        raise SolutionValidationError("Scheduling solution must contain a non-empty list of jobs")
+
+    # Determine time unit
+    resolved_unit = ""
+    if time_unit is not None:
+        resolved_unit = str(time_unit)
+    elif hasattr(problem, "time_unit") and problem.time_unit:
+        resolved_unit = str(problem.time_unit)
+    elif isinstance(problem, dict) and problem.get("time_unit"):
+        resolved_unit = str(problem["time_unit"])
+
+    normalized_rows = []
+    machine_intervals: Dict[str, List[Tuple[float, float, str]]] = {}
+
+    for idx, item in enumerate(raw_jobs):
+        if hasattr(item, "to_dict"):
+            data = item.to_dict()
+        elif isinstance(item, dict):
+            data = item
+        elif hasattr(item, "__dict__"):
+            data = vars(item)
+        else:
+            raise SolutionValidationError(f"Invalid scheduled job item at index {idx}: {item!r}")
+
+        m = data.get("machine_id") or data.get("machine")
+        j = data.get("job_id") or data.get("job")
+
+        if not isinstance(m, str) or not m.strip():
+            raise SolutionValidationError(f"Invalid machine_id at index {idx}: {m!r}")
+        if not isinstance(j, str) or not j.strip():
+            raise SolutionValidationError(f"Invalid job_id at index {idx}: {j!r}")
+
+        start = data.get("start_time") if "start_time" in data else data.get("start")
+        finish = data.get("completion_time") if "completion_time" in data else data.get("finish")
+
+        if start is None or finish is None:
+            raise SolutionValidationError(f"Missing time values for job {j!r} on machine {m!r}")
+
+        try:
+            start_f = float(start)
+            finish_f = float(finish)
+        except (ValueError, TypeError) as exc:
+            raise SolutionValidationError(f"Non-numeric time values for job {j!r}: start={start!r}, finish={finish!r}") from exc
+
+        if not math.isfinite(start_f) or not math.isfinite(finish_f) or start_f < 0 or finish_f < start_f:
+            raise SolutionValidationError(
+                f"Invalid scheduling interval for job {j!r} on {m!r}: start={start_f}, finish={finish_f}"
+            )
+
+        duration = data.get("duration")
+        if duration is not None:
+            try:
+                duration_f = float(duration)
+            except (ValueError, TypeError) as exc:
+                raise SolutionValidationError(f"Non-numeric duration for job {j!r}: {duration!r}") from exc
+            if not math.isfinite(duration_f) or duration_f < 0:
+                raise SolutionValidationError(f"Invalid duration for job {j!r}: {duration_f}")
+        else:
+            duration_f = finish_f - start_f
+
+        row_unit = data.get("time_unit") or resolved_unit
+        status = data.get("status") or "SCHEDULED"
+
+        if m not in machine_intervals:
+            machine_intervals[m] = []
+        machine_intervals[m].append((start_f, finish_f, j))
+
+        normalized_rows.append({
+            "machine_id": m,
+            "job_id": j,
+            "start_time": start_f,
+            "completion_time": finish_f,
+            "duration": duration_f,
+            "time_unit": row_unit,
+            "status": status,
+        })
+
+    # Fail-closed check: detect overlaps on each machine
+    for m, intervals in machine_intervals.items():
+        sorted_intervals = sorted(intervals, key=lambda x: (x[0], x[1], x[2]))
+        for i in range(len(sorted_intervals) - 1):
+            cur_start, cur_end, cur_j = sorted_intervals[i]
+            next_start, next_end, next_j = sorted_intervals[i + 1]
+            if cur_end > next_start and not math.isclose(cur_end, next_start, rel_tol=1e-9, abs_tol=1e-12):
+                raise SolutionValidationError(
+                    f"Machine overlap detected on machine {m!r}: job {cur_j!r} finishes at {cur_end} "
+                    f"but next job {next_j!r} starts at {next_start}"
+                )
+
+    # Sort rows deterministically: machine_id, start_time, completion_time, job_id
+    sorted_rows = sorted(
+        normalized_rows,
+        key=lambda r: (r["machine_id"], r["start_time"], r["completion_time"], r["job_id"]),
+    )
+
+    lines = [
+        ",".join(sanitize_csv_cell(h) for h in SCHEDULING_CSV_HEADERS)
+    ]
+    for r in sorted_rows:
+        row_cells = [
+            sanitize_csv_cell(r["machine_id"]),
+            sanitize_csv_cell(r["job_id"]),
+            sanitize_csv_cell(_fmt_coord(r["start_time"])),
+            sanitize_csv_cell(_fmt_coord(r["completion_time"])),
+            sanitize_csv_cell(_fmt_coord(r["duration"])),
+            sanitize_csv_cell(r["time_unit"]),
+            sanitize_csv_cell(r["status"]),
+        ]
+        lines.append(",".join(row_cells))
+
+    return "\ufeff" + "\r\n".join(lines) + "\r\n"
+
+
+def parse_scheduling_csv(csv_text: str) -> List[Dict[str, Any]]:
+    """Parse and validate an exported operational scheduling CSV string."""
+    if not isinstance(csv_text, str) or not csv_text.strip():
+        raise ProblemValidationError("CSV content must be a non-empty string")
+
+    clean_text = csv_text.lstrip("\ufeff")
+    reader = csv.reader(io.StringIO(clean_text), lineterminator="\r\n")
+    rows = list(reader)
+    if not rows:
+        raise ProblemValidationError("CSV contains no rows")
+
+    headers = [h.strip() for h in rows[0]]
+    if tuple(headers) != SCHEDULING_CSV_HEADERS:
+        raise ProblemValidationError(
+            f"Invalid scheduling CSV headers: expected {list(SCHEDULING_CSV_HEADERS)}, got {headers}"
+        )
+
+    parsed_rows: List[Dict[str, Any]] = []
+    for line_num, cells in enumerate(rows[1:], start=2):
+        if not cells or all(c.strip() == "" for c in cells):
+            continue
+        if len(cells) != len(SCHEDULING_CSV_HEADERS):
+            raise ProblemValidationError(f"Row {line_num} has {len(cells)} cells, expected {len(SCHEDULING_CSV_HEADERS)}")
+
+        m, j, s_str, c_str, d_str, u, stat = cells
+
+        if m.startswith("'"):
+            m = m[1:]
+        if j.startswith("'"):
+            j = j[1:]
+        if u.startswith("'"):
+            u = u[1:]
+        if stat.startswith("'"):
+            stat = stat[1:]
+
+        try:
+            start_val = float(s_str.lstrip("'"))
+            finish_val = float(c_str.lstrip("'"))
+            duration_val = float(d_str.lstrip("'"))
+        except ValueError as exc:
+            raise ProblemValidationError(f"Row {line_num} contains invalid numeric value: {exc}") from exc
+
+        parsed_rows.append({
+            "machine_id": m,
+            "job_id": j,
+            "start_time": int(start_val) if start_val.is_integer() else start_val,
+            "completion_time": int(finish_val) if finish_val.is_integer() else finish_val,
+            "duration": int(duration_val) if duration_val.is_integer() else duration_val,
+            "time_unit": u,
+            "status": stat,
+        })
+
+    return parsed_rows

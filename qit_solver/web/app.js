@@ -118,9 +118,246 @@ function renderAnalysis(container,packet){
  const a=packet.analysis,m=a.metrics,work=a.problem_type===RA;const dl=el('dl');dl.className='result-metrics';pair(dl,'Doğrulama',a.validation_status);pair(dl,'Kullanılan Çözücü',solvers[a.solver]||a.solver);pair(dl,work?(businessActive()?'Toplam tahmini işçilik maliyeti':'Toplam '+unit(RA)):'Planın Toplam Süresi / Tamamlanma Süresi',displayNumber(a.objective_value)+(work?(businessActive()?' '+unit(RA):''):' '+unit(SCHED)));pair(dl,'Optimallik',a.optimality_status==='PROVEN_MODEL_OPTIMUM'?'Bu model için optimal':'Global optimum kanıtlanmadı');container.append(dl,el('p',solverExplanation(a)));if(a.optimality_scope){const scope=el('p',a.optimality_scope.statement_tr,a.optimality_scope.not_enforced_input_fields?.length?'message warning optimality-scope':'muted optimality-scope');scope.id='optimality-scope';container.append(scope)}
  heading(container,'Karar Özeti');for(const sentence of a.summary){let shown=sentence;if(work){shown=shown.replace('Toplam maliyet:',businessActive()?'Toplam tahmini işçilik maliyeti:':`Toplam ${unit(RA)}:`).replace('görev kaynaklara atanmıştır','görev çalışanlara atanmıştır')}else shown=shown.replace('zaman biriminde',unit(SCHED)+' içinde');container.append(el('p',shown))}
  if(work){heading(container,'İşlerin çalışanlara dağılımı');table(container,['İş / Görev',workflow==='advanced'?'Kaynak':'Çalışan',businessActive()?'İşçilik maliyeti ('+unit(RA)+')':unit(RA)],m.assignments.map(x=>[x.task,x.resource,displayNumber(x.cost)]));container.append(el('p','Toplam: '+m.cost_terms.map(displayNumber).join(' + ')+' = '+displayNumber(a.objective_value)));heading(container,'Çalışan Kapasitesi');table(container,[workflow==='advanced'?'Kaynak':'Çalışan','Kullanım','Kalan kapasite','Oran','Tam dolu'],m.resources.map(x=>[x.resource,`${x.used}/${x.capacity}`,x.remaining,x.utilization_percent===null?'—':'%'+displayNumber(x.utilization_percent),x.binding?'Evet':'Hayır']));if(m.dropped_tasks.length)container.append(el('p','Bırakılan görevler: '+m.dropped_tasks.map(x=>`${x.task} (${displayNumber(x.cost)})`).join(', ')));
- }else{heading(container,'Üretim Çizelgesi');table(container,['Üretim Emri','Makine','Başlangıç','Bitiş','İşlem Süresi'],m.jobs.map(x=>[x.job,x.machine,displayNumber(x.start),displayNumber(x.finish),displayNumber(x.duration)]));heading(container,'Makine Kullanımı');table(container,['Makine','Sıra','Meşgul','Boş','Oran'],m.machines.map(x=>[x.machine,x.sequence.map(j=>j.job).join(' → ')||'—',displayNumber(x.busy_time),displayNumber(x.idle_time),'%'+displayNumber(x.utilization_percent)]));heading(container,'Görsel Çizelge');const scroller=el('div');scroller.className='gantt-scroll';const chart=el('div');chart.className='gantt';for(const machine of m.machines){const row=el('div');row.className='gantt-row';row.append(el('strong',machine.machine));const track=el('div');track.className='gantt-track';for(const job of machine.sequence){const bar=el('div',`${job.job} ${displayNumber(job.start)}→${displayNumber(job.finish)}`);bar.className='gantt-block';bar.style.left=(100*job.start/m.makespan)+'%';bar.style.width=(100*job.duration/m.makespan)+'%';bar.title=`${job.job}: ${job.start} → ${job.finish} ${unit(SCHED)}`;track.append(bar)}row.append(track);chart.append(row)}const axis=el('div',`0 — ${displayNumber(m.makespan)} ${unit(SCHED)}`);axis.className='gantt-axis';chart.append(axis);scroller.append(chart);container.append(scroller)}
+ }else{
+  heading(container,'Üretim Çizelgesi');
+  table(container,['Üretim Emri','Makine','Başlangıç','Bitiş','İşlem Süresi'],m.jobs.map(x=>[x.job,x.machine,displayNumber(x.start),displayNumber(x.finish),displayNumber(x.duration)]));
+  renderGanttUtilizationTable(container,packet);
+  heading(container,'Görsel Çizelge');
+  const scroller=el('div');scroller.className='gantt-scroll';const chart=el('div');chart.className='gantt';
+  for(const machine of m.machines){
+    const row=el('div');row.className='gantt-row';row.append(el('strong',machine.machine));
+    const track=el('div');track.className='gantt-track';
+    for(const job of machine.sequence){
+      const bar=el('div',`${job.job} ${displayNumber(job.start)}→${displayNumber(job.finish)}`);
+      bar.className='gantt-block';
+      bar.style.left=(100*job.start/m.makespan)+'%';
+      bar.style.width=(100*job.duration/m.makespan)+'%';
+      bar.title=`${job.job}: ${job.start} → ${job.finish} ${unit(SCHED)}`;
+      track.append(bar)
+    }
+    row.append(track);chart.append(row)
+  }
+  const axis=el('div',`0 — ${displayNumber(m.makespan)} ${unit(SCHED)}`);
+  axis.className='gantt-axis';chart.append(axis);scroller.append(chart);container.append(scroller)
+ }
 }
-function renderDecision(){scenarioRevision++;scenarioDownload=null;const node=$('result');node.replaceChildren();if(!baselineDecision)return;heading(node,'Temel Senaryo');renderAnalysis(node,baselineDecision);if(businessActive())appendBusinessResult(node,baselineDecision);const controls=el('div');controls.className='actions decision-actions';const compare=el('button','Çözücüleri Karşılaştır','subtle');compare.type='button';compare.id='compare-solvers';compare.addEventListener('click',runComparison);const exportButton=el('button','JSON İndir','subtle');exportButton.type='button';exportButton.id='export-json';exportButton.addEventListener('click',async()=>{const revision=resultRevision,approval=productionV2Approval,scenario=!!scenarioDownload,scenarioToken=scenarioRevision;try{const packet=approval?await post('/v1/business/production/decision/export',{approval_id:approval,scenario,...(scenario?{operation_id:scenarioDownload.operation_id}:{})}):scenarioDownload||baselineDecision;if(revision!==resultRevision||approval!==productionV2Approval||scenarioToken!==scenarioRevision||!exportButton.isConnected)return;const blob=new Blob([JSON.stringify(packet,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=el('a');link.href=url;link.download='qit-validated-result.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){if(revision===resultRevision)status('work-status',e.message,true)}});controls.append(compare,exportButton);if(businessActive()){const details=el('details');details.append(el('summary','Gelişmiş karar araçları'),controls);details.append(el('p','Kesin çözüm optimumu kanıtlayabilir. Klasik sezgisel yöntem daha büyük problemlerde daha hızlı çalışabilir ancak optimum garantisi vermez.'));node.append(details)}else node.append(controls);const comparison=el('div');comparison.id='comparison-output';if(businessActive())node.querySelector('details:last-of-type').append(comparison);else node.append(comparison);heading(node,'What-If Analizi');const form=el('div');form.className='actions';const work=baselineDecision.analysis.problem_type===RA;const label=el('label',work?(workflow==='advanced'?'Kaynak kapasitesi':'Çalışanın kapasitesi'):'Kullanılamayan makine');const select=el('select');select.id='scenario-target';const items=baselineDecision.analysis.problem_type===RA?baselineDecision.problem.resources:baselineDecision.problem.machines;if(work&&businessActive()){const placeholder=el('option','Çalışan seçin');placeholder.value='';select.append(placeholder)}for(const item of items){const option=el('option',item);option.value=item;select.append(option)}label.append(select);form.append(label);if(work){const capacityLabel=el('label','Yeni iş kapasitesi');const input=el('input');input.id='scenario-capacity';input.type='number';input.min='0';input.step='1';input.value=businessActive()?'':String(baselineDecision.problem.capacities[items[0]]);select.addEventListener('change',()=>input.value=select.value?baselineDecision.problem.capacities[select.value]:'');capacityLabel.append(input);form.append(capacityLabel)}const run=el('button','Senaryoyu Çöz');run.type='button';run.id='run-scenario';run.addEventListener('click',runScenario);const restore=el('button','Temel Senaryoya Dön','subtle');restore.type='button';restore.id='restore-baseline';restore.addEventListener('click',()=>{scenarioRevision++;scenarioDownload=null;productionV2ScenarioOperationId=null;$('scenario-output').replaceChildren();status('work-status','Temel senaryo gösteriliyor.')});form.append(run,restore);if(work&&businessActive()){const intent=el('p');intent.className='scenario-intent';const input=$('scenario-capacity')||form.querySelector('#scenario-capacity');const sync=()=>{const target=select.value;input.disabled=!target;run.disabled=!target;run.textContent=target?`${target} için senaryoyu çöz`:'Önce çalışan seçin';intent.textContent=target?`${target} kapasitesi: ${baselineDecision.problem.capacities[target]} → ${input.value||'—'} iş. Bu çalışan için senaryo çalıştırılacak.`:'Senaryo için önce çalışan seçin.'};select.addEventListener('change',sync);input.addEventListener('input',sync);form.append(intent);sync()}node.append(form);const output=el('div');output.id='scenario-output';node.append(output);const clearScenario=()=>{scenarioRevision++;scenarioDownload=null;productionV2ScenarioOperationId=null;output.replaceChildren()};select.addEventListener('change',clearScenario);if(work)form.querySelector('#scenario-capacity').addEventListener('input',clearScenario)}
+function renderDecision(){scenarioRevision++;scenarioDownload=null;const node=$('result');node.replaceChildren();if(!baselineDecision)return;heading(node,'Temel Senaryo');renderAnalysis(node,baselineDecision);if(businessActive())appendBusinessResult(node,baselineDecision);const work=baselineDecision.analysis.problem_type===RA;const controls=el('div');controls.className='actions decision-actions';const compare=el('button','Çözücüleri Karşılaştır','subtle');compare.type='button';compare.id='compare-solvers';compare.addEventListener('click',runComparison);const exportButton=el('button','JSON İndir','subtle');exportButton.type='button';exportButton.id='export-json';exportButton.addEventListener('click',async()=>{const revision=resultRevision,approval=productionV2Approval,scenario=!!scenarioDownload,scenarioToken=scenarioRevision;try{const packet=approval?await post('/v1/business/production/decision/export',{approval_id:approval,scenario,...(scenario?{operation_id:scenarioDownload.operation_id}:{})}):scenarioDownload||baselineDecision;if(revision!==resultRevision||approval!==productionV2Approval||scenarioToken!==scenarioRevision||!exportButton.isConnected)return;const blob=new Blob([JSON.stringify(packet,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=el('a');link.href=url;link.download='qit-validated-result.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){if(revision===resultRevision)status('work-status',e.message,true)}});const exportCsvButton=el('button','Çizelgeyi İndir (CSV)','subtle');exportCsvButton.type='button';exportCsvButton.id='export-csv';exportCsvButton.addEventListener('click',downloadSchedulingCSV);if(!work)controls.append(compare,exportButton,exportCsvButton);else controls.append(compare,exportButton);if(businessActive()){const details=el('details');details.append(el('summary','Gelişmiş karar araçları'),controls);details.append(el('p','Kesin çözüm optimumu kanıtlayabilir. Klasik sezgisel yöntem daha büyük problemlerde daha hızlı çalışabilir ancak optimum garantisi vermez.'));node.append(details)}else node.append(controls);const comparison=el('div');comparison.id='comparison-output';if(businessActive())node.querySelector('details:last-of-type').append(comparison);else node.append(comparison);heading(node,'What-If Analizi');const form=el('div');form.className='actions';const label=el('label',work?(workflow==='advanced'?'Kaynak kapasitesi':'Çalışanın kapasitesi'):'Kullanılamayan makine');const select=el('select');select.id='scenario-target';const items=baselineDecision.analysis.problem_type===RA?baselineDecision.problem.resources:baselineDecision.problem.machines;if(work&&businessActive()){const placeholder=el('option','Çalışan seçin');placeholder.value='';select.append(placeholder)}for(const item of items){const option=el('option',item);option.value=item;select.append(option)}label.append(select);form.append(label);if(work){const capacityLabel=el('label','Yeni iş kapasitesi');const input=el('input');input.id='scenario-capacity';input.type='number';input.min='0';input.step='1';input.value=businessActive()?'':String(baselineDecision.problem.capacities[items[0]]);select.addEventListener('change',()=>input.value=select.value?baselineDecision.problem.capacities[select.value]:'');capacityLabel.append(input);form.append(capacityLabel)}const run=el('button','Senaryoyu Çöz');run.type='button';run.id='run-scenario';run.addEventListener('click',runScenario);const restore=el('button','Temel Senaryoya Dön','subtle');restore.type='button';restore.id='restore-baseline';restore.addEventListener('click',()=>{scenarioRevision++;scenarioDownload=null;productionV2ScenarioOperationId=null;$('scenario-output').replaceChildren();status('work-status','Temel senaryo gösteriliyor.')});form.append(run,restore);if(work&&businessActive()){const intent=el('p');intent.className='scenario-intent';const input=$('scenario-capacity')||form.querySelector('#scenario-capacity');const sync=()=>{const target=select.value;input.disabled=!target;run.disabled=!target;run.textContent=target?`${target} için senaryoyu çöz`:'Önce çalışan seçin';intent.textContent=target?`${target} kapasitesi: ${baselineDecision.problem.capacities[target]} → ${input.value||'—'} iş. Bu çalışan için senaryo çalıştırılacak.`:'Senaryo için önce çalışan seçin.'};select.addEventListener('change',sync);input.addEventListener('input',sync);form.append(intent);sync()}node.append(form);const output=el('div');output.id='scenario-output';node.append(output);const clearScenario=()=>{scenarioRevision++;scenarioDownload=null;productionV2ScenarioOperationId=null;output.replaceChildren()};select.addEventListener('change',clearScenario);if(work)form.querySelector('#scenario-capacity').addEventListener('input',clearScenario)}
 async function solve(){if(!canonical)return;const revision=++resultRevision;baselineDecision=null;scenarioDownload=null;productionV2ScenarioOperationId=null;$('result').replaceChildren();setBusy(true);status('work-status','Çözüm hesaplanıyor…');try{const result=await (productionV2Approval?post('/v1/business/production/decision/solve',{approval_id:productionV2Approval,solver:$('solver').value}):post('/v1/decision/solve',{problem:canonical,solver:$('solver').value}));if(revision!==resultRevision)return;baselineDecision=result;renderDecision();status('work-status','Çözüm tamamlandı: doğrulandı.')}catch(e){if(revision!==resultRevision)return;const message=friendlyError(e);if(productionV2Approval)clearProductionPreview();status('work-status',message,true);$('result').replaceChildren(el('p',message,'message error'))}finally{if(revision===resultRevision)setBusy(false)}}
 async function runComparison(){if(!baselineDecision)return;const output=$('comparison-output'),revision=resultRevision,approval=productionV2Approval,epoch=window.QITCalendarEditor?.state.epoch,digest=window.QITCalendarEditor?.state.digest;output.replaceChildren(el('p','Çözücüler karşılaştırılıyor…'));const current=()=>revision===resultRevision&&approval===productionV2Approval&&epoch===window.QITCalendarEditor?.state.epoch&&digest===window.QITCalendarEditor?.state.digest&&output.isConnected;try{const data=await (approval?post('/v1/business/production/decision/compare',{approval_id:approval}):post('/v1/decision/compare',{problem:baselineDecision.problem}));if(!current())return;output.replaceChildren();heading(output,'Çözücü Karşılaştırması');output.append(el('p','Kesin çözüm optimumu kanıtlayabilir. Klasik sezgisel yöntem daha büyük problemlerde daha hızlı çalışabilir ancak optimum garantisi vermez.'));table(output,['Çözücü','Geçerli','Amaç','Fark','Durum'],data.rows.map(x=>[solvers[x.solver]||x.solver,x.valid?'Evet':'Hayır',x.objective===null?'—':displayNumber(x.objective),x.gap===null?'—':displayNumber(x.gap),x.status]));output.append(el('p','Karşılaştırma tabanı: en iyi bağımsız doğrulanmış amaç '+displayNumber(data.best_valid_objective)+'.'))}catch(e){if(current())output.replaceChildren(el('p',friendlyError(e),'message error'))}}
 async function runScenario(){if(!baselineDecision)return;scenarioDownload=null;const baseline=baselineDecision;const output=$('scenario-output');const family=baseline.analysis.problem_type;let operation;try{operation=QITScenario.operation(family,$('scenario-target').value,family===RA?$('scenario-capacity').value:null)}catch(e){output.replaceChildren(el('p',e.message,'message error'));return}const requestRevision=++scenarioRevision,operationId=productionV2Approval?crypto.randomUUID():null;productionV2ScenarioOperationId=operationId;scenarioDownload=null;output.replaceChildren(el('p','Senaryo çözülüyor…'));try{const data=await (productionV2Approval?post('/v1/business/production/decision/scenario',{approval_id:productionV2Approval,solver:baseline.result.requested_solver_mode||'auto',operation,operation_id:operationId}):post('/v1/decision/scenario',{problem:baseline.problem,solver:baseline.result.requested_solver_mode||'auto',operation}));if(baselineDecision!==baseline||requestRevision!==scenarioRevision||!output.isConnected)return;if(operationId&&data.operation_id!==operationId)throw new Error('Senaryo kimliği uyuşmuyor.');try{QITScenario.verify(data,baseline.problem,operation)}catch(error){output.replaceChildren(el('p',error.message,'message error'));return}scenarioDownload=data;output.replaceChildren();heading(output,'Senaryo Etkisi');const subject=family===RA?`${operation.resource} kapasitesi ${baselineDecision.problem.capacities[operation.resource]} → ${operation.capacity} ${operation.capacity<baselineDecision.problem.capacities[operation.resource]?'azaltıldı':operation.capacity>baselineDecision.problem.capacities[operation.resource]?'artırıldı':'değişmedi'}.`:`${operation.machine} bugün kullanılamıyor.`;output.append(el('p',subject));if(family===RA)output.append(el('p',`${operation.resource} bugün yalnızca ${operation.capacity} iş yapabilir.`));if(!data.impact.feasible){output.append(el('p','Bu senaryoda geçerli çözüm bulunamadı.'));output.append(el('p',family===RA?(businessActive()?'Tüm işleri atamak için yeterli uygun çalışan kapasitesi bulunmuyor.':friendlyIssue({...baselineDecision.problem,problem_kind:RA,capacities:{...baselineDecision.problem.capacities,[operation.resource]:operation.capacity}}).message):(data.impact.outcome==='NO_SOLUTION_FOUND'?'Seçilen yöntem bu koşullarda plan bulamadı; çözümsüzlük kanıtlanmadı.':'Bu koşullarda tüm üretim emirleri planlanamıyor.'),'message error'));output.append(el('p',family===RA?'Olası seçenekler: Bir çalışanın kapasitesini artırın. Ek çalışan ekleyin. Görev bırakmaya izin verin.':'Olası seçenekler: Makineyi yeniden kullanılabilir yapın veya uygun başka bir makine ekleyin.'));return}const impact=data.impact;const labels={worsened:'Kötüleşti',improved:'İyileşti',unchanged:'Değişmedi'};output.append(el('p','Yeni plan uygulanabilir.'));output.append(el('p',`${family===RA?(businessActive()?'Toplam tahmini işçilik maliyeti':'Toplam '+unit(RA)):'Planın toplam süresi'}: ${displayNumber(impact.objective_before)}${family===SCHED||businessActive()?' '+unit(family):''} → ${displayNumber(impact.objective_after)}${family===SCHED||businessActive()?' '+unit(family):''} · Δ ${impact.delta>=0?'+':''}${displayNumber(impact.delta)}${family===SCHED||businessActive()?' '+unit(family):''} · ${labels[impact.direction]}`));output.append(el('p',`${impact.changed_decisions.length} ${family===RA?'görevin ataması':'üretim emrinin planı'} değişti.`));if(impact.changed_decisions.length){heading(output,'Değişen kararlar');table(output,['Öğe','Önce','Sonra'],impact.changed_decisions.map(x=>[x.item,typeof x.before==='string'?x.before:`${x.before.machine} ${displayNumber(x.before.start)}→${displayNumber(x.before.finish)}`,typeof x.after==='string'?x.after:`${x.after.machine} ${displayNumber(x.after.start)}→${displayNumber(x.after.finish)}`]))}heading(output,'Senaryo Sonucu');renderAnalysis(output,data.scenario);if(businessActive())appendBusinessResult(output,data.scenario)}catch(e){if(requestRevision!==scenarioRevision||baselineDecision!==baseline||!output.isConnected)return;scenarioDownload=null;output.replaceChildren(el('p',friendlyError(e),'message error'))}}
+
+function renderGanttUtilizationTable(container,packet){
+ heading(container,'Gantt Kullanım Tablosu');
+ const m=packet?.analysis?.metrics;
+ if(!m||!Array.isArray(m.machines))return;
+ const timeU=packet.problem?.time_unit||(packet.analysis?.problem_type===SCHED?unit(SCHED):'')||'';
+ let hasIntegrityError=false;
+ let errorMessage='';
+ for(const mac of m.machines){
+  const seq=mac.sequence||[];
+  for(let i=0;i<seq.length;i++){
+   const j=seq[i];
+   if(typeof j.start!=='number'||typeof j.finish!=='number'||!Number.isFinite(j.start)||!Number.isFinite(j.finish)||j.start<0||j.finish<j.start){
+    hasIntegrityError=true;
+    errorMessage=`Çizelgeleme veri bütünlüğü hatası: ${mac.machine} makinesindeki ${j.job} işi için geçersiz zaman değerleri.`;
+    break;
+   }
+   if(i>0){
+    const prev=seq[i-1];
+    if(j.start<prev.finish&&Math.abs(j.start-prev.finish)>1e-9){
+     hasIntegrityError=true;
+     errorMessage=`Çizelgeleme veri bütünlüğü hatası: ${mac.machine} üzerinde çakışma tespit edildi (${prev.job} bitiş: ${prev.finish}, ${j.job} başlangıç: ${j.start}).`;
+     break;
+    }
+   }
+  }
+  if(hasIntegrityError)break;
+ }
+ if(hasIntegrityError){
+  const errBox=el('p',errorMessage,'message error');
+  errBox.id='gantt-table-error';
+  container.append(errBox);
+  return;
+ }
+ const wrap=el('div');
+ wrap.className='table-scroll';
+ wrap.id='gantt-table-container';
+ const tbl=el('table');
+ tbl.id='gantt-utilization-table';
+ tbl.className='gantt-utilization-table';
+ tbl.setAttribute('aria-label','Makine Gantt Kullanım Tablosu');
+ const thead=el('thead');
+ const trHead=el('tr');
+ const headers=['Makine','Sıra','Üretim Emri','Başlangıç','Bitiş','Süre','Durum','Makine Kullanımı'];
+ for(const h of headers){
+  const th=el('th',h);
+  th.scope='col';
+  trHead.append(th);
+ }
+ thead.append(trHead);
+ tbl.append(thead);
+ const tbody=el('tbody');
+ for(const mac of m.machines){
+  const seq=mac.sequence||[];
+  const utilSummary=`Meşgul: ${displayNumber(mac.busy_time)}${timeU?' '+timeU:''} · Boş: ${displayNumber(mac.idle_time)}${timeU?' '+timeU:''} · %${displayNumber(mac.utilization_percent)}`;
+  if(seq.length===0){
+   const tr=el('tr');
+   const tdMac=el('th',mac.machine);
+   tdMac.scope='row';
+   tr.append(tdMac);
+   tr.append(el('td','—'));
+   tr.append(el('td','—'));
+   tr.append(el('td','—'));
+   tr.append(el('td','—'));
+   tr.append(el('td','—'));
+   tr.append(el('td','BOŞTA'));
+   tr.append(el('td',utilSummary));
+   tbody.append(tr);
+   continue;
+  }
+  for(let i=0;i<seq.length;i++){
+   const j=seq[i];
+   const tr=el('tr');
+   if(i===0){
+    const tdMac=el('th',mac.machine);
+    tdMac.scope='row';
+    tdMac.rowSpan=seq.length;
+    tr.append(tdMac);
+   }
+   tr.append(el('td',String(i+1)));
+   tr.append(el('td',j.job));
+   tr.append(el('td',displayNumber(j.start)+(timeU?' '+timeU:'')));
+   tr.append(el('td',displayNumber(j.finish)+(timeU?' '+timeU:'')));
+   tr.append(el('td',displayNumber(j.duration)+(timeU?' '+timeU:'')));
+   const tdStatus=el('td');
+   const badge=el('span','PLANLANDI','badge-scheduled');
+   tdStatus.append(badge);
+   tr.append(tdStatus);
+   if(i===0){
+    const tdUtil=el('td',utilSummary);
+    tdUtil.rowSpan=seq.length;
+    tdUtil.className='util-summary-cell';
+    tr.append(tdUtil);
+   }
+   tbody.append(tr);
+  }
+ }
+ tbl.append(tbody);
+ wrap.append(tbl);
+ container.append(wrap);
+}
+
+function sanitizeCsvCell(val){
+ if(val===null||val===undefined)return '""';
+ let str=String(val);
+ if(/^[=+\-@\t\r]/.test(str)){
+  str="'"+str;
+ }
+ return `"${str.replace(/"/g,'""')}"`;
+}
+
+function sanitizeFilenameId(id){
+ if(!id||typeof id!=='string')return 'solution';
+ const clean=id.replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'');
+ return clean||'solution';
+}
+
+function formatSchedulingCSV(problem,analysis,timeUnit){
+ if(!analysis||!analysis.metrics||!Array.isArray(analysis.metrics.machines)){
+  throw new Error('Geçerli bir çizelgeleme çözümü bulunamadı.');
+ }
+ const m=analysis.metrics;
+ const unitStr=problem?.time_unit||timeUnit||'';
+ const rows=[];
+ for(const mac of m.machines){
+  const seq=mac.sequence||[];
+  for(let i=0;i<seq.length;i++){
+   const j=seq[i];
+   if(typeof j.start!=='number'||typeof j.finish!=='number'||!Number.isFinite(j.start)||!Number.isFinite(j.finish)||j.start<0||j.finish<j.start){
+    throw new Error(`Çizelgeleme veri bütünlüğü hatası: ${mac.machine} makinesindeki ${j.job} işi için geçersiz zaman değerleri.`);
+   }
+   if(i>0&&j.start<seq[i-1].finish&&Math.abs(j.start-seq[i-1].finish)>1e-9){
+    throw new Error(`Çizelgeleme veri bütünlüğü hatası: ${mac.machine} üzerinde çakışma tespit edildi.`);
+   }
+   rows.push({
+    machine_id:mac.machine,
+    job_id:j.job,
+    start_time:j.start,
+    completion_time:j.finish,
+    duration:j.duration!==undefined?j.duration:(j.finish-j.start),
+    time_unit:unitStr,
+    status:'SCHEDULED'
+   });
+  }
+ }
+ rows.sort((a,b)=>{
+  if(a.machine_id!==b.machine_id)return a.machine_id.localeCompare(b.machine_id);
+  if(a.start_time!==b.start_time)return a.start_time-b.start_time;
+  if(a.completion_time!==b.completion_time)return a.completion_time-b.completion_time;
+  return a.job_id.localeCompare(b.job_id);
+ });
+ const headers=['machine_id','job_id','start_time','completion_time','duration','time_unit','status'];
+ let csv='\ufeff'+headers.map(sanitizeCsvCell).join(',')+'\r\n';
+ for(const r of rows){
+  const line=[
+   sanitizeCsvCell(r.machine_id),
+   sanitizeCsvCell(r.job_id),
+   sanitizeCsvCell(r.start_time),
+   sanitizeCsvCell(r.completion_time),
+   sanitizeCsvCell(r.duration),
+   sanitizeCsvCell(r.time_unit),
+   sanitizeCsvCell(r.status)
+  ].join(',');
+  csv+=line+'\r\n';
+ }
+ return csv;
+}
+
+function downloadSchedulingCSV(){
+ const revision=resultRevision;
+ const approval=productionV2Approval;
+ const scenario=!!scenarioDownload;
+ const scenarioToken=scenarioRevision;
+ if(scenario){
+  if(!scenarioDownload||!scenarioDownload.impact||!scenarioDownload.impact.feasible||!scenarioDownload.scenario){
+   status('work-status','Bu senaryoda uygulanabilir çizelge bulunamadığından CSV indirilemez.',true);
+   return;
+  }
+ }
+ const activePacket=scenario?scenarioDownload.scenario:baselineDecision;
+ if(!activePacket||!activePacket.analysis||activePacket.analysis.validation_status!=='VALID'){
+  status('work-status','Yalnızca doğrulanmış ve geçerli çözümler CSV olarak indirilebilir.',true);
+  return;
+ }
+ let csvContent;
+ try{
+  csvContent=formatSchedulingCSV(activePacket.problem,activePacket.analysis,activePacket.problem?.time_unit||unit(SCHED));
+ }catch(err){
+  status('work-status',err.message,true);
+  return;
+ }
+ if(revision!==resultRevision||approval!==productionV2Approval||scenarioToken!==scenarioRevision){
+  return;
+ }
+ const pid=sanitizeFilenameId(activePacket.problem?.problem_id||'scheduling');
+ const filename=scenario?`qit-schedule-${pid}-senaryo.csv`:`qit-schedule-${pid}.csv`;
+ const blob=new Blob([csvContent],{type:'text/csv;charset=utf-8'});
+ const url=URL.createObjectURL(blob);
+ const link=el('a');
+ link.href=url;
+ link.download=filename;
+ document.body.append(link);
+ link.click();
+ link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+if(typeof window!=='undefined'){
+ window.QITSchedulingExport={
+  sanitizeCsvCell,
+  sanitizeFilenameId,
+  formatSchedulingCSV,
+  downloadSchedulingCSV,
+  renderGanttUtilizationTable
+ };
+}
