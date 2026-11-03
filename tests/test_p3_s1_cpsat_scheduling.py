@@ -1,6 +1,7 @@
 """Comprehensive targeted test suite for CP-SAT parallel machine scheduling engine (P3/S1)."""
 
 import json
+import random
 import subprocess
 import sys
 import pytest
@@ -23,8 +24,16 @@ from qit_solver import (
     solve_scheduling_heuristic,
     validate_scheduling_candidate,
 )
+from qit_solver.adapter import CPSATSolverAdapter, ClassicalHeuristicAdapter
 from qit_solver.api import app
-from qit_solver.optimality import PROVEN_OPTIMAL, NO_PROOF, proof_status
+from qit_solver.optimality import (
+    INJECTED_CANDIDATE,
+    NO_PROOF,
+    PROVEN_OPTIMAL,
+    SOLVER_EXECUTION,
+    _mint_exact_execution_proof,
+    proof_status,
+)
 
 
 def schedule_fixture(jobs=("A", "B"), machines=("M1", "M2"), durations=None, **extra):
@@ -317,3 +326,188 @@ def test_regression_existing_solvers_and_allocation():
     assert res_alloc.solver_id == "cp_sat"
     assert res_alloc.validation_status == "VALID"
     assert res_alloc.recalculated_objective == 3.0
+
+
+def large_scale_fixture(seed: int = 501, num_jobs: int = 50, num_machines: int = 5):
+    """Generate a reproducible multi-machine scheduling instance where proving optimality takes >0.1s."""
+    rng = random.Random(seed)
+    jobs = [f"J{i}" for i in range(num_jobs)]
+    machines = [f"M{m}" for m in range(1, num_machines + 1)]
+    durations = {j: {m: rng.randint(5, 20) for m in machines} for j in jobs}
+    return {
+        "problem_id": f"sched-{num_jobs}-{num_machines}-s{seed}",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": jobs,
+        "machines": machines,
+        "processing_times": durations,
+    }
+
+
+def test_cpsat_real_feasible_status_and_no_optimality_proof():
+    """Verify genuine CP-SAT FEASIBLE state: valid schedule found within time_limit but optimality not proven.
+
+    Ensures that FEASIBLE candidate:
+    - Reports solver_status='FEASIBLE', is_optimal=False, positive optimality gap,
+    - Successfully passes independent validation (VALID),
+    - Retains solver_status='FEASIBLE' through service execution,
+    - Yields execution_proof=None and proof_status='NONE',
+    - In HTTP API, reports evidence_class='VALIDATED_FEASIBLE_CP_SAT' and proof_status='NONE' (never PROVEN_OPTIMAL).
+    """
+    raw = large_scale_fixture(seed=501, num_jobs=50, num_machines=5)
+    prob = parse_problem_dict(raw)
+
+    # 1. Direct CP-SAT solver execution with bounded time limit
+    cand = solve_scheduling_cp_sat(prob, config={"time_limit": 0.1, "random_seed": 501})
+    assert cand.solver_id == "cp_sat"
+    assert cand.solver_status == "FEASIBLE"
+    assert cand.metadata["is_optimal"] is False
+    assert cand.metadata["proven_optimality_status"] == "FEASIBLE"
+    assert cand.metadata["best_objective_bound"] is not None
+    assert cand.metadata["best_objective_bound"] <= cand.reported_makespan
+    assert cand.metadata["optimality_gap"] is not None and cand.metadata["optimality_gap"] >= 0
+
+    # 2. Independent validation confirms physical correctness
+    report = validate_scheduling_candidate(prob, cand)
+    assert report.validation_status == "VALID"
+    assert report.recalculated_objective == cand.reported_makespan
+    assert report.objective_integrity_status == "MATCH"
+
+    # 3. Service orchestration solve() preserves FEASIBLE provenance and mints NO proof
+    res = solve(prob, solver_id="cp_sat", cp_sat_config={"time_limit": 0.1, "random_seed": 501})
+    assert res.selected_solver == "cp_sat"
+    assert res.validation_status == "VALID"
+    assert res.metadata["solver_status"] == "FEASIBLE"
+    assert res.metadata["is_optimal"] is False
+    assert res.execution_proof is None
+
+    # 4. Independent proof status strictly returns NO_PROOF ('NONE')
+    assert proof_status(prob, res, report) == NO_PROOF
+
+    # 5. HTTP API execution returns HTTP 200 with VALIDATED_FEASIBLE_CP_SAT and NO_PROOF
+    client = TestClient(app, base_url="http://127.0.0.1")
+    payload = {
+        "problem": raw,
+        "solver": "cp_sat",
+        "cp_sat": {"time_limit": 0.1, "random_seed": 501},
+        "include_evidence": True,
+    }
+    response = client.post("/v1/solve", json=payload, headers={"host": "127.0.0.1"})
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["validation_status"] == "VALID"
+    assert data["selected_solver"] == "cp_sat"
+    assert data["metadata"]["solver_status"] == "FEASIBLE"
+    assert data["metadata"]["is_optimal"] is False
+    assert data["evidence"]["proof_status"] == NO_PROOF
+    assert data["evidence"]["evidence_class"] == "VALIDATED_FEASIBLE_CP_SAT"
+
+
+def test_cpsat_real_unknown_timeout_status():
+    """Verify genuine CP-SAT UNKNOWN state: time_limit expires before finding any feasible schedule.
+
+    Ensures that UNKNOWN state:
+    - Raises SolverExecutionError matching TIMEOUT_UNKNOWN on direct solver call,
+    - Raises SolverExecutionError matching TIMEOUT_UNKNOWN through solve(),
+    - Returns HTTP 504 solver_timeout with status TIMEOUT via HTTP API /v1/solve.
+    """
+    raw = large_scale_fixture(seed=501, num_jobs=50, num_machines=5)
+    prob = parse_problem_dict(raw)
+
+    # 1. Direct solver call raises TIMEOUT_UNKNOWN
+    with pytest.raises(SolverExecutionError, match="TIMEOUT_UNKNOWN"):
+        solve_scheduling_cp_sat(prob, config={"time_limit": 0.0001, "random_seed": 501})
+
+    # 2. Service solve() propagates TIMEOUT_UNKNOWN
+    with pytest.raises(SolverExecutionError, match="TIMEOUT_UNKNOWN"):
+        solve(prob, solver_id="cp_sat", cp_sat_config={"time_limit": 0.0001, "random_seed": 501})
+
+    # 3. HTTP API maps TIMEOUT_UNKNOWN to HTTP 504 solver_timeout
+    client = TestClient(app, base_url="http://127.0.0.1")
+    payload = {
+        "problem": raw,
+        "solver": "cp_sat",
+        "cp_sat": {"time_limit": 0.0001, "random_seed": 501},
+    }
+    response = client.post("/v1/solve", json=payload, headers={"host": "127.0.0.1"})
+    assert response.status_code == 504, response.text
+    err = response.json()["error"]
+    assert err["code"] == "solver_timeout"
+    assert err["details"]["status"] == "TIMEOUT"
+
+
+def test_cpsat_proof_anti_elevation_and_tampering_safeguards():
+    """Verify that optimality proofs cannot be falsely minted, elevated, or transplanted for CP-SAT."""
+    raw = large_scale_fixture(seed=501, num_jobs=50, num_machines=5)
+    prob = parse_problem_dict(raw)
+
+    # Solve to obtain a genuine FEASIBLE result
+    cand_feas = solve_scheduling_cp_sat(prob, config={"time_limit": 0.1, "random_seed": 501})
+    res_feas = solve(prob, solver_id="cp_sat", cp_sat_config={"time_limit": 0.1, "random_seed": 501})
+    report_feas = validate_scheduling_candidate(prob, cand_feas)
+    assert report_feas.validation_status == "VALID"
+
+    # Safeguard 1: _mint_exact_execution_proof returns None for solver_status='FEASIBLE'
+    assert _mint_exact_execution_proof(
+        prob, CPSATSolverAdapter(), [j.to_dict() for j in cand_feas.scheduled_jobs], solver_status="FEASIBLE"
+    ) is None
+
+    # Safeguard 2: _mint_exact_execution_proof returns None for unauthorized adapter types
+    assert _mint_exact_execution_proof(
+        prob, ClassicalHeuristicAdapter(), [j.to_dict() for j in cand_feas.scheduled_jobs], solver_status="OPTIMAL"
+    ) is None
+    assert _mint_exact_execution_proof(
+        prob, object(), [j.to_dict() for j in cand_feas.scheduled_jobs], solver_status="OPTIMAL"
+    ) is None
+
+    # Safeguard 3: Tampering solver_status to OPTIMAL when is_optimal is False fails proof
+    tampered_meta = dict(res_feas.metadata)
+    tampered_meta["solver_status"] = "OPTIMAL"
+    tampered_meta["is_optimal"] = False
+    tampered_res = replace(res_feas, metadata=tampered_meta)
+    assert proof_status(prob, tampered_res, report_feas) == NO_PROOF
+
+    # Safeguard 4: Tampering is_optimal to True when solver_status is FEASIBLE fails proof
+    tampered_meta2 = dict(res_feas.metadata)
+    tampered_meta2["solver_status"] = "FEASIBLE"
+    tampered_meta2["is_optimal"] = True
+    tampered_res2 = replace(res_feas, metadata=tampered_meta2)
+    assert proof_status(prob, tampered_res2, report_feas) == NO_PROOF
+
+    # Safeguard 5: Fabricated zero optimality gap without genuine execution_proof fails proof
+    tampered_meta3 = dict(res_feas.metadata)
+    tampered_meta3["solver_status"] = "OPTIMAL"
+    tampered_meta3["is_optimal"] = True
+    tampered_meta3["best_objective_bound"] = res_feas.objective_value
+    tampered_res3 = replace(res_feas, metadata=tampered_meta3, execution_proof=None)
+    assert proof_status(prob, tampered_res3, report_feas) == NO_PROOF
+
+    # Safeguard 6: External candidate injected into service execution never receives proof
+    forged_cand = SchedulingCandidate(
+        scheduled_jobs=cand_feas.scheduled_jobs,
+        solver_id="cp_sat",
+        solver_status="OPTIMAL",
+        reported_makespan=cand_feas.reported_makespan,
+        metadata={"is_optimal": True, "best_objective_bound": cand_feas.reported_makespan},
+    )
+    injected_res = solve(prob, solver_id="cp_sat", candidate=forged_cand)
+    assert injected_res.metadata["candidate_source"] == INJECTED_CANDIDATE
+    assert injected_res.execution_proof is None
+    assert proof_status(prob, injected_res, report_feas) == NO_PROOF
+
+    # Safeguard 7: Proof transplantation onto another problem or solution is rejected
+    opt_prob = parse_problem_dict(schedule_fixture())
+    opt_res = solve(opt_prob, solver_id="cp_sat")
+    assert opt_res.execution_proof is not None
+    # Transplant proof from opt_res onto FEASIBLE res
+    transplanted_res = replace(res_feas, metadata=tampered_meta3, execution_proof=opt_res.execution_proof)
+    assert proof_status(prob, transplanted_res, report_feas) == NO_PROOF
+
+    # Safeguard 8: Non-zero gap with claimed OPTIMAL fails proof
+    gap_meta = dict(opt_res.metadata)
+    gap_meta["best_objective_bound"] = opt_res.objective_value - 1.0  # Gap of 1.0
+    gap_res = replace(opt_res, metadata=gap_meta)
+    opt_report = validate_scheduling_candidate(
+        opt_prob,
+        SchedulingCandidate([ScheduledJob(**j) for j in opt_res.solution], "cp_sat", "OPTIMAL", opt_res.objective_value),
+    )
+    assert proof_status(opt_prob, gap_res, opt_report) == NO_PROOF

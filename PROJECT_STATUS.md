@@ -4,7 +4,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
-- [ ] [P3/S1] Paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru (Issue #72; Draft PR — KODLANDI / DOĞRULANDI; 1274 PASS / 1 SKIP / 0 FAIL; Taslak PR incelemede; Merge edilmedi)
+- [ ] [P3/S1] Paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru (Issue #72; [Pull Request #73](https://github.com/itopall/QIT/pull/73) — KODLANDI / DOĞRULANDI; 1277 PASS / 1 SKIP / 0 FAIL; Taslak PR incelemede; Merge edilmedi)
 - [ ] [M3/G-M3-4A] H4.2 Karar Kılavuzu ve Normatif Önerilerin İnsan Operatör Onayı (D4 telemetri kuralı, karar matrisi ve tolerans önerileri — PROPOSED / AWAITING_HUMAN_APPROVAL; Issue #32, #33)
 - [x] [M3] PR #31 sonrası kanonik proje durumu ve handoff belgelerinin eşitlenmesi — MERGED via PR #35 (Commit `a519fefb138fc8d06aec787895492ac027aa853b`; Issue #34, Issue #36 kapatıldı)
 - [x] [P2-B/S3] Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi) — MERGED via PR #27 (Commit `0e3f655453e75d33224401931c74fbc63f123d92`; Issue #26 kapatıldı)

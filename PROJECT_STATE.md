@@ -44,7 +44,8 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **Branch:** `task/TASK_P2B_S3_CSV_GANTT` (Head SHA: `5d9e4f9dee8c6fe5b76a0498c84f82c613663161`)
   - **İçerik:** Paralel makine çizelgeleme çözümlerinin operasyonel CSV olarak dışa aktarımı (`qit_solver.scheduling.export_scheduling_csv` ve `#export-csv`), RFC 4180 çift tırnak koruması, UTF-8 BOM (`\ufeff`), formül enjeksiyonu (`=`, `+`, `-`, `@`, `\t`, `\r`) ve tek tırnak (`'`) kayıpsız desanitizasyonu (`desanitize_csv_cell`), kanonik `SchedulingProblem` doğrulayıcısı (`validate_scheduling_candidate`), açık `trusted_verified_result=True` sınırı, `machine_id,start_time,completion_time,job_id` deterministik sıralaması, çakışma ve süre uyuşmazlığında fail-closed denetim, web arayüzünde tekil `extractVerifiedSchedulingRows` hattı üzerinden beslenen erişilebilir anlamsal Gantt kullanım tablosu (`#gantt-utilization-table`), durum rozetleri, makine kullanım oranı özetleri ve sıfırlama/hata/infeasible What-If durumlarında bayat verinin temizlenmesi.
 - **TASK_P3_S1_CPSAT_SCHEDULING (Paralel Makine Çizelgeleme için OR-Tools CP-SAT Çözücü Motoru):** **IN REVIEW / DRAFT PR**.
-  - **Issue:** #72 (`[P3/S1] Paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru`)
+  - **Issue:** [Issue #72](https://github.com/itopall/QIT/issues/72) (`[P3/S1] Paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru`)
+  - **PR:** [Pull Request #73](https://github.com/itopall/QIT/pull/73) (`feat(p3-s1): paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru (#72)`)
   - **Branch:** `task/TASK_P3_S1_CPSAT_SCHEDULING`
   - **İçerik:** Paralel makine çizelgeleme ailesi (`parallel_machine_scheduling`) için OR-Tools CP-SAT çözücü desteği (`qit_solver.scheduling.solve_scheduling_cp_sat`). Klasik ve v2 takvimli (`available`, `maintenance`, `horizon`) kısıtların, makine uygunluğu (`job_eligibility`), release times ve makespan minimizasyonunun modellenmesi; `CPSATSolverAdapter` yetenek genişletmesi; `scheduling_service` ve API/CLI entegrasyonu; bağımsız `validate_scheduling_candidate` doğrulaması; OPTIMAL durumda `PROVEN_OPTIMAL` kanıt mintleme, FEASIBLE durumda küresel optimum iddiası kurmama (`NO_PROOF`), sentetik ölçekli tekrarlanabilir performans ölçümü.
 
@@ -62,12 +63,12 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ## 2. Doğrulanmış Test Kanıtları (P3/S1 ve Tarihsel P2-B/S3, S2, S1)
 
-**P3/S1 güncel tam regresyon kanıtı (2026-11-03):** `task/TASK_P3_S1_CPSAT_SCHEDULING` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1274 PASS / 1 SKIP / 0 FAIL** (505.11 s) verdi:
-- **Toplam Test:** 1275
-- **Başarılı (PASS):** 1274
+**P3/S1 güncel tam regresyon kanıtı (2026-11-03):** `task/TASK_P3_S1_CPSAT_SCHEDULING` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1277 PASS / 1 SKIP / 0 FAIL** (607.38 s) verdi:
+- **Toplam Test:** 1278
+- **Başarılı (PASS):** 1277
 - **Atlanan (SKIP):** 1 (`tests/test_openai_live.py` — harici canlı API anahtarı gerekmediği için beklenen atlama)
 - **Başarısız (FAIL):** **0**
-- **P3/S1 Hedef Testleri (`tests/test_p3_s1_cpsat_scheduling.py`):** 13/13 PASS (basit bilinen optimum, farklı makine süreleri ve uygunluğu, release time kısıtları, v2 takvimli available/maintenance pencereleri, horizon sınırları, infeasible schedule ret, timeout/unknown konfigürasyonu, bağımsız validatör sahte aday reddi, adapter routing, PROVEN_OPTIMAL kanıt doğrulaması, CLI ve HTTP API `/v1/solve` çözümü, kaynak atama ve exact/heuristic regresyonu).
+- **P3/S1 Hedef Testleri (`tests/test_p3_s1_cpsat_scheduling.py`):** 16/16 PASS (basit bilinen optimum, farklı makine süreleri ve uygunluğu, release time kısıtları, v2 takvimli available/maintenance pencereleri, horizon sınırları, infeasible schedule ret, timeout/unknown konfigürasyonu, bağımsız validatör sahte aday reddi, adapter routing, PROVEN_OPTIMAL kanıt doğrulaması, CLI ve HTTP API `/v1/solve` çözümü, kaynak atama ve exact/heuristic regresyonu; ChatGPT REWORK kapsamında: gerçek CP-SAT FEASIBLE durumu, gerçek UNKNOWN/timeout durumu, optimalite kanıtı anti-elevation ve tampering savunmaları).
 - **P3/S1 Sentetik Performans Denemeleri (Linux x86_64, 14 physical/20 logical CPU, 24 GB RAM):**
   - *10 iş / 3 makine (Klasik):* 0.1745s, OPTIMAL, makespan 27.0, best_bound 27.0, gap 0.0, VALID.
   - *10 iş / 3 makine (Takvimli v2):* 0.0157s, OPTIMAL, makespan 34, best_bound 34.0, gap 0.0, VALID.
