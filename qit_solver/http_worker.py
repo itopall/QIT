@@ -77,7 +77,7 @@ def _evidence(problem, result, report, seconds):
         "solver_wall_seconds": seconds,
         "seed": meta.get("seed") if solver == QUANTUM_LOCAL_SOLVER_ID else None,
         "limitations": LIMITATIONS.get(category, "Feasible solution."),
-        "optimality_scope": optimality_scope(problem),
+        "optimality_scope": optimality_scope(problem, objective=data.get("objective_name", "makespan")),
     }
 
     if solver == CP_SAT_SOLVER_ID:

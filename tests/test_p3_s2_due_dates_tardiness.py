@@ -471,3 +471,169 @@ def test_synthetic_pilot_benchmark():
         assert "job_tardiness" in tard_metrics
         assert len(tard_metrics["job_tardiness"]) == n_jobs
 
+
+def test_api_v1_solve_fail_closed_on_conflicting_objectives():
+    """Verify that when top-level objective contradicts cp_sat.objective, API rejects fail-closed with HTTP 400."""
+    from starlette.testclient import TestClient
+    from qit_solver.api import app
+
+    problem_dict = {
+        "problem_id": "api_conflict_prob",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["J1", "J2"],
+        "machines": ["M1"],
+        "processing_times": {"J1": {"M1": 5.0}, "J2": {"M1": 10.0}},
+        "due_dates": {"J1": 5.0, "J2": 15.0},
+        "priority_weights": {"J1": 1.0, "J2": 2.0},
+    }
+
+    client = TestClient(app, base_url="http://127.0.0.1")
+
+    # 1. Top-level min_total_tardiness contradicts cp_sat makespan
+    resp1 = client.post(
+        "/v1/solve",
+        json={
+            "problem": problem_dict,
+            "solver": "cp_sat",
+            "objective": "min_total_tardiness",
+            "cp_sat": {"objective": "makespan"},
+        },
+    )
+    assert resp1.status_code == 400, resp1.text
+    err1 = resp1.json()["error"]
+    assert err1["code"] == "INVALID_REQUEST"
+    assert "Conflicting objectives" in err1["message"]
+
+    # 2. Top-level makespan contradicts cp_sat min_weighted_tardiness
+    resp2 = client.post(
+        "/v1/solve",
+        json={
+            "problem": problem_dict,
+            "solver": "cp_sat",
+            "objective": "makespan",
+            "cp_sat": {"objective": "min_weighted_tardiness"},
+        },
+    )
+    assert resp2.status_code == 400, resp2.text
+    err2 = resp2.json()["error"]
+    assert err2["code"] == "INVALID_REQUEST"
+    assert "Conflicting objectives" in err2["message"]
+
+    # 3. Matching objectives (with alias) are accepted and preserved
+    resp3 = client.post(
+        "/v1/solve",
+        json={
+            "problem": problem_dict,
+            "solver": "cp_sat",
+            "objective": "min_total_tardiness",
+            "cp_sat": {"objective": "total_tardiness"},
+            "include_evidence": True,
+        },
+    )
+    assert resp3.status_code == 200, resp3.text
+    data3 = resp3.json()
+    assert data3["validation_status"] == "VALID"
+    assert data3["objective_name"] == "min_total_tardiness"
+    assert "evidence" in data3
+    assert data3["evidence"]["objective_name"] == "min_total_tardiness"
+    assert data3["evidence"]["optimality_scope"]["objective"] == "min_total_tardiness"
+
+    # 4. cp_sat.objective alone is accepted and propagated
+    resp4 = client.post(
+        "/v1/solve",
+        json={
+            "problem": problem_dict,
+            "solver": "cp_sat",
+            "cp_sat": {"objective": "min_weighted_tardiness"},
+            "include_evidence": True,
+        },
+    )
+    assert resp4.status_code == 200, resp4.text
+    data4 = resp4.json()
+    assert data4["validation_status"] == "VALID"
+    assert data4["objective_name"] == "min_weighted_tardiness"
+    assert data4["evidence"]["objective_name"] == "min_weighted_tardiness"
+    assert data4["evidence"]["optimality_scope"]["objective"] == "min_weighted_tardiness"
+
+
+def test_scheduling_service_fail_closed_on_conflicting_objectives():
+    """Verify that scheduling_service rejects conflicting objectives fail-closed."""
+    from qit_solver.scheduling_service import solve_scheduling
+    from qit_solver.exceptions import SolverExecutionError
+
+    problem = parse_scheduling_dict({
+        "problem_id": "service_conflict_prob",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["J1", "J2"],
+        "machines": ["M1"],
+        "processing_times": {"J1": {"M1": 5.0}, "J2": {"M1": 10.0}},
+        "due_dates": {"J1": 5.0, "J2": 15.0},
+    })
+
+    with pytest.raises(SolverExecutionError, match="Conflicting objectives specified"):
+        solve_scheduling(
+            problem,
+            solver_id="cp_sat",
+            objective="makespan",
+            cp_sat_config={"objective": "min_total_tardiness"},
+        )
+
+
+def test_objective_preservation_across_solver_validator_evidence_and_proof():
+    """Verify that the selected objective is strictly preserved across solver, independent validator, evidence, and optimality proof."""
+    from qit_solver.scheduling import SchedulingCandidate, solve_scheduling_cp_sat, validate_scheduling_candidate
+    from qit_solver.service import solve
+    from qit_solver.optimality import proof_status, optimality_scope, PROVEN_OPTIMAL
+
+    problem = parse_scheduling_dict({
+        "problem_id": "preservation_prob",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["J1", "J2"],
+        "machines": ["M1", "M2"],
+        "processing_times": {"J1": {"M1": 4.0, "M2": 6.0}, "J2": {"M1": 6.0, "M2": 4.0}},
+        "due_dates": {"J1": 4.0, "J2": 4.0},
+        "priority_weights": {"J1": 3.0, "J2": 1.0},
+    })
+
+    for target_obj in ("makespan", "min_total_tardiness", "min_weighted_tardiness"):
+        # 1. CP-SAT solver candidate
+        candidate = solve_scheduling_cp_sat(problem, config={"objective": target_obj})
+        assert candidate.objective_name == target_obj
+        assert candidate.solver_status == "OPTIMAL"
+
+        # 2. Independent validation
+        report = validate_scheduling_candidate(problem, candidate, objective=target_obj)
+        assert report.validation_status == "VALID"
+        assert report.objective_name == target_obj
+        assert report.objective_integrity_status == "MATCH"
+        assert report.recalculated_objective == candidate.reported_objective
+
+        # 3. Optimality scope & proof
+        scope = optimality_scope(problem, objective=target_obj)
+        assert scope["objective"] == target_obj
+        if target_obj != "makespan":
+            assert "due_dates" in scope["enforced_constraints"]
+            assert scope["not_enforced_input_fields"] == []
+
+        # 4. Service solve with execution proof
+        res = solve(problem, solver_id="cp_sat", cp_sat_config={"objective": target_obj})
+        data = res.to_dict()
+        assert data["validation_status"] == "VALID"
+        assert data["objective_name"] == target_obj
+        assert proof_status(problem, res, report) == PROVEN_OPTIMAL
+
+        # Anti-tampering check: if candidate objective_name is modified to another objective, validation fails
+        tampered = SchedulingCandidate(
+            scheduled_jobs=candidate.scheduled_jobs,
+            solver_id=candidate.solver_id,
+            solver_status=candidate.solver_status,
+            reported_makespan=candidate.reported_makespan,
+            metadata=candidate.metadata,
+            objective_name="makespan" if target_obj != "makespan" else "min_total_tardiness",
+            reported_objective=candidate.reported_objective,
+        )
+        tampered_report = validate_scheduling_candidate(problem, tampered, objective=target_obj)
+        assert tampered_report.validation_status == "INVALID"
+        assert any("contradicts requested objective" in err for err in tampered_report.error_messages)
+        assert proof_status(problem, res, tampered_report) != PROVEN_OPTIMAL
+

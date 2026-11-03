@@ -10,7 +10,7 @@ from qit_solver.optimality import INJECTED_CANDIDATE, SOLVER_EXECUTION, _mint_ex
 from qit_solver.registry import SolverRegistry, create_default_registry
 from qit_solver.scheduling import (EXACT_AUTO_THRESHOLD, EXACT_SAFETY_BOUND,
     SchedulingCandidate, SchedulingProblem, estimate_exact_complexity,
-    validate_scheduling_candidate)
+    normalize_scheduling_objective, validate_scheduling_candidate)
 
 
 @dataclass(frozen=True)
@@ -77,7 +77,7 @@ def scheduling_competition(
     registry: Optional[SolverRegistry] = None,
     candidate_pool_injected: Optional[List[SchedulingCandidate]] = None,
     include_quantum: bool = False,
-    objective: str = "makespan",
+    objective: Optional[str] = None,
     **unused: Any,
 ) -> SchedulingCompetitionResult:
     if requested_mode not in ("auto", "compare", "exact_reference", "classical_heuristic", "cp_sat", "quantum_local"):
@@ -102,11 +102,18 @@ def scheduling_competition(
     if include_quantum:
         skipped["quantum_local"] = "Unsupported capability for parallel_machine_scheduling"
 
+    req_obj = unused.get("objective") or objective
+    cp_cfg_obj = (unused.get("cp_sat_config") or {}).get("objective") or (unused.get("config") or {}).get("objective")
+    if req_obj is not None and cp_cfg_obj is not None:
+        if normalize_scheduling_objective(req_obj) != normalize_scheduling_objective(cp_cfg_obj):
+            raise SolverExecutionError(
+                f"Conflicting objectives specified: objective {req_obj!r} contradicts cp_sat.objective {cp_cfg_obj!r}"
+            )
+
     eff_objective = (
-        unused.get("objective")
-        or (unused.get("cp_sat_config") or {}).get("objective")
-        or (unused.get("config") or {}).get("objective")
-        or objective
+        req_obj
+        or cp_cfg_obj
+        or "makespan"
     )
 
     records: List[Dict[str, Any]] = []

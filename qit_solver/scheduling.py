@@ -744,15 +744,17 @@ def solve_scheduling_cp_sat(
             model.Minimize(makespan_var)
         else:
             tardiness_terms = []
+            zero_const = model.NewConstant(0)
             for j in p.jobs:
                 j_end = model.NewIntVar(0, horizon, f"completion_{j}")
                 for m in p.eligible(j):
                     if (j, m) in assigned:
                         model.Add(j_end == job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
                 d_j = int(p.due_dates[j])
+                diff_var = model.NewIntVar(-horizon, horizon, f"diff_{j}")
+                model.Add(diff_var == j_end - d_j)
                 t_var = model.NewIntVar(0, horizon, f"tardiness_{j}")
-                model.Add(t_var >= j_end - d_j)
-                model.Add(t_var >= 0)
+                model.AddMaxEquality(t_var, [diff_var, zero_const])
                 tardiness_terms.append(scaled_weights[j] * t_var)
             model.Minimize(sum(tardiness_terms))
 
@@ -816,14 +818,16 @@ def solve_scheduling_cp_sat(
             model.Minimize(makespan_var)
         else:
             tardiness_terms = []
+            zero_const = model.NewConstant(0)
             for j in p.jobs:
                 j_end = model.NewIntVar(0, upper_bound, f"completion_{j}")
                 for m in p.eligible(j):
                     model.Add(j_end == job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
                 d_j = scaled_times[p.due_dates[j]]
+                diff_var = model.NewIntVar(-upper_bound, upper_bound, f"diff_{j}")
+                model.Add(diff_var == j_end - d_j)
                 t_var = model.NewIntVar(0, upper_bound, f"tardiness_{j}")
-                model.Add(t_var >= j_end - d_j)
-                model.Add(t_var >= 0)
+                model.AddMaxEquality(t_var, [diff_var, zero_const])
                 tardiness_terms.append(scaled_weights[j] * t_var)
             model.Minimize(sum(tardiness_terms))
 
@@ -865,11 +869,13 @@ def solve_scheduling_cp_sat(
             reported_makespan = int(raw_obj) if p.machine_calendars is not None else (float(raw_obj) / time_scale)
             reported_objective = reported_makespan
         elif eff_obj == "min_total_tardiness":
+            calc_tard = sum(max(0 if p.machine_calendars is not None else 0.0, x.completion_time - p.due_dates[x.job_id]) for x in scheduled_jobs)
             reported_makespan = makespan_val
-            reported_objective = int(raw_obj) if p.machine_calendars is not None else (float(raw_obj) / time_scale)
+            reported_objective = int(calc_tard) if p.machine_calendars is not None else float(calc_tard)
         else:
+            calc_wt = sum(p.priority_weight(x.job_id) * max(0 if p.machine_calendars is not None else 0.0, x.completion_time - p.due_dates[x.job_id]) for x in scheduled_jobs)
             reported_makespan = makespan_val
-            reported_objective = int(raw_obj) if (p.machine_calendars is not None and total_divisor == 1) else (float(raw_obj) / total_divisor)
+            reported_objective = int(calc_wt) if p.machine_calendars is not None else float(calc_wt)
 
         raw_bound = solver.BestObjectiveBound()
         best_bound = float(raw_bound) / total_divisor
