@@ -145,6 +145,7 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **WP7 Güvenlik & İzolasyon:** C5.2-B sentetik kapsamı kapatıldı ([`DEC-0024`](sources/decisions/DEC-0024-m3-wp7-c5-2b-synthetic-proof-persistence.md)); saf doğrulayıcılar (M7A) kabul edildi ([`DEC-0026`](sources/decisions/DEC-0026-m3-wp7-m7a-pure-verifiers-acceptance.md)). Bağımsız kurumsal güvenlik denetimi ([`DEC-0023`](sources/decisions/DEC-0023-m3-wp7-task-07c-3-independent-security-audit.md)) ve üretim geçişi beklemededir.
 - **Milestone L4 (Klasik CP-SAT Seçimi):** **ACCEPTED / CLOSED** ([`DEC-0032`](sources/decisions/DEC-0032-milestone-l4-closure-and-product-roadmap.md)). Hibrit ayrıştırma ve benchmarking sonucunda CP-SAT varsayılan üretim çözücüsü olarak seçildi.
 - **Milestone P1 (Pilot Doğrulama):** **ACCEPTED / CLOSED** ([`DEC-0033`](sources/decisions/DEC-0033-milestone-p1-closure-and-scope-acceptance.md)).
+- **Kalıcı Teknik Referans Sistemi:** [`docs/technical_references.md`](docs/technical_references.md) belgesi ile onaylanmış 6 harici kuantum ve hibrit optimizasyon referans deposu (`ShisheerKaushik24/Quantum_projects`, `indrag49/QGameTheory`, `qosf/awesome-quantum-software`, `quantumlib/Cirq`, `PennyLaneAI/pennylane`, `AlexKrasnok/quantum-computing-lectures`) görev odaklı seçici inceleme, lisans doğrulama ve kod/bağımlılık dokunulmazlığı ilkeleriyle belgelendi (Issue #76). `OSUrobotics/apple-harvest` kesinlikle kapsam dışı bırakıldı; üretim çizelgeleme önceliği ve sıfır kuantum avantajı iddiası ilkesi korundu.
 
 ---
 

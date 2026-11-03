@@ -1,6 +1,6 @@
 # QIT Proje Talimatları ve Ajan Çalışma İlkeleri (PROJECT_INSTRUCTIONS)
 
-Bu belge; ChatGPT, Codex, Antigravity ve insan mühendisler için projenin çalışma prensiplerini, ajan rollerini, çalışma alanı güvenlik kurallarını ve dokümantasyon öncelik hiyerarşisini tanımlayan kanonik talimat belgesidir.
+Bu belge; ChatGPT, Codex, Claude, Antigravity ve insan mühendisler için projenin çalışma prensiplerini, ajan rollerini, çalışma alanı güvenlik kurallarını ve dokümantasyon öncelik hiyerarşisini tanımlayan kanonik talimat belgesidir.
 
 ---
 
@@ -28,7 +28,7 @@ Projeye katılan her yapay zekâ ajanı ve insan mühendis aşağıdaki rol sın
 | Rol | Temsilci | Temel Sorumluluklar | Sınırlar / Yasaklar |
 | :--- | :--- | :--- | :--- |
 | **Nihai Otorite** | **İnsan Operatör** | Kapsam onaylama, mimari onay, bütçe onayı ve `main` branch'e PR merge işlemi. | - |
-| **Koordinasyon & İnceleme** | **ChatGPT** | Görev kapsamı belirleme (scoping), GitHub issue açma, mimari inceleme, PR kod incelemesi (`ACCEPT`, `REWORK`, `BLOCKED`). | Doğrudan kod yazıp ana branch'e veya korunan ağaca commit/push yapmaz. |
+| **Koordinasyon & İnceleme** | **ChatGPT / Claude** | Görev kapsamı belirleme (scoping), GitHub issue açma, mimari inceleme, PR kod incelemesi (`ACCEPT`, `REWORK`, `BLOCKED`) ve analitik tutarlık denetimi. | Doğrudan kod yazıp ana branch'e veya korunan ağaca commit/push yapmaz. |
 | **Uygulama & Doğrulama** | **Antigravity / Codex** | İzole git worktree içinde kodlama, test koşumu, kanıt toplama, dokümantasyon güncelleme ve taslak PR (Draft PR) açma. | Doğrudan `main`e push yapamaz; `gh pr merge` veya `--auto-merge` yapamaz. |
 
 ---
@@ -58,7 +58,8 @@ Projede yer alan dokümanlar arasındaki yetki ve başvuru sırası şöyledir:
 1. **`PROJECT_INSTRUCTIONS.md` (Kök):** Çalışma ilkeleri, roller, güvenlik kuralları ve izole worktree zorunluluğu (bu belge).
 2. **`PROJECT_STATE.md` (Kök):** Projenin kanonik, çapraz-workstream güncel teknik durumu, merge edilmiş SHA'lar, doğrulanmış test kanıtları, limitler ve sıradaki kilometre taşı kapısı.
 3. **`SESSION_HANDOFF.md` (Kök):** Ajanlar ve oturumlar arası anlık devir belgesi (aktif task, bilinen son HEAD SHA, açık PR/issue, doğrulama durumu ve bir sonraki adım).
-4. **`AGENTS.md` (Kök):** Proje Pusulası izleme kuralları ve model-bağımsız ajan okuma/yönlendirme rehberi.
+4. **`AGENTS.md` (Kök):** Proje Pusulası izleme kuralları, model-bağımsız ajan okuma/yönlendirme rehberi ve kalıcı teknik referans seçim protokolü.
 5. **`PROJECT_STATUS.md` (Kök):** Proje Pusulası paneli için kısa, açık ve issue tekrarı içermeyen durum özeti.
 6. **`README.md` (Kök):** Kullanıcı odaklı QIT Solver MVP kullanım kılavuzu, API, CLI ve Web arayüzü dokümantasyonu.
 7. **`sources/` Dizini:** M1, M2 ve M3 kilometre taşlarının tarihsel mimari kararları (`decisions/DEC-*`), geçmiş oturum devirleri (`handoffs/`) ve alt çalışma akışları (`workstreams/*/STATE.md`).
+8. **`docs/technical_references.md` (Dokümanlar):** Kuantum devre sentezi, varyasyonel optimizasyon, kuantum oyun kuramı ve simülasyon araştırmalarında başvurulan onaylanmış 6 harici referans rehberi *(Klasik üretim çizelgeleme veya web arayüzü görevlerinde okunması zorunlu değildir; yalnızca ilgili kuantum Ar-Ge görevlerinde seçici olarak incelenir)*.
