@@ -43,11 +43,15 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **Merge Commit SHA:** `0e3f655453e75d33224401931c74fbc63f123d92` (`merged_at`: `2026-11-02T07:36:19Z`)
   - **Branch:** `task/TASK_P2B_S3_CSV_GANTT` (Head SHA: `5d9e4f9dee8c6fe5b76a0498c84f82c613663161`)
   - **İçerik:** Paralel makine çizelgeleme çözümlerinin operasyonel CSV olarak dışa aktarımı (`qit_solver.scheduling.export_scheduling_csv` ve `#export-csv`), RFC 4180 çift tırnak koruması, UTF-8 BOM (`\ufeff`), formül enjeksiyonu (`=`, `+`, `-`, `@`, `\t`, `\r`) ve tek tırnak (`'`) kayıpsız desanitizasyonu (`desanitize_csv_cell`), kanonik `SchedulingProblem` doğrulayıcısı (`validate_scheduling_candidate`), açık `trusted_verified_result=True` sınırı, `machine_id,start_time,completion_time,job_id` deterministik sıralaması, çakışma ve süre uyuşmazlığında fail-closed denetim, web arayüzünde tekil `extractVerifiedSchedulingRows` hattı üzerinden beslenen erişilebilir anlamsal Gantt kullanım tablosu (`#gantt-utilization-table`), durum rozetleri, makine kullanım oranı özetleri ve sıfırlama/hata/infeasible What-If durumlarında bayat verinin temizlenmesi.
-- **TASK_P3_S1_CPSAT_SCHEDULING (Paralel Makine Çizelgeleme için OR-Tools CP-SAT Çözücü Motoru):** **IN REVIEW / DRAFT PR**.
-  - **Issue:** [Issue #72](https://github.com/itopall/QIT/issues/72) (`[P3/S1] Paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru`)
+- **TASK_P3_S1_CPSAT_SCHEDULING (Paralel Makine Çizelgeleme için OR-Tools CP-SAT Çözücü Motoru):** **ACCEPTED / MERGED**.
+  - **Issue:** [Issue #72](https://github.com/itopall/QIT/issues/72) (`[P3/S1] Paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru` — CLOSED)
   - **PR:** [Pull Request #73](https://github.com/itopall/QIT/pull/73) (`feat(p3-s1): paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru (#72)`)
-  - **Branch:** `task/TASK_P3_S1_CPSAT_SCHEDULING`
+  - **Merge Commit SHA:** `023bc52284e4febf7592316b9c25372cf76b32c7`
   - **İçerik:** Paralel makine çizelgeleme ailesi (`parallel_machine_scheduling`) için OR-Tools CP-SAT çözücü desteği (`qit_solver.scheduling.solve_scheduling_cp_sat`). Klasik ve v2 takvimli (`available`, `maintenance`, `horizon`) kısıtların, makine uygunluğu (`job_eligibility`), release times ve makespan minimizasyonunun modellenmesi; `CPSATSolverAdapter` yetenek genişletmesi; `scheduling_service` ve API/CLI entegrasyonu; bağımsız `validate_scheduling_candidate` doğrulaması; OPTIMAL durumda `PROVEN_OPTIMAL` kanıt mintleme, FEASIBLE durumda küresel optimum iddiası kurmama (`NO_PROOF`), sentetik ölçekli tekrarlanabilir performans ölçümü.
+- **TASK_P3_S2_DUE_DATES (Teslim Tarihi, Gecikme Cezası ve Ağırlıklı Amaç Fonksiyonu):** **IN REVIEW / DRAFT PR**.
+  - **Issue:** [Issue #74](https://github.com/itopall/QIT/issues/74) (`[P3/S2] Üretim çizelgelemede teslim tarihi, gecikme cezası ve ağırlıklı amaç fonksiyonu`)
+  - **Branch:** `task/TASK_P3_S2_DUE_DATES`
+  - **İçerik:** Kanonik `parallel_machine_scheduling` veri modeline `priority_weights` (ve `weights`/`tardiness_weights` aliasları) eklendi; negatif değerler ve bilinmeyen işler için fail-closed doğrulama sağlandı. CP-SAT motoruna açık amaç seçimiyle `min_weighted_tardiness` ($\sum w_j \max(0, C_j - d_j)$) ve `min_total_tardiness` ($\sum \max(0, C_j - d_j)$) optimizasyonu kazandırıldı. Gecikme amaçları seçildiğinde eksik teslim tarihleri için fail-closed ret (`ProblemValidationError`) uygulandı. Erken bitiş cezası eklenmedi. Float süreler, teslim tarihleri ve öncelik ağırlıkları için kayıpsız tamsayı ölçekleme (`compute_exact_integer_scaling`) uygulandı; takvimli bakım/horizon kısıtları altında gecikme hesaplaması korundu. Bağımsız doğrulayıcı (`validate_scheduling_candidate`) seçilen amaca göre `recalculated_objective` hesaplayacak ve `job_tardiness`, `tardy_jobs_count`, `total_tardiness`, `weighted_tardiness` metriklerini denetleyecek şekilde genişletildi; objektif uyuşmazlığında sonuç reddedildi. Makespan kanıtının tardiness için yükseltilmesini engelleyen ve gerçek solver kanıtı ile bağımsız VALID doğrulaması gerektiren anti-elevation kuralları korundu. `/v1/capabilities`, `/v1/solve` ve CLI `--objective` entegrasyonu tamamlandı. Küçük trade-off ve oracle testleri ile CP-SAT doğruluğu kanıtlandı.
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -61,9 +65,17 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ---
 
-## 2. Doğrulanmış Test Kanıtları (P3/S1 ve Tarihsel P2-B/S3, S2, S1)
+## 2. Doğrulanmış Test Kanıtları (P3/S2, P3/S1 ve Tarihsel P2-B)
 
-**P3/S1 güncel tam regresyon kanıtı (2026-11-03):** `task/TASK_P3_S1_CPSAT_SCHEDULING` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1277 PASS / 1 SKIP / 0 FAIL** (607.38 s) verdi:
+**P3/S2 güncel tam regresyon kanıtı (2026-11-03):** `task/TASK_P3_S2_DUE_DATES` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1291 PASS / 1 SKIP / 0 FAIL** (586.33 s) verdi:
+- **Toplam Test:** 1292
+- **Başarılı (PASS):** 1291
+- **Atlanan (SKIP):** 1 (`tests/test_openai_live.py` — harici canlı API anahtarı gerekmediği için beklenen atlama)
+- **Başarısız (FAIL):** **0**
+- **P3/S2 Hedef Testleri (`tests/test_p3_s2_due_dates_tardiness.py`):** 14/14 PASS (şema doğrulaması, negatif/bilinmeyen iş fail-closed ret, gecikme amaçlarında teslim tarihi eksikliği fail-closed ret, makespan ile gecikme optimumlarının farklı kararlar ürettiği trade-off kanıtı, öncelik ağırlıklarının iş sırasını tersine çevirmesi kanıtı, takvimli bakım/horizon kısıtları altında gecikme, kayıpsız float scaling, bağımsız doğrulayıcı gecikme hesaplaması ve bütünlük mismatch tespiti, makespan kanıtının tardiness'a yükseltilememesi anti-elevation, exhaustive exact_reference oracle çapraz doğrulama, `/v1/capabilities` ve `/v1/solve` uçtan uca API doğrulaması, CLI `--objective` entegrasyonu, 10-30 iş sentetik pilot karşılaştırması).
+- **Hedef Regresyon Testleri:** **132/132 PASS** (`tests/test_p3_s2_due_dates_tardiness.py`: 14/14, `tests/test_p3_s1_cpsat_scheduling.py`: 16/16, `tests/test_scheduling.py`: 46/46, `tests/test_scheduling_csv_export.py`: 15/15, `tests/test_intake.py`: 41/41).
+
+**P3/S1 tarihsel tam regresyon kanıtı (2026-11-03):** `task/TASK_P3_S1_CPSAT_SCHEDULING` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1277 PASS / 1 SKIP / 0 FAIL** (607.38 s) verdi:
 - **Toplam Test:** 1278
 - **Başarılı (PASS):** 1277
 - **Atlanan (SKIP):** 1 (`tests/test_openai_live.py` — harici canlı API anahtarı gerekmediği için beklenen atlama)

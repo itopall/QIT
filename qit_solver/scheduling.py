@@ -78,6 +78,7 @@ class SchedulingProblem:
     job_eligibility: Optional[Dict[str, List[str]]] = None
     release_times: Optional[Dict[str, float]] = None
     due_dates: Optional[Dict[str, float]] = None
+    priority_weights: Optional[Dict[str, float]] = None
     machine_calendars: Optional[Dict[str, Dict[str, List[List[int]]]]] = None
     horizon: Optional[int] = None
     time_unit: Optional[str] = None
@@ -91,11 +92,19 @@ class SchedulingProblem:
     def release(self, job: str) -> float:
         return self.release_times.get(job, 0 if self.machine_calendars is not None else 0.0) if self.release_times else (0 if self.machine_calendars is not None else 0.0)
 
+    def due_date(self, job: str) -> Optional[float]:
+        return self.due_dates.get(job) if self.due_dates else None
+
+    def priority_weight(self, job: str) -> float:
+        if self.priority_weights is not None and job in self.priority_weights:
+            return self.priority_weights[job]
+        return 1 if self.machine_calendars is not None else 1.0
+
     def to_dict(self) -> Dict[str, Any]:
         d = {"problem_id": self.problem_id, "problem_type": self.problem_type,
              "jobs": list(self.jobs), "machines": list(self.machines),
              "processing_times": {j: dict(row) for j, row in self.processing_times.items()}}
-        for name in ("job_eligibility", "release_times", "due_dates"):
+        for name in ("job_eligibility", "release_times", "due_dates", "priority_weights"):
             value = getattr(self, name)
             if value is not None:
                 d[name] = value
@@ -172,14 +181,18 @@ def validate_scheduling_problem(p: SchedulingProblem) -> None:
         for m, duration in row.items():
             if (not _safe_time(duration) if p.machine_calendars is not None else not is_finite_number(duration)) or duration <= 0:
                 raise ProblemValidationError(f"Processing time for {j!r}, {m!r} must be finite and positive")
-    for name in ("release_times", "due_dates"):
+    for name in ("release_times", "due_dates", "priority_weights"):
         values = getattr(p, name)
         if values is not None:
             if not isinstance(values, dict) or set(values) - set(p.jobs):
                 raise ProblemValidationError(f"Malformed {name}")
             for j, value in values.items():
-                if (not _safe_time(value) if p.machine_calendars is not None else not is_finite_number(value)) or value < 0:
-                    raise ProblemValidationError(f"{name}[{j!r}] must be finite and non-negative")
+                if name == "priority_weights":
+                    if not is_finite_number(value) or value < 0:
+                        raise ProblemValidationError(f"{name}[{j!r}] must be finite and non-negative")
+                else:
+                    if (not _safe_time(value) if p.machine_calendars is not None else not is_finite_number(value)) or value < 0:
+                        raise ProblemValidationError(f"{name}[{j!r}] must be finite and non-negative")
 
 
 def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
@@ -188,15 +201,24 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
     unknown_calendar = [key for key in data if is_calendar_intent_key(key) and key != "machine_calendars"]
     if unknown_calendar:
         raise ProblemValidationError(f"Unknown calendar field(s): {unknown_calendar}")
-    for optional in ("job_eligibility", "release_times", "due_dates"):
+    for optional in ("job_eligibility", "release_times", "due_dates", "priority_weights"):
         if optional in data and data[optional] is None:
             raise ProblemValidationError(f"Malformed {optional}: use omission for an absent optional field")
+    p_weights = data.get("priority_weights")
+    if p_weights is None and "priority_weights" not in data:
+        for alias in ("weights", "tardiness_weights", "job_weights"):
+            if alias in data:
+                if data[alias] is None:
+                    raise ProblemValidationError(f"Malformed {alias}: use omission for an absent optional field")
+                p_weights = data[alias]
+                break
     return SchedulingProblem(
         problem_id=data.get("problem_id"), problem_type=FAMILY,
         jobs=data.get("jobs"), machines=data.get("machines"),
         processing_times=data.get("processing_times"),
         job_eligibility=data.get("job_eligibility"),
         release_times=data.get("release_times"), due_dates=data.get("due_dates"),
+        priority_weights=p_weights,
         machine_calendars=data.get("machine_calendars") if "machine_calendars" not in data or data["machine_calendars"] is not None else _invalid_calendar(),
         horizon=data.get("horizon"), time_unit=data.get("time_unit"),
     )
@@ -204,6 +226,19 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
 
 def _invalid_calendar():
     raise ProblemValidationError("machine_calendars cannot be null")
+
+
+def normalize_scheduling_objective(objective: Optional[str]) -> str:
+    if not objective:
+        return "makespan"
+    cleaned = str(objective).strip().lower()
+    if cleaned in ("makespan", "min_makespan", "minimize_makespan"):
+        return "makespan"
+    if cleaned in ("min_total_tardiness", "total_tardiness", "minimize_total_tardiness", "tardiness"):
+        return "min_total_tardiness"
+    if cleaned in ("min_weighted_tardiness", "weighted_tardiness", "minimize_weighted_tardiness"):
+        return "min_weighted_tardiness"
+    return cleaned
 
 
 @dataclass(frozen=True)
@@ -224,6 +259,14 @@ class SchedulingCandidate:
     solver_status: str = "SUCCESS"
     reported_makespan: Optional[float] = None
     metadata: Dict[str, Any] = field(default_factory=dict)
+    objective_name: str = "makespan"
+    reported_objective: Optional[float] = None
+
+    def __post_init__(self):
+        if self.reported_objective is None and self.reported_makespan is not None:
+            object.__setattr__(self, "reported_objective", self.reported_makespan)
+        elif self.reported_makespan is None and self.reported_objective is not None and normalize_scheduling_objective(self.objective_name) == "makespan":
+            object.__setattr__(self, "reported_makespan", self.reported_objective)
 
 
 @dataclass(frozen=True)
@@ -235,19 +278,39 @@ class SchedulingValidationReport:
     objective_integrity_status: str
     is_objective_consistent: Optional[bool]
     error_messages: List[str]
+    objective_name: str = "makespan"
+    metrics: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return vars(self).copy()
 
 
-def validate_scheduling_candidate(p: SchedulingProblem, candidate: Any) -> SchedulingValidationReport:
+def validate_scheduling_candidate(
+    p: SchedulingProblem,
+    candidate: Any,
+    objective: Optional[str] = None,
+) -> SchedulingValidationReport:
     errors: List[str] = []
     if not isinstance(candidate, SchedulingCandidate) or not isinstance(candidate.scheduled_jobs, list):
         errors.append("Candidate must be a SchedulingCandidate with scheduled_jobs list")
         return SchedulingValidationReport("INVALID", False, False, None, "UNCHECKED", None, errors)
+
+    raw_objective = objective or getattr(candidate, "objective_name", "makespan") or "makespan"
+    eff_objective = normalize_scheduling_objective(raw_objective)
+    if eff_objective not in ("makespan", "min_total_tardiness", "min_weighted_tardiness"):
+        errors.append(f"Unsupported scheduling objective: {raw_objective!r}")
+
+    # Check objective contract: tardiness objectives require due dates for all jobs
+    if eff_objective in ("min_total_tardiness", "min_weighted_tardiness"):
+        if p.due_dates is None or set(p.jobs) - set(p.due_dates):
+            missing_dd = sorted(set(p.jobs) - set(p.due_dates or {}))
+            errors.append(f"Tardiness objective ({eff_objective}) requires due dates for all jobs; missing: {missing_dd}")
+
     seen: set[str] = set()
     intervals: Dict[str, List[Tuple[float, float, str]]] = {m: [] for m in p.machines}
     completions: List[float] = []
+    job_completions: Dict[str, float] = {}
+
     for item in candidate.scheduled_jobs:
         if not isinstance(item, ScheduledJob):
             errors.append("Scheduled job must be a ScheduledJob")
@@ -293,6 +356,8 @@ def validate_scheduling_candidate(p: SchedulingProblem, candidate: Any) -> Sched
                 errors.append(f"CALENDAR_WINDOW_VIOLATION: job {j!r}, machine {m!r}, [{start},{end})")
         intervals[m].append((start, end, j))
         completions.append(end)
+        job_completions[j] = end
+
     missing = set(p.jobs) - seen
     if missing:
         errors.append(f"Missing jobs: {sorted(missing)}")
@@ -301,18 +366,82 @@ def validate_scheduling_candidate(p: SchedulingProblem, candidate: Any) -> Sched
         for previous, following in zip(jobs, jobs[1:]):
             if following[0] < previous[1] and (p.machine_calendars is not None or not math.isclose(following[0], previous[1], rel_tol=1e-9, abs_tol=1e-12)):
                 errors.append(f"Overlap on machine {m!r}: {previous[2]!r}, {following[2]!r}")
+
     makespan = max(completions) if completions else None
-    if p.machine_calendars is not None:
+
+    total_tardiness: Optional[float] = None
+    weighted_tardiness: Optional[float] = None
+    tardy_jobs_count = 0
+    job_tardiness: Dict[str, float] = {}
+
+    if p.due_dates is not None:
+        tt = 0.0 if p.machine_calendars is None else 0
+        wt = 0.0 if p.machine_calendars is None else 0
+        for j in p.jobs:
+            if j in job_completions and j in p.due_dates:
+                c_j = job_completions[j]
+                d_j = p.due_dates[j]
+                t_j = max(0, c_j - d_j) if p.machine_calendars is not None else max(0.0, c_j - d_j)
+                job_tardiness[j] = t_j
+                if t_j > 0:
+                    tardy_jobs_count += 1
+                w_j = p.priority_weight(j)
+                tt += t_j
+                wt += w_j * t_j
+        total_tardiness = tt
+        weighted_tardiness = wt
+
+    metrics: Dict[str, Any] = {
+        "makespan": makespan,
+        "total_tardiness": total_tardiness,
+        "weighted_tardiness": weighted_tardiness,
+        "tardy_jobs_count": tardy_jobs_count,
+        "job_tardiness": job_tardiness,
+    }
+
+    if eff_objective == "makespan":
+        recalculated_objective = makespan
+    elif eff_objective == "min_total_tardiness":
+        recalculated_objective = total_tardiness
+    elif eff_objective == "min_weighted_tardiness":
+        recalculated_objective = weighted_tardiness
+    else:
+        recalculated_objective = None
+
+    cand_obj_name = getattr(candidate, "objective_name", None)
+    if cand_obj_name and normalize_scheduling_objective(cand_obj_name) != eff_objective:
+        errors.append(
+            f"Candidate objective_name {cand_obj_name!r} contradicts requested objective {eff_objective!r}"
+        )
+
+    if eff_objective == "makespan" and candidate.reported_makespan is not None:
         reported = candidate.reported_makespan
-        consistent = reported is None or (_safe_time(reported) and reported == makespan)
+    else:
+        reported = getattr(candidate, "reported_objective", None)
+        if reported is None and eff_objective == "makespan":
+            reported = candidate.reported_makespan
+
+    if p.machine_calendars is not None and isinstance(recalculated_objective, int):
+        consistent = reported is None or (_safe_time(reported) and reported == recalculated_objective)
         integrity = "NOT_REPORTED" if reported is None else "MATCH" if consistent else "MISMATCH"
     else:
-        integrity, consistent = check_objective_integrity(makespan, candidate.reported_makespan)
+        integrity, consistent = check_objective_integrity(recalculated_objective, reported)
+
     if integrity == "MISMATCH":
-        errors.append(f"Reported makespan {candidate.reported_makespan!r} differs from recalculated {makespan!r}")
+        errors.append(f"Reported objective ({eff_objective}) {reported!r} differs from recalculated {recalculated_objective!r}")
+
     valid = not errors
-    return SchedulingValidationReport("VALID" if valid else "INVALID", valid, valid,
-                                      makespan, integrity, consistent, errors)
+    return SchedulingValidationReport(
+        "VALID" if valid else "INVALID",
+        valid,
+        valid,
+        recalculated_objective,
+        integrity,
+        consistent,
+        errors,
+        eff_objective,
+        metrics,
+    )
 
 
 def estimate_exact_complexity(p: SchedulingProblem) -> int:
@@ -334,7 +463,19 @@ def _schedule(p: SchedulingProblem, order: List[Tuple[str, str]]) -> List[Schedu
     return jobs
 
 
-def solve_scheduling_exact(p: SchedulingProblem, safety_bound: int = EXACT_SAFETY_BOUND) -> SchedulingCandidate:
+def solve_scheduling_exact(
+    p: SchedulingProblem,
+    safety_bound: int = EXACT_SAFETY_BOUND,
+    objective: str = "makespan",
+) -> SchedulingCandidate:
+    eff_obj = normalize_scheduling_objective(objective)
+    if eff_obj not in ("makespan", "min_total_tardiness", "min_weighted_tardiness"):
+        raise SolverExecutionError(f"Unsupported scheduling objective: {objective!r}")
+    if eff_obj in ("min_total_tardiness", "min_weighted_tardiness"):
+        if p.due_dates is None or set(p.jobs) - set(p.due_dates):
+            missing = sorted(set(p.jobs) - set(p.due_dates or {}))
+            raise ProblemValidationError(f"Scheduling tardiness objective requires due dates for all jobs; missing: {missing}")
+
     estimate = estimate_exact_complexity(p)
     if estimate > min(safety_bound, EXACT_SAFETY_BOUND):
         raise SolverExecutionError(f"Scheduling exact safety bound exceeded: {estimate} > {min(safety_bound, EXACT_SAFETY_BOUND)}")
@@ -344,12 +485,20 @@ def solve_scheduling_exact(p: SchedulingProblem, safety_bound: int = EXACT_SAFET
     windows = {m: _windows(p.machine_calendars[m]) for m in p.machines} if p.machine_calendars is not None else None
     budget = [0]
 
+    def eval_schedule(schedule: List[ScheduledJob]) -> float:
+        if eff_obj == "makespan":
+            return max(x.completion_time for x in schedule)
+        elif eff_obj == "min_total_tardiness":
+            return sum(max(0 if p.machine_calendars is not None else 0.0, x.completion_time - p.due_dates[x.job_id]) for x in schedule)
+        else:
+            return sum(p.priority_weight(x.job_id) * max(0 if p.machine_calendars is not None else 0.0, x.completion_time - p.due_dates[x.job_id]) for x in schedule)
+
     if windows is not None:
         def calendar_visit(remaining: frozenset[str], schedule: List[ScheduledJob], available: Dict[str, int]) -> None:
             nonlocal best, best_key, leaves
             if not remaining:
                 leaves += 1
-                value = max(x.completion_time for x in schedule)
+                value = eval_schedule(schedule)
                 key = (value, tuple((x.job_id, x.machine_id, x.start_time) for x in schedule))
                 if best_key is None or key < best_key:
                     best, best_key = schedule, key
@@ -364,16 +513,30 @@ def solve_scheduling_exact(p: SchedulingProblem, safety_bound: int = EXACT_SAFET
         calendar_visit(frozenset(p.jobs), [], {m: 0 for m in p.machines})
         if best is None:
             raise SolverExecutionError("NO_FEASIBLE_SCHEDULE: complete exact calendar search")
-        return SchedulingCandidate(best, "exact_reference", "OPTIMAL", best_key[0],
-                                   {"method": "exhaustive_order_and_machine_enumeration", "estimated_complexity": estimate,
-                                    "schedules_evaluated": leaves, "window_accesses": budget[0], "search_complete": True})
+        makespan_val = max(x.completion_time for x in best)
+        return SchedulingCandidate(
+            best,
+            "exact_reference",
+            "OPTIMAL",
+            reported_makespan=makespan_val,
+            metadata={
+                "method": "exhaustive_order_and_machine_enumeration",
+                "estimated_complexity": estimate,
+                "schedules_evaluated": leaves,
+                "window_accesses": budget[0],
+                "search_complete": True,
+                "objective_name": eff_obj,
+            },
+            objective_name=eff_obj,
+            reported_objective=best_key[0],
+        )
 
     def visit(remaining: frozenset[str], order: List[Tuple[str, str]]) -> None:
         nonlocal best, best_key, leaves
         if not remaining:
             leaves += 1
             schedule = _schedule(p, order)
-            value = max(x.completion_time for x in schedule)
+            value = eval_schedule(schedule)
             key = (value, tuple((x.job_id, x.machine_id, x.start_time) for x in schedule))
             if best_key is None or key < best_key:
                 best, best_key = schedule, key
@@ -383,9 +546,22 @@ def solve_scheduling_exact(p: SchedulingProblem, safety_bound: int = EXACT_SAFET
                 visit(remaining - {j}, order + [(j, m)])
 
     visit(frozenset(p.jobs), [])
-    return SchedulingCandidate(best or [], "exact_reference", "OPTIMAL", best_key[0],
-                               {"method": "exhaustive_order_and_machine_enumeration", "estimated_complexity": estimate,
-                                "schedules_evaluated": leaves, "safety_bound": EXACT_SAFETY_BOUND})
+    makespan_val = max(x.completion_time for x in best) if best else 0.0
+    return SchedulingCandidate(
+        best or [],
+        "exact_reference",
+        "OPTIMAL",
+        reported_makespan=makespan_val,
+        metadata={
+            "method": "exhaustive_order_and_machine_enumeration",
+            "estimated_complexity": estimate,
+            "schedules_evaluated": leaves,
+            "safety_bound": EXACT_SAFETY_BOUND,
+            "objective_name": eff_obj,
+        },
+        objective_name=eff_obj,
+        reported_objective=best_key[0] if best_key is not None else None,
+    )
 
 
 def solve_scheduling_heuristic(p: SchedulingProblem) -> SchedulingCandidate:
@@ -438,6 +614,18 @@ def solve_scheduling_cp_sat(
         raise SolverExecutionError("Failed to initialize Google OR-Tools CP-SAT model engine.")
 
     cfg = dict(config or {})
+    raw_objective = cfg.get("objective", "makespan")
+    eff_obj = normalize_scheduling_objective(raw_objective)
+    if eff_obj not in ("makespan", "min_total_tardiness", "min_weighted_tardiness"):
+        raise SolverExecutionError(f"Unsupported scheduling objective: {raw_objective!r}")
+
+    if eff_obj in ("min_total_tardiness", "min_weighted_tardiness"):
+        if p.due_dates is None or set(p.jobs) - set(p.due_dates):
+            missing = sorted(set(p.jobs) - set(p.due_dates or {}))
+            raise ProblemValidationError(
+                f"Scheduling tardiness objective requires due dates for all jobs; missing: {missing}"
+            )
+
     time_limit_raw = cfg.get("time_limit", cfg.get("max_time_in_seconds", DEFAULT_CP_SAT_TIME_LIMIT))
     try:
         time_limit = float(time_limit_raw)
@@ -469,7 +657,8 @@ def solve_scheduling_cp_sat(
         )
 
     model = cp_model.CpModel()
-    scale = 1
+    time_scale = 1
+    weight_scale = 1
 
     if p.machine_calendars is not None:
         horizon = p.horizon
@@ -478,6 +667,14 @@ def solve_scheduling_cp_sat(
         assigned: Dict[Tuple[str, str], Any] = {}
         job_start_vars: Dict[Tuple[str, str], Any] = {}
         job_end_vars: Dict[Tuple[str, str], Any] = {}
+
+        if eff_obj == "min_weighted_tardiness":
+            weights_list = [p.priority_weight(j) for j in p.jobs]
+            weight_scale, scaled_weights_map = compute_exact_integer_scaling(weights_list)
+            scaled_weights = {j: scaled_weights_map[p.priority_weight(j)] for j in p.jobs}
+        else:
+            weight_scale = 1
+            scaled_weights = {j: 1 for j in p.jobs}
 
         for j in p.jobs:
             rel = int(p.release(j))
@@ -538,26 +735,53 @@ def solve_scheduling_cp_sat(
             if machine_intervals[m]:
                 model.AddNoOverlap(machine_intervals[m])
 
-        makespan_var = model.NewIntVar(0, horizon, "makespan")
-        for j in p.jobs:
-            for m in p.eligible(j):
-                if (j, m) in assigned:
-                    model.Add(makespan_var >= job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
-        model.Minimize(makespan_var)
+        if eff_obj == "makespan":
+            makespan_var = model.NewIntVar(0, horizon, "makespan")
+            for j in p.jobs:
+                for m in p.eligible(j):
+                    if (j, m) in assigned:
+                        model.Add(makespan_var >= job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
+            model.Minimize(makespan_var)
+        else:
+            tardiness_terms = []
+            for j in p.jobs:
+                j_end = model.NewIntVar(0, horizon, f"completion_{j}")
+                for m in p.eligible(j):
+                    if (j, m) in assigned:
+                        model.Add(j_end == job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
+                d_j = int(p.due_dates[j])
+                t_var = model.NewIntVar(0, horizon, f"tardiness_{j}")
+                model.Add(t_var >= j_end - d_j)
+                model.Add(t_var >= 0)
+                tardiness_terms.append(scaled_weights[j] * t_var)
+            model.Minimize(sum(tardiness_terms))
 
     else:
         all_times = [p.release(j) for j in p.jobs]
         for j in p.jobs:
             for m in p.eligible(j):
                 all_times.append(p.processing_times[j][m])
-        scale, scaled_times = compute_exact_integer_scaling(all_times)
+        if p.due_dates is not None:
+            for j in p.jobs:
+                if j in p.due_dates:
+                    all_times.append(p.due_dates[j])
+        time_scale, scaled_times = compute_exact_integer_scaling(all_times)
         scaled_release = {j: scaled_times[p.release(j)] for j in p.jobs}
         scaled_durations = {j: {m: scaled_times[p.processing_times[j][m]] for m in p.eligible(j)} for j in p.jobs}
         max_rel = max(scaled_release.values(), default=0)
         sum_dur = sum(max(scaled_durations[j][m] for m in p.eligible(j)) for j in p.jobs)
-        upper_bound = max_rel + sum_dur
+        max_due = max([scaled_times[p.due_dates[j]] for j in p.jobs if j in p.due_dates], default=0) if p.due_dates else 0
+        upper_bound = max_rel + sum_dur + max_due
         if upper_bound <= 0:
             upper_bound = 1
+
+        if eff_obj == "min_weighted_tardiness":
+            weights_list = [p.priority_weight(j) for j in p.jobs]
+            weight_scale, scaled_weights_map = compute_exact_integer_scaling(weights_list)
+            scaled_weights = {j: scaled_weights_map[p.priority_weight(j)] for j in p.jobs}
+        else:
+            weight_scale = 1
+            scaled_weights = {j: 1 for j in p.jobs}
 
         assigned = {}
         job_start_vars = {}
@@ -584,11 +808,24 @@ def solve_scheduling_cp_sat(
             if machine_intervals[m]:
                 model.AddNoOverlap(machine_intervals[m])
 
-        makespan_var = model.NewIntVar(0, upper_bound, "makespan")
-        for j in p.jobs:
-            for m in p.eligible(j):
-                model.Add(makespan_var >= job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
-        model.Minimize(makespan_var)
+        if eff_obj == "makespan":
+            makespan_var = model.NewIntVar(0, upper_bound, "makespan")
+            for j in p.jobs:
+                for m in p.eligible(j):
+                    model.Add(makespan_var >= job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
+            model.Minimize(makespan_var)
+        else:
+            tardiness_terms = []
+            for j in p.jobs:
+                j_end = model.NewIntVar(0, upper_bound, f"completion_{j}")
+                for m in p.eligible(j):
+                    model.Add(j_end == job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
+                d_j = scaled_times[p.due_dates[j]]
+                t_var = model.NewIntVar(0, upper_bound, f"tardiness_{j}")
+                model.Add(t_var >= j_end - d_j)
+                model.Add(t_var >= 0)
+                tardiness_terms.append(scaled_weights[j] * t_var)
+            model.Minimize(sum(tardiness_terms))
 
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = time_limit
@@ -615,20 +852,32 @@ def solve_scheduling_cp_sat(
                 start_val = int(raw_start)
                 end_val = int(raw_end)
             else:
-                start_val = float(raw_start) / scale
-                end_val = float(raw_end) / scale
+                start_val = float(raw_start) / time_scale
+                end_val = float(raw_end) / time_scale
             scheduled_jobs.append(ScheduledJob(j, chosen_m, start_val, end_val))
 
         scheduled_jobs.sort(key=lambda x: (x.start_time, x.completion_time, x.machine_id, x.job_id))
-        raw_makespan = solver.ObjectiveValue()
-        reported_makespan = int(raw_makespan) if p.machine_calendars is not None else (float(raw_makespan) / scale)
+        makespan_val = max((x.completion_time for x in scheduled_jobs), default=0.0)
+        raw_obj = solver.ObjectiveValue()
+        total_divisor = time_scale * weight_scale
+
+        if eff_obj == "makespan":
+            reported_makespan = int(raw_obj) if p.machine_calendars is not None else (float(raw_obj) / time_scale)
+            reported_objective = reported_makespan
+        elif eff_obj == "min_total_tardiness":
+            reported_makespan = makespan_val
+            reported_objective = int(raw_obj) if p.machine_calendars is not None else (float(raw_obj) / time_scale)
+        else:
+            reported_makespan = makespan_val
+            reported_objective = int(raw_obj) if (p.machine_calendars is not None and total_divisor == 1) else (float(raw_obj) / total_divisor)
+
         raw_bound = solver.BestObjectiveBound()
-        best_bound = float(raw_bound) if p.machine_calendars is not None else (float(raw_bound) / scale)
+        best_bound = float(raw_bound) / total_divisor
 
         is_optimal = (status == cp_model.OPTIMAL)
         solver_status = "OPTIMAL" if is_optimal else "FEASIBLE"
-        gap = 0.0 if is_optimal else (abs(reported_makespan - best_bound) if (reported_makespan is not None and best_bound is not None) else None)
-        gap_pct = 0.0 if is_optimal else ((gap / reported_makespan * 100.0) if (gap is not None and reported_makespan and reported_makespan > 0) else None)
+        gap = 0.0 if is_optimal else (abs(reported_objective - best_bound) if (reported_objective is not None and best_bound is not None) else None)
+        gap_pct = 0.0 if is_optimal else ((gap / reported_objective * 100.0) if (gap is not None and reported_objective and reported_objective > 0) else None)
 
         metadata = {
             "solver_id": CP_SAT_SOLVER_ID,
@@ -642,7 +891,11 @@ def solve_scheduling_cp_sat(
             "deterministic_seed": seed,
             "worker_count": num_workers,
             "proven_optimality_status": "PROVEN_OPTIMAL" if is_optimal else "FEASIBLE",
-            "integer_scaling_factor": scale,
+            "integer_scaling_factor": time_scale,
+            "integer_time_scaling_factor": time_scale,
+            "integer_weight_scaling_factor": weight_scale,
+            "objective_name": eff_obj,
+            "reported_makespan": makespan_val,
         }
         candidate = SchedulingCandidate(
             scheduled_jobs=scheduled_jobs,
@@ -650,8 +903,10 @@ def solve_scheduling_cp_sat(
             solver_status=solver_status,
             reported_makespan=reported_makespan,
             metadata=metadata,
+            objective_name=eff_obj,
+            reported_objective=reported_objective,
         )
-        report = validate_scheduling_candidate(p, candidate)
+        report = validate_scheduling_candidate(p, candidate, objective=eff_obj)
         if report.validation_status != "VALID":
             raise SolutionValidationError(
                 f"CP-SAT scheduling solution failed independent validation: {report.error_messages}"

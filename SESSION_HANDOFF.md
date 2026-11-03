@@ -6,39 +6,29 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Antigravity) ve insan mühendis
 
 ## 1. Aktif Görev ve Kapsam
 
-- **Aktif Görev Kimliği:** `TASK_P3_S1_CPSAT_SCHEDULING`
-- **İlgili GitHub Issue:** [Issue #72](https://github.com/itopall/QIT/issues/72) (`[P3/S1] Paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru`)
-- **İlgili GitHub PR:** [Pull Request #73](https://github.com/itopall/QIT/pull/73) (`feat(p3-s1): paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru (#72)`) — dal: `task/TASK_P3_S1_CPSAT_SCHEDULING` (MERGE EDİLMEYECEK; İnsan operatör onayında).
-- **Temel Alınan Git Commit:** `a61a02cc5ad3ebeaf2e2e38f9ae854a89945249d` (`origin/main` güncel HEAD SHA — PR #68 merge noktası).
+- **Aktif Görev Kimliği:** `TASK_P3_S2_DUE_DATES`
+- **İlgili GitHub Issue:** [Issue #74](https://github.com/itopall/QIT/issues/74) (`[P3/S2] Üretim çizelgelemede teslim tarihi, gecikme cezası ve ağırlıklı amaç fonksiyonu`)
+- **İlgili GitHub PR:** Taslak PR açılacak (MERGE EDİLMEYECEK; İnsan operatör onayında).
+- **Temel Alınan Git Commit:** `023bc52284e4febf7592316b9c25372cf76b32c7` (`origin/main` güncel HEAD SHA — PR #73 squash merge noktası).
 - **Kapsam ve Uygulama:**
-  - `qit_solver/scheduling.py`: `solve_scheduling_cp_sat` fonksiyonu geliştirildi. Hem klasik v1 (`release_times`, `job_eligibility`, makineye bağlı işlem süreleri) hem de v2 takvimli (`available`, `maintenance`, `horizon`) kısıtlar CP-SAT interval değişkenleri (`NewOptionalIntervalVar`, `AddNoOverlap`) ile modellendi. Pencerelerin bölünmezliği ve bakım pencereleriyle çakışmasızlık sağlandı.
-  - `qit_solver/adapter.py`: `CPSATSolverAdapter` `supported_problem_families` kümesine `"parallel_machine_scheduling"` eklendi; `can_solve` ve `solve` metotları çizelgeleme için `solve_scheduling_cp_sat`'a yönlendirildi.
-  - `qit_solver/scheduling_service.py`: `scheduling_competition` ve `solve_scheduling` içinde `cp_sat` desteği güvenli şekilde sağlandı; mevcut varsayılanlar (`exact_reference` ve `classical_heuristic`) bozulmadı. `cp_sat` sonuçları için OPTIMAL durumda `_mint_exact_execution_proof` üretildi.
-  - `qit_solver/optimality.py`: `proof_status` CP-SAT çizelgeleme sonuçları için doğrulanmış makespan ve best bound üzerinden `PROVEN_OPTIMAL` sertifikasyonunu destekledi; sahte/injected adaylar fail-closed `NONE` döndürdü.
-  - `qit_solver/api.py` & `qit_solver/service.py`: `/v1/solve`, `/v1/capabilities` ve CLI `python3 -m qit_solver solve ... --solver cp_sat` uçtan uca bağlandı.
-  - **ChatGPT REWORK İncelemesi Doğrulamaları:**
-    1. *Gerçek CP-SAT FEASIBLE Durumu:* Zaman aşımı altında geçerli çizelge bulunmasına rağmen optimalitenin kanıtlanamadığı (`gap > 0`) senaryolarda çözücü durumunun `FEASIBLE`, `is_optimal=False`, bağımsız doğrulayıcının `VALID`, servis çıktısının `execution_proof=None`, optimalite kanıtının `NO_PROOF` (`NONE`) ve HTTP API kanıt sınıfının `VALIDATED_FEASIBLE_CP_SAT` kaldığı doğrulandı.
-    2. *Gerçek CP-SAT UNKNOWN / Zaman Aşımı Durumu:* Zaman aşımı öncesinde hiçbir uygulanabilir çizelge bulunamadığı durumlarda `TIMEOUT_UNKNOWN` hatası üretildiği ve HTTP API düzeyinde HTTP 504 `solver_timeout` (`status=TIMEOUT`) döndürüldüğü doğrulandı.
-    3. *Optimalite Kanıtı Anti-Elevation ve Savunma:* `_mint_exact_execution_proof`'un FEASIBLE ve yetkisiz adapter durumlarında `None` döndürmesi, kurcalanmış `solver_status`, sahte `is_optimal`, uydurma bounds, enjekte adaylar (`INJECTED_CANDIDATE`) ve proof transplantasyonu girişimlerinin fail-closed olarak `NO_PROOF` ile reddedildiği test edildi.
+  - `qit_solver/scheduling.py`: `SchedulingProblem` veri modeline `priority_weights` alanı eklendi (`priority_weight` metoduyla birlikte). Negatif ağırlıklar ve bilinmeyen işler için `ProblemValidationError` fırlatılır; sıfır ağırlık geçerlidir.
+  - `solve_scheduling_cp_sat`: `config["objective"]` parametresi üzerinden `min_weighted_tardiness` ($\sum w_j \max(0, C_j - d_j)$) ve `min_total_tardiness` ($\sum \max(0, C_j - d_j)$) amaç fonksiyonları desteklendi. Gecikme amaçları seçildiğinde tüm işler için teslim tarihi zorunlu kılındı (fail-closed; eksik due date durumunda `ProblemValidationError`). Erken bitiş cezası eklenmedi.
+  - `compute_exact_integer_scaling`: Float süreler, teslim tarihleri ve öncelik ağırlıkları için kayıpsız ölçekleme sağlandı. Takvimli (`machine_calendars`) modellerde bakım ve pencere kısıtlarıyla gecikme hesabı korundu.
+  - `solve_scheduling_exact`: Küçük problemler için exact reference exhaustive aramasına `objective` desteği eklendi; CP-SAT ile oracle çapraz doğrulaması sağlandı.
+  - `validate_scheduling_candidate`: Seçilen amaca göre bağımsız `recalculated_objective` hesaplaması, `job_tardiness`, `tardy_jobs_count`, `total_tardiness`, `weighted_tardiness` metrikleri üretimi ve bildirilen amaçla uyuşmazlıkta `OBJECTIVE_INTEGRITY_MISMATCH` fail-closed reddi sağlandı.
+  - `qit_solver/intake.py`: `priority_weights` (ve `weights`/`tardiness_weights`/`job_weights` aliasları) ve yeni çizelgeleme amaçları (`min_total_tardiness`, `min_weighted_tardiness`) intake sözlüğüne eklendi.
+  - `qit_solver/adapter.py`, `scheduling_service.py`, `service.py`: Çoklu çözücü orkestrasyonunda seçilen amaca göre aday değerlendirme ve sonuç üretimi sağlandı.
+  - `qit_solver/api.py`, `http_worker.py`, `cli.py`: `/v1/capabilities` rotasında yeni amaçlar listelendi; `/v1/solve` ve CLI `--objective` parametreleriyle uçtan uca gecikme optimizasyonu bağlandı.
 - **Doğrulanmış Test Kanıtları (2026-11-03):**
-  - **Hedef Test Paketi (`tests/test_p3_s1_cpsat_scheduling.py`):** **16/16 PASS** (13 temel + 3 REWORK hedefli regresyon testi).
-  - **Hedef Regresyon Testleri:** **376/376 PASS** (`tests/test_scheduling.py`, `tests/test_sci01d_execution_bound_proof.py`, `tests/test_cp_sat_solver.py`, `tests/test_api.py`, `tests/test_scheduling_csv_export.py`, `tests/test_solver_competition.py`, `tests/test_solver_foundation.py`, `tests/test_task27b_calendar.py`, `tests/test_task27ca_v2.py`, `tests/test_sci01_optimality_evidence.py`, `tests/test_sci01b_proof_trust_boundary.py`).
-  - **Tam Regresyon:** `python3 -m pytest tests/ -q` — **1277 PASS / 1 SKIP / 0 FAIL** (607.38 s).
-  - **Sentetik Performans Ölçümü (Linux x86_64, 14 physical/20 logical CPU, 24 GB RAM):**
-    - 10 iş / 3 makine (Klasik): 0.1745s, OPTIMAL, makespan 27.0, best_bound 27.0, gap 0.0, VALID.
-    - 10 iş / 3 makine (Takvimli v2): 0.0157s, OPTIMAL, makespan 34, best_bound 34.0, gap 0.0, VALID.
-    - 20 iş / 3 makine (Klasik): 0.1247s, OPTIMAL, makespan 49.0, best_bound 49.0, gap 0.0, VALID.
-    - 20 iş / 5 makine (Takvimli v2): 0.0774s, OPTIMAL, makespan 30, best_bound 30.0, gap 0.0, VALID.
-    - 30 iş / 5 makine (Klasik): 1.4805s, OPTIMAL, makespan 34.0, best_bound 34.0, gap 0.0, VALID.
-    - 30 iş / 5 makine (Takvimli v2): 1.9582s, OPTIMAL, makespan 35, best_bound 35.0, gap 0.0, VALID.
-    - 50 iş / 5 makine (Klasik, time_limit=20s): 20.0063s, FEASIBLE (optimalite kanıtlanamadı), makespan 59.0, best_bound 31.0, gap 28.0 (gap %47.46), VALID.
-    - 50 iş / 10 makine (Takvimli v2, time_limit=20s): 7.7100s, OPTIMAL, makespan 22, best_bound 22.0, gap 0.0, VALID.
+  - **Hedef Test Paketi (`tests/test_p3_s2_due_dates_tardiness.py`):** **14/14 PASS** (şema doğrulaması, negatif/bilinmeyen ret, gecikme amaçlarında eksik teslim tarihi fail-closed ret, makespan vs gecikme trade-off kanıtı, öncelik ağırlıklarının iş sırasını tersine çevirmesi kanıtı, takvimli bakım/horizon kısıtları altında gecikme, kayıpsız float scaling, bağımsız validatör ve mismatch tespiti, makespan kanıtının tardiness'a yükseltilememesi anti-elevation, exhaustive exact oracle çapraz doğrulama, API/CLI uçtan uca testleri, 10-30 iş sentetik pilot karşılaştırması).
+  - **Hedef Regresyon Testleri:** **132/132 PASS** (`tests/test_p3_s2_due_dates_tardiness.py`: 14/14, `tests/test_p3_s1_cpsat_scheduling.py`: 16/16, `tests/test_scheduling.py`: 46/46, `tests/test_scheduling_csv_export.py`: 15/15, `tests/test_intake.py`: 41/41).
+  - **Tam Regresyon:** `python3 -m pytest tests/ -q` — **1291 PASS / 1 SKIP / 0 FAIL** (586.33 s).
 - **Ayrı Açık Kusur / Risk:**
   - [Issue #25](https://github.com/itopall/QIT/issues/25): 128 MiB HTTP worker 504 timeout / 500-507 beklentisi uyuşmazlığı (**AÇIK / OPEN**).
 
 ---
 
-## 2. Tarihsel P2-B/S3 Doğrulama ve Test Kanıtları (Merge Edilen PR #27 — 0e3f655)
+## 2. Tarihsel P3/S1 Doğrulama ve Test Kanıtları (Merge Edilen PR #73 — 023bc52)
 
 > [!NOTE]
 > Bu testler bu dokümantasyon senkronizasyonu görevinde (`TASK_P2B_CANONICAL_STATE_SYNC_ISSUE67`) yeniden koşulmamıştır (`NOT_RUN`). PR #27 (`0e3f655453e75d33224401931c74fbc63f123d92`) kapsamında doğrulanıp merge edilen tarihsel test kanıtlarıdır; kalıcı normatif durum [`PROJECT_STATE.md`](PROJECT_STATE.md) Bölüm 2 altında korunmaktadır.

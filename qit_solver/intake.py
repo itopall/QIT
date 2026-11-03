@@ -34,12 +34,23 @@ SCHED_FIELDS = {"jobs": "jobs", "operations": "jobs", "machines": "machines",
                 "durations": "processing_times", "job_eligibility": "job_eligibility",
                 "eligible_machines": "job_eligibility", "release_times": "release_times",
                 "available_from": "release_times", "due_dates": "due_dates",
-                "deadlines": "due_dates", "machine_calendars": "machine_calendars",
+                "deadlines": "due_dates", "priority_weights": "priority_weights",
+                "weights": "priority_weights", "tardiness_weights": "priority_weights",
+                "job_weights": "priority_weights",
+                "machine_calendars": "machine_calendars",
                 "horizon": "horizon", "time_unit": "time_unit"}
 RA_EVIDENCE = set(RA_FIELDS) - {"resources", "metadata"}
 SCHED_EVIDENCE = set(SCHED_FIELDS) - {"machines"}
-OBJECTIVES = {RA: {"total_cost": "total_cost", "min_total_cost": "total_cost", "minimize_total_cost": "total_cost"},
-              SCHEDULING: {"makespan": "makespan", "min_makespan": "makespan", "minimize_makespan": "makespan"}}
+OBJECTIVES = {
+    RA: {"total_cost": "total_cost", "min_total_cost": "total_cost", "minimize_total_cost": "total_cost"},
+    SCHEDULING: {
+        "makespan": "makespan", "min_makespan": "makespan", "minimize_makespan": "makespan",
+        "min_total_tardiness": "min_total_tardiness", "total_tardiness": "min_total_tardiness",
+        "minimize_total_tardiness": "min_total_tardiness", "tardiness": "min_total_tardiness",
+        "min_weighted_tardiness": "min_weighted_tardiness", "weighted_tardiness": "min_weighted_tardiness",
+        "minimize_weighted_tardiness": "min_weighted_tardiness",
+    },
+}
 FAMILY_ALIASES = {RA: RA, "resource_allocation": RA, SCHEDULING: SCHEDULING,
                   "scheduling": SCHEDULING}
 REQUIRED = {RA: ("problem_id", "tasks", "resources", "capacities", "cost_matrix"),
@@ -236,6 +247,7 @@ def intake(data: Any, *, strict: bool = False) -> IntakeResult:
                 job_eligibility=normalized.get("job_eligibility"),
                 release_times=normalized.get("release_times"),
                 due_dates=normalized.get("due_dates"),
+                priority_weights=normalized.get("priority_weights"),
                 machine_calendars=normalized.get("machine_calendars") if normalized.get("machine_calendars") is not None else _calendar_or_none(normalized),
                 horizon=normalized.get("horizon"), time_unit=normalized.get("time_unit"))
     except (ProblemValidationError, TypeError, ValueError, KeyError) as exc:

@@ -623,7 +623,15 @@ def _solve_options(body: dict[str, Any], problem: Any) -> dict[str, Any]:
         capability = registry.get(solver_id).can_solve(problem)
         if not capability.can_solve:
             raise APIError("UNSUPPORTED_CAPABILITY", capability.reason or "Unsupported capability", 422)
-    return {"solver_id": solver_id, "quantum_config": body.get("quantum"), "cp_sat_config": body.get("cp_sat")}
+    cp_sat = dict(body.get("cp_sat") or {})
+    if "objective" in body and "objective" not in cp_sat:
+        cp_sat["objective"] = body["objective"]
+    return {
+        "solver_id": solver_id,
+        "quantum_config": body.get("quantum"),
+        "cp_sat_config": cp_sat if cp_sat else None,
+        "objective": body.get("objective"),
+    }
 
 
 @app.get("/health")
@@ -1166,7 +1174,7 @@ async def model(request: Request) -> JSONResponse:
 
 @app.post("/v1/solve")
 async def solve_canonical(request: Request) -> JSONResponse:
-    body = await _envelope(request, {"problem", "solver", "quantum", "cp_sat", "include_evidence"})
+    body = await _envelope(request, {"problem", "solver", "quantum", "cp_sat", "include_evidence", "objective"})
     try:
         problem = parse_problem_dict(body["problem"])
         options = _solve_options(body, problem)
@@ -1184,7 +1192,7 @@ async def solve_canonical(request: Request) -> JSONResponse:
 
 @app.post("/v1/solve-intake")
 async def solve_from_intake(request: Request) -> JSONResponse:
-    body = await _envelope(request, {"problem", "solver", "strict", "quantum", "cp_sat"})
+    body = await _envelope(request, {"problem", "solver", "strict", "quantum", "cp_sat", "objective"})
     try:
         modeled = intake(body["problem"], strict=body.get("strict", False))
         if modeled.status != "READY":
