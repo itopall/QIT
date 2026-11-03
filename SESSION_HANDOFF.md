@@ -8,7 +8,7 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Antigravity) ve insan mühendis
 
 - **Aktif Görev Kimliği:** `TASK_P2B_CANONICAL_STATE_SYNC_ISSUE67`
 - **İlgili GitHub Issue:** [Issue #67](https://github.com/itopall/QIT/issues/67) (`[P2-B/HANDOFF] Kanonik durum belgelerini PR #27 merge kaydıyla senkronize et`)
-- **İlgili GitHub PR:** Hazırlanan taslak PR — `task/TASK_P2B_ISSUE67_STATE_SYNC` dalı (Taslak / Draft PR; MERGE EDİLMEYECEK).
+- **İlgili GitHub PR:** [Pull Request #68](https://github.com/itopall/QIT/pull/68) — `task/TASK_P2B_ISSUE67_STATE_SYNC` dalı (Taslak / Draft PR; MERGE EDİLMEYECEK).
 - **Temel Alınan Git Commit:** `a519fefb138fc8d06aec787895492ac027aa853b` (`origin/main` güncel HEAD SHA — PR #35 merge noktası).
 - **Doğrulanan ve Merge Edilen P2-B Teslimatları:**
   - **P2-B/S1:** [Pull Request #22](https://github.com/itopall/QIT/pull/22) (`task/TASK_P2B_S1_PILOT_UI_GUIDE`) — **MERGED** (`7938da8b9876362af78f0b89d3e60adfb3e1c89f`, `merged_at`: `2026-10-29T11:48:43Z`; [Issue #21](https://github.com/itopall/QIT/issues/21) CLOSED).
@@ -87,9 +87,11 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Antigravity) ve insan mühendis
    - Sıradaki Karar Kapıları'na P2-B/S1, S2, S3 merge SHA'ları ve P2-B Pilot Dağıtım Hazırlığı koşullu kapısı eklendi.
 2. `SESSION_HANDOFF.md`:
    - Aktif görev `TASK_P2B_CANONICAL_STATE_SYNC_ISSUE67` olarak güncellendi.
+   - Gerçek PR #68 bağlantısı devir belgesine eklendi.
    - PR #27, PR #31 ve PR #35 merge bilgileri ve canlı GitHub kanıtları kaydedildi.
    - Issue #66 `CONDITIONAL` durumu ve Issue #25 açık kusur takibi devir belgesine işlendi.
    - Tarihsel P2-B/S3 ve M3 kanıtları eksiksiz korundu.
+   - Tamamlanan adımlar güncellendi.
 3. `PROJECT_STATUS.md`:
    - PR #35 taslak ibaresi kaldırıldı; merge edilmiş olarak güncellendi.
    - Issue #67 senkronizasyon görevi eklendi.
@@ -100,6 +102,6 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Antigravity) ve insan mühendis
 
 ## 6. Sıradaki Somut Adımlar ve Karar Kapıları
 
-1. **Taslak (Draft) PR Açılması:** `task/TASK_P2B_ISSUE67_STATE_SYNC` dalı üzerinden GitHub'a push yapılıp Draft PR oluşturulur; **kesinlikle merge yapılmaz**.
-2. **Issue #67 Sonuç Raporu:** GitHub Issue #67 altına Türkçe sonuç raporu ve PR bağlantısı yorumlanır.
-3. **İnsan Operatör İncelemesi:** İnsan operatör ve ChatGPT incelemesi (`READY_FOR_REVIEW`) beklenir.
+1. **Taslak (Draft) PR Açılması:** [Pull Request #68](https://github.com/itopall/QIT/pull/68) açıldı (`task/TASK_P2B_ISSUE67_STATE_SYNC` dalı) — **TAMAMLANDI**.
+2. **Issue #67 Sonuç Raporu:** GitHub Issue #67 altına Türkçe sonuç ve durum raporu iletildi — **TAMAMLANDI**.
+3. **İnsan Operatör İncelemesi ve Karar Kapısı:** `READY_FOR_REVIEW` statüsünde insan operatör ve ChatGPT incelemesi beklenmektedir; operatör onayı olmadan kesinlikle merge yapılmaz.
