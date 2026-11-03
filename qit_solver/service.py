@@ -398,7 +398,7 @@ def solve(
         return solve_scheduling(problem, solver_id=solver_id, candidate=candidate,
                                 threshold=threshold, safety_guard=safety_guard,
                                 allow_unsafe_exact=allow_unsafe_exact, registry=registry,
-                                include_quantum=include_quantum)
+                                include_quantum=include_quantum, cp_sat_config=cp_sat_config)
     if not isinstance(problem, ResourceAllocationProblem):
         raise ProblemValidationError(f"Unsupported problem type {getattr(problem, 'problem_type', None)!r}")
     if candidate is not None and not isinstance(candidate, CandidateAssignment):

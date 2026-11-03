@@ -151,7 +151,7 @@ def proof_status(problem: Any, result: Any, report: Any) -> str:
         if not metadata.get("is_optimal"):
             return NO_PROOF
         best_bound = metadata.get("best_objective_bound")
-        recalc_obj = data.get("recalculated_objective")
+        recalc_obj = data.get("recalculated_objective", data.get("objective_value"))
         if best_bound is None or recalc_obj is None:
             return NO_PROOF
         if abs(best_bound - recalc_obj) > 1e-4:

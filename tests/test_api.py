@@ -50,7 +50,7 @@ def test_health_capabilities_openapi(client):
     assert set(caps["family_solver_capabilities"]["constrained_resource_allocation"]) == {
         "exact_reference", "classical_heuristic", "quantum_local", "cp_sat"}
     assert set(caps["family_solver_capabilities"]["parallel_machine_scheduling"]) == {
-        "exact_reference", "classical_heuristic"}
+        "exact_reference", "classical_heuristic", "cp_sat"}
 
 
 def test_model_isolation_both_families(client):
