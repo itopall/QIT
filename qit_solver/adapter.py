@@ -91,7 +91,9 @@ class ExactReferenceAdapter(SolverAdapter):
         config: Optional[Dict[str, Any]] = None,
     ) -> CandidateAssignment:
         if problem.problem_type == "parallel_machine_scheduling":
-            return solve_scheduling_exact(problem)
+            cfg = config or {}
+            obj = cfg.get("objective", "makespan")
+            return solve_scheduling_exact(problem, objective=obj)
         candidate = solve_exact_reference(problem)
         # Ensure solver provenance is explicit and immutable
         return CandidateAssignment(

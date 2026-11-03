@@ -187,6 +187,7 @@ def solve_competition(
     quantum_config: Optional[Dict[str, Any]] = None,
     cp_sat_config: Optional[Dict[str, Any]] = None,
     prefer_cp_sat: bool = True,
+    **unused: Any,
 ) -> CompetitionResult:
     """Execute multi-solver competition according to structured execution plan.
 
@@ -202,7 +203,7 @@ def solve_competition(
         return scheduling_competition(problem, requested_mode=requested_mode, threshold=threshold,
                                       safety_guard=safety_guard, allow_unsafe_exact=allow_unsafe_exact,
                                       registry=registry, candidate_pool_injected=candidate_pool_injected,
-                                      include_quantum=include_quantum)
+                                      include_quantum=include_quantum, cp_sat_config=cp_sat_config, **unused)
     if registry is None:
         registry = create_default_registry()
     if requested_mode in CONTROL_SOLVER_IDS and not registry.has(requested_mode):
@@ -369,6 +370,7 @@ def solve(
     quantum_config: Optional[Dict[str, Any]] = None,
     cp_sat_config: Optional[Dict[str, Any]] = None,
     prefer_cp_sat: bool = True,
+    **unused: Any,
 ) -> SolverResult:
     """Solve a canonical problem, independently validate the candidate, and return structured result.
 
@@ -398,7 +400,7 @@ def solve(
         return solve_scheduling(problem, solver_id=solver_id, candidate=candidate,
                                 threshold=threshold, safety_guard=safety_guard,
                                 allow_unsafe_exact=allow_unsafe_exact, registry=registry,
-                                include_quantum=include_quantum, cp_sat_config=cp_sat_config)
+                                include_quantum=include_quantum, cp_sat_config=cp_sat_config, **unused)
     if not isinstance(problem, ResourceAllocationProblem):
         raise ProblemValidationError(f"Unsupported problem type {getattr(problem, 'problem_type', None)!r}")
     if candidate is not None and not isinstance(candidate, CandidateAssignment):

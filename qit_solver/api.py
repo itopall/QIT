@@ -456,11 +456,14 @@ async def _envelope(request: Request, allowed: set[str]) -> dict[str, Any]:
         body["cp_sat"] = _cp_sat_config(body["cp_sat"])
         if body.get("solver", "auto") not in ("cp_sat", "auto"):
             raise APIError("INVALID_REQUEST", "cp_sat settings require solver cp_sat or auto", 400)
+    if "objective" in body:
+        if not isinstance(body["objective"], str) or not body["objective"].strip():
+            raise APIError("INVALID_REQUEST", "objective must be a non-empty string", 400)
     return body
 
 
 def _cp_sat_config(value: Any) -> dict[str, Any]:
-    allowed_keys = {"time_limit", "num_workers", "random_seed"}
+    allowed_keys = {"time_limit", "num_workers", "random_seed", "objective"}
     if not isinstance(value, dict) or set(value) - allowed_keys:
         unknown = sorted(set(value) - allowed_keys) if isinstance(value, dict) else []
         raise APIError("INVALID_REQUEST", f"Malformed CP-SAT configuration: unknown or invalid keys {unknown}", 400)
@@ -476,6 +479,10 @@ def _cp_sat_config(value: Any) -> dict[str, Any]:
         rs = value["random_seed"]
         if type(rs) is not int or rs < 0:
             raise APIError("INVALID_REQUEST", "random_seed must be an integer >= 0", 400)
+    if "objective" in value:
+        obj = value["objective"]
+        if not isinstance(obj, str) or not obj.strip():
+            raise APIError("INVALID_REQUEST", "cp_sat.objective must be a non-empty string", 400)
     return dict(value)
 
 
@@ -623,7 +630,32 @@ def _solve_options(body: dict[str, Any], problem: Any) -> dict[str, Any]:
         capability = registry.get(solver_id).can_solve(problem)
         if not capability.can_solve:
             raise APIError("UNSUPPORTED_CAPABILITY", capability.reason or "Unsupported capability", 422)
-    return {"solver_id": solver_id, "quantum_config": body.get("quantum"), "cp_sat_config": body.get("cp_sat")}
+    cp_sat = dict(body.get("cp_sat") or {})
+    top_obj = body.get("objective")
+    cp_obj = cp_sat.get("objective")
+
+    if top_obj is not None and cp_obj is not None:
+        from qit_solver.scheduling import normalize_scheduling_objective
+        norm_top = normalize_scheduling_objective(top_obj)
+        norm_cp = normalize_scheduling_objective(cp_obj)
+        if norm_top != norm_cp:
+            raise APIError(
+                "INVALID_REQUEST",
+                f"Conflicting objectives specified: top-level objective {top_obj!r} contradicts cp_sat.objective {cp_obj!r}",
+                400,
+                {"objective": top_obj, "cp_sat_objective": cp_obj},
+            )
+
+    eff_obj = top_obj if top_obj is not None else cp_obj
+    if eff_obj is not None:
+        cp_sat["objective"] = eff_obj
+
+    return {
+        "solver_id": solver_id,
+        "quantum_config": body.get("quantum"),
+        "cp_sat_config": cp_sat if cp_sat else None,
+        "objective": eff_obj,
+    }
 
 
 @app.get("/health")
@@ -1166,7 +1198,7 @@ async def model(request: Request) -> JSONResponse:
 
 @app.post("/v1/solve")
 async def solve_canonical(request: Request) -> JSONResponse:
-    body = await _envelope(request, {"problem", "solver", "quantum", "cp_sat", "include_evidence"})
+    body = await _envelope(request, {"problem", "solver", "quantum", "cp_sat", "include_evidence", "objective"})
     try:
         problem = parse_problem_dict(body["problem"])
         options = _solve_options(body, problem)
@@ -1184,7 +1216,7 @@ async def solve_canonical(request: Request) -> JSONResponse:
 
 @app.post("/v1/solve-intake")
 async def solve_from_intake(request: Request) -> JSONResponse:
-    body = await _envelope(request, {"problem", "solver", "strict", "quantum", "cp_sat"})
+    body = await _envelope(request, {"problem", "solver", "strict", "quantum", "cp_sat", "objective"})
     try:
         modeled = intake(body["problem"], strict=body.get("strict", False))
         if modeled.status != "READY":

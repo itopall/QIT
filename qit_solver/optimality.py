@@ -129,6 +129,10 @@ def proof_status(problem: Any, result: Any, report: Any) -> str:
         return NO_PROOF
     if getattr(report, "objective_integrity_status", None) != "MATCH":
         return NO_PROOF
+    res_obj = getattr(result, "objective_name", None)
+    rep_obj = getattr(report, "objective_name", None)
+    if res_obj and rep_obj and res_obj != rep_obj:
+        return NO_PROOF
     identities = {data.get(k) for k in ("selected_solver", "solver_id")} | {metadata.get("selected_solver")}
     identities.discard(None)
     if identities == {EXACT_REFERENCE_SOLVER_ID}:
@@ -162,12 +166,22 @@ def proof_status(problem: Any, result: Any, report: Any) -> str:
     return NO_PROOF
 
 
-def optimality_scope(problem: Any) -> Dict[str, Any]:
+def optimality_scope(problem: Any, objective: str = "makespan") -> Dict[str, Any]:
     """What a proof covers: the optimized objective and the constraints the model enforces."""
     if problem.problem_type == "parallel_machine_scheduling":
+        from qit_solver.scheduling import normalize_scheduling_objective
+        eff_obj = normalize_scheduling_objective(objective)
         enforced = ["processing_times", "job_eligibility", "release_times", "machine_no_overlap"]
         if problem.machine_calendars is not None:
             enforced += ["machine_calendars", "horizon"]
+        if eff_obj in ("min_total_tardiness", "min_weighted_tardiness"):
+            enforced.append("due_dates")
+            if eff_obj == "min_weighted_tardiness":
+                enforced.append("priority_weights")
+            statement = f"Optimality, when proven, applies only to {eff_obj} under the enforced constraints."
+            statement_tr = f"Optimumluk kanıtlandığında yalnızca zorunlu kısıtlar altında {eff_obj} için geçerlidir."
+            return {"objective": eff_obj, "enforced_constraints": enforced, "not_enforced_input_fields": [],
+                    "statement": statement, "statement_tr": statement_tr}
         ignored = ["due_dates"] if problem.due_dates else []
         statement = "Optimality, when proven, applies only to minimum makespan under the enforced constraints."
         statement_tr = "Optimumluk kanıtlandığında yalnızca zorunlu kısıtlar altında en kısa tamamlanma süresi (makespan) için geçerlidir."

@@ -85,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     solve_parser.add_argument("--cp-sat-time-limit", type=float, default=None, help="CP-SAT time limit in seconds")
     solve_parser.add_argument("--cp-sat-workers", type=int, default=None, help="CP-SAT worker thread count")
     solve_parser.add_argument("--cp-sat-seed", type=int, default=None, help="CP-SAT random seed")
+    solve_parser.add_argument("--objective", default=None, help="Explicit scheduling objective (e.g. makespan, min_total_tardiness, min_weighted_tardiness)")
 
     model_parser = subparsers.add_parser("model", help="Classify and construct a canonical problem without solving")
     model_parser.add_argument("problem_file")
@@ -311,6 +312,8 @@ def main(argv: list[str] | None = None) -> int:
             quantum_config["beta_grid"] = args.beta_grid
 
         cp_sat_config = {}
+        if getattr(args, "objective", None) is not None:
+            cp_sat_config["objective"] = args.objective
         if args.cp_sat_time_limit is not None:
             cp_sat_config["time_limit"] = args.cp_sat_time_limit
         if args.cp_sat_workers is not None:

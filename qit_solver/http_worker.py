@@ -25,8 +25,19 @@ def _verify(problem, data):
             data["assignment"], solver_reported_objective=data["objective_value"]))
     else:
         entries = [ScheduledJob(**entry) for entry in data["solution"]]
-        report = validate_scheduling_candidate(problem, SchedulingCandidate(
-            entries, data["selected_solver"], data.get("solver_status", "SUCCESS"), data["objective_value"]))
+        obj_name = data.get("objective_name", "makespan")
+        report = validate_scheduling_candidate(
+            problem,
+            SchedulingCandidate(
+                entries,
+                data["selected_solver"],
+                data.get("solver_status", "SUCCESS"),
+                reported_makespan=data.get("reported_makespan", data["objective_value"]),
+                objective_name=obj_name,
+                reported_objective=data["objective_value"],
+            ),
+            objective=obj_name,
+        )
     if report.validation_status != "VALID" or report.objective_integrity_status != "MATCH":
         raise SolutionValidationError("Independent validation failed")
     return report
@@ -66,7 +77,7 @@ def _evidence(problem, result, report, seconds):
         "solver_wall_seconds": seconds,
         "seed": meta.get("seed") if solver == QUANTUM_LOCAL_SOLVER_ID else None,
         "limitations": LIMITATIONS.get(category, "Feasible solution."),
-        "optimality_scope": optimality_scope(problem),
+        "optimality_scope": optimality_scope(problem, objective=data.get("objective_name", "makespan")),
     }
 
     if solver == CP_SAT_SOLVER_ID:
