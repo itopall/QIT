@@ -5,14 +5,16 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 ## Yapılacak
 
 - [ ] [M3/G-M3-4A] H4.2 Karar Kılavuzu ve Normatif Önerilerin İnsan Operatör Onayı (D4 telemetri kuralı, karar matrisi ve tolerans önerileri — PROPOSED / AWAITING_HUMAN_APPROVAL; Issue #32, #33)
-- [ ] [M3] PR #31 sonrası kanonik proje durumu ve handoff belgelerinin eşitlenmesi — Aktif Taslak PR #35 (Issue #34, REWORK Issue #36)
+- [x] [M3] PR #31 sonrası kanonik proje durumu ve handoff belgelerinin eşitlenmesi — MERGED via PR #35 (Commit `a519fefb138fc8d06aec787895492ac027aa853b`; Issue #34, Issue #36 kapatıldı)
 - [x] [P2-B/S3] Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi) — MERGED via PR #27 (Commit `0e3f655453e75d33224401931c74fbc63f123d92`; Issue #26 kapatıldı)
+- [ ] [P2-B/HANDOFF] Kanonik durum belgelerini PR #27 merge kaydıyla senkronize et (Issue #67)
 
 ## Eksik
 
 - [ ] [Kusur] 128 MiB HTTP çözücü sınırında 504 timeout kusuru (Issue #25)
+- [ ] [Pilot Hazırlığı] Solver MVP pilot hazırlığı koşullu (CONDITIONAL; Issue #66) — yalnızca localhost/tek worker/512 MiB limitlerinde doğrulanmış; üretim ortamına hazır değil
 
 ## Yol haritası
 
-- [ ] Solver MVP Pilot Dağıtım Hazırlığı ve Saha Denetimi (P2-B)
+- [ ] Solver MVP Pilot Dağıtım Hazırlığı ve Saha Denetimi (P2-B — S1, S2, S3 tamamlandı ve merge edildi; pilot hazırlığı koşullu / Issue #66)
 - [ ] M3 İleri Araştırma Hattı: Kurumsal Güvenlik Denetimi ve G-M3-4B Karar Kapısı (M3)

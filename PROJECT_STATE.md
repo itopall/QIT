@@ -1,8 +1,9 @@
 # QIT — Kanonik Proje Durumu (PROJECT_STATE)
 
-- **Durum:** QIT Solver MVP v0.1.0 (Yerel Pilot Sürüm Adayı) ve Hibrit Optimizasyon Platformu
+- **Durum:** QIT Solver MVP v0.1.0 (Yerel Pilot Sürüm Adayı — CONDITIONAL Pilot Hazırlığı; Issue #66) ve Hibrit Optimizasyon Platformu
 - **Kanonik Tarih:** 2026-11-02
 - **Otorite:** Tek kanonik çapraz-workstream gerçek durumu.
+- **origin/main HEAD SHA:** `a519fefb138fc8d06aec787895492ac027aa853b` (PR #35 merge commit'i sonrası güncel HEAD)
 
 ---
 
@@ -43,11 +44,15 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **Branch:** `task/TASK_P2B_S3_CSV_GANTT` (Head SHA: `5d9e4f9dee8c6fe5b76a0498c84f82c613663161`)
   - **İçerik:** Paralel makine çizelgeleme çözümlerinin operasyonel CSV olarak dışa aktarımı (`qit_solver.scheduling.export_scheduling_csv` ve `#export-csv`), RFC 4180 çift tırnak koruması, UTF-8 BOM (`\ufeff`), formül enjeksiyonu (`=`, `+`, `-`, `@`, `\t`, `\r`) ve tek tırnak (`'`) kayıpsız desanitizasyonu (`desanitize_csv_cell`), kanonik `SchedulingProblem` doğrulayıcısı (`validate_scheduling_candidate`), açık `trusted_verified_result=True` sınırı, `machine_id,start_time,completion_time,job_id` deterministik sıralaması, çakışma ve süre uyuşmazlığında fail-closed denetim, web arayüzünde tekil `extractVerifiedSchedulingRows` hattı üzerinden beslenen erişilebilir anlamsal Gantt kullanım tablosu (`#gantt-utilization-table`), durum rozetleri, makine kullanım oranı özetleri ve sıfırlama/hata/infeasible What-If durumlarında bayat verinin temizlenmesi.
 
-### Aktif P2-B Pilot Hazırlık Aşaması (Issue #20, #21, #23, #26)
+### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
-  1. *Dilim 1 (P2-B/S1):* Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme (İş gücü yönlendirme, Türkçe kılavuz/pilot checklist uyumu, kanonik handoff). [Merge edildi — Issue #21 / PR #22].
-  2. *Dilim 2 (P2-B/S2):* İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru (UI üzerinde doğrudan hücre düzenleme, senaryo çözümü ve temel çözümle yan yana karşılaştırma). [Merge edildi — Issue #23 / PR #24].
-  3. *Dilim 3 (P2-B/S3):* Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi). [Merge edildi — Issue #26 / PR #27, Commit 0e3f655].
+  1. *Dilim 1 (P2-B/S1):* Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme (İş gücü yönlendirme, Türkçe kılavuz/pilot checklist uyumu, kanonik handoff). [Merge edildi — Issue #21 / PR #22, Merge Commit `7938da8b9876362af78f0b89d3e60adfb3e1c89f`].
+  2. *Dilim 2 (P2-B/S2):* İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru (UI üzerinde doğrudan hücre düzenleme, senaryo çözümü ve temel çözümle yan yana karşılaştırma). [Merge edildi — Issue #23 / PR #24, Merge Commit `c640fec7e8b64f6b9f13da69894d06a80e761247`].
+  3. *Dilim 3 (P2-B/S3):* Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi). [Merge edildi — Issue #26 / PR #27, Merge Commit `0e3f655453e75d33224401931c74fbc63f123d92`].
+- **Issue #66 Uçtan Uca Pilot Hazırlık Denetimi (2026-11-02):** Salt-okunur denetim sonucunda pilot hazırlık durumu **`CONDITIONAL` (Koşullu Hazır)** olarak tescil edilmiştir:
+  - S1, S2 ve S3 geliştirme dilimlerinin tamamı `origin/main`e merge edilmiş ve kullanıcı yolculuğu adımlarının tümü `PASS_EVIDENCED` olarak doğrulanmıştır.
+  - Pilot dağıtım hazırlığı koşulludur: Yalnızca yerel Linux ortamında (`127.0.0.1`), tek Uvicorn worker ile ve kanonik limitler (`RLIMIT_AS` 512 MiB sanal adres alanı, 30 saniye süre sınırı, 2 eşzamanlı alt-süreç) altında geçerlidir; küresel veya canlı üretime hazır değildir.
+  - [Issue #25](https://github.com/itopall/QIT/issues/25) (128 MiB HTTP worker 504 timeout / kaynak hatası sözleşmesi) açık risk olarak izlenmektedir (pilot etkisi `LOW`).
 
 ---
 
@@ -111,8 +116,9 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ## 5. Sıradaki Karar Kapıları (Next Gates)
 
-1. **P2-B/S1 Onay Kapısı:** `P2B_S1_PILOT_UI_GUIDE_ACCEPTANCE_GATE` (Issue #21 / PR #22 kapsamında kabul edilip merge edildi).
-2. **P2-B/S2 Onay Kapısı:** `P2B_S2_TABULAR_WHATIF_GATE` (Issue #23 / PR #24 kapsamında kabul edilip merge edildi).
+1. **P2-B/S1 Onay Kapısı:** `P2B_S1_PILOT_UI_GUIDE_ACCEPTANCE_GATE` (Issue #21 / PR #22 kapsamında kabul edilip merge edildi — `7938da8b9876362af78f0b89d3e60adfb3e1c89f`).
+2. **P2-B/S2 Onay Kapısı:** `P2B_S2_TABULAR_WHATIF_GATE` (Issue #23 / PR #24 kapsamında kabul edilip merge edildi — `c640fec7e8b64f6b9f13da69894d06a80e761247`).
 3. **P2-B/S3 Onay Kapısı:** `P2B_S3_SCHEDULING_OPERATIONAL_EXPORT_GATE` (Issue #26 / PR #27 kapsamında kabul edilip merge edildi — `0e3f655453e75d33224401931c74fbc63f123d92`).
-4. **M3 G-M3-4A H4.2 Normatif Onay Kapısı:** `G_M3_4A_H42_CLARIFICATION_HUMAN_APPROVAL_GATE` (H4.2 karar matrisi, D4 zorunlu telemetri kuralı ve ölçüm gürültüsü önerilerinin insan operatör incelemesi ve onayı; Issue #32, #33).
-5. **M3 Ayrık Araştırma ve Güvenlik Kapıları:** `C5_2_DURABLE_BINDING_DESIGN_GATE`, `DEC-0023_INDEPENDENT_SECURITY_AUDIT` ve henüz yetkilendirilmemiş olan `G_M3_4B_CAMPAIGN_AUTHORIZATION_GATE` (`NOT_AUTHORIZED / NOT_RUN`).
+4. **P2-B Pilot Dağıtım Hazırlığı Kapısı:** `P2B_PILOT_READINESS_CONDITIONAL_GATE` (Issue #66 salt-okunur denetim sonucu CONDITIONAL; yerel tek worker / 512 MiB tavanı / Issue #25 açık risk kısıtlarıyla).
+5. **M3 G-M3-4A H4.2 Normatif Onay Kapısı:** `G_M3_4A_H42_CLARIFICATION_HUMAN_APPROVAL_GATE` (H4.2 karar matrisi, D4 zorunlu telemetri kuralı ve ölçüm gürültüsü önerilerinin insan operatör incelemesi ve onayı; Issue #32, #33).
+6. **M3 Ayrık Araştırma ve Güvenlik Kapıları:** `C5_2_DURABLE_BINDING_DESIGN_GATE`, `DEC-0023_INDEPENDENT_SECURITY_AUDIT` ve henüz yetkilendirilmemiş olan `G_M3_4B_CAMPAIGN_AUTHORIZATION_GATE` (`NOT_AUTHORIZED / NOT_RUN`).
