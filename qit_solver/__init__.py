@@ -98,6 +98,7 @@ from qit_solver.service import (
 from qit_solver.scheduling import (
     SchedulingProblem, ScheduledJob, SchedulingCandidate, SchedulingValidationReport,
     validate_scheduling_candidate, solve_scheduling_exact, solve_scheduling_heuristic,
+    solve_scheduling_cp_sat,
     estimate_exact_complexity, export_scheduling_csv, parse_scheduling_csv,
     sanitize_csv_cell, desanitize_csv_cell, sanitize_filename_id, SCHEDULING_CSV_HEADERS,
 )
@@ -191,6 +192,7 @@ __all__ = [
     "parse_problem_dict",
     "SchedulingProblem", "ScheduledJob", "SchedulingCandidate", "SchedulingValidationReport",
     "validate_scheduling_candidate", "solve_scheduling_exact", "solve_scheduling_heuristic",
+    "solve_scheduling_cp_sat",
     "estimate_exact_complexity", "validate_problem_candidate",
     "export_scheduling_csv", "parse_scheduling_csv", "sanitize_csv_cell",
     "desanitize_csv_cell", "sanitize_filename_id", "SCHEDULING_CSV_HEADERS",

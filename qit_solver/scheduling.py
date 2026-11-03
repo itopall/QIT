@@ -6,9 +6,16 @@ import csv
 import io
 import math
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+from qit_solver.constants import (
+    CP_SAT_SOLVER_ID,
+    DEFAULT_CP_SAT_SEED,
+    DEFAULT_CP_SAT_TIME_LIMIT,
+    DEFAULT_CP_SAT_WORKERS,
+)
 from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import is_finite_number
 from qit_solver.validator import check_objective_integrity
@@ -410,6 +417,255 @@ def solve_scheduling_heuristic(p: SchedulingProblem) -> SchedulingCandidate:
     return SchedulingCandidate(schedule, "classical_heuristic", "SUCCESS", max(x.completion_time for x in schedule),
                                {"method": "deterministic_eligibility_aware_list_scheduling",
                                 "machine_evaluations": evaluations, "budget": sum(len(p.eligible(j)) for j in p.jobs)})
+
+
+def solve_scheduling_cp_sat(
+    p: SchedulingProblem,
+    config: Optional[Dict[str, Any]] = None,
+) -> SchedulingCandidate:
+    """Solve parallel-machine scheduling problem using Google OR-Tools CP-SAT solver."""
+    from qit_solver.cp_sat import (
+        _get_cp_model,
+        compute_exact_integer_scaling,
+        is_ortools_available,
+    )
+
+    if not is_ortools_available():
+        raise SolverExecutionError("Google OR-Tools is not installed or unavailable; cannot execute CP-SAT solver.")
+
+    cp_model = _get_cp_model()
+    if cp_model is None:
+        raise SolverExecutionError("Failed to initialize Google OR-Tools CP-SAT model engine.")
+
+    cfg = dict(config or {})
+    time_limit_raw = cfg.get("time_limit", cfg.get("max_time_in_seconds", DEFAULT_CP_SAT_TIME_LIMIT))
+    try:
+        time_limit = float(time_limit_raw)
+        if not math.isfinite(time_limit) or time_limit <= 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        raise SolverExecutionError(
+            f"Invalid CP-SAT time_limit: {time_limit_raw!r}. Must be a positive finite number."
+        )
+
+    seed_raw = cfg.get("random_seed", cfg.get("seed", DEFAULT_CP_SAT_SEED))
+    try:
+        seed = int(seed_raw)
+        if seed < 0 or isinstance(seed_raw, bool):
+            raise ValueError
+    except (TypeError, ValueError):
+        raise SolverExecutionError(
+            f"Invalid CP-SAT random_seed: {seed_raw!r}. Must be a non-negative integer."
+        )
+
+    num_workers_raw = cfg.get("num_workers", DEFAULT_CP_SAT_WORKERS)
+    try:
+        num_workers = int(num_workers_raw)
+        if num_workers < 1 or isinstance(num_workers_raw, bool):
+            raise ValueError
+    except (TypeError, ValueError):
+        raise SolverExecutionError(
+            f"Invalid CP-SAT num_workers: {num_workers_raw!r}. Must be an integer >= 1."
+        )
+
+    model = cp_model.CpModel()
+    scale = 1
+
+    if p.machine_calendars is not None:
+        horizon = p.horizon
+        windows = {m: _windows(p.machine_calendars[m]) for m in p.machines}
+        machine_intervals: Dict[str, List[Any]] = {m: [] for m in p.machines}
+        assigned: Dict[Tuple[str, str], Any] = {}
+        job_start_vars: Dict[Tuple[str, str], Any] = {}
+        job_end_vars: Dict[Tuple[str, str], Any] = {}
+
+        for j in p.jobs:
+            rel = int(p.release(j))
+            candidate_machines = []
+            for m in p.eligible(j):
+                dur = int(p.processing_times[j][m])
+                fitting_windows = [
+                    (idx, w) for idx, w in enumerate(windows[m])
+                    if w[1] - max(w[0], rel) >= dur and w[1] <= horizon
+                ]
+                if not fitting_windows:
+                    continue
+                candidate_machines.append(m)
+                asgn = model.NewBoolVar(f"assigned_{j}_{m}")
+                assigned[j, m] = asgn
+
+                if len(fitting_windows) == 1:
+                    _, w = fitting_windows[0]
+                    w_start = max(w[0], rel)
+                    w_end = min(w[1], horizon)
+                    start_var = model.NewIntVar(w_start, w_end - dur, f"start_{j}_{m}")
+                    end_var = model.NewIntVar(w_start + dur, w_end, f"end_{j}_{m}")
+                    interval_var = model.NewOptionalIntervalVar(
+                        start_var, dur, end_var, asgn, f"interval_{j}_{m}"
+                    )
+                    machine_intervals[m].append(interval_var)
+                    job_start_vars[j, m] = start_var
+                    job_end_vars[j, m] = end_var
+                else:
+                    min_start = min(max(w[0], rel) for _, w in fitting_windows)
+                    max_end = max(min(w[1], horizon) for _, w in fitting_windows)
+                    start_var = model.NewIntVar(min_start, max_end - dur, f"start_{j}_{m}")
+                    end_var = model.NewIntVar(min_start + dur, max_end, f"end_{j}_{m}")
+                    interval_var = model.NewOptionalIntervalVar(
+                        start_var, dur, end_var, asgn, f"interval_{j}_{m}"
+                    )
+                    machine_intervals[m].append(interval_var)
+                    job_start_vars[j, m] = start_var
+                    job_end_vars[j, m] = end_var
+
+                    window_vars = []
+                    for idx, w in fitting_windows:
+                        w_var = model.NewBoolVar(f"w_{j}_{m}_{idx}")
+                        window_vars.append(w_var)
+                        w_start = max(w[0], rel)
+                        w_end = min(w[1], horizon)
+                        model.Add(start_var >= w_start).OnlyEnforceIf(w_var)
+                        model.Add(end_var <= w_end).OnlyEnforceIf(w_var)
+                    model.Add(sum(window_vars) == asgn)
+
+            if not candidate_machines:
+                raise SolverExecutionError(
+                    f"NO_FEASIBLE_SCHEDULE: job {j!r} has no fitting calendar window on any eligible machine"
+                )
+            model.Add(sum(assigned[j, m] for m in candidate_machines) == 1)
+
+        for m in p.machines:
+            if machine_intervals[m]:
+                model.AddNoOverlap(machine_intervals[m])
+
+        makespan_var = model.NewIntVar(0, horizon, "makespan")
+        for j in p.jobs:
+            for m in p.eligible(j):
+                if (j, m) in assigned:
+                    model.Add(makespan_var >= job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
+        model.Minimize(makespan_var)
+
+    else:
+        all_times = [p.release(j) for j in p.jobs]
+        for j in p.jobs:
+            for m in p.eligible(j):
+                all_times.append(p.processing_times[j][m])
+        scale, scaled_times = compute_exact_integer_scaling(all_times)
+        scaled_release = {j: scaled_times[p.release(j)] for j in p.jobs}
+        scaled_durations = {j: {m: scaled_times[p.processing_times[j][m]] for m in p.eligible(j)} for j in p.jobs}
+        max_rel = max(scaled_release.values(), default=0)
+        sum_dur = sum(max(scaled_durations[j][m] for m in p.eligible(j)) for j in p.jobs)
+        upper_bound = max_rel + sum_dur
+        if upper_bound <= 0:
+            upper_bound = 1
+
+        assigned = {}
+        job_start_vars = {}
+        job_end_vars = {}
+        machine_intervals = {m: [] for m in p.machines}
+
+        for j in p.jobs:
+            rel = scaled_release[j]
+            for m in p.eligible(j):
+                dur = scaled_durations[j][m]
+                asgn = model.NewBoolVar(f"assigned_{j}_{m}")
+                assigned[j, m] = asgn
+                start_var = model.NewIntVar(rel, upper_bound - dur, f"start_{j}_{m}")
+                end_var = model.NewIntVar(rel + dur, upper_bound, f"end_{j}_{m}")
+                interval_var = model.NewOptionalIntervalVar(
+                    start_var, dur, end_var, asgn, f"interval_{j}_{m}"
+                )
+                machine_intervals[m].append(interval_var)
+                job_start_vars[j, m] = start_var
+                job_end_vars[j, m] = end_var
+            model.Add(sum(assigned[j, m] for m in p.eligible(j)) == 1)
+
+        for m in p.machines:
+            if machine_intervals[m]:
+                model.AddNoOverlap(machine_intervals[m])
+
+        makespan_var = model.NewIntVar(0, upper_bound, "makespan")
+        for j in p.jobs:
+            for m in p.eligible(j):
+                model.Add(makespan_var >= job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
+        model.Minimize(makespan_var)
+
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = time_limit
+    solver.parameters.random_seed = seed
+    solver.parameters.num_workers = num_workers
+
+    t0 = time.perf_counter()
+    status = solver.Solve(model)
+    wall_clock = time.perf_counter() - t0
+
+    if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        scheduled_jobs: List[ScheduledJob] = []
+        for j in p.jobs:
+            chosen_m = None
+            for m in p.eligible(j):
+                if (j, m) in assigned and solver.Value(assigned[j, m]) == 1:
+                    chosen_m = m
+                    break
+            if chosen_m is None:
+                raise SolverExecutionError(f"Internal solver error: job {j!r} was not assigned to any machine")
+            raw_start = solver.Value(job_start_vars[j, chosen_m])
+            raw_end = solver.Value(job_end_vars[j, chosen_m])
+            if p.machine_calendars is not None:
+                start_val = int(raw_start)
+                end_val = int(raw_end)
+            else:
+                start_val = float(raw_start) / scale
+                end_val = float(raw_end) / scale
+            scheduled_jobs.append(ScheduledJob(j, chosen_m, start_val, end_val))
+
+        scheduled_jobs.sort(key=lambda x: (x.start_time, x.completion_time, x.machine_id, x.job_id))
+        raw_makespan = solver.ObjectiveValue()
+        reported_makespan = int(raw_makespan) if p.machine_calendars is not None else (float(raw_makespan) / scale)
+        raw_bound = solver.BestObjectiveBound()
+        best_bound = float(raw_bound) if p.machine_calendars is not None else (float(raw_bound) / scale)
+
+        is_optimal = (status == cp_model.OPTIMAL)
+        solver_status = "OPTIMAL" if is_optimal else "FEASIBLE"
+        gap = 0.0 if is_optimal else (abs(reported_makespan - best_bound) if (reported_makespan is not None and best_bound is not None) else None)
+        gap_pct = 0.0 if is_optimal else ((gap / reported_makespan * 100.0) if (gap is not None and reported_makespan and reported_makespan > 0) else None)
+
+        metadata = {
+            "solver_id": CP_SAT_SOLVER_ID,
+            "solver_status": solver_status,
+            "is_optimal": is_optimal,
+            "best_objective_bound": best_bound,
+            "optimality_gap": gap,
+            "optimality_gap_percent": gap_pct,
+            "wall_clock_runtime": wall_clock,
+            "time_limit": time_limit,
+            "deterministic_seed": seed,
+            "worker_count": num_workers,
+            "proven_optimality_status": "PROVEN_OPTIMAL" if is_optimal else "FEASIBLE",
+            "integer_scaling_factor": scale,
+        }
+        candidate = SchedulingCandidate(
+            scheduled_jobs=scheduled_jobs,
+            solver_id=CP_SAT_SOLVER_ID,
+            solver_status=solver_status,
+            reported_makespan=reported_makespan,
+            metadata=metadata,
+        )
+        report = validate_scheduling_candidate(p, candidate)
+        if report.validation_status != "VALID":
+            raise SolutionValidationError(
+                f"CP-SAT scheduling solution failed independent validation: {report.error_messages}"
+            )
+        return candidate
+
+    elif status == cp_model.INFEASIBLE:
+        raise SolverExecutionError("NO_FEASIBLE_SCHEDULE: CP-SAT proved scheduling problem infeasible")
+    elif status == cp_model.UNKNOWN:
+        raise SolverExecutionError(
+            f"TIMEOUT_UNKNOWN: CP-SAT reached time limit ({time_limit}s) without finding a feasible schedule"
+        )
+    else:
+        raise SolverExecutionError(f"CP-SAT solver failed with status {solver.StatusName(status)}")
 
 
 SCHEDULING_CSV_HEADERS: Tuple[str, ...] = (

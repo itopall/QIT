@@ -20,10 +20,12 @@ from qit_solver.constants import (
 )
 from qit_solver.cp_sat import is_ortools_available, solve_cp_sat
 from qit_solver.exact_reference import solve_exact_reference
+from qit_solver.exceptions import SolverExecutionError
 from qit_solver.model import ResourceAllocationProblem
 from qit_solver.random_search import random_candidate
 from qit_solver.scheduling import (EXACT_SAFETY_BOUND, SchedulingProblem,
-                                   estimate_exact_complexity, solve_scheduling_exact, solve_scheduling_heuristic)
+                                   estimate_exact_complexity, solve_scheduling_exact,
+                                   solve_scheduling_heuristic, solve_scheduling_cp_sat)
 from qit_solver.quantum_search import quantum_candidate
 from qit_solver.validator import CandidateAssignment
 
@@ -332,7 +334,7 @@ class RandomRepairedAdapter(SolverAdapter):
 
 
 class CPSATSolverAdapter(SolverAdapter):
-    """Adapter wrapping Google OR-Tools CP-SAT for constrained resource allocation."""
+    """Adapter wrapping Google OR-Tools CP-SAT for constrained resource allocation and scheduling."""
 
     @property
     def solver_id(self) -> str:
@@ -340,10 +342,10 @@ class CPSATSolverAdapter(SolverAdapter):
 
     @property
     def supported_problem_families(self) -> tuple[str, ...]:
-        return ("constrained_resource_allocation",)
+        return ("constrained_resource_allocation", "parallel_machine_scheduling")
 
-    def can_solve(self, problem: ResourceAllocationProblem) -> SolverCapability:
-        if problem.problem_type != "constrained_resource_allocation":
+    def can_solve(self, problem: Any) -> SolverCapability:
+        if problem.problem_type not in self.supported_problem_families:
             return SolverCapability(
                 can_solve=False,
                 reason=f"Unsupported problem type '{problem.problem_type}' for CP-SAT solver.",
@@ -357,11 +359,13 @@ class CPSATSolverAdapter(SolverAdapter):
 
     def solve(
         self,
-        problem: ResourceAllocationProblem,
+        problem: Any,
         config: Optional[Dict[str, Any]] = None,
-    ) -> CandidateAssignment:
+    ) -> Any:
         cap = self.can_solve(problem)
         if not cap.can_solve:
+            if getattr(problem, "problem_type", None) == "parallel_machine_scheduling":
+                raise SolverExecutionError(cap.reason or "CP-SAT cannot solve scheduling problem")
             return CandidateAssignment(
                 assignment=None,
                 solver_reported_objective=None,
@@ -369,4 +373,6 @@ class CPSATSolverAdapter(SolverAdapter):
                 solver_status="INCAPABLE",
                 metadata={"error": cap.reason},
             )
+        if problem.problem_type == "parallel_machine_scheduling":
+            return solve_scheduling_cp_sat(problem, config=config)
         return solve_cp_sat(problem, config=config)

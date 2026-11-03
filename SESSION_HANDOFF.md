@@ -6,22 +6,35 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Antigravity) ve insan mühendis
 
 ## 1. Aktif Görev ve Kapsam
 
-- **Aktif Görev Kimliği:** `TASK_P2B_CANONICAL_STATE_SYNC_ISSUE67`
-- **İlgili GitHub Issue:** [Issue #67](https://github.com/itopall/QIT/issues/67) (`[P2-B/HANDOFF] Kanonik durum belgelerini PR #27 merge kaydıyla senkronize et`)
-- **İlgili GitHub PR:** [Pull Request #68](https://github.com/itopall/QIT/pull/68) — `task/TASK_P2B_ISSUE67_STATE_SYNC` dalı (Taslak / Draft PR; MERGE EDİLMEYECEK).
-- **Temel Alınan Git Commit:** `a519fefb138fc8d06aec787895492ac027aa853b` (`origin/main` güncel HEAD SHA — PR #35 merge noktası).
-- **Doğrulanan ve Merge Edilen P2-B Teslimatları:**
-  - **P2-B/S1:** [Pull Request #22](https://github.com/itopall/QIT/pull/22) (`task/TASK_P2B_S1_PILOT_UI_GUIDE`) — **MERGED** (`7938da8b9876362af78f0b89d3e60adfb3e1c89f`, `merged_at`: `2026-10-29T11:48:43Z`; [Issue #21](https://github.com/itopall/QIT/issues/21) CLOSED).
-  - **P2-B/S2:** [Pull Request #24](https://github.com/itopall/QIT/pull/24) (`task/TASK_P2B_S2_WHATIF_COMPARISON`) — **MERGED** (`c640fec7e8b64f6b9f13da69894d06a80e761247`, `merged_at`: `2026-10-30T04:56:28Z`; [Issue #23](https://github.com/itopall/QIT/issues/23) CLOSED).
-  - **P2-B/S3:** [Pull Request #27](https://github.com/itopall/QIT/pull/27) (`task/TASK_P2B_S3_CSV_GANTT`) — **MERGED** (`0e3f655453e75d33224401931c74fbc63f123d92`, `merged_at`: `2026-11-02T07:36:19Z`, Head SHA: `5d9e4f9dee8c6fe5b76a0498c84f82c613663161`; [Issue #26](https://github.com/itopall/QIT/issues/26) CLOSED).
-- **Kritik SHA Ayrımı:** PR #27'nin merge commit SHA'sı (`0e3f655453e75d33224401931c74fbc63f123d92`) ile `origin/main` güncel HEAD SHA'sı (`a519fefb138fc8d06aec787895492ac027aa853b`) birbirinden farklıdır ve kanonik kayıtlarda ayrı tutulmuştur.
-- **Merge Edilen Önceki Durum Senkronizasyon PR'ı:** [Pull Request #35](https://github.com/itopall/QIT/pull/35) (`docs(qit): synchronize canonical project state after M3 PR #31`) — **MERGED** (`a519fefb138fc8d06aec787895492ac027aa853b`, `merged_at`: `2026-11-02T11:47:32Z`; [Issue #34](https://github.com/itopall/QIT/issues/34) ve [Issue #36](https://github.com/itopall/QIT/issues/36) kapatıldı).
-- **Pilot Hazırlık ve Denetim Durumu:**
-  - [Issue #66](https://github.com/itopall/QIT/issues/66): Uçtan uca salt-okunur pilot hazırlık denetimi sonucu **`CONDITIONAL` (Koşullu Hazır)**.
-  - S1/S2/S3 geliştirme dilimleri merge edilmiş ve kullanıcı yolculuğu `PASS_EVIDENCED` durumundadır.
-  - Pilot dağıtım hazırlığı yalnızca localhost/tek worker/512 MiB tavanı sınırlarında geçerlidir; canlı/üretim ortamına hazır değildir.
+- **Aktif Görev Kimliği:** `TASK_P3_S1_CPSAT_SCHEDULING`
+- **İlgili GitHub Issue:** [Issue #72](https://github.com/itopall/QIT/issues/72) (`[P3/S1] Paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru`)
+- **İlgili GitHub PR:** [Pull Request #73](https://github.com/itopall/QIT/pull/73) (`feat(p3-s1): paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru (#72)`) — dal: `task/TASK_P3_S1_CPSAT_SCHEDULING` (MERGE EDİLMEYECEK; İnsan operatör onayında).
+- **Temel Alınan Git Commit:** `a61a02cc5ad3ebeaf2e2e38f9ae854a89945249d` (`origin/main` güncel HEAD SHA — PR #68 merge noktası).
+- **Kapsam ve Uygulama:**
+  - `qit_solver/scheduling.py`: `solve_scheduling_cp_sat` fonksiyonu geliştirildi. Hem klasik v1 (`release_times`, `job_eligibility`, makineye bağlı işlem süreleri) hem de v2 takvimli (`available`, `maintenance`, `horizon`) kısıtlar CP-SAT interval değişkenleri (`NewOptionalIntervalVar`, `AddNoOverlap`) ile modellendi. Pencerelerin bölünmezliği ve bakım pencereleriyle çakışmasızlık sağlandı.
+  - `qit_solver/adapter.py`: `CPSATSolverAdapter` `supported_problem_families` kümesine `"parallel_machine_scheduling"` eklendi; `can_solve` ve `solve` metotları çizelgeleme için `solve_scheduling_cp_sat`'a yönlendirildi.
+  - `qit_solver/scheduling_service.py`: `scheduling_competition` ve `solve_scheduling` içinde `cp_sat` desteği güvenli şekilde sağlandı; mevcut varsayılanlar (`exact_reference` ve `classical_heuristic`) bozulmadı. `cp_sat` sonuçları için OPTIMAL durumda `_mint_exact_execution_proof` üretildi.
+  - `qit_solver/optimality.py`: `proof_status` CP-SAT çizelgeleme sonuçları için doğrulanmış makespan ve best bound üzerinden `PROVEN_OPTIMAL` sertifikasyonunu destekledi; sahte/injected adaylar fail-closed `NONE` döndürdü.
+  - `qit_solver/api.py` & `qit_solver/service.py`: `/v1/solve`, `/v1/capabilities` ve CLI `python3 -m qit_solver solve ... --solver cp_sat` uçtan uca bağlandı.
+  - **ChatGPT REWORK İncelemesi Doğrulamaları:**
+    1. *Gerçek CP-SAT FEASIBLE Durumu:* Zaman aşımı altında geçerli çizelge bulunmasına rağmen optimalitenin kanıtlanamadığı (`gap > 0`) senaryolarda çözücü durumunun `FEASIBLE`, `is_optimal=False`, bağımsız doğrulayıcının `VALID`, servis çıktısının `execution_proof=None`, optimalite kanıtının `NO_PROOF` (`NONE`) ve HTTP API kanıt sınıfının `VALIDATED_FEASIBLE_CP_SAT` kaldığı doğrulandı.
+    2. *Gerçek CP-SAT UNKNOWN / Zaman Aşımı Durumu:* Zaman aşımı öncesinde hiçbir uygulanabilir çizelge bulunamadığı durumlarda `TIMEOUT_UNKNOWN` hatası üretildiği ve HTTP API düzeyinde HTTP 504 `solver_timeout` (`status=TIMEOUT`) döndürüldüğü doğrulandı.
+    3. *Optimalite Kanıtı Anti-Elevation ve Savunma:* `_mint_exact_execution_proof`'un FEASIBLE ve yetkisiz adapter durumlarında `None` döndürmesi, kurcalanmış `solver_status`, sahte `is_optimal`, uydurma bounds, enjekte adaylar (`INJECTED_CANDIDATE`) ve proof transplantasyonu girişimlerinin fail-closed olarak `NO_PROOF` ile reddedildiği test edildi.
+- **Doğrulanmış Test Kanıtları (2026-11-03):**
+  - **Hedef Test Paketi (`tests/test_p3_s1_cpsat_scheduling.py`):** **16/16 PASS** (13 temel + 3 REWORK hedefli regresyon testi).
+  - **Hedef Regresyon Testleri:** **376/376 PASS** (`tests/test_scheduling.py`, `tests/test_sci01d_execution_bound_proof.py`, `tests/test_cp_sat_solver.py`, `tests/test_api.py`, `tests/test_scheduling_csv_export.py`, `tests/test_solver_competition.py`, `tests/test_solver_foundation.py`, `tests/test_task27b_calendar.py`, `tests/test_task27ca_v2.py`, `tests/test_sci01_optimality_evidence.py`, `tests/test_sci01b_proof_trust_boundary.py`).
+  - **Tam Regresyon:** `python3 -m pytest tests/ -q` — **1277 PASS / 1 SKIP / 0 FAIL** (607.38 s).
+  - **Sentetik Performans Ölçümü (Linux x86_64, 14 physical/20 logical CPU, 24 GB RAM):**
+    - 10 iş / 3 makine (Klasik): 0.1745s, OPTIMAL, makespan 27.0, best_bound 27.0, gap 0.0, VALID.
+    - 10 iş / 3 makine (Takvimli v2): 0.0157s, OPTIMAL, makespan 34, best_bound 34.0, gap 0.0, VALID.
+    - 20 iş / 3 makine (Klasik): 0.1247s, OPTIMAL, makespan 49.0, best_bound 49.0, gap 0.0, VALID.
+    - 20 iş / 5 makine (Takvimli v2): 0.0774s, OPTIMAL, makespan 30, best_bound 30.0, gap 0.0, VALID.
+    - 30 iş / 5 makine (Klasik): 1.4805s, OPTIMAL, makespan 34.0, best_bound 34.0, gap 0.0, VALID.
+    - 30 iş / 5 makine (Takvimli v2): 1.9582s, OPTIMAL, makespan 35, best_bound 35.0, gap 0.0, VALID.
+    - 50 iş / 5 makine (Klasik, time_limit=20s): 20.0063s, FEASIBLE (optimalite kanıtlanamadı), makespan 59.0, best_bound 31.0, gap 28.0 (gap %47.46), VALID.
+    - 50 iş / 10 makine (Takvimli v2, time_limit=20s): 7.7100s, OPTIMAL, makespan 22, best_bound 22.0, gap 0.0, VALID.
 - **Ayrı Açık Kusur / Risk:**
-  - [Issue #25](https://github.com/itopall/QIT/issues/25): 128 MiB HTTP worker 504 timeout / 500-507 beklentisi uyuşmazlığı (**AÇIK / OPEN**; sıralama/yük bağımlı marjinal davranış; pilot etkisi `LOW`).
+  - [Issue #25](https://github.com/itopall/QIT/issues/25): 128 MiB HTTP worker 504 timeout / 500-507 beklentisi uyuşmazlığı (**AÇIK / OPEN**).
 
 ---
 
@@ -69,39 +82,33 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Antigravity) ve insan mühendis
 
 ## 4. Çalışma Alanı İzolasyonu ve Korunan Ağaç
 
-- **Temel Alınan Git Commit:** `a519fefb138fc8d06aec787895492ac027aa853b` (origin/main güncel HEAD — PR #35 merge noktası).
-- **Aktif Çalışma Dalı:** `task/TASK_P2B_ISSUE67_STATE_SYNC`
-- **İzole Worktree:** `/home/vest/QIT-worktrees/task-p2b-issue67-state-sync`
+- **Temel Alınan Git Commit:** `a61a02cc5ad3ebeaf2e2e38f9ae854a89945249d` (origin/main güncel HEAD SHA — PR #68 merge noktası).
+- **Aktif Çalışma Dalı:** `task/TASK_P3_S1_CPSAT_SCHEDULING`
+- **İzole Worktree:** `/home/vest/QIT-worktrees/task-p3-s1-cpsat-scheduling`
 - **Korunan Çalışma Ağacı:**
   - Ana çalışma ağacı (`/home/vest/QIT`) üzerinde hiçbir `checkout`, `switch`, `clean`, `stash`, `reset` veya dosya değişikliği yapılmamıştır.
   - Ana ağaçtaki **26 git status satırı** (23 untracked, 3 modified) ve 1490 M3 araştırma kanıt dosyası dokunulmadan korunmaktadır.
 
 ---
 
-## 5. Değişiklik Yapılan Belgeler
+## 5. Değişiklik Yapılan Kod ve Belgeler
 
-1. `PROJECT_STATE.md`:
-   - `origin/main` güncel HEAD SHA'sı (`a519fefb138fc8d06aec787895492ac027aa853b`) başlıkta açıkça tescillendi.
-   - PR #27 merge commit SHA'sı (`0e3f655453e75d33224401931c74fbc63f123d92`) ile `origin/main` HEAD'i ayrı kaydedildi.
-   - Issue #66 salt-okunur denetim sonucu `CONDITIONAL` pilot hazırlığı durumu ve kısıtları işlendi.
-   - Sıradaki Karar Kapıları'na P2-B/S1, S2, S3 merge SHA'ları ve P2-B Pilot Dağıtım Hazırlığı koşullu kapısı eklendi.
-2. `SESSION_HANDOFF.md`:
-   - Aktif görev `TASK_P2B_CANONICAL_STATE_SYNC_ISSUE67` olarak güncellendi.
-   - Gerçek PR #68 bağlantısı devir belgesine eklendi.
-   - PR #27, PR #31 ve PR #35 merge bilgileri ve canlı GitHub kanıtları kaydedildi.
-   - Issue #66 `CONDITIONAL` durumu ve Issue #25 açık kusur takibi devir belgesine işlendi.
-   - Tarihsel P2-B/S3 ve M3 kanıtları eksiksiz korundu.
-   - Tamamlanan adımlar güncellendi.
-3. `PROJECT_STATUS.md`:
-   - PR #35 taslak ibaresi kaldırıldı; merge edilmiş olarak güncellendi.
-   - Issue #67 senkronizasyon görevi eklendi.
-   - Issue #25 açık kusuru korundu.
-   - P2-B pilot hazırlığının Issue #66 uyarınca `CONDITIONAL` olduğu ve localhost/tek worker sınırlarında geçerli olduğu belirtildi.
+1. `qit_solver/scheduling.py`:
+   - `solve_scheduling_cp_sat` motoru (klasik v1 ve v2 takvimli modeller).
+   - OPTIMAL, FEASIBLE, INFEASIBLE, UNKNOWN durumları.
+2. `qit_solver/adapter.py`, `qit_solver/scheduling_service.py`, `qit_solver/optimality.py`:
+   - `CPSATSolverAdapter` entegrasyonu, OPTIMAL için minting, FEASIBLE için kanıtsız `NO_PROOF` koruması.
+3. `tests/test_p3_s1_cpsat_scheduling.py`:
+   - 16/16 PASS (13 temel + 3 ChatGPT REWORK hedefli regresyon testi: gerçek FEASIBLE, gerçek UNKNOWN/timeout, anti-elevation & tampering koruması).
+4. `SESSION_HANDOFF.md`:
+   - [Pull Request #73](https://github.com/itopall/QIT/pull/73) gerçek bağlantısı, REWORK doğrulama maddeleri ve güncel durum.
+5. `PROJECT_STATE.md` ve `PROJECT_STATUS.md`:
+   - [Pull Request #73](https://github.com/itopall/QIT/pull/73) bağlantısı ve P3/S1 CP-SAT çizelgeleme motoru kanıtları.
 
 ---
 
 ## 6. Sıradaki Somut Adımlar ve Karar Kapıları
 
-1. **Taslak (Draft) PR Açılması:** [Pull Request #68](https://github.com/itopall/QIT/pull/68) açıldı (`task/TASK_P2B_ISSUE67_STATE_SYNC` dalı) — **TAMAMLANDI**.
-2. **Issue #67 Sonuç Raporu:** GitHub Issue #67 altına Türkçe sonuç ve durum raporu iletildi — **TAMAMLANDI**.
-3. **İnsan Operatör İncelemesi ve Karar Kapısı:** `READY_FOR_REVIEW` statüsünde insan operatör ve ChatGPT incelemesi beklenmektedir; operatör onayı olmadan kesinlikle merge yapılmaz.
+1. **Taslak (Draft) PR #73 Güncellemesi:** [Pull Request #73](https://github.com/itopall/QIT/pull/73) branch'ine commit ve push yapılarak güncellendi — **TAMAMLANDI**.
+2. **Issue #72 REWORK Sonuç Raporu:** GitHub Issue #72 altına Türkçe sonuç ve durum raporu iletildi — **TAMAMLANDI**.
+3. **İnsan Operatör İncelemesi ve Karar Kapısı:** Otomatik merge yapılmaz; insan operatör onayı beklenmektedir.

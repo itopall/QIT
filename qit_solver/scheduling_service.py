@@ -33,6 +33,7 @@ class SchedulingResult:
         data.pop("execution_proof")
         if self.problem is None:
             data.pop("problem")
+        data["recalculated_objective"] = self.objective_value
         return data
 
 
@@ -75,7 +76,7 @@ def scheduling_competition(
     include_quantum: bool = False,
     **unused: Any,
 ) -> SchedulingCompetitionResult:
-    if requested_mode not in ("auto", "compare", "exact_reference", "classical_heuristic", "quantum_local"):
+    if requested_mode not in ("auto", "compare", "exact_reference", "classical_heuristic", "cp_sat", "quantum_local"):
         raise SolverExecutionError(f"Unsupported solver mode {requested_mode!r}")
     if requested_mode == "quantum_local":
         raise SolverExecutionError("Unsupported capability: quantum_local cannot solve parallel_machine_scheduling")
@@ -102,14 +103,15 @@ def scheduling_competition(
     inputs = [(c.solver_id, c) for c in candidate_pool_injected] if candidate_pool_injected is not None else [(sid, None) for sid in ids]
     for sid, supplied in inputs:
         try:
-            if sid not in ("exact_reference", "classical_heuristic"):
+            if sid not in ("exact_reference", "classical_heuristic", "cp_sat"):
                 raise SolverExecutionError(f"Unsupported capability: {sid} cannot solve parallel_machine_scheduling")
             if supplied is None:
                 adapter = registry.get(sid)
                 capability = adapter.can_solve(problem)
                 if not capability.can_solve or problem.problem_type not in adapter.supported_problem_families:
                     raise SolverExecutionError(capability.reason or f"Unsupported capability for {sid}")
-                candidate = adapter.solve(problem)
+                cfg = dict(unused.get("cp_sat_config") or unused.get("config") or {})
+                candidate = adapter.solve(problem, config=cfg)
                 if not isinstance(candidate, SchedulingCandidate) or candidate.solver_id != sid:
                     raise SolverExecutionError(f"Solver {sid!r} returned wrong candidate family or provenance")
             else:
@@ -127,16 +129,19 @@ def scheduling_competition(
             records.append(record)
             if record["is_accepted"]:
                 if supplied is None:
-                    proofs[id(record)] = _mint_exact_execution_proof(problem, adapter, record["solution"])
+                    proofs[id(record)] = _mint_exact_execution_proof(
+                        problem, adapter, record["solution"], solver_status=candidate.solver_status
+                    )
                 successful.append(record)
         except Exception as exc:
             records.append({"solver_id": sid, "solver_status": "FAILED", "is_accepted": False,
                             "is_execution_failure": True, "execution_error": str(exc)})
-    priority = {"exact_reference": 0, "classical_heuristic": 1}
+    priority = {"exact_reference": 0, "cp_sat": 1, "classical_heuristic": 2}
     if problem.machine_calendars is not None:
-        exact_failure = next((r.get("execution_error", "") for r in records if r.get("solver_id") == "exact_reference" and r.get("is_execution_failure")), "")
-        if exact_failure and not exact_failure.startswith("NO_FEASIBLE_SCHEDULE"):
-            raise SolverExecutionError(exact_failure)
+        for sid_check in ("exact_reference", "cp_sat"):
+            fail_msg = next((r.get("execution_error", "") for r in records if r.get("solver_id") == sid_check and r.get("is_execution_failure")), "")
+            if fail_msg and not fail_msg.startswith("NO_FEASIBLE_SCHEDULE"):
+                raise SolverExecutionError(fail_msg)
     winner = min(successful, key=lambda r: (r["recalculated_objective"], priority.get(r["solver_id"], 99),
                                             str(r["solution"]))) if successful else None
     return SchedulingCompetitionResult(problem.problem_id, problem.problem_type, requested_mode,

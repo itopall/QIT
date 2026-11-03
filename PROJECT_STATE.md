@@ -43,6 +43,11 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **Merge Commit SHA:** `0e3f655453e75d33224401931c74fbc63f123d92` (`merged_at`: `2026-11-02T07:36:19Z`)
   - **Branch:** `task/TASK_P2B_S3_CSV_GANTT` (Head SHA: `5d9e4f9dee8c6fe5b76a0498c84f82c613663161`)
   - **İçerik:** Paralel makine çizelgeleme çözümlerinin operasyonel CSV olarak dışa aktarımı (`qit_solver.scheduling.export_scheduling_csv` ve `#export-csv`), RFC 4180 çift tırnak koruması, UTF-8 BOM (`\ufeff`), formül enjeksiyonu (`=`, `+`, `-`, `@`, `\t`, `\r`) ve tek tırnak (`'`) kayıpsız desanitizasyonu (`desanitize_csv_cell`), kanonik `SchedulingProblem` doğrulayıcısı (`validate_scheduling_candidate`), açık `trusted_verified_result=True` sınırı, `machine_id,start_time,completion_time,job_id` deterministik sıralaması, çakışma ve süre uyuşmazlığında fail-closed denetim, web arayüzünde tekil `extractVerifiedSchedulingRows` hattı üzerinden beslenen erişilebilir anlamsal Gantt kullanım tablosu (`#gantt-utilization-table`), durum rozetleri, makine kullanım oranı özetleri ve sıfırlama/hata/infeasible What-If durumlarında bayat verinin temizlenmesi.
+- **TASK_P3_S1_CPSAT_SCHEDULING (Paralel Makine Çizelgeleme için OR-Tools CP-SAT Çözücü Motoru):** **IN REVIEW / DRAFT PR**.
+  - **Issue:** [Issue #72](https://github.com/itopall/QIT/issues/72) (`[P3/S1] Paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru`)
+  - **PR:** [Pull Request #73](https://github.com/itopall/QIT/pull/73) (`feat(p3-s1): paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru (#72)`)
+  - **Branch:** `task/TASK_P3_S1_CPSAT_SCHEDULING`
+  - **İçerik:** Paralel makine çizelgeleme ailesi (`parallel_machine_scheduling`) için OR-Tools CP-SAT çözücü desteği (`qit_solver.scheduling.solve_scheduling_cp_sat`). Klasik ve v2 takvimli (`available`, `maintenance`, `horizon`) kısıtların, makine uygunluğu (`job_eligibility`), release times ve makespan minimizasyonunun modellenmesi; `CPSATSolverAdapter` yetenek genişletmesi; `scheduling_service` ve API/CLI entegrasyonu; bağımsız `validate_scheduling_candidate` doğrulaması; OPTIMAL durumda `PROVEN_OPTIMAL` kanıt mintleme, FEASIBLE durumda küresel optimum iddiası kurmama (`NO_PROOF`), sentetik ölçekli tekrarlanabilir performans ölçümü.
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -56,9 +61,25 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ---
 
-## 2. Doğrulanmış Test Kanıtları (P2-B/S1, P2-B/S2 ve P2-B/S3)
+## 2. Doğrulanmış Test Kanıtları (P3/S1 ve Tarihsel P2-B/S3, S2, S1)
 
-**P2-B/S3 güncel tam regresyon kanıtı (2026-11-02):** `task/TASK_P2B_S3_CSV_GANTT` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1261 PASS / 1 SKIP / 0 FAIL** (571.20 s) verdi:
+**P3/S1 güncel tam regresyon kanıtı (2026-11-03):** `task/TASK_P3_S1_CPSAT_SCHEDULING` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1277 PASS / 1 SKIP / 0 FAIL** (607.38 s) verdi:
+- **Toplam Test:** 1278
+- **Başarılı (PASS):** 1277
+- **Atlanan (SKIP):** 1 (`tests/test_openai_live.py` — harici canlı API anahtarı gerekmediği için beklenen atlama)
+- **Başarısız (FAIL):** **0**
+- **P3/S1 Hedef Testleri (`tests/test_p3_s1_cpsat_scheduling.py`):** 16/16 PASS (basit bilinen optimum, farklı makine süreleri ve uygunluğu, release time kısıtları, v2 takvimli available/maintenance pencereleri, horizon sınırları, infeasible schedule ret, timeout/unknown konfigürasyonu, bağımsız validatör sahte aday reddi, adapter routing, PROVEN_OPTIMAL kanıt doğrulaması, CLI ve HTTP API `/v1/solve` çözümü, kaynak atama ve exact/heuristic regresyonu; ChatGPT REWORK kapsamında: gerçek CP-SAT FEASIBLE durumu, gerçek UNKNOWN/timeout durumu, optimalite kanıtı anti-elevation ve tampering savunmaları).
+- **P3/S1 Sentetik Performans Denemeleri (Linux x86_64, 14 physical/20 logical CPU, 24 GB RAM):**
+  - *10 iş / 3 makine (Klasik):* 0.1745s, OPTIMAL, makespan 27.0, best_bound 27.0, gap 0.0, VALID.
+  - *10 iş / 3 makine (Takvimli v2):* 0.0157s, OPTIMAL, makespan 34, best_bound 34.0, gap 0.0, VALID.
+  - *20 iş / 3 makine (Klasik):* 0.1247s, OPTIMAL, makespan 49.0, best_bound 49.0, gap 0.0, VALID.
+  - *20 iş / 5 makine (Takvimli v2):* 0.0774s, OPTIMAL, makespan 30, best_bound 30.0, gap 0.0, VALID.
+  - *30 iş / 5 makine (Klasik):* 1.4805s, OPTIMAL, makespan 34.0, best_bound 34.0, gap 0.0, VALID.
+  - *30 iş / 5 makine (Takvimli v2):* 1.9582s, OPTIMAL, makespan 35, best_bound 35.0, gap 0.0, VALID.
+  - *50 iş / 5 makine (Klasik, time_limit=20s):* 20.0063s, FEASIBLE (optimalite kanıtlanamadı), makespan 59.0, best_bound 31.0, gap 28.0 (gap %47.46), VALID.
+  - *50 iş / 10 makine (Takvimli v2, time_limit=20s):* 7.7100s, OPTIMAL, makespan 22, best_bound 22.0, gap 0.0, VALID.
+
+**P2-B/S3 tarihsel tam regresyon kanıtı (2026-11-02):** `task/TASK_P2B_S3_CSV_GANTT` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1261 PASS / 1 SKIP / 0 FAIL** (571.20 s) verdi:
 - **Toplam Test:** 1262
 - **Başarılı (PASS):** 1261
 - **Atlanan (SKIP):** 1 (`tests/test_openai_live.py` — harici canlı API anahtarı gerekmediği için beklenen atlama)
