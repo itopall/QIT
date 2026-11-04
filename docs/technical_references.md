@@ -6,7 +6,7 @@ Bu belge; yapay zekâ ajanları (**ChatGPT**, **Codex**, **Claude**, **Antigravi
 
 ## 1. Temel İlkeler ve Katı Sınırlar
 
-1. **Seçici İnceleme (Selective Reference Loading):** Ajanlar her görevde bu referansların tamamını incelemekle yükümlü **değildir**. Bir görev yalnızca klasik üretim çizelgeleme veya web arayüzü ile ilgiliyse bu referansların hiçbiri okunmaz. Yalnızca görev tanımında kuantum devre tasarımı, varyasyonel optimizasyon, kuantum simülasyonu veya oyun kuramı analizi gerektiğinde ilgili tekil referans seçilir.
+1. **Seçici İnceleme (Selective Reference Loading):** Ajanlar her görevde bu referansların tamamını incelemekle yükümlü **değildir**. Bir görev yalnızca klasik üretim çizelgeleme veya web arayüzü ile ilgiliyse harici referans incelemesi varsayılan olarak gerekli değildir; bağlam ve bellek temiz tutulur. Ancak ilgili teknik veya analitik bir ihtiyaç doğarsa (örneğin matematiksel model karşılaştırması, karmaşıklık analizi veya hibrit araştırma bağlamı) referanslara başvurulması yasaklanmaz, görev odaklı ve seçici olarak incelenebilir. Yalnızca görev tanımında kuantum devre tasarımı, varyasyonel optimizasyon, kuantum simülasyonu veya oyun kuramı analizi gerektiğinde ilgili tekil referans seçilir.
 2. **Kapsam Dışı Sınırı:** `OSUrobotics/apple-harvest` veya ilgisiz harici depolar bu sisteme kesinlikle **dahil edilmez**.
 3. **Üretim Çizelgeleme Önceliğinin Dokunulmazlığı:** QIT Solver MVP v0.1.0'ın birincil operasyonel önceliği **klasik üretim çizelgeleme** (paralel makine, OR-Tools CP-SAT, teslim tarihi/gecikme minimizasyonu, kapasite ataması) hattıdır. Kuantum referansları deneysel Ar-Ge niteliğindedir ve operasyonel çizelgeleme önceliğini değiştiremez veya gölgeleyemez.
 4. **Bilimsel Ayrım ve Sıfır İddia Kuralı:**
@@ -105,8 +105,8 @@ Ajanlar aşağıdaki matrisi kullanarak üstlendikleri görev tipine göre **yal
 
 | Görev Tipi | İlgili Referans(lar) | Dikkate Alınmayacak Referanslar | Gerekçe / Eylem |
 | :--- | :--- | :--- | :--- |
-| **Klasik Üretim Çizelgeleme** (Paralel makine, gecikme/makespan, Gantt, CSV/XLSX, OR-Tools) | *Hiçbiri* | 1, 2, 3, 4, 5, 6 | Kuantum referansları okunmaz; bağlam temiz tutulur. |
-| **İş Gücü / Kaynak Atama** (P2-A Tabular Model, What-If senaryosu, CP-SAT) | *Hiçbiri* | 1, 2, 3, 4, 5, 6 | Klasik optimizasyon kapsamındadır; harici referans gerekmez. |
+| **Klasik Üretim Çizelgeleme** (Paralel makine, gecikme/makespan, Gantt, CSV/XLSX, OR-Tools) | *Varsayılan olarak yok* | 1, 2, 3, 4, 5, 6 | Varsayılan olarak referans incelemesi gerekmez; bağlam temiz tutulur. İlgili teknik ihtiyaç halinde seçici inceleme yasaklanmaz. |
+| **İş Gücü / Kaynak Atama** (P2-A Tabular Model, What-If senaryosu, CP-SAT) | *Varsayılan olarak yok* | 1, 2, 3, 4, 5, 6 | Klasik optimizasyon kapsamındadır; varsayılan olarak referans gerekmez. İlgili teknik ihtiyaçta seçici inceleme mümkündür. |
 | **Kuantum Oyun Kuramı & Çoklu Ajan Çekişmesi** | `indrag49/QGameTheory` | 1, 3, 4, 5, 6 | R kodu kurulmaz; matematiksel model Python'a aktarılır. |
 | **Hibrit Varyasyonel Optimizasyon (QAOA Parametre Ayarı)** | `PennyLaneAI/pennylane`, `AlexKrasnok/quantum-computing-lectures` | 2, 3 | Diferansiyel optimizasyon ve teorik türetim referansı alınır. |
 | **NISQ Devre Tasarımı & Kapı Dizilimi** | `quantumlib/Cirq`, `ShisheerKaushik24/Quantum_projects` | 2, 5 | Devre ve kapı sentezi kılavuzları incelenir. |
@@ -118,9 +118,9 @@ Ajanlar aşağıdaki matrisi kullanarak üstlendikleri görev tipine göre **yal
 ## 4. Çoklu Ajan Çalışma Protokolü (ChatGPT, Codex, Claude, Antigravity)
 
 1. **Ajan Rolü ve İnceleme:**
-   - **ChatGPT:** Mimari planlama ve kapsam belirleme sırasında yalnızca ihtiyaç duyulan referansı görev tanımına ekler; gereksiz referans yüklemesi yapmaz.
+   - **ChatGPT:** Mimari planlama, kapsam belirleme, koordinasyon ve inceleme rolünü yürütür; yalnızca ihtiyaç duyulan referansı görev tanımına ekler, gereksiz referans yüklemesi yapmaz.
    - **Codex / Antigravity:** Uygulama sırasında seçilen referansın lisans sınırlarına ve dil kısıtlarına uyar; asla QIT ortamına kontrolsüz harici paket eklemez.
-   - **Claude:** Dokümantasyon, analitik formülasyon ve teorik karşılaştırma analizlerinde kavramsal tutarlılığı denetler.
+   - **Claude:** Zorunlu bir koordinatör değildir; gerektiğinde dokümantasyon, analitik formülasyon, teorik karşılaştırma ve kavramsal tutarlılık incelemelerine katkı sağlayabilir.
 2. **Kayıt ve Doğrulama Kanıtı:**
    - Harici bir referanstan esinlenilen veya teorik olarak uyarlanan herhangi bir algoritma/model için ilgili dosya başlığında veya test dosyasında açıkça kaynak gösterilir.
    - Lisansı veya kaynak güvenilirliği doğrulanamayan hiçbir harici kod QIT deposuna dahil edilemez.

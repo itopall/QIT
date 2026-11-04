@@ -28,7 +28,7 @@ Projeye katılan her yapay zekâ ajanı ve insan mühendis aşağıdaki rol sın
 | Rol | Temsilci | Temel Sorumluluklar | Sınırlar / Yasaklar |
 | :--- | :--- | :--- | :--- |
 | **Nihai Otorite** | **İnsan Operatör** | Kapsam onaylama, mimari onay, bütçe onayı ve `main` branch'e PR merge işlemi. | - |
-| **Koordinasyon & İnceleme** | **ChatGPT / Claude** | Görev kapsamı belirleme (scoping), GitHub issue açma, mimari inceleme, PR kod incelemesi (`ACCEPT`, `REWORK`, `BLOCKED`) ve analitik tutarlık denetimi. | Doğrudan kod yazıp ana branch'e veya korunan ağaca commit/push yapmaz. |
+| **Koordinasyon & İnceleme** | **ChatGPT** *(Claude: analitik inceleme desteği)* | Görev kapsamı belirleme (scoping), GitHub issue açma, mimari inceleme, PR kod incelemesi (`ACCEPT`, `REWORK`, `BLOCKED`). Claude zorunlu bir koordinatör değildir; gerektiğinde analitik ve teorik tutarlık denetimine katkı sağlar. | Doğrudan kod yazıp ana branch'e veya korunan ağaca commit/push yapmaz. |
 | **Uygulama & Doğrulama** | **Antigravity / Codex** | İzole git worktree içinde kodlama, test koşumu, kanıt toplama, dokümantasyon güncelleme ve taslak PR (Draft PR) açma. | Doğrudan `main`e push yapamaz; `gh pr merge` veya `--auto-merge` yapamaz. |
 
 ---
@@ -62,4 +62,4 @@ Projede yer alan dokümanlar arasındaki yetki ve başvuru sırası şöyledir:
 5. **`PROJECT_STATUS.md` (Kök):** Proje Pusulası paneli için kısa, açık ve issue tekrarı içermeyen durum özeti.
 6. **`README.md` (Kök):** Kullanıcı odaklı QIT Solver MVP kullanım kılavuzu, API, CLI ve Web arayüzü dokümantasyonu.
 7. **`sources/` Dizini:** M1, M2 ve M3 kilometre taşlarının tarihsel mimari kararları (`decisions/DEC-*`), geçmiş oturum devirleri (`handoffs/`) ve alt çalışma akışları (`workstreams/*/STATE.md`).
-8. **`docs/technical_references.md` (Dokümanlar):** Kuantum devre sentezi, varyasyonel optimizasyon, kuantum oyun kuramı ve simülasyon araştırmalarında başvurulan onaylanmış 6 harici referans rehberi *(Klasik üretim çizelgeleme veya web arayüzü görevlerinde okunması zorunlu değildir; yalnızca ilgili kuantum Ar-Ge görevlerinde seçici olarak incelenir)*.
+8. **`docs/technical_references.md` (Dokümanlar):** Kuantum devre sentezi, varyasyonel optimizasyon, kuantum oyun kuramı ve simülasyon araştırmalarında başvurulan onaylanmış 6 harici referans rehberi *(Klasik görevlerde okunması varsayılan olarak gerekli değildir; ilgili teknik veya analitik bir ihtiyaç doğarsa seçici inceleme yasaklanmaz)*.
