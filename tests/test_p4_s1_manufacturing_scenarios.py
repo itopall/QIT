@@ -256,11 +256,39 @@ def test_gantt_decision_analysis_and_whatif_immutability(client):
 
     # Invariant: Baseline immutability
     assert problem.machines == ["CNC_01", "CNC_02"]
-    # What-If evaluated
+    # What-If evaluated and verified
     assert "scenario" in sc_result
-    assert sc_result["scenario"]["problem"]["machines"] == ["CNC_01"]
-    assert sc_result["scenario"]["analysis"]["validation_status"] == "VALID"
-    assert sc_result["scenario"]["analysis"]["objective_value"] == 630
+    assert sc_result["scenario"] is not None
+    sc_prob = sc_result["scenario_problem"]
+    sc_analysis = sc_result["scenario"]["analysis"]
+    sc_solution = sc_result["scenario"]["result"]["solution"]
+    impact = sc_result["impact"]
+
+    # Invariant 1: Problem reduced strictly to remaining machine CNC_01
+    assert sc_prob["machines"] == ["CNC_01"]
+    assert all(job["machine_id"] == "CNC_01" for job in sc_solution)
+
+    # Invariant 2: Independent validation passed on perturbed problem
+    assert sc_analysis["validation_status"] == "VALID"
+    assert impact["status_after"] == "VALID"
+    assert impact["feasible"] is True
+
+    # Invariant 3: Capacity degradation increases makespan compared to baseline (260 -> 630 min)
+    assert sc_analysis["objective_value"] > baseline_result["analysis"]["objective_value"]
+    assert impact["direction"] == "worsened"
+    assert impact["delta"] == 370
+    assert impact["objective_before"] == 260
+    assert impact["objective_after"] == 630
+
+    # Invariant 4: No job overlaps CNC_01 maintenance [240, 300] or non-shift period [480, 540]
+    for job in sc_solution:
+        st, ct = job["start_time"], job["completion_time"]
+        assert not (st < 300 and ct > 240), f"Overlap with maintenance: {job}"
+        assert not (st < 540 and ct > 480), f"Overlap with shift break: {job}"
+
+    # Invariant 5: Total workload (120+110+150+90 = 470 min) on CNC_01 fills shift 1 (420 min net)
+    # and spills 50 min into shift 2 ([540, 630]), proving deterministic exact makespan == 630
+    assert sc_analysis["objective_value"] == 630
 
     # Export CSV check
     candidate = solve_scheduling_cp_sat(problem)

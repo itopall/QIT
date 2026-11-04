@@ -47,7 +47,7 @@ def load_scenario(scenario_id: str) -> Dict[str, Any]:
 
 def load_scenario_problem(scenario_id: str) -> SchedulingProblem:
     """Load and parse scenario into canonical SchedulingProblem instance.
-    
+
     Raises ProblemValidationError if the scenario contains invalid problem syntax.
     """
     data = load_scenario(scenario_id)

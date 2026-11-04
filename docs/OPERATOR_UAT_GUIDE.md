@@ -4,9 +4,9 @@ Bu belge, QIT Solver MVP paralel makine çizelgeleme modülünün (`parallel_mac
 
 > [!IMPORTANT]
 > **Sentetik Veri ve UAT Durum Beyanı:**
-> - Bu kılavuzdaki tüm test senaryoları deterministik ve **sentetik** (`SYNTHETIC_ANONYMIZED`) olarak hazırlanmıştır; hiçbir canlı fabrika veya müşteri verisi içermez.
+> - Bu kılavuzdaki tüm test senaryoları deterministik ve **sentetik** (`SYNTHETIC_ANONYMIZED`, `seed: 42`) olarak hazırlanmıştır; hiçbir canlı fabrika veya müşteri verisi içermez.
 > - Sistem herhangi bir ERP sistemine otomatik yazma yapmaz; otomatik iş emri dispatch yetkisi yoktur.
-> - **İnsan Operatör UAT Durumu: `NOT_RUN`**. Bu kılavuz, insan operatörler ve fabrika planlamacıları tarafından sahada uygulanacak denetlenebilir ve eyleme dönüştürülebilir kontrol listesini tanımlar.
+> - **İnsan Operatör UAT Durumu: `NOT_RUN`**. Bu kılavuz, insan operatörler ve fabrika planlamacıları tarafından sahada uygulanacak denetlenebilir ve eyleme dönüştürülebilir kontrol listesini tanımlar. Tarayıcı veya saha ortamında henüz insan operatör testi yürütülmemiştir; uydurma kullanıcı gözlemi veya varsayımsal doğrulama beyanı yapılmaz.
 
 ---
 
@@ -31,7 +31,7 @@ Tarayıcınızda açın:
 
 Senaryo dosyaları `fixtures/manufacturing_scenarios/` dizininde JSON formatında yer almaktadır:
 
-1. **Senaryo A (`mfg_scenario_a_shift_maintenance.json`):** Vardiya takvimi ve planlı önleyici bakım (2 vardiya, 240-300 dk bakım).
+1. **Senaryo A (`mfg_scenario_a_shift_maintenance.json`):** Vardiya takvimi ve planlı önleyici bakım (2 vardiya [0-480, 540-1020], CNC_01 [240, 300] ve CNC_02 [600, 660] bakım).
 2. **Senaryo B (`mfg_scenario_b_multi_op_routing.json`):** Alternatif makineler ve 3 operasyonlu rota (Kaba Freze -> Isıl İşlem -> Taşlama).
 3. **Senaryo C (`mfg_scenario_c_asymmetric_setup.json`):** Asimetrik hazırlık süreleri (Alüminyum, Çelik, Titanyum geçişleri) ve ilk setup.
 4. **Senaryo D (`mfg_scenario_d_due_dates_priority.json`):** Müşteri teslim tarihleri ve VIP/Acil öncelik ağırlıkları (`min_weighted_tardiness`).
@@ -44,22 +44,34 @@ Senaryo dosyaları `fixtures/manufacturing_scenarios/` dizininde JSON formatınd
 ## 3. Adım Adım Operatör UAT Uygulama Adımları
 
 ### Adım 1: Senaryoyu API / Web Üzerinden Yükleme ve Çözme
-- **Yöntem A (Web Arayüzü):** Web arayüzünde "Üretim Planı Oluştur" veya "Gelişmiş Model" sekmesine geçin. JSON içeriğini yapıştırın veya form alanlarını doldurun. "Problemi Doğrula" ve ardından "Çöz" butonuna basın.
+- **Yöntem A (Web Arayüzü):**
+  1. Ana sayfada hedef seçim kartlarından `[Üretim işlerini makinelere planla]` (`data-workflow="production"`) veya `[Gelişmiş / Matematiksel Model]` (`data-workflow="advanced"`) kartına tıklayın.
+  2. Alternatif olarak Bölüm 05 altındaki **"JSON ile Çöz ve Karşılaştır"** alanında (`#json-problem`) senaryo JSON içeriğini yapıştırın.
+  3. Çözücü olarak `CP-SAT` seçip **"Çöz"** (`#json-solve` veya `#solve`) butonuna basın.
 - **Yöntem B (API / CLI):**
   ```bash
   curl -X POST http://127.0.0.1:8000/v1/solve \
     -H "Content-Type: application/json" \
     -d "{\"problem\": $(cat fixtures/manufacturing_scenarios/mfg_scenario_a_shift_maintenance.json), \"solver\": \"cp_sat\"}"
   ```
-- **Beklenen Sonuç:**
-  - `validation_status`: `"VALID"`
-  - `solver_status`: `"OPTIMAL"`
-  - `proven_optimality_status`: `"PROVEN_MODEL_OPTIMUM"`
+- **Beklenen Sonuç ve API Yanıt Sözleşmesi:**
+  - **Kök Seviye Alanlar:**
+    - `validation_status`: `"VALID"` (bağımsız çözüm doğrulayıcısı onayı)
+    - `selected_solver`: `"cp_sat"`
+    - `objective_name`: `"makespan"`
+    - `objective_value`: `260` (ve `recalculated_objective: 260`)
+  - **Çözücü Üstveri (`metadata`) Alanları:**
+    - `metadata.solver_status`: `"OPTIMAL"` (CP-SAT çözücü motoru dönüşü)
+    - `metadata.proven_optimality_status`: `"PROVEN_OPTIMAL"` (sertifikalı çözüm kanıtı)
+    - `metadata.is_optimal`: `true`
+    - `metadata.best_objective_bound`: `260.0`
+    - `metadata.optimality_gap`: `0.0`
+  - *(Not: Karar destek uç noktalarında `/v1/decision/*` model optimumluğu `impact.optimality_after: "PROVEN_MODEL_OPTIMUM"` olarak raporlanırken, temel `/v1/solve` uç noktasında kanıt statüsü `metadata.proven_optimality_status: "PROVEN_OPTIMAL"` sözleşmesiyle döner).*
 
 ---
 
 ### Adım 2: Etkileşimli Gantt Çizelgesini İnceleme
-Web arayüzünde oluşan Gantt çizelgesini görsel ve tablosal olarak denetleyin:
+Web arayüzünde oluşan `#result` alanındaki Gantt çizelgesini görsel ve tablosal olarak denetleyin:
 1. **Makine Çubukları:** Her makine satırında atanan işlerin başlangıç ve bitiş sürelerinin çakışmadığını doğrulayın (`.gantt-block`).
 2. **Planlı Bakım Pencereleri:** Bakım aralıklarının (`.gantt-maintenance`) gri/çizgili desenle belirginleştiğini ve bu aralıklara hiçbir işin yerleşmediğini teyit edin.
 3. **Hazırlık (Setup) Süreleri:** Aile geçişlerinde sarı/turuncu hazırlık bloklarının (`.gantt-setup`) doğru sürede araya girdiğini inceleyin.
@@ -70,18 +82,24 @@ Web arayüzünde oluşan Gantt çizelgesini görsel ve tablosal olarak denetleyi
 
 ### Adım 3: What-If Senaryolarını Deneme ve Baseline Dokunulmazlığı
 Etkileşimli What-If panelinde operatörün karşılaşabileceği senaryoları simüle edin:
-1. **Makine Devre Dışı Bırakma (`machine_unavailable`):** Bir CNC tezgahını arıza nedeniyle devreden çıkarın. Kalan makinelerin işleri üstlendiğini ve makespan artışını görün.
+1. **Makine Devre Dışı Bırakma (`machine_unavailable`):**
+   - Senaryo A üzerinde CNC_02 tezgahını arıza simülasyonu ile devreden çıkarın (`{"type": "machine_unavailable", "machine": "CNC_02"}`).
+   - **Matematiksel Davranış ve Amaç Değeri:**
+     - CNC_02 devre dışı kaldığında 4 işin tamamı (JOB_BRACKET: 120 dk, JOB_SHAFT: 110 dk, JOB_HOUSING: 150 dk, JOB_FLANGE: 90 dk; toplam 470 dk) tek makine olan CNC_01'e atanır.
+     - CNC_01 1. vardiyasında ([0, 480]) [240, 300] planlı bakımı bulunduğundan net çalışma kapasitesi 420 dakikadır.
+     - Toplam 470 dk > 420 dk olduğundan, son iş (JOB_FLANGE) [480, 540] vardiya molası sonrasına (2. vardiya [540, 1020]) sarkar ve 630. dakikada biter.
+     - Sonuç: Problem tek makinede **feasible** kalır, bağımsız doğrulayıcı çözümü onaylar (`status_after: "VALID"`); makespan baseline'daki 260 dk'dan 630 dk'ya yükselir (`delta: +370 dk`, `direction: "worsened"`).
 2. **Plansız Bakım Ekleme (`maintenance_window`):** Belirli bir zaman aralığına acil bakım tanımlayın; işlerin bakım sonrasına ötelendiğini izleyin.
 3. **Teslim Tarihini Öne Çekme (`due_date`):** Önemli bir siparişin teslim tarihini erkene çekin; çizelgeleyicinin bu işi öne alarak tardiness'ı optimize ettiğini gözlemleyin.
-4. **Karşılaştırma Tablosu:** Temel çözüm (Baseline) ile alternatif çözümün yan yana maliyet, süre ve gecikme farklarını gösterdiğini doğrulayın.
-5. **Temel Model Dokunulmazlığı:** Alternatif senaryoyu sıfırladığınızda temel çizelgenin değişmeden korunduğunu teyit edin.
+4. **Karşılaştırma Tablosu (`.whatif-comparison-table`):** Temel çözüm (Baseline: 260 dk) ile alternatif çözümün (Scenario: 630 dk) yan yana süre, gecikme ve maliyet farklarını gösterdiğini doğrulayın.
+5. **Temel Model Dokunulmazlığı:** Alternatif senaryoyu sıfırladığınızda (`#restore-baseline`) temel çizelgenin değişmeden korunduğunu teyit edin.
 
 ---
 
 ### Adım 4: Başarısızlık ve Fail-Closed Davranışını Doğrulama
 Negatif senaryoları yükleyerek sistemin güvenli savunma mekanizmalarını kontrol edin:
-1. **Senaryo E (Infeasible):** Sığmayan bir iş emrinde sistemin çökmek yerine `NO_FEASIBLE_SCHEDULE` hatası verdiğini ve kullanıcıya net bilgi sunduğunu doğrulayın.
-2. **Senaryo F (Döngüsel Bağımlılık):** Döngü içeren rotanın anında `ProblemValidationError: Precedence cycle detected` ile reddedildiğini (HTTP 400) görün.
+1. **Senaryo E (Infeasible):** Sığmayan bir iş emrinde sistemin çökmek yerine `NO_FEASIBLE_SCHEDULE` hatası verdiğini (HTTP 422) ve kullanıcıya net bilgi sunduğunu doğrulayın.
+2. **Senaryo F (Döngüsel Bağımlılık):** Döngü içeren rotanın anında `ProblemValidationError: Precedence cycle detected` ile reddedildiğini (HTTP 400, `INVALID_PROBLEM`) görün.
 3. **Senaryo G (Eksik Geçiş Matrisi):** Eksik setup tanımında solver'ın çalıştırılmadan girdi aşamasında durdurulduğunu doğrulayın.
 
 ---
@@ -92,13 +110,13 @@ Aşağıdaki kontrol listesi insan operatör tarafından sahada test edilecek ma
 
 | No | Kontrol Maddesi | Test Tipi | Beklenen Sonuç | Operatör Durumu |
 | :--- | :--- | :--- | :--- | :--- |
-| **UAT-01** | Senaryo A: 2 vardiya ve bakım takvimi | Görsel / Tablo | Hiçbir iş bakıma çakışmaz; makespan 260 dk | `NOT_RUN` |
+| **UAT-01** | Senaryo A: 2 vardiya ve bakım takvimi | Görsel / Tablo | Hiçbir iş bakıma çakışmaz; doğrulanmış optimal makespan 260 dk (CNC_01: 230 dk, CNC_02: 260 dk) | `NOT_RUN` |
 | **UAT-02** | Senaryo B: Çok operasyonlu rota önceliği | Mantıksal | Kaba -> Isıl -> Taşlama sırası asla bozulmaz | `NOT_RUN` |
 | **UAT-03** | Senaryo C: Asimetrik hazırlık süreleri | Tablosal | Aile değişimlerinde doğru setup süreleri eklenir | `NOT_RUN` |
 | **UAT-04** | Senaryo D: Ağırlıklı gecikme minimizasyonu | Sayısal | VIP işler önceliklidir; gecikme cezası minimize edilir | `NOT_RUN` |
-| **UAT-05** | Senaryo E: Infeasible kısıt tepkisi | Hata İzolasyonu | Fail-closed ret; orijinal model bozulmaz | `NOT_RUN` |
+| **UAT-05** | Senaryo E: Infeasible kısıt tepkisi | Hata İzolasyonu | Fail-closed ret (HTTP 422); orijinal model bozulmaz | `NOT_RUN` |
 | **UAT-06** | Senaryo F: Döngüsel rota girdi validasyonu | Güvenlik | HTTP 400 ve döngü düğüm tespiti raporlanır | `NOT_RUN` |
-| **UAT-07** | What-If karşılaştırma tablosu | Kullanıcı Deneyimi | Temel ve alternatif farkları açıkça kıyaslanır | `NOT_RUN` |
+| **UAT-07** | What-If CNC_02 arıza simülasyonu | Sayısal / Karşılaştırma | Kalan makinede feasible çözüm; vardiya molası ve bakım kısıtıyla makespan 630 dk (+370 dk fark) | `NOT_RUN` |
 | **UAT-08** | CSV Dışa Aktarım ve Formül Koruması | Veri Bütünlüğü | UTF-8 BOM, tırnak koruması ve doğru süreler | `NOT_RUN` |
 
 ---
