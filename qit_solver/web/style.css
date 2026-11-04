@@ -35,3 +35,25 @@
 .gantt-utilization-table th[scope="row"]{background:#f4f8f5;font-weight:700;color:#173b2b;vertical-align:top}
 .badge-scheduled{display:inline-block;padding:3px 8px;border-radius:10px;font-size:.78rem;font-weight:700;background:#dcefe3;color:#165a3c;border:1px solid #a6d8ba}
 .util-summary-cell{vertical-align:top;background:#f7faf8;font-size:.85rem;color:#244e38;border-left:2px solid #b9d6c3}
+
+/* P3/S5 Interactive Gantt & What-If Enhancements */
+.gantt-setup{position:absolute;top:2px;bottom:2px;background:repeating-linear-gradient(45deg,#f5c066,#f5c066 6px,#e6a23c 6px,#e6a23c 12px);color:#472c00;border:1px solid #d48b19;border-radius:4px;padding:5px;overflow:hidden;white-space:nowrap;font-size:.78rem;font-weight:650;z-index:2;cursor:help}
+.gantt-maintenance{position:absolute;top:2px;bottom:2px;background:repeating-linear-gradient(45deg,#ccd5d0,#ccd5d0 6px,#abb7b0 6px,#abb7b0 12px);color:#1e3328;border:1px solid #85968d;border-radius:4px;padding:5px;overflow:hidden;white-space:nowrap;font-size:.78rem;font-weight:650;z-index:1;opacity:.9;cursor:help}
+.gantt-block.gantt-tardy{border:2px solid #cf3b2b!important;background:#1b7450;box-shadow:0 0 6px rgba(207,59,43,.4)}
+.gantt-legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:12px;padding:10px 14px;background:#f8fbf8;border:1px solid #d9e3dc;border-radius:8px;font-size:.84rem;color:#264132}
+.gantt-legend-item{display:inline-flex;align-items:center;gap:6px}
+.legend-swatch{display:inline-block;width:16px;height:14px;border-radius:3px;vertical-align:middle;flex-shrink:0}
+.legend-swatch.swatch-op{background:#126545;border:1px solid #0d4e35}
+.legend-swatch.swatch-setup{background:repeating-linear-gradient(45deg,#f5c066,#f5c066 3px,#e6a23c 3px,#e6a23c 6px);border:1px solid #d48b19}
+.legend-swatch.swatch-maint{background:repeating-linear-gradient(45deg,#ccd5d0,#ccd5d0 3px,#abb7b0 3px,#abb7b0 6px);border:1px solid #85968d}
+.legend-swatch.swatch-tardy{background:#126545;border:2px solid #cf3b2b}
+.whatif-comparison-table{width:100%;border-collapse:collapse;margin-top:12px}
+.whatif-comparison-table th, .whatif-comparison-table td{padding:9px 12px;border-bottom:1px solid #d9e3dc;font-size:.9rem;text-align:left}
+.whatif-comparison-table th{background:#f4f8f5;font-weight:700;color:#173b2b}
+.whatif-diff-tag{display:inline-block;padding:2px 7px;border-radius:8px;font-size:.76rem;font-weight:700}
+.whatif-diff-improved{background:#eaf7ed;color:#126545;border:1px solid #9fd8b5}
+.whatif-diff-worsened{background:#fff0ed;color:#9c2718;border:1px solid #f5b8b0}
+.whatif-diff-neutral{background:#f0f2f1;color:#55635c;border:1px solid #d1d8d4}
+.whatif-diff-invalid{background:#fee;color:#a00;border:1px solid #eaa}
+.scheduling-extra-metrics{margin-top:10px}
+select,label,.actions label,.actions select{max-width:100%}

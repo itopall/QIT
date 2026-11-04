@@ -71,6 +71,18 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **PR:** Taslak PR (`task/p3-s4-setup-times` — AÇIK VE TASLAK / DRAFT)
   - **Branch:** `task/p3-s4-setup-times`
   - **İçerik:** Sıralamaya bağlı makine hazırlık/ürün değişim süreleri (sequence-dependent setup/changeover times) ve aile bazlı geçiş matrisleri. Kanonik `SchedulingProblem` ve `Operation` modellerine `setup_times`, `setup_families`, `initial_setup_times` (ve `changeover_times`, `setup_matrix`, `job_families`, `families`, `initial_setup` alias'ları) eklendi; negatif/NaN/Inf süreler, bilinmeyen makine/aileler, eksik geçişler, aile etiketi eksiklikleri ve çelişkili alias'lar fail-closed `ProblemValidationError` ile engellendi. CP-SAT motorunda her makine için opsiyonel dummy başlangıç düğümü ve self-loop'lar ile `AddCircuit` alt-tursuz ardışıklık kısıtları, opsiyonel geçiş süreleri (`op_start[j] >= op_end[i] + setup[i, j]`) ve ilk operasyon hazırlık süreleri (`op_start[j] >= init_setup[j]`) modellendi. Bağımsız `validate_scheduling_candidate` doğrulayıcısı makinedeki ardışık işler arasında `start_j - end_i >= setup`, ilk iş için `start_0 >= init_setup` ve bakım/takvim aralıklarıyla çakışmazlık (`[start - setup, start]` bakım pencereleriyle çakışamaz) kurallarını denetleyecek şekilde genişletildi; `total_setup_time`, `setup_times_by_machine` ve `op_setup_times` metrikleri eklendi. Yalnızca gerçek OPTIMAL durumlarda kanıt mintleme korundu, FEASIBLE ve sahte kanıtlarda anti-elevation güvencesi sağlandı. Intake, `/v1/solve` HTTP API rotaları, adapter routing ve `scheduling_service` entegrasyonu tamamlandı. Geriye dönük uyumluluk %100 korundu.
+- **TASK_P3_S5_GANTT_WHATIF (Etkileşimli Üretim Gantt Çizelgesi ve What-If Senaryo Karşılaştırma Paneli):** **IN REVIEW / DRAFT PR**.
+  - **Issue:** [Issue #82](https://github.com/itopall/QIT/issues/82) (`[P3/S5] Etkileşimli üretim Gantt çizelgesi ve What-If senaryo karşılaştırma paneli`)
+  - **PR:** Taslak PR (`task/p3-s5-gantt-whatif` — AÇIK VE TASLAK / DRAFT)
+  - **Branch:** `task/p3-s5-gantt-whatif`
+  - **İçerik:**
+    - Üretim çizelgeleme için görsel ve etkileşimli Gantt bileşeni (`qit_solver/web/app.js`, `style.css`): makine satırları, zaman ekseni, iş/operasyon blokları, hazırlık/değişim (`setup_time`, `setup_start`) blokları, planlı bakım aralıkları (`maintenance_windows`), teslim tarihi ve gecikme uyarısı (`.gantt-tardy`), detaylı hover tooltip'leri ve renkli açıklama lejantı (`.gantt-legend`).
+    - Gelişmiş What-If senaryo motoru ve gerçek CP-SAT çözücü entegrasyonu (`qit_solver/decision.py`, `qit_solver/api.py`, `qit_solver/web/scenario_contract.js`): `machine_unavailable` (tek ve çok operasyonlu rotalarla tam uyumlu), `maintenance_window` (makineye planlı bakım penceresi ekleme), `due_date` (iş teslim tarihi güncelleme), `priority_weight` (iş öncelik ağırlığı güncelleme), `duration` (işlem süresi artış/azalışı), `setup_time` (hazırlık süresi güncelleme).
+    - Temel senaryo dokunulmazlığı (baseline immutability): orijinal plan ve problem kopyası derin klonla (`copy.deepcopy`) korunur; alternatif senaryo ayrı hesaplanır.
+    - Metrik ve karar karşılaştırma paneli (`.whatif-comparison-table`): Makespan, toplam gecikme (total tardiness), ağırlıklı gecikme (weighted tardiness), toplam setup süresi, geciken iş sayısı, çözücü ve optimallik durumu (`status_before/after`, `optimality_before/after`), değişen kararlar tablosu ve alternatif senaryo Gantt çizelgesi.
+    - Anti-elevation ve ispat sözleşmesi: Çözüm `FEASIBLE` ise asla `OPTIMAL` olarak yükseltilmez (`PROVEN_MODEL_OPTIMUM` vs `NOT_PROVEN`), kanıt doğrulama sözleşmesi korunur.
+    - Bağımsız veri doğrulama ve fail-closed koruması (`extractVerifiedSchedulingRows`, `scenario_contract.js`): izin verilmeyen senaryo anahtarları reddedilir, eksik/mükerrer/çelişkili iş veya operasyonlar tespit edilir.
+    - 12 adet kapsamlı hedef test (`tests/test_p3_s5_gantt_whatif.py`), 159 hedef regresyon testi ve tam test suite'i PASS.
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -84,7 +96,11 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ---
 
-## 2. Doğrulanmış Test Kanıtları (P3/S4, P3/S3, P3/S2, P3/S1 ve Tarihsel P2-B)
+## 2. Doğrulanmış Test Kanıtları (P3/S5, P3/S4, P3/S3, P3/S2, P3/S1 ve Tarihsel P2-B)
+
+**P3/S5 güncel regresyon kanıtı (2026-11-04):** `task/p3-s5-gantt-whatif` dalı üzerinde `tests/test_p3_s5_gantt_whatif.py` ve ilgili regresyon paketleri:
+- **P3/S5 Hedef Testleri (`tests/test_p3_s5_gantt_whatif.py`):** 12/12 PASS (çok operasyonlu rotalarla Gantt analizi, setup ve maintenance pencerelerinin analize yansıması, due date ve tardiness hesaplamaları, baseline dokunulmazlığı — problem ve analiz kopyası korunur, maintenance window ekleme ve takvim güncellemeleri, due date ve priority weight değişimi, duration işlem süresi değişimi, setup süresi değişimi, infeasible senaryoda baseline korunumu ve açık hata mesajı, FEASIBLE çözümde anti-elevation — PROVEN_MODEL_OPTIMUM vs NOT_PROVEN ayrımı, `/v1/decision/scenario` tüm senaryo tipleri API testi, fail-closed validation — geçersiz parametre reddi).
+- **Hedef Regresyon Testleri:** **176/176 PASS** (`tests/test_p3_s5_gantt_whatif.py`: 12/12, `tests/test_decision.py`: 9/9 — browser local e2e dahil, `tests/test_web.py`: 7/7 — mobil responsive e2e dahil, `tests/test_p3_s1_cpsat_scheduling.py`: 16/16, `tests/test_p3_s2_due_dates_tardiness.py`: 17/17, `tests/test_p3_s3_multi_operation.py`: 19/19, `tests/test_p3_s4_setup_times.py`: 19/19, `tests/test_scheduling.py`: 46/46, `tests/test_scheduling_csv_export.py`: 15/15, `tests/test_p2b_s3_scheduling_e2e.py`: 10/10).
 
 **P3/S4 güncel tam regresyon kanıtı (2026-11-04):** `task/p3-s4-setup-times` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1332 PASS / 1 SKIP / 0 FAIL** (525.99 s) verdi:
 - **Toplam Test:** 1333

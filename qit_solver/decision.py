@@ -56,25 +56,105 @@ def analyze(problem: ResourceAllocationProblem | SchedulingProblem, result: Any)
         if not isinstance(raw, list):
             raise SolutionValidationError('Missing schedule')
         try:
-            jobs = [ScheduledJob(x['job_id'], x['machine_id'], x['start_time'], x['completion_time']) for x in raw]
+            jobs = [ScheduledJob(x['job_id'], x['machine_id'], x['start_time'], x['completion_time'],
+                                 operation_id=x.get('operation_id'), setup_time=x.get('setup_time')) for x in raw]
         except (TypeError, KeyError) as exc:
             raise SolutionValidationError('Malformed schedule') from exc
-        report = validate_scheduling_candidate(problem, SchedulingCandidate(jobs, solver, reported_makespan=data.get('objective_value')))
+        candidate = SchedulingCandidate(
+            jobs, solver, reported_makespan=data.get('objective_value'),
+            objective_name=data.get('objective_name', 'makespan'),
+            reported_objective=data.get('objective_value')
+        )
+        report = validate_scheduling_candidate(problem, candidate)
         if report.validation_status != 'VALID':
             raise SolutionValidationError('Result failed independent schedule validation')
         makespan = report.recalculated_objective
-        entries = [{'job': x.job_id, 'machine': x.machine_id, 'start': x.start_time,
-                    'finish': x.completion_time, 'duration': problem.processing_times[x.job_id][x.machine_id]} for x in jobs]
+        is_multi = problem.has_multi_operations()
+        entries = []
+        for x in jobs:
+            target_id = x.operation_id or x.job_id
+            if is_multi and problem.operations and target_id in problem.operations:
+                dur = problem.operations[target_id].processing_times.get(x.machine_id, x.completion_time - x.start_time)
+            elif problem.processing_times and x.job_id in problem.processing_times:
+                dur = problem.processing_times[x.job_id].get(x.machine_id, x.completion_time - x.start_time)
+            else:
+                dur = x.completion_time - x.start_time
+
+            op_s_time = x.setup_time
+            if op_s_time is None and hasattr(report, 'metrics') and report.metrics:
+                op_s_time = report.metrics.get('op_setup_times', {}).get(target_id, 0.0)
+            if op_s_time is None:
+                op_s_time = 0.0
+
+            setup_start = (x.start_time - op_s_time) if op_s_time > 0 else None
+            due_date = problem.due_dates.get(x.job_id) if problem.due_dates else None
+            tardiness = report.metrics.get('job_tardiness', {}).get(x.job_id, 0.0) if hasattr(report, 'metrics') and report.metrics else 0.0
+            weight = problem.priority_weight(x.job_id) if hasattr(problem, 'priority_weight') else 1.0
+
+            entry: dict[str, Any] = {
+                'job': x.job_id,
+                'machine': x.machine_id,
+                'start': x.start_time,
+                'finish': x.completion_time,
+                'duration': dur,
+            }
+            if x.operation_id is not None:
+                entry['operation_id'] = x.operation_id
+            if op_s_time > 0:
+                entry['setup_time'] = op_s_time
+                entry['setup_start'] = setup_start
+            if due_date is not None:
+                entry['due_date'] = due_date
+                entry['tardiness'] = tardiness
+                entry['tardy'] = tardiness > 0
+            if weight != 1.0 or (problem.priority_weights is not None and x.job_id in problem.priority_weights):
+                entry['priority'] = weight
+            entries.append(entry)
+
         machines = []
         for m in problem.machines:
             sequence = sorted((x for x in entries if x['machine'] == m), key=lambda x: (x['start'], x['finish'], x['job']))
             busy = sum(x['duration'] for x in sequence)
-            machines.append({'machine': m, 'sequence': sequence, 'busy_time': busy,
-                             'idle_time': max(0.0, makespan - busy), 'utilization_percent': _pct(busy, makespan)})
-        metrics = {'jobs': entries, 'machines': machines, 'makespan': makespan}
+            m_setup = sum(x.get('setup_time', 0.0) for x in sequence)
+            maint = []
+            avail = []
+            if problem.machine_calendars and m in problem.machine_calendars:
+                maint = problem.machine_calendars[m].get('maintenance', [])
+                avail = problem.machine_calendars[m].get('available', [])
+            mac_data: dict[str, Any] = {
+                'machine': m,
+                'sequence': sequence,
+                'busy_time': busy,
+                'setup_time': m_setup,
+                'idle_time': max(0.0, makespan - busy - m_setup),
+                'utilization_percent': _pct(busy + m_setup, makespan),
+            }
+            if maint:
+                mac_data['maintenance_windows'] = maint
+            if avail:
+                mac_data['available_windows'] = avail
+            machines.append(mac_data)
+
+        metrics = {
+            'jobs': entries,
+            'machines': machines,
+            'makespan': makespan,
+            'total_tardiness': report.metrics.get('total_tardiness') if hasattr(report, 'metrics') and report.metrics else None,
+            'weighted_tardiness': report.metrics.get('weighted_tardiness') if hasattr(report, 'metrics') and report.metrics else None,
+            'tardy_jobs_count': report.metrics.get('tardy_jobs_count', 0) if hasattr(report, 'metrics') and report.metrics else 0,
+            'total_setup_time': report.metrics.get('total_setup_time') if hasattr(report, 'metrics') and report.metrics else None,
+            'setup_times_by_machine': report.metrics.get('setup_times_by_machine') if hasattr(report, 'metrics') and report.metrics else None,
+            'op_setup_times': report.metrics.get('op_setup_times') if hasattr(report, 'metrics') and report.metrics else None,
+            'time_unit': getattr(problem, 'time_unit', None),
+            'horizon': getattr(problem, 'horizon', None),
+        }
         summary = [f"Çözüm geçerli. Tüm işler {_fmt(makespan)} zaman biriminde tamamlanmaktadır."]
         summary += [f"{m['machine']} kullanım oranı %{_fmt(m['utilization_percent'])}." for m in machines]
-        objective_name = 'makespan'
+        if metrics.get('total_tardiness') is not None and metrics['total_tardiness'] > 0:
+            summary.append(f"Toplam gecikme: {_fmt(metrics['total_tardiness'])} zaman birimi ({metrics['tardy_jobs_count']} iş teslim tarihini aşıyor).")
+        if metrics.get('total_setup_time') is not None and metrics['total_setup_time'] > 0:
+            summary.append(f"Toplam hazırlık/setup süresi: {_fmt(metrics['total_setup_time'])} zaman birimi.")
+        objective_name = getattr(report, 'objective_name', 'makespan') or 'makespan'
     # Shared proof rule: a caller supplied candidate or a bare solver name never proves optimality.
     proven = proof_status(problem, result, report) == PROVEN_OPTIMAL
     scope = optimality_scope(problem)
@@ -120,27 +200,135 @@ def compare_solvers(problem: Any) -> dict[str, Any]:
 
 def scenario_problem(problem: Any, operation: dict[str, Any]) -> Any:
     data = copy.deepcopy(problem.to_dict())
-    if isinstance(problem, ResourceAllocationProblem) and operation.get('type') == 'capacity':
+    op_type = operation.get('type')
+    if isinstance(problem, ResourceAllocationProblem) and op_type == 'capacity':
         resource, capacity = operation.get('resource'), operation.get('capacity')
         if resource not in problem.resources or type(capacity) is not int or capacity < 0:
             raise ProblemValidationError('Scenario capacity must be a non-negative integer for a known resource')
         data['capacities'][resource] = capacity
-    elif isinstance(problem, SchedulingProblem) and operation.get('type') == 'machine_unavailable':
+    elif isinstance(problem, SchedulingProblem) and op_type == 'machine_unavailable':
         machine = operation.get('machine')
         if machine not in problem.machines:
             raise ProblemValidationError('Scenario machine must be known')
-        # Preserve a non-empty machine set; removing the last machine is infeasible.
         if len(problem.machines) == 1:
             return None
         data['machines'].remove(machine)
         if isinstance(problem, SchedulingProblem) and problem.machine_calendars is not None:
-            data['machine_calendars'].pop(machine)
-        for row in data['processing_times'].values():
-            row.pop(machine, None)
-        eligibility = {j: [m for m in problem.eligible(j) if m != machine] for j in problem.jobs}
-        if any(not value for value in eligibility.values()):
-            return None
-        data['job_eligibility'] = eligibility
+            data['machine_calendars'].pop(machine, None)
+        if data.get('processing_times'):
+            for row in data['processing_times'].values():
+                row.pop(machine, None)
+        if data.get('operations'):
+            for op_val in data['operations'].values():
+                if isinstance(op_val, dict):
+                    op_val.get('processing_times', {}).pop(machine, None)
+                    if op_val.get('eligible_machines') and machine in op_val['eligible_machines']:
+                        op_val['eligible_machines'] = [m for m in op_val['eligible_machines'] if m != machine]
+                        if not op_val['eligible_machines']:
+                            return None
+        if not problem.has_multi_operations():
+            eligibility = {j: [m for m in problem.eligible(j) if m != machine] for j in problem.jobs}
+            if any(not value for value in eligibility.values()):
+                return None
+            data['job_eligibility'] = eligibility
+    elif isinstance(problem, SchedulingProblem) and op_type in ('maintenance_window', 'machine_maintenance'):
+        machine = operation.get('machine')
+        start = operation.get('start')
+        end = operation.get('end')
+        if machine not in problem.machines:
+            raise ProblemValidationError('Scenario machine must be known')
+        if start is None or end is None or not (0 <= start < end):
+            raise ProblemValidationError('Maintenance window requires 0 <= start < end')
+        start_i, end_i = int(start), int(end)
+        if data.get('machine_calendars') is None:
+            horizon = data.get('horizon') or max(end_i * 2, 1000)
+            data['horizon'] = horizon
+            data['time_unit'] = 'minute'
+            data['machine_calendars'] = {
+                m: {'available': [[0, horizon]], 'maintenance': []} for m in data['machines']
+            }
+        cal = data['machine_calendars'][machine]
+        # Maintenance interval must be contained within an available window
+        if not any(a_s <= start_i < end_i <= a_e for a_s, a_e in cal.get('available', [])):
+            # If available intervals exist, check if horizon can contain it
+            h = data.get('horizon', 1000)
+            if end_i > h:
+                h = end_i * 2
+                data['horizon'] = h
+            cal['available'] = [[0, h]]
+        maint_list = list(cal.get('maintenance', []))
+        maint_list.append([start_i, end_i])
+        cal['maintenance'] = sorted(maint_list, key=lambda x: (x[0], x[1]))
+    elif isinstance(problem, SchedulingProblem) and op_type == 'due_date':
+        job = operation.get('job')
+        due = operation.get('due_date')
+        if job not in problem.jobs:
+            raise ProblemValidationError(f'Scenario job {job!r} must be known')
+        if due is None or (isinstance(due, (int, float)) and due < 0):
+            raise ProblemValidationError('Scenario due_date must be a non-negative number')
+        if data.get('due_dates') is None:
+            data['due_dates'] = {}
+        data['due_dates'][job] = float(due) if isinstance(due, float) else int(due)
+    elif isinstance(problem, SchedulingProblem) and op_type in ('priority_weight', 'weight'):
+        job = operation.get('job')
+        w = operation.get('weight') if 'weight' in operation else operation.get('priority_weight')
+        if job not in problem.jobs:
+            raise ProblemValidationError(f'Scenario job {job!r} must be known')
+        if w is None or not (isinstance(w, (int, float)) and w > 0):
+            raise ProblemValidationError('Scenario priority weight must be positive')
+        if data.get('priority_weights') is None:
+            data['priority_weights'] = {}
+        data['priority_weights'][job] = float(w)
+    elif isinstance(problem, SchedulingProblem) and op_type in ('processing_time', 'duration'):
+        job = operation.get('job')
+        op_id = operation.get('operation_id')
+        machine = operation.get('machine')
+        dur = operation.get('duration') if 'duration' in operation else operation.get('processing_time')
+        if machine not in problem.machines:
+            raise ProblemValidationError(f'Scenario machine {machine!r} must be known')
+        if dur is None or not (isinstance(dur, (int, float)) and dur > 0):
+            raise ProblemValidationError('Scenario duration must be a positive number')
+        val = float(dur) if isinstance(dur, float) else int(dur)
+        if data.get('operations'):
+            target_op = op_id or job
+            if target_op not in data['operations']:
+                raise ProblemValidationError(f'Scenario operation {target_op!r} must be known')
+            op_dict = data['operations'][target_op]
+            if 'processing_times' not in op_dict:
+                op_dict['processing_times'] = {}
+            op_dict['processing_times'][machine] = val
+        else:
+            if job not in problem.jobs:
+                raise ProblemValidationError(f'Scenario job {job!r} must be known')
+            if 'processing_times' not in data:
+                data['processing_times'] = {}
+            if job not in data['processing_times']:
+                data['processing_times'][job] = {}
+            data['processing_times'][job][machine] = val
+    elif isinstance(problem, SchedulingProblem) and op_type == 'setup_time':
+        from_fam = operation.get('from_family')
+        to_fam = operation.get('to_family')
+        s_time = operation.get('setup_time')
+        machine = operation.get('machine')
+        if not from_fam or not to_fam:
+            raise ProblemValidationError('from_family and to_family required for setup_time scenario')
+        if s_time is None or not (isinstance(s_time, (int, float)) and s_time >= 0):
+            raise ProblemValidationError('setup_time must be a non-negative number')
+        val = float(s_time) if isinstance(s_time, float) else int(s_time)
+        if data.get('setup_times') is None:
+            data['setup_times'] = {}
+        if machine:
+            if machine not in problem.machines:
+                raise ProblemValidationError(f'Unknown machine {machine!r}')
+            if machine not in data['setup_times']:
+                data['setup_times'][machine] = {}
+            if from_fam not in data['setup_times'][machine]:
+                data['setup_times'][machine][from_fam] = {}
+            data['setup_times'][machine][from_fam][to_fam] = val
+        else:
+            if from_fam not in data['setup_times']:
+                data['setup_times'][from_fam] = {}
+            data['setup_times'][from_fam][to_fam] = val
     else:
         raise ProblemValidationError('Unsupported scenario operation')
     return parse_problem_dict(data)
@@ -179,7 +367,7 @@ def scenario(problem: Any, operation: dict[str, Any], solver_id: str = 'auto') -
                 or any(usage[r]['capacity'] != modified.capacities[r]
                        or usage[r]['used'] > modified.capacities[r] for r in modified.resources)):
             raise SolutionValidationError('Scenario result exceeds a canonical capacity')
-    elif operation['machine'] in changed['problem']['machines']:
+    elif operation.get('type') == 'machine_unavailable' and operation['machine'] in changed['problem']['machines']:
         raise SolutionValidationError('Unavailable machine remains in scenario result')
     old = baseline['analysis']; new = changed['analysis']
     delta = new['objective_value'] - old['objective_value']
@@ -191,8 +379,32 @@ def scenario(problem: Any, operation: dict[str, Any], solver_id: str = 'auto') -
         old_map = {x['job']: x for x in old['metrics']['jobs']}
         new_map = {x['job']: x for x in new['metrics']['jobs']}
         differences = [{'item': j, 'before': old_map[j], 'after': new_map[j]} for j in problem.jobs if old_map[j] != new_map[j]]
+    impact: dict[str, Any] = {
+        'feasible': True,
+        'outcome': 'FEASIBLE',
+        'objective_before': old['objective_value'],
+        'objective_after': new['objective_value'],
+        'delta': delta,
+        'direction': 'worsened' if delta > 0 else 'improved' if delta < 0 else 'unchanged',
+        'changed_decisions': differences,
+    }
+    if isinstance(problem, SchedulingProblem):
+        old_m = old.get('metrics', {})
+        new_m = new.get('metrics', {})
+        impact['makespan_before'] = old_m.get('makespan')
+        impact['makespan_after'] = new_m.get('makespan')
+        impact['total_tardiness_before'] = old_m.get('total_tardiness')
+        impact['total_tardiness_after'] = new_m.get('total_tardiness')
+        impact['weighted_tardiness_before'] = old_m.get('weighted_tardiness')
+        impact['weighted_tardiness_after'] = new_m.get('weighted_tardiness')
+        impact['total_setup_before'] = old_m.get('total_setup_time')
+        impact['total_setup_after'] = new_m.get('total_setup_time')
+        impact['tardy_jobs_before'] = old_m.get('tardy_jobs_count', 0)
+        impact['tardy_jobs_after'] = new_m.get('tardy_jobs_count', 0)
+        impact['status_before'] = baseline['result'].get('validation_status')
+        impact['status_after'] = changed['result'].get('validation_status')
+        impact['optimality_before'] = old.get('optimality_status')
+        impact['optimality_after'] = new.get('optimality_status')
     return {'baseline': baseline, 'operation': copy.deepcopy(operation),
             'scenario_problem': modified.to_dict(), 'scenario': changed,
-            'impact': {'feasible': True, 'outcome': 'FEASIBLE', 'objective_before': old['objective_value'], 'objective_after': new['objective_value'],
-                       'delta': delta, 'direction': 'worsened' if delta > 0 else 'improved' if delta < 0 else 'unchanged',
-                       'changed_decisions': differences}}
+            'impact': impact}
