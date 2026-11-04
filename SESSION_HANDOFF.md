@@ -6,48 +6,54 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 1. Aktif Görev ve Kapsam
 
-- **Aktif Görev Kimliği:** `TASK_P3_S3_MULTI_OPERATION`
-- **İlgili GitHub Issue:** [Issue #78](https://github.com/itopall/QIT/issues/78) (`[P3/S3] Çok operasyonlu üretim çizelgeleme — birleşik mimari analiz ve uygulama`)
-- **İlgili GitHub PR:** [Pull Request #79](https://github.com/itopall/QIT/pull/79) (veya ilgili taslak PR) (`task/p3-s3-multi-operation`) — **Açık ve Taslak (Draft) PR** (Merge edilmedi).
-- **Temel Alınan Git Commit:** `b8ad4ab987f9f90c06e96c388ecec50db3f41d4c` (`origin/main` HEAD SHA).
+- **Aktif Görev Kimliği:** `TASK_P3_S4_SETUP_TIMES`
+- **İlgili GitHub Issue:** [Issue #80](https://github.com/itopall/QIT/issues/80) (`[P3/S4] Sıralamaya bağlı makine hazırlık ve ürün değişim süreleri (sequence-dependent setup/changeover times)`)
+- **İlgili GitHub PR:** Taslak (Draft) PR (`task/p3-s4-setup-times`) — **Açık ve Taslak (Draft) PR** (Merge edilmedi).
+- **Temel Alınan Git Commit:** `a4a63e4630bce629f15dfae3f351d53d44cfb616` (`origin/main` HEAD SHA — PR #79 merge commit'i).
 - **Geçmiş PR Durumu:**
   - [Pull Request #73](https://github.com/itopall/QIT/pull/73) (`task/TASK_P3_S1_CPSAT_SCHEDULING`): **MERGED** (`023bc52284e4febf7592316b9c25372cf76b32c7`).
   - [Pull Request #75](https://github.com/itopall/QIT/pull/75) (`task/TASK_P3_S2_DUE_DATES`): **MERGED** (`e8f26736d9274971baa5551c2eb1c0b50d5d6e64`).
   - [Pull Request #77](https://github.com/itopall/QIT/pull/77) (`docs/76-technical-references`): **MERGED** (`b8ad4ab987f9f90c06e96c388ecec50db3f41d4c`).
-- **Kapsam ve Uygulama (Aşama A, Aşama B ve ChatGPT REWORK):**
-  - **Aşama A (Mimari Analiz):** Tek operasyon varsayımının izleri tespit edildi (`processing_times: Dict[str, Dict[str, float]]` doğrudan iş ID'sine göre dizinlenmesi, `Duplicate job` denetimi, CP-SAT iş düzeyi aralık değişkenleri). Döngü tespiti, operasyon düzeyi takvim kısıtları, iş düzeyi tamamlama ($C_j = \max_{o \in O_j} end_o$) ve anti-elevation kanıt güvencesi incelendi. Kapsamı aşan mimari engel bulunmadı.
-  - **Aşama B (Uygulama):**
-    - `qit_solver/scheduling.py`: `Operation` veri sınıfı tanımlandı; `SchedulingProblem` yapısına opsiyonel `operations: Dict[str, Operation]` ve `dependencies: List[Tuple[str, str]]` alanları ile `has_multi_operations()` / `get_operations()` eklendi. Geriye dönük uyumluluk %100 korundu.
-    - **Fail-closed Validasyon:** DFS tabanlı döngü tespiti (`_detect_precedence_cycle`), bilinmeyen operasyon/iş/makine referansları, negatif süreler ve operasyonsuz iş tanımları reddedildi.
-    - **CP-SAT Çözücü:** Operasyon düzeyinde `NewOptionalIntervalVar`, makine bazında `AddNoOverlap`, operasyonlar arası öncelik kısıtları (`op_start[succ] >= op_end[pred]`) ve iş düzeyi tamamlama değişkenleri ($C_j = \max_{o \in O_j} end_o$) ile `makespan`, `min_total_tardiness` ve `min_weighted_tardiness` amaçları modellendi.
-    - **Bağımsız Doğrulayıcı:** `validate_scheduling_candidate` operasyon düzeyinde tüm iş ve operasyonların tam planlandığını, öncelik bağımlılıklarının (`end(A) <= start(B)`) sağlandığını, makine çakışması ve takvim bakım çakışması olmadığını bağımsız hesaplayarak denetler.
-    - **Kanıt Bütünlüğü ve Anti-Elevation:** Sadece doğrulanmış CP-SAT OPTIMAL çözümlerinde `execution_proof` üretilir; FEASIBLE veya enjekte/sahte adaylarda `NO_PROOF` güvencesi korunur.
-    - **Entegrasyon:** `qit_solver/intake.py` ile CSV/XLSX/JSON intake, `qit_solver/scheduling_service.py` (`auto`/`compare` multi-op yönlendirmesi), `/v1/solve` ve `/v1/solve-intake` HTTP API rotaları ile `export_scheduling_csv` güvenli dışa aktarımı sağlandı.
-  - **ChatGPT REWORK (Geriye Uyumluluk ve Fail-Closed Bütünlüğü):**
-    - `qit_solver/intake.py`: Tarihsel `operations` -> `jobs` string listesi eşanlamlısı geriye dönük tam uyumlu korundu; `jobs` ile string `operations` listesi arasındaki çelişkiler anında fail-closed `INVALID` olarak engellendi; modern `Operation` nesneleri/sözlükleri içeren girdiler `jobs` alanından kesin olarak ayrıştırıldı.
-    - `qit_solver/scheduling.py`: `parse_scheduling_dict` ve `validate_scheduling_problem` katmanlarında belirsiz ve çelişkili alan kombinasyonları (operasyonsuz `dependencies`/`routes` tanımları, çok operasyonlu problemlerde iş düzeyi süre veya uygunluk çelişkisi) fail-closed `ProblemValidationError` ile engellendi.
-    - `tests/test_p3_s3_multi_operation.py`: 3 yeni kapsamlı regresyon ve adversarial testi eklendi (`test_historical_operations_alias_backward_compatibility`, `test_modern_multi_operation_separate_semantics`, `test_fail_closed_ambiguous_and_contradictory_field_combinations`). Toplam hedefli test sayısı 19'a yükseldi (19/19 PASS).
+  - [Pull Request #79](https://github.com/itopall/QIT/pull/79) (`task/p3-s3-multi-operation`): **MERGED** (`a4a63e4630bce629f15dfae3f351d53d44cfb616`).
+- **Kapsam ve Uygulama (Aşama A, Aşama B ve Aşama C):**
+  - **Aşama A (Salt Okunur Mimari Analiz):** P3/S1, P3/S2 ve P3/S3 mimarisi incelendi. CP-SAT modelinde operasyonların `AddNoOverlap` ile çakışmasız planlandığı, ancak bir makinede operasyonlar arasındaki fiziksel hazırlık/değişim sürelerinin (setup/changeover) ve ilk operasyon başlangıç hazırlığının hesaba katılmadığı tespit edildi. Makine üzerinde ardışık iş sıralamasını ve alt-tursuz döngüleri kesin modellemek için CP-SAT `AddCircuit` mimarisi seçildi.
+  - **Aşama B (Tasarım ve Uygulama):**
+    - `qit_solver/scheduling.py`:
+      - `Operation`: `setup_family: Optional[str] = None` alanı ve serialization desteği.
+      - `SchedulingProblem`: `setup_times: Optional[Dict[str, Dict[str, Dict[str, float]]]]`, `setup_families: Optional[Dict[str, str]]`, `initial_setup_times: Optional[Dict[str, Dict[str, float]]]` alanları ve `has_setup_times()`, `is_machine_dependent_setup()`, `is_machine_dependent_initial_setup()`, `get_family()`, `get_initial_setup()`, `get_setup_time()` sorgulayıcı metotları.
+      - **Fail-Closed Doğrulama:** Negatif/NaN/Inf setup süreleri, bilinmeyen makine/aile referansları, eksik geçiş matrisi (asimetrik çiftler), aile etiketi eksiklikleri ve çelişkili alias kontrolleri `ProblemValidationError` ile güçlendirildi.
+      - **Alias Desteği:** `changeover_times`, `setup_matrix`, `job_families`, `families`, `initial_setup` alias'ları ve çelişki denetimleri eklendi.
+      - **CP-SAT AddCircuit Modellemesi:** Her makinede atanabilecek aday operasyonlar ve bir adet dummy başlangıç düğümü (0) tanımlandı. Alt-tur oluşumunu engelleyen `AddCircuit` kısıtı, opsiyonel yay değişkenleri (`lit_next[u, v]`), geçiş süreleri (`op_start[j] >= op_end[i] + setup[i, j]`) ve ilk iş başlangıç setup kısıtları (`op_start[j] >= init_setup[j]`) modellendi.
+      - **Bağımsız Doğrulayıcı:** `validate_scheduling_candidate`, ardışık işler arasında `start_j - end_i >= setup`, ilk iş için `start_0 >= init_setup` ve bakım/takvim aralıklarıyla çakışmazlık (`[start - setup, start]` aralığının bakım pencerelerinden ari olması ve makine müsaitlik penceresinde bulunması) kurallarını bağımsız olarak denetleyecek şekilde genişletildi. Çözüm nesnesine `setup_time` ve candidate metriklerine `total_setup_time`, `setup_times_by_machine`, `op_setup_times` eklendi.
+      - **Kanıt Bütünlüğü ve Anti-Elevation:** Yalnızca gerçek OPTIMAL çözümlerde `execution_proof` üretilir; FEASIBLE veya sahte kanıt enjeksiyonlarında `NO_PROOF` güvencesi korunur.
+    - `qit_solver/intake.py`: `SCHED_FIELDS` haritasına setup alanları ve alias'ları eklendi.
+    - `qit_solver/adapter.py`: `ExactReferenceAdapter` ve `ClassicalHeuristicAdapter` yetenek ve yönlendirme denetimleri güncellendi.
+    - `qit_solver/scheduling_service.py`: `scheduling_competition` servisinde `problem.has_setup_times()` durumunda `cp_sat` veya `exact_reference` motoruna otomatik yönlendirme sağlandı.
+    - `qit_solver/http_execution.py`: Alt-süreç worker izolasyonuna `worktree_root` ve `PYTHONPATH` çalışma dizini koruması sağlandı.
+  - **Aşama C (Doğrulama ve Test Kanıtları):**
+    - `tests/test_p3_s4_setup_times.py`: 19 hedefli uçtan uca test yazıldı ve başarıyla tamamlandı (19/19 PASS in 1.47s).
+    - Tam regresyon testi: 1332 PASS / 1 SKIP / 0 FAIL (525.99s).
 - **Ayrı Açık Kusur / Risk:**
   - [Issue #25](https://github.com/itopall/QIT/issues/25): 128 MiB HTTP worker 504 timeout / 500-507 beklentisi uyuşmazlığı (**AÇIK / OPEN**).
 
 ---
 
-## 2. Doğrulanmış Test Kanıtları (P3/S3)
+## 2. Doğrulanmış Test Kanıtları (P3/S4)
 
-- **Hedef Dal:** `task/p3-s3-multi-operation`
-- **Hedef Test Paketi:** `tests/test_p3_s3_multi_operation.py` (19 hedefli test): **19 PASS in 1.85s**
+- **Hedef Dal:** `task/p3-s4-setup-times`
+- **Hedef Test Paketi:** `tests/test_p3_s4_setup_times.py` (19 hedefli test): **19 PASS in 1.47s**
 - **Tam Regresyon:** `python3 -m pytest -q tests/`
-  - **Sonuç:** **1313 PASS / 1 SKIP / 0 FAIL** (535.00 s)
+  - **Sonuç:** **1332 PASS / 1 SKIP / 0 FAIL** (525.99 s)
   - Atlanan tek test: `tests/test_openai_live.py` (harici canlı API anahtarı).
-- **Takvim ve P3 Testleri:** `tests/test_task27b_calendar.py` (63 PASS), `tests/test_p3_s2_due_dates_tardiness.py` (17 PASS), `tests/test_p3_s1_cpsat_scheduling.py` (16 PASS).
+- **Hedef Regresyon Testleri:** **132/132 PASS** (`tests/test_p3_s4_setup_times.py`: 19/19, `tests/test_p3_s3_multi_operation.py`: 19/19, `tests/test_p3_s2_due_dates_tardiness.py`: 17/17, `tests/test_p3_s1_cpsat_scheduling.py`: 16/16, `tests/test_scheduling.py`: 46/46, `tests/test_scheduling_csv_export.py`: 15/15).
 
 ---
 
 ## 3. Çalışma Alanı İzolasyonu ve Korunan Ağaç
 
-- **Temel Alınan Git Commit:** `b8ad4ab987f9f90c06e96c388ecec50db3f41d4c` (`origin/main` HEAD SHA).
-- **Aktif Çalışma Dalı:** `task/p3-s3-multi-operation`
-- **İzole Worktree:** `/home/vest/QIT-worktrees/task-p3-s3-multi-operation`
+- **Temel Alınan Git Commit:** `a4a63e4630bce629f15dfae3f351d53d44cfb616` (`origin/main` HEAD SHA).
+- **Aktif Çalışma Dalı:** `task/p3-s4-setup-times`
+- **İzole Worktree:** `/home/vest/QIT-worktrees/task-p3-s4-setup-times`
 - **Korunan Çalışma Ağacı:**
   - Ana çalışma ağacı (`/home/vest/QIT`) üzerinde hiçbir `checkout`, `switch`, `clean`, `stash`, `reset` veya dosya değişikliği yapılmamıştır.
   - Ana ağaçtaki **26 git status satırı** (23 untracked, 3 modified) ve 1490 M3 araştırma kanıt dosyası dokunulmadan korunmaktadır.
@@ -56,19 +62,21 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 4. Değişiklik Yapılan Kod ve Belgeler
 
-1. `qit_solver/scheduling.py`: `Operation`, `SchedulingProblem` multi-op uzantıları, döngü tespiti, CP-SAT kısıtları, bağımsız validator, CSV export.
-2. `qit_solver/scheduling_service.py`: `scheduling_competition` multi-op yönlendirmesi.
-3. `qit_solver/optimality.py`: `_execution_digests` operasyon kimliği desteği.
-4. `qit_solver/intake.py`: `SCHED_FIELDS` intake alanları ve rota ayrıştırma.
-5. `tests/test_p3_s3_multi_operation.py`: 16 uçtan uca doğrulama testi.
-6. `PROJECT_STATE.md`: P3/S3 uygulama ve test kanıtı (1310 PASS / 1 SKIP / 0 FAIL).
-7. `PROJECT_STATUS.md`: P3/S3 taslak PR maddesi.
-8. `SESSION_HANDOFF.md`: Aktif oturum devir kaydı.
+1. `qit_solver/scheduling.py`: `Operation.setup_family`, `SchedulingProblem` setup alanları ve metotları, fail-closed validasyon, alias ayrıştırma, CP-SAT `AddCircuit` ve setup aralıkları, `validate_scheduling_candidate` setup kontrolleri.
+2. `qit_solver/intake.py`: `SCHED_FIELDS` setup alan ve alias eşlemeleri.
+3. `qit_solver/adapter.py`: Adapter setup desteği ve routing kontrolleri.
+4. `qit_solver/scheduling_service.py`: `scheduling_competition` setup yönlendirmesi.
+5. `qit_solver/http_execution.py`: Alt-süreç worker `PYTHONPATH` ve çalışma dizini güvencesi.
+6. `tests/test_p3_s4_setup_times.py`: 19 uçtan uca hedefli doğrulama testi.
+7. `PROJECT_STATE.md`: P3/S4 uygulama ve test kanıtları (1332 PASS / 1 SKIP / 0 FAIL).
+8. `PROJECT_STATUS.md`: P3/S4 açık taslak PR maddesi.
+9. `SESSION_HANDOFF.md`: Aktif oturum devir kaydı.
 
 ---
 
 ## 5. Sıradaki Somut Adımlar ve Karar Kapıları
 
-1. **PR #79 Güncelleme:** ChatGPT REWORK değişiklikleri ve yeni regresyon testleri `task/p3-s3-multi-operation` dalına commit edilerek `origin`e push edilir ve PR #79 güncellenir.
-2. **Issue #78 Raporu:** GitHub Issue #78 altına ChatGPT REWORK incelemesi, geriye uyumluluk ve fail-closed test sonuçlarını içeren Türkçe rapor iletilir.
-3. **ChatGPT İncelemesi ve İnsan Operatör Onayı:** PR #79 taslak olarak açık tutulur, otomatik merge (`gh pr merge` / `--auto-merge`) kesinlikle çalıştırılmaz; inceleme ve onay insan operatöre bırakılır.
+1. **Commit & Push:** İzole worktree içindeki değişiklikler `task/p3-s4-setup-times` dalına commit edilerek `origin`e push edilir.
+2. **Draft PR Oluştur:** `gh pr create --draft` ile taslak PR açılır. Asla otomatik merge (`gh pr merge` / `--auto-merge`) çalıştırılmaz.
+3. **Issue #80 Raporu:** GitHub Issue #80 altına Aşama A, Aşama B ve Aşama C sonuçlarını, test kanıtlarını ve PR linkini içeren Türkçe durum raporu iletilir.
+4. **ChatGPT İncelemesi ve İnsan Operatör Onayı:** PR taslak olarak açık tutulur, ChatGPT kod incelemesine (`ACCEPT`, `REWORK`, `BLOCKED`) bırakılır ve insan operatör onayı beklenir.

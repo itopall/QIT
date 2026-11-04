@@ -41,7 +41,10 @@ SCHED_FIELDS = {"jobs": "jobs", "machines": "machines",
                 "dependencies": "dependencies", "precedences": "dependencies",
                 "routes": "routes", "job_routes": "routes",
                 "machine_calendars": "machine_calendars",
-                "horizon": "horizon", "time_unit": "time_unit"}
+                "horizon": "horizon", "time_unit": "time_unit",
+                "setup_times": "setup_times", "changeover_times": "setup_times", "setup_matrix": "setup_times",
+                "setup_families": "setup_families", "job_families": "setup_families", "families": "setup_families",
+                "initial_setup_times": "initial_setup_times", "initial_setup": "initial_setup_times"}
 RA_EVIDENCE = set(RA_FIELDS) - {"resources", "metadata"}
 SCHED_EVIDENCE = set(SCHED_FIELDS) - {"machines"}
 OBJECTIVES = {

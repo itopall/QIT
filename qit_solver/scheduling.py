@@ -76,6 +76,7 @@ class Operation:
     eligible_machines: Optional[List[str]] = None
     predecessors: Tuple[str, ...] = ()
     release_time: Optional[float] = None
+    setup_family: Optional[str] = None
 
     def eligible(self, all_machines: List[str]) -> List[str]:
         if self.eligible_machines is not None:
@@ -94,6 +95,8 @@ class Operation:
             d["predecessors"] = list(self.predecessors)
         if self.release_time is not None:
             d["release_time"] = self.release_time
+        if self.setup_family is not None:
+            d["setup_family"] = self.setup_family
         return d
 
 
@@ -113,12 +116,86 @@ class SchedulingProblem:
     time_unit: Optional[str] = None
     operations: Optional[Dict[str, Operation]] = None
     dependencies: Optional[List[Tuple[str, str]]] = None
+    setup_times: Optional[Dict[str, Any]] = None
+    setup_families: Optional[Dict[str, str]] = None
+    initial_setup_times: Optional[Dict[str, Any]] = None
 
     def __post_init__(self):
         validate_scheduling_problem(self)
 
     def has_multi_operations(self) -> bool:
         return self.operations is not None
+
+    def has_setup_times(self) -> bool:
+        return self.setup_times is not None or self.initial_setup_times is not None
+
+    def is_machine_dependent_setup(self) -> bool:
+        if not self.setup_times:
+            return False
+        if all(k in self.machines for k in self.setup_times.keys()):
+            first_val = next(iter(self.setup_times.values()))
+            if isinstance(first_val, dict):
+                inner_val = next(iter(first_val.values()), None)
+                if isinstance(inner_val, dict):
+                    return True
+        return False
+
+    def is_machine_dependent_initial_setup(self) -> bool:
+        if not self.initial_setup_times:
+            return False
+        if all(k in self.machines for k in self.initial_setup_times.keys()):
+            first_val = next(iter(self.initial_setup_times.values()))
+            if isinstance(first_val, dict):
+                return True
+        return False
+
+    def get_family(self, item_id: str) -> str:
+        if self.operations is not None and item_id in self.operations:
+            op = self.operations[item_id]
+            if op.setup_family is not None:
+                return op.setup_family
+            if self.setup_families and item_id in self.setup_families:
+                return self.setup_families[item_id]
+            if self.setup_families and op.job_id in self.setup_families:
+                return self.setup_families[op.job_id]
+            return item_id
+        if self.setup_families and item_id in self.setup_families:
+            return self.setup_families[item_id]
+        return item_id
+
+    def get_initial_setup(self, machine: str, family: str) -> float:
+        default_zero = 0 if self.machine_calendars is not None else 0.0
+        if not self.initial_setup_times:
+            return default_zero
+        if self.is_machine_dependent_initial_setup():
+            return self.initial_setup_times.get(machine, {}).get(family, default_zero)
+        return self.initial_setup_times.get(family, default_zero)
+
+    def get_setup_time(self, machine: str, from_family: str, to_family: str) -> float:
+        default_zero = 0 if self.machine_calendars is not None else 0.0
+        if not self.setup_times:
+            return default_zero
+        if from_family == to_family:
+            if self.is_machine_dependent_setup():
+                val = self.setup_times.get(machine, {}).get(from_family, {}).get(to_family)
+            else:
+                val = self.setup_times.get(from_family, {}).get(to_family)
+            return val if val is not None else default_zero
+        if self.is_machine_dependent_setup():
+            m_matrix = self.setup_times.get(machine, {})
+            row = m_matrix.get(from_family, {})
+            if to_family not in row:
+                raise ProblemValidationError(
+                    f"Missing setup time transition on machine {machine!r} from {from_family!r} to {to_family!r}"
+                )
+            return row[to_family]
+        else:
+            row = self.setup_times.get(from_family, {})
+            if to_family not in row:
+                raise ProblemValidationError(
+                    f"Missing setup time transition from {from_family!r} to {to_family!r}"
+                )
+            return row[to_family]
 
     def get_operations(self) -> List[Operation]:
         if self.operations is not None:
@@ -132,6 +209,7 @@ class SchedulingProblem:
                 eligible_machines=self.job_eligibility[j] if self.job_eligibility and j in self.job_eligibility else None,
                 predecessors=(),
                 release_time=self.release(j),
+                setup_family=self.setup_families.get(j) if self.setup_families and j in self.setup_families else None,
             ))
         return ops
 
@@ -167,6 +245,12 @@ class SchedulingProblem:
             d["operations"] = [op.to_dict() for op in self.operations.values()]
         if self.dependencies is not None:
             d["dependencies"] = [list(edge) for edge in self.dependencies]
+        if self.setup_times is not None:
+            d["setup_times"] = self.setup_times
+        if self.setup_families is not None:
+            d["setup_families"] = self.setup_families
+        if self.initial_setup_times is not None:
+            d["initial_setup_times"] = self.initial_setup_times
         return d
 
 
@@ -366,6 +450,131 @@ def validate_scheduling_problem(p: SchedulingProblem) -> None:
                     if (not _safe_time(value) if p.machine_calendars is not None else not is_finite_number(value)) or value < 0:
                         raise ProblemValidationError(f"{name}[{j!r}] must be finite and non-negative")
 
+    if p.setup_families is not None:
+        if not isinstance(p.setup_families, dict) or not p.setup_families:
+            raise ProblemValidationError("setup_families must be a non-empty dictionary")
+        valid_keys = set(p.jobs)
+        if p.operations:
+            valid_keys = valid_keys | set(p.operations.keys())
+        for k, v in p.setup_families.items():
+            if not isinstance(k, str) or not k.strip() or k not in valid_keys:
+                raise ProblemValidationError(f"setup_families references unknown job or operation {k!r}")
+            if not isinstance(v, str) or not v.strip():
+                raise ProblemValidationError(f"setup_families[{k!r}] must be a non-empty string")
+        if p.operations:
+            for op_id, op in p.operations.items():
+                if op.setup_family is not None:
+                    fam_from_map = p.setup_families.get(op_id) or p.setup_families.get(op.job_id)
+                    if fam_from_map is not None and fam_from_map != op.setup_family:
+                        raise ProblemValidationError(f"Conflicting setup family for operation {op_id!r}")
+
+    if p.operations:
+        for op_id, op in p.operations.items():
+            if op.setup_family is not None:
+                if not isinstance(op.setup_family, str) or not op.setup_family.strip():
+                    raise ProblemValidationError(f"Operation {op_id!r} setup_family must be a non-empty string")
+
+    if p.initial_setup_times is not None:
+        if not isinstance(p.initial_setup_times, dict):
+            raise ProblemValidationError("initial_setup_times must be a dictionary")
+        if p.is_machine_dependent_initial_setup():
+            if set(p.initial_setup_times.keys()) - set(p.machines):
+                raise ProblemValidationError("initial_setup_times contains unknown machine(s)")
+            for m, row in p.initial_setup_times.items():
+                if not isinstance(row, dict):
+                    raise ProblemValidationError(f"initial_setup_times for machine {m!r} must be a dictionary")
+                for f, dur in row.items():
+                    if not isinstance(f, str) or not f.strip():
+                        raise ProblemValidationError(f"Invalid family key in initial_setup_times[{m!r}]")
+                    if (not _safe_time(dur) if p.machine_calendars is not None else not is_finite_number(dur)) or dur < 0:
+                        raise ProblemValidationError(f"initial_setup_times[{m!r}][{f!r}] must be finite and non-negative")
+        else:
+            for f, dur in p.initial_setup_times.items():
+                if not isinstance(f, str) or not f.strip():
+                    raise ProblemValidationError("Invalid family key in initial_setup_times")
+                if (not _safe_time(dur) if p.machine_calendars is not None else not is_finite_number(dur)) or dur < 0:
+                    raise ProblemValidationError(f"initial_setup_times[{f!r}] must be finite and non-negative")
+
+    if p.setup_times is not None:
+        if not isinstance(p.setup_times, dict) or not p.setup_times:
+            raise ProblemValidationError("setup_times must be a non-empty dictionary")
+        if p.is_machine_dependent_setup():
+            if set(p.setup_times.keys()) - set(p.machines):
+                raise ProblemValidationError("setup_times contains unknown machine(s)")
+            for m, m_matrix in p.setup_times.items():
+                if not isinstance(m_matrix, dict):
+                    raise ProblemValidationError(f"setup_times for machine {m!r} must be a dictionary")
+                for from_f, row in m_matrix.items():
+                    if not isinstance(from_f, str) or not from_f.strip():
+                        raise ProblemValidationError(f"Invalid from-family in setup_times[{m!r}]")
+                    if not isinstance(row, dict):
+                        raise ProblemValidationError(f"setup_times[{m!r}][{from_f!r}] must be a dictionary")
+                    for to_f, dur in row.items():
+                        if not isinstance(to_f, str) or not to_f.strip():
+                            raise ProblemValidationError(f"Invalid to-family in setup_times[{m!r}][{from_f!r}]")
+                        if (not _safe_time(dur) if p.machine_calendars is not None else not is_finite_number(dur)) or dur < 0:
+                            raise ProblemValidationError(f"setup_times[{m!r}][{from_f!r}][{to_f!r}] must be finite and non-negative")
+        else:
+            for from_f, row in p.setup_times.items():
+                if not isinstance(from_f, str) or not from_f.strip():
+                    raise ProblemValidationError("Invalid from-family in setup_times")
+                if not isinstance(row, dict):
+                    raise ProblemValidationError(f"setup_times[{from_f!r}] must be a dictionary")
+                for to_f, dur in row.items():
+                    if not isinstance(to_f, str) or not to_f.strip():
+                        raise ProblemValidationError(f"Invalid to-family in setup_times[{from_f!r}]")
+                    if (not _safe_time(dur) if p.machine_calendars is not None else not is_finite_number(dur)) or dur < 0:
+                        raise ProblemValidationError(f"setup_times[{from_f!r}][{to_f!r}] must be finite and non-negative")
+
+    if p.has_setup_times():
+        if p.setup_families is None and not any(op.setup_family is not None for op in p.get_operations()):
+            raise ProblemValidationError("setup_times requires setup_families or operation setup_family to be defined")
+        ops = p.get_operations()
+        missing_fams = []
+        for op in ops:
+            has_explicit = (
+                (op.setup_family is not None)
+                or (p.setup_families is not None and (op.operation_id in p.setup_families or op.job_id in p.setup_families))
+            )
+            if not has_explicit:
+                missing_fams.append(op.operation_id)
+            else:
+                fam = p.get_family(op.operation_id)
+                if not isinstance(fam, str) or not fam.strip():
+                    missing_fams.append(op.operation_id)
+        if missing_fams:
+            raise ProblemValidationError(f"Missing or invalid setup family for operation(s): {sorted(missing_fams)}")
+
+        if p.setup_times is not None:
+            for m in p.machines:
+                cand_fams = {p.get_family(op.operation_id) for op in ops if m in op.eligible(p.machines)}
+                if len(cand_fams) >= 2:
+                    for f1 in cand_fams:
+                        for f2 in cand_fams:
+                            if f1 != f2:
+                                if p.is_machine_dependent_setup():
+                                    row = p.setup_times.get(m, {}).get(f1)
+                                    if row is None or f2 not in row:
+                                        raise ProblemValidationError(
+                                            f"Missing setup time transition on machine {m!r} from {f1!r} to {f2!r}"
+                                        )
+                                else:
+                                    row = p.setup_times.get(f1)
+                                    if row is None or f2 not in row:
+                                        raise ProblemValidationError(
+                                            f"Missing setup time transition from {f1!r} to {f2!r}"
+                                        )
+
+
+def _same_value(left: Any, right: Any) -> bool:
+    if isinstance(left, bool) or isinstance(right, bool):
+        return type(left) is type(right) and left == right
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(_same_value(left[k], right[k]) for k in left)
+    if isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)):
+        return len(left) == len(right) and all(_same_value(a, b) for a, b in zip(left, right))
+    return left == right
+
 
 def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
     if data.get("problem_type") != FAMILY:
@@ -373,7 +582,13 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
     unknown_calendar = [key for key in data if is_calendar_intent_key(key) and key != "machine_calendars"]
     if unknown_calendar:
         raise ProblemValidationError(f"Unknown calendar field(s): {unknown_calendar}")
-    for optional in ("job_eligibility", "release_times", "due_dates", "priority_weights", "operations", "dependencies", "routes", "precedences", "job_routes"):
+    for optional in (
+        "job_eligibility", "release_times", "due_dates", "priority_weights",
+        "operations", "dependencies", "routes", "precedences", "job_routes",
+        "setup_times", "changeover_times", "setup_matrix",
+        "setup_families", "job_families", "families",
+        "initial_setup_times", "initial_setup",
+    ):
         if optional in data and data[optional] is None:
             raise ProblemValidationError(f"Malformed {optional}: use omission for an absent optional field")
     p_weights = data.get("priority_weights")
@@ -384,6 +599,30 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
                     raise ProblemValidationError(f"Malformed {alias}: use omission for an absent optional field")
                 p_weights = data[alias]
                 break
+
+    # Setup times and families aliases
+    s_times = data.get("setup_times")
+    for alias in ("changeover_times", "setup_matrix"):
+        if alias in data:
+            if s_times is not None and not _same_value(s_times, data[alias]):
+                raise ProblemValidationError(f"Conflicting values for setup_times: {alias} disagrees")
+            if s_times is None:
+                s_times = data[alias]
+
+    s_fams = data.get("setup_families")
+    for alias in ("job_families", "families"):
+        if alias in data:
+            if s_fams is not None and not _same_value(s_fams, data[alias]):
+                raise ProblemValidationError(f"Conflicting values for setup_families: {alias} disagrees")
+            if s_fams is None:
+                s_fams = data[alias]
+
+    init_s_times = data.get("initial_setup_times")
+    if "initial_setup" in data:
+        if init_s_times is not None and not _same_value(init_s_times, data["initial_setup"]):
+            raise ProblemValidationError("Conflicting values for initial_setup_times: initial_setup disagrees")
+        if init_s_times is None:
+            init_s_times = data["initial_setup"]
 
     jobs_val = data.get("jobs")
     raw_ops = data.get("operations")
@@ -463,6 +702,12 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
                     preds = tuple(preds)
                 elif not isinstance(preds, tuple):
                     raise ProblemValidationError(f"predecessors for {op_id!r} must be a list or tuple")
+                fam = item.get("setup_family")
+                if "family" in item:
+                    if fam is not None and fam != item["family"]:
+                        raise ProblemValidationError(f"Conflicting setup_family for operation {op_id!r}")
+                    if fam is None:
+                        fam = item["family"]
                 op = Operation(
                     operation_id=str(op_id),
                     job_id=str(j_id),
@@ -470,6 +715,7 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
                     eligible_machines=[str(m) for m in item["eligible_machines"]] if "eligible_machines" in item and item["eligible_machines"] is not None else None,
                     predecessors=preds,
                     release_time=item.get("release_time"),
+                    setup_family=str(fam) if fam is not None else None,
                 )
             else:
                 raise ProblemValidationError(f"Invalid operation item {item!r}")
@@ -495,6 +741,7 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
                 eligible_machines=op.eligible_machines,
                 predecessors=merged_preds,
                 release_time=op.release_time,
+                setup_family=op.setup_family,
             )
         parsed_ops = new_ops
 
@@ -514,6 +761,9 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
         horizon=data.get("horizon"), time_unit=data.get("time_unit"),
         operations=parsed_ops,
         dependencies=all_deps if all_deps else None,
+        setup_times=s_times,
+        setup_families=s_fams,
+        initial_setup_times=init_s_times,
     )
 
 
@@ -541,6 +791,7 @@ class ScheduledJob:
     start_time: float
     completion_time: float
     operation_id: Optional[str] = None
+    setup_time: Optional[float] = None
 
     def to_dict(self) -> Dict[str, Any]:
         d = {
@@ -551,6 +802,8 @@ class ScheduledJob:
         }
         if self.operation_id is not None:
             d["operation_id"] = self.operation_id
+        if self.setup_time is not None:
+            d["setup_time"] = self.setup_time
         return d
 
 
@@ -686,7 +939,7 @@ def validate_scheduling_candidate(
             elif not contained:
                 errors.append(f"CALENDAR_WINDOW_VIOLATION: operation {op_id!r}, machine {m!r}, [{start},{end})" if is_multi_op else f"CALENDAR_WINDOW_VIOLATION: job {j!r}, machine {m!r}, [{start},{end})")
 
-        intervals[m].append((start, end, op_id))
+        intervals[m].append((start, end, op_id, item))
         completions.append(end)
         op_completions[op_id] = end
         op_starts[op_id] = start
@@ -709,10 +962,70 @@ def validate_scheduling_candidate(
                     )
 
     for m, items in intervals.items():
-        items.sort()
+        items.sort(key=lambda x: (x[0], x[1], x[2]))
         for previous, following in zip(items, items[1:]):
             if following[0] < previous[1] and (p.machine_calendars is not None or not math.isclose(following[0], previous[1], rel_tol=1e-9, abs_tol=1e-12)):
                 errors.append(f"Overlap on machine {m!r}: {previous[2]!r}, {following[2]!r}")
+
+    total_setup_time = 0.0 if p.machine_calendars is None else 0
+    setup_times_by_machine: Dict[str, float] = {m: (0.0 if p.machine_calendars is None else 0) for m in p.machines}
+    op_setup_times: Dict[str, float] = {}
+
+    if p.has_setup_times():
+        for m, items in intervals.items():
+            if not items:
+                continue
+            first_start, first_end, first_op_id, first_item = items[0]
+            first_fam = p.get_family(first_op_id)
+            init_s = p.get_initial_setup(m, first_fam)
+            op_setup_times[first_op_id] = init_s
+            total_setup_time += init_s
+            setup_times_by_machine[m] += init_s
+
+            if first_item.setup_time is not None:
+                if (p.machine_calendars is not None and first_item.setup_time != init_s) or (p.machine_calendars is None and not math.isclose(first_item.setup_time, init_s, rel_tol=1e-9, abs_tol=1e-12)):
+                    errors.append(f"Setup time reported mismatch for {first_op_id!r} on machine {m!r}: {first_item.setup_time} != {init_s}")
+
+            if init_s > 0:
+                if first_start < init_s and (p.machine_calendars is not None or not math.isclose(first_start, init_s, rel_tol=1e-9, abs_tol=1e-12)):
+                    errors.append(f"Initial setup violation on machine {m!r}: operation {first_op_id!r} started at {first_start} but required initial setup {init_s}")
+                if p.machine_calendars is not None:
+                    w_start = first_start - init_s
+                    w_end = first_start
+                    if w_start < 0:
+                        errors.append(f"Initial setup underflow on machine {m!r}: [{w_start}, {w_end})")
+                    maint_overlap = any(w_start < right and left < w_end for left, right in p.machine_calendars[m].get("maintenance", []))
+                    if maint_overlap:
+                        errors.append(f"MAINTENANCE_OVERLAP: setup for {first_op_id!r} on machine {m!r}, [{w_start},{w_end})")
+                    contained = any(left <= w_start and w_end <= right for left, right in p.machine_calendars[m]["available"])
+                    if not contained:
+                        errors.append(f"CALENDAR_WINDOW_VIOLATION: setup for {first_op_id!r} on machine {m!r}, [{w_start},{w_end})")
+
+            for (p_start, p_end, p_op_id, p_item), (f_start, f_end, f_op_id, f_item) in zip(items, items[1:]):
+                p_fam = p.get_family(p_op_id)
+                f_fam = p.get_family(f_op_id)
+                req_s = p.get_setup_time(m, p_fam, f_fam)
+                op_setup_times[f_op_id] = req_s
+                total_setup_time += req_s
+                setup_times_by_machine[m] += req_s
+
+                if f_item.setup_time is not None:
+                    if (p.machine_calendars is not None and f_item.setup_time != req_s) or (p.machine_calendars is None and not math.isclose(f_item.setup_time, req_s, rel_tol=1e-9, abs_tol=1e-12)):
+                        errors.append(f"Setup time reported mismatch for {f_op_id!r} on machine {m!r}: {f_item.setup_time} != {req_s}")
+
+                gap = f_start - p_end
+                if gap < req_s and (p.machine_calendars is not None or not math.isclose(gap, req_s, rel_tol=1e-9, abs_tol=1e-12)):
+                    errors.append(f"Setup time violation on machine {m!r}: gap between {p_op_id!r} (ends {p_end}) and {f_op_id!r} (starts {f_start}) is {gap}, but required setup is {req_s}")
+
+                if p.machine_calendars is not None and req_s > 0:
+                    w_start = f_start - req_s
+                    w_end = f_start
+                    maint_overlap = any(w_start < right and left < w_end for left, right in p.machine_calendars[m].get("maintenance", []))
+                    if maint_overlap:
+                        errors.append(f"MAINTENANCE_OVERLAP: setup for {f_op_id!r} on machine {m!r}, [{w_start},{w_end})")
+                    contained = any(left <= w_start and w_end <= right for left, right in p.machine_calendars[m]["available"])
+                    if not contained:
+                        errors.append(f"CALENDAR_WINDOW_VIOLATION: setup for {f_op_id!r} on machine {m!r}, [{w_start},{w_end})")
 
     # Job-level completions
     job_completions: Dict[str, float] = {}
@@ -754,6 +1067,10 @@ def validate_scheduling_candidate(
         "job_tardiness": job_tardiness,
         "job_completions": job_completions,
     }
+    if p.has_setup_times():
+        metrics["total_setup_time"] = total_setup_time
+        metrics["setup_times_by_machine"] = setup_times_by_machine
+        metrics["op_setup_times"] = op_setup_times
 
     if eff_objective == "makespan":
         recalculated_objective = makespan
@@ -812,12 +1129,19 @@ def estimate_exact_complexity(p: SchedulingProblem) -> int:
 
 def _schedule(p: SchedulingProblem, order: List[Tuple[str, str]]) -> List[ScheduledJob]:
     available = {m: 0.0 for m in p.machines}
+    last_fam = {m: None for m in p.machines}
     jobs = []
     for j, m in order:
-        start = max(available[m], p.release(j))
+        fam = p.get_family(j)
+        if last_fam[m] is None:
+            s = p.get_initial_setup(m, fam)
+        else:
+            s = p.get_setup_time(m, last_fam[m], fam)
+        start = max(available[m] + s, p.release(j))
         end = start + p.processing_times[j][m]
-        jobs.append(ScheduledJob(j, m, start, end))
+        jobs.append(ScheduledJob(j, m, start, end, setup_time=s if p.has_setup_times() else None))
         available[m] = end
+        last_fam[m] = fam
     return jobs
 
 
@@ -852,7 +1176,12 @@ def solve_scheduling_exact(
             return sum(p.priority_weight(x.job_id) * max(0 if p.machine_calendars is not None else 0.0, x.completion_time - p.due_dates[x.job_id]) for x in schedule)
 
     if windows is not None:
-        def calendar_visit(remaining: frozenset[str], schedule: List[ScheduledJob], available: Dict[str, int]) -> None:
+        def calendar_visit(
+            remaining: frozenset[str],
+            schedule: List[ScheduledJob],
+            available: Dict[str, int],
+            last_fams: Dict[str, Optional[str]],
+        ) -> None:
             nonlocal best, best_key, leaves
             if not remaining:
                 leaves += 1
@@ -862,13 +1191,36 @@ def solve_scheduling_exact(
                     best, best_key = schedule, key
                 return
             for j in sorted(remaining):
+                fam = p.get_family(j)
                 for m in sorted(p.eligible(j)):
-                    placement = _place(windows[m], max(available[m], p.release(j)), p.processing_times[j][m], budget)
+                    if last_fams[m] is None:
+                        s = int(p.get_initial_setup(m, fam))
+                    else:
+                        s = int(p.get_setup_time(m, last_fams[m], fam))
+                    dur = int(p.processing_times[j][m])
+                    rel = int(p.release(j))
+                    min_window_start = max(available[m], rel - s if rel >= s else 0)
+                    placement = _place(windows[m], min_window_start, s + dur, budget)
                     if placement is None:
                         continue
-                    start, end = placement
-                    calendar_visit(remaining - {j}, schedule + [ScheduledJob(j, m, start, end)], {**available, m: end})
-        calendar_visit(frozenset(p.jobs), [], {m: 0 for m in p.machines})
+                    tot_start, tot_end = placement
+                    op_start = tot_start + s
+                    if op_start < rel:
+                        shift = rel - op_start
+                        if tot_end + shift > p.horizon:
+                            continue
+                        placement = _place(windows[m], tot_start + shift, s + dur, budget)
+                        if placement is None:
+                            continue
+                        tot_start, tot_end = placement
+                        op_start = tot_start + s
+                    calendar_visit(
+                        remaining - {j},
+                        schedule + [ScheduledJob(j, m, op_start, tot_end, setup_time=s if p.has_setup_times() else None)],
+                        {**available, m: tot_end},
+                        {**last_fams, m: fam},
+                    )
+        calendar_visit(frozenset(p.jobs), [], {m: 0 for m in p.machines}, {m: None for m in p.machines})
         if best is None:
             raise SolverExecutionError("NO_FEASIBLE_SCHEDULE: complete exact calendar search")
         makespan_val = max(x.completion_time for x in best)
@@ -1038,6 +1390,8 @@ def solve_scheduling_cp_sat(
             weight_scale = 1
             scaled_weights = {j: 1 for j in p.jobs}
 
+        op_machine_windows: Dict[Tuple[str, str], List[Tuple[Tuple[int, int], Any]]] = {}
+
         for op in ops:
             op_id = op.operation_id
             rel = int(op.release_time if op.release_time is not None else p.release(op.job_id))
@@ -1066,6 +1420,7 @@ def solve_scheduling_cp_sat(
                     machine_intervals[m].append(interval_var)
                     job_start_vars[op_id, m] = start_var
                     job_end_vars[op_id, m] = end_var
+                    op_machine_windows[op_id, m] = [(w, asgn)]
                 else:
                     min_start = min(max(w[0], rel) for _, w in fitting_windows)
                     max_end = max(min(w[1], horizon) for _, w in fitting_windows)
@@ -1079,14 +1434,17 @@ def solve_scheduling_cp_sat(
                     job_end_vars[op_id, m] = end_var
 
                     window_vars = []
+                    op_windows = []
                     for idx, w in fitting_windows:
                         w_var = model.NewBoolVar(f"w_{op_id}_{m}_{idx}")
                         window_vars.append(w_var)
+                        op_windows.append((w, w_var))
                         w_start = max(w[0], rel)
                         w_end = min(w[1], horizon)
                         model.Add(start_var >= w_start).OnlyEnforceIf(w_var)
                         model.Add(end_var <= w_end).OnlyEnforceIf(w_var)
                     model.Add(sum(window_vars) == asgn)
+                    op_machine_windows[op_id, m] = op_windows
 
             if not candidate_machines:
                 raise SolverExecutionError(
@@ -1105,6 +1463,80 @@ def solve_scheduling_cp_sat(
         for m in p.machines:
             if machine_intervals[m]:
                 model.AddNoOverlap(machine_intervals[m])
+
+        if p.has_setup_times():
+            for m in p.machines:
+                cand_ops = [op for op in ops if m in op.eligible(p.machines)]
+                if not cand_ops:
+                    continue
+                if len(cand_ops) == 1:
+                    op = cand_ops[0]
+                    fam = p.get_family(op.operation_id)
+                    s0 = int(p.get_initial_setup(m, fam))
+                    if s0 > 0:
+                        model.Add(job_start_vars[op.operation_id, m] >= s0).OnlyEnforceIf(assigned[op.operation_id, m])
+                        rel = int(op.release_time if op.release_time is not None else p.release(op.job_id))
+                        dur = int(op.processing_times[m])
+                        for w, w_var in op_machine_windows.get((op.operation_id, m), []):
+                            if min(w[1], horizon) - max(w[0] + s0, rel) < dur:
+                                if w_var is assigned[op.operation_id, m]:
+                                    model.Add(assigned[op.operation_id, m] == 0)
+                                else:
+                                    model.Add(w_var == 0)
+                            else:
+                                model.Add(job_start_vars[op.operation_id, m] >= w[0] + s0).OnlyEnforceIf(w_var)
+                    continue
+
+                K = len(cand_ops)
+                arcs = []
+                empty_m = model.NewBoolVar(f"empty_{m}")
+                model.Add(sum(assigned[op.operation_id, m] for op in cand_ops) == 0).OnlyEnforceIf(empty_m)
+                model.Add(sum(assigned[op.operation_id, m] for op in cand_ops) >= 1).OnlyEnforceIf(empty_m.Not())
+                arcs.append((0, 0, empty_m))
+
+                for idx_i, op_i in enumerate(cand_ops, 1):
+                    arcs.append((idx_i, idx_i, assigned[op_i.operation_id, m].Not()))
+                    fam_i = p.get_family(op_i.operation_id)
+
+                    b_0_i = model.NewBoolVar(f"first_{op_i.operation_id}_{m}")
+                    arcs.append((0, idx_i, b_0_i))
+                    init_s = int(p.get_initial_setup(m, fam_i))
+                    if init_s > 0:
+                        model.Add(job_start_vars[op_i.operation_id, m] >= init_s).OnlyEnforceIf(b_0_i)
+                        rel_i = int(op_i.release_time if op_i.release_time is not None else p.release(op_i.job_id))
+                        dur_i = int(op_i.processing_times[m])
+                        for w, w_var in op_machine_windows.get((op_i.operation_id, m), []):
+                            if min(w[1], horizon) - max(w[0] + init_s, rel_i) < dur_i:
+                                if w_var is assigned[op_i.operation_id, m]:
+                                    model.Add(b_0_i == 0)
+                                else:
+                                    model.AddImplication(b_0_i, w_var.Not())
+                            else:
+                                model.Add(job_start_vars[op_i.operation_id, m] >= w[0] + init_s).OnlyEnforceIf([w_var, b_0_i])
+
+                    b_i_0 = model.NewBoolVar(f"last_{op_i.operation_id}_{m}")
+                    arcs.append((idx_i, 0, b_i_0))
+
+                    for idx_j, op_j in enumerate(cand_ops, 1):
+                        if idx_i != idx_j:
+                            fam_j = p.get_family(op_j.operation_id)
+                            b_i_j = model.NewBoolVar(f"succ_{op_i.operation_id}_{op_j.operation_id}_{m}")
+                            arcs.append((idx_i, idx_j, b_i_j))
+                            s_val = int(p.get_setup_time(m, fam_i, fam_j))
+                            model.Add(job_start_vars[op_j.operation_id, m] >= job_end_vars[op_i.operation_id, m] + s_val).OnlyEnforceIf(b_i_j)
+                            if s_val > 0:
+                                rel_j = int(op_j.release_time if op_j.release_time is not None else p.release(op_j.job_id))
+                                dur_j = int(op_j.processing_times[m])
+                                for w, w_var in op_machine_windows.get((op_j.operation_id, m), []):
+                                    if min(w[1], horizon) - max(w[0] + s_val, rel_j) < dur_j:
+                                        if w_var is assigned[op_j.operation_id, m]:
+                                            model.Add(b_i_j == 0)
+                                        else:
+                                            model.AddImplication(b_i_j, w_var.Not())
+                                    else:
+                                        model.Add(job_start_vars[op_j.operation_id, m] >= w[0] + s_val).OnlyEnforceIf([w_var, b_i_j])
+
+                model.AddCircuit(arcs)
 
         # Precedence constraints: op_start[succ] >= op_end[pred]
         for op in ops:
@@ -1146,6 +1578,15 @@ def solve_scheduling_cp_sat(
             for j in p.jobs:
                 if j in p.due_dates:
                     all_times.append(p.due_dates[j])
+        if p.has_setup_times():
+            for m in p.machines:
+                cand_ops = [op for op in ops if m in op.eligible(p.machines)]
+                fams = {p.get_family(op.operation_id) for op in cand_ops}
+                for f in fams:
+                    all_times.append(p.get_initial_setup(m, f))
+                for f1 in fams:
+                    for f2 in fams:
+                        all_times.append(p.get_setup_time(m, f1, f2))
         time_scale, scaled_times = compute_exact_integer_scaling(all_times)
         scaled_release = {
             op.operation_id: scaled_times[op.release_time if op.release_time is not None else p.release(op.job_id)]
@@ -1158,7 +1599,15 @@ def solve_scheduling_cp_sat(
         max_rel = max(scaled_release.values(), default=0)
         sum_dur = sum(max(scaled_durations[op.operation_id][m] for m in op.eligible(p.machines)) for op in ops)
         max_due = max([scaled_times[p.due_dates[j]] for j in p.jobs if j in p.due_dates], default=0) if p.due_dates else 0
-        upper_bound = max_rel + sum_dur + max_due
+        max_setup_sum = 0
+        if p.has_setup_times():
+            for m in p.machines:
+                cand_ops = [op for op in ops if m in op.eligible(p.machines)]
+                fams = {p.get_family(op.operation_id) for op in cand_ops}
+                max_s = max([scaled_times[p.get_setup_time(m, f1, f2)] for f1 in fams for f2 in fams] + [0])
+                max_init_s = max([scaled_times[p.get_initial_setup(m, f)] for f in fams] + [0])
+                max_setup_sum += max_init_s + max_s * len(cand_ops)
+        upper_bound = max_rel + sum_dur + max_due + max_setup_sum
         if upper_bound <= 0:
             upper_bound = 1
 
@@ -1207,6 +1656,49 @@ def solve_scheduling_cp_sat(
         for m in p.machines:
             if machine_intervals[m]:
                 model.AddNoOverlap(machine_intervals[m])
+
+        if p.has_setup_times():
+            for m in p.machines:
+                cand_ops = [op for op in ops if m in op.eligible(p.machines)]
+                if not cand_ops:
+                    continue
+                if len(cand_ops) == 1:
+                    op = cand_ops[0]
+                    fam = p.get_family(op.operation_id)
+                    s0 = scaled_times[p.get_initial_setup(m, fam)]
+                    if s0 > 0:
+                        model.Add(job_start_vars[op.operation_id, m] >= s0).OnlyEnforceIf(assigned[op.operation_id, m])
+                    continue
+
+                K = len(cand_ops)
+                arcs = []
+                empty_m = model.NewBoolVar(f"empty_{m}")
+                model.Add(sum(assigned[op.operation_id, m] for op in cand_ops) == 0).OnlyEnforceIf(empty_m)
+                model.Add(sum(assigned[op.operation_id, m] for op in cand_ops) >= 1).OnlyEnforceIf(empty_m.Not())
+                arcs.append((0, 0, empty_m))
+
+                for idx_i, op_i in enumerate(cand_ops, 1):
+                    arcs.append((idx_i, idx_i, assigned[op_i.operation_id, m].Not()))
+                    fam_i = p.get_family(op_i.operation_id)
+
+                    b_0_i = model.NewBoolVar(f"first_{op_i.operation_id}_{m}")
+                    arcs.append((0, idx_i, b_0_i))
+                    init_s = scaled_times[p.get_initial_setup(m, fam_i)]
+                    if init_s > 0:
+                        model.Add(job_start_vars[op_i.operation_id, m] >= init_s).OnlyEnforceIf(b_0_i)
+
+                    b_i_0 = model.NewBoolVar(f"last_{op_i.operation_id}_{m}")
+                    arcs.append((idx_i, 0, b_i_0))
+
+                    for idx_j, op_j in enumerate(cand_ops, 1):
+                        if idx_i != idx_j:
+                            fam_j = p.get_family(op_j.operation_id)
+                            b_i_j = model.NewBoolVar(f"succ_{op_i.operation_id}_{op_j.operation_id}_{m}")
+                            arcs.append((idx_i, idx_j, b_i_j))
+                            s_val = scaled_times[p.get_setup_time(m, fam_i, fam_j)]
+                            model.Add(job_start_vars[op_j.operation_id, m] >= job_end_vars[op_i.operation_id, m] + s_val).OnlyEnforceIf(b_i_j)
+
+                model.AddCircuit(arcs)
 
         # Precedence constraints: op_start[succ] >= op_end[pred]
         for op in ops:
@@ -1275,6 +1767,34 @@ def solve_scheduling_cp_sat(
             ))
 
         scheduled_jobs.sort(key=lambda x: (x.start_time, x.completion_time, x.machine_id, x.job_id, x.operation_id or ""))
+
+        if p.has_setup_times():
+            m_jobs: Dict[str, List[ScheduledJob]] = {m: [] for m in p.machines}
+            for sj in scheduled_jobs:
+                m_jobs[sj.machine_id].append(sj)
+            new_scheduled_jobs = []
+            for m in p.machines:
+                jobs_on_m = sorted(m_jobs[m], key=lambda x: (x.start_time, x.completion_time))
+                for idx, sj in enumerate(jobs_on_m):
+                    op_or_j = sj.operation_id if sj.operation_id is not None else sj.job_id
+                    fam = p.get_family(op_or_j)
+                    if idx == 0:
+                        s_time = p.get_initial_setup(m, fam)
+                    else:
+                        prev_sj = jobs_on_m[idx - 1]
+                        prev_op_or_j = prev_sj.operation_id if prev_sj.operation_id is not None else prev_sj.job_id
+                        prev_fam = p.get_family(prev_op_or_j)
+                        s_time = p.get_setup_time(m, prev_fam, fam)
+                    new_scheduled_jobs.append(ScheduledJob(
+                        job_id=sj.job_id,
+                        machine_id=sj.machine_id,
+                        start_time=sj.start_time,
+                        completion_time=sj.completion_time,
+                        operation_id=sj.operation_id,
+                        setup_time=s_time,
+                    ))
+            scheduled_jobs = new_scheduled_jobs
+            scheduled_jobs.sort(key=lambda x: (x.start_time, x.completion_time, x.machine_id, x.job_id, x.operation_id or ""))
         makespan_val = max((x.completion_time for x in scheduled_jobs), default=0.0)
         raw_obj = solver.ObjectiveValue()
         total_divisor = time_scale * weight_scale

@@ -93,11 +93,15 @@ def scheduling_competition(
     if requested_mode == "auto":
         if problem.has_multi_operations():
             ids = ["cp_sat"]
+        elif problem.has_setup_times():
+            ids = ["exact_reference" if estimate <= min(threshold, limit) else "cp_sat"]
         else:
             ids = ["exact_reference" if estimate <= min(threshold, limit) else "classical_heuristic"]
     elif requested_mode == "compare":
         if problem.has_multi_operations():
             ids = ["cp_sat"]
+        elif problem.has_setup_times():
+            ids = (["exact_reference"] if estimate <= limit else []) + ["cp_sat"]
         else:
             ids = (["exact_reference"] if estimate <= limit else []) + ["classical_heuristic"]
     else:
@@ -132,6 +136,8 @@ def scheduling_competition(
                 raise SolverExecutionError(f"Unsupported capability: {sid} cannot solve parallel_machine_scheduling")
             if problem.has_multi_operations() and sid in ("exact_reference", "classical_heuristic"):
                 raise SolverExecutionError(f"Unsupported capability: {sid} does not support multi-operation scheduling; use cp_sat")
+            if problem.has_setup_times() and sid == "classical_heuristic":
+                raise SolverExecutionError(f"Unsupported capability: {sid} does not support sequence-dependent setup times; use cp_sat")
             if supplied is None:
                 adapter = registry.get(sid)
                 capability = adapter.can_solve(problem)
