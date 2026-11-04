@@ -1,0 +1,76 @@
+{
+  "$schema": "https://raw.githubusercontent.com/itopall/QIT/main/schemas/scheduling_problem.json",
+  "problem_id": "mfg_scenario_a_shift_maintenance",
+  "problem_type": "parallel_machine_scheduling",
+  "version": "1.0.0",
+  "metadata": {
+    "scenario_title": "Vardiya Takvimi ve Planlı Önleyici Bakım Senaryosu",
+    "description": "Deterministik ve sentetik talaşlı imalat senaryosu. 2 vardiyalı çalışma ve planlı bakım pencereleri içerir.",
+    "provenance": "SYNTHETIC_ANONYMIZED",
+    "deterministic_seed": 42,
+    "expected_status": "FEASIBLE_OR_OPTIMAL",
+    "expected_objective": "makespan"
+  },
+  "jobs": [
+    "JOB_BRACKET",
+    "JOB_FLANGE",
+    "JOB_HOUSING",
+    "JOB_SHAFT"
+  ],
+  "machines": [
+    "CNC_01",
+    "CNC_02"
+  ],
+  "processing_times": {
+    "JOB_BRACKET": {
+      "CNC_01": 120,
+      "CNC_02": 140
+    },
+    "JOB_FLANGE": {
+      "CNC_01": 90,
+      "CNC_02": 100
+    },
+    "JOB_HOUSING": {
+      "CNC_01": 150,
+      "CNC_02": 160
+    },
+    "JOB_SHAFT": {
+      "CNC_01": 110,
+      "CNC_02": 120
+    }
+  },
+  "job_eligibility": {
+    "JOB_BRACKET": ["CNC_01", "CNC_02"],
+    "JOB_FLANGE": ["CNC_01", "CNC_02"],
+    "JOB_HOUSING": ["CNC_01", "CNC_02"],
+    "JOB_SHAFT": ["CNC_01", "CNC_02"]
+  },
+  "release_times": {
+    "JOB_BRACKET": 0,
+    "JOB_FLANGE": 0,
+    "JOB_HOUSING": 0,
+    "JOB_SHAFT": 60
+  },
+  "machine_calendars": {
+    "CNC_01": {
+      "available": [
+        [0, 480],
+        [540, 1020]
+      ],
+      "maintenance": [
+        [240, 300]
+      ]
+    },
+    "CNC_02": {
+      "available": [
+        [0, 480],
+        [540, 1020]
+      ],
+      "maintenance": [
+        [600, 660]
+      ]
+    }
+  },
+  "horizon": 1440,
+  "time_unit": "minute"
+}

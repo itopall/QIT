@@ -4,7 +4,8 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
-- [ ] [P4/S0] P3 kapanış denetimi, kanonik senkronizasyon ve P4 yol haritası (Issue #84; Taslak PR açık; merge edilmedi)
+- [ ] [P4/S1] Gerçekçi sentetik üretim senaryoları, deterministik kabul testleri ve operatör UAT hazırlığı (Issue #86; Taslak PR açık; merge edilmedi)
+- [x] [P4/S0] P3 kapanış denetimi, kanonik senkronizasyon ve P4 yol haritası (Issue #84; [Pull Request #85](https://github.com/itopall/QIT/pull/85) — MERGED via Commit `9bafdd4cc00b89673563f97664d162e43df3812b`)
 - [x] [P3/S5] Etkileşimli üretim Gantt çizelgesi ve What-If senaryo karşılaştırma paneli (Issue #82; [Pull Request #83](https://github.com/itopall/QIT/pull/83) — MERGED via Commit `9948a6594380afdccf7fdee0c69c8456d350e108`)
 - [x] [P3/S4] Sıralamaya bağlı makine hazırlık ve ürün değişim süreleri (Issue #80; [Pull Request #81](https://github.com/itopall/QIT/pull/81) — MERGED via Commit `0de1ab93ef9163d7f51eab79b96fd5578695411c`)
 - [x] [P3/S3] Çok operasyonlu üretim çizelgeleme — birleşik mimari analiz ve uygulama (Issue #78; [Pull Request #79](https://github.com/itopall/QIT/pull/79) — MERGED via Commit `a4a63e4630bce629f15dfae3f351d53d44cfb616`)
@@ -23,6 +24,6 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yol haritası
 
-- [ ] P4 Yol Haritası: Üretim Çizelgeleme Kapsamlı Doğrulama ve Pilot Olgunlaştırma (P4/S0–S4; Issue #84)
+- [ ] P4 Yol Haritası: Üretim Çizelgeleme Kapsamlı Doğrulama ve Pilot Olgunlaştırma (P4/S0–S4; Issue #84, Issue #86)
 - [ ] Solver MVP Pilot Dağıtım Hazırlığı ve Saha Denetimi (P2-B — S1, S2, S3 tamamlandı ve merge edildi; pilot hazırlığı koşullu / Issue #66)
 - [ ] M3 İleri Araştırma Hattı: Kurumsal Güvenlik Denetimi ve G-M3-4B Karar Kapısı (M3)

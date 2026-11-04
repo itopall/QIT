@@ -1,0 +1,143 @@
+{
+  "manifest_version": "1.0.0",
+  "generated_at": "2026-11-04",
+  "provenance": "SYNTHETIC_ANONYMIZED",
+  "author": "Antigravity (Pair Programming / Issue #86)",
+  "compliance": {
+    "no_live_factory_data": true,
+    "no_erp_write_access": true,
+    "deterministic_reproducible": true,
+    "quantum_advantage_claimed": false
+  },
+  "scenarios": [
+    {
+      "id": "mfg_scenario_a_shift_maintenance",
+      "file": "mfg_scenario_a_shift_maintenance.json",
+      "category": "representative",
+      "feature": "shift_calendar_and_maintenance",
+      "title": "Vardiya Takvimi ve Planlı Önleyici Bakım Senaryosu",
+      "scale": "small",
+      "jobs_count": 4,
+      "machines_count": 2,
+      "expected_status": "OPTIMAL",
+      "expected_objective": "makespan",
+      "invariants": [
+        "no_machine_overlap",
+        "no_operation_during_maintenance",
+        "all_jobs_within_available_windows",
+        "completion_leq_horizon",
+        "independent_validator_valid"
+      ]
+    },
+    {
+      "id": "mfg_scenario_b_multi_op_routing",
+      "file": "mfg_scenario_b_multi_op_routing.json",
+      "category": "representative",
+      "feature": "multi_operation_routing_and_alternative_machines",
+      "title": "Alternatif Makine ve Çok Operasyonlu Rota / Öncelik Senaryosu",
+      "scale": "medium",
+      "jobs_count": 2,
+      "operations_count": 6,
+      "machines_count": 4,
+      "expected_status": "OPTIMAL",
+      "expected_objective": "makespan",
+      "invariants": [
+        "no_machine_overlap",
+        "precedence_respected_start_geq_completion_pred",
+        "correct_operation_machine_eligibility",
+        "independent_validator_valid"
+      ]
+    },
+    {
+      "id": "mfg_scenario_c_asymmetric_setup",
+      "file": "mfg_scenario_c_asymmetric_setup.json",
+      "category": "representative",
+      "feature": "asymmetric_sequence_dependent_setup_and_initial_setup",
+      "title": "Asimetrik Sıralamaya Bağlı Hazırlık Süreleri ve İlk Setup Senaryosu",
+      "scale": "small",
+      "jobs_count": 4,
+      "machines_count": 2,
+      "families_count": 3,
+      "expected_status": "OPTIMAL",
+      "expected_objective": "makespan",
+      "invariants": [
+        "no_machine_overlap",
+        "initial_setup_applied_before_first_job",
+        "asymmetric_setup_applied_on_family_change",
+        "zero_setup_between_same_family_jobs",
+        "independent_validator_valid"
+      ]
+    },
+    {
+      "id": "mfg_scenario_d_due_dates_priority",
+      "file": "mfg_scenario_d_due_dates_priority.json",
+      "category": "representative",
+      "feature": "due_dates_priority_weights_and_tardiness",
+      "title": "Teslim Tarihleri, Öncelik Ağırlıkları ve Ağırlıklı Gecikme Senaryosu",
+      "scale": "small",
+      "jobs_count": 5,
+      "machines_count": 2,
+      "expected_status": "OPTIMAL",
+      "expected_objective": "min_weighted_tardiness",
+      "invariants": [
+        "no_machine_overlap",
+        "priority_weighted_tardiness_minimized",
+        "validator_recalculates_exact_tardiness",
+        "recalculated_objective_matches_solver_reported",
+        "independent_validator_valid"
+      ]
+    },
+    {
+      "id": "mfg_scenario_e_infeasible_tight_horizon",
+      "file": "mfg_scenario_e_infeasible_tight_horizon.json",
+      "category": "negative_infeasible",
+      "feature": "tight_horizon_and_maintenance_infeasibility",
+      "title": "Kısıt İhlali ve Dar Horizon Nedeniyle Çözümsüz Senaryo (Negatif / INFEASIBLE)",
+      "scale": "minimal",
+      "jobs_count": 1,
+      "machines_count": 1,
+      "expected_status": "INFEASIBLE",
+      "expected_error": "NO_FEASIBLE_SCHEDULE",
+      "invariants": [
+        "solver_raises_solver_execution_error",
+        "baseline_model_immutable",
+        "fail_closed_error_response"
+      ]
+    },
+    {
+      "id": "mfg_scenario_f_invalid_precedence_cycle",
+      "file": "mfg_scenario_f_invalid_precedence_cycle.json",
+      "category": "negative_invalid",
+      "feature": "precedence_cycle_detection",
+      "title": "Döngüsel Operasyon Bağımlılığı Nedeniyle Geçersiz Model (Negatif / FAIL-CLOSED)",
+      "scale": "minimal",
+      "jobs_count": 1,
+      "operations_count": 3,
+      "machines_count": 1,
+      "expected_status": "INVALID",
+      "expected_error": "ProblemValidationError",
+      "invariants": [
+        "input_validator_rejects_immediately",
+        "error_message_identifies_cycle_nodes",
+        "api_returns_400_invalid_request"
+      ]
+    },
+    {
+      "id": "mfg_scenario_g_invalid_setup_transition",
+      "file": "mfg_scenario_g_invalid_setup_transition.json",
+      "category": "negative_invalid",
+      "feature": "missing_setup_matrix_transition",
+      "title": "Eksik Sıralamaya Bağlı Hazırlık Geçişi (Negatif / FAIL-CLOSED)",
+      "scale": "minimal",
+      "jobs_count": 2,
+      "machines_count": 1,
+      "families_count": 2,
+      "expected_status": "INVALID",
+      "expected_error": "ProblemValidationError",
+      "invariants": [
+        "input_validator_rejects_missing_transition",
+        "fail_closed_validation_error"
+      ]
+    }
+  ]
+}

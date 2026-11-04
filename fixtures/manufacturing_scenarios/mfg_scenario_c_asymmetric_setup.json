@@ -1,0 +1,67 @@
+{
+  "$schema": "https://raw.githubusercontent.com/itopall/QIT/main/schemas/scheduling_problem.json",
+  "problem_id": "mfg_scenario_c_asymmetric_setup",
+  "problem_type": "parallel_machine_scheduling",
+  "version": "1.0.0",
+  "metadata": {
+    "scenario_title": "Asimetrik Sıralamaya Bağlı Hazırlık Süreleri ve İlk Setup Senaryosu",
+    "description": "Sentetik malzeme bazlı ürün aileleri (ALUMINUM, STEEL, TITANIUM), asimetrik geçiş matrisi ve ilk setup süreleri.",
+    "provenance": "SYNTHETIC_ANONYMIZED",
+    "deterministic_seed": 42,
+    "expected_status": "FEASIBLE_OR_OPTIMAL",
+    "expected_objective": "makespan"
+  },
+  "jobs": [
+    "JOB_A1",
+    "JOB_A2",
+    "JOB_S1",
+    "JOB_T1"
+  ],
+  "machines": [
+    "CNC_FLEX_01",
+    "CNC_FLEX_02"
+  ],
+  "processing_times": {
+    "JOB_A1": {
+      "CNC_FLEX_01": 25.0,
+      "CNC_FLEX_02": 25.0
+    },
+    "JOB_A2": {
+      "CNC_FLEX_01": 20.0,
+      "CNC_FLEX_02": 20.0
+    },
+    "JOB_S1": {
+      "CNC_FLEX_01": 35.0,
+      "CNC_FLEX_02": 35.0
+    },
+    "JOB_T1": {
+      "CNC_FLEX_01": 45.0,
+      "CNC_FLEX_02": 45.0
+    }
+  },
+  "setup_families": {
+    "JOB_A1": "FAMILY_ALUMINUM",
+    "JOB_A2": "FAMILY_ALUMINUM",
+    "JOB_S1": "FAMILY_STEEL",
+    "JOB_T1": "FAMILY_TITANIUM"
+  },
+  "initial_setup_times": {
+    "FAMILY_ALUMINUM": 10.0,
+    "FAMILY_STEEL": 20.0,
+    "FAMILY_TITANIUM": 30.0
+  },
+  "setup_times": {
+    "FAMILY_ALUMINUM": {
+      "FAMILY_STEEL": 15.0,
+      "FAMILY_TITANIUM": 35.0
+    },
+    "FAMILY_STEEL": {
+      "FAMILY_ALUMINUM": 40.0,
+      "FAMILY_TITANIUM": 25.0
+    },
+    "FAMILY_TITANIUM": {
+      "FAMILY_ALUMINUM": 50.0,
+      "FAMILY_STEEL": 30.0
+    }
+  }
+}

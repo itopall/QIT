@@ -1,0 +1,38 @@
+{
+  "$schema": "https://raw.githubusercontent.com/itopall/QIT/main/schemas/scheduling_problem.json",
+  "problem_id": "mfg_scenario_g_invalid_setup_transition",
+  "problem_type": "parallel_machine_scheduling",
+  "version": "1.0.0",
+  "metadata": {
+    "scenario_title": "Eksik Sıralamaya Bağlı Hazırlık Geçişi (Negatif / FAIL-CLOSED)",
+    "description": "FAMILY_A ve FAMILY_B tanımlanmış fakat FAMILY_B -> FAMILY_A geçiş süresi eksik bırakılmıştır.",
+    "provenance": "SYNTHETIC_ANONYMIZED",
+    "deterministic_seed": 42,
+    "expected_status": "INVALID",
+    "expected_error": "ProblemValidationError"
+  },
+  "jobs": [
+    "JOB_A",
+    "JOB_B"
+  ],
+  "machines": [
+    "MACHINE_A"
+  ],
+  "processing_times": {
+    "JOB_A": {
+      "MACHINE_A": 10.0
+    },
+    "JOB_B": {
+      "MACHINE_A": 10.0
+    }
+  },
+  "setup_families": {
+    "JOB_A": "FAMILY_A",
+    "JOB_B": "FAMILY_B"
+  },
+  "setup_times": {
+    "FAMILY_A": {
+      "FAMILY_B": 5.0
+    }
+  }
+}

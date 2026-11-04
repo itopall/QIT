@@ -1,0 +1,61 @@
+{
+  "$schema": "https://raw.githubusercontent.com/itopall/QIT/main/schemas/scheduling_problem.json",
+  "problem_id": "mfg_scenario_d_due_dates_priority",
+  "problem_type": "parallel_machine_scheduling",
+  "version": "1.0.0",
+  "metadata": {
+    "scenario_title": "Teslim Tarihleri, Öncelik Ağırlıkları ve Ağırlıklı Gecikme Senaryosu",
+    "description": "Farklı müşteri teslim tarihleri (due dates) ve öncelik ağırlıkları (priority weights) altında gecikme cezası minimizasyonu.",
+    "provenance": "SYNTHETIC_ANONYMIZED",
+    "deterministic_seed": 42,
+    "expected_status": "FEASIBLE_OR_OPTIMAL",
+    "expected_objective": "min_weighted_tardiness"
+  },
+  "jobs": [
+    "ORDER_VIP_01",
+    "ORDER_URGENT_02",
+    "ORDER_STD_03",
+    "ORDER_BATCH_04",
+    "ORDER_LOW_05"
+  ],
+  "machines": [
+    "PACK_LINE_01",
+    "PACK_LINE_02"
+  ],
+  "processing_times": {
+    "ORDER_VIP_01": {
+      "PACK_LINE_01": 40.0,
+      "PACK_LINE_02": 45.0
+    },
+    "ORDER_URGENT_02": {
+      "PACK_LINE_01": 35.0,
+      "PACK_LINE_02": 30.0
+    },
+    "ORDER_STD_03": {
+      "PACK_LINE_01": 50.0,
+      "PACK_LINE_02": 55.0
+    },
+    "ORDER_BATCH_04": {
+      "PACK_LINE_01": 60.0,
+      "PACK_LINE_02": 60.0
+    },
+    "ORDER_LOW_05": {
+      "PACK_LINE_01": 45.0,
+      "PACK_LINE_02": 40.0
+    }
+  },
+  "due_dates": {
+    "ORDER_VIP_01": 50.0,
+    "ORDER_URGENT_02": 60.0,
+    "ORDER_STD_03": 80.0,
+    "ORDER_BATCH_04": 120.0,
+    "ORDER_LOW_05": 90.0
+  },
+  "priority_weights": {
+    "ORDER_VIP_01": 10.0,
+    "ORDER_URGENT_02": 5.0,
+    "ORDER_STD_03": 2.0,
+    "ORDER_BATCH_04": 1.0,
+    "ORDER_LOW_05": 1.0
+  }
+}

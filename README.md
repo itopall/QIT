@@ -102,11 +102,12 @@ Supported Scheduling objectives:
 - `min_total_tardiness`: Minimum total tardiness ($\sum \max(0, C_j - d_j)$).
 - `min_weighted_tardiness`: Minimum priority-weighted tardiness ($\sum w_j \max(0, C_j - d_j)$) using `priority_weights`.
 
-Advanced Scheduling capabilities (Milestone P3):
+Advanced Scheduling capabilities (Milestone P3 & P4):
 - **Multi-Operation Routing (P3/S3):** Linear and branching job routes (`operations`, `dependencies`/`precedences`, `routes`) with strict DAG cycle detection.
 - **Sequence-Dependent Setup & Changeover Times (P3/S4):** Machine and family-based transition matrices (`setup_times`, `setup_families`, `initial_setup_times`) modeled via CP-SAT `AddCircuit`.
 - **Calendar & Planned Maintenance (P3/S1–S5):** Machine work windows (`available`), maintenance windows (`maintenance_windows`), and planning horizon enforcement.
 - **Interactive Gantt & What-If Comparison (P3/S5):** Web UI features rich visual Gantt charts (setup blocks, maintenance windows, tardiness borders, tooltips, legend) and a 6-type What-If comparison engine (`machine_unavailable`, `maintenance_window`, `due_date`, `priority_weight`, `duration`, `setup_time`) with guaranteed baseline immutability.
+- **Synthetic Manufacturing Scenarios & Operator UAT (P4/S1):** Standardized deterministic synthetic scenario library (`fixtures/manufacturing_scenarios/`, `qit_solver.manufacturing_scenarios`) covering shift/maintenance calendars, multi-operation routings, asymmetric setups, and weighted tardiness; accompanied by an operator user acceptance test guide ([`docs/OPERATOR_UAT_GUIDE.md`](docs/OPERATOR_UAT_GUIDE.md)) with explicit `NOT_RUN` checklist for field deployment. Real customer or live factory data is never used.
 
 ```bash
 python3 -m qit_solver solve examples/parallel_machine_scheduling_sample.json --objective min_makespan

@@ -3,7 +3,7 @@
 - **Durum:** QIT Solver MVP v0.1.0 (Yerel Pilot Sürüm Adayı — CONDITIONAL Pilot Hazırlığı; Issue #66) ve Hibrit Optimizasyon Platformu
 - **Kanonik Tarih:** 2026-11-04
 - **Otorite:** Tek kanonik çapraz-workstream gerçek durumu.
-- **origin/main HEAD SHA:** `9948a6594380afdccf7fdee0c69c8456d350e108` (PR #83 merge commit'i sonrası güncel HEAD)
+- **origin/main HEAD SHA:** `9bafdd4cc00b89673563f97664d162e43df3812b` (PR #85 merge commit'i sonrası güncel HEAD)
 
 ---
 
@@ -84,6 +84,20 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
     - **Fail-Closed Sayısal Doğrulama (`qit_solver/decision.py`):** `due_date`, `priority_weight`, `duration`, `setup_time` ve `capacity` girdilerinde `is_finite_number` denetimiyle boolean (`True`/`False`), `NaN`, `Infinity`, negatif değerler ve geçersiz türler fail-closed olarak engellendi.
     - **What-If Karşılaştırma Paneli (`qit_solver/web/app.js`):** 6 senaryo tipi (`machine_unavailable`, `maintenance_window`, `due_date`, `priority_weight`, `duration`, `setup_time`), baseline immutability (`copy.deepcopy`), metrik fark tablosu, alternatif senaryo Gantt çizelgesi.
     - **Regresyon Testleri:** `tests/test_p3_s5_gantt_whatif.py` 19 kapsamlı test (19/19 PASS). Hedef regresyon paketleri PASS.
+- **TASK_P4S0_SYNC (P3 Kapanış Denetimi, Kanonik Durum Senkronizasyonu ve P4 Yol Haritası):** **ACCEPTED / MERGED**.
+  - **Issue:** [Issue #84](https://github.com/itopall/QIT/issues/84) (`[P4/S0] P3 kapanış denetimi, kanonik senkronizasyon ve P4 yol haritası` — CLOSED)
+  - **PR:** [Pull Request #85](https://github.com/itopall/QIT/pull/85) (`[P4/S0] P3 kapanış denetimi, kanonik durum senkronizasyonu ve P4 yol haritası (#84)`)
+  - **Merge Commit SHA:** `9bafdd4cc00b89673563f97664d162e43df3812b` (`merged_at`: `2026-11-04T17:29:43Z`)
+  - **İçerik:** P3/S1–S5 kapanış doğrulaması, tam test suite regresyonu (1357 PASS, 1 SKIP, 0 FAIL), root durum/handoff/README belgelerinin eşitlenmesi.
+- **TASK_P4_S1_SCENARIOS_UAT (Gerçekçi Sentetik Üretim Senaryoları, Deterministik Kabul Testleri ve Operatör UAT Hazırlığı):** **IN REVIEW / DRAFT PR**.
+  - **Issue:** [Issue #86](https://github.com/itopall/QIT/issues/86) (`[P4/S1] Gerçekçi sentetik üretim senaryoları, deterministik kabul testleri ve operatör UAT hazırlığı`)
+  - **Branch:** `task/p4-s1-scenarios-uat`
+  - **İçerik:**
+    - Deterministik sentetik üretim fixture seti (`fixtures/manufacturing_scenarios/`): 7 temsilî ve negatif senaryo (A: 2 vardiya/bakım, B: 3 operasyonlu rota/alternatif makineler, C: asimetrik setup/ilk setup, D: teslim tarihleri/ağırlıklı gecikme, E: infeasible dar horizon, F: döngüsel rota tespiti, G: eksik setup geçişi). Tüm senaryolar `SYNTHETIC_ANONYMIZED` etiketlidir; gerçek fabrika/müşteri verisi kullanılmamıştır.
+    - Python yükleyici ve değişmezler kabul matrisi (`qit_solver/manufacturing_scenarios.py`).
+    - Operatör Kullanıcı Kabul Testi Kılavuzu ([`docs/OPERATOR_UAT_GUIDE.md`](docs/OPERATOR_UAT_GUIDE.md)): 8 maddelik uygulanabilir UAT kontrol listesi (insan operatör durumu: `NOT_RUN`).
+    - Otomatik kabul testleri paketi (`tests/test_p4_s1_manufacturing_scenarios.py`): 10/10 PASS.
+    - Hedef regresyon paketleri: 106/106 PASS (P3/S1–S5 + P4/S1), 74/74 PASS (çekirdek çizelgeleme ve karar), toplam 180 PASS.
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -97,7 +111,14 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ---
 
-## 2. Doğrulanmış Test Kanıtları (P4/S0 Senkronizasyonu, P3/S1–S5 ve Tarihsel P2-B)
+## 2. Doğrulanmış Test Kanıtları (P4/S1, P4/S0 Senkronizasyonu, P3/S1–S5 ve Tarihsel P2-B)
+
+**P4/S1 Bağımsız Doğrulama Kanıtı (2026-11-04 — HEAD `9bafdd4cc00b89673563f97664d162e43df3812b` üzerinde):**
+- **Yeni P4/S1 Kabul Testleri (`python3 -m pytest -v tests/test_p4_s1_manufacturing_scenarios.py`):** **10 passed in 2.51s (10/10 PASS)**
+- **P3/S1–S5 ve P4/S1 Çizelgeleme Entegrasyon Paketi (`python3 -m pytest -q tests/test_p3_s*.py tests/test_p4_s1_manufacturing_scenarios.py`):** **106 passed in 25.07s (106/106 PASS)**
+- **Çekirdek Çizelgeleme ve Karar Regresyonu (`python3 -m pytest -q tests/test_scheduling.py tests/test_scheduling_csv_export.py tests/test_decision.py tests/test_scenario_contract.py`):** **74 passed in 19.09s (74/74 PASS)**
+- **Hedef Doğrulama Toplamı:** **180/180 PASS / 0 FAIL / 0 SKIP**
+- **Biçim ve Bütünlük:** `git diff --check origin/main`: PASS.
 
 **P4/S0 Bağımsız Doğrulama Kanıtı (2026-11-04 — HEAD `9948a6594380afdccf7fdee0c69c8456d350e108` üzerinde):**
 - **Merge Sonrası Tam Test Paketi (`python3 -m pytest -q tests/`):** **1357 passed, 1 skipped, 2 warnings in 826.90s (13m 46s)**
@@ -224,8 +245,9 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 ## 5. Sıradaki Karar Kapıları ve P4 Yol Haritası (Next Gates)
 
 1. **P3 Kapanış ve Tamamlanma:** P3/S1–S5 kilometre taşları (CP-SAT çözücü, teslim tarihleri/ağırlıklı gecikme, çok operasyonlu rotalar, sıralamaya bağlı hazırlık süreleri, etkileşimli Gantt ve What-If paneli) PR #73, #75, #77, #79, #81 ve #83 ile tamamlanmış ve `origin/main`e merge edilmiştir.
-2. **P4/S0 Onay Kapısı (AKTİF):** `P4_S0_P3_CLOSURE_AND_CANONICAL_SYNC_GATE` ([Issue #84](https://github.com/itopall/QIT/issues/84) — P3 kapanış denetimi, `origin/main` SHA `9948a6594380afdccf7fdee0c69c8456d350e108` senkronizasyonu, root durum/handoff/README belgelerinin eşitlenmesi, test/proof/validator envanterinin çıkarılması).
-3. **P4 Önerilen Yol Haritası (Kapsam Onayı Bekler):**
+2. **P4/S0 Onay Kapısı:** **CLOSED / MERGED** ([Issue #84](https://github.com/itopall/QIT/issues/84) / [Pull Request #85](https://github.com/itopall/QIT/pull/85) via Commit `9bafdd4cc00b89673563f97664d162e43df3812b`).
+3. **P4/S1 Onay Kapısı (AKTİF):** `P4_S1_SCENARIOS_UAT_GATE` ([Issue #86](https://github.com/itopall/QIT/issues/86) — Gerçekçi sentetik üretim senaryoları, deterministik kabul testleri ve operatör UAT hazırlığı; Taslak PR açık; merge edilmedi; ChatGPT ve operatör onayı bekleniyor).
+4. **P4 Sonraki Aşamalar (Kapsam Onayı Bekler):**
    - **P4/S1 — Gerçekçi Üretim Verisi ve Kabul Senaryoları:** Anonimleştirilmiş, deterministik test verileri; vardiya takvimleri, planlı bakım, karmaşık rotalar, makineye/aileye bağlı hazırlık süreleri, teslim tarihleri ve infeasible/sıkışık senaryolar; pilot operatör UAT. Gerçek ERP entegrasyonu yoktur.
    - **P4/S2 — Ölçek, Performans ve Çözüm Kalitesi:** Küçük problemlerde kesin referans oracle ile çapraz doğrulama; büyük ölçekli problemlerde CP-SAT çalışma süresi, bellek profili, optimallik aralığı (optimality gap) ve tekrarlanabilir kıyaslama; FEASIBLE ≠ OPTIMAL ayrımının korunması. Gerçek fabrika verisi olmadan abartılı performans iddiası kurulmaz.
    - **P4/S3 — Pilot Güvenilirliği ve Kaynak İzolasyonu:** Issue #25 kök neden analizi, timeout/500/507 hata sözleşmesi, yük altında 503 davranışı, fail-closed mekanizmaları, CSV formül enjeksiyonu ve XSS savunması; Issue #66 pilot kapısı için kanıt. cgroup veya dağıtım mimarisi değişimi ayrı onaya tabidir.

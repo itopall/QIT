@@ -1,0 +1,90 @@
+{
+  "$schema": "https://raw.githubusercontent.com/itopall/QIT/main/schemas/scheduling_problem.json",
+  "problem_id": "mfg_scenario_b_multi_op_routing",
+  "problem_type": "parallel_machine_scheduling",
+  "version": "1.0.0",
+  "metadata": {
+    "scenario_title": "Alternatif Makine ve Çok Operasyonlu Rota / Öncelik Senaryosu",
+    "description": "Sentetik 3 aşamalı üretim rotası (Kaba Talaş Kaldırma -> Isıl İşlem -> Hassas Taşlama) ve alternatif makine uygunlukları.",
+    "provenance": "SYNTHETIC_ANONYMIZED",
+    "deterministic_seed": 42,
+    "expected_status": "FEASIBLE_OR_OPTIMAL",
+    "expected_objective": "makespan"
+  },
+  "jobs": [
+    "PART_ALPHA",
+    "PART_BETA"
+  ],
+  "machines": [
+    "MILL_01",
+    "MILL_02",
+    "OVEN_01",
+    "GRIND_01"
+  ],
+  "operations": [
+    {
+      "operation_id": "OP_ALPHA_ROUGH",
+      "job_id": "PART_ALPHA",
+      "processing_times": {
+        "MILL_01": 30.0,
+        "MILL_02": 40.0
+      },
+      "eligible_machines": [
+        "MILL_01",
+        "MILL_02"
+      ]
+    },
+    {
+      "operation_id": "OP_ALPHA_HEAT",
+      "job_id": "PART_ALPHA",
+      "processing_times": {
+        "OVEN_01": 60.0
+      },
+      "predecessors": [
+        "OP_ALPHA_ROUGH"
+      ]
+    },
+    {
+      "operation_id": "OP_ALPHA_GRIND",
+      "job_id": "PART_ALPHA",
+      "processing_times": {
+        "GRIND_01": 25.0
+      },
+      "predecessors": [
+        "OP_ALPHA_HEAT"
+      ]
+    },
+    {
+      "operation_id": "OP_BETA_ROUGH",
+      "job_id": "PART_BETA",
+      "processing_times": {
+        "MILL_01": 45.0,
+        "MILL_02": 35.0
+      },
+      "eligible_machines": [
+        "MILL_01",
+        "MILL_02"
+      ]
+    },
+    {
+      "operation_id": "OP_BETA_HEAT",
+      "job_id": "PART_BETA",
+      "processing_times": {
+        "OVEN_01": 50.0
+      },
+      "predecessors": [
+        "OP_BETA_ROUGH"
+      ]
+    },
+    {
+      "operation_id": "OP_BETA_GRIND",
+      "job_id": "PART_BETA",
+      "processing_times": {
+        "GRIND_01": 30.0
+      },
+      "predecessors": [
+        "OP_BETA_HEAT"
+      ]
+    }
+  ]
+}
