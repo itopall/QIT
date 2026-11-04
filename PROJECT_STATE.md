@@ -127,28 +127,28 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ## 2. Doğrulanmış Test Kanıtları (P4/S2 Benchmark, P4/S1, P4/S0 Senkronizasyonu, P3/S1–S5 ve Tarihsel P2-B)
 
-**P4/S2 Bağımsız Doğrulama ve Benchmark Kanıtı (2026-11-04 — HEAD `task/88-cpsat-scale-benchmarks` üzerinde, REWORK sonrası):**
-- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1383 passed, 1 skipped, 2 warnings in 549.17s (9m 09s)**
+**P4/S2 Bağımsız Doğrulama ve Benchmark Kanıtı (2026-11-04 — HEAD `task/88-cpsat-scale-benchmarks` üzerinde, REWORK 2 sonrası):**
+- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1383 passed, 1 skipped, 2 warnings in 563.35s (9m 23s)**
   - PASS: 1383 test
   - SKIP: 1 test (`tests/test_openai_live.py:19` — `LIVE_NOT_RUN: requires OPENAI_API_KEY and QIT_RUN_OPENAI_LIVE=1`)
   - FAIL: 0
   - Warnings: 2 (httpx testclient deprecation uyarısı; test_task27ca_v2 zip duplicate name testi)
-- **Yeni P4/S2 Benchmark Testleri (`python3 -m pytest -v tests/test_p4_s2_scale_benchmarks.py`):** **16 passed in 0.60s (16/16 PASS)**
+- **Yeni P4/S2 Benchmark Testleri (`python3 -m pytest -v tests/test_p4_s2_scale_benchmarks.py`):** **16 passed in 0.68s (16/16 PASS)**
   - Deterministik problem jeneratörü testi (PASS)
   - Küçük örneklerde bağımsız kesin referans exhaustive oracle ile CP-SAT eşleşmesi (makespan ve weighted tardiness: 15/15 MATCH, %100 doğruluk) (PASS)
   - Çok operasyonlu rotalarda Oracle için açık NOT_SUPPORTED bildirimi ve sahte eşdeğerlik kurulmaması (PASS)
   - Güvenlik sınırını aşan durumlarda Oracle için açık NOT_SUPPORTED bildirimi (PASS)
   - İmkânsızlık (infeasible) durumunda CP-SAT ve Oracle tam uyumu (PASS)
   - Minimizasyon gap ve bound sözleşmesi; eksik bound durumunda NOT_AVAILABLE kuralı (PASS)
-  - FEASIBLE çözümlerde anti-elevation güvencesi (kontrollü aday, monkeypatch harness ve canlı koşu testleri ile; asla PROVEN_MODEL_OPTIMUM yapılamaz) (3/3 PASS)
+  - FEASIBLE çözümlerde anti-elevation güvencesi (kontrollü aday, monkeypatch harness ve status-agnostic canlı sözleşme denetimi ile flakiness'a kapalı; asla PROVEN_MODEL_OPTIMUM yapılamaz) (3/3 PASS)
   - Hatalı/döngüsel verilerde fail-closed anında ret (PASS)
   - Çoklu tohum (42, 101, 20261104) ve 5 ölçek katmanı kapsamı (PASS)
   - JSON/CSV dışa aktarım ve şema bütünlüğü (PASS)
   - Markdown raporu negatif katman INPUT_REJECTED (FAIL-CLOSED) etiketlemesi (PASS)
   - Oracle bağımsızlığı, ortak hata yüzeyleri ve ölçek sınırları dokümantasyon testi (PASS)
   - Bellek telemetrisi kümülatif kapsamı ve RLIMIT_AS ayrımı testi (PASS)
-- **P3/S1–S5 ve P4 Çizelgeleme Entegrasyon Paketi (`python3 -m pytest -q tests/test_p3_s*.py tests/test_p4_s1_manufacturing_scenarios.py tests/test_p4_s2_scale_benchmarks.py`):** **122 passed, 1 warning in 19.96s (122/122 PASS)**
-- **Çekirdek Çizelgeleme ve Karar Regresyonu (`python3 -m pytest -q tests/test_scheduling.py tests/test_scheduling_csv_export.py tests/test_decision.py tests/test_scenario_contract.py`):** **74 passed, 1 warning in 14.38s (74/74 PASS)**
+- **P3/S1–S5 ve P4 Çizelgeleme Entegrasyon Paketi (`python3 -m pytest -q tests/test_p3_s*.py tests/test_p4_s1_manufacturing_scenarios.py tests/test_p4_s2_scale_benchmarks.py`):** **122 passed, 1 warning in 20.70s (122/122 PASS)**
+- **Çekirdek Çizelgeleme ve Karar Regresyonu (`python3 -m pytest -q tests/test_scheduling.py tests/test_scheduling_csv_export.py tests/test_decision.py tests/test_scenario_contract.py`):** **74 passed, 1 warning in 14.73s (74/74 PASS)**
 - **Gerçekleştirilen Ölçek Kıyaslama Koşusu (`python3 scripts/run_p4_s2_scale_benchmarks.py`):**
   - Toplam 96 ölçümlü koşu (25.267 saniye)
   - Dağılım: 68 OPTIMAL, 10 FEASIBLE, 6 INFEASIBLE, 12 VALIDATION_ERROR

@@ -50,17 +50,17 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 ## 3. Doğrulanmış Test Kanıtları (P4/S2 REWORK Sonrası)
 
 - **Hedef Dal:** `task/88-cpsat-scale-benchmarks` (origin/main `d02b0753a903f73bcb429aa98c898937a12c00bc` tabanlı izole worktree `/home/vest/QIT-worktrees/task-88-cpsat-scale-benchmarks`).
-- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1383 passed, 1 skipped, 2 warnings in 549.17s (9m 09s)**
+- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1383 passed, 1 skipped, 2 warnings in 563.35s (9m 23s)**
   - PASS: 1383 test
   - SKIP: 1 test (`tests/test_openai_live.py:19` — `LIVE_NOT_RUN: requires OPENAI_API_KEY and QIT_RUN_OPENAI_LIVE=1`)
   - FAIL: 0
   - Warnings: 2 (httpx testclient deprecation uyarısı; test_task27ca_v2 zip duplicate name testi)
 - **Yeni P4/S2 Benchmark Testleri:**
-  - `python3 -m pytest -v tests/test_p4_s2_scale_benchmarks.py`: **16 passed in 0.60s (16/16 PASS)**.
+  - `python3 -m pytest -v tests/test_p4_s2_scale_benchmarks.py`: **16 passed in 0.68s (16/16 PASS)** (status-agnostic canlı test denetimi eklendi; flakiness engellendi).
 - **P3 ve P4 Çizelgeleme Entegrasyon Paketi:**
-  - `python3 -m pytest -q tests/test_p3_s*.py tests/test_p4_s1_manufacturing_scenarios.py tests/test_p4_s2_scale_benchmarks.py`: **122 passed, 1 warning in 19.96s (122/122 PASS)**.
+  - `python3 -m pytest -q tests/test_p3_s*.py tests/test_p4_s1_manufacturing_scenarios.py tests/test_p4_s2_scale_benchmarks.py`: **122 passed, 1 warning in 20.70s (122/122 PASS)**.
 - **Çekirdek Çizelgeleme ve Karar Regresyonu:**
-  - `python3 -m pytest -q tests/test_scheduling.py tests/test_scheduling_csv_export.py tests/test_decision.py tests/test_scenario_contract.py`: **74 passed, 1 warning in 14.38s (74/74 PASS)**.
+  - `python3 -m pytest -q tests/test_scheduling.py tests/test_scheduling_csv_export.py tests/test_decision.py tests/test_scenario_contract.py`: **74 passed, 1 warning in 14.73s (74/74 PASS)**.
 - **Biçim ve Bütünlük:** `git diff --check origin/main`: **PASS (0 hata, temiz)**.
 
 ---
