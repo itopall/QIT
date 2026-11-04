@@ -3,7 +3,7 @@
 - **Durum:** QIT Solver MVP v0.1.0 (Yerel Pilot Sürüm Adayı — CONDITIONAL Pilot Hazırlığı; Issue #66) ve Hibrit Optimizasyon Platformu
 - **Kanonik Tarih:** 2026-11-04
 - **Otorite:** Tek kanonik çapraz-workstream gerçek durumu.
-- **origin/main HEAD SHA:** `9bafdd4cc00b89673563f97664d162e43df3812b` (PR #85 merge commit'i sonrası güncel HEAD)
+- **origin/main HEAD SHA:** `d02b0753a903f73bcb429aa98c898937a12c00bc` (PR #87 merge commit'i sonrası güncel HEAD)
 
 ---
 
@@ -89,8 +89,10 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **PR:** [Pull Request #85](https://github.com/itopall/QIT/pull/85) (`[P4/S0] P3 kapanış denetimi, kanonik durum senkronizasyonu ve P4 yol haritası (#84)`)
   - **Merge Commit SHA:** `9bafdd4cc00b89673563f97664d162e43df3812b` (`merged_at`: `2026-11-04T17:29:43Z`)
   - **İçerik:** P3/S1–S5 kapanış doğrulaması, tam test suite regresyonu (1357 PASS, 1 SKIP, 0 FAIL), root durum/handoff/README belgelerinin eşitlenmesi.
-- **TASK_P4_S1_SCENARIOS_UAT (Gerçekçi Sentetik Üretim Senaryoları, Deterministik Kabul Testleri ve Operatör UAT Hazırlığı):** **IN REVIEW / DRAFT PR**.
-  - **Issue:** [Issue #86](https://github.com/itopall/QIT/issues/86) (`[P4/S1] Gerçekçi sentetik üretim senaryoları, deterministik kabul testleri ve operatör UAT hazırlığı`)
+- **TASK_P4_S1_SCENARIOS_UAT (Gerçekçi Sentetik Üretim Senaryoları, Deterministik Kabul Testleri ve Operatör UAT Hazırlığı):** **ACCEPTED / MERGED**.
+  - **Issue:** [Issue #86](https://github.com/itopall/QIT/issues/86) (`[P4/S1] Gerçekçi sentetik üretim senaryoları, deterministik kabul testleri ve operatör UAT hazırlığı` — CLOSED)
+  - **PR:** [Pull Request #87](https://github.com/itopall/QIT/pull/87) (`[P4/S1] Gerçekçi sentetik üretim senaryoları, deterministik kabul testleri ve operatör UAT hazırlığı (#86) (#87)` — MERGED)
+  - **Merge Commit SHA:** `d02b0753a903f73bcb429aa98c898937a12c00bc`
   - **Branch:** `task/p4-s1-scenarios-uat`
   - **İçerik:**
     - Deterministik sentetik üretim fixture seti (`fixtures/manufacturing_scenarios/`): 7 temsilî ve negatif senaryo (A: 2 vardiya/bakım, B: 3 operasyonlu rota/alternatif makineler, C: asimetrik setup/ilk setup, D: teslim tarihleri/ağırlıklı gecikme, E: infeasible dar horizon, F: döngüsel rota tespiti, G: eksik setup geçişi). Tüm senaryolar `SYNTHETIC_ANONYMIZED` etiketlidir; gerçek fabrika/müşteri verisi kullanılmamıştır.
@@ -98,6 +100,16 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
     - Operatör Kullanıcı Kabul Testi Kılavuzu ([`docs/OPERATOR_UAT_GUIDE.md`](docs/OPERATOR_UAT_GUIDE.md)): 8 maddelik uygulanabilir UAT kontrol listesi (insan operatör durumu: `NOT_RUN`).
     - Otomatik kabul testleri paketi (`tests/test_p4_s1_manufacturing_scenarios.py`): 10/10 PASS.
     - Hedef regresyon paketleri: 106/106 PASS (P3/S1–S5 + P4/S1), 74/74 PASS (çekirdek çizelgeleme ve karar), toplam 180 PASS.
+- **TASK_P4_S2_SCALE_BENCHMARKS (Ölçek, Performans, Bağımsız Oracle ve CP-SAT Çözüm Kalitesi Kıyaslamaları):** **IN REVIEW / DRAFT PR**.
+  - **Issue:** [Issue #88](https://github.com/itopall/QIT/issues/88) (`[P4/S2] Ölçek, performans, bağımsız oracle ve CP-SAT çözüm kalitesi kıyaslamaları`)
+  - **Branch:** `task/88-cpsat-scale-benchmarks`
+  - **İçerik:**
+    - Deterministik sentetik ölçek kıyaslama harness'ı (`qit_solver/scale_benchmark.py`, `scripts/run_p4_s2_scale_benchmarks.py`): 5 ölçek katmanı (`small`, `medium`, `large`, `infeasible`, `invalid`), 3 ayrı seed (42, 101, 20261104) ve 2 bütçe profili (`tight`=0.5s, `standard`=5.0s).
+    - Bağımsız kesin referans exhaustive oracle (`solve_scheduling_exact`): küçük ölçekli desteklenen tüm senaryolarda 15/15 %100 tam eşleşme (`MATCH`). Çok operasyonlu rotalar için `NOT_SUPPORTED` tespiti; sahte eşdeğerlik iddiası yok.
+    - `FEASIBLE ≠ OPTIMAL` katı kuralı ve minimizasyon gap formülü: $\Delta = Z - B$, $\Delta_{\%} = \frac{Z - B}{Z} \times 100\%$. Bound olmayan veya imkânsız durumlarda `NOT_AVAILABLE`. FEASIBLE durumundaki çözümler asla `PROVEN_MODEL_OPTIMUM` seviyesine yükseltilemez (anti-elevation güvencesi).
+    - Gerçek donanım ve kaynak telemetrisi: Linux x86_64, 20 CPU, duvar saati, kullanıcı/sistem CPU süresi ve tepe RSS bellek (524.1 MiB).
+    - Ham kanıt dökümleri: `reports/p4_s2_scale_benchmark.json`, `reports/p4_s2_scale_benchmark.csv` ve detaylı `reports/p4_s2_scale_benchmark.md`.
+    - Otomatik test paketi: `tests/test_p4_s2_scale_benchmarks.py` (11/11 PASS). Hedef regresyon: 117/117 PASS.
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -111,7 +123,34 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ---
 
-## 2. Doğrulanmış Test Kanıtları (P4/S1, P4/S0 Senkronizasyonu, P3/S1–S5 ve Tarihsel P2-B)
+## 2. Doğrulanmış Test Kanıtları (P4/S2 Benchmark, P4/S1, P4/S0 Senkronizasyonu, P3/S1–S5 ve Tarihsel P2-B)
+
+**P4/S2 Bağımsız Doğrulama ve Benchmark Kanıtı (2026-11-04 — HEAD `d02b0753a903f73bcb429aa98c898937a12c00bc` üzerinde):**
+- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1378 passed, 1 skipped, 2 warnings in 550.59s (9m 10s)**
+  - PASS: 1378 test
+  - SKIP: 1 test (`tests/test_openai_live.py:19` — `LIVE_NOT_RUN: requires OPENAI_API_KEY and QIT_RUN_OPENAI_LIVE=1`)
+  - FAIL: 0
+  - Warnings: 2 (httpx testclient deprecation uyarısı; test_task27ca_v2 zip duplicate name testi)
+- **Yeni P4/S2 Benchmark Testleri (`python3 -m pytest -v tests/test_p4_s2_scale_benchmarks.py`):** **11 passed in 0.61s (11/11 PASS)**
+  - Deterministik problem jeneratörü testi (PASS)
+  - Küçük örneklerde bağımsız kesin referans exhaustive oracle ile CP-SAT eşleşmesi (makespan ve weighted tardiness: 15/15 MATCH, %100 doğruluk) (PASS)
+  - Çok operasyonlu rotalarda Oracle için açık NOT_SUPPORTED bildirimi ve sahte eşdeğerlik kurulmaması (PASS)
+  - Güvenlik sınırını aşan durumlarda Oracle için açık NOT_SUPPORTED bildirimi (PASS)
+  - İmkânsızlık (infeasible) durumunda CP-SAT ve Oracle tam uyumu (PASS)
+  - Minimizasyon gap ve bound sözleşmesi; eksik bound durumunda NOT_AVAILABLE kuralı (PASS)
+  - FEASIBLE çözümlerde anti-elevation güvencesi (NOT_PROVEN; asla PROVEN_MODEL_OPTIMUM yapılamaz) (PASS)
+  - Hatalı/döngüsel verilerde fail-closed anında ret (PASS)
+  - Çoklu tohum (42, 101, 20261104) ve 5 ölçek katmanı kapsamı (PASS)
+  - JSON/CSV dışa aktarım ve şema bütünlüğü (PASS)
+- **P3/S1–S5 ve P4 Çizelgeleme Entegrasyon Paketi (`python3 -m pytest -q tests/test_p3_s*.py tests/test_p4_s1_manufacturing_scenarios.py tests/test_p4_s2_scale_benchmarks.py`):** **117 passed, 1 warning in 20.20s (117/117 PASS)**
+- **Çekirdek Çizelgeleme ve Karar Regresyonu (`python3 -m pytest -q tests/test_scheduling.py tests/test_scheduling_csv_export.py tests/test_decision.py tests/test_scenario_contract.py`):** **74 passed, 1 warning in 14.32s (74/74 PASS)**
+- **Gerçekleştirilen Ölçek Kıyaslama Koşusu (`python3 scripts/run_p4_s2_scale_benchmarks.py`):**
+  - Toplam 96 ölçümlü koşu (25.268 saniye)
+  - Dağılım: 68 OPTIMAL, 10 FEASIBLE, 6 INFEASIBLE, 12 VALIDATION_ERROR
+  - Oracle Eşleşme Oranı: 15/15 (%100.0 MATCH)
+  - Ortalama Tepe RSS: 524.1 MiB (512 MiB RLIMIT_AS seviyesinde stabil)
+  - Ham kanıtlar: `reports/p4_s2_scale_benchmark.json`, `reports/p4_s2_scale_benchmark.csv`, `reports/p4_s2_scale_benchmark.md`
+- **Biçim ve Bütünlük:** `git diff --check origin/main`: PASS.
 
 **P4/S1 Bağımsız Doğrulama Kanıtı (2026-11-04 — HEAD `9bafdd4cc00b89673563f97664d162e43df3812b` üzerinde):**
 - **Tam Test Paketi (`python3 -m pytest -q tests/`):** **1367 passed, 1 skipped, 2 warnings in 558.81s (9m 18s)**
@@ -251,10 +290,11 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 1. **P3 Kapanış ve Tamamlanma:** P3/S1–S5 kilometre taşları (CP-SAT çözücü, teslim tarihleri/ağırlıklı gecikme, çok operasyonlu rotalar, sıralamaya bağlı hazırlık süreleri, etkileşimli Gantt ve What-If paneli) PR #73, #75, #77, #79, #81 ve #83 ile tamamlanmış ve `origin/main`e merge edilmiştir.
 2. **P4/S0 Onay Kapısı:** **CLOSED / MERGED** ([Issue #84](https://github.com/itopall/QIT/issues/84) / [Pull Request #85](https://github.com/itopall/QIT/pull/85) via Commit `9bafdd4cc00b89673563f97664d162e43df3812b`).
-3. **P4/S1 Onay Kapısı (AKTİF):** `P4_S1_SCENARIOS_UAT_GATE` ([Issue #86](https://github.com/itopall/QIT/issues/86) — Gerçekçi sentetik üretim senaryoları, deterministik kabul testleri ve operatör UAT hazırlığı; Taslak PR açık; merge edilmedi; ChatGPT ve operatör onayı bekleniyor).
-4. **P4 Sonraki Aşamalar (Kapsam Onayı Bekler):**
-   - **P4/S1 — Gerçekçi Üretim Verisi ve Kabul Senaryoları:** Anonimleştirilmiş, deterministik test verileri; vardiya takvimleri, planlı bakım, karmaşık rotalar, makineye/aileye bağlı hazırlık süreleri, teslim tarihleri ve infeasible/sıkışık senaryolar; pilot operatör UAT. Gerçek ERP entegrasyonu yoktur.
-   - **P4/S2 — Ölçek, Performans ve Çözüm Kalitesi:** Küçük problemlerde kesin referans oracle ile çapraz doğrulama; büyük ölçekli problemlerde CP-SAT çalışma süresi, bellek profili, optimallik aralığı (optimality gap) ve tekrarlanabilir kıyaslama; FEASIBLE ≠ OPTIMAL ayrımının korunması. Gerçek fabrika verisi olmadan abartılı performans iddiası kurulmaz.
+3. **P4/S1 Onay Kapısı:** **CLOSED / MERGED** ([Issue #86](https://github.com/itopall/QIT/issues/86) / [Pull Request #87](https://github.com/itopall/QIT/pull/87) via Commit `d02b0753a903f73bcb429aa98c898937a12c00bc`).
+4. **P4/S2 Onay Kapısı (AKTİF):** `P4_S2_SCALE_BENCHMARKS_GATE` ([Issue #88](https://github.com/itopall/QIT/issues/88) — Ölçek, performans, bağımsız oracle ve CP-SAT çözüm kalitesi kıyaslamaları; Taslak PR açık; merge edilmedi; ChatGPT ve operatör onayı bekleniyor).
+5. **P4 Sonraki Aşamalar (Kapsam Onayı Bekler):**
+   - **P4/S1 — Gerçekçi Üretim Verisi ve Kabul Senaryoları:** Tamamlandı (PR #87).
+   - **P4/S2 — Ölçek, Performans ve Çözüm Kalitesi:** Tamamlandı / Taslak PR (Issue #88). Küçük problemlerde kesin referans oracle ile çapraz doğrulama (15/15 MATCH); büyük ölçekli problemlerde CP-SAT çalışma süresi, bellek profili, optimallik aralığı (optimality gap) ve tekrarlanabilir kıyaslama; FEASIBLE ≠ OPTIMAL ayrımının korunması.
    - **P4/S3 — Pilot Güvenilirliği ve Kaynak İzolasyonu:** Issue #25 kök neden analizi, timeout/500/507 hata sözleşmesi, yük altında 503 davranışı, fail-closed mekanizmaları, CSV formül enjeksiyonu ve XSS savunması; Issue #66 pilot kapısı için kanıt. cgroup veya dağıtım mimarisi değişimi ayrı onaya tabidir.
    - **P4/S4 — Operatör İş Akışı ve Kontrollü Pilot:** Gerçek operatör kullanım senaryoları, interaktif Gantt ve What-If ergonomisi, güvenli dışa aktarım, yerel kurulum/kaldırma/geri alma prosedürleri ve pilot kabul matrisi. Otomatik dispatch, çok kullanıcılı bulut barındırma, ERP yazma ve QPU kampanyası kapsam dışıdır.
 4. **M3 Ayrık Araştırma Hattı Kapıları:** `G_M3_4A_H42_CLARIFICATION_HUMAN_APPROVAL_GATE` (Issue #32, #33 beklemede), `C5_2_DURABLE_BINDING_DESIGN_GATE`, `DEC-0023_INDEPENDENT_SECURITY_AUDIT` ve henüz yetkilendirilmemiş olan `G_M3_4B_CAMPAIGN_AUTHORIZATION_GATE` (`NOT_AUTHORIZED / NOT_RUN`; Kuantum avantajı iddiası kesinlikle YOKTUR).
