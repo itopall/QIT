@@ -4,6 +4,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
+- [ ] [P3/S3] Çok operasyonlu üretim çizelgeleme — birleşik mimari analiz ve uygulama (Issue #78; Çok operasyonlu iş rotaları ve öncelik bağımlılıkları tamamlandı, 16 yeni test eklendi, 1310 PASS / 1 SKIP / 0 FAIL; Taslak PR açık; Merge edilmedi)
 - [ ] [DOCS/REF] QIT Kalıcı Teknik Referans Sistemi ve Çoklu Ajan Doğrulama Kılavuzu (Issue #76; docs/technical_references.md oluşturuldu, AGENTS.md ve kanonik belgeler güncellendi; Taslak [Pull Request #77](https://github.com/itopall/QIT/pull/77) açık; Merge edilmedi)
 - [x] [P3/S2] Üretim çizelgelemede teslim tarihi, gecikme cezası ve ağırlıklı amaç fonksiyonu (Issue #74; [Pull Request #75](https://github.com/itopall/QIT/pull/75) — MERGED via Commit `e8f26736d9274971baa5551c2eb1c0b50d5d6e64`)
 - [x] [P3/S1] Paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru (Issue #72; [Pull Request #73](https://github.com/itopall/QIT/pull/73) — MERGED via Commit `023bc52284e4febf7592316b9c25372cf76b32c7`)

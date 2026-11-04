@@ -62,7 +62,11 @@ def _execution_digests(problem: Any, solution: Any) -> tuple[str, str] | None:
     """Digests of the full canonical problem and the solution; None when either is malformed."""
     try:
         if problem.problem_type == "parallel_machine_scheduling":
-            entries = sorted((x["job_id"], x["machine_id"], x["start_time"], x["completion_time"]) for x in solution)
+            entries = sorted(
+                (x["job_id"], x["machine_id"], x["start_time"], x["completion_time"]) +
+                ((x["operation_id"],) if "operation_id" in x and x["operation_id"] is not None else ())
+                for x in solution
+            )
         else:
             entries = sorted(dict(solution).items())
         return _digest(problem.to_dict()), _digest(entries)
