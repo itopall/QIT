@@ -3,7 +3,7 @@
 - **Durum:** QIT Solver MVP v0.1.0 (Yerel Pilot Sürüm Adayı — CONDITIONAL Pilot Hazırlığı; Issue #66) ve Hibrit Optimizasyon Platformu
 - **Kanonik Tarih:** 2026-11-04
 - **Otorite:** Tek kanonik çapraz-workstream gerçek durumu.
-- **origin/main HEAD SHA:** `a4a63e4630bce629f15dfae3f351d53d44cfb616` (PR #79 merge commit'i sonrası güncel HEAD)
+- **origin/main HEAD SHA:** `9948a6594380afdccf7fdee0c69c8456d350e108` (PR #83 merge commit'i sonrası güncel HEAD)
 
 ---
 
@@ -66,22 +66,24 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **Merge Commit SHA:** `a4a63e4630bce629f15dfae3f351d53d44cfb616`
   - **Branch:** `task/p3-s3-multi-operation`
   - **İçerik:** Çok operasyonlu iş rotaları ve operasyonlar arası öncelik bağımlılıkları (`end(A) <= start(B)`). Minimal ve geriye uyumlu `Operation` modeli, top-level `dependencies`/`precedences` ve job-level `routes` desteği eklendi; tek operasyonlu mevcut problemler hiçbir davranış değişikliği olmadan korundu. DFS tabanlı döngü denetleyicisi ile doğrudan ve dolaylı döngüler, öz-döngüler, bilinmeyen operasyon/iş/makine referansları, operasyonsuz işler ve negatif/sıfır süreler fail-closed olarak reddedildi. CP-SAT çözücüsünde operasyon düzeyinde NewOptionalIntervalVar ve AddNoOverlap kısıtları, operasyon takvim pencereleri, operasyon öncelikleri ve iş düzeyi tamamlama zamanı ($C_j = \max_{o \in O_j} end_o$) modellendi; makespan, toplam gecikme ve ağırlıklı gecikme amaç fonksiyonları uçtan uca korundu. Bağımsız `validate_scheduling_candidate` doğrulayıcısı operasyon kapsamı, öncelik ihlali, makine çakışması ve amaç bütünlüğünü bağımsız hesaplayacak şekilde genişletildi. OPTIMAL durumlarda `_mint_exact_execution_proof` korunurken FEASIBLE ve sahte aday durumlarında anti-elevation güvencesi sağlandı. Intake, `/v1/solve`, `/v1/solve-intake` API rotaları ve güvenli CSV dışa aktarımı (`export_scheduling_csv`) entegre edildi. ChatGPT REWORK kapsamında: intake tarihsel `operations` -> `jobs` eşanlamlısı geriye dönük uyumluluğu, modern `Operation` nesnesiyle ayrımı ve çelişkili/belirsiz alan kombinasyonlarının fail-closed reddi doğrulanarak test paketi 19 hedefli teste genişletildi.
-- **TASK_P3_S4_SETUP_TIMES (Sıralamaya Bağlı Makine Hazırlık ve Ürün Değişim Süreleri):** **IN REVIEW / DRAFT PR**.
-  - **Issue:** [Issue #80](https://github.com/itopall/QIT/issues/80) (`[P3/S4] Sıralamaya bağlı makine hazırlık ve ürün değişim süreleri (sequence-dependent setup/changeover times)`)
-  - **PR:** Taslak PR (`task/p3-s4-setup-times` — AÇIK VE TASLAK / DRAFT)
+- **TASK_P3_S4_SETUP_TIMES (Sıralamaya Bağlı Makine Hazırlık ve Ürün Değişim Süreleri):** **ACCEPTED / MERGED**.
+  - **Issue:** [Issue #80](https://github.com/itopall/QIT/issues/80) (`[P3/S4] Sıralamaya bağlı makine hazırlık ve ürün değişim süreleri (sequence-dependent setup/changeover times)` — CLOSED)
+  - **PR:** [Pull Request #81](https://github.com/itopall/QIT/pull/81) (`task/p3-s4-setup-times` — MERGED)
+  - **Merge Commit SHA:** `0de1ab93ef9163d7f51eab79b96fd5578695411c`
   - **Branch:** `task/p3-s4-setup-times`
   - **İçerik:** Sıralamaya bağlı makine hazırlık/ürün değişim süreleri (sequence-dependent setup/changeover times) ve aile bazlı geçiş matrisleri. Kanonik `SchedulingProblem` ve `Operation` modellerine `setup_times`, `setup_families`, `initial_setup_times` (ve `changeover_times`, `setup_matrix`, `job_families`, `families`, `initial_setup` alias'ları) eklendi; negatif/NaN/Inf süreler, bilinmeyen makine/aileler, eksik geçişler, aile etiketi eksiklikleri ve çelişkili alias'lar fail-closed `ProblemValidationError` ile engellendi. CP-SAT motorunda her makine için opsiyonel dummy başlangıç düğümü ve self-loop'lar ile `AddCircuit` alt-tursuz ardışıklık kısıtları, opsiyonel geçiş süreleri (`op_start[j] >= op_end[i] + setup[i, j]`) ve ilk operasyon hazırlık süreleri (`op_start[j] >= init_setup[j]`) modellendi. Bağımsız `validate_scheduling_candidate` doğrulayıcısı makinedeki ardışık işler arasında `start_j - end_i >= setup`, ilk iş için `start_0 >= init_setup` ve bakım/takvim aralıklarıyla çakışmazlık (`[start - setup, start]` bakım pencereleriyle çakışamaz) kurallarını denetleyecek şekilde genişletildi; `total_setup_time`, `setup_times_by_machine` ve `op_setup_times` metrikleri eklendi. Yalnızca gerçek OPTIMAL durumlarda kanıt mintleme korundu, FEASIBLE ve sahte kanıtlarda anti-elevation güvencesi sağlandı. Intake, `/v1/solve` HTTP API rotaları, adapter routing ve `scheduling_service` entegrasyonu tamamlandı. Geriye dönük uyumluluk %100 korundu.
-- **TASK_P3_S5_GANTT_WHATIF (Etkileşimli Üretim Gantt Çizelgesi ve What-If Senaryo Karşılaştırma Paneli):** **IN REVIEW / DRAFT PR (ChatGPT REWORK UYGULANDI)**.
-  - **Issue:** [Issue #82](https://github.com/itopall/QIT/issues/82) (`[P3/S5] Etkileşimli üretim Gantt çizelgesi ve What-If senaryo karşılaştırma paneli`)
-  - **PR:** Taslak PR [PR #83](https://github.com/itopall/QIT/pull/83) (`task/p3-s5-gantt-whatif` — AÇIK VE TASLAK / DRAFT)
+- **TASK_P3_S5_GANTT_WHATIF (Etkileşimli Üretim Gantt Çizelgesi ve What-If Senaryo Karşılaştırma Paneli):** **ACCEPTED / MERGED**.
+  - **Issue:** [Issue #82](https://github.com/itopall/QIT/issues/82) (`[P3/S5] Etkileşimli üretim Gantt çizelgesi ve What-If senaryo karşılaştırma paneli` — CLOSED)
+  - **PR:** [Pull Request #83](https://github.com/itopall/QIT/pull/83) (`[P3/S5] Etkileşimli üretim Gantt çizelgesi ve What-If senaryo karşılaştırma paneli (#82)` — MERGED)
+  - **Merge Commit SHA:** `9948a6594380afdccf7fdee0c69c8456d350e108` (`merged_at`: `2026-11-04T16:47:46Z`)
   - **Branch:** `task/p3-s5-gantt-whatif`
-  - **İçerik ve ChatGPT REWORK Düzeltmeleri:**
+  - **İçerik:**
     - Üretim çizelgeleme için görsel ve etkileşimli Gantt bileşeni (`qit_solver/web/app.js`, `style.css`): makine satırları, zaman ekseni, iş/operasyon blokları, hazırlık/değişim (`setup_time`, `setup_start`) blokları, planlı bakım aralıkları (`maintenance_windows`), teslim tarihi ve gecikme uyarısı (`.gantt-tardy`), detaylı hover tooltip'leri ve renkli açıklama lejantı (`.gantt-legend`).
-    - **Makespan Hesabı Düzeltmesi (`qit_solver/decision.py`):** `report.recalculated_objective`'in her zaman makespan olmadığı (`min_total_tardiness` ve `min_weighted_tardiness` amaçlarında gecikme değeri olduğu) ayrıştırıldı; gerçek makespan doğrulanmış operasyonların bitiş zamanlarından (`max(completion_time)`) hesaplandı. `objective_value`, `objective_name`, `makespan`, `total_tardiness` ve `weighted_tardiness` alanları birbirinden bağımsız ve açık tutuldu. Makine boş zamanı (`idle_time`) ve kullanım oranı (`utilization_percent`) gerçek makespan üzerinden doğru hesaplandı.
+    - **Makespan Hesabı Ayrımı (`qit_solver/decision.py`):** `report.recalculated_objective`'in her zaman makespan olmadığı (`min_total_tardiness` ve `min_weighted_tardiness` amaçlarında gecikme değeri olduğu) ayrıştırıldı; gerçek makespan doğrulanmış operasyonların bitiş zamanlarından (`max(completion_time)`) hesaplandı. `objective_value`, `objective_name`, `makespan`, `total_tardiness` ve `weighted_tardiness` alanları birbirinden bağımsız ve açık tutuldu. Makine boş zamanı (`idle_time`) ve kullanım oranı (`utilization_percent`) gerçek makespan üzerinden doğru hesaplandı.
     - **Bakım Senaryosu Çalışma Pencereleri Koruması (`qit_solver/decision.py`, `scenario_contract.js`):** `scenario_problem()` içindeki yeni bakım penceresinin mevcut uygunluk aralıklarına sığmadığında çalışma saatlerini `[0, horizon]` olarak sıfırlama ve horizon'u genişletme davranışı kaldırıldı. Bakım aralığının mevcut uygunluk pencerelerinin dışına taşması, aralıkları aşması, mevcut bakımlarla çakışması veya horizon'u geçmesi durumları fail-closed olarak `ProblemValidationError` ile reddedildi; mevcut takvim (`available`), bakım ve horizon korunumu garanti altına alındı.
     - **Fail-Closed Sayısal Doğrulama (`qit_solver/decision.py`):** `due_date`, `priority_weight`, `duration`, `setup_time` ve `capacity` girdilerinde `is_finite_number` denetimiyle boolean (`True`/`False`), `NaN`, `Infinity`, negatif değerler ve geçersiz türler fail-closed olarak engellendi.
-    - **What-If Karşılaştırma Paneli (`qit_solver/web/app.js`):** Farklı amaç fonksiyonlarında Gantt ve karşılaştırma tablolarında amaç değeri ile makespan ayrıştırıldı, eksen ve çubuk genişlikleri gerçek makespan'e bağlandı.
-    - **Regresyon Testleri:** `tests/test_p3_s5_gantt_whatif.py` 12 testten 19 kapsamlı teste çıkarıldı (19/19 PASS). Hedef regresyon paketleri PASS.
+    - **What-If Karşılaştırma Paneli (`qit_solver/web/app.js`):** 6 senaryo tipi (`machine_unavailable`, `maintenance_window`, `due_date`, `priority_weight`, `duration`, `setup_time`), baseline immutability (`copy.deepcopy`), metrik fark tablosu, alternatif senaryo Gantt çizelgesi.
+    - **Regresyon Testleri:** `tests/test_p3_s5_gantt_whatif.py` 19 kapsamlı test (19/19 PASS). Hedef regresyon paketleri PASS.
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -95,9 +97,25 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ---
 
-## 2. Doğrulanmış Test Kanıtları (P3/S5, P3/S4, P3/S3, P3/S2, P3/S1 ve Tarihsel P2-B)
+## 2. Doğrulanmış Test Kanıtları (P4/S0 Senkronizasyonu, P3/S1–S5 ve Tarihsel P2-B)
 
-**P3/S5 güncel regresyon kanıtı (2026-11-04 — ChatGPT REWORK sonrası):** `task/p3-s5-gantt-whatif` dalı üzerinde `tests/test_p3_s5_gantt_whatif.py` ve ilgili regresyon paketleri:
+**P4/S0 Bağımsız Doğrulama Kanıtı (2026-11-04 — HEAD `9948a6594380afdccf7fdee0c69c8456d350e108` üzerinde):**
+- **P3/S1–S5 Hedef Regresyon Paketi:** **176/176 PASS** (71.22 s)
+  - `tests/test_p3_s5_gantt_whatif.py`: 19/19 PASS (çok operasyonlu rotalarla Gantt analizi, setup ve maintenance pencereleri, due date ve tardiness hesaplamaları, baseline dokunulmazlığı, bakım pencereleri korumu, 6 tip What-If senaryosu, fail-closed sayısal ve takvim sınırları, anti-elevation güvencesi).
+  - `tests/test_p3_s4_setup_times.py`: 19/19 PASS (asimetrik setup süreleri, aile bazlı geçişler, AddCircuit alt-tursuz model, ilk iş hazırlık süresi, bakım çakışmazlığı, anti-elevation).
+  - `tests/test_p3_s3_multi_operation.py`: 19/19 PASS (3-4 aşamalı iş rotaları, DFS döngü tespiti, operasyon öncelikleri, NewOptionalIntervalVar/AddNoOverlap, geriye dönük tek operasyon uyumluluğu).
+  - `tests/test_p3_s2_due_dates_tardiness.py`: 17/17 PASS (due date, priority weights, min_total_tardiness, min_weighted_tardiness, integer scaling, bağımsız validator gecikme ve objektif denetimi).
+  - `tests/test_p3_s1_cpsat_scheduling.py`: 16/16 PASS (CP-SAT paralel makine çözücü, available/maintenance takvim pencereleri, horizon, PROVEN_OPTIMAL kanıtı, FEASIBLE ve UNKNOWN durumlarında anti-elevation).
+  - `tests/test_scheduling.py`: 46/46 PASS (çekirdek çizelgeleme kısıtları, girdi doğrulama, adverseryal aday retleri).
+  - `tests/test_scheduling_csv_export.py`: 15/15 PASS (RFC 4180 çift tırnak, UTF-8 BOM, formül ve apostrof korumalı çift yönlü desanitizasyon, SchedulingProblem doğrulayıcısı).
+  - `tests/test_decision.py`: 9/9 PASS (karar motoru analizi, What-If senaryoları, dekompozisyon, Playwright tarayıcı testi).
+  - `tests/test_p2b_s3_scheduling_e2e.py`: 10/10 PASS (Playwright Chromium headless; formül korumalı operasyonel CSV indirme, Gantt tablosu, bayat veri temizliği).
+- **Playwright E2E Doğrulaması (`tests/test_p2b_s2_whatif_behavior_e2e.py`):** **22/22 PASS** (146.86 s; interaktif hücre düzenleme, What-If çözümü ve baseline korunumunun gerçek tarayıcıda kanıtı).
+- **Güvenlik ve Alt-Süreç İzolasyonu (`tests/test_task20_execution.py`):** **13/13 PASS** (6.04 s; 512 MiB sanal bellek tavanı, 30s/120s süre sınırı, 2 aktif süreç tavanı, fail-closed hata haritalama).
+- **Biçim ve Bütünlük:** `node --check qit_solver/web/app.js` (PASS), `node --check qit_solver/web/scenario_contract.js` (PASS), `git diff --check` (PASS).
+- **Ayrı Kusur Takibi (Issue #25 ve Issue #66):** 128 MiB HTTP worker altındaki sıralama/yük bağımlı 504 zaman aşımı davranışı [Issue #25](https://github.com/itopall/QIT/issues/25) ile; Solver MVP pilot hazırlığının CONDITIONAL (koşullu) durumu [Issue #66](https://github.com/itopall/QIT/issues/66) ile bağımsız olarak açık tutulmaktadır; kapanmış sayılmazlar.
+
+**P3/S5 güncel regresyon kanıtı (2026-11-04 — PR #83 merge öncesi):** `task/p3-s5-gantt-whatif` dalı üzerinde `tests/test_p3_s5_gantt_whatif.py` ve ilgili regresyon paketleri:
 - **P3/S5 Hedef Testleri (`tests/test_p3_s5_gantt_whatif.py`):** 19/19 PASS (çok operasyonlu rotalarla Gantt analizi, setup ve maintenance pencerelerinin analize yansıması, due date ve tardiness hesaplamaları, baseline dokunulmazlığı — problem ve analiz kopyası korunur, maintenance window ekleme ve takvim güncellemeleri, due date ve priority weight değişimi, duration işlem süresi değişimi, setup süresi değişimi, infeasible senaryoda baseline korunumu ve açık hata mesajı, FEASIBLE çözümde anti-elevation — PROVEN_MODEL_OPTIMUM vs NOT_PROVEN ayrımı, `/v1/decision/scenario` tüm senaryo tipleri API testi, fail-closed validation — geçersiz parametre reddi, min_total_tardiness ve min_weighted_tardiness için gerçek makespan hesabı ve amaç fonksiyonu ayrımı, bakım senaryosunda mevcut çalışma pencerelerinin ve horizon'un korunumu, bakım aralığının çalışma dışına taşması ve çakışması fail-closed reddi, geçersiz sayısal girdilerde [NaN, Inf, boolean, negatif, geçersiz tip] fail-closed ret, baseline dokunulmazlığı ve optimallik kanıtı, API düzeyinde tip ve taşma kontrolleri).
 - **Hedef Regresyon Testleri:** **187/187 PASS** (`tests/test_p3_s5_gantt_whatif.py`: 19/19, `tests/test_decision.py`: 9/9 — browser local e2e dahil, `tests/test_web.py`: 7/7 — mobil responsive e2e dahil, `tests/test_p3_s1_cpsat_scheduling.py`: 16/16, `tests/test_p3_s2_due_dates_tardiness.py`: 17/17, `tests/test_p3_s3_multi_operation.py`: 19/19, `tests/test_p3_s4_setup_times.py`: 19/19, `tests/test_scheduling.py`: 46/46, `tests/test_scheduling_csv_export.py`: 15/15, `tests/test_p2b_s3_scheduling_e2e.py`: 10/10, `tests/test_p2b_s2_whatif_behavior_e2e.py`: 22/22).
 
@@ -198,14 +216,16 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ---
 
-## 5. Sıradaki Karar Kapıları (Next Gates)
+## 5. Sıradaki Karar Kapıları ve P4 Yol Haritası (Next Gates)
 
-1. **P2-B/S1 Onay Kapısı:** `P2B_S1_PILOT_UI_GUIDE_ACCEPTANCE_GATE` (Issue #21 / PR #22 kapsamında kabul edilip merge edildi — `7938da8b9876362af78f0b89d3e60adfb3e1c89f`).
-2. **P2-B/S2 Onay Kapısı:** `P2B_S2_TABULAR_WHATIF_GATE` (Issue #23 / PR #24 kapsamında kabul edilip merge edildi — `c640fec7e8b64f6b9f13da69894d06a80e761247`).
-3. **P2-B/S3 Onay Kapısı:** `P2B_S3_SCHEDULING_OPERATIONAL_EXPORT_GATE` (Issue #26 / PR #27 kapsamında kabul edilip merge edildi — `0e3f655453e75d33224401931c74fbc63f123d92`).
-4. **P2-B Pilot Dağıtım Hazırlığı Kapısı:** `P2B_PILOT_READINESS_CONDITIONAL_GATE` (Issue #66 salt-okunur denetim sonucu CONDITIONAL; yerel tek worker / 512 MiB tavanı / Issue #25 açık risk kısıtlarıyla).
-5. **P3/S3 Çok Operasyonlu Çizelgeleme Kapısı:** `P3_S3_MULTI_OPERATION_GATE` (Issue #78 / PR #79 kapsamında kabul edilip merge edildi — `a4a63e4630bce629f15dfae3f351d53d44cfb616`).
-6. **P3/S4 Setup/Changeover Süreleri Kapısı:** `P3_S4_SETUP_TIMES_GATE` (Issue #80 kapsamında sıralamaya bağlı makine hazırlık/ürün değişim süreleri modelleme, CP-SAT AddCircuit, bağımsız validatör ve API/test doğrulaması; Taslak PR inceleme aşamasında).
-7. **M3 G-M3-4A H4.2 Normatif Onay Kapısı:** `G_M3_4A_H42_CLARIFICATION_HUMAN_APPROVAL_GATE` (H4.2 karar matrisi, D4 zorunlu telemetri kuralı ve ölçüm gürültüsü önerilerinin insan operatör incelemesi ve onayı; Issue #32, #33).
-8. **M3 Ayrık Araştırma ve Güvenlik Kapıları:** `C5_2_DURABLE_BINDING_DESIGN_GATE`, `DEC-0023_INDEPENDENT_SECURITY_AUDIT` ve henüz yetkilendirilmemiş olan `G_M3_4B_CAMPAIGN_AUTHORIZATION_GATE` (`NOT_AUTHORIZED / NOT_RUN`).
-9. **Kalıcı Teknik Referans Sistemi Onay Kapısı:** `DOCS_REF_SYSTEM_APPROVAL_GATE` (Issue #76 / PR #77 kapsamında kabul edilip merge edildi — `b8ad4ab987f9f90c06e96c388ecec50db3f41d4c`).
+1. **P3 Kapanış ve Tamamlanma:** P3/S1–S5 kilometre taşları (CP-SAT çözücü, teslim tarihleri/ağırlıklı gecikme, çok operasyonlu rotalar, sıralamaya bağlı hazırlık süreleri, etkileşimli Gantt ve What-If paneli) PR #73, #75, #77, #79, #81 ve #83 ile tamamlanmış ve `origin/main`e merge edilmiştir.
+2. **P4/S0 Onay Kapısı (AKTİF):** `P4_S0_P3_CLOSURE_AND_CANONICAL_SYNC_GATE` ([Issue #84](https://github.com/itopall/QIT/issues/84) — P3 kapanış denetimi, `origin/main` SHA `9948a6594380afdccf7fdee0c69c8456d350e108` senkronizasyonu, root durum/handoff/README belgelerinin eşitlenmesi, test/proof/validator envanterinin çıkarılması).
+3. **P4 Önerilen Yol Haritası (Kapsam Onayı Bekler):**
+   - **P4/S1 — Gerçekçi Üretim Verisi ve Kabul Senaryoları:** Anonimleştirilmiş, deterministik test verileri; vardiya takvimleri, planlı bakım, karmaşık rotalar, makineye/aileye bağlı hazırlık süreleri, teslim tarihleri ve infeasible/sıkışık senaryolar; pilot operatör UAT. Gerçek ERP entegrasyonu yoktur.
+   - **P4/S2 — Ölçek, Performans ve Çözüm Kalitesi:** Küçük problemlerde kesin referans oracle ile çapraz doğrulama; büyük ölçekli problemlerde CP-SAT çalışma süresi, bellek profili, optimallik aralığı (optimality gap) ve tekrarlanabilir kıyaslama; FEASIBLE ≠ OPTIMAL ayrımının korunması. Gerçek fabrika verisi olmadan abartılı performans iddiası kurulmaz.
+   - **P4/S3 — Pilot Güvenilirliği ve Kaynak İzolasyonu:** Issue #25 kök neden analizi, timeout/500/507 hata sözleşmesi, yük altında 503 davranışı, fail-closed mekanizmaları, CSV formül enjeksiyonu ve XSS savunması; Issue #66 pilot kapısı için kanıt. cgroup veya dağıtım mimarisi değişimi ayrı onaya tabidir.
+   - **P4/S4 — Operatör İş Akışı ve Kontrollü Pilot:** Gerçek operatör kullanım senaryoları, interaktif Gantt ve What-If ergonomisi, güvenli dışa aktarım, yerel kurulum/kaldırma/geri alma prosedürleri ve pilot kabul matrisi. Otomatik dispatch, çok kullanıcılı bulut barındırma, ERP yazma ve QPU kampanyası kapsam dışıdır.
+4. **M3 Ayrık Araştırma Hattı Kapıları:** `G_M3_4A_H42_CLARIFICATION_HUMAN_APPROVAL_GATE` (Issue #32, #33 beklemede), `C5_2_DURABLE_BINDING_DESIGN_GATE`, `DEC-0023_INDEPENDENT_SECURITY_AUDIT` ve henüz yetkilendirilmemiş olan `G_M3_4B_CAMPAIGN_AUTHORIZATION_GATE` (`NOT_AUTHORIZED / NOT_RUN`; Kuantum avantajı iddiası kesinlikle YOKTUR).
+5. **Açık Kusurlar ve Pilot Kısıtları:**
+   - [Issue #25](https://github.com/itopall/QIT/issues/25): 128 MiB HTTP worker 504 timeout kusuru (**AÇIK / OPEN**).
+   - [Issue #66](https://github.com/itopall/QIT/issues/66): Solver MVP pilot dağıtım hazırlığı koşullu (**CONDITIONAL**; yalnızca yerel Linux, tek Uvicorn worker, 512 MiB RLIMIT_AS, 2 alt-süreç, 30s/120s limitlerinde).
