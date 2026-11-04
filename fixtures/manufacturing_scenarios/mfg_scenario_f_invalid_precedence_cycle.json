@@ -1,0 +1,52 @@
+{
+  "$schema": "https://raw.githubusercontent.com/itopall/QIT/main/schemas/scheduling_problem.json",
+  "problem_id": "mfg_scenario_f_invalid_precedence_cycle",
+  "problem_type": "parallel_machine_scheduling",
+  "version": "1.0.0",
+  "metadata": {
+    "scenario_title": "Döngüsel Operasyon Bağımlılığı Nedeniyle Geçersiz Model (Negatif / FAIL-CLOSED)",
+    "description": "OP_1 -> OP_2 -> OP_3 -> OP_1 döngüsü validator tarafından anında tespit edilerek fail-closed reddedilir.",
+    "provenance": "SYNTHETIC_ANONYMIZED",
+    "deterministic_seed": 42,
+    "expected_status": "INVALID",
+    "expected_error": "ProblemValidationError"
+  },
+  "jobs": [
+    "JOB_CYCLIC"
+  ],
+  "machines": [
+    "MACHINE_A"
+  ],
+  "operations": [
+    {
+      "operation_id": "OP_1",
+      "job_id": "JOB_CYCLIC",
+      "processing_times": {
+        "MACHINE_A": 10.0
+      },
+      "predecessors": [
+        "OP_3"
+      ]
+    },
+    {
+      "operation_id": "OP_2",
+      "job_id": "JOB_CYCLIC",
+      "processing_times": {
+        "MACHINE_A": 10.0
+      },
+      "predecessors": [
+        "OP_1"
+      ]
+    },
+    {
+      "operation_id": "OP_3",
+      "job_id": "JOB_CYCLIC",
+      "processing_times": {
+        "MACHINE_A": 10.0
+      },
+      "predecessors": [
+        "OP_2"
+      ]
+    }
+  ]
+}

@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import signal
 import socket
 import subprocess
 import sys
@@ -41,18 +42,29 @@ def controlled_server(tmp_path):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "QIT_RUN_OPENAI_LIVE")}
-    env.update(QIT_HTTP_SOLVER_TIMEOUT_SECONDS="1.5", QIT_TASK20_MODE_FILE=str(mode),
+    env.update(QIT_HTTP_SOLVER_TIMEOUT_SECONDS="2.5", QIT_TASK20_MODE_FILE=str(mode),
                QIT_TASK20_PID_FILE=str(pid_file), QIT_TASK20_MARKERS=str(markers),
                QIT_TASK20_RELEASE=str(release), PYTHONPATH=str(SUPPORT) + os.pathsep + str(ROOT))
     server = subprocess.Popen([sys.executable, "-m", "qit_solver", "web", "--port", str(port)],
-                              cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                              cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              start_new_session=True)
     base = f"http://127.0.0.1:{port}"
     try:
         _wait_for(lambda: _healthy(base))
         yield base, mode, markers, release, pid_file
     finally:
-        server.terminate()
-        server.wait(timeout=5)
+        try:
+            os.killpg(os.getpgid(server.pid), signal.SIGTERM)
+        except (ProcessLookupError, OSError):
+            pass
+        try:
+            server.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(os.getpgid(server.pid), signal.SIGKILL)
+            except (ProcessLookupError, OSError):
+                pass
+            server.wait(timeout=2)
 
 
 def _healthy(base):
@@ -123,8 +135,10 @@ def test_chrome_real_timeout_draft_stale_result_and_recovery(controlled_server):
         page.locator("#interpret").click()
         page.wait_for_function("!document.querySelector('#approve').disabled")
         page.locator("#approve").check()
+        page.wait_for_function("!document.querySelector('#solve-draft').disabled")
         page.locator("#solve-draft").click()
-        page.wait_for_function("document.querySelector('#draft-status').textContent.includes('Taslak çözüldü')")
+        page.wait_for_function("() => { const s = document.querySelector('#draft-status'); return s && (s.textContent.includes('Taslak çözüldü') || s.classList.contains('error')); }")
+        assert "Taslak çözüldü" in page.locator("#draft-status").inner_text()
         assert "VALID" in page.locator("#result").inner_text()
         mode.write_text("timeout")
         page.locator("#solve-draft").click()
@@ -135,8 +149,10 @@ def test_chrome_real_timeout_draft_stale_result_and_recovery(controlled_server):
         assert page.locator("#solve-draft").is_enabled()
         _wait_for(lambda: _not_running(int(pid_file.read_text())))
         mode.write_text("normal")
+        page.wait_for_function("!document.querySelector('#solve-draft').disabled")
         page.locator("#solve-draft").click()
-        page.wait_for_function("document.querySelector('#draft-status').textContent.includes('Taslak çözüldü')")
+        page.wait_for_function("() => { const s = document.querySelector('#draft-status'); return s && (s.textContent.includes('Taslak çözüldü') || s.classList.contains('error')); }")
+        assert "Taslak çözüldü" in page.locator("#draft-status").inner_text()
         assert "VALID" in page.locator("#result").inner_text()
         failures = [
             (503, "solver_busy", "Çözücü kapasitesi dolu."),

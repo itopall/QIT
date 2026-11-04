@@ -1,0 +1,37 @@
+{
+  "$schema": "https://raw.githubusercontent.com/itopall/QIT/main/schemas/scheduling_problem.json",
+  "problem_id": "mfg_scenario_e_infeasible_tight_horizon",
+  "problem_type": "parallel_machine_scheduling",
+  "version": "1.0.0",
+  "metadata": {
+    "scenario_title": "Kısıt İhlali ve Dar Horizon Nedeniyle Çözümsüz Senaryo (Negatif / INFEASIBLE)",
+    "description": "45 dakikalık iş, 60 dakikalık horizon ve [20, 50] arası bakım penceresi nedeniyle sığamaz. CP-SAT INFEASIBLE kanıtlar.",
+    "provenance": "SYNTHETIC_ANONYMIZED",
+    "deterministic_seed": 42,
+    "expected_status": "INFEASIBLE",
+    "expected_error": "NO_FEASIBLE_SCHEDULE"
+  },
+  "jobs": [
+    "JOB_HEAVY_01"
+  ],
+  "machines": [
+    "MONO_CNC"
+  ],
+  "processing_times": {
+    "JOB_HEAVY_01": {
+      "MONO_CNC": 45
+    }
+  },
+  "machine_calendars": {
+    "MONO_CNC": {
+      "available": [
+        [0, 60]
+      ],
+      "maintenance": [
+        [20, 50]
+      ]
+    }
+  },
+  "horizon": 60,
+  "time_unit": "minute"
+}
