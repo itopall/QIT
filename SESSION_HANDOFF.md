@@ -33,6 +33,11 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 ## 2. Doğrulanmış Test Kanıtları (P4/S0 Bağımsız Çalıştırma)
 
 - **Hedef Dal:** `task/TASK_P4S0_SYNC` (origin/main `9948a6594380afdccf7fdee0c69c8456d350e108` tabanlı)
+- **Merge Sonrası Tam Test Paketi (`python3 -m pytest -q tests/`):** **1357 passed, 1 skipped, 2 warnings in 826.90s (13m 46s)**
+  - PASS: 1357 test
+  - SKIP: 1 test (`tests/test_openai_live.py:19` — `LIVE_NOT_RUN: requires OPENAI_API_KEY and QIT_RUN_OPENAI_LIVE=1`)
+  - FAIL: 0
+  - Warnings: 2 (httpx testclient deprecation uyarısı; test_task27ca_v2 zip duplicate name testi)
 - **Hedef Regresyon Test Paketi (P3/S1–S5):** **176/176 PASS** (71.22 s)
   - `tests/test_p3_s5_gantt_whatif.py`: 19/19 PASS (çok operasyonlu rotalarla Gantt analizi, setup ve maintenance pencereleri, due date ve tardiness hesaplamaları, baseline dokunulmazlığı, bakım pencereleri korumu, 6 tip What-If senaryosu, fail-closed sayısal ve takvim sınırları, anti-elevation güvencesi).
   - `tests/test_p3_s4_setup_times.py`: 19/19 PASS (asimetrik setup süreleri, aile bazlı geçişler, AddCircuit alt-tursuz model, ilk iş hazırlık süresi, bakım çakışmazlığı, anti-elevation).
