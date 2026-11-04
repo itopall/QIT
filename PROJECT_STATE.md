@@ -114,6 +114,11 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 ## 2. Doğrulanmış Test Kanıtları (P4/S1, P4/S0 Senkronizasyonu, P3/S1–S5 ve Tarihsel P2-B)
 
 **P4/S1 Bağımsız Doğrulama Kanıtı (2026-11-04 — HEAD `9bafdd4cc00b89673563f97664d162e43df3812b` üzerinde):**
+- **Tam Test Paketi (`python3 -m pytest -q tests/`):** **1367 passed, 1 skipped, 2 warnings in 558.81s (9m 18s)**
+  - PASS: 1367 test
+  - SKIP: 1 test (`tests/test_openai_live.py:19` — `LIVE_NOT_RUN: requires OPENAI_API_KEY and QIT_RUN_OPENAI_LIVE=1`)
+  - FAIL: 0
+  - Warnings: 2 (httpx testclient deprecation uyarısı; test_task27ca_v2 zip duplicate name testi)
 - **Yeni P4/S1 Kabul Testleri (`python3 -m pytest -v tests/test_p4_s1_manufacturing_scenarios.py`):** **10 passed in 2.51s (10/10 PASS)**
 - **P3/S1–S5 ve P4/S1 Çizelgeleme Entegrasyon Paketi (`python3 -m pytest -q tests/test_p3_s*.py tests/test_p4_s1_manufacturing_scenarios.py`):** **106 passed in 25.07s (106/106 PASS)**
 - **Çekirdek Çizelgeleme ve Karar Regresyonu (`python3 -m pytest -q tests/test_scheduling.py tests/test_scheduling_csv_export.py tests/test_decision.py tests/test_scenario_contract.py`):** **74 passed in 19.09s (74/74 PASS)**

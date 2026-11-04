@@ -48,13 +48,17 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 ## 3. Doğrulanmış Test Kanıtları (P4/S1 Bağımsız Çalıştırma)
 
 - **Hedef Dal:** `task/p4-s1-scenarios-uat` (origin/main `9bafdd4cc00b89673563f97664d162e43df3812b` tabanlı izole worktree).
+- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1367 passed, 1 skipped, 2 warnings in 558.81s (9m 18s)**
+  - PASS: 1367 test
+  - SKIP: 1 test (`tests/test_openai_live.py:19` — `LIVE_NOT_RUN: requires OPENAI_API_KEY and QIT_RUN_OPENAI_LIVE=1`)
+  - FAIL: 0
 - **Yeni P4/S1 Kabul Testleri:**
   - `python3 -m pytest -v tests/test_p4_s1_manufacturing_scenarios.py`: **10 passed in 2.51s (10/10 PASS)**.
 - **P3 ve P4/S1 Çizelgeleme Entegrasyon Regresyonu:**
   - `python3 -m pytest -q tests/test_p3_s*.py tests/test_p4_s1_manufacturing_scenarios.py`: **106 passed in 25.07s (106/106 PASS)**.
 - **Çekirdek Çizelgeleme ve Karar Regresyonu:**
   - `python3 -m pytest -q tests/test_scheduling.py tests/test_scheduling_csv_export.py tests/test_decision.py tests/test_scenario_contract.py`: **74 passed in 19.09s (74/74 PASS)**.
-- **Toplam Hedef Doğrulama:** **180 test PASS / 0 FAIL / 0 SKIP**.
+- **Toplam Hedef Doğrulama:** **180 test PASS / 0 FAIL / 0 SKIP** (Tam suite: **1367 PASS / 1 SKIP / 0 FAIL**).
 - **Biçim ve Bütünlük:** `git diff --check origin/main`: **PASS** (0 boşluk veya format hatası).
 
 ---
