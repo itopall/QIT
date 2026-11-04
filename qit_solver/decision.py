@@ -6,7 +6,7 @@ import math
 from typing import Any
 
 from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError
-from qit_solver.model import ResourceAllocationProblem, parse_problem_dict
+from qit_solver.model import ResourceAllocationProblem, is_finite_number, parse_problem_dict
 from qit_solver.optimality import PROVEN_OPTIMAL, optimality_scope, proof_status
 from qit_solver.scheduling import SchedulingProblem, ScheduledJob, SchedulingCandidate, validate_scheduling_candidate
 from qit_solver.service import solve
@@ -68,7 +68,13 @@ def analyze(problem: ResourceAllocationProblem | SchedulingProblem, result: Any)
         report = validate_scheduling_candidate(problem, candidate)
         if report.validation_status != 'VALID':
             raise SolutionValidationError('Result failed independent schedule validation')
-        makespan = report.recalculated_objective
+        # report.recalculated_objective is the value of the requested objective function,
+        # which is not necessarily makespan (e.g. min_total_tardiness, min_weighted_tardiness).
+        # Calculate real makespan from verified operation completion times.
+        real_makespan = max((x.completion_time for x in jobs), default=0.0)
+        if hasattr(report, 'metrics') and report.metrics and report.metrics.get('makespan') is not None:
+            real_makespan = report.metrics['makespan']
+        makespan = real_makespan
         is_multi = problem.has_multi_operations()
         entries = []
         for x in jobs:
@@ -148,13 +154,15 @@ def analyze(problem: ResourceAllocationProblem | SchedulingProblem, result: Any)
             'time_unit': getattr(problem, 'time_unit', None),
             'horizon': getattr(problem, 'horizon', None),
         }
+        objective_name = getattr(report, 'objective_name', 'makespan') or 'makespan'
         summary = [f"Çözüm geçerli. Tüm işler {_fmt(makespan)} zaman biriminde tamamlanmaktadır."]
         summary += [f"{m['machine']} kullanım oranı %{_fmt(m['utilization_percent'])}." for m in machines]
+        if objective_name != 'makespan':
+            summary.append(f"Seçili amaç fonksiyonu ({objective_name}): {_fmt(report.recalculated_objective)}.")
         if metrics.get('total_tardiness') is not None and metrics['total_tardiness'] > 0:
             summary.append(f"Toplam gecikme: {_fmt(metrics['total_tardiness'])} zaman birimi ({metrics['tardy_jobs_count']} iş teslim tarihini aşıyor).")
         if metrics.get('total_setup_time') is not None and metrics['total_setup_time'] > 0:
             summary.append(f"Toplam hazırlık/setup süresi: {_fmt(metrics['total_setup_time'])} zaman birimi.")
-        objective_name = getattr(report, 'objective_name', 'makespan') or 'makespan'
     # Shared proof rule: a caller supplied candidate or a bare solver name never proves optimality.
     proven = proof_status(problem, result, report) == PROVEN_OPTIMAL
     scope = optimality_scope(problem)
@@ -170,8 +178,8 @@ def analyze(problem: ResourceAllocationProblem | SchedulingProblem, result: Any)
             'summary': summary, 'metrics': metrics}
 
 
-def solve_and_analyze(problem: Any, solver_id: str = 'auto') -> dict[str, Any]:
-    result = solve(problem, solver_id=solver_id)
+def solve_and_analyze(problem: Any, solver_id: str = 'auto', **kwargs: Any) -> dict[str, Any]:
+    result = solve(problem, solver_id=solver_id, **kwargs)
     return {'problem': problem.to_dict(), 'result': result.to_dict(), 'analysis': analyze(problem, result)}
 
 
@@ -203,7 +211,7 @@ def scenario_problem(problem: Any, operation: dict[str, Any]) -> Any:
     op_type = operation.get('type')
     if isinstance(problem, ResourceAllocationProblem) and op_type == 'capacity':
         resource, capacity = operation.get('resource'), operation.get('capacity')
-        if resource not in problem.resources or type(capacity) is not int or capacity < 0:
+        if resource not in problem.resources or not isinstance(capacity, int) or isinstance(capacity, bool) or capacity < 0:
             raise ProblemValidationError('Scenario capacity must be a non-negative integer for a known resource')
         data['capacities'][resource] = capacity
     elif isinstance(problem, SchedulingProblem) and op_type == 'machine_unavailable':
@@ -237,45 +245,47 @@ def scenario_problem(problem: Any, operation: dict[str, Any]) -> Any:
         end = operation.get('end')
         if machine not in problem.machines:
             raise ProblemValidationError('Scenario machine must be known')
-        if start is None or end is None or not (0 <= start < end):
-            raise ProblemValidationError('Maintenance window requires 0 <= start < end')
-        start_i, end_i = int(start), int(end)
-        if data.get('machine_calendars') is None:
-            horizon = data.get('horizon') or max(end_i * 2, 1000)
-            data['horizon'] = horizon
-            data['time_unit'] = 'minute'
-            data['machine_calendars'] = {
-                m: {'available': [[0, horizon]], 'maintenance': []} for m in data['machines']
-            }
+        if problem.machine_calendars is None or machine not in problem.machine_calendars:
+            raise ProblemValidationError('Maintenance window scenario requires problem to have machine_calendars')
+        if not isinstance(start, int) or isinstance(start, bool) or not isinstance(end, int) or isinstance(end, bool) or start < 0 or end <= start:
+            raise ProblemValidationError('Maintenance window requires integer 0 <= start < end')
+        if problem.horizon is not None and end > problem.horizon:
+            raise ProblemValidationError('Maintenance window exceeds problem horizon')
         cal = data['machine_calendars'][machine]
-        # Maintenance interval must be contained within an available window
-        if not any(a_s <= start_i < end_i <= a_e for a_s, a_e in cal.get('available', [])):
-            # If available intervals exist, check if horizon can contain it
-            h = data.get('horizon', 1000)
-            if end_i > h:
-                h = end_i * 2
-                data['horizon'] = h
-            cal['available'] = [[0, h]]
+        available = cal.get('available', [])
+        # New maintenance interval must fit completely within an existing available interval
+        if not any(a_s <= start < end <= a_e for a_s, a_e in available):
+            raise ProblemValidationError(
+                f'Maintenance window [{start}, {end}] does not fit within any available calendar interval for machine {machine!r}'
+            )
+        # Check overlap with existing maintenance intervals
+        for m_s, m_e in cal.get('maintenance', []):
+            if not (end <= m_s or start >= m_e):
+                raise ProblemValidationError(
+                    f'Maintenance window [{start}, {end}] overlaps with existing maintenance [{m_s}, {m_e}] on machine {machine!r}'
+                )
         maint_list = list(cal.get('maintenance', []))
-        maint_list.append([start_i, end_i])
+        maint_list.append([start, end])
         cal['maintenance'] = sorted(maint_list, key=lambda x: (x[0], x[1]))
     elif isinstance(problem, SchedulingProblem) and op_type == 'due_date':
         job = operation.get('job')
         due = operation.get('due_date')
         if job not in problem.jobs:
             raise ProblemValidationError(f'Scenario job {job!r} must be known')
-        if due is None or (isinstance(due, (int, float)) and due < 0):
-            raise ProblemValidationError('Scenario due_date must be a non-negative number')
+        if not is_finite_number(due) or due < 0:
+            raise ProblemValidationError('Scenario due_date must be a non-negative finite number')
+        if problem.machine_calendars is not None and not isinstance(due, int):
+            raise ProblemValidationError('Scenario due_date must be an integer for calendar problems')
         if data.get('due_dates') is None:
             data['due_dates'] = {}
-        data['due_dates'][job] = float(due) if isinstance(due, float) else int(due)
+        data['due_dates'][job] = int(due) if isinstance(due, int) else float(due)
     elif isinstance(problem, SchedulingProblem) and op_type in ('priority_weight', 'weight'):
         job = operation.get('job')
         w = operation.get('weight') if 'weight' in operation else operation.get('priority_weight')
         if job not in problem.jobs:
             raise ProblemValidationError(f'Scenario job {job!r} must be known')
-        if w is None or not (isinstance(w, (int, float)) and w > 0):
-            raise ProblemValidationError('Scenario priority weight must be positive')
+        if not is_finite_number(w) or w <= 0:
+            raise ProblemValidationError('Scenario priority weight must be a positive finite number')
         if data.get('priority_weights') is None:
             data['priority_weights'] = {}
         data['priority_weights'][job] = float(w)
@@ -286,9 +296,11 @@ def scenario_problem(problem: Any, operation: dict[str, Any]) -> Any:
         dur = operation.get('duration') if 'duration' in operation else operation.get('processing_time')
         if machine not in problem.machines:
             raise ProblemValidationError(f'Scenario machine {machine!r} must be known')
-        if dur is None or not (isinstance(dur, (int, float)) and dur > 0):
-            raise ProblemValidationError('Scenario duration must be a positive number')
-        val = float(dur) if isinstance(dur, float) else int(dur)
+        if not is_finite_number(dur) or dur <= 0:
+            raise ProblemValidationError('Scenario duration must be a positive finite number')
+        if problem.machine_calendars is not None and not isinstance(dur, int):
+            raise ProblemValidationError('Scenario duration must be a positive integer for calendar problems')
+        val = int(dur) if isinstance(dur, int) else float(dur)
         if data.get('operations'):
             target_op = op_id or job
             if target_op not in data['operations']:
@@ -312,9 +324,11 @@ def scenario_problem(problem: Any, operation: dict[str, Any]) -> Any:
         machine = operation.get('machine')
         if not from_fam or not to_fam:
             raise ProblemValidationError('from_family and to_family required for setup_time scenario')
-        if s_time is None or not (isinstance(s_time, (int, float)) and s_time >= 0):
-            raise ProblemValidationError('setup_time must be a non-negative number')
-        val = float(s_time) if isinstance(s_time, float) else int(s_time)
+        if not is_finite_number(s_time) or s_time < 0:
+            raise ProblemValidationError('setup_time must be a non-negative finite number')
+        if problem.machine_calendars is not None and not isinstance(s_time, int):
+            raise ProblemValidationError('setup_time must be a non-negative integer for calendar problems')
+        val = int(s_time) if isinstance(s_time, int) else float(s_time)
         if data.get('setup_times') is None:
             data['setup_times'] = {}
         if machine:
@@ -334,8 +348,8 @@ def scenario_problem(problem: Any, operation: dict[str, Any]) -> Any:
     return parse_problem_dict(data)
 
 
-def scenario(problem: Any, operation: dict[str, Any], solver_id: str = 'auto') -> dict[str, Any]:
-    baseline = solve_and_analyze(problem, solver_id)
+def scenario(problem: Any, operation: dict[str, Any], solver_id: str = 'auto', **kwargs: Any) -> dict[str, Any]:
+    baseline = solve_and_analyze(problem, solver_id, **kwargs)
     try:
         modified = scenario_problem(problem, operation)
     except ProblemValidationError as exc:
@@ -345,7 +359,7 @@ def scenario(problem: Any, operation: dict[str, Any], solver_id: str = 'auto') -
     if modified is None:
         return {'baseline': baseline, 'operation': copy.deepcopy(operation), 'scenario': None, 'impact': {'feasible': False, 'outcome': 'PROVEN_INFEASIBLE', 'proof': 'structural', 'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': 'En az bir iş için uygun makine kalmadı.'}}
     try:
-        changed = solve_and_analyze(modified, solver_id)
+        changed = solve_and_analyze(modified, solver_id, **kwargs)
     except SolverExecutionError as exc:
         # A scenario with no feasible assignment is a legitimate outcome.
         if not any(token in str(exc) for token in ('NO_FEASIBLE_SCHEDULE', 'HEURISTIC_NO_SCHEDULE', 'No feasible', 'no valid candidate', 'No valid')):
@@ -391,6 +405,7 @@ def scenario(problem: Any, operation: dict[str, Any], solver_id: str = 'auto') -
     if isinstance(problem, SchedulingProblem):
         old_m = old.get('metrics', {})
         new_m = new.get('metrics', {})
+        impact['objective_name'] = old.get('objective_name', 'makespan')
         impact['makespan_before'] = old_m.get('makespan')
         impact['makespan_after'] = new_m.get('makespan')
         impact['total_tardiness_before'] = old_m.get('total_tardiness')

@@ -8,7 +8,7 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 - **Aktif Görev Kimliği:** `TASK_P3_S5_GANTT_WHATIF`
 - **İlgili GitHub Issue:** [Issue #82](https://github.com/itopall/QIT/issues/82) (`[P3/S5] Etkileşimli üretim Gantt çizelgesi ve What-If senaryo karşılaştırma paneli`)
-- **İlgili GitHub PR:** Taslak (Draft) PR (`task/p3-s5-gantt-whatif`) — **Açık ve Taslak (Draft) PR** (Merge edilmedi).
+- **İlgili GitHub PR:** [Pull Request #83](https://github.com/itopall/QIT/pull/83) (`task/p3-s5-gantt-whatif`) — **Taslak (Draft) PR** (ChatGPT REWORK uygulandı; Merge edilmedi).
 - **Temel Alınan Git Commit:** `0de1ab93ef9163d7f51eab79b96fd5578695411c` (`origin/main` HEAD SHA).
 - **Geçmiş PR Durumu:**
   - [Pull Request #73](https://github.com/itopall/QIT/pull/73) (`task/TASK_P3_S1_CPSAT_SCHEDULING`): **MERGED** (`023bc52284e4febf7592316b9c25372cf76b32c7`).
@@ -16,6 +16,13 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
   - [Pull Request #77](https://github.com/itopall/QIT/pull/77) (`docs/76-technical-references`): **MERGED** (`b8ad4ab987f9f90c06e96c388ecec50db3f41d4c`).
   - [Pull Request #79](https://github.com/itopall/QIT/pull/79) (`task/p3-s3-multi-operation`): **MERGED** (`a4a63e4630bce629f15dfae3f351d53d44cfb616`).
   - [Pull Request #81](https://github.com/itopall/QIT/pull/81) (`task/p3-s4-setup-times`): **MERGED** (`0de1ab93ef9163d7f51eab79b96fd5578695411c`).
+- **ChatGPT REWORK Düzeltmeleri:**
+  1. **Makespan Hesabı Düzeltmesi (`qit_solver/decision.py`):** `report.recalculated_objective` yalnızca seçili amaç fonksiyonunun değeridir; gecikme amaçlarında makespan değildir. Gerçek makespan doğrulanmış operasyonların bitiş zamanlarından (`max(completion_time)`) hesaplandı. `objective_value`, `objective_name`, `makespan`, `total_tardiness` ve `weighted_tardiness` alanları ayrı ve bağımsız tutuldu. Makine boş zamanı (`idle_time`) ve kullanım oranı (`utilization_percent`) gerçek makespan üzerinden hesaplandı.
+  2. **Bakım Senaryosu Çalışma Pencerelerinin Korunması (`qit_solver/decision.py`, `scenario_contract.js`):** `scenario_problem()` içindeki yeni bakım penceresinin mevcut uygunluk aralıklarına sığmadığında çalışma saatlerini genişletme veya `[0, horizon]` olarak sıfırlama davranışı kaldırıldı. Bakım aralığının mevcut uygunluk pencerelerinin dışına taşması, aralıkları aşması, mevcut bakımlarla çakışması veya horizon'u aşması durumları fail-closed `ProblemValidationError` ile reddedildi; mevcut takvim (`available`), bakım ve horizon korunumu sağlandı.
+  3. **What-If Karşılaştırma Paneli ve Gantt Eksen Doğrulaması (`qit_solver/web/app.js`):** Farklı amaç fonksiyonlarında Gantt ekseni ve çubuk oranları gerçek makespan'e bağlandı. Metrik tablosunda amaç değeri (`Toplam Gecikme (Amaç)` / `Ağırlıklı Gecikme (Amaç)`) ile makespan ayrı satırlarda netleştirildi.
+  4. **Fail-Closed Sayısal Giriş Doğrulaması (`qit_solver/decision.py`):** `due_date`, `priority_weight`, `duration`, `setup_time` ve `capacity` girdilerinde `is_finite_number` denetimiyle boolean (`True`/`False`), `NaN`, `Infinity`, negatif değerler ve geçersiz türler fail-closed olarak reddedildi.
+  5. **Regresyon Testleri Eklendi (`tests/test_p3_s5_gantt_whatif.py`):** 12 hedefli test 19 kapsamlı teste genişletildi (19/19 PASS).
+  6. **Uçtan Uca Doğrulama:** 187 hedef regresyon testi, 32 Playwright E2E testi ve tam test suite'i başarıyla doğrulandı.
 - **Kapsam ve Uygulama (Aşama A, Aşama B ve Aşama C):**
   - **Aşama A (Mimari Analiz):**
     - P3/S1–S4 veri yapıları (SchedulingProblem, Operation, setup_times, maintenance_windows, due_dates, priority_weights) ve API/UI mimarisi incelendi.
@@ -41,9 +48,9 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 ## 2. Doğrulanmış Test Kanıtları (P3/S5)
 
 - **Hedef Dal:** `task/p3-s5-gantt-whatif`
-- **Hedef Test Paketi:** `tests/test_p3_s5_gantt_whatif.py` (12 hedefli test): **12 PASS**
-- **Hedef Regresyon Testleri:** **176/176 PASS** (`tests/test_p3_s5_gantt_whatif.py`: 12/12, `tests/test_decision.py`: 9/9, `tests/test_web.py`: 7/7, `tests/test_p3_s1_cpsat_scheduling.py`: 16/16, `tests/test_p3_s2_due_dates_tardiness.py`: 17/17, `tests/test_p3_s3_multi_operation.py`: 19/19, `tests/test_p3_s4_setup_times.py`: 19/19, `tests/test_scheduling.py`: 46/46, `tests/test_scheduling_csv_export.py`: 15/15, `tests/test_p2b_s3_scheduling_e2e.py`: 10/10).
-- **Browser E2E Doğrulaması:** `test_decision_browser_local_http` (Playwright Chromium) ve `test_p2b_s3_browser_data_integrity_and_fail_closed_validation` PASS.
+- **Hedef Test Paketi:** `tests/test_p3_s5_gantt_whatif.py` (19 hedefli test): **19 PASS**
+- **Hedef Regresyon Testleri:** **187/187 PASS** (`tests/test_p3_s5_gantt_whatif.py`: 19/19, `tests/test_decision.py`: 9/9, `tests/test_web.py`: 7/7, `tests/test_p3_s1_cpsat_scheduling.py`: 16/16, `tests/test_p3_s2_due_dates_tardiness.py`: 17/17, `tests/test_p3_s3_multi_operation.py`: 19/19, `tests/test_p3_s4_setup_times.py`: 19/19, `tests/test_scheduling.py`: 46/46, `tests/test_scheduling_csv_export.py`: 15/15, `tests/test_p2b_s3_scheduling_e2e.py`: 10/10).
+- **Browser E2E Doğrulaması:** `tests/test_p2b_s2_whatif_behavior_e2e.py` (22/22 PASS), `test_decision_browser_local_http` (Playwright Chromium) ve `test_p2b_s3_browser_data_integrity_and_fail_closed_validation` PASS.
 
 ---
 
@@ -60,12 +67,12 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 4. Değişiklik Yapılan Kod ve Belgeler
 
-1. `qit_solver/decision.py`: Çok operasyonlu analiz desteği, bakım pencereleri, setup süreleri, gecikme metrikleri, genişletilmiş What-If senaryo motoru, baseline immutability ve anti-elevation.
-2. `qit_solver/api.py`: `/v1/decision/scenario` izinli senaryo parametreleri genişletmesi.
-3. `qit_solver/web/scenario_contract.js`: Yeni senaryo şemaları (`maintenance_window`, `due_date`, `priority_weight`, `duration`, `setup_time`).
+1. `qit_solver/decision.py`: Makespan hesabı gerçek operasyon tamamlama sürelerine (`max(completion_time)`) bağlandı; amaç fonksiyonu gecikme olduğunda makespan ile ayrıştırıldı; bakım pencerelerinin mevcut takvimi (`available`) sıfırlaması veya genişletmesi engellendi ve çalışma dışı taşmalar fail-closed reddedildi; `due_date`, `priority_weight`, `duration`, `setup_time`, `capacity` girdilerinde `is_finite_number` denetimiyle boolean, NaN, Inf ve geçersiz türler fail-closed engellendi; baseline immutability ve anti-elevation korundu.
+2. `qit_solver/api.py`: `/v1/decision/scenario` izinli senaryo parametreleri genişletmesi ve 400 fail-closed hata haritalaması.
+3. `qit_solver/web/scenario_contract.js`: Yeni senaryo şemaları (`maintenance_window`, `due_date`, `priority_weight`, `duration`, `setup_time`) ve çalışma saatlerinin korunması doğrulaması.
 4. `qit_solver/web/style.css`: Gantt setup/bakım/tardy çubukları, lejant ve What-If karşılaştırma tablosu stilleri.
-5. `qit_solver/web/app.js`: Gantt görselleştirmesi, What-If senaryo arayüzü, senaryo çalıştırma ve karşılaştırma paneli, fail-closed `extractVerifiedSchedulingRows`.
-6. `tests/test_p3_s5_gantt_whatif.py`: 12 hedefli uçtan uca test.
+5. `qit_solver/web/app.js`: Gantt görselleştirmesi, gerçek makespan eksen ölçeklemesi, What-If senaryo arayüzü, senaryo çalıştırma ve karşılaştırma paneli, fail-closed `extractVerifiedSchedulingRows`.
+6. `tests/test_p3_s5_gantt_whatif.py`: 19 kapsamlı hedef test (ChatGPT REWORK regresyonları dahil).
 7. `PROJECT_STATE.md`: P3/S5 uygulama ve test kanıtları.
 8. `PROJECT_STATUS.md`: P3/S5 açık taslak PR maddesi.
 9. `SESSION_HANDOFF.md`: Aktif oturum devir kaydı.

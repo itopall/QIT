@@ -4,7 +4,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
-- [ ] [P3/S5] Etkileşimli üretim Gantt çizelgesi ve What-If senaryo karşılaştırma paneli (Issue #82; Taslak PR açık; Merge edilmedi)
+- [ ] [P3/S5] Etkileşimli üretim Gantt çizelgesi ve What-If senaryo karşılaştırma paneli (Issue #82; [PR #83](https://github.com/itopall/QIT/pull/83) ChatGPT REWORK tamamlandı; Taslak PR açık; Merge edilmedi)
 - [x] [P3/S4] Sıralamaya bağlı makine hazırlık ve ürün değişim süreleri (Issue #80; [Pull Request #81](https://github.com/itopall/QIT/pull/81) — MERGED via Commit `0de1ab93ef9163d7f51eab79b96fd5578695411c`)
 - [x] [P3/S3] Çok operasyonlu üretim çizelgeleme — birleşik mimari analiz ve uygulama (Issue #78; [Pull Request #79](https://github.com/itopall/QIT/pull/79) — MERGED via Commit `a4a63e4630bce629f15dfae3f351d53d44cfb616`)
 - [x] [DOCS/REF] QIT Kalıcı Teknik Referans Sistemi ve Çoklu Ajan Doğrulama Kılavuzu (Issue #76; [Pull Request #77](https://github.com/itopall/QIT/pull/77) — MERGED via Commit `b8ad4ab987f9f90c06e96c388ecec50db3f41d4c`)

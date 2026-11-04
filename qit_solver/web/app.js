@@ -115,7 +115,19 @@ const unit = family => family===RA?(businessActive()&&businessModel?businessMode
 function heading(container,title){container.append(el('h3',title));}
 function solverExplanation(a){if(a.solver==='exact_reference')return a.optimality_status==='PROVEN_MODEL_OPTIMUM'?'Kesin Çözüm: QIT bu model için tüm gerekli çözüm uzayını değerlendirerek optimal çözümü doğruladı.':'Kesin Çözüm: Çözüm geçerlidir ancak optimumluk kanıtı koşulları sağlanmadığı için optimum olduğu kanıtlanmamıştır.';if(a.solver==='cp_sat')return a.optimality_status==='PROVEN_MODEL_OPTIMUM'?'CP-SAT: QIT bu matematiksel model için global optimumu kanıtladı.':'CP-SAT: Çözüm geçerlidir ancak global optimum olduğu kanıtlanmamıştır.';if(a.solver==='quantum_local')return 'Deneysel Kuantum: Bu sonuç yerel kuantum simülasyonu ile üretilmiş deneysel bir adaydır ve QIT tarafından bağımsız olarak doğrulanmıştır. Kuantum üstünlüğü iddia edilmez.';return 'Klasik Sezgisel: QIT hızlı bir klasik arama yöntemi kullandı. Çözüm geçerlidir ancak global optimum olduğu kanıtlanmamıştır.'}
 function renderAnalysis(container,packet){
- const a=packet.analysis,m=a.metrics,work=a.problem_type===RA;const dl=el('dl');dl.className='result-metrics';pair(dl,'Doğrulama',a.validation_status);pair(dl,'Kullanılan Çözücü',solvers[a.solver]||a.solver);pair(dl,work?(businessActive()?'Toplam tahmini işçilik maliyeti':'Toplam '+unit(RA)):'Planın Toplam Süresi / Tamamlanma Süresi',displayNumber(a.objective_value)+(work?(businessActive()?' '+unit(RA):''):' '+unit(SCHED)));pair(dl,'Optimallik',a.optimality_status==='PROVEN_MODEL_OPTIMUM'?'Bu model için optimal':'Global optimum kanıtlanmadı');container.append(dl,el('p',solverExplanation(a)));if(a.optimality_scope){const scope=el('p',a.optimality_scope.statement_tr,a.optimality_scope.not_enforced_input_fields?.length?'message warning optimality-scope':'muted optimality-scope');scope.id='optimality-scope';container.append(scope)}
+ const a=packet.analysis,m=a.metrics,work=a.problem_type===RA;const dl=el('dl');dl.className='result-metrics';pair(dl,'Doğrulama',a.validation_status);pair(dl,'Kullanılan Çözücü',solvers[a.solver]||a.solver);
+ if(work){
+  pair(dl,businessActive()?'Toplam tahmini işçilik maliyeti':'Toplam '+unit(RA),displayNumber(a.objective_value)+(businessActive()?' '+unit(RA):''));
+ }else if(a.objective_name==='min_total_tardiness'){
+  pair(dl,'Amaç Değeri (Toplam Gecikme)',displayNumber(a.objective_value)+' '+unit(SCHED));
+  pair(dl,'Planın Toplam Süresi / Tamamlanma Süresi (Makespan)',displayNumber(m.makespan)+' '+unit(SCHED));
+ }else if(a.objective_name==='min_weighted_tardiness'){
+  pair(dl,'Amaç Değeri (Ağırlıklı Gecikme)',displayNumber(a.objective_value)+' '+unit(SCHED));
+  pair(dl,'Planın Toplam Süresi / Tamamlanma Süresi (Makespan)',displayNumber(m.makespan)+' '+unit(SCHED));
+ }else{
+  pair(dl,'Planın Toplam Süresi / Tamamlanma Süresi (Makespan)',displayNumber(m.makespan)+' '+unit(SCHED));
+ }
+ pair(dl,'Optimallik',a.optimality_status==='PROVEN_MODEL_OPTIMUM'?'Bu model için optimal':'Global optimum kanıtlanmadı');container.append(dl,el('p',solverExplanation(a)));if(a.optimality_scope){const scope=el('p',a.optimality_scope.statement_tr,a.optimality_scope.not_enforced_input_fields?.length?'message warning optimality-scope':'muted optimality-scope');scope.id='optimality-scope';container.append(scope)}
  heading(container,'Karar Özeti');for(const sentence of a.summary){let shown=sentence;if(work){shown=shown.replace('Toplam maliyet:',businessActive()?'Toplam tahmini işçilik maliyeti:':`Toplam ${unit(RA)}:`).replace('görev kaynaklara atanmıştır','görev çalışanlara atanmıştır')}else shown=shown.replace('zaman biriminde',unit(SCHED)+' içinde');container.append(el('p',shown))}
  if(work){heading(container,'İşlerin çalışanlara dağılımı');table(container,['İş / Görev',workflow==='advanced'?'Kaynak':'Çalışan',businessActive()?'İşçilik maliyeti ('+unit(RA)+')':unit(RA)],m.assignments.map(x=>[x.task,x.resource,displayNumber(x.cost)]));container.append(el('p','Toplam: '+m.cost_terms.map(displayNumber).join(' + ')+' = '+displayNumber(a.objective_value)));heading(container,'Çalışan Kapasitesi');table(container,[workflow==='advanced'?'Kaynak':'Çalışan','Kullanım','Kalan kapasite','Oran','Tam dolu'],m.resources.map(x=>[x.resource,`${x.used}/${x.capacity}`,x.remaining,x.utilization_percent===null?'—':'%'+displayNumber(x.utilization_percent),x.binding?'Evet':'Hayır']));if(m.dropped_tasks.length)container.append(el('p','Bırakılan görevler: '+m.dropped_tasks.map(x=>`${x.task} (${displayNumber(x.cost)})`).join(', ')));
  }else{
@@ -604,12 +616,17 @@ async function runScenario(){
       };
 
       const dirClass = impact.direction === 'improved' ? 'whatif-diff-improved' : (impact.direction === 'worsened' ? 'whatif-diff-worsened' : 'whatif-diff-neutral');
-      addMetricRow('Amaç Değeri', impact.objective_before, impact.objective_after, impact.delta, labels[impact.direction], dirClass);
+      const objLabel = (impact.objective_name === 'min_total_tardiness'
+        ? 'Toplam Gecikme (Amaç)'
+        : (impact.objective_name === 'min_weighted_tardiness'
+          ? 'Ağırlıklı Gecikme (Amaç)'
+          : 'Amaç Değeri'));
+      addMetricRow(objLabel, impact.objective_before, impact.objective_after, impact.delta, labels[impact.direction], dirClass);
       addMetricRow('Tamamlanma Süresi (Makespan)', impact.makespan_before, impact.makespan_after, (impact.makespan_after !== undefined && impact.makespan_before !== undefined) ? (impact.makespan_after - impact.makespan_before) : null);
-      if(impact.total_tardiness_before !== undefined && impact.total_tardiness_before !== null){
+      if(impact.total_tardiness_before !== undefined && impact.total_tardiness_before !== null && impact.objective_name !== 'min_total_tardiness'){
         addMetricRow('Toplam Gecikme (Total Tardiness)', impact.total_tardiness_before, impact.total_tardiness_after, impact.total_tardiness_after - impact.total_tardiness_before);
       }
-      if(impact.weighted_tardiness_before !== undefined && impact.weighted_tardiness_before !== null){
+      if(impact.weighted_tardiness_before !== undefined && impact.weighted_tardiness_before !== null && impact.objective_name !== 'min_weighted_tardiness'){
         addMetricRow('Ağırlıklı Gecikme (Weighted Tardiness)', impact.weighted_tardiness_before, impact.weighted_tardiness_after, impact.weighted_tardiness_after - impact.weighted_tardiness_before);
       }
       if(impact.total_setup_before !== undefined && impact.total_setup_before !== null){

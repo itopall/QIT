@@ -66,6 +66,16 @@ const QITScenario = (() => {
     } else if (requested.type === 'maintenance_window' || requested.type === 'machine_maintenance') {
       if (!problem.machine_calendars || !problem.machine_calendars[requested.machine])
         throw new Error('Bakım penceresi takvime eklenemedi.');
+      if (baselineProblem.machine_calendars) {
+        for (const m of baselineProblem.machines) {
+          if (JSON.stringify(problem.machine_calendars[m]?.available) !== JSON.stringify(baselineProblem.machine_calendars[m]?.available)) {
+            throw new Error('Çalışma saatleri (uygunluk pencereleri) senaryoda korunmadı.');
+          }
+        }
+        if (problem.horizon !== baselineProblem.horizon || problem.time_unit !== baselineProblem.time_unit) {
+          throw new Error('Takvim veya ufuk senaryoda korunmadı.');
+        }
+      }
       const maint = problem.machine_calendars[requested.machine].maintenance || [];
       const hasWindow = maint.some(([s, e]) => s === requested.start && e === requested.end);
       if (!hasWindow) throw new Error('Bakım aralığı senaryo modelinde bulunamadı.');

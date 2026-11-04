@@ -353,3 +353,297 @@ def test_api_decision_scenario_fail_closed_validation(client):
         json={"problem": prob, "operation": {"type": "unknown_type"}},
     )
     assert r_bad_type.status_code in (400, 422)
+
+
+def test_real_makespan_distinct_from_tardiness_objectives():
+    """Verify that when optimizing min_total_tardiness or min_weighted_tardiness,
+
+    objective_value and makespan are strictly separated, and machines compute idle/utilization
+    using the real makespan instead of the objective value.
+    """
+    p = SchedulingProblem(
+        problem_id="distinct_makespan_test",
+        problem_type="parallel_machine_scheduling",
+        jobs=["J1", "J2"],
+        machines=["M1"],
+        processing_times={"J1": {"M1": 10.0}, "J2": {"M1": 15.0}},
+        due_dates={"J1": 5.0, "J2": 25.0},
+        priority_weights={"J1": 3.0, "J2": 1.0},
+    )
+
+    # 1. Total tardiness objective
+    res_tt = solve_and_analyze(p, solver_id="cp_sat", objective="min_total_tardiness")
+    an_tt = res_tt["analysis"]
+    assert an_tt["validation_status"] == "VALID"
+    assert an_tt["objective_name"] == "min_total_tardiness"
+    assert an_tt["objective_value"] == 5.0  # J1 completes at 10, due at 5 -> tardiness = 5. J2 completes at 25, due at 25 -> 0.
+    # Real makespan must be 25, NOT 5!
+    assert an_tt["metrics"]["makespan"] == 25.0
+    assert an_tt["metrics"]["total_tardiness"] == 5.0
+    m1_tt = an_tt["metrics"]["machines"][0]
+    assert m1_tt["busy_time"] == 25.0
+    assert m1_tt["idle_time"] == 0.0
+    assert m1_tt["utilization_percent"] == 100.0
+
+    # 2. Weighted tardiness objective
+    res_wt = solve_and_analyze(p, solver_id="cp_sat", objective="min_weighted_tardiness")
+    an_wt = res_wt["analysis"]
+    assert an_wt["validation_status"] == "VALID"
+    assert an_wt["objective_name"] == "min_weighted_tardiness"
+    assert an_wt["objective_value"] == 15.0  # 3.0 * 5.0 = 15.0
+    # Real makespan must be 25, NOT 15!
+    assert an_wt["metrics"]["makespan"] == 25.0
+    assert an_wt["metrics"]["weighted_tardiness"] == 15.0
+    assert an_wt["metrics"]["total_tardiness"] == 5.0
+    m1_wt = an_wt["metrics"]["machines"][0]
+    assert m1_wt["busy_time"] == 25.0
+    assert m1_wt["utilization_percent"] == 100.0
+
+    # 3. What-If comparison tracks real makespan and distinct objective
+    op = {"type": "due_date", "job": "J1", "due_date": 2.0}
+    sc_res = scenario(p, op, solver_id="cp_sat", objective="min_total_tardiness")
+    impact = sc_res["impact"]
+    assert impact["objective_name"] == "min_total_tardiness"
+    assert impact["objective_before"] == 5.0
+    assert impact["objective_after"] == 8.0  # J1 completion 10 - due 2 = 8
+    assert impact["makespan_before"] == 25.0
+    assert impact["makespan_after"] == 25.0
+    assert impact["total_tardiness_before"] == 5.0
+    assert impact["total_tardiness_after"] == 8.0
+
+
+def test_scenario_maintenance_window_preserves_available_and_horizon():
+    """Verify adding a maintenance window strictly preserves existing available intervals and horizon."""
+    p = SchedulingProblem(
+        problem_id="sched_maint_preserve",
+        problem_type="parallel_machine_scheduling",
+        jobs=["J1", "J2"],
+        machines=["M1"],
+        processing_times={"J1": {"M1": 20}, "J2": {"M1": 20}},
+        machine_calendars={"M1": {"available": [[0, 100], [200, 300]], "maintenance": [[30, 40]]}},
+        horizon=300,
+        time_unit="minute",
+    )
+    orig_dict = copy.deepcopy(p.to_dict())
+
+    # Add maintenance window [220, 240] in second available window [200, 300]
+    op = {"type": "maintenance_window", "machine": "M1", "start": 220, "end": 240}
+    sc_prob = scenario_problem(p, op)
+
+    # Working hours (available) and horizon MUST be completely preserved
+    assert sc_prob.machine_calendars["M1"]["available"] == [[0, 100], [200, 300]]
+    assert sc_prob.horizon == 300
+    assert sc_prob.time_unit == "minute"
+    # Maintenance list must contain both windows sorted
+    assert sc_prob.machine_calendars["M1"]["maintenance"] == [[30, 40], [220, 240]]
+
+    # Baseline remains 100% immutable
+    assert p.to_dict() == orig_dict
+    assert p.machine_calendars["M1"]["maintenance"] == [[30, 40]]
+
+
+def test_scenario_maintenance_window_overflow_and_out_of_bounds_fail_closed():
+    """Verify maintenance intervals that do not fit in available windows or exceed horizon are rejected fail-closed."""
+    p = SchedulingProblem(
+        problem_id="sched_maint_bounds",
+        problem_type="parallel_machine_scheduling",
+        jobs=["J1"],
+        machines=["M1"],
+        processing_times={"J1": {"M1": 10}},
+        machine_calendars={"M1": {"available": [[0, 100], [200, 300]], "maintenance": [[30, 40]]}},
+        horizon=300,
+        time_unit="minute",
+    )
+
+    # 1. Maintenance crossing the available boundary [90, 120]
+    with pytest.raises(ProblemValidationError, match="does not fit within any available calendar interval"):
+        scenario_problem(p, {"type": "maintenance_window", "machine": "M1", "start": 90, "end": 120})
+
+    # 2. Maintenance completely in non-working hours [120, 180]
+    with pytest.raises(ProblemValidationError, match="does not fit within any available calendar interval"):
+        scenario_problem(p, {"type": "maintenance_window", "machine": "M1", "start": 120, "end": 180})
+
+    # 3. Maintenance exceeding problem horizon [280, 350]
+    with pytest.raises(ProblemValidationError, match="exceeds problem horizon"):
+        scenario_problem(p, {"type": "maintenance_window", "machine": "M1", "start": 280, "end": 350})
+
+    # 4. Maintenance overlapping existing maintenance [35, 45]
+    with pytest.raises(ProblemValidationError, match="overlaps with existing maintenance"):
+        scenario_problem(p, {"type": "maintenance_window", "machine": "M1", "start": 35, "end": 45})
+
+    # 5. Maintenance on problem without machine_calendars
+    p_no_cal = SchedulingProblem(
+        problem_id="sched_no_cal",
+        problem_type="parallel_machine_scheduling",
+        jobs=["J1"],
+        machines=["M1"],
+        processing_times={"J1": {"M1": 10.0}},
+    )
+    with pytest.raises(ProblemValidationError, match="requires problem to have machine_calendars"):
+        scenario_problem(p_no_cal, {"type": "maintenance_window", "machine": "M1", "start": 5, "end": 15})
+
+    # 6. Inverted or equal start/end
+    with pytest.raises(ProblemValidationError, match="requires integer 0 <= start < end"):
+        scenario_problem(p, {"type": "maintenance_window", "machine": "M1", "start": 50, "end": 50})
+    with pytest.raises(ProblemValidationError, match="requires integer 0 <= start < end"):
+        scenario_problem(p, {"type": "maintenance_window", "machine": "M1", "start": 60, "end": 50})
+
+    # 7. Non-integer or boolean types
+    with pytest.raises(ProblemValidationError, match="requires integer 0 <= start < end"):
+        scenario_problem(p, {"type": "maintenance_window", "machine": "M1", "start": True, "end": 50})
+    with pytest.raises(ProblemValidationError, match="requires integer 0 <= start < end"):
+        scenario_problem(p, {"type": "maintenance_window", "machine": "M1", "start": 10.5, "end": 20})
+
+
+def test_scenario_invalid_numerical_inputs_fail_closed():
+    """Verify NaN, Infinity, boolean, and invalid types are rejected fail-closed across all scenario types."""
+    p = SchedulingProblem(
+        problem_id="sched_num_valid",
+        problem_type="parallel_machine_scheduling",
+        jobs=["J1", "J2"],
+        machines=["M1"],
+        processing_times={"J1": {"M1": 10.0}, "J2": {"M1": 10.0}},
+        due_dates={"J1": 20.0, "J2": 20.0},
+        priority_weights={"J1": 1.0, "J2": 1.0},
+        setup_families={"J1": "F1", "J2": "F2"},
+        setup_times={"F1": {"F2": 2.0}, "F2": {"F1": 2.0}},
+    )
+
+    invalid_numbers = [float("nan"), float("inf"), -float("inf"), True, False, "invalid", None, [1]]
+
+    # 1. due_date
+    for val in invalid_numbers + [-5.0]:
+        with pytest.raises(ProblemValidationError):
+            scenario_problem(p, {"type": "due_date", "job": "J1", "due_date": val})
+
+    # 2. priority_weight / weight
+    for val in invalid_numbers + [0, 0.0, -1.0]:
+        with pytest.raises(ProblemValidationError):
+            scenario_problem(p, {"type": "priority_weight", "job": "J1", "weight": val})
+        with pytest.raises(ProblemValidationError):
+            scenario_problem(p, {"type": "priority_weight", "job": "J1", "priority_weight": val})
+
+    # 3. duration / processing_time
+    for val in invalid_numbers + [0, 0.0, -10.0]:
+        with pytest.raises(ProblemValidationError):
+            scenario_problem(p, {"type": "duration", "job": "J1", "machine": "M1", "duration": val})
+        with pytest.raises(ProblemValidationError):
+            scenario_problem(p, {"type": "processing_time", "job": "J1", "machine": "M1", "processing_time": val})
+
+    # 4. setup_time
+    for val in invalid_numbers + [-2.0]:
+        with pytest.raises(ProblemValidationError):
+            scenario_problem(p, {"type": "setup_time", "from_family": "F1", "to_family": "F2", "setup_time": val})
+
+    # 5. capacity (ResourceAllocationProblem)
+    from qit_solver.model import ResourceAllocationProblem
+    ra_prob = ResourceAllocationProblem(
+        problem_id="ra_num_test",
+        problem_type="constrained_resource_allocation",
+        tasks=["T1"],
+        resources=["R1"],
+        capacities={"R1": 5},
+        cost_matrix={"T1": {"R1": 10.0}},
+        drop_enabled=False,
+    )
+    for val in [True, False, 1.5, -1, float("nan"), float("inf"), "invalid"]:
+        with pytest.raises(ProblemValidationError):
+            scenario_problem(ra_prob, {"type": "capacity", "resource": "R1", "capacity": val})
+
+
+def test_scenario_baseline_immutability_and_optimality_anti_elevation():
+    """Verify deep clone immutability and anti-elevation guarantees across multiple scenario runs."""
+    p = SchedulingProblem(
+        problem_id="sched_immutability",
+        problem_type="parallel_machine_scheduling",
+        jobs=["J1", "J2"],
+        machines=["M1", "M2"],
+        processing_times={"J1": {"M1": 10.0, "M2": 15.0}, "J2": {"M1": 12.0, "M2": 8.0}},
+        due_dates={"J1": 15.0, "J2": 15.0},
+        priority_weights={"J1": 2.0, "J2": 1.0},
+    )
+    baseline_copy = copy.deepcopy(p.to_dict())
+
+    # Execute multiple scenarios sequentially
+    res1 = scenario(p, {"type": "due_date", "job": "J1", "due_date": 5.0}, solver_id="cp_sat")
+    res2 = scenario(p, {"type": "priority_weight", "job": "J2", "weight": 4.0}, solver_id="cp_sat")
+    res3 = scenario(p, {"type": "duration", "job": "J1", "machine": "M1", "duration": 25.0}, solver_id="cp_sat")
+
+    # Baseline problem is strictly unmodified after all scenario calls
+    assert p.to_dict() == baseline_copy
+    assert res1["baseline"]["problem"] == baseline_copy
+    assert res2["baseline"]["problem"] == baseline_copy
+    assert res3["baseline"]["problem"] == baseline_copy
+
+    # Verify anti-elevation: A heuristic result does not report PROVEN_MODEL_OPTIMUM
+    jobs = [ScheduledJob("J1", "M1", 0.0, 10.0), ScheduledJob("J2", "M2", 0.0, 8.0)]
+    cand = SchedulingCandidate(jobs, "classical_heuristic", reported_makespan=10.0)
+    rep = validate_scheduling_candidate(p, cand)
+    assert rep.validation_status == "VALID"
+
+    mock_result = {
+        "problem_id": p.problem_id,
+        "problem_type": p.problem_type,
+        "selected_solver": "classical_heuristic",
+        "validation_status": "VALID",
+        "objective_name": "makespan",
+        "objective_value": 10.0,
+        "solution": [j.to_dict() for j in jobs],
+    }
+
+    class MockServiceResult:
+        def to_dict(self):
+            return mock_result
+
+    analysis = analyze(p, MockServiceResult())
+    assert analysis["optimality_status"] == "NOT_PROVEN"
+    assert "global optimum olduğu kanıtlanmamıştır" in "".join(analysis["summary"])
+
+
+def test_api_scenario_invalid_numerical_types_fail_closed(client):
+    """Test API rejects boolean, string, or negative scenario values with HTTP 400."""
+    prob = {
+        "problem_id": "api_scenario_num_fail",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["J1"],
+        "machines": ["M1"],
+        "processing_times": {"J1": {"M1": 10}},
+        "due_dates": {"J1": 20},
+    }
+
+    # Boolean true for due_date
+    r1 = client.post("/v1/decision/scenario", json={"problem": prob, "operation": {"type": "due_date", "job": "J1", "due_date": True}})
+    assert r1.status_code == 400
+
+    # Negative due_date
+    r2 = client.post("/v1/decision/scenario", json={"problem": prob, "operation": {"type": "due_date", "job": "J1", "due_date": -5}})
+    assert r2.status_code == 400
+
+    # Boolean false for duration
+    r3 = client.post("/v1/decision/scenario", json={"problem": prob, "operation": {"type": "duration", "job": "J1", "machine": "M1", "duration": False}})
+    assert r3.status_code == 400
+
+    # Zero priority_weight
+    r4 = client.post("/v1/decision/scenario", json={"problem": prob, "operation": {"type": "priority_weight", "job": "J1", "weight": 0}})
+    assert r4.status_code == 400
+
+
+def test_api_scenario_maintenance_overflow_fail_closed(client):
+    """Test API rejects maintenance windows outside calendar bounds with HTTP 400."""
+    prob = {
+        "problem_id": "api_scenario_maint_fail",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["J1"],
+        "machines": ["M1"],
+        "processing_times": {"J1": {"M1": 10}},
+        "machine_calendars": {"M1": {"available": [[0, 100]], "maintenance": []}},
+        "horizon": 100,
+        "time_unit": "minute",
+    }
+
+    # Maintenance exceeding horizon [80, 120] -> 400
+    r = client.post(
+        "/v1/decision/scenario",
+        json={"problem": prob, "operation": {"type": "maintenance_window", "machine": "M1", "start": 80, "end": 120}},
+    )
+    assert r.status_code == 400
