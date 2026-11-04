@@ -548,3 +548,237 @@ def test_api_v1_solve_fail_closed_precedence_cycle():
     err = resp.json()["error"]
     assert err["code"] == "INVALID_PROBLEM"
     assert "Precedence cycle detected" in err["message"]
+
+
+def test_historical_operations_alias_backward_compatibility():
+    """Verify historical operations alias (operations: ['J1', 'J2']) maps cleanly to jobs."""
+    # Case A: Only operations provided as string list (no jobs field)
+    data_ops_only = {
+        "problem_id": "hist_alias_only",
+        "problem_type": "parallel_machine_scheduling",
+        "operations": ["JobA", "JobB"],
+        "machines": ["M1"],
+        "processing_times": {"JobA": {"M1": 5}, "JobB": {"M1": 3}},
+    }
+    r = intake(data_ops_only)
+    assert r.status == "READY"
+    assert r.canonical_problem is not None
+    assert r.canonical_problem.jobs == ["JobA", "JobB"]
+    assert r.canonical_problem.operations is None
+    assert r.canonical_problem.has_multi_operations() is False
+    assert {"from": "operations", "to": "jobs"} in r.field_mappings
+
+    res = solve_scheduling(r.canonical_problem)
+    assert res.validation_status == "VALID"
+    assert res.objective_value == 8.0
+    for j in res.solution:
+        assert "operation_id" not in j
+
+    # Case B: Both jobs and operations provided with identical string list
+    data_identical = {
+        "problem_id": "hist_alias_identical",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["JobA", "JobB"],
+        "operations": ["JobA", "JobB"],
+        "machines": ["M1"],
+        "processing_times": {"JobA": {"M1": 4}, "JobB": {"M1": 2}},
+    }
+    r2 = intake(data_identical)
+    assert r2.status == "READY"
+    assert r2.canonical_problem.jobs == ["JobA", "JobB"]
+    assert r2.canonical_problem.operations is None
+    assert {"from": "operations", "to": "jobs"} in r2.field_mappings
+
+    # Case C: parse_scheduling_dict directly with operations as job list
+    p = parse_scheduling_dict(data_ops_only)
+    assert p.jobs == ["JobA", "JobB"]
+    assert p.operations is None
+    assert p.has_multi_operations() is False
+
+
+def test_modern_multi_operation_separate_semantics():
+    """Verify modern multi-operation input uses separate Operation objects and is never confused with jobs."""
+    # List of operation dicts
+    multi_list = {
+        "problem_id": "modern_multi_list",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["Job1"],
+        "machines": ["M1", "M2"],
+        "operations": [
+            {"operation_id": "op_first", "job_id": "Job1", "processing_times": {"M1": 3}},
+            {"operation_id": "op_second", "job_id": "Job1", "processing_times": {"M2": 4}, "predecessors": ["op_first"]},
+        ],
+    }
+    r = intake(multi_list)
+    assert r.status == "READY"
+    assert r.canonical_problem.has_multi_operations() is True
+    assert set(r.canonical_problem.operations.keys()) == {"op_first", "op_second"}
+    assert {"from": "operations", "to": "jobs"} not in r.field_mappings
+
+    res = solve_scheduling(r.canonical_problem)
+    assert res.validation_status == "VALID"
+    assert res.objective_value == 7.0
+    assert all("operation_id" in j for j in res.solution)
+
+    # Dict of operation dicts
+    multi_dict = {
+        "problem_id": "modern_multi_dict",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["Job1"],
+        "machines": ["M1"],
+        "operations": {
+            "op1": {"job_id": "Job1", "processing_times": {"M1": 6}},
+        },
+    }
+    r_dict = intake(multi_dict)
+    assert r_dict.status == "READY"
+    assert r_dict.canonical_problem.has_multi_operations() is True
+
+
+def test_fail_closed_ambiguous_and_contradictory_field_combinations():
+    """Fail-closed rejection of ambiguous, contradictory, or conflicting field combinations."""
+    # 1. Conflicting jobs and string operations alias
+    conflict_jobs_ops = {
+        "problem_id": "conflict_jobs_ops",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["J1", "J2"],
+        "operations": ["Other1", "Other2"],
+        "machines": ["M1"],
+        "processing_times": {"J1": {"M1": 5}, "J2": {"M1": 3}},
+    }
+    r1 = intake(conflict_jobs_ops)
+    assert r1.status == "INVALID"
+    assert any("Conflicting values for jobs: operations disagrees" in reason for reason in r1.classification_reasons)
+    with pytest.raises(ProblemValidationError, match="Conflicting values for jobs: operations disagrees"):
+        parse_scheduling_dict(conflict_jobs_ops)
+
+    # 2. String operations alias combined with dependencies
+    ops_with_deps = {
+        "problem_id": "ops_with_deps",
+        "problem_type": "parallel_machine_scheduling",
+        "operations": ["J1", "J2"],
+        "machines": ["M1"],
+        "processing_times": {"J1": {"M1": 5}, "J2": {"M1": 3}},
+        "dependencies": [["J1", "J2"]],
+    }
+    r2 = intake(ops_with_deps)
+    assert r2.status == "INVALID"
+    with pytest.raises(ProblemValidationError, match="dependencies and routes require multi-operation definitions"):
+        parse_scheduling_dict(ops_with_deps)
+
+    # 3. String operations alias combined with routes
+    ops_with_routes = {
+        "problem_id": "ops_with_routes",
+        "problem_type": "parallel_machine_scheduling",
+        "operations": ["J1", "J2"],
+        "machines": ["M1"],
+        "processing_times": {"J1": {"M1": 5}, "J2": {"M1": 3}},
+        "routes": {"J1": ["J1", "J2"]},
+    }
+    r3 = intake(ops_with_routes)
+    assert r3.status == "INVALID"
+    with pytest.raises(ProblemValidationError, match="dependencies and routes require multi-operation definitions"):
+        parse_scheduling_dict(ops_with_routes)
+
+    # 4. Single-operation problem with dependencies without operations
+    single_with_deps = {
+        "problem_id": "single_with_deps",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["J1"],
+        "machines": ["M1"],
+        "processing_times": {"J1": {"M1": 5}},
+        "dependencies": [["A", "B"]],
+    }
+    r4 = intake(single_with_deps)
+    assert r4.status == "INVALID"
+    with pytest.raises(ProblemValidationError, match="dependencies require operations to be defined"):
+        parse_scheduling_dict(single_with_deps)
+    with pytest.raises(ProblemValidationError, match="dependencies require multi-operation problem"):
+        SchedulingProblem(
+            problem_id="direct_p",
+            problem_type="parallel_machine_scheduling",
+            jobs=["J1"],
+            machines=["M1"],
+            processing_times={"J1": {"M1": 5}},
+            dependencies=[("A", "B")],
+        )
+
+    # 5. Single-operation problem with routes without operations
+    single_with_routes = {
+        "problem_id": "single_with_routes",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["J1"],
+        "machines": ["M1"],
+        "processing_times": {"J1": {"M1": 5}},
+        "routes": {"J1": ["A", "B"]},
+    }
+    r5 = intake(single_with_routes)
+    assert r5.status == "INVALID"
+    with pytest.raises(ProblemValidationError, match="routes require operations to be defined"):
+        parse_scheduling_dict(single_with_routes)
+
+    # 6. Multi-operation problem with non-empty job-level processing_times
+    multi_with_pt = {
+        "problem_id": "multi_with_pt",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["J1"],
+        "machines": ["M1"],
+        "processing_times": {"J1": {"M1": 5}},
+        "operations": [
+            {"operation_id": "op1", "job_id": "J1", "processing_times": {"M1": 5}},
+        ],
+    }
+    r6 = intake(multi_with_pt)
+    assert r6.status == "INVALID"
+    assert any("Cannot specify both job-level processing_times and operations" in reason for reason in r6.classification_reasons)
+    with pytest.raises(ProblemValidationError, match="Cannot specify both job-level processing_times and operations"):
+        parse_scheduling_dict(multi_with_pt)
+    with pytest.raises(ProblemValidationError, match="Cannot specify both job-level processing_times and operations"):
+        SchedulingProblem(
+            problem_id="direct_multi_pt",
+            problem_type="parallel_machine_scheduling",
+            jobs=["J1"],
+            machines=["M1"],
+            processing_times={"J1": {"M1": 5}},
+            operations={"op1": Operation("op1", "J1", {"M1": 5})},
+        )
+
+    # 7. Multi-operation problem with job_eligibility
+    multi_with_elig = {
+        "problem_id": "multi_with_elig",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["J1"],
+        "machines": ["M1"],
+        "job_eligibility": {"J1": ["M1"]},
+        "operations": [
+            {"operation_id": "op1", "job_id": "J1", "processing_times": {"M1": 5}},
+        ],
+    }
+    r7 = intake(multi_with_elig)
+    assert r7.status == "INVALID"
+    assert any("Cannot specify both job_eligibility and operations" in reason for reason in r7.classification_reasons)
+    with pytest.raises(ProblemValidationError, match="Cannot specify both job_eligibility and operations"):
+        parse_scheduling_dict(multi_with_elig)
+    with pytest.raises(ProblemValidationError, match="Cannot specify both job_eligibility and operations"):
+        SchedulingProblem(
+            problem_id="direct_multi_elig",
+            problem_type="parallel_machine_scheduling",
+            jobs=["J1"],
+            machines=["M1"],
+            job_eligibility={"J1": ["M1"]},
+            operations={"op1": Operation("op1", "J1", {"M1": 5})},
+        )
+
+    # 8. Modern multi-operation dict without jobs field
+    multi_no_jobs = {
+        "problem_id": "multi_no_jobs",
+        "problem_type": "parallel_machine_scheduling",
+        "machines": ["M1"],
+        "operations": [
+            {"operation_id": "op1", "job_id": "J1", "processing_times": {"M1": 5}},
+        ],
+    }
+    r8 = intake(multi_no_jobs)
+    assert r8.status == "NEEDS_CLARIFICATION"
+    assert "jobs" in r8.missing_fields
+

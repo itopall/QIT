@@ -256,6 +256,10 @@ def validate_scheduling_problem(p: SchedulingProblem) -> None:
         raise ProblemValidationError("horizon/time_unit require machine_calendars")
 
     if p.has_multi_operations():
+        if p.processing_times is not None and any(bool(t) for t in p.processing_times.values()):
+            raise ProblemValidationError("Cannot specify both job-level processing_times and operations")
+        if p.job_eligibility is not None:
+            raise ProblemValidationError("Cannot specify both job_eligibility and operations")
         if not isinstance(p.operations, dict) or not p.operations:
             raise ProblemValidationError("operations must be a non-empty dictionary")
         edges: List[Tuple[str, str]] = []
@@ -328,6 +332,8 @@ def validate_scheduling_problem(p: SchedulingProblem) -> None:
             raise ProblemValidationError(f"Precedence cycle detected: {' -> '.join(cycle)}")
 
     else:
+        if p.dependencies is not None:
+            raise ProblemValidationError("dependencies require multi-operation problem")
         if not isinstance(p.processing_times, dict) or set(p.processing_times) != set(p.jobs):
             raise ProblemValidationError("processing_times must contain exactly the known jobs")
         if p.job_eligibility is not None:
@@ -379,9 +385,26 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
                 p_weights = data[alias]
                 break
 
+    jobs_val = data.get("jobs")
     raw_ops = data.get("operations")
     raw_deps = data.get("dependencies") or data.get("precedences")
     raw_routes = data.get("routes") or data.get("job_routes")
+
+    if raw_ops is not None and isinstance(raw_ops, list) and all(isinstance(x, str) for x in raw_ops):
+        # Historical alias: operations was passed as a list of strings representing jobs
+        if jobs_val is not None:
+            if jobs_val != raw_ops:
+                raise ProblemValidationError("Conflicting values for jobs: operations disagrees")
+        else:
+            jobs_val = raw_ops
+        if raw_deps is not None or raw_routes is not None:
+            raise ProblemValidationError("dependencies and routes require multi-operation definitions, cannot be used with string operations alias")
+        raw_ops = None
+
+    if raw_ops is None and raw_deps is not None:
+        raise ProblemValidationError("dependencies require operations to be defined")
+    if raw_ops is None and raw_routes is not None:
+        raise ProblemValidationError("routes require operations to be defined")
 
     all_deps: List[Tuple[str, str]] = []
     if raw_deps is not None:
@@ -410,45 +433,55 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
 
     parsed_ops: Optional[Dict[str, Operation]] = None
     if raw_ops is not None:
-        if isinstance(raw_ops, list) and raw_ops and all(isinstance(x, str) for x in raw_ops) and not data.get("jobs"):
-            # Historical alias where operations was passed instead of jobs
-            pass
-        else:
-            parsed_ops = {}
-            op_list = list(raw_ops.values()) if isinstance(raw_ops, dict) else raw_ops
-            if not isinstance(op_list, (list, tuple)) and not isinstance(raw_ops, dict):
-                raise ProblemValidationError("operations must be a list of dicts or dict of dicts")
-            for item in op_list:
-                if isinstance(item, Operation):
-                    op = item
-                elif isinstance(item, dict):
-                    op_id = item.get("operation_id") or item.get("id")
-                    j_id = item.get("job_id") or item.get("job")
-                    durations = item.get("processing_times") or item.get("durations")
-                    if op_id is None or not isinstance(op_id, str):
-                        raise ProblemValidationError(f"Missing or invalid operation_id in {item!r}")
-                    if j_id is None or not isinstance(j_id, str):
-                        raise ProblemValidationError(f"Missing or invalid job_id in {item!r}")
-                    if durations is None or not isinstance(durations, dict):
-                        raise ProblemValidationError(f"Missing or invalid processing_times in {item!r}")
-                    preds = item.get("predecessors") or item.get("dependencies") or ()
-                    if isinstance(preds, list):
-                        preds = tuple(preds)
-                    elif not isinstance(preds, tuple):
-                        raise ProblemValidationError(f"predecessors for {op_id!r} must be a list or tuple")
-                    op = Operation(
-                        operation_id=str(op_id),
-                        job_id=str(j_id),
-                        processing_times={str(m): v for m, v in durations.items()},
-                        eligible_machines=[str(m) for m in item["eligible_machines"]] if "eligible_machines" in item and item["eligible_machines"] is not None else None,
-                        predecessors=preds,
-                        release_time=item.get("release_time"),
-                    )
+        parsed_ops = {}
+        if isinstance(raw_ops, dict):
+            op_list = []
+            for k, v in raw_ops.items():
+                if isinstance(v, dict) and "operation_id" not in v and "id" not in v:
+                    op_list.append(dict(v, operation_id=str(k)))
                 else:
-                    raise ProblemValidationError(f"Invalid operation item {item!r}")
-                if op.operation_id in parsed_ops:
-                    raise ProblemValidationError(f"Duplicate operation ID {op.operation_id!r}")
-                parsed_ops[op.operation_id] = op
+                    op_list.append(v)
+        else:
+            op_list = raw_ops
+        if not isinstance(op_list, (list, tuple)) and not isinstance(raw_ops, dict):
+            raise ProblemValidationError("operations must be a list of dicts or dict of dicts")
+        for item in op_list:
+            if isinstance(item, Operation):
+                op = item
+            elif isinstance(item, dict):
+                op_id = item.get("operation_id") or item.get("id")
+                j_id = item.get("job_id") or item.get("job")
+                durations = item.get("processing_times") or item.get("durations")
+                if op_id is None or not isinstance(op_id, str):
+                    raise ProblemValidationError(f"Missing or invalid operation_id in {item!r}")
+                if j_id is None or not isinstance(j_id, str):
+                    raise ProblemValidationError(f"Missing or invalid job_id in {item!r}")
+                if durations is None or not isinstance(durations, dict):
+                    raise ProblemValidationError(f"Missing or invalid processing_times in {item!r}")
+                preds = item.get("predecessors") or item.get("dependencies") or ()
+                if isinstance(preds, list):
+                    preds = tuple(preds)
+                elif not isinstance(preds, tuple):
+                    raise ProblemValidationError(f"predecessors for {op_id!r} must be a list or tuple")
+                op = Operation(
+                    operation_id=str(op_id),
+                    job_id=str(j_id),
+                    processing_times={str(m): v for m, v in durations.items()},
+                    eligible_machines=[str(m) for m in item["eligible_machines"]] if "eligible_machines" in item and item["eligible_machines"] is not None else None,
+                    predecessors=preds,
+                    release_time=item.get("release_time"),
+                )
+            else:
+                raise ProblemValidationError(f"Invalid operation item {item!r}")
+            if op.operation_id in parsed_ops:
+                raise ProblemValidationError(f"Duplicate operation ID {op.operation_id!r}")
+            parsed_ops[op.operation_id] = op
+
+        raw_pt = data.get("processing_times")
+        if raw_pt is not None and any(bool(t) for t in raw_pt.values()):
+            raise ProblemValidationError("Cannot specify both job-level processing_times and operations")
+        if data.get("job_eligibility") is not None:
+            raise ProblemValidationError("Cannot specify both job_eligibility and operations")
 
     if parsed_ops is not None and all_deps:
         new_ops = {}
@@ -466,13 +499,13 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
         parsed_ops = new_ops
 
     proc_times = data.get("processing_times")
-    if proc_times is None and parsed_ops is not None and data.get("jobs"):
+    if proc_times is None and parsed_ops is not None and jobs_val:
         # Auto-synthesize empty processing_times dict if omitted in multi-operation
-        proc_times = {j: {} for j in data["jobs"]}
+        proc_times = {j: {} for j in jobs_val}
 
     return SchedulingProblem(
         problem_id=data.get("problem_id"), problem_type=FAMILY,
-        jobs=data.get("jobs"), machines=data.get("machines"),
+        jobs=jobs_val, machines=data.get("machines"),
         processing_times=proc_times,
         job_eligibility=data.get("job_eligibility"),
         release_times=data.get("release_times"), due_dates=data.get("due_dates"),

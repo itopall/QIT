@@ -203,16 +203,25 @@ def intake(data: Any, *, strict: bool = False) -> IntakeResult:
     if "problem_id" in data:
         normalized["problem_id"] = data["problem_id"]
 
-    if family == SCHEDULING and "operations" in data and "jobs" not in data:
+    if family == SCHEDULING and "operations" in data:
         raw_ops = data["operations"]
-        if isinstance(raw_ops, list) and raw_ops and all(isinstance(x, str) for x in raw_ops):
-            normalized["jobs"] = raw_ops
-            r.field_mappings.append({"from": "operations", "to": "jobs"})
+        if isinstance(raw_ops, list) and all(isinstance(x, str) for x in raw_ops):
+            if "jobs" in data:
+                if _same_value(data["jobs"], raw_ops):
+                    normalized["jobs"] = data["jobs"]
+                    r.field_mappings.append({"from": "operations", "to": "jobs"})
+                else:
+                    r.status = "INVALID"
+                    r.classification_reasons.append("Conflicting values for jobs: operations disagrees")
+                    return r
+            else:
+                normalized["jobs"] = raw_ops
+                r.field_mappings.append({"from": "operations", "to": "jobs"})
 
     for key, target in fields.items():
         if key not in data:
             continue
-        if family == SCHEDULING and key == "operations" and "jobs" in normalized and normalized["jobs"] == data["operations"]:
+        if family == SCHEDULING and key == "operations" and isinstance(data["operations"], list) and all(isinstance(x, str) for x in data["operations"]):
             continue
         if target in normalized:
             if not _same_value(normalized[target], data[key]):

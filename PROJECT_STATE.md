@@ -1,9 +1,9 @@
 # QIT — Kanonik Proje Durumu (PROJECT_STATE)
 
 - **Durum:** QIT Solver MVP v0.1.0 (Yerel Pilot Sürüm Adayı — CONDITIONAL Pilot Hazırlığı; Issue #66) ve Hibrit Optimizasyon Platformu
-- **Kanonik Tarih:** 2026-11-02
+- **Kanonik Tarih:** 2026-11-04
 - **Otorite:** Tek kanonik çapraz-workstream gerçek durumu.
-- **origin/main HEAD SHA:** `e8f26736d9274971baa5551c2eb1c0b50d5d6e64` (PR #75 merge commit'i sonrası güncel HEAD)
+- **origin/main HEAD SHA:** `b8ad4ab987f9f90c06e96c388ecec50db3f41d4c` (PR #77 merge commit'i sonrası güncel HEAD)
 
 ---
 
@@ -54,10 +54,17 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **Merge Commit SHA:** `e8f26736d9274971baa5551c2eb1c0b50d5d6e64`
   - **Branch:** `task/TASK_P3_S2_DUE_DATES`
   - **İçerik:** Kanonik `parallel_machine_scheduling` veri modeline `priority_weights` (ve `weights`/`tardiness_weights` aliasları) eklendi; negatif değerler ve bilinmeyen işler için fail-closed doğrulama sağlandı. CP-SAT motoruna açık amaç seçimiyle `min_weighted_tardiness` ($\sum w_j \max(0, C_j - d_j)$) ve `min_total_tardiness` ($\sum \max(0, C_j - d_j)$) optimizasyonu kazandırıldı. Gecikme amaçları seçildiğinde eksik teslim tarihleri için fail-closed ret (`ProblemValidationError`) uygulandı. Erken bitiş cezası eklenmedi. Float süreler, teslim tarihleri ve öncelik ağırlıkları için kayıpsız tamsayı ölçekleme (`compute_exact_integer_scaling`) uygulandı; takvimli bakım/horizon kısıtları altında gecikme hesaplaması korundu. Bağımsız doğrulayıcı (`validate_scheduling_candidate`) seçilen amaca göre `recalculated_objective` hesaplayacak ve `job_tardiness`, `tardy_jobs_count`, `total_tardiness`, `weighted_tardiness` metriklerini denetleyecek şekilde genişletildi; objektif uyuşmazlığında sonuç reddedildi. Makespan kanıtının tardiness için yükseltilmesini engelleyen ve gerçek solver kanıtı ile bağımsız VALID doğrulaması gerektiren anti-elevation kuralları korundu. `/v1/capabilities`, `/v1/solve` ve CLI `--objective` entegrasyonu tamamlandı; API üzerinde üst seviye `objective` ile `cp_sat.objective` çelişkisinde fail-closed ret (`INVALID_REQUEST`) sağlandı. Küçük trade-off ve oracle testleri ile CP-SAT doğruluğu kanıtlandı.
+- **DOCS/REF (QIT Kalıcı Teknik Referans Sistemi ve Çoklu Ajan Doğrulama Kılavuzu):** **ACCEPTED / MERGED**.
+  - **Issue:** [Issue #76](https://github.com/itopall/QIT/issues/76) (`docs(ref): kuantum kalıcı teknik referans sistemi ve çoklu ajan seçim kılavuzu` — CLOSED)
+  - **PR:** [Pull Request #77](https://github.com/itopall/QIT/pull/77) (`docs(ref): kuantum kalıcı teknik referans sistemi ve çoklu ajan seçim kılavuzu (#76)` — MERGED)
+  - **Merge Commit SHA:** `b8ad4ab987f9f90c06e96c388ecec50db3f41d4c`
+  - **Branch:** `docs/76-technical-references`
+  - **İçerik:** `docs/technical_references.md` kalıcı teknik referans sistemi oluşturuldu; klasik ve kuantum literatür referansları, çoklu ajan (ChatGPT, Codex, Antigravity) doğrulama protokolü ve seçim matrisi kanonik kural setine entegre edildi.
 - **TASK_P3_S3_MULTI_OPERATION (Çok Operasyonlu İş Rotaları ve Öncelik Bağımlılıkları):** **IN REVIEW / DRAFT PR**.
   - **Issue:** [Issue #78](https://github.com/itopall/QIT/issues/78) (`[P3/S3] Çok operasyonlu üretim çizelgeleme — birleşik mimari analiz ve uygulama`)
+  - **PR:** [Pull Request #79](https://github.com/itopall/QIT/pull/79) (`[P3/S3] Çok operasyonlu üretim çizelgeleme — birleşik mimari analiz ve uygulama (#78)` — AÇIK VE TASLAK / DRAFT)
   - **Branch:** `task/p3-s3-multi-operation`
-  - **İçerik:** Çok operasyonlu iş rotaları ve operasyonlar arası öncelik bağımlılıkları (`end(A) <= start(B)`). Minimal ve geriye uyumlu `Operation` modeli, top-level `dependencies`/`precedences` ve job-level `routes` desteği eklendi; tek operasyonlu mevcut problemler hiçbir davranış değişikliği olmadan korundu. DFS tabanlı döngü denetleyicisi ile doğrudan ve dolaylı döngüler, öz-döngüler, bilinmeyen operasyon/iş/makine referansları, operasyonsuz işler ve negatif/sıfır süreler fail-closed olarak reddedildi. CP-SAT çözücüsünde operasyon düzeyinde NewOptionalIntervalVar ve AddNoOverlap kısıtları, operasyon takvim pencereleri, operasyon öncelikleri ve iş düzeyi tamamlama zamanı ($C_j = \max_{o \in O_j} end_o$) modellendi; makespan, toplam gecikme ve ağırlıklı gecikme amaç fonksiyonları uçtan uca korundu. Bağımsız `validate_scheduling_candidate` doğrulayıcısı operasyon kapsamı, öncelik ihlali, makine çakışması ve amaç bütünlüğünü bağımsız hesaplayacak şekilde genişletildi. OPTIMAL durumlarda `_mint_exact_execution_proof` korunurken FEASIBLE ve sahte aday durumlarında anti-elevation güvencesi sağlandı. Intake, `/v1/solve`, `/v1/solve-intake` API rotaları ve güvenli CSV dışa aktarımı (`export_scheduling_csv`) entegre edildi. Test paketi 16 yeni hedefli testle genişletildi (16/16 PASS).
+  - **İçerik:** Çok operasyonlu iş rotaları ve operasyonlar arası öncelik bağımlılıkları (`end(A) <= start(B)`). Minimal ve geriye uyumlu `Operation` modeli, top-level `dependencies`/`precedences` ve job-level `routes` desteği eklendi; tek operasyonlu mevcut problemler hiçbir davranış değişikliği olmadan korundu. DFS tabanlı döngü denetleyicisi ile doğrudan ve dolaylı döngüler, öz-döngüler, bilinmeyen operasyon/iş/makine referansları, operasyonsuz işler ve negatif/sıfır süreler fail-closed olarak reddedildi. CP-SAT çözücüsünde operasyon düzeyinde NewOptionalIntervalVar ve AddNoOverlap kısıtları, operasyon takvim pencereleri, operasyon öncelikleri ve iş düzeyi tamamlama zamanı ($C_j = \max_{o \in O_j} end_o$) modellendi; makespan, toplam gecikme ve ağırlıklı gecikme amaç fonksiyonları uçtan uca korundu. Bağımsız `validate_scheduling_candidate` doğrulayıcısı operasyon kapsamı, öncelik ihlali, makine çakışması ve amaç bütünlüğünü bağımsız hesaplayacak şekilde genişletildi. OPTIMAL durumlarda `_mint_exact_execution_proof` korunurken FEASIBLE ve sahte aday durumlarında anti-elevation güvencesi sağlandı. Intake, `/v1/solve`, `/v1/solve-intake` API rotaları ve güvenli CSV dışa aktarımı (`export_scheduling_csv`) entegre edildi. ChatGPT REWORK kapsamında: intake tarihsel `operations` -> `jobs` eşanlamlısı geriye dönük uyumluluğu, modern `Operation` nesnesiyle ayrımı ve çelişkili/belirsiz alan kombinasyonlarının fail-closed reddi doğrulanarak test paketi 19 hedefli teste genişletildi.
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -73,13 +80,13 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ## 2. Doğrulanmış Test Kanıtları (P3/S3, P3/S2, P3/S1 ve Tarihsel P2-B)
 
-**P3/S3 güncel tam regresyon kanıtı (2026-11-04):** `task/p3-s3-multi-operation` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1310 PASS / 1 SKIP / 0 FAIL** (549.64 s) verdi:
-- **Toplam Test:** 1311
-- **Başarılı (PASS):** 1310
+**P3/S3 güncel tam regresyon kanıtı (2026-11-04):** `task/p3-s3-multi-operation` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1313 PASS / 1 SKIP / 0 FAIL** (535.00 s) verdi:
+- **Toplam Test:** 1314
+- **Başarılı (PASS):** 1313
 - **Atlanan (SKIP):** 1 (`tests/test_openai_live.py` — harici canlı API anahtarı gerekmediği için beklenen atlama)
 - **Başarısız (FAIL):** **0**
-- **P3/S3 Hedef Testleri (`tests/test_p3_s3_multi_operation.py`):** 16/16 PASS (3-4 aşamalı doğrusal rota, esnek makine uygunluğu, paylaşımlı makinelerde NoOverlap, işler arası öncelik bağımlılıkları, takvimli bakım/horizon kısıtları, due date ve ağırlıklı gecikme optimizasyonu, döngü tespiti ve bilinmeyen ID fail-closed retleri, bağımsız validator öncelik ihlali denetimi, OPTIMAL ve injected anti-elevation kanıt güvencesi, intake modelleme, güvenli CSV dışa aktarımı, `/v1/solve` ve `/v1/solve-intake` HTTP API rotaları, eski tek operasyonlu problemlerin tam geriye uyumluluk regresyonu).
-- **Hedef Regresyon Testleri:** **151/151 PASS** (`tests/test_p3_s3_multi_operation.py`: 16/16, `tests/test_p3_s2_due_dates_tardiness.py`: 17/17, `tests/test_p3_s1_cpsat_scheduling.py`: 16/16, `tests/test_scheduling.py`: 46/46, `tests/test_scheduling_csv_export.py`: 15/15, `tests/test_intake.py`: 41/41).
+- **P3/S3 Hedef Testleri (`tests/test_p3_s3_multi_operation.py`):** 19/19 PASS (3-4 aşamalı doğrusal rota, esnek makine uygunluğu, paylaşımlı makinelerde NoOverlap, işler arası öncelik bağımlılıkları, takvimli bakım/horizon kısıtları, due date ve ağırlıklı gecikme optimizasyonu, döngü tespiti ve bilinmeyen ID fail-closed retleri, bağımsız validator öncelik ihlali denetimi, OPTIMAL ve injected anti-elevation kanıt güvencesi, intake modelleme, güvenli CSV dışa aktarımı, `/v1/solve` ve `/v1/solve-intake` HTTP API rotaları, eski tek operasyonlu problemlerin tam geriye uyumluluk regresyonu; ChatGPT REWORK: tarihsel `operations` -> `jobs` string alias uyumluluğu, modern `Operation` nesnesi ayrımı, çelişkili/belirsiz alan kombinasyonlarının fail-closed reddi).
+- **Hedef Regresyon Testleri:** **154/154 PASS** (`tests/test_p3_s3_multi_operation.py`: 19/19, `tests/test_p3_s2_due_dates_tardiness.py`: 17/17, `tests/test_p3_s1_cpsat_scheduling.py`: 16/16, `tests/test_scheduling.py`: 46/46, `tests/test_scheduling_csv_export.py`: 15/15, `tests/test_intake.py`: 41/41).
 
 **P3/S2 tarihsel tam regresyon kanıtı (2026-11-03):** `task/TASK_P3_S2_DUE_DATES` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1294 PASS / 1 SKIP / 0 FAIL** (534.53 s) verdi:
 - **Toplam Test:** 1295
