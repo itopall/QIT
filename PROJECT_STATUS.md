@@ -4,7 +4,8 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
-- [ ] [P4/S1] Gerçekçi sentetik üretim senaryoları, deterministik kabul testleri ve operatör UAT hazırlığı (Issue #86; Taslak PR açık; merge edilmedi)
+- [ ] [P4/S2] Ölçek, performans, bağımsız oracle ve CP-SAT çözüm kalitesi kıyaslamaları (Issue #88; Taslak PR açık; merge edilmedi)
+- [x] [P4/S1] Gerçekçi sentetik üretim senaryoları, deterministik kabul testleri ve operatör UAT hazırlığı (Issue #86; [Pull Request #87](https://github.com/itopall/QIT/pull/87) — MERGED via Commit `d02b0753a903f73bcb429aa98c898937a12c00bc`)
 - [x] [P4/S0] P3 kapanış denetimi, kanonik senkronizasyon ve P4 yol haritası (Issue #84; [Pull Request #85](https://github.com/itopall/QIT/pull/85) — MERGED via Commit `9bafdd4cc00b89673563f97664d162e43df3812b`)
 - [x] [P3/S5] Etkileşimli üretim Gantt çizelgesi ve What-If senaryo karşılaştırma paneli (Issue #82; [Pull Request #83](https://github.com/itopall/QIT/pull/83) — MERGED via Commit `9948a6594380afdccf7fdee0c69c8456d350e108`)
 - [x] [P3/S4] Sıralamaya bağlı makine hazırlık ve ürün değişim süreleri (Issue #80; [Pull Request #81](https://github.com/itopall/QIT/pull/81) — MERGED via Commit `0de1ab93ef9163d7f51eab79b96fd5578695411c`)
