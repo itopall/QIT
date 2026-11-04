@@ -3,7 +3,7 @@
 - **Durum:** QIT Solver MVP v0.1.0 (Yerel Pilot Sürüm Adayı — CONDITIONAL Pilot Hazırlığı; Issue #66) ve Hibrit Optimizasyon Platformu
 - **Kanonik Tarih:** 2026-11-04
 - **Otorite:** Tek kanonik çapraz-workstream gerçek durumu.
-- **origin/main HEAD SHA:** `b8ad4ab987f9f90c06e96c388ecec50db3f41d4c` (PR #77 merge commit'i sonrası güncel HEAD)
+- **origin/main HEAD SHA:** `a4a63e4630bce629f15dfae3f351d53d44cfb616` (PR #79 merge commit'i sonrası güncel HEAD)
 
 ---
 
@@ -60,11 +60,17 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **Merge Commit SHA:** `b8ad4ab987f9f90c06e96c388ecec50db3f41d4c`
   - **Branch:** `docs/76-technical-references`
   - **İçerik:** `docs/technical_references.md` kalıcı teknik referans sistemi oluşturuldu; klasik ve kuantum literatür referansları, çoklu ajan (ChatGPT, Codex, Antigravity) doğrulama protokolü ve seçim matrisi kanonik kural setine entegre edildi.
-- **TASK_P3_S3_MULTI_OPERATION (Çok Operasyonlu İş Rotaları ve Öncelik Bağımlılıkları):** **IN REVIEW / DRAFT PR**.
-  - **Issue:** [Issue #78](https://github.com/itopall/QIT/issues/78) (`[P3/S3] Çok operasyonlu üretim çizelgeleme — birleşik mimari analiz ve uygulama`)
-  - **PR:** [Pull Request #79](https://github.com/itopall/QIT/pull/79) (`[P3/S3] Çok operasyonlu üretim çizelgeleme — birleşik mimari analiz ve uygulama (#78)` — AÇIK VE TASLAK / DRAFT)
+- **TASK_P3_S3_MULTI_OPERATION (Çok Operasyonlu İş Rotaları ve Öncelik Bağımlılıkları):** **ACCEPTED / MERGED**.
+  - **Issue:** [Issue #78](https://github.com/itopall/QIT/issues/78) (`[P3/S3] Çok operasyonlu üretim çizelgeleme — birleşik mimari analiz ve uygulama` — CLOSED)
+  - **PR:** [Pull Request #79](https://github.com/itopall/QIT/pull/79) (`[P3/S3] Çok operasyonlu üretim çizelgeleme — birleşik mimari analiz ve uygulama (#78)` — MERGED)
+  - **Merge Commit SHA:** `a4a63e4630bce629f15dfae3f351d53d44cfb616`
   - **Branch:** `task/p3-s3-multi-operation`
   - **İçerik:** Çok operasyonlu iş rotaları ve operasyonlar arası öncelik bağımlılıkları (`end(A) <= start(B)`). Minimal ve geriye uyumlu `Operation` modeli, top-level `dependencies`/`precedences` ve job-level `routes` desteği eklendi; tek operasyonlu mevcut problemler hiçbir davranış değişikliği olmadan korundu. DFS tabanlı döngü denetleyicisi ile doğrudan ve dolaylı döngüler, öz-döngüler, bilinmeyen operasyon/iş/makine referansları, operasyonsuz işler ve negatif/sıfır süreler fail-closed olarak reddedildi. CP-SAT çözücüsünde operasyon düzeyinde NewOptionalIntervalVar ve AddNoOverlap kısıtları, operasyon takvim pencereleri, operasyon öncelikleri ve iş düzeyi tamamlama zamanı ($C_j = \max_{o \in O_j} end_o$) modellendi; makespan, toplam gecikme ve ağırlıklı gecikme amaç fonksiyonları uçtan uca korundu. Bağımsız `validate_scheduling_candidate` doğrulayıcısı operasyon kapsamı, öncelik ihlali, makine çakışması ve amaç bütünlüğünü bağımsız hesaplayacak şekilde genişletildi. OPTIMAL durumlarda `_mint_exact_execution_proof` korunurken FEASIBLE ve sahte aday durumlarında anti-elevation güvencesi sağlandı. Intake, `/v1/solve`, `/v1/solve-intake` API rotaları ve güvenli CSV dışa aktarımı (`export_scheduling_csv`) entegre edildi. ChatGPT REWORK kapsamında: intake tarihsel `operations` -> `jobs` eşanlamlısı geriye dönük uyumluluğu, modern `Operation` nesnesiyle ayrımı ve çelişkili/belirsiz alan kombinasyonlarının fail-closed reddi doğrulanarak test paketi 19 hedefli teste genişletildi.
+- **TASK_P3_S4_SETUP_TIMES (Sıralamaya Bağlı Makine Hazırlık ve Ürün Değişim Süreleri):** **IN REVIEW / DRAFT PR**.
+  - **Issue:** [Issue #80](https://github.com/itopall/QIT/issues/80) (`[P3/S4] Sıralamaya bağlı makine hazırlık ve ürün değişim süreleri (sequence-dependent setup/changeover times)`)
+  - **PR:** Taslak PR (`task/p3-s4-setup-times` — AÇIK VE TASLAK / DRAFT)
+  - **Branch:** `task/p3-s4-setup-times`
+  - **İçerik:** Sıralamaya bağlı makine hazırlık/ürün değişim süreleri (sequence-dependent setup/changeover times) ve aile bazlı geçiş matrisleri. Kanonik `SchedulingProblem` ve `Operation` modellerine `setup_times`, `setup_families`, `initial_setup_times` (ve `changeover_times`, `setup_matrix`, `job_families`, `families`, `initial_setup` alias'ları) eklendi; negatif/NaN/Inf süreler, bilinmeyen makine/aileler, eksik geçişler, aile etiketi eksiklikleri ve çelişkili alias'lar fail-closed `ProblemValidationError` ile engellendi. CP-SAT motorunda her makine için opsiyonel dummy başlangıç düğümü ve self-loop'lar ile `AddCircuit` alt-tursuz ardışıklık kısıtları, opsiyonel geçiş süreleri (`op_start[j] >= op_end[i] + setup[i, j]`) ve ilk operasyon hazırlık süreleri (`op_start[j] >= init_setup[j]`) modellendi. Bağımsız `validate_scheduling_candidate` doğrulayıcısı makinedeki ardışık işler arasında `start_j - end_i >= setup`, ilk iş için `start_0 >= init_setup` ve bakım/takvim aralıklarıyla çakışmazlık (`[start - setup, start]` bakım pencereleriyle çakışamaz) kurallarını denetleyecek şekilde genişletildi; `total_setup_time`, `setup_times_by_machine` ve `op_setup_times` metrikleri eklendi. Yalnızca gerçek OPTIMAL durumlarda kanıt mintleme korundu, FEASIBLE ve sahte kanıtlarda anti-elevation güvencesi sağlandı. Intake, `/v1/solve` HTTP API rotaları, adapter routing ve `scheduling_service` entegrasyonu tamamlandı. Geriye dönük uyumluluk %100 korundu.
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -78,9 +84,17 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ---
 
-## 2. Doğrulanmış Test Kanıtları (P3/S3, P3/S2, P3/S1 ve Tarihsel P2-B)
+## 2. Doğrulanmış Test Kanıtları (P3/S4, P3/S3, P3/S2, P3/S1 ve Tarihsel P2-B)
 
-**P3/S3 güncel tam regresyon kanıtı (2026-11-04):** `task/p3-s3-multi-operation` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1313 PASS / 1 SKIP / 0 FAIL** (535.00 s) verdi:
+**P3/S4 güncel tam regresyon kanıtı (2026-11-04):** `task/p3-s4-setup-times` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1332 PASS / 1 SKIP / 0 FAIL** (525.99 s) verdi:
+- **Toplam Test:** 1333
+- **Başarılı (PASS):** 1332
+- **Atlanan (SKIP):** 1 (`tests/test_openai_live.py` — harici canlı API anahtarı gerekmediği için beklenen atlama)
+- **Başarısız (FAIL):** **0**
+- **P3/S4 Hedef Testleri (`tests/test_p3_s4_setup_times.py`):** 19/19 PASS (asimetrik setup süreleri ve sıralama etkisi, aynı ailede sıfır setup, makineye bağlı setup süreleri, ilk operasyon başlangıç setup'ı, çok operasyonlu 2 iş ve öncelik-setup etkileşimi, setup süresinden kaçınmak için alternatif makine tercihi, takvim ve bakım çakışmazlığı, teslim tarihi ve ağırlıklı gecikme optimizasyonu, horizon aşımı infeasible ret, negatif/NaN/Inf fail-closed ret, bilinmeyen makine fail-closed ret, eksik geçiş matrisi fail-closed ret, eksik aile etiketi fail-closed ret, çelişkili alias girdi ret, bağımsız validatör ihlal tespiti, sahte optimallik proof anti-elevation, geriye uyumluluk ve oracle CP-SAT vs Exact karşılaştırması, intake ve `/v1/solve` HTTP API entegrasyonu).
+- **Hedef Regresyon Testleri:** **132/132 PASS** (`tests/test_p3_s4_setup_times.py`: 19/19, `tests/test_p3_s3_multi_operation.py`: 19/19, `tests/test_p3_s2_due_dates_tardiness.py`: 17/17, `tests/test_p3_s1_cpsat_scheduling.py`: 16/16, `tests/test_scheduling.py`: 46/46, `tests/test_scheduling_csv_export.py`: 15/15).
+
+**P3/S3 tarihsel tam regresyon kanıtı (2026-11-04):** `task/p3-s3-multi-operation` dalı üzerinde `python3 -m pytest -q tests/` koşumu **1313 PASS / 1 SKIP / 0 FAIL** (535.00 s) verdi:
 - **Toplam Test:** 1314
 - **Başarılı (PASS):** 1313
 - **Atlanan (SKIP):** 1 (`tests/test_openai_live.py` — harici canlı API anahtarı gerekmediği için beklenen atlama)
@@ -165,7 +179,7 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   - **WP7 Güvenlik & İzolasyon:** C5.2-B sentetik kapsamı kapatıldı ([`DEC-0024`](sources/decisions/DEC-0024-m3-wp7-c5-2b-synthetic-proof-persistence.md)); saf doğrulayıcılar (M7A) kabul edildi ([`DEC-0026`](sources/decisions/DEC-0026-m3-wp7-m7a-pure-verifiers-acceptance.md)). Bağımsız kurumsal güvenlik denetimi ([`DEC-0023`](sources/decisions/DEC-0023-m3-wp7-asymmetric-cleanup-proof-architecture.md)) ve üretim geçişi beklemededir.
 - **Milestone L4 (Klasik CP-SAT Seçimi):** **ACCEPTED / CLOSED** ([`DEC-0032`](sources/decisions/DEC-0032-milestone-l4-closure-and-product-roadmap.md)). Hibrit ayrıştırma ve benchmarking sonucunda CP-SAT varsayılan üretim çözücüsü olarak seçildi.
 - **Milestone P1 (Pilot Doğrulama):** **ACCEPTED / CLOSED** ([`DEC-0033`](sources/decisions/DEC-0033-milestone-p1-closure-and-scope-acceptance.md)).
-- **Kalıcı Teknik Referans Sistemi:** **IN REVIEW / DRAFT PR** ([Issue #76](https://github.com/itopall/QIT/issues/76), [Pull Request #77](https://github.com/itopall/QIT/pull/77), dal: `docs/76-technical-references`). [`docs/technical_references.md`](docs/technical_references.md) belgesi ile onaylanmış 6 harici kuantum ve hibrit optimizasyon referans deposu (`ShisheerKaushik24/Quantum_projects`, `indrag49/QGameTheory`, `qosf/awesome-quantum-software`, `quantumlib/Cirq`, `PennyLaneAI/pennylane`, `AlexKrasnok/quantum-computing-lectures`) görev odaklı seçici inceleme, lisans doğrulama ve kod/bağımlılık dokunulmazlığı ilkeleriyle belgelendi. `OSUrobotics/apple-harvest` kesinlikle kapsam dışı bırakıldı; üretim çizelgeleme önceliği ve sıfır kuantum avantajı iddiası ilkesi korundu.
+- **Kalıcı Teknik Referans Sistemi:** **ACCEPTED / MERGED** ([Issue #76](https://github.com/itopall/QIT/issues/76), [Pull Request #77](https://github.com/itopall/QIT/pull/77), Merge Commit SHA: `b8ad4ab987f9f90c06e96c388ecec50db3f41d4c`). [`docs/technical_references.md`](docs/technical_references.md) belgesi ile onaylanmış 6 harici kuantum ve hibrit optimizasyon referans deposu (`ShisheerKaushik24/Quantum_projects`, `indrag49/QGameTheory`, `qosf/awesome-quantum-software`, `quantumlib/Cirq`, `PennyLaneAI/pennylane`, `AlexKrasnok/quantum-computing-lectures`) görev odaklı seçici inceleme, lisans doğrulama ve kod/bağımlılık dokunulmazlığı ilkeleriyle belgelendi. `OSUrobotics/apple-harvest` kesinlikle kapsam dışı bırakıldı; üretim çizelgeleme önceliği ve sıfır kuantum avantajı iddiası ilkesi korundu.
 
 ---
 
@@ -175,6 +189,8 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 2. **P2-B/S2 Onay Kapısı:** `P2B_S2_TABULAR_WHATIF_GATE` (Issue #23 / PR #24 kapsamında kabul edilip merge edildi — `c640fec7e8b64f6b9f13da69894d06a80e761247`).
 3. **P2-B/S3 Onay Kapısı:** `P2B_S3_SCHEDULING_OPERATIONAL_EXPORT_GATE` (Issue #26 / PR #27 kapsamında kabul edilip merge edildi — `0e3f655453e75d33224401931c74fbc63f123d92`).
 4. **P2-B Pilot Dağıtım Hazırlığı Kapısı:** `P2B_PILOT_READINESS_CONDITIONAL_GATE` (Issue #66 salt-okunur denetim sonucu CONDITIONAL; yerel tek worker / 512 MiB tavanı / Issue #25 açık risk kısıtlarıyla).
-5. **M3 G-M3-4A H4.2 Normatif Onay Kapısı:** `G_M3_4A_H42_CLARIFICATION_HUMAN_APPROVAL_GATE` (H4.2 karar matrisi, D4 zorunlu telemetri kuralı ve ölçüm gürültüsü önerilerinin insan operatör incelemesi ve onayı; Issue #32, #33).
-6. **M3 Ayrık Araştırma ve Güvenlik Kapıları:** `C5_2_DURABLE_BINDING_DESIGN_GATE`, `DEC-0023_INDEPENDENT_SECURITY_AUDIT` ve henüz yetkilendirilmemiş olan `G_M3_4B_CAMPAIGN_AUTHORIZATION_GATE` (`NOT_AUTHORIZED / NOT_RUN`).
-7. **Kalıcı Teknik Referans Sistemi Onay Kapısı:** `DOCS_REF_SYSTEM_APPROVAL_GATE` (Issue #76 / PR #77 kapsamında onaylanmış 6 referans deposunun görev odaklı seçici inceleme protokolü; taslak PR açık olup insan operatör inceleme ve onayını beklemektedir).
+5. **P3/S3 Çok Operasyonlu Çizelgeleme Kapısı:** `P3_S3_MULTI_OPERATION_GATE` (Issue #78 / PR #79 kapsamında kabul edilip merge edildi — `a4a63e4630bce629f15dfae3f351d53d44cfb616`).
+6. **P3/S4 Setup/Changeover Süreleri Kapısı:** `P3_S4_SETUP_TIMES_GATE` (Issue #80 kapsamında sıralamaya bağlı makine hazırlık/ürün değişim süreleri modelleme, CP-SAT AddCircuit, bağımsız validatör ve API/test doğrulaması; Taslak PR inceleme aşamasında).
+7. **M3 G-M3-4A H4.2 Normatif Onay Kapısı:** `G_M3_4A_H42_CLARIFICATION_HUMAN_APPROVAL_GATE` (H4.2 karar matrisi, D4 zorunlu telemetri kuralı ve ölçüm gürültüsü önerilerinin insan operatör incelemesi ve onayı; Issue #32, #33).
+8. **M3 Ayrık Araştırma ve Güvenlik Kapıları:** `C5_2_DURABLE_BINDING_DESIGN_GATE`, `DEC-0023_INDEPENDENT_SECURITY_AUDIT` ve henüz yetkilendirilmemiş olan `G_M3_4B_CAMPAIGN_AUTHORIZATION_GATE` (`NOT_AUTHORIZED / NOT_RUN`).
+9. **Kalıcı Teknik Referans Sistemi Onay Kapısı:** `DOCS_REF_SYSTEM_APPROVAL_GATE` (Issue #76 / PR #77 kapsamında kabul edilip merge edildi — `b8ad4ab987f9f90c06e96c388ecec50db3f41d4c`).

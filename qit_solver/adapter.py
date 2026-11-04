@@ -81,8 +81,11 @@ class ExactReferenceAdapter(SolverAdapter):
                 can_solve=False,
                 reason=f"Unsupported problem type '{problem.problem_type}' for exact solver.",
             )
-        if problem.problem_type == "parallel_machine_scheduling" and estimate_exact_complexity(problem) > EXACT_SAFETY_BOUND:
-            return SolverCapability(False, f"Scheduling exact safety bound {EXACT_SAFETY_BOUND} exceeded")
+        if problem.problem_type == "parallel_machine_scheduling":
+            if getattr(problem, "has_multi_operations", lambda: False)():
+                return SolverCapability(False, "Exact reference does not support multi-operation scheduling; use cp_sat")
+            if estimate_exact_complexity(problem) > EXACT_SAFETY_BOUND:
+                return SolverCapability(False, f"Scheduling exact safety bound {EXACT_SAFETY_BOUND} exceeded")
         return SolverCapability(can_solve=True)
 
     def solve(
@@ -122,6 +125,11 @@ class ClassicalHeuristicAdapter(SolverAdapter):
                 can_solve=False,
                 reason=f"Unsupported problem type '{problem.problem_type}' for heuristic solver.",
             )
+        if problem.problem_type == "parallel_machine_scheduling":
+            if getattr(problem, "has_multi_operations", lambda: False)():
+                return SolverCapability(False, "Classical heuristic does not support multi-operation scheduling; use cp_sat")
+            if getattr(problem, "has_setup_times", lambda: False)():
+                return SolverCapability(False, "Classical heuristic does not support sequence-dependent setup times; use cp_sat")
         return SolverCapability(can_solve=True)
 
     def solve(

@@ -92,6 +92,9 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
     proc = None
     try:
         env = os.environ.copy()
+        worktree_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        current_pp = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = f"{worktree_root}:{current_pp}" if current_pp else worktree_root
         env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1",
                    RAYON_NUM_THREADS="1", MALLOC_ARENA_MAX="2")
         deadline = asyncio.get_running_loop().time() + config.timeout_seconds
@@ -99,6 +102,7 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
             launch = asyncio.create_task(asyncio.create_subprocess_exec(
                 sys.executable, "-m", "qit_solver.http_worker", stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                cwd=worktree_root,
                 start_new_session=True, preexec_fn=lambda: _memory_limit(config.memory_mb), env=env))
             try:
                 proc = await asyncio.shield(launch)
