@@ -79,7 +79,10 @@ class BenchmarkRunResult:
     wall_clock_seconds: float
     cpu_user_seconds: float
     cpu_system_seconds: float
-    peak_rss_mb: float
+    peak_rss_mb: float                     # Process cumulative high-water mark RSS in MiB (from ru_maxrss)
+    process_max_rss_mb: float              # Explicit alias: cumulative process high-water mark
+    per_run_rss_status: str                # Isolated per-run RSS is NOT_AVAILABLE in single-process suite
+    memory_measurement_scope: str          # PROCESS_CUMULATIVE_HIGH_WATER_MARK
 
     # Solver metrics & contract
     solver_status: str                     # OPTIMAL, FEASIBLE, INFEASIBLE, TIMEOUT_UNKNOWN, VALIDATION_ERROR
@@ -296,6 +299,25 @@ def evaluate_oracle(
 ) -> Tuple[str, Optional[float], str]:
     """Run independent exact reference exhaustive solver on eligible small instances.
 
+    Algorithm Independence:
+        Uses `solve_scheduling_exact`, which executes an exhaustive permutation and assignment
+        search (brute-force enumeration) over all valid job orderings and machine allocations.
+        It is completely independent of OR-Tools CP-SAT and does not use constraint programming propagators.
+
+    Shared Failure Surfaces (Ortak Hata Yüzeyleri):
+        Both solvers share the underlying problem representation (`SchedulingProblem`), input parsing
+        (`parse_problem_dict`), and solution candidate validation (`validate_scheduling_candidate`).
+        A defect or misinterpretation in shared calendar definitions, duration arithmetic, or setup matrix
+        structures would affect both pipelines simultaneously.
+
+    Scale and Complexity Bounds:
+        Exhaustive search complexity grows as O(J! * M^J) and is strictly bounded by `safety_bound`
+        (default EXACT_SAFETY_BOUND = 250,000 states). Thus, oracle cross-validation is only viable
+        for small, single-operation instances (e.g. 4-5 jobs, 1-2 machines). Multi-operation DAGs
+        and medium/large production instances are out of scope (NOT_SUPPORTED); 15/15 MATCH confirms
+        exact agreement on supported small instances but is NOT an absolute correctness proof for
+        large-scale production CP-SAT schedules.
+
     Returns:
         (oracle_status, oracle_objective, oracle_notes)
         - oracle_status: 'OPTIMAL', 'INFEASIBLE', 'NOT_SUPPORTED', 'ERROR'
@@ -381,6 +403,9 @@ def execute_single_benchmark(
             cpu_user_seconds=cpu_user,
             cpu_system_seconds=cpu_sys,
             peak_rss_mb=peak_rss,
+            process_max_rss_mb=peak_rss,
+            per_run_rss_status="NOT_AVAILABLE",
+            memory_measurement_scope="PROCESS_CUMULATIVE_HIGH_WATER_MARK",
             solver_status="VALIDATION_ERROR",
             is_optimal=None,
             reported_objective=None,
@@ -521,6 +546,9 @@ def execute_single_benchmark(
         cpu_user_seconds=cpu_user,
         cpu_system_seconds=cpu_sys,
         peak_rss_mb=peak_rss,
+        process_max_rss_mb=peak_rss,
+        per_run_rss_status="NOT_AVAILABLE",
+        memory_measurement_scope="PROCESS_CUMULATIVE_HIGH_WATER_MARK",
         solver_status=solver_status,
         is_optimal=is_optimal,
         reported_objective=reported_obj,
@@ -718,8 +746,9 @@ def build_default_benchmark_matrix(seeds: Sequence[int] = DEFAULT_BENCHMARK_SEED
 
 
 def get_system_environment_info() -> Dict[str, Any]:
-    """Capture precise hardware, OS, Python, and OR-Tools versions."""
+    """Capture precise hardware, OS, Python, and OR-Tools versions, along with memory telemetry scopes."""
     import ortools
+    soft_as, hard_as = resource.getrlimit(resource.RLIMIT_AS)
     return {
         "os": platform.system(),
         "platform_release": platform.release(),
@@ -730,6 +759,15 @@ def get_system_environment_info() -> Dict[str, Any]:
         "ortools_version": getattr(ortools, "__version__", "UNKNOWN"),
         "provenance": PROVENANCE_TAG,
         "captured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "rlimit_as_soft_bytes": soft_as,
+        "rlimit_as_hard_bytes": hard_as,
+        "memory_measurement_scope": "PROCESS_CUMULATIVE_HIGH_WATER_MARK",
+        "memory_telemetry_notes": (
+            "ru_maxrss reports cumulative process-wide high-water mark resident set size (RSS). "
+            "Isolated per-run memory is NOT_AVAILABLE in single-process mode. "
+            "Linux RLIMIT_AS 512 MiB virtual address ceiling is strictly enforced for HTTP solver child processes "
+            "(qit_solver/sub_process_executor.py, tests/test_task20_execution.py); it is not applied to this standalone benchmark runner."
+        ),
     }
 
 
@@ -830,7 +868,7 @@ def export_benchmark_results_csv(results: Sequence[BenchmarkRunResult | Dict[str
     fieldnames = list(row_dict.keys())
 
     with open(p, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         for item in results:
             if isinstance(item, BenchmarkRunResult):
@@ -883,8 +921,8 @@ def generate_benchmark_markdown_report(results_dict: Dict[str, Any]) -> str:
         "### B. Minimizasyon Gap Formülü",
         "Tüm çizelgeleme amaçları (`makespan`, `min_total_tardiness`, `min_weighted_tardiness`) minimizasyon problemleridir. CP-SAT motorunun ürettiği dual/gevşetme alt sınırı $B$ (`best_objective_bound`) ve primal çözüm değeri $Z$ (`reported_objective`) için:",
         "",
-        "- **Mutlak Boşluk (Absolute Gap):** $\\Delta = Z - B$",
-        "- **Yüzdesel Boşluk (Relative Gap %):** $\\Delta_{\\%} = \\frac{Z - B}{Z} \\times 100\\% \\quad (Z > 0)$",
+        r"$$\Delta = Z - B, \quad \Delta_{\%} = \frac{Z - B}{Z} \times 100\% \quad (Z > 0)$$",
+        "",
         "- Eğer $Z = 0$ veya durum `OPTIMAL` ise: $\\Delta = 0.0$, $\\Delta_{\\%} = 0.0\\%$.",
         "- Eğer $B$ çözücü tarafından üretilemediyse veya problem çözülemediyse: Gap değeri **ASLA uydurulmaz**, açıkça `NOT_AVAILABLE` olarak işaretlenir.",
         "",
@@ -919,7 +957,7 @@ def generate_benchmark_markdown_report(results_dict: Dict[str, Any]) -> str:
         "",
         "## 4. Ölçek ve Performans Matrisi Özeti",
         "",
-        "| Katman (Tier) | İş / Makine | Bütçe | Koşu | Statü Dağılımı | Ort. Süre (s) | Ort. Bellek (MiB) | Ort. Gap % | Bağımsız Validatör |",
+        "| Katman (Tier) | İş / Makine | Bütçe | Koşu | Statü Dağılımı | Ort. Süre (s) | Süreç Tepe RSS (MiB)* | Ort. Gap % | Bağımsız Validatör |",
         "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ])
 
@@ -945,22 +983,31 @@ def generate_benchmark_markdown_report(results_dict: Dict[str, Any]) -> str:
         sample = items[0]
         jobs_m = f"{sample.get('num_jobs')}j / {sample.get('num_machines')}m"
 
-        val_ok = all(x.get("validation_status") in ("VALID", "NOT_APPLICABLE") for x in items)
-        val_str = "100% VALID" if val_ok else "FAIL_DETECTED"
+        if tier == "invalid":
+            val_str = "INPUT_REJECTED (FAIL-CLOSED)"
+        elif tier == "infeasible":
+            val_str = "N/A (PROVEN_INFEASIBLE)"
+        else:
+            all_valid = all(x.get("validation_status") == "VALID" for x in items if x.get("solver_status") in ("OPTIMAL", "FEASIBLE"))
+            val_str = "100% VALID" if all_valid else "FAIL_DETECTED"
 
         lines.append(f"| **{tier.upper()}** | {jobs_m} | `{prof}` | {total_items} | {st_dist} | {avg_time:.3f}s | {avg_rss:.1f} MiB | {avg_gap_str} | {val_str} |")
 
     lines.extend([
         "",
+        r"* *Not: \"Süreç Tepe RSS\" sütunu, tek Python sürecinde sıralı yürütülen testlerin kümülatif en yüksek bellek kullanımını (`ru_maxrss`) gösterir; süreç içi koşu bazlı izole bellek tahsisatı `NOT_AVAILABLE`'dır. Linux `RLIMIT_AS` 512 MiB sanal bellek tavanı ise HTTP alt-süreç worker mimarisi için geçerlidir (bkz. Bölüm 5).*",
+        "",
         "---",
         "",
         "## 5. Bilimsel Sınırlar, Riskler ve Kanıt Güvencesi",
         "",
-        "1. **Sentetik Doğrulama Sınırı:** Bu benchmarklar deterministik sentetik üretim verileri ile gerçekleştirilmiştir. Gerçek fabrika verimi veya müşteri tesis performansı iddia edilmez.",
-        "2. **Kuantum Avantajı Durumu:** Bu çalışmada hiçbir kuantum işlemci (QPU) veya simülatör hızlanması iddiası bulunmamaktadır; kuantum optimizasyonu küçük modellerde tamamen deneysel araştırma kapsamındadır.",
-        "3. **FEASIBLE ≠ OPTIMAL:** `large` katmanda dar zaman kütüğünde (`tight` 0.5s) elde edilen çözümler `FEASIBLE` olarak işaretlenmiş, pozitif gap kaydedilmiş ve hiçbir zaman kanıtlanmış optimum olarak etiketlenmemiştir.",
-        "4. **Açık Kusurlar:** Issue #25 (128 MiB worker timeout) ve Issue #66 (pilot CONDITIONAL) bağımsız açık durumlarını korumaktadır; bu benchmark onları kapatmaz.",
-        "5. **UAT Durumu:** İnsan operatör UAT durumu `NOT_RUN` olarak kalmaya devam etmektedir.",
+        "1. **Sentetik Doğrulama ve İzolasyon Sınırı:** Bu benchmarklar deterministik sentetik üretim verileri ile gerçekleştirilmiştir. Gerçek fabrika verimi veya müşteri tesis performansı iddia edilmez. İlk koşu (warm-up) modül import ve OR-Tools C++ kütüphanelerinin bağlanması nedeniyle ek yük içerebilir; sabit deterministik tohumlar tekrarlanabilirliği sağlar.",
+        "2. **Bellek Telemetrisi ve Kaynak Sınırları (RSS vs RLIMIT_AS):** Ölçülen bellek telemetrisi (`ru_maxrss`), Python sürecinin kümülatif işlem tepe değeridir (high-water mark). Tek süreçli harness koşusunda koşu başına izole RSS ölçümü `NOT_AVAILABLE` olarak etiketlenmiştir. Depoda belirtilen 512 MiB `RLIMIT_AS` sanal bellek tavanı, HTTP servisinin her bir solver alt sürecine (`qit_solver/sub_process_executor.py`) uygulanmakta olup `tests/test_task20_execution.py` ile bağımsız olarak doğrulanmıştır; bu bağımsız benchmark yürütücüsüne sanal adres tavanı dayatılmamıştır.",
+        "3. **Oracle Bağımsızlığı ve Kıyas Sınırları:** Bağımsız referans oracle (`solve_scheduling_exact`), CP-SAT'tan bağımsız türevsiz tam permütasyon arama algoritmasıdır. Ancak her iki çözücü ortak girdi ayrıştırıcı (`parse_problem_dict` / `SchedulingProblem`) ve çözüm validatörünü (`validate_scheduling_candidate`) paylaşır; dolayısıyla ortak hata yüzeyleri mevcuttur. Tam arama karmaşıklığı nedeniyle 15/15 MATCH başarımı yalnızca küçük sentetik problemler (4-5 iş, 1-2 makine) için geçerli olup büyük ölçekli üretim problemleri için CP-SAT doğruluk kanıtı teşkil etmez.",
+        "4. **FEASIBLE ≠ OPTIMAL ve Anti-Elevation Güvencesi:** `large` katmanda dar zaman kütüğünde (`tight` 0.5s) elde edilen çözümler `FEASIBLE` olarak işaretlenmiş, pozitif gap kaydedilmiş ve bağımsız validatör `VALID` onayı verse dahi hiçbir zaman `PROVEN_MODEL_OPTIMUM` seviyesine yükseltilmemiştir (`NOT_PROVEN`).",
+        "5. **Girdi Reddi ve Validasyon Ayrımı:** Negatif testlerdeki `VALIDATION_ERROR` durumları, model kurulmadan önce girdinin fail-closed olarak reddedilmesidir; geçerli bir çözüm adayının onaylanması (`VALID`) ile karıştırılmamalıdır.",
+        "6. **Kuantum Avantajı Durumu:** Bu çalışmada hiçbir kuantum işlemci (QPU) veya simülatör hızlanması iddiası bulunmamaktadır; kuantum optimizasyonu küçük modellerde tamamen deneysel araştırma kapsamındadır.",
+        "7. **Açık Kusurlar ve UAT:** Issue #25 (128 MiB worker timeout) ve Issue #66 (pilot CONDITIONAL) bağımsız açık durumlarını korumaktadır; operatör UAT durumu `NOT_RUN` olarak kalmaya devam etmektedir.",
     ])
 
     return "\n".join(lines) + "\n"

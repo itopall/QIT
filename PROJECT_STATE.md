@@ -100,16 +100,18 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
     - Operatör Kullanıcı Kabul Testi Kılavuzu ([`docs/OPERATOR_UAT_GUIDE.md`](docs/OPERATOR_UAT_GUIDE.md)): 8 maddelik uygulanabilir UAT kontrol listesi (insan operatör durumu: `NOT_RUN`).
     - Otomatik kabul testleri paketi (`tests/test_p4_s1_manufacturing_scenarios.py`): 10/10 PASS.
     - Hedef regresyon paketleri: 106/106 PASS (P3/S1–S5 + P4/S1), 74/74 PASS (çekirdek çizelgeleme ve karar), toplam 180 PASS.
-- **TASK_P4_S2_SCALE_BENCHMARKS (Ölçek, Performans, Bağımsız Oracle ve CP-SAT Çözüm Kalitesi Kıyaslamaları):** **IN REVIEW / DRAFT PR**.
+- **TASK_P4_S2_SCALE_BENCHMARKS (Ölçek, Performans, Bağımsız Oracle ve CP-SAT Çözüm Kalitesi Kıyaslamaları):** **IN REVIEW / DRAFT PR (#89)**.
   - **Issue:** [Issue #88](https://github.com/itopall/QIT/issues/88) (`[P4/S2] Ölçek, performans, bağımsız oracle ve CP-SAT çözüm kalitesi kıyaslamaları`)
+  - **PR:** [Pull Request #89](https://github.com/itopall/QIT/pull/89) (ChatGPT REWORK düzeltmeleri uygulandı; merge yapılmadı)
   - **Branch:** `task/88-cpsat-scale-benchmarks`
-  - **İçerik:**
+  - **İçerik ve REWORK Düzeltmeleri:**
     - Deterministik sentetik ölçek kıyaslama harness'ı (`qit_solver/scale_benchmark.py`, `scripts/run_p4_s2_scale_benchmarks.py`): 5 ölçek katmanı (`small`, `medium`, `large`, `infeasible`, `invalid`), 3 ayrı seed (42, 101, 20261104) ve 2 bütçe profili (`tight`=0.5s, `standard`=5.0s).
-    - Bağımsız kesin referans exhaustive oracle (`solve_scheduling_exact`): küçük ölçekli desteklenen tüm senaryolarda 15/15 %100 tam eşleşme (`MATCH`). Çok operasyonlu rotalar için `NOT_SUPPORTED` tespiti; sahte eşdeğerlik iddiası yok.
-    - `FEASIBLE ≠ OPTIMAL` katı kuralı ve minimizasyon gap formülü: $\Delta = Z - B$, $\Delta_{\%} = \frac{Z - B}{Z} \times 100\%$. Bound olmayan veya imkânsız durumlarda `NOT_AVAILABLE`. FEASIBLE durumundaki çözümler asla `PROVEN_MODEL_OPTIMUM` seviyesine yükseltilemez (anti-elevation güvencesi).
-    - Gerçek donanım ve kaynak telemetrisi: Linux x86_64, 20 CPU, duvar saati, kullanıcı/sistem CPU süresi ve tepe RSS bellek (524.1 MiB).
+    - Bellek telemetrisi düzeltmesi: Tek süreçte çalışan harness'ın bellek tüketimi süreç kümülatif tepe değeri (`PROCESS_CUMULATIVE_HIGH_WATER_MARK`) olarak etiketlendi; süreç içi koşu bazlı izole bellek tahsisatı `NOT_AVAILABLE` yapıldı. 512 MiB `RLIMIT_AS` sanal bellek tavanının HTTP worker alt süreçlerine özgü olduğu (`tests/test_task20_execution.py`) raporda ve ortam verilerinde netleştirildi.
+    - Bağımsız kesin referans exhaustive oracle (`solve_scheduling_exact`): küçük ölçekli desteklenen tüm senaryolarda 15/15 %100 tam eşleşme (`MATCH`). Çok operasyonlu rotalar ve arama uzayı sınırını aşan durumlar için `NOT_SUPPORTED` tespiti; sahte eşdeğerlik iddiası yok. Algoritma bağımsızlığı, ortak girdi/validatör hata yüzeyleri ve $O(J! \cdot M^J)$ arama alanı kısıtı belgelendi.
+    - `FEASIBLE ≠ OPTIMAL` katı kuralı ve minimizasyon gap formülü: $\Delta = Z - B$, $\Delta_{\%} = \frac{Z - B}{Z} \times 100\%$. Bound olmayan veya imkânsız durumlarda `NOT_AVAILABLE`. FEASIBLE durumundaki çözümler bağımsız validatör onayı alsa dahi asla `PROVEN_MODEL_OPTIMUM` seviyesine yükseltilemez (anti-elevation güvencesi; kontrollü, mocklu ve canlı testlerle doğrulandı).
+    - Negatif `VALIDATION_ERROR` durumları için raporda "100% VALID" yerine açıkça `INPUT_REJECTED (FAIL-CLOSED)` etiketlendi.
     - Ham kanıt dökümleri: `reports/p4_s2_scale_benchmark.json`, `reports/p4_s2_scale_benchmark.csv` ve detaylı `reports/p4_s2_scale_benchmark.md`.
-    - Otomatik test paketi: `tests/test_p4_s2_scale_benchmarks.py` (11/11 PASS). Hedef regresyon: 117/117 PASS.
+    - Otomatik test paketi: `tests/test_p4_s2_scale_benchmarks.py` (16/16 PASS). Hedef regresyon: 122/122 PASS, Tam suite: 1383 PASS.
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -125,32 +127,35 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ## 2. Doğrulanmış Test Kanıtları (P4/S2 Benchmark, P4/S1, P4/S0 Senkronizasyonu, P3/S1–S5 ve Tarihsel P2-B)
 
-**P4/S2 Bağımsız Doğrulama ve Benchmark Kanıtı (2026-11-04 — HEAD `d02b0753a903f73bcb429aa98c898937a12c00bc` üzerinde):**
-- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1378 passed, 1 skipped, 2 warnings in 550.59s (9m 10s)**
-  - PASS: 1378 test
+**P4/S2 Bağımsız Doğrulama ve Benchmark Kanıtı (2026-11-04 — HEAD `task/88-cpsat-scale-benchmarks` üzerinde, REWORK sonrası):**
+- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1383 passed, 1 skipped, 2 warnings in 549.17s (9m 09s)**
+  - PASS: 1383 test
   - SKIP: 1 test (`tests/test_openai_live.py:19` — `LIVE_NOT_RUN: requires OPENAI_API_KEY and QIT_RUN_OPENAI_LIVE=1`)
   - FAIL: 0
   - Warnings: 2 (httpx testclient deprecation uyarısı; test_task27ca_v2 zip duplicate name testi)
-- **Yeni P4/S2 Benchmark Testleri (`python3 -m pytest -v tests/test_p4_s2_scale_benchmarks.py`):** **11 passed in 0.61s (11/11 PASS)**
+- **Yeni P4/S2 Benchmark Testleri (`python3 -m pytest -v tests/test_p4_s2_scale_benchmarks.py`):** **16 passed in 0.60s (16/16 PASS)**
   - Deterministik problem jeneratörü testi (PASS)
   - Küçük örneklerde bağımsız kesin referans exhaustive oracle ile CP-SAT eşleşmesi (makespan ve weighted tardiness: 15/15 MATCH, %100 doğruluk) (PASS)
   - Çok operasyonlu rotalarda Oracle için açık NOT_SUPPORTED bildirimi ve sahte eşdeğerlik kurulmaması (PASS)
   - Güvenlik sınırını aşan durumlarda Oracle için açık NOT_SUPPORTED bildirimi (PASS)
   - İmkânsızlık (infeasible) durumunda CP-SAT ve Oracle tam uyumu (PASS)
   - Minimizasyon gap ve bound sözleşmesi; eksik bound durumunda NOT_AVAILABLE kuralı (PASS)
-  - FEASIBLE çözümlerde anti-elevation güvencesi (NOT_PROVEN; asla PROVEN_MODEL_OPTIMUM yapılamaz) (PASS)
+  - FEASIBLE çözümlerde anti-elevation güvencesi (kontrollü aday, monkeypatch harness ve canlı koşu testleri ile; asla PROVEN_MODEL_OPTIMUM yapılamaz) (3/3 PASS)
   - Hatalı/döngüsel verilerde fail-closed anında ret (PASS)
   - Çoklu tohum (42, 101, 20261104) ve 5 ölçek katmanı kapsamı (PASS)
   - JSON/CSV dışa aktarım ve şema bütünlüğü (PASS)
-- **P3/S1–S5 ve P4 Çizelgeleme Entegrasyon Paketi (`python3 -m pytest -q tests/test_p3_s*.py tests/test_p4_s1_manufacturing_scenarios.py tests/test_p4_s2_scale_benchmarks.py`):** **117 passed, 1 warning in 20.20s (117/117 PASS)**
-- **Çekirdek Çizelgeleme ve Karar Regresyonu (`python3 -m pytest -q tests/test_scheduling.py tests/test_scheduling_csv_export.py tests/test_decision.py tests/test_scenario_contract.py`):** **74 passed, 1 warning in 14.32s (74/74 PASS)**
+  - Markdown raporu negatif katman INPUT_REJECTED (FAIL-CLOSED) etiketlemesi (PASS)
+  - Oracle bağımsızlığı, ortak hata yüzeyleri ve ölçek sınırları dokümantasyon testi (PASS)
+  - Bellek telemetrisi kümülatif kapsamı ve RLIMIT_AS ayrımı testi (PASS)
+- **P3/S1–S5 ve P4 Çizelgeleme Entegrasyon Paketi (`python3 -m pytest -q tests/test_p3_s*.py tests/test_p4_s1_manufacturing_scenarios.py tests/test_p4_s2_scale_benchmarks.py`):** **122 passed, 1 warning in 19.96s (122/122 PASS)**
+- **Çekirdek Çizelgeleme ve Karar Regresyonu (`python3 -m pytest -q tests/test_scheduling.py tests/test_scheduling_csv_export.py tests/test_decision.py tests/test_scenario_contract.py`):** **74 passed, 1 warning in 14.38s (74/74 PASS)**
 - **Gerçekleştirilen Ölçek Kıyaslama Koşusu (`python3 scripts/run_p4_s2_scale_benchmarks.py`):**
-  - Toplam 96 ölçümlü koşu (25.268 saniye)
+  - Toplam 96 ölçümlü koşu (25.267 saniye)
   - Dağılım: 68 OPTIMAL, 10 FEASIBLE, 6 INFEASIBLE, 12 VALIDATION_ERROR
   - Oracle Eşleşme Oranı: 15/15 (%100.0 MATCH)
-  - Ortalama Tepe RSS: 524.1 MiB (512 MiB RLIMIT_AS seviyesinde stabil)
+  - Kümülatif Süreç Tepe RSS: 712.5 MiB (`ru_maxrss` tek süreçli çalıştırma high-water mark; koşu başına izole RSS `NOT_AVAILABLE`)
   - Ham kanıtlar: `reports/p4_s2_scale_benchmark.json`, `reports/p4_s2_scale_benchmark.csv`, `reports/p4_s2_scale_benchmark.md`
-- **Biçim ve Bütünlük:** `git diff --check origin/main`: PASS.
+- **Biçim ve Bütünlük:** `git diff --check origin/main`: **PASS (0 hata, temiz)**.
 
 **P4/S1 Bağımsız Doğrulama Kanıtı (2026-11-04 — HEAD `9bafdd4cc00b89673563f97664d162e43df3812b` üzerinde):**
 - **Tam Test Paketi (`python3 -m pytest -q tests/`):** **1367 passed, 1 skipped, 2 warnings in 558.81s (9m 18s)**

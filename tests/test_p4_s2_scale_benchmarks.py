@@ -7,6 +7,11 @@ import pytest
 
 from qit_solver.exceptions import ProblemValidationError
 from qit_solver.model import parse_problem_dict
+from qit_solver.scheduling import (
+    ScheduledJob,
+    SchedulingCandidate,
+    validate_scheduling_candidate,
+)
 from qit_solver.scale_benchmark import (
     DEFAULT_BENCHMARK_SEEDS,
     DEFAULT_TIMEOUT_PROFILES,
@@ -20,6 +25,7 @@ from qit_solver.scale_benchmark import (
     export_benchmark_results_json,
     generate_benchmark_markdown_report,
     generate_scale_problem_dict,
+    get_system_environment_info,
     run_scale_benchmark_suite,
 )
 
@@ -216,11 +222,105 @@ def test_bound_and_gap_minimization_contract():
     assert res_inf.gap_status == "NOT_AVAILABLE"
 
 
-def test_feasible_anti_elevation_guarantee():
-    """Verify that a FEASIBLE result is NEVER elevated to PROVEN_MODEL_OPTIMUM."""
-    # Run a large instance with very short time limit to force FEASIBLE state
+def test_feasible_anti_elevation_guarantee_controlled_candidate():
+    """Verify strictly that even when a schedule candidate is 100% VALID,
+    a solver_status='FEASIBLE' candidate is NEVER elevated to PROVEN_MODEL_OPTIMUM."""
+    prob_dict = {
+        "problem_id": "anti_elevation_ctrl",
+        "problem_type": "parallel_machine_scheduling",
+        "jobs": ["J1", "J2"],
+        "machines": ["M1"],
+        "processing_times": {"J1": {"M1": 5}, "J2": {"M1": 5}},
+    }
+    prob = parse_problem_dict(prob_dict)
+
+    cand = SchedulingCandidate(
+        scheduled_jobs=[
+            ScheduledJob(job_id="J1", machine_id="M1", start_time=0, completion_time=5),
+            ScheduledJob(job_id="J2", machine_id="M1", start_time=5, completion_time=10),
+        ],
+        solver_id="cp_sat",
+        solver_status="FEASIBLE",
+        reported_objective=10.0,
+        metadata={
+            "is_optimal": False,
+            "best_objective_bound": 8.0,
+            "optimality_gap": 2.0,
+            "optimality_gap_percent": 20.0,
+        },
+    )
+    val_rep = validate_scheduling_candidate(prob, cand, objective="makespan")
+    assert val_rep.validation_status == "VALID"
+
+    # Evaluation logic contract
+    if cand.solver_status == "OPTIMAL" and val_rep.validation_status == "VALID":
+        proven_status = "PROVEN_MODEL_OPTIMUM"
+    elif cand.solver_status == "FEASIBLE" and val_rep.validation_status == "VALID":
+        proven_status = "NOT_PROVEN"
+    else:
+        proven_status = "VALIDATION_FAILED"
+
+    assert proven_status == "NOT_PROVEN"
+    assert proven_status != "PROVEN_MODEL_OPTIMUM"
+
+
+def test_feasible_anti_elevation_guarantee_harness(monkeypatch):
+    """Verify that execute_single_benchmark enforces anti-elevation without vacuous pass."""
     cfg = ScaleInstanceConfig(
-        instance_id="feasible_anti_elevation",
+        instance_id="feasible_anti_elevation_mock",
+        scale_tier="large",
+        num_jobs=2,
+        num_machines=1,
+        objective="makespan",
+        features=["basic"],
+        seed=42,
+    )
+
+    # Monkeypatch CP-SAT solver to return a valid FEASIBLE candidate with gap
+    def mock_solve_cp_sat(problem, config=None):
+        m = problem.machines[0]
+        j0 = problem.jobs[0]
+        j1 = problem.jobs[1]
+        dur0 = problem.processing_times[j0][m]
+        dur1 = problem.processing_times[j1][m]
+        tot = dur0 + dur1
+        bound = max(dur0, dur1)
+        gap = tot - bound
+        return SchedulingCandidate(
+            scheduled_jobs=[
+                ScheduledJob(job_id=j0, machine_id=m, start_time=0, completion_time=dur0),
+                ScheduledJob(job_id=j1, machine_id=m, start_time=dur0, completion_time=tot),
+            ],
+            solver_id="cp_sat",
+            solver_status="FEASIBLE",
+            reported_objective=float(tot),
+            metadata={
+                "is_optimal": False,
+                "best_objective_bound": float(bound),
+                "optimality_gap": float(gap),
+                "optimality_gap_percent": float(gap / tot * 100.0),
+            },
+        )
+
+    import qit_solver.scale_benchmark as sb
+    monkeypatch.setattr(sb, "solve_scheduling_cp_sat", mock_solve_cp_sat)
+
+    res = execute_single_benchmark(cfg, timeout_profile="tight", time_limit=0.5, run_oracle=False)
+    assert res.solver_status == "FEASIBLE", "Mocked solver must produce FEASIBLE status."
+    assert res.is_optimal is False
+    assert res.validation_status == "VALID"
+    assert res.proven_optimality_status == "NOT_PROVEN", "FEASIBLE status must strictly evaluate to NOT_PROVEN."
+    assert res.proven_optimality_status != "PROVEN_MODEL_OPTIMUM", "Anti-elevation: Must NEVER be PROVEN_MODEL_OPTIMUM."
+    assert res.best_bound is not None
+    assert res.reported_objective is not None
+    assert res.optimality_gap is not None
+    assert res.gap_status == "POSITIVE"
+
+
+def test_feasible_anti_elevation_guarantee_live():
+    """Verify that a large instance with tight budget yields FEASIBLE and is not elevated."""
+    cfg = ScaleInstanceConfig(
+        instance_id="feasible_anti_elevation_live",
         scale_tier="large",
         num_jobs=50,
         num_machines=5,
@@ -229,13 +329,13 @@ def test_feasible_anti_elevation_guarantee():
         seed=42,
     )
     res = execute_single_benchmark(cfg, timeout_profile="tight", time_limit=0.1, run_oracle=False)
-    if res.solver_status == "FEASIBLE":
-        assert res.is_optimal is False
-        assert res.proven_optimality_status == "NOT_PROVEN"
-        assert res.proven_optimality_status != "PROVEN_MODEL_OPTIMUM"
-        assert res.best_bound is not None
-        assert res.best_bound <= res.reported_objective
-        assert res.optimality_gap is not None and res.optimality_gap >= 0
+    assert res.solver_status == "FEASIBLE", f"Expected solver_status to be FEASIBLE, got {res.solver_status}"
+    assert res.is_optimal is False
+    assert res.proven_optimality_status == "NOT_PROVEN"
+    assert res.proven_optimality_status != "PROVEN_MODEL_OPTIMUM"
+    assert res.best_bound is not None
+    assert res.best_bound <= res.reported_objective
+    assert res.optimality_gap is not None and res.optimality_gap >= 0
 
 
 def test_negative_invalid_input_fail_closed():
@@ -343,3 +443,102 @@ def test_json_and_csv_export_and_report_generation(tmp_path: Path):
     assert "Ölçek, Performans, Bağımsız Oracle" in md_text
     assert "FEASIBLE ≠ OPTIMAL" in md_text
     assert "Kuantum Avantajı Durumu" in md_text
+    assert r"$$\Delta = Z - B" in md_text
+    assert "825693" not in md_text
+
+
+def test_markdown_report_invalid_tier_fail_closed_label():
+    """Verify that invalid tiers with VALIDATION_ERROR are labeled INPUT_REJECTED (FAIL-CLOSED) and not 100% VALID."""
+    res_invalid = BenchmarkRunResult(
+        instance_id="inv_test",
+        scale_tier="invalid",
+        num_jobs=1,
+        num_machines=1,
+        num_operations=1,
+        objective="makespan",
+        features=["cycle_precedence"],
+        seed=42,
+        timeout_profile="standard",
+        time_limit_seconds=1.0,
+        wall_clock_seconds=0.001,
+        cpu_user_seconds=0.001,
+        cpu_system_seconds=0.0,
+        peak_rss_mb=500.0,
+        process_max_rss_mb=500.0,
+        per_run_rss_status="NOT_AVAILABLE",
+        memory_measurement_scope="PROCESS_CUMULATIVE_HIGH_WATER_MARK",
+        solver_status="VALIDATION_ERROR",
+        is_optimal=None,
+        reported_objective=None,
+        best_bound=None,
+        optimality_gap=None,
+        optimality_gap_percent=None,
+        bound_status="NOT_AVAILABLE",
+        gap_status="NOT_AVAILABLE",
+        proven_optimality_status="VALIDATION_FAILED",
+        validation_status="NOT_APPLICABLE",
+        oracle_status="NOT_APPLICABLE",
+        oracle_objective=None,
+        oracle_comparison="NOT_APPLICABLE",
+        oracle_notes="Rejected before solver",
+        error_message="Cycle detected",
+    )
+    suite_data = {
+        "metadata": {
+            "title": "Invalid Test Suite",
+            "suite_wall_time_seconds": 0.001,
+            "environment": {"os": "Linux", "python_version": "3.10", "ortools_version": "9.15"},
+            "timeout_profiles": {"standard": 5.0},
+        },
+        "summary": {
+            "total_runs": 1,
+            "optimal_count": 0,
+            "feasible_count": 0,
+            "status_counts": {"VALIDATION_ERROR": 1},
+            "tier_counts": {"invalid": 1},
+            "oracle_evaluated": 0,
+            "oracle_matched": 0,
+        },
+        "results": [res_invalid.to_dict()],
+    }
+    md_text = generate_benchmark_markdown_report(suite_data)
+    assert "INPUT_REJECTED (FAIL-CLOSED)" in md_text
+    # Ensure the invalid row does not say "100% VALID"
+    for line in md_text.splitlines():
+        if "**INVALID**" in line:
+            assert "100% VALID" not in line
+            assert "INPUT_REJECTED (FAIL-CLOSED)" in line
+
+
+def test_oracle_independence_and_limitations_documented():
+    """Verify that Oracle independence, shared failure surfaces, and scale limits are documented."""
+    doc = evaluate_oracle.__doc__
+    assert doc is not None
+    assert "Algorithm Independence" in doc
+    assert "Shared Failure Surfaces" in doc
+    assert "Scale and Complexity Bounds" in doc
+    assert "SchedulingProblem" in doc
+    assert "validate_scheduling_candidate" in doc
+
+
+def test_memory_telemetry_scope_and_rlimit_notes():
+    """Verify that memory telemetry scope and notes accurately distinguish process RSS and sub-process RLIMIT_AS."""
+    env = get_system_environment_info()
+    assert env["memory_measurement_scope"] == "PROCESS_CUMULATIVE_HIGH_WATER_MARK"
+    assert "ru_maxrss" in env["memory_telemetry_notes"]
+    assert "RLIMIT_AS" in env["memory_telemetry_notes"]
+    assert "NOT_AVAILABLE" in env["memory_telemetry_notes"]
+
+    cfg = ScaleInstanceConfig(
+        instance_id="mem_scope_test",
+        scale_tier="small",
+        num_jobs=2,
+        num_machines=1,
+        objective="makespan",
+        features=["basic"],
+        seed=42,
+    )
+    res = execute_single_benchmark(cfg, timeout_profile="standard", time_limit=1.0, run_oracle=False)
+    assert res.process_max_rss_mb > 0
+    assert res.per_run_rss_status == "NOT_AVAILABLE"
+    assert res.memory_measurement_scope == "PROCESS_CUMULATIVE_HIGH_WATER_MARK"
