@@ -648,3 +648,234 @@ def test_intake_and_http_api_with_setup_times():
     data_intake = resp_intake.json()
     assert data_intake["validation_status"] == "VALID"
     assert data_intake["objective_value"] == 23.0
+
+
+# ---------------------------------------------------------------------------
+# 16. ChatGPT REWORK: Working Window Boundaries & Calendar Non-Overlap Tests
+# ---------------------------------------------------------------------------
+def test_calendar_window_boundary_setup_start():
+    """Verify setup does not underflow or precede the start of an available window.
+
+    Machine M1 is only available in [10, 50].
+    Job J1 has duration 10 and initial setup 5.
+    If solver starts J1 at 10, setup would be [5, 10], which is outside the available window!
+    Solver must start J1 at >= 10 + 5 = 15, so setup [10, 15] is inside [10, 50].
+    """
+    problem = SchedulingProblem(
+        problem_id="p3_s4_rework_boundary",
+        problem_type="parallel_machine_scheduling",
+        jobs=["J1"],
+        machines=["M1"],
+        processing_times={"J1": {"M1": 10}},
+        setup_families={"J1": "A"},
+        initial_setup_times={"A": 5},
+        machine_calendars={"M1": {"available": [[10, 50]]}},
+        horizon=50,
+        time_unit="minute",
+    )
+    cand = solve_scheduling_cp_sat(problem)
+    assert cand.solver_status == "OPTIMAL"
+    sj = cand.scheduled_jobs[0]
+    assert sj.start_time >= 15
+    assert sj.setup_time == 5
+    assert sj.start_time - sj.setup_time >= 10
+
+    rep = validate_scheduling_candidate(problem, cand)
+    assert rep.validation_status == "VALID"
+
+
+def test_calendar_gap_between_windows_setup():
+    """Verify setup does not fall into non-working gaps between available windows.
+
+    Machine M1 has available windows [0, 15] and [25, 60] (gap [15, 25]).
+    J1 (dur 10, fam A), J2 (dur 10, fam B).
+    Setup A->B: 5.
+    J1 executes in window 0 [0, 10].
+    J2 is assigned to window 1. If J2 starts at 25, setup is [20, 25] which is in the gap!
+    Solver must place setup inside window 1, so J2 must start at >= 25 + 5 = 30.
+    """
+    problem = SchedulingProblem(
+        problem_id="p3_s4_rework_gap",
+        problem_type="parallel_machine_scheduling",
+        jobs=["J1", "J2"],
+        machines=["M1"],
+        processing_times={"J1": {"M1": 10}, "J2": {"M1": 10}},
+        setup_families={"J1": "A", "J2": "B"},
+        setup_times={"A": {"A": 0, "B": 5}, "B": {"A": 5, "B": 0}},
+        machine_calendars={"M1": {"available": [[0, 15], [25, 60]]}},
+        horizon=60,
+        time_unit="minute",
+    )
+    cand = solve_scheduling_cp_sat(problem)
+    assert cand.solver_status == "OPTIMAL"
+    sj1 = next(sj for sj in cand.scheduled_jobs if sj.job_id == "J1")
+    sj2 = next(sj for sj in cand.scheduled_jobs if sj.job_id == "J2")
+    assert sj1.start_time == 0
+    assert sj1.completion_time == 10
+    assert sj2.start_time >= 30
+    assert sj2.setup_time == 5
+    assert sj2.start_time - sj2.setup_time >= 25
+
+    rep = validate_scheduling_candidate(problem, cand)
+    assert rep.validation_status == "VALID"
+
+
+def test_calendar_window_too_small_for_setup_and_duration():
+    """Verify solver rejects a window that fits duration alone but cannot fit setup + duration.
+
+    Machine M1 has window 0 [0, 12] and window 1 [20, 50].
+    Job J1 has duration 10 and initial setup 5 (total 15 > 12).
+    Window 0 cannot fit 15, so solver must assign J1 to window 1.
+    """
+    problem = SchedulingProblem(
+        problem_id="p3_s4_rework_window_size",
+        problem_type="parallel_machine_scheduling",
+        jobs=["J1"],
+        machines=["M1"],
+        processing_times={"J1": {"M1": 10}},
+        setup_families={"J1": "A"},
+        initial_setup_times={"A": 5},
+        machine_calendars={"M1": {"available": [[0, 12], [20, 50]]}},
+        horizon=50,
+        time_unit="minute",
+    )
+    cand = solve_scheduling_cp_sat(problem)
+    assert cand.solver_status == "OPTIMAL"
+    sj = cand.scheduled_jobs[0]
+    assert sj.start_time >= 25
+    assert sj.setup_time == 5
+    assert sj.start_time - sj.setup_time >= 20
+
+    rep = validate_scheduling_candidate(problem, cand)
+    assert rep.validation_status == "VALID"
+
+
+def test_calendar_maintenance_intersection_with_successor_setup():
+    """Verify successor setup does not intersect maintenance even when job starts after maintenance.
+
+    M1: available [0, 60], maintenance [15, 25]. Windows: [0, 15] and [25, 60].
+    J1 (dur 12, fam A), J2 (dur 10, fam B). Setup A->B: 8.
+    J1 runs [0, 12] in window 0.
+    J2 runs in window 1. If J2 started at 28, setup would be [20, 28], intersecting [15, 25].
+    Solver must start J2 at >= 25 + 8 = 33, so setup is [25, 33] (free of maintenance).
+    """
+    problem = SchedulingProblem(
+        problem_id="p3_s4_rework_maint_succ",
+        problem_type="parallel_machine_scheduling",
+        jobs=["J1", "J2"],
+        machines=["M1"],
+        processing_times={"J1": {"M1": 12}, "J2": {"M1": 10}},
+        setup_families={"J1": "A", "J2": "B"},
+        setup_times={"A": {"A": 0, "B": 8}, "B": {"A": 8, "B": 0}},
+        machine_calendars={
+            "M1": {
+                "available": [[0, 60]],
+                "maintenance": [[15, 25]],
+            }
+        },
+        horizon=60,
+        time_unit="minute",
+    )
+    cand = solve_scheduling_cp_sat(problem)
+    assert cand.solver_status == "OPTIMAL"
+    sj2 = next(sj for sj in cand.scheduled_jobs if sj.job_id == "J2")
+    assert sj2.start_time >= 33
+    assert sj2.setup_time == 8
+    assert sj2.start_time - sj2.setup_time >= 25
+
+    rep = validate_scheduling_candidate(problem, cand)
+    assert rep.validation_status == "VALID"
+
+
+# ---------------------------------------------------------------------------
+# 17. ChatGPT REWORK: Fractional Setup Times Lossless Preservation
+# ---------------------------------------------------------------------------
+def test_fractional_setup_times_lossless_preservation():
+    """Verify non-integer fractional setup and changeover times are preserved losslessly.
+
+    Tests that compute_exact_integer_scaling preserves fractional values like 0.25, 1.5, 2.75,
+    without truncation to integer in the calendar-less path, and that independent validator
+    strictly confirms validity.
+    """
+    problem = SchedulingProblem(
+        problem_id="p3_s4_rework_fractional",
+        problem_type="parallel_machine_scheduling",
+        jobs=["J1", "J2"],
+        machines=["M1"],
+        processing_times={"J1": {"M1": 2.5}, "J2": {"M1": 3.75}},
+        setup_families={"J1": "A", "J2": "B"},
+        initial_setup_times={"A": 1.25, "B": 0.5},
+        setup_times={
+            "A": {"A": 0.0, "B": 2.25},
+            "B": {"A": 1.5, "B": 0.0},
+        },
+    )
+
+    # 1. Exact reference solve
+    cand_exact = solve_scheduling_exact(problem)
+    assert cand_exact.solver_status == "OPTIMAL"
+    rep_exact = validate_scheduling_candidate(problem, cand_exact)
+    assert rep_exact.validation_status == "VALID"
+
+    # 2. CP-SAT solve
+    cand_cpsat = solve_scheduling_cp_sat(problem)
+    assert cand_cpsat.solver_status == "OPTIMAL"
+    rep_cpsat = validate_scheduling_candidate(problem, cand_cpsat)
+    assert rep_cpsat.validation_status == "VALID"
+
+    # 3. Both must agree on exact makespan
+    assert math.isclose(cand_exact.reported_makespan, cand_cpsat.reported_makespan, rel_tol=1e-9)
+
+    # 4. Verify fractional setup times are preserved in ScheduledJob
+    for sj in cand_cpsat.scheduled_jobs:
+        assert isinstance(sj.setup_time, float)
+        assert sj.setup_time in (1.25, 0.5, 2.25, 1.5)
+        # Check start and completion are fractional as expected
+        assert not float(sj.start_time).is_integer() or sj.start_time == 0.0 or not float(sj.completion_time).is_integer()
+
+    # Sequence should be J2 (init 0.5 + 3.75 = 4.25) -> J1 (setup 1.5 + 2.5 = 8.25)
+    # vs J1 (init 1.25 + 2.5 = 3.75) -> J2 (setup 2.25 + 3.75 = 9.75).
+    # Optimal sequence is J2 -> J1 with makespan 8.25!
+    assert math.isclose(cand_cpsat.reported_makespan, 8.25, rel_tol=1e-9)
+
+
+# ---------------------------------------------------------------------------
+# 18. ChatGPT REWORK: Alternative Machine Selection with Setups & Calendars
+# ---------------------------------------------------------------------------
+def test_alternative_machine_selection_with_setup_and_calendars():
+    """Verify solver chooses alternative machine when one machine is blocked by setup + maintenance.
+
+    M1 has maintenance [5, 25] and initial setup 5 (cannot start until 30).
+    M2 has no maintenance, available [0, 50], initial setup 1 (starts at 1).
+    J1 (dur 10) should choose M2 to achieve much lower makespan (11 on M2 vs 40 on M1).
+    """
+    problem = SchedulingProblem(
+        problem_id="p3_s4_rework_alt_machine",
+        problem_type="parallel_machine_scheduling",
+        jobs=["J1"],
+        machines=["M1", "M2"],
+        processing_times={"J1": {"M1": 10, "M2": 10}},
+        setup_families={"J1": "A"},
+        initial_setup_times={"M1": {"A": 5}, "M2": {"A": 1}},
+        machine_calendars={
+            "M1": {
+                "available": [[0, 50]],
+                "maintenance": [[5, 25]],
+            },
+            "M2": {
+                "available": [[0, 50]],
+            },
+        },
+        horizon=50,
+        time_unit="minute",
+    )
+    cand = solve_scheduling_cp_sat(problem)
+    assert cand.solver_status == "OPTIMAL"
+    sj = cand.scheduled_jobs[0]
+    assert sj.machine_id == "M2"
+    assert sj.start_time == 1
+    assert sj.completion_time == 11
+    assert sj.setup_time == 1
+
+    rep = validate_scheduling_candidate(problem, cand)
+    assert rep.validation_status == "VALID"

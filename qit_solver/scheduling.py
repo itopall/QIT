@@ -1390,6 +1390,8 @@ def solve_scheduling_cp_sat(
             weight_scale = 1
             scaled_weights = {j: 1 for j in p.jobs}
 
+        op_machine_windows: Dict[Tuple[str, str], List[Tuple[Tuple[int, int], Any]]] = {}
+
         for op in ops:
             op_id = op.operation_id
             rel = int(op.release_time if op.release_time is not None else p.release(op.job_id))
@@ -1418,6 +1420,7 @@ def solve_scheduling_cp_sat(
                     machine_intervals[m].append(interval_var)
                     job_start_vars[op_id, m] = start_var
                     job_end_vars[op_id, m] = end_var
+                    op_machine_windows[op_id, m] = [(w, asgn)]
                 else:
                     min_start = min(max(w[0], rel) for _, w in fitting_windows)
                     max_end = max(min(w[1], horizon) for _, w in fitting_windows)
@@ -1431,14 +1434,17 @@ def solve_scheduling_cp_sat(
                     job_end_vars[op_id, m] = end_var
 
                     window_vars = []
+                    op_windows = []
                     for idx, w in fitting_windows:
                         w_var = model.NewBoolVar(f"w_{op_id}_{m}_{idx}")
                         window_vars.append(w_var)
+                        op_windows.append((w, w_var))
                         w_start = max(w[0], rel)
                         w_end = min(w[1], horizon)
                         model.Add(start_var >= w_start).OnlyEnforceIf(w_var)
                         model.Add(end_var <= w_end).OnlyEnforceIf(w_var)
                     model.Add(sum(window_vars) == asgn)
+                    op_machine_windows[op_id, m] = op_windows
 
             if not candidate_machines:
                 raise SolverExecutionError(
@@ -1469,10 +1475,16 @@ def solve_scheduling_cp_sat(
                     s0 = int(p.get_initial_setup(m, fam))
                     if s0 > 0:
                         model.Add(job_start_vars[op.operation_id, m] >= s0).OnlyEnforceIf(assigned[op.operation_id, m])
-                        for left, right in p.machine_calendars[m].get("maintenance", []):
-                            bm = model.NewBoolVar(f"init_maint_{op.operation_id}_{m}_{left}_{right}")
-                            model.Add(job_start_vars[op.operation_id, m] <= left).OnlyEnforceIf([assigned[op.operation_id, m], bm])
-                            model.Add(job_start_vars[op.operation_id, m] - s0 >= right).OnlyEnforceIf([assigned[op.operation_id, m], bm.Not()])
+                        rel = int(op.release_time if op.release_time is not None else p.release(op.job_id))
+                        dur = int(op.processing_times[m])
+                        for w, w_var in op_machine_windows.get((op.operation_id, m), []):
+                            if min(w[1], horizon) - max(w[0] + s0, rel) < dur:
+                                if w_var is assigned[op.operation_id, m]:
+                                    model.Add(assigned[op.operation_id, m] == 0)
+                                else:
+                                    model.Add(w_var == 0)
+                            else:
+                                model.Add(job_start_vars[op.operation_id, m] >= w[0] + s0).OnlyEnforceIf(w_var)
                     continue
 
                 K = len(cand_ops)
@@ -1491,10 +1503,16 @@ def solve_scheduling_cp_sat(
                     init_s = int(p.get_initial_setup(m, fam_i))
                     if init_s > 0:
                         model.Add(job_start_vars[op_i.operation_id, m] >= init_s).OnlyEnforceIf(b_0_i)
-                        for left, right in p.machine_calendars[m].get("maintenance", []):
-                            bm = model.NewBoolVar(f"init_maint_{op_i.operation_id}_{m}_{left}_{right}")
-                            model.Add(job_start_vars[op_i.operation_id, m] <= left).OnlyEnforceIf([b_0_i, bm])
-                            model.Add(job_start_vars[op_i.operation_id, m] - init_s >= right).OnlyEnforceIf([b_0_i, bm.Not()])
+                        rel_i = int(op_i.release_time if op_i.release_time is not None else p.release(op_i.job_id))
+                        dur_i = int(op_i.processing_times[m])
+                        for w, w_var in op_machine_windows.get((op_i.operation_id, m), []):
+                            if min(w[1], horizon) - max(w[0] + init_s, rel_i) < dur_i:
+                                if w_var is assigned[op_i.operation_id, m]:
+                                    model.Add(b_0_i == 0)
+                                else:
+                                    model.AddImplication(b_0_i, w_var.Not())
+                            else:
+                                model.Add(job_start_vars[op_i.operation_id, m] >= w[0] + init_s).OnlyEnforceIf([w_var, b_0_i])
 
                     b_i_0 = model.NewBoolVar(f"last_{op_i.operation_id}_{m}")
                     arcs.append((idx_i, 0, b_i_0))
@@ -1507,10 +1525,16 @@ def solve_scheduling_cp_sat(
                             s_val = int(p.get_setup_time(m, fam_i, fam_j))
                             model.Add(job_start_vars[op_j.operation_id, m] >= job_end_vars[op_i.operation_id, m] + s_val).OnlyEnforceIf(b_i_j)
                             if s_val > 0:
-                                for left, right in p.machine_calendars[m].get("maintenance", []):
-                                    bm = model.NewBoolVar(f"succ_maint_{op_i.operation_id}_{op_j.operation_id}_{m}_{left}_{right}")
-                                    model.Add(job_start_vars[op_j.operation_id, m] <= left).OnlyEnforceIf([b_i_j, bm])
-                                    model.Add(job_start_vars[op_j.operation_id, m] - s_val >= right).OnlyEnforceIf([b_i_j, bm.Not()])
+                                rel_j = int(op_j.release_time if op_j.release_time is not None else p.release(op_j.job_id))
+                                dur_j = int(op_j.processing_times[m])
+                                for w, w_var in op_machine_windows.get((op_j.operation_id, m), []):
+                                    if min(w[1], horizon) - max(w[0] + s_val, rel_j) < dur_j:
+                                        if w_var is assigned[op_j.operation_id, m]:
+                                            model.Add(b_i_j == 0)
+                                        else:
+                                            model.AddImplication(b_i_j, w_var.Not())
+                                    else:
+                                        model.Add(job_start_vars[op_j.operation_id, m] >= w[0] + s_val).OnlyEnforceIf([w_var, b_i_j])
 
                 model.AddCircuit(arcs)
 
