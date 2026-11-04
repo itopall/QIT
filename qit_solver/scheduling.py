@@ -69,12 +69,41 @@ def _place(windows: List[Tuple[int, int]], ready: int, duration: int, budget: Li
 
 
 @dataclass(frozen=True)
+class Operation:
+    operation_id: str
+    job_id: str
+    processing_times: Dict[str, float]
+    eligible_machines: Optional[List[str]] = None
+    predecessors: Tuple[str, ...] = ()
+    release_time: Optional[float] = None
+
+    def eligible(self, all_machines: List[str]) -> List[str]:
+        if self.eligible_machines is not None:
+            return self.eligible_machines
+        return [m for m in all_machines if m in self.processing_times]
+
+    def to_dict(self) -> Dict[str, Any]:
+        d: Dict[str, Any] = {
+            "operation_id": self.operation_id,
+            "job_id": self.job_id,
+            "processing_times": {m: v for m, v in self.processing_times.items()},
+        }
+        if self.eligible_machines is not None:
+            d["eligible_machines"] = list(self.eligible_machines)
+        if self.predecessors:
+            d["predecessors"] = list(self.predecessors)
+        if self.release_time is not None:
+            d["release_time"] = self.release_time
+        return d
+
+
+@dataclass(frozen=True)
 class SchedulingProblem:
     problem_id: str
     problem_type: str
     jobs: List[str]
     machines: List[str]
-    processing_times: Dict[str, Dict[str, float]]
+    processing_times: Optional[Dict[str, Dict[str, float]]] = None
     job_eligibility: Optional[Dict[str, List[str]]] = None
     release_times: Optional[Dict[str, float]] = None
     due_dates: Optional[Dict[str, float]] = None
@@ -82,9 +111,29 @@ class SchedulingProblem:
     machine_calendars: Optional[Dict[str, Dict[str, List[List[int]]]]] = None
     horizon: Optional[int] = None
     time_unit: Optional[str] = None
+    operations: Optional[Dict[str, Operation]] = None
+    dependencies: Optional[List[Tuple[str, str]]] = None
 
     def __post_init__(self):
         validate_scheduling_problem(self)
+
+    def has_multi_operations(self) -> bool:
+        return self.operations is not None
+
+    def get_operations(self) -> List[Operation]:
+        if self.operations is not None:
+            return list(self.operations.values())
+        ops = []
+        for j in self.jobs:
+            ops.append(Operation(
+                operation_id=j,
+                job_id=j,
+                processing_times=self.processing_times[j] if self.processing_times and j in self.processing_times else {},
+                eligible_machines=self.job_eligibility[j] if self.job_eligibility and j in self.job_eligibility else None,
+                predecessors=(),
+                release_time=self.release(j),
+            ))
+        return ops
 
     def eligible(self, job: str) -> List[str]:
         return self.job_eligibility[job] if self.job_eligibility and job in self.job_eligibility else self.machines
@@ -102,8 +151,9 @@ class SchedulingProblem:
 
     def to_dict(self) -> Dict[str, Any]:
         d = {"problem_id": self.problem_id, "problem_type": self.problem_type,
-             "jobs": list(self.jobs), "machines": list(self.machines),
-             "processing_times": {j: dict(row) for j, row in self.processing_times.items()}}
+             "jobs": list(self.jobs), "machines": list(self.machines)}
+        if self.processing_times is not None:
+            d["processing_times"] = {j: dict(row) for j, row in self.processing_times.items()}
         for name in ("job_eligibility", "release_times", "due_dates", "priority_weights"):
             value = getattr(self, name)
             if value is not None:
@@ -113,6 +163,10 @@ class SchedulingProblem:
                                       for m, calendar in self.machine_calendars.items()}
             d["horizon"] = self.horizon
             d["time_unit"] = self.time_unit
+        if self.operations is not None:
+            d["operations"] = [op.to_dict() for op in self.operations.values()]
+        if self.dependencies is not None:
+            d["dependencies"] = [list(edge) for edge in self.dependencies]
         return d
 
 
@@ -124,6 +178,43 @@ def _ids(value: Any, name: str) -> List[str]:
     if len(set(value)) != len(value):
         raise ProblemValidationError(f"Duplicate {name} ID")
     return list(value)
+
+
+def _detect_precedence_cycle(nodes: List[str], edges: List[Tuple[str, str]]) -> Optional[List[str]]:
+    adj: Dict[str, List[str]] = {n: [] for n in nodes}
+    for u, v in edges:
+        if u in adj:
+            adj[u].append(v)
+    state: Dict[str, int] = {n: 0 for n in nodes}  # 0: unvisited, 1: visiting, 2: visited
+    parent: Dict[str, Optional[str]] = {n: None for n in nodes}
+
+    for start_node in sorted(nodes):
+        if state[start_node] == 0:
+            stack = [(start_node, 0)]
+            state[start_node] = 1
+            while stack:
+                curr, idx = stack[-1]
+                neighbors = adj.get(curr, [])
+                if idx < len(neighbors):
+                    nxt = neighbors[idx]
+                    stack[-1] = (curr, idx + 1)
+                    if state.get(nxt, 0) == 1:
+                        cycle = [nxt, curr]
+                        p = parent.get(curr)
+                        while p is not None and p != nxt:
+                            cycle.append(p)
+                            p = parent.get(p)
+                        cycle.append(nxt)
+                        cycle.reverse()
+                        return cycle
+                    elif state.get(nxt, 0) == 0:
+                        state[nxt] = 1
+                        parent[nxt] = curr
+                        stack.append((nxt, 0))
+                else:
+                    state[curr] = 2
+                    stack.pop()
+    return None
 
 
 def validate_scheduling_problem(p: SchedulingProblem) -> None:
@@ -163,24 +254,105 @@ def validate_scheduling_problem(p: SchedulingProblem) -> None:
             raise ProblemValidationError(f"machine_calendars total intervals exceed {MAX_INTERVALS}")
     elif p.horizon is not None or p.time_unit is not None:
         raise ProblemValidationError("horizon/time_unit require machine_calendars")
-    if not isinstance(p.processing_times, dict) or set(p.processing_times) != set(p.jobs):
-        raise ProblemValidationError("processing_times must contain exactly the known jobs")
-    if p.job_eligibility is not None:
-        if not isinstance(p.job_eligibility, dict) or set(p.job_eligibility) - set(p.jobs):
-            raise ProblemValidationError("Malformed job_eligibility or unknown job")
-        for j, machines in p.job_eligibility.items():
-            if not isinstance(machines, list) or not machines or any(not isinstance(m, str) or m not in p.machines for m in machines) or len(set(machines)) != len(machines):
-                raise ProblemValidationError(f"Malformed eligibility for job {j!r}")
-    for j in p.jobs:
-        row = p.processing_times[j]
-        if not isinstance(row, dict) or set(row) - set(p.machines):
-            raise ProblemValidationError(f"Malformed processing_times for job {j!r}")
-        for m in p.eligible(j):
-            if m not in row:
-                raise ProblemValidationError(f"Missing processing time for eligible pair {j!r}, {m!r}")
-        for m, duration in row.items():
-            if (not _safe_time(duration) if p.machine_calendars is not None else not is_finite_number(duration)) or duration <= 0:
-                raise ProblemValidationError(f"Processing time for {j!r}, {m!r} must be finite and positive")
+
+    if p.has_multi_operations():
+        if p.processing_times is not None and any(bool(t) for t in p.processing_times.values()):
+            raise ProblemValidationError("Cannot specify both job-level processing_times and operations")
+        if p.job_eligibility is not None:
+            raise ProblemValidationError("Cannot specify both job_eligibility and operations")
+        if not isinstance(p.operations, dict) or not p.operations:
+            raise ProblemValidationError("operations must be a non-empty dictionary")
+        edges: List[Tuple[str, str]] = []
+        jobs_with_ops: set[str] = set()
+
+        for op_id, op in p.operations.items():
+            if not isinstance(op_id, str) or not op_id.strip():
+                raise ProblemValidationError("operation_id must be a non-empty string")
+            if not isinstance(op, Operation) or op.operation_id != op_id:
+                raise ProblemValidationError(f"Malformed operation {op_id!r}")
+            if op.job_id not in p.jobs:
+                raise ProblemValidationError(f"Operation {op_id!r} references unknown job {op.job_id!r}")
+            jobs_with_ops.add(op.job_id)
+
+            if not isinstance(op.processing_times, dict) or not op.processing_times:
+                raise ProblemValidationError(f"Operation {op_id!r} processing_times must be a non-empty dict")
+            if set(op.processing_times) - set(p.machines):
+                raise ProblemValidationError(f"Operation {op_id!r} processing_times contains unknown machine")
+
+            eligible_m = op.eligible(p.machines)
+            if not eligible_m:
+                raise ProblemValidationError(f"Operation {op_id!r} has no eligible machines")
+            for m in eligible_m:
+                if m not in op.processing_times:
+                    raise ProblemValidationError(f"Missing processing time for operation {op_id!r} on machine {m!r}")
+                dur = op.processing_times[m]
+                if (not _safe_time(dur) if p.machine_calendars is not None else not is_finite_number(dur)) or dur <= 0:
+                    raise ProblemValidationError(f"Processing time for {op_id!r}, {m!r} must be finite and positive")
+
+            if op.eligible_machines is not None:
+                if not isinstance(op.eligible_machines, list) or not op.eligible_machines:
+                    raise ProblemValidationError(f"eligible_machines for {op_id!r} must be a non-empty list")
+                if any(not isinstance(m, str) or m not in p.machines for m in op.eligible_machines):
+                    raise ProblemValidationError(f"eligible_machines for {op_id!r} contains unknown machine")
+                if len(set(op.eligible_machines)) != len(op.eligible_machines):
+                    raise ProblemValidationError(f"Duplicate eligible_machines for {op_id!r}")
+
+            if op.release_time is not None:
+                if (not _safe_time(op.release_time) if p.machine_calendars is not None else not is_finite_number(op.release_time)) or op.release_time < 0:
+                    raise ProblemValidationError(f"release_time for {op_id!r} must be finite and non-negative")
+
+            for pred in op.predecessors:
+                if not isinstance(pred, str) or pred not in p.operations:
+                    raise ProblemValidationError(f"Unknown predecessor {pred!r} for operation {op_id!r}")
+                if pred == op_id:
+                    raise ProblemValidationError(f"Precedence cycle detected: {op_id} -> {op_id}")
+                edges.append((pred, op_id))
+
+        missing_jobs = set(p.jobs) - jobs_with_ops
+        if missing_jobs:
+            raise ProblemValidationError(f"Jobs without operations: {sorted(missing_jobs)}")
+
+        if p.dependencies is not None:
+            if not isinstance(p.dependencies, list):
+                raise ProblemValidationError("dependencies must be a list of pairs")
+            for edge in p.dependencies:
+                if not isinstance(edge, (list, tuple)) or len(edge) != 2:
+                    raise ProblemValidationError(f"Dependency edge must be a pair (pred, succ), got {edge!r}")
+                u, v = str(edge[0]), str(edge[1])
+                if u not in p.operations:
+                    raise ProblemValidationError(f"Unknown operation {u!r} in dependency {edge!r}")
+                if v not in p.operations:
+                    raise ProblemValidationError(f"Unknown operation {v!r} in dependency {edge!r}")
+                if u == v:
+                    raise ProblemValidationError(f"Precedence cycle detected: {u} -> {v}")
+                edges.append((u, v))
+
+        cycle = _detect_precedence_cycle(list(p.operations.keys()), edges)
+        if cycle:
+            raise ProblemValidationError(f"Precedence cycle detected: {' -> '.join(cycle)}")
+
+    else:
+        if p.dependencies is not None:
+            raise ProblemValidationError("dependencies require multi-operation problem")
+        if not isinstance(p.processing_times, dict) or set(p.processing_times) != set(p.jobs):
+            raise ProblemValidationError("processing_times must contain exactly the known jobs")
+        if p.job_eligibility is not None:
+            if not isinstance(p.job_eligibility, dict) or set(p.job_eligibility) - set(p.jobs):
+                raise ProblemValidationError("Malformed job_eligibility or unknown job")
+            for j, machines in p.job_eligibility.items():
+                if not isinstance(machines, list) or not machines or any(not isinstance(m, str) or m not in p.machines for m in machines) or len(set(machines)) != len(machines):
+                    raise ProblemValidationError(f"Malformed eligibility for job {j!r}")
+        for j in p.jobs:
+            row = p.processing_times[j]
+            if not isinstance(row, dict) or set(row) - set(p.machines):
+                raise ProblemValidationError(f"Malformed processing_times for job {j!r}")
+            for m in p.eligible(j):
+                if m not in row:
+                    raise ProblemValidationError(f"Missing processing time for eligible pair {j!r}, {m!r}")
+            for m, duration in row.items():
+                if (not _safe_time(duration) if p.machine_calendars is not None else not is_finite_number(duration)) or duration <= 0:
+                    raise ProblemValidationError(f"Processing time for {j!r}, {m!r} must be finite and positive")
+
     for name in ("release_times", "due_dates", "priority_weights"):
         values = getattr(p, name)
         if values is not None:
@@ -201,7 +373,7 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
     unknown_calendar = [key for key in data if is_calendar_intent_key(key) and key != "machine_calendars"]
     if unknown_calendar:
         raise ProblemValidationError(f"Unknown calendar field(s): {unknown_calendar}")
-    for optional in ("job_eligibility", "release_times", "due_dates", "priority_weights"):
+    for optional in ("job_eligibility", "release_times", "due_dates", "priority_weights", "operations", "dependencies", "routes", "precedences", "job_routes"):
         if optional in data and data[optional] is None:
             raise ProblemValidationError(f"Malformed {optional}: use omission for an absent optional field")
     p_weights = data.get("priority_weights")
@@ -212,15 +384,136 @@ def parse_scheduling_dict(data: Mapping[str, Any]) -> SchedulingProblem:
                     raise ProblemValidationError(f"Malformed {alias}: use omission for an absent optional field")
                 p_weights = data[alias]
                 break
+
+    jobs_val = data.get("jobs")
+    raw_ops = data.get("operations")
+    raw_deps = data.get("dependencies") or data.get("precedences")
+    raw_routes = data.get("routes") or data.get("job_routes")
+
+    if raw_ops is not None and isinstance(raw_ops, list) and all(isinstance(x, str) for x in raw_ops):
+        # Historical alias: operations was passed as a list of strings representing jobs
+        if jobs_val is not None:
+            if jobs_val != raw_ops:
+                raise ProblemValidationError("Conflicting values for jobs: operations disagrees")
+        else:
+            jobs_val = raw_ops
+        if raw_deps is not None or raw_routes is not None:
+            raise ProblemValidationError("dependencies and routes require multi-operation definitions, cannot be used with string operations alias")
+        raw_ops = None
+
+    if raw_ops is None and raw_deps is not None:
+        raise ProblemValidationError("dependencies require operations to be defined")
+    if raw_ops is None and raw_routes is not None:
+        raise ProblemValidationError("routes require operations to be defined")
+
+    all_deps: List[Tuple[str, str]] = []
+    if raw_deps is not None:
+        if isinstance(raw_deps, dict):
+            for succ, preds in raw_deps.items():
+                if not isinstance(preds, (list, tuple)):
+                    raise ProblemValidationError(f"Dependencies for {succ!r} must be a list")
+                for pred in preds:
+                    all_deps.append((str(pred), str(succ)))
+        elif isinstance(raw_deps, list):
+            for edge in raw_deps:
+                if not isinstance(edge, (list, tuple)) or len(edge) != 2:
+                    raise ProblemValidationError(f"Dependency edge must be a pair (pred, succ), got {edge!r}")
+                all_deps.append((str(edge[0]), str(edge[1])))
+        else:
+            raise ProblemValidationError("dependencies must be a list of pairs or dict")
+
+    if raw_routes is not None:
+        if not isinstance(raw_routes, dict):
+            raise ProblemValidationError("routes must be a dict mapping job_id to ordered list of operation_ids")
+        for j, route in raw_routes.items():
+            if not isinstance(route, list) or not route:
+                raise ProblemValidationError(f"Route for job {j!r} must be a non-empty list of operation IDs")
+            for pred_op, succ_op in zip(route, route[1:]):
+                all_deps.append((str(pred_op), str(succ_op)))
+
+    parsed_ops: Optional[Dict[str, Operation]] = None
+    if raw_ops is not None:
+        parsed_ops = {}
+        if isinstance(raw_ops, dict):
+            op_list = []
+            for k, v in raw_ops.items():
+                if isinstance(v, dict) and "operation_id" not in v and "id" not in v:
+                    op_list.append(dict(v, operation_id=str(k)))
+                else:
+                    op_list.append(v)
+        else:
+            op_list = raw_ops
+        if not isinstance(op_list, (list, tuple)) and not isinstance(raw_ops, dict):
+            raise ProblemValidationError("operations must be a list of dicts or dict of dicts")
+        for item in op_list:
+            if isinstance(item, Operation):
+                op = item
+            elif isinstance(item, dict):
+                op_id = item.get("operation_id") or item.get("id")
+                j_id = item.get("job_id") or item.get("job")
+                durations = item.get("processing_times") or item.get("durations")
+                if op_id is None or not isinstance(op_id, str):
+                    raise ProblemValidationError(f"Missing or invalid operation_id in {item!r}")
+                if j_id is None or not isinstance(j_id, str):
+                    raise ProblemValidationError(f"Missing or invalid job_id in {item!r}")
+                if durations is None or not isinstance(durations, dict):
+                    raise ProblemValidationError(f"Missing or invalid processing_times in {item!r}")
+                preds = item.get("predecessors") or item.get("dependencies") or ()
+                if isinstance(preds, list):
+                    preds = tuple(preds)
+                elif not isinstance(preds, tuple):
+                    raise ProblemValidationError(f"predecessors for {op_id!r} must be a list or tuple")
+                op = Operation(
+                    operation_id=str(op_id),
+                    job_id=str(j_id),
+                    processing_times={str(m): v for m, v in durations.items()},
+                    eligible_machines=[str(m) for m in item["eligible_machines"]] if "eligible_machines" in item and item["eligible_machines"] is not None else None,
+                    predecessors=preds,
+                    release_time=item.get("release_time"),
+                )
+            else:
+                raise ProblemValidationError(f"Invalid operation item {item!r}")
+            if op.operation_id in parsed_ops:
+                raise ProblemValidationError(f"Duplicate operation ID {op.operation_id!r}")
+            parsed_ops[op.operation_id] = op
+
+        raw_pt = data.get("processing_times")
+        if raw_pt is not None and any(bool(t) for t in raw_pt.values()):
+            raise ProblemValidationError("Cannot specify both job-level processing_times and operations")
+        if data.get("job_eligibility") is not None:
+            raise ProblemValidationError("Cannot specify both job_eligibility and operations")
+
+    if parsed_ops is not None and all_deps:
+        new_ops = {}
+        for op_id, op in parsed_ops.items():
+            extra_preds = [u for u, v in all_deps if v == op_id]
+            merged_preds = tuple(dict.fromkeys(list(op.predecessors) + extra_preds))
+            new_ops[op_id] = Operation(
+                operation_id=op.operation_id,
+                job_id=op.job_id,
+                processing_times=op.processing_times,
+                eligible_machines=op.eligible_machines,
+                predecessors=merged_preds,
+                release_time=op.release_time,
+            )
+        parsed_ops = new_ops
+
+    proc_times = data.get("processing_times")
+    if proc_times is None and parsed_ops is not None and jobs_val:
+        # Auto-synthesize empty processing_times dict if omitted in multi-operation
+        proc_times = {j: {} for j in jobs_val}
+
     return SchedulingProblem(
         problem_id=data.get("problem_id"), problem_type=FAMILY,
-        jobs=data.get("jobs"), machines=data.get("machines"),
-        processing_times=data.get("processing_times"),
+        jobs=jobs_val, machines=data.get("machines"),
+        processing_times=proc_times,
         job_eligibility=data.get("job_eligibility"),
         release_times=data.get("release_times"), due_dates=data.get("due_dates"),
         priority_weights=p_weights,
         machine_calendars=data.get("machine_calendars") if "machine_calendars" not in data or data["machine_calendars"] is not None else _invalid_calendar(),
         horizon=data.get("horizon"), time_unit=data.get("time_unit"),
+        operations=parsed_ops,
+        dependencies=all_deps if all_deps else None,
     )
 
 
@@ -247,9 +540,18 @@ class ScheduledJob:
     machine_id: str
     start_time: float
     completion_time: float
+    operation_id: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        return vars(self).copy()
+        d = {
+            "job_id": self.job_id,
+            "machine_id": self.machine_id,
+            "start_time": self.start_time,
+            "completion_time": self.completion_time,
+        }
+        if self.operation_id is not None:
+            d["operation_id"] = self.operation_id
+        return d
 
 
 @dataclass(frozen=True)
@@ -306,43 +608,72 @@ def validate_scheduling_candidate(
             missing_dd = sorted(set(p.jobs) - set(p.due_dates or {}))
             errors.append(f"Tardiness objective ({eff_objective}) requires due dates for all jobs; missing: {missing_dd}")
 
-    seen: set[str] = set()
+    is_multi_op = p.has_multi_operations()
+    all_ops: Dict[str, Operation] = p.operations if is_multi_op else {
+        j: Operation(j, j, p.processing_times[j] if p.processing_times and j in p.processing_times else {},
+                     eligible_machines=p.job_eligibility[j] if p.job_eligibility and j in p.job_eligibility else None,
+                     predecessors=(), release_time=p.release(j))
+        for j in p.jobs
+    }
+
+    seen_ops: set[str] = set()
     intervals: Dict[str, List[Tuple[float, float, str]]] = {m: [] for m in p.machines}
     completions: List[float] = []
-    job_completions: Dict[str, float] = {}
+    op_completions: Dict[str, float] = {}
+    op_starts: Dict[str, float] = {}
 
     for item in candidate.scheduled_jobs:
         if not isinstance(item, ScheduledJob):
             errors.append("Scheduled job must be a ScheduledJob")
             continue
         j, m, start, end = item.job_id, item.machine_id, item.start_time, item.completion_time
+        op_id = item.operation_id if is_multi_op else j
+        if op_id is None and is_multi_op:
+            op_id = j if j in all_ops else None
+
         if not isinstance(j, str) or j not in p.jobs:
             errors.append(f"Unknown job {j!r}")
             continue
-        if j in seen:
-            errors.append(f"Duplicate job {j!r}")
-        seen.add(j)
+
+        if op_id not in all_ops:
+            errors.append(f"Unknown operation {op_id!r}")
+            continue
+
+        if op_id in seen_ops:
+            errors.append(f"Duplicate operation {op_id!r}" if is_multi_op else f"Duplicate job {j!r}")
+        seen_ops.add(op_id)
+
+        op = all_ops[op_id]
+        if op.job_id != j:
+            errors.append(f"Operation {op_id!r} belongs to job {op.job_id!r}, not {j!r}")
+
         if not isinstance(m, str) or m not in p.machines:
             errors.append(f"Unknown machine {m!r}")
             continue
-        if m not in p.eligible(j):
-            errors.append(f"Ineligible machine {m!r} for job {j!r}")
+        if m not in op.eligible(p.machines):
+            errors.append(f"Ineligible machine {m!r} for operation {op_id!r}" if is_multi_op else f"Ineligible machine {m!r} for job {j!r}")
             continue
         if (not _safe_time(start) or not _safe_time(end)) if p.machine_calendars is not None else (not is_finite_number(start) or not is_finite_number(end)):
-            errors.append(f"Non-finite or non-numeric time for job {j!r}")
+            errors.append(f"Non-finite or non-numeric time for operation {op_id!r}" if is_multi_op else f"Non-finite or non-numeric time for job {j!r}")
             continue
         if start < 0:
-            errors.append(f"Negative start time for job {j!r}")
-        if start < p.release(j) and (p.machine_calendars is not None or not math.isclose(start, p.release(j), rel_tol=1e-9, abs_tol=1e-12)):
-            errors.append(f"Release time violation for job {j!r}")
-        duration = p.processing_times[j][m]
+            errors.append(f"Negative start time for operation {op_id!r}" if is_multi_op else f"Negative start time for job {j!r}")
+
+        rel_time = op.release_time if op.release_time is not None else p.release(j)
+        if start < rel_time and (p.machine_calendars is not None or not math.isclose(start, rel_time, rel_tol=1e-9, abs_tol=1e-12)):
+            errors.append(f"Release time violation for operation {op_id!r}" if is_multi_op else f"Release time violation for job {j!r}")
+
+        duration = op.processing_times.get(m)
+        if duration is None:
+            errors.append(f"Missing duration for machine {m!r} on operation {op_id!r}")
+            continue
         expected_end = start + duration
         if (not _safe_time(expected_end) or end != expected_end) if p.machine_calendars is not None else (not math.isfinite(expected_end) or not math.isclose(end, expected_end, rel_tol=1e-9, abs_tol=1e-12)):
-            errors.append(f"Completion time inconsistency for job {j!r}")
+            errors.append(f"Completion time inconsistency for operation {op_id!r}" if is_multi_op else f"Completion time inconsistency for job {j!r}")
+
         if p.machine_calendars is not None:
             if end <= start or end > p.horizon:
-                errors.append(f"Horizon or interval violation for job {j!r} on machine {m!r}")
-            # Reconstruct from original intervals without solver window helpers.
+                errors.append(f"Horizon or interval violation for operation {op_id!r} on machine {m!r}" if is_multi_op else f"Horizon or interval violation for job {j!r} on machine {m!r}")
             maintenance_overlap = any(start < right and left < end
                                       for left, right in p.machine_calendars[m].get("maintenance", []))
             contained = False
@@ -351,21 +682,45 @@ def validate_scheduling_candidate(
                     contained = True
                     break
             if maintenance_overlap:
-                errors.append(f"MAINTENANCE_OVERLAP: job {j!r}, machine {m!r}, [{start},{end})")
+                errors.append(f"MAINTENANCE_OVERLAP: operation {op_id!r}, machine {m!r}, [{start},{end})" if is_multi_op else f"MAINTENANCE_OVERLAP: job {j!r}, machine {m!r}, [{start},{end})")
             elif not contained:
-                errors.append(f"CALENDAR_WINDOW_VIOLATION: job {j!r}, machine {m!r}, [{start},{end})")
-        intervals[m].append((start, end, j))
-        completions.append(end)
-        job_completions[j] = end
+                errors.append(f"CALENDAR_WINDOW_VIOLATION: operation {op_id!r}, machine {m!r}, [{start},{end})" if is_multi_op else f"CALENDAR_WINDOW_VIOLATION: job {j!r}, machine {m!r}, [{start},{end})")
 
-    missing = set(p.jobs) - seen
-    if missing:
-        errors.append(f"Missing jobs: {sorted(missing)}")
-    for m, jobs in intervals.items():
-        jobs.sort()
-        for previous, following in zip(jobs, jobs[1:]):
+        intervals[m].append((start, end, op_id))
+        completions.append(end)
+        op_completions[op_id] = end
+        op_starts[op_id] = start
+
+    missing_ops = set(all_ops) - seen_ops
+    if missing_ops:
+        errors.append(f"Missing operations: {sorted(missing_ops)}" if is_multi_op else f"Missing jobs: {sorted(missing_ops)}")
+
+    # Check precedence constraints
+    for op_id, op in all_ops.items():
+        if op_id not in op_starts:
+            continue
+        for pred_id in op.predecessors:
+            if pred_id in op_completions:
+                pred_end = op_completions[pred_id]
+                cur_start = op_starts[op_id]
+                if cur_start < pred_end and (p.machine_calendars is not None or not math.isclose(cur_start, pred_end, rel_tol=1e-9, abs_tol=1e-12)):
+                    errors.append(
+                        f"Precedence violation: operation {op_id!r} started at {cur_start} before predecessor {pred_id!r} finished at {pred_end}"
+                    )
+
+    for m, items in intervals.items():
+        items.sort()
+        for previous, following in zip(items, items[1:]):
             if following[0] < previous[1] and (p.machine_calendars is not None or not math.isclose(following[0], previous[1], rel_tol=1e-9, abs_tol=1e-12)):
                 errors.append(f"Overlap on machine {m!r}: {previous[2]!r}, {following[2]!r}")
+
+    # Job-level completions
+    job_completions: Dict[str, float] = {}
+    for j in p.jobs:
+        job_op_ids = [oid for oid, op in all_ops.items() if op.job_id == j]
+        j_ends = [op_completions[oid] for oid in job_op_ids if oid in op_completions]
+        if j_ends:
+            job_completions[j] = max(j_ends)
 
     makespan = max(completions) if completions else None
 
@@ -397,6 +752,7 @@ def validate_scheduling_candidate(
         "weighted_tardiness": weighted_tardiness,
         "tardy_jobs_count": tardy_jobs_count,
         "job_tardiness": job_tardiness,
+        "job_completions": job_completions,
     }
 
     if eff_objective == "makespan":
@@ -446,6 +802,8 @@ def validate_scheduling_candidate(
 
 def estimate_exact_complexity(p: SchedulingProblem) -> int:
     """Upper bound: each permutation times each eligible machine assignment."""
+    if p.has_multi_operations():
+        return EXACT_SAFETY_BOUND + 1
     result = math.factorial(len(p.jobs))
     for j in p.jobs:
         result *= len(p.eligible(j))
@@ -659,6 +1017,7 @@ def solve_scheduling_cp_sat(
     model = cp_model.CpModel()
     time_scale = 1
     weight_scale = 1
+    ops = p.get_operations()
 
     if p.machine_calendars is not None:
         horizon = p.horizon
@@ -667,6 +1026,9 @@ def solve_scheduling_cp_sat(
         assigned: Dict[Tuple[str, str], Any] = {}
         job_start_vars: Dict[Tuple[str, str], Any] = {}
         job_end_vars: Dict[Tuple[str, str], Any] = {}
+        global_op_starts: Dict[str, Any] = {}
+        global_op_ends: Dict[str, Any] = {}
+        job_completion_vars: Dict[str, Any] = {}
 
         if eff_obj == "min_weighted_tardiness":
             weights_list = [p.priority_weight(j) for j in p.jobs]
@@ -676,11 +1038,12 @@ def solve_scheduling_cp_sat(
             weight_scale = 1
             scaled_weights = {j: 1 for j in p.jobs}
 
-        for j in p.jobs:
-            rel = int(p.release(j))
+        for op in ops:
+            op_id = op.operation_id
+            rel = int(op.release_time if op.release_time is not None else p.release(op.job_id))
             candidate_machines = []
-            for m in p.eligible(j):
-                dur = int(p.processing_times[j][m])
+            for m in op.eligible(p.machines):
+                dur = int(op.processing_times[m])
                 fitting_windows = [
                     (idx, w) for idx, w in enumerate(windows[m])
                     if w[1] - max(w[0], rel) >= dur and w[1] <= horizon
@@ -688,36 +1051,36 @@ def solve_scheduling_cp_sat(
                 if not fitting_windows:
                     continue
                 candidate_machines.append(m)
-                asgn = model.NewBoolVar(f"assigned_{j}_{m}")
-                assigned[j, m] = asgn
+                asgn = model.NewBoolVar(f"assigned_{op_id}_{m}")
+                assigned[op_id, m] = asgn
 
                 if len(fitting_windows) == 1:
                     _, w = fitting_windows[0]
                     w_start = max(w[0], rel)
                     w_end = min(w[1], horizon)
-                    start_var = model.NewIntVar(w_start, w_end - dur, f"start_{j}_{m}")
-                    end_var = model.NewIntVar(w_start + dur, w_end, f"end_{j}_{m}")
+                    start_var = model.NewIntVar(w_start, w_end - dur, f"start_{op_id}_{m}")
+                    end_var = model.NewIntVar(w_start + dur, w_end, f"end_{op_id}_{m}")
                     interval_var = model.NewOptionalIntervalVar(
-                        start_var, dur, end_var, asgn, f"interval_{j}_{m}"
+                        start_var, dur, end_var, asgn, f"interval_{op_id}_{m}"
                     )
                     machine_intervals[m].append(interval_var)
-                    job_start_vars[j, m] = start_var
-                    job_end_vars[j, m] = end_var
+                    job_start_vars[op_id, m] = start_var
+                    job_end_vars[op_id, m] = end_var
                 else:
                     min_start = min(max(w[0], rel) for _, w in fitting_windows)
                     max_end = max(min(w[1], horizon) for _, w in fitting_windows)
-                    start_var = model.NewIntVar(min_start, max_end - dur, f"start_{j}_{m}")
-                    end_var = model.NewIntVar(min_start + dur, max_end, f"end_{j}_{m}")
+                    start_var = model.NewIntVar(min_start, max_end - dur, f"start_{op_id}_{m}")
+                    end_var = model.NewIntVar(min_start + dur, max_end, f"end_{op_id}_{m}")
                     interval_var = model.NewOptionalIntervalVar(
-                        start_var, dur, end_var, asgn, f"interval_{j}_{m}"
+                        start_var, dur, end_var, asgn, f"interval_{op_id}_{m}"
                     )
                     machine_intervals[m].append(interval_var)
-                    job_start_vars[j, m] = start_var
-                    job_end_vars[j, m] = end_var
+                    job_start_vars[op_id, m] = start_var
+                    job_end_vars[op_id, m] = end_var
 
                     window_vars = []
                     for idx, w in fitting_windows:
-                        w_var = model.NewBoolVar(f"w_{j}_{m}_{idx}")
+                        w_var = model.NewBoolVar(f"w_{op_id}_{m}_{idx}")
                         window_vars.append(w_var)
                         w_start = max(w[0], rel)
                         w_end = min(w[1], horizon)
@@ -727,51 +1090,73 @@ def solve_scheduling_cp_sat(
 
             if not candidate_machines:
                 raise SolverExecutionError(
-                    f"NO_FEASIBLE_SCHEDULE: job {j!r} has no fitting calendar window on any eligible machine"
+                    f"NO_FEASIBLE_SCHEDULE: operation {op_id!r} has no fitting calendar window on any eligible machine"
                 )
-            model.Add(sum(assigned[j, m] for m in candidate_machines) == 1)
+            model.Add(sum(assigned[op_id, m] for m in candidate_machines) == 1)
+
+            s_var = model.NewIntVar(0, horizon, f"op_start_{op_id}")
+            e_var = model.NewIntVar(0, horizon, f"op_end_{op_id}")
+            for m in candidate_machines:
+                model.Add(s_var == job_start_vars[op_id, m]).OnlyEnforceIf(assigned[op_id, m])
+                model.Add(e_var == job_end_vars[op_id, m]).OnlyEnforceIf(assigned[op_id, m])
+            global_op_starts[op_id] = s_var
+            global_op_ends[op_id] = e_var
 
         for m in p.machines:
             if machine_intervals[m]:
                 model.AddNoOverlap(machine_intervals[m])
 
+        # Precedence constraints: op_start[succ] >= op_end[pred]
+        for op in ops:
+            for pred_id in op.predecessors:
+                if pred_id in global_op_ends:
+                    model.Add(global_op_starts[op.operation_id] >= global_op_ends[pred_id])
+
+        # Job-level completion
+        for j in p.jobs:
+            j_end = model.NewIntVar(0, horizon, f"completion_{j}")
+            job_ops = [op for op in ops if op.job_id == j]
+            for op in job_ops:
+                model.Add(j_end >= global_op_ends[op.operation_id])
+            job_completion_vars[j] = j_end
+
         if eff_obj == "makespan":
             makespan_var = model.NewIntVar(0, horizon, "makespan")
             for j in p.jobs:
-                for m in p.eligible(j):
-                    if (j, m) in assigned:
-                        model.Add(makespan_var >= job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
+                model.Add(makespan_var >= job_completion_vars[j])
             model.Minimize(makespan_var)
         else:
             tardiness_terms = []
             zero_const = model.NewConstant(0)
             for j in p.jobs:
-                j_end = model.NewIntVar(0, horizon, f"completion_{j}")
-                for m in p.eligible(j):
-                    if (j, m) in assigned:
-                        model.Add(j_end == job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
                 d_j = int(p.due_dates[j])
                 diff_var = model.NewIntVar(-horizon, horizon, f"diff_{j}")
-                model.Add(diff_var == j_end - d_j)
+                model.Add(diff_var == job_completion_vars[j] - d_j)
                 t_var = model.NewIntVar(0, horizon, f"tardiness_{j}")
                 model.AddMaxEquality(t_var, [diff_var, zero_const])
                 tardiness_terms.append(scaled_weights[j] * t_var)
             model.Minimize(sum(tardiness_terms))
 
     else:
-        all_times = [p.release(j) for j in p.jobs]
-        for j in p.jobs:
-            for m in p.eligible(j):
-                all_times.append(p.processing_times[j][m])
+        all_times = [op.release_time if op.release_time is not None else p.release(op.job_id) for op in ops]
+        for op in ops:
+            for m in op.eligible(p.machines):
+                all_times.append(op.processing_times[m])
         if p.due_dates is not None:
             for j in p.jobs:
                 if j in p.due_dates:
                     all_times.append(p.due_dates[j])
         time_scale, scaled_times = compute_exact_integer_scaling(all_times)
-        scaled_release = {j: scaled_times[p.release(j)] for j in p.jobs}
-        scaled_durations = {j: {m: scaled_times[p.processing_times[j][m]] for m in p.eligible(j)} for j in p.jobs}
+        scaled_release = {
+            op.operation_id: scaled_times[op.release_time if op.release_time is not None else p.release(op.job_id)]
+            for op in ops
+        }
+        scaled_durations = {
+            op.operation_id: {m: scaled_times[op.processing_times[m]] for m in op.eligible(p.machines)}
+            for op in ops
+        }
         max_rel = max(scaled_release.values(), default=0)
-        sum_dur = sum(max(scaled_durations[j][m] for m in p.eligible(j)) for j in p.jobs)
+        sum_dur = sum(max(scaled_durations[op.operation_id][m] for m in op.eligible(p.machines)) for op in ops)
         max_due = max([scaled_times[p.due_dates[j]] for j in p.jobs if j in p.due_dates], default=0) if p.due_dates else 0
         upper_bound = max_rel + sum_dur + max_due
         if upper_bound <= 0:
@@ -788,44 +1173,67 @@ def solve_scheduling_cp_sat(
         assigned = {}
         job_start_vars = {}
         job_end_vars = {}
+        global_op_starts = {}
+        global_op_ends = {}
+        job_completion_vars = {}
         machine_intervals = {m: [] for m in p.machines}
 
-        for j in p.jobs:
-            rel = scaled_release[j]
-            for m in p.eligible(j):
-                dur = scaled_durations[j][m]
-                asgn = model.NewBoolVar(f"assigned_{j}_{m}")
-                assigned[j, m] = asgn
-                start_var = model.NewIntVar(rel, upper_bound - dur, f"start_{j}_{m}")
-                end_var = model.NewIntVar(rel + dur, upper_bound, f"end_{j}_{m}")
+        for op in ops:
+            op_id = op.operation_id
+            rel = scaled_release[op_id]
+            eligible_m = op.eligible(p.machines)
+            for m in eligible_m:
+                dur = scaled_durations[op_id][m]
+                asgn = model.NewBoolVar(f"assigned_{op_id}_{m}")
+                assigned[op_id, m] = asgn
+                start_var = model.NewIntVar(rel, upper_bound - dur, f"start_{op_id}_{m}")
+                end_var = model.NewIntVar(rel + dur, upper_bound, f"end_{op_id}_{m}")
                 interval_var = model.NewOptionalIntervalVar(
-                    start_var, dur, end_var, asgn, f"interval_{j}_{m}"
+                    start_var, dur, end_var, asgn, f"interval_{op_id}_{m}"
                 )
                 machine_intervals[m].append(interval_var)
-                job_start_vars[j, m] = start_var
-                job_end_vars[j, m] = end_var
-            model.Add(sum(assigned[j, m] for m in p.eligible(j)) == 1)
+                job_start_vars[op_id, m] = start_var
+                job_end_vars[op_id, m] = end_var
+            model.Add(sum(assigned[op_id, m] for m in eligible_m) == 1)
+
+            s_var = model.NewIntVar(0, upper_bound, f"op_start_{op_id}")
+            e_var = model.NewIntVar(0, upper_bound, f"op_end_{op_id}")
+            for m in eligible_m:
+                model.Add(s_var == job_start_vars[op_id, m]).OnlyEnforceIf(assigned[op_id, m])
+                model.Add(e_var == job_end_vars[op_id, m]).OnlyEnforceIf(assigned[op_id, m])
+            global_op_starts[op_id] = s_var
+            global_op_ends[op_id] = e_var
 
         for m in p.machines:
             if machine_intervals[m]:
                 model.AddNoOverlap(machine_intervals[m])
 
+        # Precedence constraints: op_start[succ] >= op_end[pred]
+        for op in ops:
+            for pred_id in op.predecessors:
+                if pred_id in global_op_ends:
+                    model.Add(global_op_starts[op.operation_id] >= global_op_ends[pred_id])
+
+        # Job-level completion
+        for j in p.jobs:
+            j_end = model.NewIntVar(0, upper_bound, f"completion_{j}")
+            job_ops = [op for op in ops if op.job_id == j]
+            for op in job_ops:
+                model.Add(j_end >= global_op_ends[op.operation_id])
+            job_completion_vars[j] = j_end
+
         if eff_obj == "makespan":
             makespan_var = model.NewIntVar(0, upper_bound, "makespan")
             for j in p.jobs:
-                for m in p.eligible(j):
-                    model.Add(makespan_var >= job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
+                model.Add(makespan_var >= job_completion_vars[j])
             model.Minimize(makespan_var)
         else:
             tardiness_terms = []
             zero_const = model.NewConstant(0)
             for j in p.jobs:
-                j_end = model.NewIntVar(0, upper_bound, f"completion_{j}")
-                for m in p.eligible(j):
-                    model.Add(j_end == job_end_vars[j, m]).OnlyEnforceIf(assigned[j, m])
                 d_j = scaled_times[p.due_dates[j]]
                 diff_var = model.NewIntVar(-upper_bound, upper_bound, f"diff_{j}")
-                model.Add(diff_var == j_end - d_j)
+                model.Add(diff_var == job_completion_vars[j] - d_j)
                 t_var = model.NewIntVar(0, upper_bound, f"tardiness_{j}")
                 model.AddMaxEquality(t_var, [diff_var, zero_const])
                 tardiness_terms.append(scaled_weights[j] * t_var)
@@ -842,38 +1250,50 @@ def solve_scheduling_cp_sat(
 
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         scheduled_jobs: List[ScheduledJob] = []
-        for j in p.jobs:
+        for op in ops:
             chosen_m = None
-            for m in p.eligible(j):
-                if (j, m) in assigned and solver.Value(assigned[j, m]) == 1:
+            for m in op.eligible(p.machines):
+                if (op.operation_id, m) in assigned and solver.Value(assigned[op.operation_id, m]) == 1:
                     chosen_m = m
                     break
             if chosen_m is None:
-                raise SolverExecutionError(f"Internal solver error: job {j!r} was not assigned to any machine")
-            raw_start = solver.Value(job_start_vars[j, chosen_m])
-            raw_end = solver.Value(job_end_vars[j, chosen_m])
+                raise SolverExecutionError(f"Internal solver error: operation {op.operation_id!r} was not assigned to any machine")
+            raw_start = solver.Value(job_start_vars[op.operation_id, chosen_m])
+            raw_end = solver.Value(job_end_vars[op.operation_id, chosen_m])
             if p.machine_calendars is not None:
                 start_val = int(raw_start)
                 end_val = int(raw_end)
             else:
                 start_val = float(raw_start) / time_scale
                 end_val = float(raw_end) / time_scale
-            scheduled_jobs.append(ScheduledJob(j, chosen_m, start_val, end_val))
+            scheduled_jobs.append(ScheduledJob(
+                job_id=op.job_id,
+                machine_id=chosen_m,
+                start_time=start_val,
+                completion_time=end_val,
+                operation_id=op.operation_id if p.has_multi_operations() else None,
+            ))
 
-        scheduled_jobs.sort(key=lambda x: (x.start_time, x.completion_time, x.machine_id, x.job_id))
+        scheduled_jobs.sort(key=lambda x: (x.start_time, x.completion_time, x.machine_id, x.job_id, x.operation_id or ""))
         makespan_val = max((x.completion_time for x in scheduled_jobs), default=0.0)
         raw_obj = solver.ObjectiveValue()
         total_divisor = time_scale * weight_scale
+
+        job_completions: Dict[str, float] = {}
+        for j in p.jobs:
+            j_ends = [x.completion_time for x in scheduled_jobs if x.job_id == j]
+            if j_ends:
+                job_completions[j] = max(j_ends)
 
         if eff_obj == "makespan":
             reported_makespan = int(raw_obj) if p.machine_calendars is not None else (float(raw_obj) / time_scale)
             reported_objective = reported_makespan
         elif eff_obj == "min_total_tardiness":
-            calc_tard = sum(max(0 if p.machine_calendars is not None else 0.0, x.completion_time - p.due_dates[x.job_id]) for x in scheduled_jobs)
+            calc_tard = sum(max(0 if p.machine_calendars is not None else 0.0, job_completions.get(j, 0.0) - p.due_dates[j]) for j in p.jobs if p.due_dates and j in p.due_dates)
             reported_makespan = makespan_val
             reported_objective = int(calc_tard) if p.machine_calendars is not None else float(calc_tard)
         else:
-            calc_wt = sum(p.priority_weight(x.job_id) * max(0 if p.machine_calendars is not None else 0.0, x.completion_time - p.due_dates[x.job_id]) for x in scheduled_jobs)
+            calc_wt = sum(p.priority_weight(j) * max(0 if p.machine_calendars is not None else 0.0, job_completions.get(j, 0.0) - p.due_dates[j]) for j in p.jobs if p.due_dates and j in p.due_dates)
             reported_makespan = makespan_val
             reported_objective = int(calc_wt) if p.machine_calendars is not None else float(calc_wt)
 
@@ -1062,6 +1482,8 @@ def export_scheduling_csv(
 
     normalized_rows = []
     seen_jobs = set()
+    seen_ops = set()
+    is_multi_op = hasattr(problem, "has_multi_operations") and problem.has_multi_operations()
     machine_intervals: Dict[str, List[Tuple[float, float, str]]] = {}
 
     for idx, item in enumerate(raw_jobs):
@@ -1076,15 +1498,21 @@ def export_scheduling_csv(
 
         m = data.get("machine_id") or data.get("machine")
         j = data.get("job_id") or data.get("job")
+        op_id = data.get("operation_id") or data.get("operation")
 
         if not isinstance(m, str) or not m.strip():
             raise SolutionValidationError(f"Invalid machine_id at index {idx}: {m!r}")
         if not isinstance(j, str) or not j.strip():
             raise SolutionValidationError(f"Invalid job_id at index {idx}: {j!r}")
 
-        if j in seen_jobs:
-            raise SolutionValidationError(f"Duplicate job {j!r} in scheduling solution")
-        seen_jobs.add(j)
+        if is_multi_op and op_id:
+            if op_id in seen_ops:
+                raise SolutionValidationError(f"Duplicate operation {op_id!r} in scheduling solution")
+            seen_ops.add(op_id)
+        else:
+            if j in seen_jobs:
+                raise SolutionValidationError(f"Duplicate job {j!r} in scheduling solution")
+            seen_jobs.add(j)
 
         start = data.get("start_time") if "start_time" in data else data.get("start")
         finish = data.get("completion_time") if "completion_time" in data else data.get("finish")
@@ -1123,9 +1551,9 @@ def export_scheduling_csv(
 
         if m not in machine_intervals:
             machine_intervals[m] = []
-        machine_intervals[m].append((start_f, finish_f, j))
+        machine_intervals[m].append((start_f, finish_f, op_id if (is_multi_op and op_id) else j))
 
-        normalized_rows.append({
+        row_dict = {
             "machine_id": m,
             "job_id": j,
             "start_time": start_f,
@@ -1133,7 +1561,10 @@ def export_scheduling_csv(
             "duration": duration_f,
             "time_unit": row_unit,
             "status": status,
-        })
+        }
+        if op_id is not None:
+            row_dict["operation_id"] = op_id
+        normalized_rows.append(row_dict)
 
     # Fail-closed check: detect overlaps on each machine
     for m, intervals in machine_intervals.items():
@@ -1173,6 +1604,7 @@ def export_scheduling_csv(
                     machine_id=r["machine_id"],
                     start_time=r["start_time"],
                     completion_time=r["completion_time"],
+                    operation_id=r.get("operation_id"),
                 )
                 for r in normalized_rows
             ]

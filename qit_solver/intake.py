@@ -29,7 +29,7 @@ RA_FIELDS = {"tasks": "tasks", "items": "tasks", "resources": "resources",
              "max_workload": "max_workload", "max_workloads": "max_workload",
              "resource_max_workload": "max_workload", "resource_max_workloads": "max_workload",
              "metadata": "metadata"}
-SCHED_FIELDS = {"jobs": "jobs", "operations": "jobs", "machines": "machines",
+SCHED_FIELDS = {"jobs": "jobs", "machines": "machines",
                 "workers": "machines", "processing_times": "processing_times",
                 "durations": "processing_times", "job_eligibility": "job_eligibility",
                 "eligible_machines": "job_eligibility", "release_times": "release_times",
@@ -37,6 +37,9 @@ SCHED_FIELDS = {"jobs": "jobs", "operations": "jobs", "machines": "machines",
                 "deadlines": "due_dates", "priority_weights": "priority_weights",
                 "weights": "priority_weights", "tardiness_weights": "priority_weights",
                 "job_weights": "priority_weights",
+                "operations": "operations",
+                "dependencies": "dependencies", "precedences": "dependencies",
+                "routes": "routes", "job_routes": "routes",
                 "machine_calendars": "machine_calendars",
                 "horizon": "horizon", "time_unit": "time_unit"}
 RA_EVIDENCE = set(RA_FIELDS) - {"resources", "metadata"}
@@ -54,7 +57,7 @@ OBJECTIVES = {
 FAMILY_ALIASES = {RA: RA, "resource_allocation": RA, SCHEDULING: SCHEDULING,
                   "scheduling": SCHEDULING}
 REQUIRED = {RA: ("problem_id", "tasks", "resources", "capacities", "cost_matrix"),
-            SCHEDULING: ("problem_id", "jobs", "machines", "processing_times")}
+            SCHEDULING: ("problem_id", "jobs", "machines")}
 
 
 def _json_safe(value: Any) -> Any:
@@ -199,8 +202,26 @@ def intake(data: Any, *, strict: bool = False) -> IntakeResult:
     normalized: dict[str, Any] = {"problem_type": family}
     if "problem_id" in data:
         normalized["problem_id"] = data["problem_id"]
+
+    if family == SCHEDULING and "operations" in data:
+        raw_ops = data["operations"]
+        if isinstance(raw_ops, list) and all(isinstance(x, str) for x in raw_ops):
+            if "jobs" in data:
+                if _same_value(data["jobs"], raw_ops):
+                    normalized["jobs"] = data["jobs"]
+                    r.field_mappings.append({"from": "operations", "to": "jobs"})
+                else:
+                    r.status = "INVALID"
+                    r.classification_reasons.append("Conflicting values for jobs: operations disagrees")
+                    return r
+            else:
+                normalized["jobs"] = raw_ops
+                r.field_mappings.append({"from": "operations", "to": "jobs"})
+
     for key, target in fields.items():
         if key not in data:
+            continue
+        if family == SCHEDULING and key == "operations" and isinstance(data["operations"], list) and all(isinstance(x, str) for x in data["operations"]):
             continue
         if target in normalized:
             if not _same_value(normalized[target], data[key]):
@@ -211,6 +232,12 @@ def intake(data: Any, *, strict: bool = False) -> IntakeResult:
             normalized[target] = data[key]
         if key != target:
             r.field_mappings.append({"from": key, "to": target})
+
+    if family == SCHEDULING and "processing_times" not in normalized:
+        if "operations" not in normalized:
+            r.missing_fields.append("processing_times")
+        else:
+            normalized["processing_times"] = {j: {} for j in normalized.get("jobs", [])}
 
     r.unconsumed_fields = sorted(keys - set(fields) - {"problem_id", "problem_type", "problem_kind", "objective"})
     r.warnings = [{"code": "UNCONSUMED_FIELD", "field": key} for key in r.unconsumed_fields]
@@ -240,16 +267,8 @@ def intake(data: Any, *, strict: bool = False) -> IntakeResult:
                 max_workload=normalized.get("max_workload"),
                 metadata=normalized.get("metadata"))
         else:
-            canonical = SchedulingProblem(
-                problem_id=normalized["problem_id"], problem_type=family,
-                jobs=normalized["jobs"], machines=normalized["machines"],
-                processing_times=normalized["processing_times"],
-                job_eligibility=normalized.get("job_eligibility"),
-                release_times=normalized.get("release_times"),
-                due_dates=normalized.get("due_dates"),
-                priority_weights=normalized.get("priority_weights"),
-                machine_calendars=normalized.get("machine_calendars") if normalized.get("machine_calendars") is not None else _calendar_or_none(normalized),
-                horizon=normalized.get("horizon"), time_unit=normalized.get("time_unit"))
+            from qit_solver.scheduling import parse_scheduling_dict
+            canonical = parse_scheduling_dict(normalized)
     except (ProblemValidationError, TypeError, ValueError, KeyError) as exc:
         r.status = "INVALID"
         r.classification_reasons.append(f"Canonical validation failed: {exc}")

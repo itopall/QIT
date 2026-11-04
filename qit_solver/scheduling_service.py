@@ -91,13 +91,19 @@ def scheduling_competition(
     if requested_mode == "exact_reference" and estimate > limit:
         raise SolverExecutionError(f"Scheduling exact safety bound exceeded: {estimate} > {limit}")
     if requested_mode == "auto":
-        ids = ["exact_reference" if estimate <= min(threshold, limit) else "classical_heuristic"]
+        if problem.has_multi_operations():
+            ids = ["cp_sat"]
+        else:
+            ids = ["exact_reference" if estimate <= min(threshold, limit) else "classical_heuristic"]
     elif requested_mode == "compare":
-        ids = (["exact_reference"] if estimate <= limit else []) + ["classical_heuristic"]
+        if problem.has_multi_operations():
+            ids = ["cp_sat"]
+        else:
+            ids = (["exact_reference"] if estimate <= limit else []) + ["classical_heuristic"]
     else:
         ids = [requested_mode]
     skipped = {}
-    if requested_mode == "compare" and estimate > limit:
+    if requested_mode == "compare" and estimate > limit and not problem.has_multi_operations():
         skipped["exact_reference"] = f"Estimated complexity {estimate} exceeds safety bound {limit}"
     if include_quantum:
         skipped["quantum_local"] = "Unsupported capability for parallel_machine_scheduling"
@@ -124,6 +130,8 @@ def scheduling_competition(
         try:
             if sid not in ("exact_reference", "classical_heuristic", "cp_sat"):
                 raise SolverExecutionError(f"Unsupported capability: {sid} cannot solve parallel_machine_scheduling")
+            if problem.has_multi_operations() and sid in ("exact_reference", "classical_heuristic"):
+                raise SolverExecutionError(f"Unsupported capability: {sid} does not support multi-operation scheduling; use cp_sat")
             if supplied is None:
                 adapter = registry.get(sid)
                 capability = adapter.can_solve(problem)

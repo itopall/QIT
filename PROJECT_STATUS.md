@@ -4,7 +4,8 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
-- [ ] [DOCS/REF] QIT Kalıcı Teknik Referans Sistemi ve Çoklu Ajan Doğrulama Kılavuzu (Issue #76; docs/technical_references.md oluşturuldu, AGENTS.md ve kanonik belgeler güncellendi; Taslak [Pull Request #77](https://github.com/itopall/QIT/pull/77) açık; Merge edilmedi)
+- [ ] [P3/S3] Çok operasyonlu üretim çizelgeleme — birleşik mimari analiz ve uygulama (Issue #78; Çok operasyonlu iş rotaları, öncelik bağımlılıkları ve ChatGPT REWORK geriye uyumluluk/fail-closed doğrulaması; Taslak [Pull Request #79](https://github.com/itopall/QIT/pull/79) açık; Merge edilmedi)
+- [x] [DOCS/REF] QIT Kalıcı Teknik Referans Sistemi ve Çoklu Ajan Doğrulama Kılavuzu (Issue #76; [Pull Request #77](https://github.com/itopall/QIT/pull/77) — MERGED via Commit `b8ad4ab987f9f90c06e96c388ecec50db3f41d4c`)
 - [x] [P3/S2] Üretim çizelgelemede teslim tarihi, gecikme cezası ve ağırlıklı amaç fonksiyonu (Issue #74; [Pull Request #75](https://github.com/itopall/QIT/pull/75) — MERGED via Commit `e8f26736d9274971baa5551c2eb1c0b50d5d6e64`)
 - [x] [P3/S1] Paralel makine çizelgeleme için OR-Tools CP-SAT çözücü motoru (Issue #72; [Pull Request #73](https://github.com/itopall/QIT/pull/73) — MERGED via Commit `023bc52284e4febf7592316b9c25372cf76b32c7`)
 - [ ] [M3/G-M3-4A] H4.2 Karar Kılavuzu ve Normatif Önerilerin İnsan Operatör Onayı (D4 telemetri kuralı, karar matrisi ve tolerans önerileri — PROPOSED / AWAITING_HUMAN_APPROVAL; Issue #32, #33)
