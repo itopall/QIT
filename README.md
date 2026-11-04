@@ -91,16 +91,28 @@ QIT
 │   └── experimental quantum
 └── Parallel Machine Scheduling
     ├── exact
-    └── classical
+    ├── classical
+    └── cp_sat (Google OR-Tools)
 ```
 
-Scheduling JSON uses `problem_type: "parallel_machine_scheduling"`, nonempty unique `jobs` and `machines`, and `processing_times[job][machine]` with finite positive durations. Optional `job_eligibility[job]` lists eligible machines; optional `release_times[job]` and `due_dates[job]` are finite nonnegative numbers. Every job runs once on one eligible machine after its release time. Jobs on a machine cannot overlap. The sole Scheduling objective is minimum makespan, the maximum job completion time. Due dates are retained as input data and do not change this objective.
+Scheduling JSON uses `problem_type: "parallel_machine_scheduling"`, nonempty unique `jobs` and `machines`, and `processing_times[job][machine]` with finite positive durations. Optional `job_eligibility[job]` lists eligible machines; optional `release_times[job]` and `due_dates[job]` are finite nonnegative numbers. Every job runs on an eligible machine after its release time. Jobs or operations on the same machine cannot overlap.
+
+Supported Scheduling objectives:
+- `min_makespan`: Minimum maximum completion time ($\max C_j$).
+- `min_total_tardiness`: Minimum total tardiness ($\sum \max(0, C_j - d_j)$).
+- `min_weighted_tardiness`: Minimum priority-weighted tardiness ($\sum w_j \max(0, C_j - d_j)$) using `priority_weights`.
+
+Advanced Scheduling capabilities (Milestone P3):
+- **Multi-Operation Routing (P3/S3):** Linear and branching job routes (`operations`, `dependencies`/`precedences`, `routes`) with strict DAG cycle detection.
+- **Sequence-Dependent Setup & Changeover Times (P3/S4):** Machine and family-based transition matrices (`setup_times`, `setup_families`, `initial_setup_times`) modeled via CP-SAT `AddCircuit`.
+- **Calendar & Planned Maintenance (P3/S1–S5):** Machine work windows (`available`), maintenance windows (`maintenance_windows`), and planning horizon enforcement.
+- **Interactive Gantt & What-If Comparison (P3/S5):** Web UI features rich visual Gantt charts (setup blocks, maintenance windows, tardiness borders, tooltips, legend) and a 6-type What-If comparison engine (`machine_unavailable`, `maintenance_window`, `due_date`, `priority_weight`, `duration`, `setup_time`) with guaranteed baseline immutability.
 
 ```bash
-python3 -m qit_solver solve examples/parallel_machine_scheduling_sample.json
+python3 -m qit_solver solve examples/parallel_machine_scheduling_sample.json --objective min_makespan
 ```
 
-`--solver auto` selects exact enumeration for small Scheduling instances and a deterministic list heuristic for larger ones. `--solver compare` runs both when exact enumeration is within its 50,000 schedule safety bound. `quantum_local` supports Resource Allocation only; its Task 5 status remains `EXPERIMENTAL_ONLY`.
+`--solver auto` selects exact enumeration for small instances, OR-Tools CP-SAT (`cp_sat`) or a deterministic heuristic for larger scheduling instances. `--solver compare` runs multi-solver comparison with independent validation. `quantum_local` supports Resource Allocation only; its Task 5 status remains `EXPERIMENTAL_ONLY` (no quantum advantage claimed).
 
 ## Architecture
 
