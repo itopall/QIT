@@ -1064,7 +1064,12 @@ async def _v2_decision(request: Request, kind: str) -> JSONResponse:
         if kind in ('solve', 'scenario'):
             _solve_options(body, problem)
         operation = body.get('operation')
-        if kind == 'scenario' and (not isinstance(operation, dict) or set(operation) - {'type', 'machine'}):
+        allowed_scenario_keys = {
+            'type', 'resource', 'capacity', 'machine', 'job', 'operation_id',
+            'due_date', 'priority_weight', 'weight', 'duration', 'processing_time',
+            'start', 'end', 'from_family', 'to_family', 'setup_time'
+        }
+        if kind == 'scenario' and (not isinstance(operation, dict) or set(operation) - allowed_scenario_keys):
             raise APIError('INVALID_REQUEST', 'Geçersiz senaryo işlemi.', 400)
         operation_id = body.get('operation_id')
         if kind == 'scenario':
@@ -1257,7 +1262,12 @@ async def decision_compare(request: Request) -> JSONResponse:
 async def decision_scenario(request: Request) -> JSONResponse:
     body = await _envelope(request, {'problem', 'solver', 'operation'})
     operation = body.get('operation')
-    if not isinstance(operation, dict) or set(operation) - {'type', 'resource', 'capacity', 'machine'}:
+    allowed_scenario_keys = {
+        'type', 'resource', 'capacity', 'machine', 'job', 'operation_id',
+        'due_date', 'priority_weight', 'weight', 'duration', 'processing_time',
+        'start', 'end', 'from_family', 'to_family', 'setup_time'
+    }
+    if not isinstance(operation, dict) or set(operation) - allowed_scenario_keys:
         raise APIError('INVALID_REQUEST', 'Malformed scenario operation', 400)
     try:
         problem = parse_problem_dict(body['problem'])
