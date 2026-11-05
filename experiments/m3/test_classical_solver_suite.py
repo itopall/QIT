@@ -48,7 +48,22 @@ from experiments.m3.classical_solver_suite import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SUITE_SRC_PATH = REPO_ROOT / "experiments/m3/classical_solver_suite.py"
 
-CANONICAL_FILE_HASHES: dict[str, str] = {
+# --- Hash records for test 24 -------------------------------------------------
+#
+# Two deliberately separate records (PR #99 REWORK, governance separation):
+#
+# 1. HISTORICAL_FROZEN_HASHES: the original M3 freeze hashes of the six canonical
+#    files, exactly as recorded in experiments/p1/task_opt_21a/baseline_m3_hashes.json
+#    and the 2026-10-23 governance closure handoff. These values are NEVER updated.
+#
+# 2. POST_FREEZE_TEST_FIX_HASHES: the two test files that PR #99 intentionally changed
+#    AFTER the freeze (test isolation fix: process-wide sys.modules checks replaced by a
+#    fresh-interpreter import-boundary probe). This is NOT a new baseline; the canonical
+#    baseline manifest is left unchanged and still records the frozen hashes above.
+#
+# The original frozen bytes of every post-freeze file are preserved in commit
+# FROZEN_BYTES_COMMIT (the PR #99 1:1 backup commit).
+HISTORICAL_FROZEN_HASHES: MappingProxyType[str, str] = MappingProxyType({
     "docs/m3/TRACK4_COMPARISON_PROTOCOL.md": (
         "a0dc9e8c2d772b5113ecce5b040764c60d2699cc3f38f584f386309bbb42c81d"
     ),
@@ -58,23 +73,53 @@ CANONICAL_FILE_HASHES: dict[str, str] = {
     "experiments/m3/classical_adapters.py": (
         "5bbead353f4d5de408af65be0fc7682ede1a8e1ffb1b9774058a1bc928bac1a6"
     ),
-    # PR #99 REWORK: the in-process sys.modules import check was replaced by a
-    # fresh-interpreter import-boundary probe (test isolation fix). Previously
-    # frozen hash: 762a382f357df18827509d956099e2bc5ce20aead182a97ee005121c34124aae
-    # (original bytes preserved in commit 79cad1d3e86993a64f9893a3809c7abce3bfdfac).
     "experiments/m3/test_classical_adapters.py": (
-        "d8d4c3e8d914d568f9cc71f484e7076d6b869e24a62f8aebdf9d5682283bec3f"
+        "762a382f357df18827509d956099e2bc5ce20aead182a97ee005121c34124aae"
     ),
     "experiments/m3/heuristic_adapters.py": (
         "e9d0dc0bb4717ab56b0d960f6ae6a49dd5043a9e3fcd525982f46d1c80928d2e"
     ),
-    # PR #99 REWORK: same import-boundary isolation fix. Previously frozen hash:
-    # 1bd2991889e5a0bd8d3140ea77d7a1dc272f237aafd1ec468504219de06a6a56
-    # (original bytes preserved in commit 79cad1d3e86993a64f9893a3809c7abce3bfdfac).
+    "experiments/m3/test_heuristic_adapters.py": (
+        "1bd2991889e5a0bd8d3140ea77d7a1dc272f237aafd1ec468504219de06a6a56"
+    ),
+})
+
+POST_FREEZE_TEST_FIX_HASHES: MappingProxyType[str, str] = MappingProxyType({
+    "experiments/m3/test_classical_adapters.py": (
+        "d8d4c3e8d914d568f9cc71f484e7076d6b869e24a62f8aebdf9d5682283bec3f"
+    ),
     "experiments/m3/test_heuristic_adapters.py": (
         "140fe527b7a40a752a95499aa4d36fa297180dfe36c2b54eec94aa39dabc4441"
     ),
-}
+})
+
+# All files PR #99 changed after the freeze, with their frozen (baseline) hashes. The two
+# not pinned above cannot be pinned by current hash here (test_classical_solver_suite.py
+# would be self-referential); their historical bytes are still verified via git below.
+POST_FREEZE_CHANGED_FILES_FROZEN_HASHES: MappingProxyType[str, str] = MappingProxyType({
+    "experiments/m3/test_benchmark_harness.py": (
+        "27af52d72fbc1bfa8892211a6de238c79122cd8d08d8a933866062fe6ee858cf"
+    ),
+    "experiments/m3/test_classical_adapters.py": (
+        "762a382f357df18827509d956099e2bc5ce20aead182a97ee005121c34124aae"
+    ),
+    "experiments/m3/test_classical_solver_suite.py": (
+        "515e716ca8775e97df0e4f4bf194844333fc428efb1ae72937b12f1525c1c1c8"
+    ),
+    "experiments/m3/test_heuristic_adapters.py": (
+        "1bd2991889e5a0bd8d3140ea77d7a1dc272f237aafd1ec468504219de06a6a56"
+    ),
+})
+
+FROZEN_BYTES_COMMIT = "79cad1d3e86993a64f9893a3809c7abce3bfdfac"
+BASELINE_MANIFEST_PATH = "experiments/p1/task_opt_21a/baseline_m3_hashes.json"
+BASELINE_MANIFEST_SHA256 = (
+    "788282417a652f082bf1ef37d05a52da0c5c882189cde4f4ec2811996d9bb0ac"
+)
+GOVERNANCE_CLOSURE_PATH = "sources/handoffs/2026-10-23-m3-wp7-c5-2b-governance-closure.md"
+GOVERNANCE_CLOSURE_SHA256 = (
+    "63d6347c16e8078c995d2a1059f138dde07b82705977728389f4f1d12f6ed0f7"
+)
 
 
 @pytest.fixture
@@ -618,12 +663,78 @@ def test_23_c1_to_c7_accounting_untouched_by_wp5(suite: ClassicalSolverSuite) ->
 # --- 24. Canonical File Hashes Unaltered ---
 
 
-def test_24_canonical_file_hashes_unaltered() -> None:
-    """Verify that all 6 canonical files remain exactly matching their expected SHA-256 hashes."""
-    for rel_path, expected_sha in CANONICAL_FILE_HASHES.items():
-        file_path = REPO_ROOT / rel_path
-        assert file_path.exists(), f"Canonical file missing: {rel_path}"
-        actual_sha = hashlib.sha256(file_path.read_bytes()).hexdigest()
-        assert actual_sha == expected_sha, (
-            f"Canonical hash mismatch for {rel_path}: expected {expected_sha}, got {actual_sha}"
+def _sha256_of(rel_path: str) -> str:
+    file_path = REPO_ROOT / rel_path
+    assert file_path.exists(), f"Hash-tracked file missing: {rel_path}"
+    return hashlib.sha256(file_path.read_bytes()).hexdigest()
+
+
+def test_24a_frozen_canonical_files_unaltered_since_freeze() -> None:
+    """Frozen canonical files NOT changed post-freeze still match their historical hash."""
+    frozen_only = {
+        k: v for k, v in HISTORICAL_FROZEN_HASHES.items() if k not in POST_FREEZE_TEST_FIX_HASHES
+    }
+    assert len(frozen_only) == 4
+    for rel_path, frozen_sha in frozen_only.items():
+        actual_sha = _sha256_of(rel_path)
+        assert actual_sha == frozen_sha, (
+            f"Frozen canonical file altered: {rel_path}: frozen {frozen_sha}, got {actual_sha}"
+        )
+
+
+def test_24b_post_freeze_test_fix_files_match_declared_hash() -> None:
+    """The two deliberately changed test files match their declared post-freeze hash.
+
+    They must also DIFFER from the historical frozen hash: this records explicitly that
+    they are post-freeze versions, not the frozen canonical bytes.
+    """
+    assert set(POST_FREEZE_TEST_FIX_HASHES) <= set(HISTORICAL_FROZEN_HASHES)
+    for rel_path, fix_sha in POST_FREEZE_TEST_FIX_HASHES.items():
+        actual_sha = _sha256_of(rel_path)
+        assert actual_sha == fix_sha, (
+            f"Post-freeze test fix drifted: {rel_path}: declared {fix_sha}, got {actual_sha}"
+        )
+        assert actual_sha != HISTORICAL_FROZEN_HASHES[rel_path], (
+            f"{rel_path} equals its frozen hash; POST_FREEZE_TEST_FIX_HASHES entry is stale"
+        )
+
+
+def test_24c_historical_hashes_match_unchanged_baseline_manifest() -> None:
+    """The baseline manifest and governance closure are unchanged and agree with the freeze."""
+    assert _sha256_of(BASELINE_MANIFEST_PATH) == BASELINE_MANIFEST_SHA256, (
+        "Canonical baseline manifest was modified; post-freeze fixes must not rewrite it"
+    )
+    assert _sha256_of(GOVERNANCE_CLOSURE_PATH) == GOVERNANCE_CLOSURE_SHA256, (
+        "Governance closure handoff was modified"
+    )
+    baseline = json.loads((REPO_ROOT / BASELINE_MANIFEST_PATH).read_text(encoding="utf-8"))
+    for record in (HISTORICAL_FROZEN_HASHES, POST_FREEZE_CHANGED_FILES_FROZEN_HASHES):
+        for rel_path, frozen_sha in record.items():
+            assert baseline.get(rel_path) == frozen_sha, (
+                f"Historical hash for {rel_path} disagrees with baseline manifest"
+            )
+    governance = (REPO_ROOT / GOVERNANCE_CLOSURE_PATH).read_text(encoding="utf-8")
+    for rel_path in POST_FREEZE_TEST_FIX_HASHES:
+        assert HISTORICAL_FROZEN_HASHES[rel_path] in governance
+        assert POST_FREEZE_TEST_FIX_HASHES[rel_path] not in governance
+
+
+def test_24d_original_frozen_bytes_preserved_in_backup_commit() -> None:
+    """Every post-freeze-changed file's original bytes in FROZEN_BYTES_COMMIT match the freeze."""
+    def git(*args: str) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.run(
+            ["git", "-C", str(REPO_ROOT), *args], capture_output=True, check=False, timeout=60
+        )
+
+    try:
+        has_commit = git("cat-file", "-e", f"{FROZEN_BYTES_COMMIT}^{{commit}}").returncode == 0
+    except FileNotFoundError:
+        pytest.skip("git executable not available")
+    if not has_commit:
+        pytest.skip(f"commit {FROZEN_BYTES_COMMIT} not present (shallow clone or no history)")
+    for rel_path, frozen_sha in POST_FREEZE_CHANGED_FILES_FROZEN_HASHES.items():
+        blob = git("show", f"{FROZEN_BYTES_COMMIT}:{rel_path}")
+        assert blob.returncode == 0, f"{rel_path} missing in {FROZEN_BYTES_COMMIT}"
+        assert hashlib.sha256(blob.stdout).hexdigest() == frozen_sha, (
+            f"Original frozen bytes of {rel_path} not preserved in {FROZEN_BYTES_COMMIT}"
         )
