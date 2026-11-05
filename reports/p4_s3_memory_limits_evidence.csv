@@ -1,0 +1,22 @@
+memory_limit_mb,repetition,subprocess_rc,subprocess_elapsed,subprocess_stderr,subprocess_stdout,http_status,http_elapsed,http_error_code,http_validation
+128,1,1,0.0856,Traceback (most recent call last):,,500,0.09,solver_execution_failed,
+128,2,120,0.082,Traceback (most recent call last):,,507,0.0897,solver_resource_limit,
+128,3,120,0.0842,Traceback (most recent call last):,,500,0.0868,solver_execution_failed,
+140,1,1,0.1381,Traceback (most recent call last):,,507,0.1303,solver_resource_limit,
+140,2,1,0.1302,Traceback (most recent call last):,,507,0.1327,solver_resource_limit,
+140,3,1,0.1291,Traceback (most recent call last):,,507,0.1336,solver_resource_limit,
+160,1,-6,1.2296,note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace,,500,1.2355,solver_execution_failed,
+160,2,-6,1.2459,note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace,,500,1.2351,solver_execution_failed,
+160,3,-6,1.2334,note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace,,500,1.2783,solver_execution_failed,
+200,1,1,0.1188,Traceback (most recent call last):,,507,0.1075,solver_resource_limit,
+200,2,1,0.1145,Traceback (most recent call last):,,507,0.1366,solver_resource_limit,
+200,3,1,0.1119,Traceback (most recent call last):,,507,0.1063,solver_resource_limit,
+256,1,1,0.1139,Traceback (most recent call last):,,507,0.1114,solver_resource_limit,
+256,2,1,0.1021,Traceback (most recent call last):,,507,0.1013,solver_resource_limit,
+256,3,1,0.0992,Traceback (most recent call last):,,507,0.1077,solver_resource_limit,
+384,1,0,0.3985,,"{""status"": ""error"", ""kind"": ""solver_erro",500,0.3819,solver_execution_failed,
+384,2,0,0.4347,,"{""status"": ""error"", ""kind"": ""solver_erro",500,0.3702,solver_execution_failed,
+384,3,0,0.376,,"{""status"": ""error"", ""kind"": ""solver_erro",500,0.3776,solver_execution_failed,
+512,1,0,0.5822,,"{""status"": ""ok"", ""result"": {""problem_id""",200,0.5832,,VALID
+512,2,0,0.5798,,"{""status"": ""ok"", ""result"": {""problem_id""",200,0.5547,,VALID
+512,3,0,0.5463,,"{""status"": ""ok"", ""result"": {""problem_id""",200,0.5535,,VALID
