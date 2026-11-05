@@ -60,17 +60,31 @@ class AcceptedInstancePayload:
 
 
 def compute_exact_feasible_fraction(n: int, capacities: Tuple[int, int, int]) -> Tuple[float, int, int]:
-    """Compute exact combinatorial feasible fraction phi_F = |F| / 4^N."""
+    """Compute exact combinatorial feasible fraction phi_F = |F| / 4^N via polynomial multinomial counting."""
     c1_max, c2_max, c3_max = capacities
     total_states = 4**n
-    feasible_count = 0
-    for p in itertools.product(range(4), repeat=n):
-        # 0: R1, 1: R2, 2: R3, 3: DROP
-        u1 = sum(1 for x in p if x == 0)
-        u2 = sum(1 for x in p if x == 1)
-        u3 = sum(1 for x in p if x == 2)
-        if u1 <= c1_max and u2 <= c2_max and u3 <= c3_max:
-            feasible_count += 1
+    if n <= 4:
+        feasible_count = 0
+        for p in itertools.product(range(4), repeat=n):
+            u1 = sum(1 for x in p if x == 0)
+            u2 = sum(1 for x in p if x == 1)
+            u3 = sum(1 for x in p if x == 2)
+            if u1 <= c1_max and u2 <= c2_max and u3 <= c3_max:
+                feasible_count += 1
+    else:
+        import math
+        fact = math.factorial
+        n_fact = fact(n)
+        feasible_count = 0
+        for u1 in range(c1_max + 1):
+            for u2 in range(c2_max + 1):
+                if u1 + u2 > n:
+                    break
+                max_u3 = min(c3_max, n - u1 - u2)
+                for u3 in range(max_u3 + 1):
+                    u_drop = n - u1 - u2 - u3
+                    feasible_count += n_fact // (fact(u1) * fact(u2) * fact(u3) * fact(u_drop))
+
     phi_f = feasible_count / total_states
     return phi_f, feasible_count, total_states
 

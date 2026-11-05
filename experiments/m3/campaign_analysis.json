@@ -1,0 +1,3579 @@
+{
+  "verdict": "PASS",
+  "scientific_concordance": "SUPPORTED",
+  "gate": "G-M3-1B / SCIENTIFIC_EVALUATION",
+  "aggregate_summary": {
+    "total_cells_evaluated": 96,
+    "total_runs_analyzed": 960,
+    "total_shots_analyzed": 1720320,
+    "wilson_ci_95_coverage_rate": 0.9791666666666666,
+    "wilson_ci_95_covered_cells": 94,
+    "bh_fdr_q05_rejections": 0,
+    "bonferroni_rejections": 0,
+    "bonferroni_alpha_threshold": 0.0005208333333333333,
+    "overdispersed_cells_count": 2,
+    "small_expected_count_cells": 2,
+    "cells_with_p_zero_gt_1pct": 2,
+    "total_observed_zero_repeats": 1
+  },
+  "scientific_limitations": {
+    "concordance_interpretation": "Retention of H0 (p >= alpha) indicates statistical consistency with the ideal binomial model. In concordance testing, lack of rejection does NOT constitute mathematical proof of identical distributions.",
+    "overdispersion_semantics": "phi_hat > 2.41 is strictly an exploratory diagnostic warning (tanisal uyari), not automated failure. Across 96 cells, ~62% nominal probability exists of observing >= 1 false alarm by stochastic variation alone.",
+    "small_count_boundary": "In ultra-sparse cells where K * P_F < 5, asymptotic chi-square is invalid. Inference relies strictly on two-tailed Clopper-Pearson exact binomial tests.",
+    "quantum_advantage_claim": "STRICTLY NONE. Local noiseless classical Aer simulation of fixed-angle QAOA does not demonstrate quantum advantage, computational speedup, or physical hardware noise resilience."
+  },
+  "cells": [
+    {
+      "fixture_id": "fixture_01",
+      "slot": 1,
+      "n_qubits": 8,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 291,
+      "empirical_pooled_p_f": 0.113671875,
+      "task31d_ideal_p_f": 0.11156450963520168,
+      "task31d_p_uniform": 0.05555555555555555,
+      "delta_p_f": 0.0021073653647983304,
+      "wilson_ci_95": [
+        0.10195064469465262,
+        0.12655079278899245
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.7298691812320616,
+      "overdispersion": {
+        "sample_variance": 0.0005203247070312499,
+        "theoretical_binom_variance": 0.00038717917900413544,
+        "phi_hat": 1.3438860745807109,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 7.050666033788623e-14,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_01",
+      "slot": 1,
+      "n_qubits": 8,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 1123,
+      "empirical_pooled_p_f": 0.10966796875,
+      "task31d_ideal_p_f": 0.11156450963520168,
+      "task31d_p_uniform": 0.05555555555555555,
+      "delta_p_f": -0.001896540885201678,
+      "wilson_ci_95": [
+        0.10376149839602321,
+        0.11586718952001408
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.5509333057113666,
+      "overdispersion": {
+        "sample_variance": 3.370708889431423e-05,
+        "theoretical_binom_variance": 9.679479475103386e-05,
+        "phi_hat": 0.34823245383196816,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.471272158498296e-53,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_01",
+      "slot": 1,
+      "n_qubits": 8,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 4568,
+      "empirical_pooled_p_f": 0.1115234375,
+      "task31d_ideal_p_f": 0.11156450963520168,
+      "task31d_p_uniform": 0.05555555555555555,
+      "delta_p_f": -4.107213520167241e-05,
+      "wilson_ci_95": [
+        0.10851137723202178,
+        0.114608357961969
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.9874781498640705,
+      "overdispersion": {
+        "sample_variance": 2.448823716905382e-05,
+        "theoretical_binom_variance": 2.4198698687758465e-05,
+        "phi_hat": 1.011965043452598,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 3.7297721832465124e-211,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_02",
+      "slot": 2,
+      "n_qubits": 10,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 134,
+      "empirical_pooled_p_f": 0.05234375,
+      "task31d_ideal_p_f": 0.04975299682097059,
+      "task31d_p_uniform": 0.03333333333333333,
+      "delta_p_f": 0.0025907531790294105,
+      "wilson_ci_95": [
+        0.044367376760376546,
+        0.061661589221683334
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.5247443094105088,
+      "overdispersion": {
+        "sample_variance": 0.00022786458333333328,
+        "theoretical_binom_variance": 0.0001846782661261839,
+        "phi_hat": 1.233846234930762,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.1190744218726553e-06,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_02",
+      "slot": 2,
+      "n_qubits": 10,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 522,
+      "empirical_pooled_p_f": 0.0509765625,
+      "task31d_ideal_p_f": 0.04975299682097059,
+      "task31d_p_uniform": 0.03333333333333333,
+      "delta_p_f": 0.001223565679029412,
+      "wilson_ci_95": [
+        0.04688229863096599,
+        0.05540759554915395
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.5699077865508049,
+      "overdispersion": {
+        "sample_variance": 7.158915201822916e-05,
+        "theoretical_binom_variance": 4.616956653154598e-05,
+        "phi_hat": 1.5505701568437926,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.0164378347767787e-23,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_02",
+      "slot": 2,
+      "n_qubits": 10,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 2033,
+      "empirical_pooled_p_f": 0.0496337890625,
+      "task31d_ideal_p_f": 0.04975299682097059,
+      "task31d_p_uniform": 0.03333333333333333,
+      "delta_p_f": -0.00011920775847058807,
+      "wilson_ci_95": [
+        0.0475723922487255,
+        0.051779653699209886
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.9275717070292444,
+      "overdispersion": {
+        "sample_variance": 1.9935104582044815e-05,
+        "theoretical_binom_variance": 1.1542391632886494e-05,
+        "phi_hat": 1.7271207923014729,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.653253117609869e-91,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_03",
+      "slot": 3,
+      "n_qubits": 9,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 194,
+      "empirical_pooled_p_f": 0.07578125,
+      "task31d_ideal_p_f": 0.07404991408917386,
+      "task31d_p_uniform": 0.041666666666666664,
+      "delta_p_f": 0.0017313359108261372,
+      "wilson_ci_95": [
+        0.06615313734359635,
+        0.08668059481741328
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.734052954625912,
+      "overdispersion": {
+        "sample_variance": 0.0002007378472222222,
+        "theoretical_binom_variance": 0.00026783798559593683,
+        "phi_hat": 0.7494748990722226,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.7952427981378738e-09,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_03",
+      "slot": 3,
+      "n_qubits": 9,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 813,
+      "empirical_pooled_p_f": 0.07939453125,
+      "task31d_ideal_p_f": 0.07404991408917386,
+      "task31d_p_uniform": 0.041666666666666664,
+      "delta_p_f": 0.00534461716082614,
+      "wilson_ci_95": [
+        0.07431449728527084,
+        0.08479002081689893
+      ],
+      "wilson_covers_ideal": false,
+      "exact_binomial_pvalue": 0.03969994925935667,
+      "overdispersion": {
+        "sample_variance": 5.723105536566839e-05,
+        "theoretical_binom_variance": 6.695949639898421e-05,
+        "phi_hat": 0.8547115561421188,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 6.104894297441752e-35,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_03",
+      "slot": 3,
+      "n_qubits": 9,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 3054,
+      "empirical_pooled_p_f": 0.074560546875,
+      "task31d_ideal_p_f": 0.07404991408917386,
+      "task31d_p_uniform": 0.041666666666666664,
+      "delta_p_f": 0.0005106327858261372,
+      "wilson_ci_95": [
+        0.0720563694118218,
+        0.07714451705691143
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.691906944756881,
+      "overdispersion": {
+        "sample_variance": 1.18308597140842e-05,
+        "theoretical_binom_variance": 1.6739874099746052e-05,
+        "phi_hat": 0.7067472337957235,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.389033100974663e-137,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_04",
+      "slot": 4,
+      "n_qubits": 10,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 112,
+      "empirical_pooled_p_f": 0.04375,
+      "task31d_ideal_p_f": 0.049161971666171256,
+      "task31d_p_uniform": 0.03333333333333333,
+      "delta_p_f": -0.005411971666171259,
+      "wilson_ci_95": [
+        0.03648684841661536,
+        0.05238036996649626
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.21709559715276475,
+      "overdispersion": {
+        "sample_variance": 8.409288194444443e-05,
+        "theoretical_binom_variance": 0.00018259793831275714,
+        "phi_hat": 0.46053576903156807,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.4847057227375746e-06,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_04",
+      "slot": 4,
+      "n_qubits": 10,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 496,
+      "empirical_pooled_p_f": 0.0484375,
+      "task31d_ideal_p_f": 0.049161971666171256,
+      "task31d_p_uniform": 0.03333333333333333,
+      "delta_p_f": -0.0007244716661712544,
+      "wilson_ci_95": [
+        0.04444594767025704,
+        0.05276772581579659
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.7663631115018218,
+      "overdispersion": {
+        "sample_variance": 3.840128580729167e-05,
+        "theoretical_binom_variance": 4.5649484578189284e-05,
+        "phi_hat": 0.8412205781100822,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 3.81153437596054e-23,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_04",
+      "slot": 4,
+      "n_qubits": 10,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 2041,
+      "empirical_pooled_p_f": 0.0498291015625,
+      "task31d_ideal_p_f": 0.049161971666171256,
+      "task31d_p_uniform": 0.03333333333333333,
+      "delta_p_f": 0.0006671298963287428,
+      "wilson_ci_95": [
+        0.04776377007073943,
+        0.051978864245625304
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.5296894381964471,
+      "overdispersion": {
+        "sample_variance": 2.507964769999186e-05,
+        "theoretical_binom_variance": 1.1412371144547321e-05,
+        "phi_hat": 2.1975843041149763,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.1105680719780224e-90,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_05",
+      "slot": 5,
+      "n_qubits": 7,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 316,
+      "empirical_pooled_p_f": 0.1234375,
+      "task31d_ideal_p_f": 0.1335498456578378,
+      "task31d_p_uniform": 0.08333333333333333,
+      "delta_p_f": -0.010112345657837807,
+      "wilson_ci_95": [
+        0.11125660490595483,
+        0.13674681848558598
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.13838338167474004,
+      "overdispersion": {
+        "sample_variance": 0.00023464626736111112,
+        "theoretical_binom_variance": 0.0004520089233695528,
+        "phi_hat": 0.5191186616669277,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.154402756454017e-16,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_05",
+      "slot": 5,
+      "n_qubits": 7,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 1397,
+      "empirical_pooled_p_f": 0.13642578125,
+      "task31d_ideal_p_f": 0.1335498456578378,
+      "task31d_p_uniform": 0.08333333333333333,
+      "delta_p_f": 0.0028759355921621765,
+      "wilson_ci_95": [
+        0.12991389168972733,
+        0.1432103527714702
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.3914432682565439,
+      "overdispersion": {
+        "sample_variance": 0.00011763042873806425,
+        "theoretical_binom_variance": 0.0001130022308423882,
+        "phi_hat": 1.0409566949357956,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.7759446259850224e-64,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_05",
+      "slot": 5,
+      "n_qubits": 7,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 5497,
+      "empirical_pooled_p_f": 0.1342041015625,
+      "task31d_ideal_p_f": 0.1335498456578378,
+      "task31d_p_uniform": 0.08333333333333333,
+      "delta_p_f": 0.0006542559046621987,
+      "wilson_ci_95": [
+        0.13093728058588577,
+        0.13753952889196513
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.6949235003052603,
+      "overdispersion": {
+        "sample_variance": 4.981689982944065e-05,
+        "theoretical_binom_variance": 2.825055771059705e-05,
+        "phi_hat": 1.7633952695650272,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 9.947585516704415e-256,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_06",
+      "slot": 6,
+      "n_qubits": 9,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 303,
+      "empirical_pooled_p_f": 0.118359375,
+      "task31d_ideal_p_f": 0.11319597879520785,
+      "task31d_p_uniform": 0.037037037037037035,
+      "delta_p_f": 0.005163396204792156,
+      "wilson_ci_95": [
+        0.10641410791941527,
+        0.13144828280001974
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.3998284003139152,
+      "overdispersion": {
+        "sample_variance": 0.0005427042643229167,
+        "theoretical_binom_variance": 0.0003921197233586043,
+        "phi_hat": 1.3840269488984585,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 4.4043250180830594e-14,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_06",
+      "slot": 6,
+      "n_qubits": 9,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 1197,
+      "empirical_pooled_p_f": 0.11689453125,
+      "task31d_ideal_p_f": 0.11319597879520785,
+      "task31d_p_uniform": 0.037037037037037035,
+      "delta_p_f": 0.003698552454792156,
+      "wilson_ci_95": [
+        0.110814680694983,
+        0.12326171227339687
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.2359355517634714,
+      "overdispersion": {
+        "sample_variance": 0.00012038548787434892,
+        "theoretical_binom_variance": 9.802993083965108e-05,
+        "phi_hat": 1.2280482791655247,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 3.76285463649359e-54,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_06",
+      "slot": 6,
+      "n_qubits": 9,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 4644,
+      "empirical_pooled_p_f": 0.11337890625,
+      "task31d_ideal_p_f": 0.11319597879520785,
+      "task31d_p_uniform": 0.037037037037037035,
+      "delta_p_f": 0.00018292745479214778,
+      "wilson_ci_95": [
+        0.11034463343176283,
+        0.11648569126230689
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.9068878622875105,
+      "overdispersion": {
+        "sample_variance": 1.670519510904948e-05,
+        "theoretical_binom_variance": 2.450748270991277e-05,
+        "phi_hat": 0.6816365151322774,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.0047940529119507e-214,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_07",
+      "slot": 7,
+      "n_qubits": 10,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 209,
+      "empirical_pooled_p_f": 0.081640625,
+      "task31d_ideal_p_f": 0.09065445344271887,
+      "task31d_p_uniform": 0.03333333333333333,
+      "delta_p_f": -0.009013828442718877,
+      "wilson_ci_95": [
+        0.0716500125650418,
+        0.09288491114070524
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.11341892500703922,
+      "overdispersion": {
+        "sample_variance": 0.0004558987087673611,
+        "theoretical_binom_variance": 0.00032201649810047184,
+        "phi_hat": 1.4157619608207679,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.7202556448709893e-11,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_07",
+      "slot": 7,
+      "n_qubits": 10,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 930,
+      "empirical_pooled_p_f": 0.0908203125,
+      "task31d_ideal_p_f": 0.09065445344271887,
+      "task31d_p_uniform": 0.03333333333333333,
+      "delta_p_f": 0.0001658590572811286,
+      "wilson_ci_95": [
+        0.08540705229409998,
+        0.09654045893136817
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.945121311915613,
+      "overdispersion": {
+        "sample_variance": 0.000102996826171875,
+        "theoretical_binom_variance": 8.050412452511796e-05,
+        "phi_hat": 1.2793981274802775,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 5.47569034908725e-43,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_07",
+      "slot": 7,
+      "n_qubits": 10,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 3745,
+      "empirical_pooled_p_f": 0.0914306640625,
+      "task31d_ideal_p_f": 0.09065445344271887,
+      "task31d_p_uniform": 0.03333333333333333,
+      "delta_p_f": 0.0007762106197811286,
+      "wilson_ci_95": [
+        0.08867763258507477,
+        0.09426032420674496
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.5818433009113488,
+      "overdispersion": {
+        "sample_variance": 2.0202663209703234e-05,
+        "theoretical_binom_variance": 2.012603113127949e-05,
+        "phi_hat": 1.0038076100510769,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 8.989913706962164e-170,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_08",
+      "slot": 8,
+      "n_qubits": 10,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 323,
+      "empirical_pooled_p_f": 0.126171875,
+      "task31d_ideal_p_f": 0.1265097247742315,
+      "task31d_p_uniform": 0.03333333333333333,
+      "delta_p_f": -0.0003378497742315134,
+      "wilson_ci_95": [
+        0.11386701903499911,
+        0.1395969604107525
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.999999999998397,
+      "overdispersion": {
+        "sample_variance": 0.0002409193250868056,
+        "theoretical_binom_variance": 0.00043166021215538944,
+        "phi_hat": 0.558122611958684,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 9.163618621115888e-16,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_08",
+      "slot": 8,
+      "n_qubits": 10,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 1291,
+      "empirical_pooled_p_f": 0.12607421875,
+      "task31d_ideal_p_f": 0.1265097247742315,
+      "task31d_p_uniform": 0.03333333333333333,
+      "delta_p_f": -0.00043550602423150786,
+      "wilson_ci_95": [
+        0.11978504229093036,
+        0.13264384087907383
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.90535046788815,
+      "overdispersion": {
+        "sample_variance": 5.5832333034939236e-05,
+        "theoretical_binom_variance": 0.00010791505303884736,
+        "phi_hat": 0.5173729842382662,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 7.051281036447722e-61,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_08",
+      "slot": 8,
+      "n_qubits": 10,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 5179,
+      "empirical_pooled_p_f": 0.1264404296875,
+      "task31d_ideal_p_f": 0.1265097247742315,
+      "task31d_p_uniform": 0.03333333333333333,
+      "delta_p_f": -6.929508673150786e-05,
+      "wilson_ci_95": [
+        0.12325689266632543,
+        0.12969402916645814
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.9762841526448047,
+      "overdispersion": {
+        "sample_variance": 4.064308272467719e-05,
+        "theoretical_binom_variance": 2.697876325971184e-05,
+        "phi_hat": 1.506484279261632,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.4721345098323285e-241,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_09",
+      "slot": 9,
+      "n_qubits": 9,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 166,
+      "empirical_pooled_p_f": 0.06484375,
+      "task31d_ideal_p_f": 0.07209242543666447,
+      "task31d_p_uniform": 0.05,
+      "delta_p_f": -0.007248675436664465,
+      "wilson_ci_95": [
+        0.05594159861237322,
+        0.0750499093317932
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.168782003770844,
+      "overdispersion": {
+        "sample_variance": 0.00037706163194444446,
+        "theoretical_binom_variance": 0.0002613090141848572,
+        "phi_hat": 1.4429721573925522,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 4.7996359382093375e-09,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_09",
+      "slot": 9,
+      "n_qubits": 9,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 751,
+      "empirical_pooled_p_f": 0.07333984375,
+      "task31d_ideal_p_f": 0.07209242543666447,
+      "task31d_p_uniform": 0.05,
+      "delta_p_f": 0.0012474183133355243,
+      "wilson_ci_95": [
+        0.0684489869592672,
+        0.07855069718012907
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.6193970962290221,
+      "overdispersion": {
+        "sample_variance": 5.795160929361979e-05,
+        "theoretical_binom_variance": 6.53272535462143e-05,
+        "phi_hat": 0.8870969794042117,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 5.30680569035328e-34,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_09",
+      "slot": 9,
+      "n_qubits": 9,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 2925,
+      "empirical_pooled_p_f": 0.0714111328125,
+      "task31d_ideal_p_f": 0.07209242543666447,
+      "task31d_p_uniform": 0.05,
+      "delta_p_f": -0.0006812926241644701,
+      "wilson_ci_95": [
+        0.06895731072021868,
+        0.07394533830759101
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.5993417459908049,
+      "overdispersion": {
+        "sample_variance": 4.681282573276096e-05,
+        "theoretical_binom_variance": 1.6331813386553576e-05,
+        "phi_hat": 2.8663581088492736,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": true
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 7.931087560739199e-134,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_10",
+      "slot": 10,
+      "n_qubits": 12,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 42,
+      "empirical_pooled_p_f": 0.01640625,
+      "task31d_ideal_p_f": 0.017206983969208216,
+      "task31d_p_uniform": 0.016666666666666666,
+      "delta_p_f": -0.0008007339692082151,
+      "wilson_ci_95": [
+        0.012160561703307864,
+        0.022101096137695737
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.8197214708707464,
+      "overdispersion": {
+        "sample_variance": 4.001193576388888e-05,
+        "theoretical_binom_variance": 6.605821746832667e-05,
+        "phi_hat": 0.6057071670617459,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": false,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.011756763271958483,
+        "observed_zero_repeats": 1,
+        "zero_risk_exceeds_1pct": true
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_10",
+      "slot": 10,
+      "n_qubits": 12,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 173,
+      "empirical_pooled_p_f": 0.01689453125,
+      "task31d_ideal_p_f": 0.017206983969208216,
+      "task31d_p_uniform": 0.016666666666666666,
+      "delta_p_f": -0.0003124527192082151,
+      "wilson_ci_95": [
+        0.014573444615106446,
+        0.01957794871004651
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.8492923933697389,
+      "overdispersion": {
+        "sample_variance": 5.096859402126736e-06,
+        "theoretical_binom_variance": 1.6514554367081667e-05,
+        "phi_hat": 0.3086283340643006,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.910517826122932e-08,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_10",
+      "slot": 10,
+      "n_qubits": 12,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 672,
+      "empirical_pooled_p_f": 0.01640625,
+      "task31d_ideal_p_f": 0.017206983969208216,
+      "task31d_p_uniform": 0.016666666666666666,
+      "delta_p_f": -0.0008007339692082151,
+      "wilson_ci_95": [
+        0.015220607952301398,
+        0.017682591816588076
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.21687912331028533,
+      "overdispersion": {
+        "sample_variance": 4.553794860839844e-06,
+        "theoretical_binom_variance": 4.128638591770417e-06,
+        "phi_hat": 1.1029773518846837,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.3323072062855409e-31,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_11",
+      "slot": 11,
+      "n_qubits": 9,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 454,
+      "empirical_pooled_p_f": 0.17734375,
+      "task31d_ideal_p_f": 0.17705062125661866,
+      "task31d_p_uniform": 0.05,
+      "delta_p_f": 0.0002931287433813323,
+      "wilson_ci_95": [
+        0.16303434809760534,
+        0.1926200375055199
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.9587132046569928,
+      "overdispersion": {
+        "sample_variance": 0.0003024631076388889,
+        "theoretical_binom_variance": 0.0005691550733174376,
+        "phi_hat": 0.5314247765128761,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.1653053998671687e-22,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_11",
+      "slot": 11,
+      "n_qubits": 9,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 1808,
+      "empirical_pooled_p_f": 0.1765625,
+      "task31d_ideal_p_f": 0.17705062125661866,
+      "task31d_p_uniform": 0.05,
+      "delta_p_f": -0.000488121256618651,
+      "wilson_ci_95": [
+        0.16929897147127573,
+        0.18406860780766235
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.9072578212357278,
+      "overdispersion": {
+        "sample_variance": 8.430480957031249e-05,
+        "theoretical_binom_variance": 0.0001422887683293594,
+        "phi_hat": 0.5924909643969228,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.198247742245872e-87,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_11",
+      "slot": 11,
+      "n_qubits": 9,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 7247,
+      "empirical_pooled_p_f": 0.1769287109375,
+      "task31d_ideal_p_f": 0.17705062125661866,
+      "task31d_p_uniform": 0.05,
+      "delta_p_f": -0.00012191031911865102,
+      "wilson_ci_95": [
+        0.1732634477684997,
+        0.18065456730327503
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.9535495976737236,
+      "overdispersion": {
+        "sample_variance": 2.9153956307305226e-05,
+        "theoretical_binom_variance": 3.557219208233985e-05,
+        "phi_hat": 0.8195715417206177,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_12",
+      "slot": 12,
+      "n_qubits": 13,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 33,
+      "empirical_pooled_p_f": 0.012890625,
+      "task31d_ideal_p_f": 0.013040637947742918,
+      "task31d_p_uniform": 0.013888888888888888,
+      "delta_p_f": -0.00015001294774291858,
+      "wilson_ci_95": [
+        0.00919350825064579,
+        0.01804743466351534
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.9999999999986076,
+      "overdispersion": {
+        "sample_variance": 2.0514594184027776e-05,
+        "theoretical_binom_variance": 5.027570199085471e-05,
+        "phi_hat": 0.4080419242631249,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": false,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.03472269120666833,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": true
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_12",
+      "slot": 12,
+      "n_qubits": 13,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 134,
+      "empirical_pooled_p_f": 0.0130859375,
+      "task31d_ideal_p_f": 0.013040637947742918,
+      "task31d_p_uniform": 0.013888888888888888,
+      "delta_p_f": 4.529955225708246e-05,
+      "wilson_ci_95": [
+        0.01106027971191404,
+        0.015476782572139452
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.9652402442656652,
+      "overdispersion": {
+        "sample_variance": 1.4241536458333334e-05,
+        "theoretical_binom_variance": 1.2568925497713677e-05,
+        "phi_hat": 1.1330750954744626,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.453628778570721e-06,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_12",
+      "slot": 12,
+      "n_qubits": 13,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 544,
+      "empirical_pooled_p_f": 0.01328125,
+      "task31d_ideal_p_f": 0.013040637947742918,
+      "task31d_p_uniform": 0.013888888888888888,
+      "delta_p_f": 0.00024061205225708177,
+      "wilson_ci_95": [
+        0.01221738167720382,
+        0.014436404196815793
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.6631379098517708,
+      "overdispersion": {
+        "sample_variance": 2.74446275499132e-06,
+        "theoretical_binom_variance": 3.1422313744284194e-06,
+        "phi_hat": 0.8734120527615651,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 4.464923782348396e-24,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_13",
+      "slot": 13,
+      "n_qubits": 10,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 129,
+      "empirical_pooled_p_f": 0.050390625,
+      "task31d_ideal_p_f": 0.057365583667899726,
+      "task31d_p_uniform": 0.041666666666666664,
+      "delta_p_f": -0.006974958667899725,
+      "wilson_ci_95": [
+        0.0425701326463993,
+        0.05955843615408143
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.1367423036418104,
+      "overdispersion": {
+        "sample_variance": 0.00022532145182291668,
+        "theoretical_binom_variance": 0.00021122958389976923,
+        "phi_hat": 1.0667135145701665,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.7032287045052267e-07,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_13",
+      "slot": 13,
+      "n_qubits": 10,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 551,
+      "empirical_pooled_p_f": 0.05380859375,
+      "task31d_ideal_p_f": 0.057365583667899726,
+      "task31d_p_uniform": 0.041666666666666664,
+      "delta_p_f": -0.003556989917899725,
+      "wilson_ci_95": [
+        0.04960321137822006,
+        0.05834862126835845
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.12599241147611945,
+      "overdispersion": {
+        "sample_variance": 4.2904747856987846e-05,
+        "theoretical_binom_variance": 5.280739597494231e-05,
+        "phi_hat": 0.8124761137123031,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 5.33987586957816e-27,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_13",
+      "slot": 13,
+      "n_qubits": 10,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 2408,
+      "empirical_pooled_p_f": 0.0587890625,
+      "task31d_ideal_p_f": 0.057365583667899726,
+      "task31d_p_uniform": 0.041666666666666664,
+      "delta_p_f": 0.0014234788321002764,
+      "wilson_ci_95": [
+        0.0565521366983928,
+        0.061108739019669116
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.2138663148893703,
+      "overdispersion": {
+        "sample_variance": 1.9534428914388022e-05,
+        "theoretical_binom_variance": 1.3201848993735577e-05,
+        "phi_hat": 1.4796737126486845,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 8.130638389983892e-106,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_14",
+      "slot": 14,
+      "n_qubits": 9,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 484,
+      "empirical_pooled_p_f": 0.1890625,
+      "task31d_ideal_p_f": 0.18242492212126799,
+      "task31d_p_uniform": 0.041666666666666664,
+      "delta_p_f": 0.0066375778787320094,
+      "wilson_ci_95": [
+        0.17436472669944067,
+        0.2046920419931594
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.38429835902605797,
+      "overdispersion": {
+        "sample_variance": 0.0005635579427083333,
+        "theoretical_binom_variance": 0.000582601835587177,
+        "phi_hat": 0.967312336289414,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 4.04647598686633e-23,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_14",
+      "slot": 14,
+      "n_qubits": 9,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 1814,
+      "empirical_pooled_p_f": 0.1771484375,
+      "task31d_ideal_p_f": 0.18242492212126799,
+      "task31d_p_uniform": 0.041666666666666664,
+      "delta_p_f": -0.0052764846212679795,
+      "wilson_ci_95": [
+        0.16987508426507014,
+        0.1846639305586525
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.1709904218925577,
+      "overdispersion": {
+        "sample_variance": 0.00018823411729600693,
+        "theoretical_binom_variance": 0.00014565045889679425,
+        "phi_hat": 1.292368858442024,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.6810682519256615e-90,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_14",
+      "slot": 14,
+      "n_qubits": 9,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 7378,
+      "empirical_pooled_p_f": 0.180126953125,
+      "task31d_ideal_p_f": 0.18242492212126799,
+      "task31d_p_uniform": 0.041666666666666664,
+      "delta_p_f": -0.002297968996267996,
+      "wilson_ci_95": [
+        0.17643539415867387,
+        0.18387850544613166
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.23159142839016483,
+      "overdispersion": {
+        "sample_variance": 3.232955932617188e-05,
+        "theoretical_binom_variance": 3.641261472419856e-05,
+        "phi_hat": 0.8878670090309877,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_15",
+      "slot": 15,
+      "n_qubits": 8,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 307,
+      "empirical_pooled_p_f": 0.119921875,
+      "task31d_ideal_p_f": 0.11156450963520159,
+      "task31d_p_uniform": 0.05555555555555555,
+      "delta_p_f": 0.008357365364798405,
+      "wilson_ci_95": [
+        0.10790334062125605,
+        0.13307936784344226
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.1771582488845808,
+      "overdispersion": {
+        "sample_variance": 0.0004918416341145832,
+        "theoretical_binom_variance": 0.00038717917900413516,
+        "phi_hat": 1.270320463459969,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 7.050666033788799e-14,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_15",
+      "slot": 15,
+      "n_qubits": 8,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 1146,
+      "empirical_pooled_p_f": 0.1119140625,
+      "task31d_ideal_p_f": 0.11156450963520159,
+      "task31d_p_uniform": 0.05555555555555555,
+      "delta_p_f": 0.00034955286479840253,
+      "wilson_ci_95": [
+        0.10595284943218955,
+        0.11816634140552176
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.91251632920859,
+      "overdispersion": {
+        "sample_variance": 0.00010367499457465278,
+        "theoretical_binom_variance": 9.679479475103379e-05,
+        "phi_hat": 1.071080266674624,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.4712721584985416e-53,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_15",
+      "slot": 15,
+      "n_qubits": 8,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 4572,
+      "empirical_pooled_p_f": 0.11162109375,
+      "task31d_ideal_p_f": 0.11156450963520159,
+      "task31d_p_uniform": 0.05555555555555555,
+      "delta_p_f": 5.6584114798405305e-05,
+      "wilson_ci_95": [
+        0.10860785779083221,
+        0.11470717158737323
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.968702289347843,
+      "overdispersion": {
+        "sample_variance": 1.3309054904513889e-05,
+        "theoretical_binom_variance": 2.4198698687758448e-05,
+        "phi_hat": 0.5499905212360294,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 3.7297721832479966e-211,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_16",
+      "slot": 16,
+      "n_qubits": 10,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 140,
+      "empirical_pooled_p_f": 0.0546875,
+      "task31d_ideal_p_f": 0.05180234765136439,
+      "task31d_p_uniform": 0.03125,
+      "delta_p_f": 0.0028851523486356084,
+      "wilson_ci_95": [
+        0.04652842093959761,
+        0.06418102166035725
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.5034574746345203,
+      "overdispersion": {
+        "sample_variance": 0.00013902452256944444,
+        "theoretical_binom_variance": 0.00019187056417645145,
+        "phi_hat": 0.7245745232791009,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.2193045148022918e-06,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_16",
+      "slot": 16,
+      "n_qubits": 10,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 581,
+      "empirical_pooled_p_f": 0.05673828125,
+      "task31d_ideal_p_f": 0.05180234765136439,
+      "task31d_p_uniform": 0.03125,
+      "delta_p_f": 0.00493593359863561,
+      "wilson_ci_95": [
+        0.05242149624855545,
+        0.06138751412194572
+      ],
+      "wilson_covers_ideal": false,
+      "exact_binomial_pvalue": 0.025752989749654835,
+      "overdispersion": {
+        "sample_variance": 7.469389173719618e-05,
+        "theoretical_binom_variance": 4.796764104411286e-05,
+        "phi_hat": 1.5571725044495068,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.210287296368867e-24,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_16",
+      "slot": 16,
+      "n_qubits": 10,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 2114,
+      "empirical_pooled_p_f": 0.051611328125,
+      "task31d_ideal_p_f": 0.05180234765136439,
+      "task31d_p_uniform": 0.03125,
+      "delta_p_f": -0.00019101952636439018,
+      "wilson_ci_95": [
+        0.04951050041719651,
+        0.0537962527610862
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.8759816515480857,
+      "overdispersion": {
+        "sample_variance": 1.7632378472222224e-05,
+        "theoretical_binom_variance": 1.1991910261028216e-05,
+        "phi_hat": 1.4703561057761267,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.38668393772734e-95,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_17",
+      "slot": 17,
+      "n_qubits": 17,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 722,
+      "empirical_pooled_p_f": 0.28203125,
+      "task31d_ideal_p_f": 0.287150979031105,
+      "task31d_p_uniform": 0.1388888888888889,
+      "delta_p_f": -0.005119729031104969,
+      "wilson_ci_95": [
+        0.2649365508735983,
+        0.29977912366216913
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.5850282113303649,
+      "overdispersion": {
+        "sample_variance": 0.0016404893663194446,
+        "theoretical_binom_variance": 0.000799590993252277,
+        "phi_hat": 2.0516606367048684,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.330100827509801e-38,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_17",
+      "slot": 17,
+      "n_qubits": 17,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 2965,
+      "empirical_pooled_p_f": 0.28955078125,
+      "task31d_ideal_p_f": 0.287150979031105,
+      "task31d_p_uniform": 0.1388888888888889,
+      "delta_p_f": 0.0023998022188950197,
+      "wilson_ci_95": [
+        0.28084629143227147,
+        0.2984131087326174
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.5925616820602768,
+      "overdispersion": {
+        "sample_variance": 0.00011322233412000869,
+        "theoretical_binom_variance": 0.00019989774831306924,
+        "phi_hat": 0.5664012480154897,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.9478057145758195e-151,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_17",
+      "slot": 17,
+      "n_qubits": 17,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 11727,
+      "empirical_pooled_p_f": 0.2863037109375,
+      "task31d_ideal_p_f": 0.287150979031105,
+      "task31d_p_uniform": 0.1388888888888889,
+      "delta_p_f": -0.0008472680936049692,
+      "wilson_ci_95": [
+        0.2819462874182556,
+        0.29070121397396415
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.7063429390073925,
+      "overdispersion": {
+        "sample_variance": 4.718104998270671e-05,
+        "theoretical_binom_variance": 4.997443707826731e-05,
+        "phi_hat": 0.9441036806240409,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_18",
+      "slot": 18,
+      "n_qubits": 12,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 526,
+      "empirical_pooled_p_f": 0.20546875,
+      "task31d_ideal_p_f": 0.2003135631814851,
+      "task31d_p_uniform": 0.12962962962962962,
+      "delta_p_f": 0.005155186818514901,
+      "wilson_ci_95": [
+        0.1902640387272986,
+        0.22155606629056632
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.5208752644384244,
+      "overdispersion": {
+        "sample_variance": 0.001272243923611111,
+        "theoretical_binom_variance": 0.0006257345296368058,
+        "phi_hat": 2.0332007638280047,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.4042709914394292e-25,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_18",
+      "slot": 18,
+      "n_qubits": 12,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 2111,
+      "empirical_pooled_p_f": 0.20615234375,
+      "task31d_ideal_p_f": 0.2003135631814851,
+      "task31d_p_uniform": 0.12962962962962962,
+      "delta_p_f": 0.00583878056851489,
+      "wilson_ci_95": [
+        0.1984278375585711,
+        0.21409723673198586
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.1417934390105868,
+      "overdispersion": {
+        "sample_variance": 0.00021202299329969618,
+        "theoretical_binom_variance": 0.00015643363240920146,
+        "phi_hat": 1.3553542804982195,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 3.888693357147007e-100,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_18",
+      "slot": 18,
+      "n_qubits": 12,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 8102,
+      "empirical_pooled_p_f": 0.197802734375,
+      "task31d_ideal_p_f": 0.2003135631814851,
+      "task31d_p_uniform": 0.12962962962962962,
+      "delta_p_f": -0.0025108288064850937,
+      "wilson_ci_95": [
+        0.19397348223926478,
+        0.20168866470839844
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.20572676801882858,
+      "overdispersion": {
+        "sample_variance": 3.262095981174045e-05,
+        "theoretical_binom_variance": 3.9108408102300365e-05,
+        "phi_hat": 0.8341162781775737,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_19",
+      "slot": 19,
+      "n_qubits": 14,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 394,
+      "empirical_pooled_p_f": 0.15390625,
+      "task31d_ideal_p_f": 0.1439076575691057,
+      "task31d_p_uniform": 0.08333333333333333,
+      "delta_p_f": 0.009998592430894293,
+      "wilson_ci_95": [
+        0.1404470056014867,
+        0.16840261382268878
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.1510042441916822,
+      "overdispersion": {
+        "sample_variance": 0.0002312554253472222,
+        "theoretical_binom_variance": 0.00048124313930499496,
+        "phi_hat": 0.48053760450735616,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 5.3122288088712815e-18,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_19",
+      "slot": 19,
+      "n_qubits": 14,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 1448,
+      "empirical_pooled_p_f": 0.14140625,
+      "task31d_ideal_p_f": 0.1439076575691057,
+      "task31d_p_uniform": 0.08333333333333333,
+      "delta_p_f": -0.0025014075691056903,
+      "wilson_ci_95": [
+        0.13479185334828814,
+        0.148289593243578
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.4815101762001196,
+      "overdispersion": {
+        "sample_variance": 0.00011121961805555554,
+        "theoretical_binom_variance": 0.00012031078482624874,
+        "phi_hat": 0.9244359781725092,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 7.963556964114067e-70,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_19",
+      "slot": 19,
+      "n_qubits": 14,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 5884,
+      "empirical_pooled_p_f": 0.14365234375,
+      "task31d_ideal_p_f": 0.1439076575691057,
+      "task31d_p_uniform": 0.08333333333333333,
+      "delta_p_f": -0.00025531381910570694,
+      "wilson_ci_95": [
+        0.1402891156848335,
+        0.14708240611578793
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.8880506988296251,
+      "overdispersion": {
+        "sample_variance": 2.4308098687065977e-05,
+        "theoretical_binom_variance": 3.0077696206562185e-05,
+        "phi_hat": 0.8081768803078266,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 4.0218731039035637e-277,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_20",
+      "slot": 20,
+      "n_qubits": 15,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 379,
+      "empirical_pooled_p_f": 0.148046875,
+      "task31d_ideal_p_f": 0.14443288828587117,
+      "task31d_p_uniform": 0.05555555555555555,
+      "delta_p_f": 0.003613986714128825,
+      "wilson_ci_95": [
+        0.13481703844749862,
+        0.1623313894319394
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.593317700482073,
+      "overdispersion": {
+        "sample_variance": 0.0006898668077256945,
+        "theoretical_binom_variance": 0.00048270323854403215,
+        "phi_hat": 1.429173771045178,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 4.53988591693198e-18,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_20",
+      "slot": 20,
+      "n_qubits": 15,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 1450,
+      "empirical_pooled_p_f": 0.1416015625,
+      "task31d_ideal_p_f": 0.14443288828587117,
+      "task31d_p_uniform": 0.05555555555555555,
+      "delta_p_f": -0.0028313257858711693,
+      "wilson_ci_95": [
+        0.13498320458325636,
+        0.14848872052353795
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.4230217580313533,
+      "overdispersion": {
+        "sample_variance": 4.090203179253472e-05,
+        "theoretical_binom_variance": 0.00012067580963600804,
+        "phi_hat": 0.338941432553108,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 4.247953541178293e-70,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_20",
+      "slot": 20,
+      "n_qubits": 15,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 5820,
+      "empirical_pooled_p_f": 0.14208984375,
+      "task31d_ideal_p_f": 0.14443288828587117,
+      "task31d_p_uniform": 0.05555555555555555,
+      "delta_p_f": -0.0023430445358711693,
+      "wilson_ci_95": [
+        0.1387422018735045,
+        0.14550461297968204
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.17948083659371886,
+      "overdispersion": {
+        "sample_variance": 2.254380120171441e-05,
+        "theoretical_binom_variance": 3.016895240900201e-05,
+        "phi_hat": 0.7472517075199351,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 3.256259692161959e-278,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_21",
+      "slot": 21,
+      "n_qubits": 14,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 873,
+      "empirical_pooled_p_f": 0.341015625,
+      "task31d_ideal_p_f": 0.3426759694411878,
+      "task31d_p_uniform": 0.15625,
+      "delta_p_f": -0.0016603444411877888,
+      "wilson_ci_95": [
+        0.3229026630582963,
+        0.35960500636116133
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.8677258284240441,
+      "overdispersion": {
+        "sample_variance": 0.0010682847764756946,
+        "theoretical_binom_variance": 0.0008798794898778511,
+        "phi_hat": 1.214126239746762,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.246748457487209e-47,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_21",
+      "slot": 21,
+      "n_qubits": 14,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 3523,
+      "empirical_pooled_p_f": 0.34404296875,
+      "task31d_ideal_p_f": 0.3426759694411878,
+      "task31d_p_uniform": 0.15625,
+      "delta_p_f": 0.0013669993088122334,
+      "wilson_ci_95": [
+        0.3349018415303564,
+        0.3533010642994939
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.7706716180592641,
+      "overdispersion": {
+        "sample_variance": 0.00016806920369466145,
+        "theoretical_binom_variance": 0.00021996987246946279,
+        "phi_hat": 0.7640555581901043,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.548107867553914e-187,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_21",
+      "slot": 21,
+      "n_qubits": 14,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 13980,
+      "empirical_pooled_p_f": 0.34130859375,
+      "task31d_ideal_p_f": 0.3426759694411878,
+      "task31d_p_uniform": 0.15625,
+      "delta_p_f": -0.0013673756911877777,
+      "wilson_ci_95": [
+        0.3367318690148601,
+        0.3459150816362798
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.563396188672668,
+      "overdispersion": {
+        "sample_variance": 8.96453857421875e-05,
+        "theoretical_binom_variance": 5.4992468117365697e-05,
+        "phi_hat": 1.6301393410978584,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_22",
+      "slot": 22,
+      "n_qubits": 15,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 694,
+      "empirical_pooled_p_f": 0.27109375,
+      "task31d_ideal_p_f": 0.28188309333672845,
+      "task31d_p_uniform": 0.14285714285714285,
+      "delta_p_f": -0.01078934333672843,
+      "wilson_ci_95": [
+        0.2542265870630062,
+        0.2886468632559181
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.22711623826707486,
+      "overdispersion": {
+        "sample_variance": 0.0005126953125,
+        "theoretical_binom_variance": 0.0007907227149517409,
+        "phi_hat": 0.6483882438248794,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.5344713176347303e-37,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_22",
+      "slot": 22,
+      "n_qubits": 15,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 2943,
+      "empirical_pooled_p_f": 0.28740234375,
+      "task31d_ideal_p_f": 0.28188309333672845,
+      "task31d_p_uniform": 0.14285714285714285,
+      "delta_p_f": 0.005519250413271559,
+      "wilson_ci_95": [
+        0.27871807600681847,
+        0.29624606049386043
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.21462072283553135,
+      "overdispersion": {
+        "sample_variance": 0.0001949840121799045,
+        "theoretical_binom_variance": 0.00019768067873793523,
+        "phi_hat": 0.9863584717775798,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 5.5441516362968976e-148,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_22",
+      "slot": 22,
+      "n_qubits": 15,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 11428,
+      "empirical_pooled_p_f": 0.27900390625,
+      "task31d_ideal_p_f": 0.28188309333672845,
+      "task31d_p_uniform": 0.14285714285714285,
+      "delta_p_f": -0.002879187086728463,
+      "wilson_ci_95": [
+        0.2746812858928541,
+        0.283367975229318
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.19690935891133007,
+      "overdispersion": {
+        "sample_variance": 5.105866326226128e-05,
+        "theoretical_binom_variance": 4.942016968448381e-05,
+        "phi_hat": 1.0331543494941076,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_23",
+      "slot": 23,
+      "n_qubits": 15,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 851,
+      "empirical_pooled_p_f": 0.332421875,
+      "task31d_ideal_p_f": 0.3188269930446685,
+      "task31d_p_uniform": 0.16666666666666666,
+      "delta_p_f": 0.013594881955331484,
+      "wilson_ci_95": [
+        0.31443654358078377,
+        0.35090937823972557
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.14340468067802312,
+      "overdispersion": {
+        "sample_variance": 0.0007915920681423609,
+        "theoretical_binom_variance": 0.0008483450841826694,
+        "phi_hat": 0.9331014971401801,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.0601650115561985e-43,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_23",
+      "slot": 23,
+      "n_qubits": 15,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 3308,
+      "empirical_pooled_p_f": 0.323046875,
+      "task31d_ideal_p_f": 0.3188269930446685,
+      "task31d_p_uniform": 0.16666666666666666,
+      "delta_p_f": 0.004219881955331517,
+      "wilson_ci_95": [
+        0.31405714968298737,
+        0.332169315792084
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.3618606908303686,
+      "overdispersion": {
+        "sample_variance": 0.00012796190049913197,
+        "theoretical_binom_variance": 0.00021208627104566736,
+        "phi_hat": 0.6033483443705729,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.8013911655974836e-171,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_23",
+      "slot": 23,
+      "n_qubits": 15,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 13073,
+      "empirical_pooled_p_f": 0.3191650390625,
+      "task31d_ideal_p_f": 0.3188269930446685,
+      "task31d_p_uniform": 0.16666666666666666,
+      "delta_p_f": 0.0003380460178314948,
+      "wilson_ci_95": [
+        0.3146678117246019,
+        0.32369618265585864
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.8819995661359379,
+      "overdispersion": {
+        "sample_variance": 2.8544664382934572e-05,
+        "theoretical_binom_variance": 5.302156776141684e-05,
+        "phi_hat": 0.5383594938455627,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_24",
+      "slot": 24,
+      "n_qubits": 14,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 467,
+      "empirical_pooled_p_f": 0.182421875,
+      "task31d_ideal_p_f": 0.16858752173724945,
+      "task31d_p_uniform": 0.07142857142857142,
+      "delta_p_f": 0.013834353262750565,
+      "wilson_ci_95": [
+        0.167941363199309,
+        0.19785405507592205
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.0645908483952077,
+      "overdispersion": {
+        "sample_variance": 0.0007698906792534722,
+        "theoretical_binom_variance": 0.0005475225361396168,
+        "phi_hat": 1.4061351422750425,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.9718974071710678e-21,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_24",
+      "slot": 24,
+      "n_qubits": 14,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 1686,
+      "empirical_pooled_p_f": 0.1646484375,
+      "task31d_ideal_p_f": 0.16858752173724945,
+      "task31d_p_uniform": 0.07142857142857142,
+      "delta_p_f": -0.003939084237249452,
+      "wilson_ci_95": [
+        0.1575913466928818,
+        0.17195704317543745
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.2910596314616078,
+      "overdispersion": {
+        "sample_variance": 0.00019819471571180556,
+        "theoretical_binom_variance": 0.0001368806340349042,
+        "phi_hat": 1.4479383231178373,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 7.800730107706723e-83,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_24",
+      "slot": 24,
+      "n_qubits": 14,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 6961,
+      "empirical_pooled_p_f": 0.1699462890625,
+      "task31d_ideal_p_f": 0.16858752173724945,
+      "task31d_p_uniform": 0.07142857142857142,
+      "delta_p_f": 0.0013587673252505594,
+      "wilson_ci_95": [
+        0.1663399966006859,
+        0.173614484299739
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.46387702126508035,
+      "overdispersion": {
+        "sample_variance": 6.253785557217069e-05,
+        "theoretical_binom_variance": 3.422015850872605e-05,
+        "phi_hat": 1.8275150758353063,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_25",
+      "slot": 25,
+      "n_qubits": 14,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 295,
+      "empirical_pooled_p_f": 0.115234375,
+      "task31d_ideal_p_f": 0.12076394783933155,
+      "task31d_p_uniform": 0.06,
+      "delta_p_f": -0.005529572839331545,
+      "wilson_ci_95": [
+        0.103437747637178,
+        0.12818400759173038
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.41281485212399965,
+      "overdispersion": {
+        "sample_variance": 0.0004077487521701389,
+        "theoretical_binom_variance": 0.0004147656903968389,
+        "phi_hat": 0.9830821632811856,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 4.909133234485057e-15,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_25",
+      "slot": 25,
+      "n_qubits": 14,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 1226,
+      "empirical_pooled_p_f": 0.1197265625,
+      "task31d_ideal_p_f": 0.12076394783933155,
+      "task31d_p_uniform": 0.06,
+      "delta_p_f": -0.0010373853393315507,
+      "wilson_ci_95": [
+        0.11358087771849155,
+        0.12615745371634687
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.7616822785059233,
+      "overdispersion": {
+        "sample_variance": 7.485283745659721e-05,
+        "theoretical_binom_variance": 0.00010369142259920973,
+        "phi_hat": 0.7218807070081388,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 5.807901954600469e-58,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_25",
+      "slot": 25,
+      "n_qubits": 14,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 5019,
+      "empirical_pooled_p_f": 0.1225341796875,
+      "task31d_ideal_p_f": 0.12076394783933155,
+      "task31d_p_uniform": 0.06,
+      "delta_p_f": 0.0017702318481684493,
+      "wilson_ci_95": [
+        0.119394030825091,
+        0.12574512363910526
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.27161201941727775,
+      "overdispersion": {
+        "sample_variance": 1.8986728456285263e-05,
+        "theoretical_binom_variance": 2.5922855649802432e-05,
+        "phi_hat": 0.7324319786670559,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.1378292791834558e-229,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_26",
+      "slot": 26,
+      "n_qubits": 17,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 954,
+      "empirical_pooled_p_f": 0.37265625,
+      "task31d_ideal_p_f": 0.38070981750084765,
+      "task31d_p_uniform": 0.16071428571428573,
+      "delta_p_f": -0.008053567500847625,
+      "wilson_ci_95": [
+        0.35413023170935165,
+        0.3915638720516882
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.40412708520907725,
+      "overdispersion": {
+        "sample_variance": 0.0010450575086805554,
+        "theoretical_binom_variance": 0.0009209759857785896,
+        "phi_hat": 1.1347282934821235,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 5.307793138566888e-54,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_26",
+      "slot": 26,
+      "n_qubits": 17,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 3846,
+      "empirical_pooled_p_f": 0.3755859375,
+      "task31d_ideal_p_f": 0.38070981750084765,
+      "task31d_p_uniform": 0.16071428571428573,
+      "delta_p_f": -0.005123880000847625,
+      "wilson_ci_95": [
+        0.3662545322691893,
+        0.3850106537215618
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.28991774374612783,
+      "overdispersion": {
+        "sample_variance": 0.0001513587103949653,
+        "theoretical_binom_variance": 0.0002302439964446474,
+        "phi_hat": 0.6573839610682454,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 7.93699222340645e-214,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_26",
+      "slot": 26,
+      "n_qubits": 17,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 15735,
+      "empirical_pooled_p_f": 0.3841552734375,
+      "task31d_ideal_p_f": 0.38070981750084765,
+      "task31d_p_uniform": 0.16071428571428573,
+      "delta_p_f": 0.003445455936652353,
+      "wilson_ci_95": [
+        0.37945595246644914,
+        0.38887632150888296
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.1513419246763876,
+      "overdispersion": {
+        "sample_variance": 3.793835639953613e-05,
+        "theoretical_binom_variance": 5.756099911116185e-05,
+        "phi_hat": 0.6590982954668585,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_27",
+      "slot": 27,
+      "n_qubits": 14,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 630,
+      "empirical_pooled_p_f": 0.24609375,
+      "task31d_ideal_p_f": 0.2492886107005961,
+      "task31d_p_uniform": 0.1,
+      "delta_p_f": -0.0031948607005961027,
+      "wilson_ci_95": [
+        0.22979693097055617,
+        0.26315143542415503
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.7318570635034787,
+      "overdispersion": {
+        "sample_variance": 0.00032891167534722225,
+        "theoretical_binom_variance": 0.0007310304659201671,
+        "phi_hat": 0.44992882059055167,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.321567089773136e-32,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_27",
+      "slot": 27,
+      "n_qubits": 14,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 2519,
+      "empirical_pooled_p_f": 0.24599609375,
+      "task31d_ideal_p_f": 0.2492886107005961,
+      "task31d_p_uniform": 0.1,
+      "delta_p_f": -0.003292516950596097,
+      "wilson_ci_95": [
+        0.23775077256674948,
+        0.2544319187691557
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.44414293016410017,
+      "overdispersion": {
+        "sample_variance": 9.101231892903646e-05,
+        "theoretical_binom_variance": 0.00018275761648004176,
+        "phi_hat": 0.4979946701098258,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 3.050400479256632e-128,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_27",
+      "slot": 27,
+      "n_qubits": 14,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 10187,
+      "empirical_pooled_p_f": 0.2487060546875,
+      "task31d_ideal_p_f": 0.2492886107005961,
+      "task31d_p_uniform": 0.1,
+      "delta_p_f": -0.0005825560130960916,
+      "wilson_ci_95": [
+        0.24454358617013416,
+        0.2529156542994326
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.7883848385429244,
+      "overdispersion": {
+        "sample_variance": 3.9247009489271374e-05,
+        "theoretical_binom_variance": 4.568940412001044e-05,
+        "phi_hat": 0.8589958710379085,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_28",
+      "slot": 28,
+      "n_qubits": 14,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 527,
+      "empirical_pooled_p_f": 0.205859375,
+      "task31d_ideal_p_f": 0.20685791670795775,
+      "task31d_p_uniform": 0.13095238095238096,
+      "delta_p_f": -0.0009985417079577397,
+      "wilson_ci_95": [
+        0.1906430883635051,
+        0.22195709609067568
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.9222614394231897,
+      "overdispersion": {
+        "sample_variance": 0.001017422146267361,
+        "theoretical_binom_variance": 0.0006408895273562553,
+        "phi_hat": 1.5875156369996357,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.7133827396286046e-26,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_28",
+      "slot": 28,
+      "n_qubits": 14,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 2076,
+      "empirical_pooled_p_f": 0.202734375,
+      "task31d_ideal_p_f": 0.20685791670795775,
+      "task31d_p_uniform": 0.13095238095238096,
+      "delta_p_f": -0.004123541707957756,
+      "wilson_ci_95": [
+        0.19505963503788354,
+        0.2106320652414303
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.30553608436340846,
+      "overdispersion": {
+        "sample_variance": 0.00020158555772569446,
+        "theoretical_binom_variance": 0.00016022238183906382,
+        "phi_hat": 1.2581610347559187,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 8.618219484085011e-104,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_28",
+      "slot": 28,
+      "n_qubits": 14,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 8625,
+      "empirical_pooled_p_f": 0.2105712890625,
+      "task31d_ideal_p_f": 0.20685791670795775,
+      "task31d_p_uniform": 0.13095238095238096,
+      "delta_p_f": 0.0037133723545422492,
+      "wilson_ci_95": [
+        0.20665009524789876,
+        0.21454676628583427
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.06371409973778089,
+      "overdispersion": {
+        "sample_variance": 3.115667237175835e-05,
+        "theoretical_binom_variance": 4.0055595459765956e-05,
+        "phi_hat": 0.7778357059515899,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_29",
+      "slot": 29,
+      "n_qubits": 18,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 567,
+      "empirical_pooled_p_f": 0.221484375,
+      "task31d_ideal_p_f": 0.22242486182232898,
+      "task31d_p_uniform": 0.1,
+      "delta_p_f": -0.0009404868223289731,
+      "wilson_ci_95": [
+        0.2058228658613646,
+        0.23798049604544935
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.9242856423851358,
+      "overdispersion": {
+        "sample_variance": 0.0004036797417534723,
+        "theoretical_binom_variance": 0.000675593916662683,
+        "phi_hat": 0.5975183195070499,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.0716321894392568e-28,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_29",
+      "slot": 29,
+      "n_qubits": 18,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 2234,
+      "empirical_pooled_p_f": 0.2181640625,
+      "task31d_ideal_p_f": 0.22242486182232898,
+      "task31d_p_uniform": 0.1,
+      "delta_p_f": -0.004260799322328979,
+      "wilson_ci_95": [
+        0.21027133516377988,
+        0.22626816779486003
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.3068789453913737,
+      "overdispersion": {
+        "sample_variance": 0.00014330546061197918,
+        "theoretical_binom_variance": 0.00016889847916567075,
+        "phi_hat": 0.8484709946465081,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.3188123379790552e-112,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_29",
+      "slot": 29,
+      "n_qubits": 18,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 9007,
+      "empirical_pooled_p_f": 0.2198974609375,
+      "task31d_ideal_p_f": 0.22242486182232898,
+      "task31d_p_uniform": 0.1,
+      "delta_p_f": -0.002527400884828973,
+      "wilson_ci_95": [
+        0.215912817120677,
+        0.22393463900555827
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.22104263005213617,
+      "overdispersion": {
+        "sample_variance": 8.026825057135689e-05,
+        "theoretical_binom_variance": 4.2224619791417686e-05,
+        "phi_hat": 1.900982198723592,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_30",
+      "slot": 30,
+      "n_qubits": 17,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 247,
+      "empirical_pooled_p_f": 0.096484375,
+      "task31d_ideal_p_f": 0.0929476847845295,
+      "task31d_p_uniform": 0.05952380952380952,
+      "delta_p_f": 0.0035366902154704977,
+      "wilson_ci_95": [
+        0.08564423763937286,
+        0.1085337046463757
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.5400370590660992,
+      "overdispersion": {
+        "sample_variance": 0.00044776068793402784,
+        "theoretical_binom_variance": 0.0003293297370223642,
+        "phi_hat": 1.3596120774955138,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.4252073807185056e-11,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_30",
+      "slot": 30,
+      "n_qubits": 17,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 988,
+      "empirical_pooled_p_f": 0.096484375,
+      "task31d_ideal_p_f": 0.0929476847845295,
+      "task31d_p_uniform": 0.05952380952380952,
+      "delta_p_f": 0.0035366902154704977,
+      "wilson_ci_95": [
+        0.09091610225675603,
+        0.10235528590162926
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.22045211043511967,
+      "overdispersion": {
+        "sample_variance": 0.0002201504177517361,
+        "theoretical_binom_variance": 8.233243425559105e-05,
+        "phi_hat": 2.673920912726883,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": true
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 4.1258387557471187e-44,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_30",
+      "slot": 30,
+      "n_qubits": 17,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 3868,
+      "empirical_pooled_p_f": 0.09443359375,
+      "task31d_ideal_p_f": 0.0929476847845295,
+      "task31d_p_uniform": 0.05952380952380952,
+      "delta_p_f": 0.0014859089654705032,
+      "wilson_ci_95": [
+        0.09163951511143305,
+        0.09730373784498818
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.29925179690691994,
+      "overdispersion": {
+        "sample_variance": 1.7216470506456163e-05,
+        "theoretical_binom_variance": 2.0583108563897763e-05,
+        "phi_hat": 0.836436850780324,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.8976705320324156e-174,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_31",
+      "slot": 31,
+      "n_qubits": 14,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 652,
+      "empirical_pooled_p_f": 0.2546875,
+      "task31d_ideal_p_f": 0.2538603109255556,
+      "task31d_p_uniform": 0.1111111111111111,
+      "delta_p_f": 0.000827189074444401,
+      "wilson_ci_95": [
+        0.2381864722519309,
+        0.27192364174172856
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.9276328372817231,
+      "overdispersion": {
+        "sample_variance": 0.00037570529513888886,
+        "theoretical_binom_variance": 0.0007399033338372494,
+        "phi_hat": 0.5077761890738145,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 2.766663305302586e-33,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_31",
+      "slot": 31,
+      "n_qubits": 14,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 2592,
+      "empirical_pooled_p_f": 0.253125,
+      "task31d_ideal_p_f": 0.2538603109255556,
+      "task31d_p_uniform": 0.1111111111111111,
+      "delta_p_f": -0.0007353109255556212,
+      "wilson_ci_95": [
+        0.24479714606901354,
+        0.26163801106177015
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.8737151878024796,
+      "overdispersion": {
+        "sample_variance": 0.00021188524034288197,
+        "theoretical_binom_variance": 0.00018497583345931235,
+        "phi_hat": 1.1454752568501803,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 5.859023501519293e-131,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_31",
+      "slot": 31,
+      "n_qubits": 14,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 10491,
+      "empirical_pooled_p_f": 0.2561279296875,
+      "task31d_ideal_p_f": 0.2538603109255556,
+      "task31d_p_uniform": 0.1111111111111111,
+      "delta_p_f": 0.0022676187619443677,
+      "wilson_ci_95": [
+        0.25192380451762203,
+        0.2603777939522606
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.2910493032236654,
+      "overdispersion": {
+        "sample_variance": 2.211266093783908e-05,
+        "theoretical_binom_variance": 4.6243958364828086e-05,
+        "phi_hat": 0.4781740516974727,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 0.0,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_32",
+      "slot": 32,
+      "n_qubits": 15,
+      "shot_budget_K": 256,
+      "num_repeats": 10,
+      "pooled_shots": 2560,
+      "pooled_feasible_shots": 433,
+      "empirical_pooled_p_f": 0.169140625,
+      "task31d_ideal_p_f": 0.15934526206229493,
+      "task31d_p_uniform": 0.075,
+      "delta_p_f": 0.009795362937705054,
+      "wilson_ci_95": [
+        0.15511713071015787,
+        0.18415558673033494
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.1769859914963738,
+      "overdispersion": {
+        "sample_variance": 0.0007258097330729166,
+        "theoretical_binom_variance": 0.0005232591778148183,
+        "phi_hat": 1.387094128198514,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 5.0364234982515023e-20,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_32",
+      "slot": 32,
+      "n_qubits": 15,
+      "shot_budget_K": 1024,
+      "num_repeats": 10,
+      "pooled_shots": 10240,
+      "pooled_feasible_shots": 1677,
+      "empirical_pooled_p_f": 0.16376953125,
+      "task31d_ideal_p_f": 0.15934526206229493,
+      "task31d_p_uniform": 0.075,
+      "delta_p_f": 0.004424269187705054,
+      "wilson_ci_95": [
+        0.1567281888763156,
+        0.1710630476748268
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.22433972140646335,
+      "overdispersion": {
+        "sample_variance": 0.0001002523634168837,
+        "theoretical_binom_variance": 0.00013081479445370458,
+        "phi_hat": 0.7663686958004056,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 6.434117180096801e-78,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    },
+    {
+      "fixture_id": "fixture_32",
+      "slot": 32,
+      "n_qubits": 15,
+      "shot_budget_K": 4096,
+      "num_repeats": 10,
+      "pooled_shots": 40960,
+      "pooled_feasible_shots": 6503,
+      "empirical_pooled_p_f": 0.1587646484375,
+      "task31d_ideal_p_f": 0.15934526206229493,
+      "task31d_p_uniform": 0.075,
+      "delta_p_f": -0.0005806136247949456,
+      "wilson_ci_95": [
+        0.15525748050573146,
+        0.1623358163021122
+      ],
+      "wilson_covers_ideal": true,
+      "exact_binomial_pvalue": 0.756175285488596,
+      "overdispersion": {
+        "sample_variance": 1.104738977220323e-05,
+        "theoretical_binom_variance": 3.2703698613426144e-05,
+        "phi_hat": 0.337802457843953,
+        "alert_threshold": 2.41,
+        "is_overdispersed_warning": false
+      },
+      "asymptotic_chi_square_valid": true,
+      "zero_success_risk": {
+        "theoretical_p_zero": 1.71378313442453e-309,
+        "observed_zero_repeats": 0,
+        "zero_risk_exceeds_1pct": false
+      },
+      "multiplicity_control": {
+        "bh_fdr_q05_significant": false,
+        "bonferroni_threshold": 0.0005208333333333333,
+        "bonferroni_significant": false
+      }
+    }
+  ]
+}

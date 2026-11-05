@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "MVP_VERIFICATION_RUN",
+  "timestamp": "2026-10-25T13:54:30+03:00",
+  "repository": {
+    "path": "/home/vest/QIT",
+    "git_head": "ebc69aee860d9877dcd360ab80406d38dede2b51",
+    "branch": "main"
+  },
+  "task_mvp_01_test_verification": {
+    "command": "cd /home/vest/QIT && PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/ -p no:cacheprovider",
+    "exit_code": 0,
+    "total_collected": 833,
+    "passed": 832,
+    "skipped": 1,
+    "failed": 0,
+    "duration_seconds": 346.10,
+    "skipped_tests": [
+      "tests/test_openai_live.py (requires live external OpenAI API key)"
+    ],
+    "status": "PASS"
+  },
+  "task_mvp_02_e2e_optimization_demo": {
+    "command": "cd /home/vest/QIT && PYTHONDONTWRITEBYTECODE=1 python3 -m qit_solver solve examples/resource_allocation_sample.json --solver compare --include-quantum",
+    "exit_code": 0,
+    "input_problem": "examples/resource_allocation_sample.json",
+    "total_cli_duration_ms": 480,
+    "per_solver_runtime": "NOT_MEASURED",
+    "candidates": [
+      {
+        "solver_id": "exact_reference",
+        "solver_status": "OPTIMAL",
+        "reported_objective": 14.0,
+        "recalculated_objective": 14.0,
+        "feasible": true,
+        "capacity_violations": 0,
+        "validation_status": "VALID",
+        "assignment": {
+          "TaskA": "Worker1",
+          "TaskB": "Worker1",
+          "TaskC": "Worker2",
+          "TaskD": "DROP"
+        }
+      },
+      {
+        "solver_id": "classical_heuristic",
+        "solver_status": "SUCCESS",
+        "reported_objective": 14.0,
+        "recalculated_objective": 14.0,
+        "feasible": true,
+        "capacity_violations": 0,
+        "validation_status": "VALID",
+        "assignment": {
+          "TaskA": "Worker1",
+          "TaskB": "Worker1",
+          "TaskC": "Worker2",
+          "TaskD": "DROP"
+        }
+      },
+      {
+        "solver_id": "quantum_local",
+        "solver_status": "SUCCESS",
+        "reported_objective": 24.0,
+        "recalculated_objective": 24.0,
+        "feasible": true,
+        "capacity_violations": 0,
+        "validation_status": "VALID",
+        "backend": "AerSimulator (local ideal statevector)",
+        "qubits": 11,
+        "assignment": {
+          "TaskA": "Worker2",
+          "TaskB": "DROP",
+          "TaskC": "Worker1",
+          "TaskD": "DROP"
+        }
+      }
+    ],
+    "independent_validation": {
+      "all_candidates_validated": true,
+      "zero_capacity_violations": true,
+      "objective_integrity_match": true,
+      "validator_module": "qit_solver.validator"
+    },
+    "winner": {
+      "solver_id": "exact_reference",
+      "recalculated_objective": 14.0,
+      "selection_reason": "Deterministic tie-breaking priority over classical_heuristic"
+    },
+    "quantum_evaluation": {
+      "quantum_backend": "local Qiskit Aer statevector simulation",
+      "quantum_advantage": "NOT_CLAIMED",
+      "disclaimer": "QAOA ansatz circuit was simulated locally on host CPU using statevector evolution. No physical quantum processor was used and no quantum speedup is claimed."
+    },
+    "status": "PASS"
+  },
+  "workstream_boundaries": {
+    "gate_b_authorized": false,
+    "gate_c_authorized": false,
+    "vm_created": false,
+    "host_configuration_changed": false
+  }
+}
