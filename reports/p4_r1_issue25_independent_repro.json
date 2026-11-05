@@ -1,0 +1,981 @@
+{
+ "schema": "qit.p4_r1.issue25_independent_repro/1",
+ "baseline_tree": "origin/main 6919d5bc43b31099ae8c85a4d8ad414805781c76 (git archive snapshot)",
+ "fix_tree": "task/p4-r1-issue25-http-disconnect working tree",
+ "probe": "scripts/probe_issue25_rlimit.py <root> <limits> <hang_s>; worker env OPENBLAS_NUM_THREADS=1, MALLOC_ARENA_MAX=2",
+ "startup_vmsize_kb_after_import_http_worker": {
+  "baseline": 1313456,
+  "fix": 32680,
+  "note": "unlimited RLIMIT_AS; baseline maps qiskit/qiskit_aer/numpy before main()"
+ },
+ "hung_worker_native_backtrace_baseline_124mib": [
+  "#0  __GI___mmap64",
+  "#1  __GI___mmap64",
+  "#2  alloc_mmap () libscipy_openblas64_-56d6093b.so",
+  "#3  blas_memory_alloc () libscipy_openblas64_-56d6093b.so",
+  "#4  blas_thread_init.part () libscipy_openblas64_-56d6093b.so",
+  "#5  blas_thread_init () libscipy_openblas64_-56d6093b.so",
+  "#6  gotoblas_init () libscipy_openblas64_-56d6093b.so",
+  "#7  call_init",
+  "#8  call_init",
+  "#9  _dl_init",
+  "#10 __GI__dl_catch_exception",
+  "#11 dl_open_worker"
+ ],
+ "baseline_rlimit_sweep_hang5s": [
+  {
+   "limit_mib": 120,
+   "blas_threads": "1",
+   "outcome": "HUNG_KILLED",
+   "rc": -9,
+   "wall_s": 5.02,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": {
+    "state": "R",
+    "threads": 1,
+    "vm_size_kb": 97072,
+    "vm_rss_kb": 28056,
+    "cpu_s": 5.0
+   }
+  },
+  {
+   "limit_mib": 124,
+   "blas_threads": "1",
+   "outcome": "HUNG_KILLED",
+   "rc": -9,
+   "wall_s": 5.02,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": {
+    "state": "R",
+    "threads": 1,
+    "vm_size_kb": 97072,
+    "vm_rss_kb": 28316,
+    "cpu_s": 5.01
+   }
+  },
+  {
+   "limit_mib": 126,
+   "blas_threads": "1",
+   "outcome": "HUNG_KILLED",
+   "rc": -9,
+   "wall_s": 5.02,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": {
+    "state": "R",
+    "threads": 1,
+    "vm_size_kb": 98096,
+    "vm_rss_kb": 28232,
+    "cpu_s": 5.0
+   }
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 1,
+   "wall_s": 0.16,
+   "worker_kind": null,
+   "stderr_last": [
+    "MemoryError"
+   ],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 132,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 1,
+   "wall_s": 0.16,
+   "worker_kind": null,
+   "stderr_last": [
+    "MemoryError"
+   ],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 140,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 1,
+   "wall_s": 0.16,
+   "worker_kind": null,
+   "stderr_last": [
+    "MemoryError"
+   ],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 160,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": -6,
+   "wall_s": 1.26,
+   "worker_kind": null,
+   "stderr_last": [
+    "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   ],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 200,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 1,
+   "wall_s": 0.16,
+   "worker_kind": null,
+   "stderr_last": [
+    "        your python interpreter from there."
+   ],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 256,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 1,
+   "wall_s": 0.16,
+   "worker_kind": null,
+   "stderr_last": [
+    "MemoryError"
+   ],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 512,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.91,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  }
+ ],
+ "fix_rlimit_sweep_hang4s": [
+  {
+   "limit_mib": 64,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.1,
+   "worker_kind": "solver_error",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 68,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.11,
+   "worker_kind": "solver_error",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 72,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.11,
+   "worker_kind": "solver_error",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 76,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.11,
+   "worker_kind": "solver_error",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 80,
+   "blas_threads": "1",
+   "outcome": "HUNG_KILLED",
+   "rc": -9,
+   "wall_s": 4.02,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": {
+    "state": "R",
+    "threads": 1,
+    "vm_size_kb": 77464,
+    "vm_rss_kb": 23348,
+    "cpu_s": 4.0
+   }
+  },
+  {
+   "limit_mib": 84,
+   "blas_threads": "1",
+   "outcome": "HUNG_KILLED",
+   "rc": -9,
+   "wall_s": 4.02,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": {
+    "state": "R",
+    "threads": 1,
+    "vm_size_kb": 77464,
+    "vm_rss_kb": 23360,
+    "cpu_s": 4.0
+   }
+  },
+  {
+   "limit_mib": 88,
+   "blas_threads": "1",
+   "outcome": "HUNG_KILLED",
+   "rc": -9,
+   "wall_s": 4.02,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": {
+    "state": "R",
+    "threads": 1,
+    "vm_size_kb": 77464,
+    "vm_rss_kb": 23244,
+    "cpu_s": 4.01
+   }
+  },
+  {
+   "limit_mib": 92,
+   "blas_threads": "1",
+   "outcome": "HUNG_KILLED",
+   "rc": -9,
+   "wall_s": 4.01,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": {
+    "state": "R",
+    "threads": 1,
+    "vm_size_kb": 77464,
+    "vm_rss_kb": 23368,
+    "cpu_s": 4.0
+   }
+  },
+  {
+   "limit_mib": 96,
+   "blas_threads": "1",
+   "outcome": "HUNG_KILLED",
+   "rc": -9,
+   "wall_s": 4.02,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": {
+    "state": "R",
+    "threads": 1,
+    "vm_size_kb": 77464,
+    "vm_rss_kb": 23444,
+    "cpu_s": 4.0
+   }
+  },
+  {
+   "limit_mib": 100,
+   "blas_threads": "1",
+   "outcome": "HUNG_KILLED",
+   "rc": -9,
+   "wall_s": 4.02,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": {
+    "state": "R",
+    "threads": 1,
+    "vm_size_kb": 77464,
+    "vm_rss_kb": 23328,
+    "cpu_s": 4.0
+   }
+  },
+  {
+   "limit_mib": 104,
+   "blas_threads": "1",
+   "outcome": "HUNG_KILLED",
+   "rc": -9,
+   "wall_s": 4.02,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": {
+    "state": "R",
+    "threads": 1,
+    "vm_size_kb": 77464,
+    "vm_rss_kb": 23168,
+    "cpu_s": 4.0
+   }
+  },
+  {
+   "limit_mib": 108,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": -11,
+   "wall_s": 1.16,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 112,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.16,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 116,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.16,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 120,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.16,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 124,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.16,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.15,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 132,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.15,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 136,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.16,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 140,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.2,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 144,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.21,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 148,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.21,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 152,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.26,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 156,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.26,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 160,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.26,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 164,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.25,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 168,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.25,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 172,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.26,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 176,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.25,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 180,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.25,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 184,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.25,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 188,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.25,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 192,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.25,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 196,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.25,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 200,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.25,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 204,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.25,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 208,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.31,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 212,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.26,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 216,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.26,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 220,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.36,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 224,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.31,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 228,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.31,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 232,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.31,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 236,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.31,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 240,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.3,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 244,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.31,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 248,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.3,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 252,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.3,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 256,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.31,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 260,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.31,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 384,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.3,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  },
+  {
+   "limit_mib": 512,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.31,
+   "worker_kind": "ok",
+   "stderr_last": [],
+   "hung_snapshot": null
+  }
+ ],
+ "env_drift_sweep_128mib_hang4s": [
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 1,
+   "wall_s": 0.11,
+   "worker_kind": null,
+   "stderr_last": [
+    "MemoryError"
+   ],
+   "hung_snapshot": null,
+   "tree": "base",
+   "env_pad_kib": 0
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 120,
+   "wall_s": 0.11,
+   "worker_kind": null,
+   "stderr_last": [
+    "  File \"<HOME>/.local/lib/python3.10/site-packages/numpy/__config__.py\", line 4, in <module>"
+   ],
+   "hung_snapshot": null,
+   "tree": "base",
+   "env_pad_kib": 64
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 120,
+   "wall_s": 0.11,
+   "worker_kind": null,
+   "stderr_last": [
+    "During handling of the above exception, another exception occurred:"
+   ],
+   "hung_snapshot": null,
+   "tree": "base",
+   "env_pad_kib": 128
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 1,
+   "wall_s": 0.11,
+   "worker_kind": null,
+   "stderr_last": [
+    "        your python interpreter from there."
+   ],
+   "hung_snapshot": null,
+   "tree": "base",
+   "env_pad_kib": 192
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": -11,
+   "wall_s": 1.16,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": null,
+   "tree": "base",
+   "env_pad_kib": 256
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": -11,
+   "wall_s": 1.21,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": null,
+   "tree": "base",
+   "env_pad_kib": 384
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": -11,
+   "wall_s": 1.21,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": null,
+   "tree": "base",
+   "env_pad_kib": 512
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "HUNG_KILLED",
+   "rc": -9,
+   "wall_s": 4.02,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": {
+    "state": "R",
+    "threads": 1,
+    "vm_size_kb": 98612,
+    "vm_rss_kb": 29808,
+    "cpu_s": 4.0
+   },
+   "tree": "base",
+   "env_pad_kib": 768
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "HUNG_KILLED",
+   "rc": -9,
+   "wall_s": 4.02,
+   "worker_kind": null,
+   "stderr_last": [],
+   "hung_snapshot": {
+    "state": "R",
+    "threads": 1,
+    "vm_size_kb": 99124,
+    "vm_rss_kb": 30316,
+    "cpu_s": 4.0
+   },
+   "tree": "base",
+   "env_pad_kib": 1024
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.15,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null,
+   "tree": "fix",
+   "env_pad_kib": 0
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.15,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null,
+   "tree": "fix",
+   "env_pad_kib": 64
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.15,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null,
+   "tree": "fix",
+   "env_pad_kib": 128
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.15,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null,
+   "tree": "fix",
+   "env_pad_kib": 192
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.15,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null,
+   "tree": "fix",
+   "env_pad_kib": 256
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.16,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null,
+   "tree": "fix",
+   "env_pad_kib": 384
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.16,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null,
+   "tree": "fix",
+   "env_pad_kib": 512
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.16,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null,
+   "tree": "fix",
+   "env_pad_kib": 768
+  },
+  {
+   "limit_mib": 128,
+   "blas_threads": "1",
+   "outcome": "EXITED",
+   "rc": 0,
+   "wall_s": 0.16,
+   "worker_kind": "resource_limit",
+   "stderr_last": [],
+   "hung_snapshot": null,
+   "tree": "fix",
+   "env_pad_kib": 1024
+  }
+ ],
+ "http_e2e_128mib_env_pad_128kib_default_30s_deadline": [
+  {
+   "tree": "base",
+   "env_pad_kib": 128,
+   "limit_mib": 128,
+   "http_status": 504,
+   "error_code": "solver_timeout",
+   "wall_s": 30.04,
+   "capacity_active_after": 0,
+   "message_tr": "Çözüm için ayrılan süre doldu. Yeniden deneyin."
+  },
+  {
+   "tree": "fix",
+   "env_pad_kib": 128,
+   "limit_mib": 128,
+   "http_status": 507,
+   "error_code": "solver_resource_limit",
+   "wall_s": 0.13,
+   "capacity_active_after": 0,
+   "message_tr": "Çözüm bellek sınırını aştı."
+  }
+ ]
+}

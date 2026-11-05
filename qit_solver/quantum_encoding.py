@@ -4,12 +4,27 @@ from __future__ import annotations
 
 import itertools
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from qiskit.circuit.library import PauliEvolutionGate
-from qiskit.quantum_info import SparsePauliOp
+if TYPE_CHECKING:
+    from qiskit.quantum_info import SparsePauliOp
 
 from qit_solver.model import ResourceAllocationProblem
+
+
+def _get_sparse_pauli_op() -> Any:
+    """Lazily import SparsePauliOp on first Hamiltonian construction."""
+    from qiskit.quantum_info import SparsePauliOp as _SparsePauliOp
+    return _SparsePauliOp
+
+
+def __getattr__(name: str) -> Any:
+    if name == "SparsePauliOp":
+        return _get_sparse_pauli_op()
+    if name == "PauliEvolutionGate":
+        from qiskit.circuit.library import PauliEvolutionGate as _PauliEvolutionGate
+        return _PauliEvolutionGate
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 ENCODING_VERSION = "qit-one-hot-direct/1.0.0"
 DEFAULT_P_STRUCT = 15.0
@@ -93,7 +108,8 @@ def _pauli_str(num_qubits: int, qubit_map: Dict[int, str]) -> str:
 
 def _num_op(num_qubits: int, q: int) -> SparsePauliOp:
     """Number operator N_q = (I - Z_q) / 2."""
-    return SparsePauliOp.from_list([
+    sparse_pauli_op = _get_sparse_pauli_op()
+    return sparse_pauli_op.from_list([
         (_pauli_str(num_qubits, {}), 0.5),
         (_pauli_str(num_qubits, {q: "Z"}), -0.5),
     ])
@@ -108,10 +124,11 @@ def build_hamiltonian(
     Returns:
         (H_total, H_cost, H_struct, H_cap)
     """
+    sparse_pauli_op = _get_sparse_pauli_op()
     n = encoding.num_logical_variables
 
     # 1. Cost Hamiltonian: H_cost = sum_q c(t, opt) * N_q
-    H_cost = SparsePauliOp.from_list([(_pauli_str(n, {}), 0.0)])
+    H_cost = sparse_pauli_op.from_list([(_pauli_str(n, {}), 0.0)])
     for q, (t, opt) in enumerate(encoding.var_map):
         c = problem.get_cost(t, opt)
         H_cost += c * _num_op(n, q)
@@ -120,10 +137,10 @@ def build_hamiltonian(
     # 2. Assignment / Structural Constraint:
     # Each task must be assigned to exactly one option:
     # H_struct = sum_t (sum_{opt} N_{t, opt} - I)^2
-    H_struct = SparsePauliOp.from_list([(_pauli_str(n, {}), 0.0)])
-    ident = SparsePauliOp.from_list([(_pauli_str(n, {}), 1.0)])
+    H_struct = sparse_pauli_op.from_list([(_pauli_str(n, {}), 0.0)])
+    ident = sparse_pauli_op.from_list([(_pauli_str(n, {}), 1.0)])
     for t in problem.tasks:
-        s_N = SparsePauliOp.from_list([(_pauli_str(n, {}), 0.0)])
+        s_N = sparse_pauli_op.from_list([(_pauli_str(n, {}), 0.0)])
         for q, (t_name, _) in enumerate(encoding.var_map):
             if t_name == t:
                 s_N += _num_op(n, q)
@@ -134,14 +151,14 @@ def build_hamiltonian(
     # 3. Capacity Constraint:
     # For each real resource r with capacity C(r), penalize assignments where more than C(r) tasks choose r.
     # Polynomial term: sum of combinations of size (C(r) + 1)
-    H_cap = SparsePauliOp.from_list([(_pauli_str(n, {}), 0.0)])
+    H_cap = sparse_pauli_op.from_list([(_pauli_str(n, {}), 0.0)])
     for r in problem.resources:
         cap = problem.capacities[r]
         k = cap + 1
         r_qubits = [q for q, (_, opt) in enumerate(encoding.var_map) if opt == r]
         if k <= len(r_qubits):
             for combo in itertools.combinations(r_qubits, k):
-                term = SparsePauliOp.from_list([(_pauli_str(n, {}), 1.0)])
+                term = sparse_pauli_op.from_list([(_pauli_str(n, {}), 1.0)])
                 for q in combo:
                     term = term.compose(_num_op(n, q)).simplify()
                 H_cap += term

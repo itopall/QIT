@@ -1,0 +1,22 @@
+memory_limit_mb,repetition,subprocess_rc,subprocess_signal,subprocess_elapsed,subprocess_utime_sec,subprocess_stime_sec,subprocess_maxrss_kb,subprocess_stderr,subprocess_stdout,http_status,http_elapsed,http_error_code,http_validation,active_slots_after
+128,1,0,,0.1273,0.105,0.017,55656,,"{""status"": ""error"", ""kind"": ""resource_limit""}",507,0.1318,solver_resource_limit,,0
+128,2,0,,0.1323,0.1155,0.0131,86624,,"{""status"": ""error"", ""kind"": ""resource_limit""}",507,0.1313,solver_resource_limit,,0
+128,3,0,,0.1369,0.113,0.021,86664,,"{""status"": ""error"", ""kind"": ""resource_limit""}",507,0.1382,solver_resource_limit,,0
+140,1,0,,0.1782,0.1422,0.029,86688,,"{""status"": ""error"", ""kind"": ""resource_limit""}",507,0.1684,solver_resource_limit,,0
+140,2,0,,0.1641,0.1401,0.0191,86708,,"{""status"": ""error"", ""kind"": ""resource_limit""}",507,0.1714,solver_resource_limit,,0
+140,3,0,,0.162,0.1408,0.018,86748,,"{""status"": ""error"", ""kind"": ""resource_limit""}",507,0.1623,solver_resource_limit,,0
+160,1,0,,0.2484,0.2089,0.033,86776,,"{""status"": ""error"", ""kind"": ""resource_limit""}",507,0.243,solver_resource_limit,,0
+160,2,0,,0.2377,0.2029,0.03,86808,,"{""status"": ""error"", ""kind"": ""resource_limit""}",507,0.2484,solver_resource_limit,,0
+160,3,0,,0.2412,0.2066,0.0279,86824,,"{""status"": ""error"", ""kind"": ""resource_limit""}",507,0.2454,solver_resource_limit,,0
+200,1,0,,0.2432,0.2156,0.0251,86848,,"{""status"": ""error"", ""kind"": ""resource_limit""}",507,0.2508,solver_resource_limit,,0
+200,2,0,,0.2561,0.2264,0.0259,86860,,"{""status"": ""error"", ""kind"": ""resource_limit""}",507,0.2445,solver_resource_limit,,0
+200,3,0,,0.249,0.2112,0.032,86804,,"{""status"": ""error"", ""kind"": ""resource_limit""}",507,0.245,solver_resource_limit,,0
+256,1,0,,0.2838,0.2409,0.039,97012,,"{""status"": ""ok"", ""result"": {""problem_id"": ""example_resource_",200,0.284,,VALID,0
+256,2,0,,0.2905,0.2449,0.039,97300,,"{""status"": ""ok"", ""result"": {""problem_id"": ""example_resource_",200,0.2879,,VALID,0
+256,3,0,,0.2912,0.2411,0.0438,96696,,"{""status"": ""ok"", ""result"": {""problem_id"": ""example_resource_",200,0.2808,,VALID,0
+384,1,0,,0.2863,0.2505,0.0299,97168,,"{""status"": ""ok"", ""result"": {""problem_id"": ""example_resource_",200,0.2893,,VALID,0
+384,2,0,,0.2841,0.2444,0.0351,97596,,"{""status"": ""ok"", ""result"": {""problem_id"": ""example_resource_",200,0.288,,VALID,0
+384,3,0,,0.2845,0.2531,0.029,97344,,"{""status"": ""ok"", ""result"": {""problem_id"": ""example_resource_",200,0.2878,,VALID,0
+512,1,0,,0.29,0.2379,0.048,96676,,"{""status"": ""ok"", ""result"": {""problem_id"": ""example_resource_",200,0.296,,VALID,0
+512,2,0,,0.2844,0.2397,0.0389,96796,,"{""status"": ""ok"", ""result"": {""problem_id"": ""example_resource_",200,0.2815,,VALID,0
+512,3,0,,0.2808,0.2423,0.0339,96784,,"{""status"": ""ok"", ""result"": {""problem_id"": ""example_resource_",200,0.2881,,VALID,0

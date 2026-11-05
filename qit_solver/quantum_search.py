@@ -10,11 +10,8 @@ from qit_solver.constants import DEFAULT_QUANTUM_MAX_QUBITS
 from qit_solver.exceptions import SolverExecutionError
 from qit_solver.model import ResourceAllocationProblem
 from qit_solver.quantum_decoding import decode_quantum_sample
+from qit_solver.quantum_defaults import DEFAULT_BETA, DEFAULT_GAMMA, DEFAULT_QUANTUM_BACKEND, DEFAULT_SEED, DEFAULT_SHOTS
 from qit_solver.quantum_encoding import encode_problem, evaluate_bitstring_energy
-from qit_solver.quantum_execution import (
-    DEFAULT_BETA, DEFAULT_GAMMA, DEFAULT_SEED, DEFAULT_SHOTS, DEFAULT_QUANTUM_BACKEND,
-    execute_local_quantum_pipeline,
-)
 from qit_solver.quantum_repair import (
     PROVENANCE_CLASSICAL_REPAIRED,
     PROVENANCE_RAW_QUANTUM_FEASIBLE,
@@ -28,6 +25,22 @@ DEFAULT_BETA_GRID = (0.4, 0.8)
 DEFAULT_MAX_PARAMETER_EVALUATIONS = 16
 DEFAULT_MAX_TOTAL_SHOTS = 16384
 DEFAULT_QUANTUM_STRATEGY = "parameter_search"
+
+
+def _get_execute_local_quantum_pipeline() -> Any:
+    """Lazily import execute_local_quantum_pipeline on first quantum simulation."""
+    fn = globals().get("execute_local_quantum_pipeline")
+    if fn is None:
+        from qit_solver.quantum_execution import execute_local_quantum_pipeline as _exec
+        globals()["execute_local_quantum_pipeline"] = _exec
+        return _exec
+    return fn
+
+
+def __getattr__(name: str) -> Any:
+    if name == "execute_local_quantum_pipeline":
+        return _get_execute_local_quantum_pipeline()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def quantum_candidate(problem: ResourceAllocationProblem, config: dict[str, Any] | None = None) -> CandidateAssignment:
@@ -85,10 +98,11 @@ def quantum_candidate(problem: ResourceAllocationProblem, config: dict[str, Any]
     failed_configurations = 0
     pooled_counts: dict[str, int] = {}
     total_sim_time = 0.0
+    pipeline_fn = _get_execute_local_quantum_pipeline()
     for index, (gamma, beta) in enumerate(pairs):
         t0 = time.perf_counter()
         try:
-            sample = execute_local_quantum_pipeline(problem, encoding=encoding, shots=shots, seed=seed, gamma=gamma, beta=beta)
+            sample = pipeline_fn(problem, encoding=encoding, shots=shots, seed=seed, gamma=gamma, beta=beta)
             total_sim_time += (time.perf_counter() - t0)
         except Exception as exc:
             total_sim_time += (time.perf_counter() - t0)

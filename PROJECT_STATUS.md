@@ -22,7 +22,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Eksik
 
-- [ ] [Kusur] 128 MiB HTTP çözücü sınırında 504 timeout kusuru (Issue #25; BLOCKED/UNRESOLVED — 504 yalnızca deadline için döndürülmektedir; bellek tükenmesinde fail-closed 500/507 kanıtlanmıştır; kusur sıralama/yük bağımlılığı nedeniyle bağımsız açık tutulmaktadır)
+- [ ] [Kusur] 128 MiB HTTP çözücü sınırında 504 timeout kusuru (Issue #25; OPEN — P4/R1 [Issue #94](https://github.com/itopall/QIT/issues/94) Draft PR'ında kök neden PROVEN: eager qiskit importu + OpenBLAS `blas_memory_alloc` çıkışsız ENOMEM döngüsü; tarihsel 504 baz kodda yeniden üretildi, düzeltmede 128 MiB → deterministik 507; kapanış insan onayına bağlı, otomatik kapatma yok)
 - [ ] [Pilot Hazırlığı] Solver MVP pilot hazırlığı koşullu (CONDITIONAL; Issue #66) — G1–G10 kapıları PASS, G11 (İnsan Operatör UAT) NOT_RUN; yalnızca localhost/tek worker/512 MiB limitlerinde kontrollü dağıtıma uygun; tam üretim/canlı dağıtıma hazır değil
 
 ## Yol haritası
