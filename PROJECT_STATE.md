@@ -121,7 +121,7 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
     - Uçtan uca HTTP çözücü yürütme hattı ve hata eşleme mimarisi dosya:satır tablosu ([`docs/reports/P4_S3_HTTP_WORKER_ROOT_CAUSE_AND_PILOT_GATES.md`](docs/reports/P4_S3_HTTP_WORKER_ROOT_CAUSE_AND_PILOT_GATES.md)).
     - 128 MiB `RLIMIT_AS` sanal bellek kök neden analizi ve tekrarlanabilir doğrudan ölçümleri ([`scripts/measure_memory_limits.py`](scripts/measure_memory_limits.py), ham kanıt: [`reports/p4_s3_memory_limits_evidence.json`](reports/p4_s3_memory_limits_evidence.json), [`reports/p4_s3_memory_limits_evidence.csv`](reports/p4_s3_memory_limits_evidence.csv)): Baseline Python 3.10 VmSize 23,180 kB iken import sonrası VmSize 2,085,304 kB (~2,036 MiB) ölçüldü; 128 MiB sanal adres alanının yetersizliği nedeniyle sürecin 0.1s içinde fail-closed (500/507) sonlandığı 3 tekrarlı ölçümle kanıtlandı; 384 MiB seviyesinde HTTP TestClient ile 500 solver_execution_failed doğrudan doğrulandı; spinlock iddiası kanıtlanmamış hipotez olarak işaretlendi.
     - Issue #25 açık ve BLOCKED/UNRESOLVED olarak tutuldu; 504 kodunun yalnızca supervisor deadline aşımında döndüğü kanıtlandı ve testte 504 normalizasyonu kaldırıldı.
-    - Issue #66 pilot dağıtım kapıları kanıt kapsamına göre sınıflandırıldı: G1–G5, G8–G10 `INTEGRATION_PASS`; G6–G7 `UNIT_PASS`; G11 (İnsan Operatör UAT) `NOT_RUN`; genel pilot hazırlık sonucu `CONDITIONAL` olarak donduruldu.
+    - Issue #66 pilot dağıtım kapıları kanıt kapsamına göre sınıflandırıldı: G1, G2 (kapasite), G3a, G4, G5, G8–G10 `INTEGRATION_PASS`; G6–G7 `UNIT_PASS`; G3b (wire-level disconnect), G11 (İnsan Operatör UAT) `NOT_RUN`; genel pilot hazırlık sonucu `CONDITIONAL` olarak donduruldu.
     - Pilot operatör runbook: Başlatma, kapatma, kanıtlanmış varsayılan 512 MiB bellek tavanı, redaksiyon, hata kurtarma ve korunan repoya dokunmayan izole deploy rollback protokolü.
     - Deterministik güvenilirlik ve pilot kapı testleri paketi (`tests/test_http_worker_reliability.py`): 10/10 PASS. Target Task20 (13/13 PASS), P3/P4 regresyonları (122/122 PASS).
 
@@ -139,21 +139,21 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ## 2. Doğrulanmış Test Kanıtları (P4/S3 HTTP Güvenilirlik & Pilot Kapıları, P4/S2 Benchmark, P4/S1, P3/S1–S5 ve Tarihsel P2-B)
 
-**P4/S3 Tam Regresyon ve Güvenilirlik Kanıtı (2026-11-05 — HEAD `task/p4-s3-http-worker-pilot-gates` üzerinde, REWORK 2 sonrası):**
-- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1393 passed, 1 skipped, 2 warnings in 545.75s (9m 05s)**
+**P4/S3 Tam Regresyon ve Güvenilirlik Kanıtı (2026-11-05 — HEAD `task/p4-s3-http-worker-pilot-gates` üzerinde, REWORK 3 sonrası):**
+- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1393 passed, 1 skipped, 2 warnings in 559.11s (9m 19s)**
   - Toplam Test: 1394
   - PASS: 1393 test
   - SKIP: 1 test (`tests/test_openai_live.py:19` — `LIVE_NOT_RUN: requires OPENAI_API_KEY and QIT_RUN_OPENAI_LIVE=1`)
   - FAIL: 0
   - Warnings: 2 (httpx testclient deprecation uyarısı; test_task27ca_v2 zip duplicate name testi)
-- **Yeni P4/S3 Güvenilirlik Testleri (`tests/test_http_worker_reliability.py`):** **10/10 PASS** in 1.95s
+- **Yeni P4/S3 Güvenilirlik Testleri (`tests/test_http_worker_reliability.py`):** **10/10 PASS** in 1.91s
   - 128 MiB fail-closed koruması ve geçersiz/sahte çözüm üretilmeme garantisi (500/507 fail-closed) (PASS)
   - Deterministik açık MemoryError durumunda 507 solver_resource_limit ve RESOURCE_LIMIT eşleme (PASS)
   - Deterministik açıklanamayan abort/çökme durumunda fail-closed 500 solver_execution_failed ve SOLVER_ERROR eşleme (PASS)
   - Deterministik supervisor deadline aşımında 504 solver_timeout ve TIMEOUT eşleme (PASS)
   - Eşzamanlı 2 aktif worker kapasite limiti: 3. istekte derhal 503 solver_busy (PASS)
-  - G2 Gate: 2 gerçek eşzamanlı HTTP isteğinin 200 VALID dönmesi, 3. isteğin anında 503 alması ve 0 slot sızıntısıyla temizlenmesi (PASS)
-  - G3/G4 Gate: İstemci iptali durumunda lider ve çocuk süreçlerin killpg ile sonlandırılması (`stat in ('Z', 'gone')`) ve kapasite iadesi (PASS)
+  - G2 Gate: 2 eşzamanlı mock worker slotu tutarken 3. isteğin 503 solver_busy alması ve slot tahliyesi (`test_concurrency_gate_two_mock_workers_third_503_and_cleanup`) (PASS)
+  - G3a/G4 Gate: İstek iptali durumunda lider ve çocuk süreçlerin killpg ile sonlandırılması (`stat in ('Z', 'gone')`) ve kapasite iadesi (`test_executor_task_cancellation_and_process_group_cleanup`) (PASS)
   - G8 Gate: Alt-süreç hatasında iç traceback ve sistem yollarının redaksiyonu (PASS)
   - Teardown ve hata sonrası kapasite slotunun derhal iadesi ve temiz kurtarma (PASS)
   - GET /health engellemesiz 200 ok sağlık kontrolü (PASS)

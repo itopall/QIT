@@ -223,7 +223,7 @@ def main():
             "http_error_code",
             "http_validation",
         ]
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         writer.writerows(trials)
 

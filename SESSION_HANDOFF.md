@@ -37,9 +37,10 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 3. **Pilot Kapıları Kanıt Kapsamı ve Güçlendirilmiş Testler:**
    - Her kapı kanıt kapsamına göre sınıflandırıldı:
      - G1 (Fail-Closed): `INTEGRATION_PASS`
-     - G2 (Concurrency / Busy): `INTEGRATION_PASS` (Güçlendirilmiş test: `test_real_concurrent_http_requests_gate_and_cleanup` — 2 eşzamanlı HTTP isteğinin 200 VALID dönmesi, 3. isteğin 503 alması ve 0 slot sızıntısıyla temizlik)
-     - G3 (Timeout & Cancellation): `INTEGRATION_PASS` (Güçlendirilmiş test: `test_client_cancellation_and_process_cleanup` — iptal edilen isteğin oturum lideri ve çocuk/torun PID'sini killpg ile öldürerek `stat in ('Z', 'gone')` durumuna düşürmesi ve slot iadesi)
-     - G4 (Orphan Process Cleanup): `INTEGRATION_PASS` (`test_task20_execution.py` ve `test_client_cancellation_and_process_cleanup`)
+     - G2 (Concurrency / Busy): `INTEGRATION_PASS` (Kapasite gate testi: `test_concurrency_gate_two_mock_workers_third_503_and_cleanup` — 2 eşzamanlı mock worker slotu tutarken 3. isteğin 503 alması ve 0 slot sızıntısıyla temizlik; gerçek çözücü bağımsız olarak `tests/test_task20_execution.py` ile kanıtlanmaktadır)
+     - G3a (Supervisor Timeout & Task Cancellation): `INTEGRATION_PASS` (`test_executor_task_cancellation_and_process_group_cleanup` — iptal edilen isteğin oturum lideri ve torun süreç grubunu killpg ile öldürerek `stat in ('Z', 'gone')` durumuna düşürmesi ve slot iadesi)
+     - G3b (Wire-level ASGI Client Disconnect): `NOT_RUN` (FastAPI TestClient üzerinde canlı soket kopması simülasyonu yapılmamıştır; kod referansı `api.py:596-622`)
+     - G4 (Orphan Process Cleanup): `INTEGRATION_PASS` (`test_task20_execution.py` ve `test_executor_task_cancellation_and_process_group_cleanup`)
      - G5 (Stale Response / Isolation): `INTEGRATION_PASS` (`test_p2b_s2_whatif_behavior_e2e.py`)
      - G6 (Güvenli CSV Dışa Aktarımı): `UNIT_PASS` (`test_scheduling_csv_export.py`)
      - G7 (Girdi Doğrulama): `UNIT_PASS` (`test_p2a_ingestion.py` / `model.py`)
@@ -59,14 +60,14 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 3. Doğrulanmış Test Kanıtları
 
-- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1393 passed, 1 skipped, 2 warnings in 545.75s (9m 05s)**.
+- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1393 passed, 1 skipped, 2 warnings in 559.11s (9m 19s)**.
   - Toplam Test: 1394
   - PASS: 1393 test
   - SKIP: 1 test (`tests/test_openai_live.py:19` — harici canlı API anahtarı gerekmediği için beklenen atlama)
   - FAIL: 0
   - Warnings: 2 (httpx testclient deprecation uyarısı; test_task27ca_v2 zip duplicate name testi)
 - **Hedef Güvenilirlik Test Paketi:**
-  - `python3 -m pytest -q tests/test_http_worker_reliability.py`: **10 passed, 1 warning in 1.95s (10/10 PASS)**.
+  - `python3 -m pytest -q tests/test_http_worker_reliability.py`: **10 passed, 1 warning in 1.91s (10/10 PASS)**.
 - **Task20 HTTP Subprocess Yürütme Testleri:**
   - `python3 -m pytest -q tests/test_task20_execution.py`: **13 passed, 1 warning in 7.08s (13/13 PASS)**.
 - **Issue #25 Ardışık Sıralama Testi:**

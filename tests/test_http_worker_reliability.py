@@ -129,8 +129,15 @@ def test_concurrency_gate_active_capacity_returns_503(monkeypatch):
     assert capacity.active == 0
 
 
-def test_real_concurrent_http_requests_gate_and_cleanup(monkeypatch):
-    """G2 Gate Integration: 2 concurrent HTTP requests succeed with 200 VALID, 3rd gets 503, all clean up with 0 slot leak."""
+def test_concurrency_gate_two_mock_workers_third_503_and_cleanup(monkeypatch):
+    """G2 Concurrency Gate: Validates QIT_HTTP_SOLVER_MAX_ACTIVE=2 concurrency bounding.
+
+    Two active mock workers fill the capacity slots. A simultaneous 3rd HTTP request
+    is immediately rejected with 503 solver_busy. When active workers finish, all slots
+    are cleanly released (capacity.active == 0).
+    Note: This validates HTTP capacity gating and teardown; real solver execution and validation
+    are verified independently in tests/test_task20_execution.py.
+    """
     problem = sample_problem()
     original_exec = asyncio.create_subprocess_exec
     started_count = 0
@@ -184,8 +191,16 @@ def test_real_concurrent_http_requests_gate_and_cleanup(monkeypatch):
     assert capacity.active == 0
 
 
-def test_client_cancellation_and_process_cleanup(monkeypatch, tmp_path):
-    """G3/G4 Gate: Cancelled request terminates subprocess group via killpg and releases capacity slot."""
+def test_executor_task_cancellation_and_process_group_cleanup(monkeypatch, tmp_path):
+    """G3/G4 Executor Cancellation Gate: Validates async task cancellation and process group killpg cleanup.
+
+    Cancelling an in-flight execute() task triggers _stop() which kills the entire
+    process group (session leader + child processes) via SIGTERM then SIGKILL.
+    Ensures leader is terminated, child is no longer runnable (terminated or brief zombie),
+    and capacity slot is immediately released (capacity.active == 0).
+    Note: Tests the supervisor cancellation and process-group teardown; ASGI http.disconnect
+    wire-level simulation is classified as NOT_RUN.
+    """
     problem = sample_problem()
     original = asyncio.create_subprocess_exec
     child_pid_file = tmp_path / "child.pid"
