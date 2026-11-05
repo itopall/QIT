@@ -111,8 +111,17 @@ Mock süreçli testler yalnızca yaşam döngüsü/kapasite kapısını kanıtla
 
 ### B.4 Doğrulama komutları
 
-PR açıklamasında HEAD, süre ve PASS/FAIL/SKIP sayılarıyla raporlanır:
-`python3 -m pytest -q tests/test_http_worker_reliability.py tests/test_task20_execution.py tests/test_task27cb_editor.py`, `python3 -m pytest -q tests/`, `node --check qit_solver/web/app.js`, `git diff --check origin/main`.
+Tam regresyon, **temiz çalışma ağacında commit edilmiş SHA** üzerinde koşuldu (koşu öncesi ve sonrası `git rev-parse HEAD` aynı, `git status --porcelain` boş). Ortam: CPython 3.10.12, Node v22.23.2, Linux x86_64; baz `origin/main` = `6919d5b` (merge-base doğrulandı).
+
+| Komut | SHA | Süre | Sonuç |
+|---|---|---|---|
+| `python3 -m pytest -q tests/ -rs -p no:cacheprovider` | `31fa39bcf49f54dfbe6c6f8016a4da6e4b919d2c` | 353.86 s (duvar 354.44 s) | **1408 PASS / 0 FAIL / 1 SKIP / 2 warnings**, rc=0 |
+| `node --check qit_solver/web/app.js` | `31fa39b` | – | PASS |
+| `git diff --check origin/main` | `31fa39b` | – | PASS (çıktı yok) |
+
+- SKIP: `tests/test_openai_live.py:19` — `LIVE_NOT_RUN` (`OPENAI_API_KEY` ve `QIT_RUN_OPENAI_LIVE=1` gerektirir; canlı API bilerek kapalı).
+- Warnings (ikisi de bu PR'dan bağımsız, önceden mevcut): `fastapi/testclient.py` `StarletteDeprecationWarning` (httpx → httpx2); `tests/test_task27ca_v2.py::test_a17_a18_real_file_body_text_zip_member_limits` `zipfile` `UserWarning: Duplicate name: 'x'` (test kasıtlı yinelenen ZIP üyesi üretir).
+- Bu rapor yalnızca bu kanıt bölümünü ekleyen sonraki bir commit ile güncellendi; o commit kod/test değiştirmez. Son PR HEAD'i ile bu SHA arasındaki fark ve son HEAD üzerindeki yeniden koşu PR açıklamasında raporlanır.
 
 ---
 
