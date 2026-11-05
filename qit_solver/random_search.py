@@ -20,11 +20,8 @@ from qit_solver.constants import (
 from qit_solver.exceptions import SolverExecutionError
 from qit_solver.model import ResourceAllocationProblem
 from qit_solver.quantum_decoding import decode_quantum_sample
+from qit_solver.quantum_defaults import DEFAULT_SEED, DEFAULT_SHOTS
 from qit_solver.quantum_encoding import QuantumEncoding, encode_problem
-from qit_solver.quantum_execution import (
-    DEFAULT_SEED,
-    DEFAULT_SHOTS,
-)
 from qit_solver.quantum_repair import (
     DEFAULT_MAX_REPAIR_NODES,
     PROVENANCE_CLASSICAL_REPAIRED,

@@ -302,6 +302,8 @@ def solve_competition(
                 if rec.is_accepted:
                     rec = replace(rec, execution_proof=_mint_exact_execution_proof(problem, adapter, rec.assignment, cand.solver_status))
                 records.append(rec)
+            except MemoryError:
+                raise
             except Exception as exc:
                 records.append(
                     CandidateRecord(

@@ -18,12 +18,15 @@ from qit_solver.quantum_encoding import (
     evaluate_bitstring_energy,
 )
 
-DEFAULT_QUANTUM_BACKEND = "AerSimulator (local ideal statevector)"
+from qit_solver.quantum_defaults import (  # noqa: F401 - re-exported
+    DEFAULT_BETA,
+    DEFAULT_GAMMA,
+    DEFAULT_QUANTUM_BACKEND,
+    DEFAULT_SEED,
+    DEFAULT_SHOTS,
+)
+
 DEFAULT_QUANTUM_STRATEGY = "qaoa_p1"
-DEFAULT_SHOTS = 1024
-DEFAULT_SEED = 20261005
-DEFAULT_GAMMA = 0.2
-DEFAULT_BETA = 0.4
 DEFAULT_MAX_QUBITS = 16
 
 

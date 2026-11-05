@@ -15,12 +15,15 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import signal
+import socket
+import subprocess
 import sys
 import threading
 import time
 
 from fastapi.testclient import TestClient
 import pytest
+import uvicorn
 
 from qit_solver.api import app
 from qit_solver.http_execution import ExecutionConfig, ExecutionFailure, capacity, execute
@@ -33,20 +36,101 @@ def sample_problem():
 
 
 def test_128mib_ceiling_fails_closed_without_corrupt_solution(monkeypatch):
-    """Verify that under RLIMIT_AS 128 MiB, solver execution fails closed to 500 or 507.
-
-    504 (timeout) is reserved strictly for deadline expiration. Under 128 MiB, the
-    environment fails closed promptly with 507 (resource_limit) or 500 (execution_failed).
-    """
+    """Under RLIMIT_AS 128 MiB the solve fails closed promptly with 507; 504 is reserved for deadlines."""
     problem = sample_problem()
     monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "128")
     with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+        t0 = time.perf_counter()
         response = client.post("/v1/solve", json={"problem": problem, "solver": "auto"})
-        assert response.status_code in (500, 507), f"Expected fail-closed 500 or 507, got: {response.status_code}"
+        elapsed = time.perf_counter() - t0
+        assert elapsed < 5.0, f"128 MiB fail-closed took too long: {elapsed:.2f}s"
+        # With lazy qiskit import the worker reaches main() with ~96 MiB headroom and reports
+        # an explicit MemoryError/ENOMEM, so the outcome is a deterministic 507 (never 504).
+        assert response.status_code == 507, response.text
         body = response.json()
-        assert "error" in body
-        assert body["error"]["code"] in ("solver_execution_failed", "solver_resource_limit")
+        assert body["error"]["code"] == "solver_resource_limit"
+        assert "bellek" in body["error"]["message"].lower()
         assert "result" not in body or body["result"] is None
+    assert capacity.active == 0
+
+
+def test_512mib_control_group_succeeds_with_valid_solution(monkeypatch):
+    """Control group verification: under default 512 MiB RLIMIT_AS, real CP-SAT/auto solve returns 200 VALID."""
+    problem = sample_problem()
+    monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "512")
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+        response = client.post("/v1/solve", json={"problem": problem, "solver": "auto"})
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["validation_status"] == "VALID"
+        assert body["objective_integrity_status"] == "MATCH"
+        assert body["is_feasible"] is True
+    assert capacity.active == 0
+
+
+def test_post_editor_import_csv_xlsx_then_128mib_and_512mib_sequence(monkeypatch):
+    """Historical Issue #25 regression gate: run editor CSV/XLSX import test followed by 128 MiB and 512 MiB HTTP solve."""
+    import importlib.util
+    from pathlib import Path
+
+    tests_dir = Path(__file__).resolve().parent
+
+    def _load_test_module(name: str, filename: str):
+        spec = importlib.util.spec_from_file_location(name, tests_dir / filename)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    editor_mod = _load_test_module("test_task27cb_editor", "test_task27cb_editor.py")
+    task20_mod = _load_test_module("test_task20_execution", "test_task20_execution.py")
+
+    editor_mod.test_editor_import_csv_xlsx_lossless_and_horizon(monkeypatch)
+    task20_mod.test_http_success_paths_and_turkish_resource_error(monkeypatch)
+    assert capacity.active == 0
+
+
+def test_rc120_without_allocation_marker_fails_closed_500(monkeypatch):
+    """rc=120 ('Error in sys.excepthook') does not name the original exception, so it is not
+    resource-exhaustion evidence and must not be relabeled as 507 (Issue #94 B.1)."""
+    problem = sample_problem()
+    original_exec = asyncio.create_subprocess_exec
+    for code in (
+        "import sys; sys.stderr.write('Error in sys.excepthook:\\n\\nOriginal exception was:\\n"
+        "Traceback (most recent call last):\\n'); sys.exit(120)",
+        "import sys; sys.stderr.write('unexpected exit 120\\n'); sys.exit(120)",
+    ):
+        async def mock_rc120(*args, _code=code, **kwargs):
+            return await original_exec(sys.executable, "-c", _code, **kwargs)
+
+        monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", mock_rc120)
+        with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+            resp = client.post("/v1/solve", json={"problem": problem})
+            assert resp.status_code == 500
+            assert resp.json()["error"]["code"] == "solver_execution_failed"
+    assert capacity.active == 0
+
+
+def test_http_worker_import_does_not_map_qiskit():
+    """Issue #25 root cause guard: eager qiskit/Aer import inflated worker VmSize to ~96 MiB, leaving
+    164 KiB below a 128 MiB RLIMIT_AS for OpenBLAS' 32 MiB init buffer, whose allocator retries forever."""
+    code = ("import sys, qit_solver.http_worker; "
+            "print(sorted({m.split('.')[0] for m in sys.modules} & {'qiskit', 'qiskit_aer'}))")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=True)
+    assert out.stdout.strip() == "[]"
+
+
+def test_real_worker_deadline_returns_504_and_cleans_process_group(monkeypatch):
+    """Unmocked worker: a genuine deadline overrun (startup alone exceeds 50 ms) is 504, not 500/507."""
+    problem = sample_problem()
+    monkeypatch.setenv("QIT_HTTP_SOLVER_TIMEOUT_SECONDS", "0.05")
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+        response = client.post("/v1/solve", json={"problem": problem, "solver": "auto"})
+        assert response.status_code == 504, response.text
+        assert response.json()["error"]["code"] == "solver_timeout"
+        monkeypatch.delenv("QIT_HTTP_SOLVER_TIMEOUT_SECONDS")
+        assert client.post("/v1/solve", json={"problem": problem}).status_code == 200
+    assert capacity.active == 0
 
 
 def test_deterministic_507_on_explicit_memory_error(monkeypatch):
@@ -251,6 +335,189 @@ def test_executor_task_cancellation_and_process_group_cleanup(monkeypatch, tmp_p
     except FileNotFoundError:
         state = "gone"
     assert state in ("Z", "gone"), f"Child process {child} still runnable: state={state}"
+
+
+def test_asgi_receive_http_disconnect_cancels_worker_and_kills_process_group(monkeypatch, tmp_path):
+    """G3b ASGI http.disconnect Gate: Direct ASGI receive queue emits http.disconnect during active solve.
+
+    Verifies that api._execute (qit_solver/api.py:596-622) observes {'type': 'http.disconnect'}
+    from request.receive(), cancels solver_task, terminates the worker session leader and child
+    process group via killpg(SIGTERM -> SIGKILL), and releases capacity.active == 0.
+    """
+    problem = sample_problem()
+    original = asyncio.create_subprocess_exec
+    child_pid_file = tmp_path / "asgi_child.pid"
+    leader_pids = []
+    script = (
+        "import os, subprocess, sys, time; "
+        "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(20)']); "
+        "open(sys.argv[1], 'w').write(str(p.pid)); "
+        "time.sleep(20)"
+    )
+
+    async def launch(*_args, **kwargs):
+        process = await original(sys.executable, "-c", script, str(child_pid_file), **kwargs)
+        leader_pids.append(process.pid)
+        return process
+
+    monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", launch)
+
+    async def run_asgi_disconnect():
+        body_bytes = json.dumps({"problem": problem}).encode("utf-8")
+        receive_queue: asyncio.Queue[dict] = asyncio.Queue()
+        await receive_queue.put({"type": "http.request", "body": body_bytes, "more_body": False})
+        sent_messages: list[dict] = []
+
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/v1/solve",
+            "raw_path": b"/v1/solve",
+            "query_string": b"",
+            "headers": [
+                (b"host", b"127.0.0.1"),
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body_bytes)).encode("ascii")),
+            ],
+            "client": ("127.0.0.1", 54321),
+            "server": ("127.0.0.1", 8000),
+        }
+
+        async def receive():
+            return await receive_queue.get()
+
+        async def send(message):
+            sent_messages.append(message)
+
+        app_task = asyncio.create_task(app(scope, receive, send))
+        for _ in range(200):
+            if capacity.active == 1 and child_pid_file.exists():
+                break
+            await asyncio.sleep(0.01)
+        assert capacity.active == 1
+        assert child_pid_file.exists()
+
+        # Emit ASGI http.disconnect event while worker is in-flight
+        await receive_queue.put({"type": "http.disconnect"})
+        try:
+            await asyncio.wait_for(app_task, timeout=3.0)
+        except asyncio.CancelledError:
+            pass
+
+        assert capacity.active == 0
+        assert sent_messages == []
+
+    asyncio.run(run_asgi_disconnect())
+
+    for pid in leader_pids:
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)
+
+    child = int(child_pid_file.read_text().strip())
+    try:
+        state = open(f"/proc/{child}/stat").read().split()[2]
+    except FileNotFoundError:
+        state = "gone"
+    assert state in ("Z", "gone"), f"Child process {child} still runnable after ASGI disconnect: state={state}"
+
+
+def test_live_uvicorn_tcp_disconnect_cancels_worker_and_kills_process_group(monkeypatch, tmp_path):
+    """G3b Wire-Level TCP Disconnect Gate: Real uvicorn HTTP server + client TCP socket close during solve.
+
+    Proves end-to-end over a real loopback TCP socket that closing the client connection causes
+    uvicorn to deliver {'type': 'http.disconnect'} to FastAPI api._execute, killing the worker
+    process group (leader + child), restoring capacity.active == 0, and leaving the server healthy.
+    """
+    problem = sample_problem()
+    original = asyncio.create_subprocess_exec
+    child_pid_file = tmp_path / "tcp_child.pid"
+    leader_pids = []
+    script = (
+        "import os, subprocess, sys, time; "
+        "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(20)']); "
+        "open(sys.argv[1], 'w').write(str(p.pid)); "
+        "time.sleep(20)"
+    )
+
+    async def launch(*_args, **kwargs):
+        process = await original(sys.executable, "-c", script, str(child_pid_file), **kwargs)
+        leader_pids.append(process.pid)
+        return process
+
+    monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", launch)
+
+    async def run_wire_disconnect():
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="critical")
+        server = uvicorn.Server(config)
+        server_task = asyncio.create_task(server.serve(sockets=[sock]))
+        try:
+            for _ in range(200):
+                if server.started:
+                    break
+                await asyncio.sleep(0.01)
+            assert server.started
+
+            body = json.dumps({"problem": problem}).encode("utf-8")
+            raw_http = (
+                f"POST /v1/solve HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{port}\r\n"
+                f"Content-Type: application/json\r\n"
+                f"Content-Length: {len(body)}\r\n"
+                f"Connection: close\r\n\r\n"
+            ).encode("utf-8") + body
+
+            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            writer.write(raw_http)
+            await writer.drain()
+
+            for _ in range(200):
+                if capacity.active == 1 and child_pid_file.exists():
+                    break
+                await asyncio.sleep(0.01)
+            assert capacity.active == 1
+            assert child_pid_file.exists()
+
+            # Close TCP socket abruptly while worker subprocess is active
+            writer.close()
+            await writer.wait_closed()
+
+            for _ in range(200):
+                if capacity.active == 0:
+                    break
+                await asyncio.sleep(0.01)
+            assert capacity.active == 0
+
+            # Verify server remains responsive after disconnect cleanup
+            reader2, writer2 = await asyncio.open_connection("127.0.0.1", port)
+            writer2.write(f"GET /health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n".encode("ascii"))
+            await writer2.drain()
+            health_resp = await asyncio.wait_for(reader2.read(4096), timeout=3.0)
+            writer2.close()
+            await writer2.wait_closed()
+            assert b"200 OK" in health_resp
+        finally:
+            server.should_exit = True
+            await asyncio.wait_for(server_task, timeout=5.0)
+            sock.close()
+
+    asyncio.run(run_wire_disconnect())
+
+    for pid in leader_pids:
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)
+
+    child = int(child_pid_file.read_text().strip())
+    try:
+        state = open(f"/proc/{child}/stat").read().split()[2]
+    except FileNotFoundError:
+        state = "gone"
+    assert state in ("Z", "gone"), f"Child process {child} still runnable after TCP disconnect: state={state}"
 
 
 def test_error_response_sanitization_no_internal_traceback_leak(monkeypatch):

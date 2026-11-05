@@ -59,6 +59,8 @@ Doğrulama harness'ı ([`scripts/measure_memory_limits.py`](scripts/measure_memo
    - Thread sınırlama ortam değişkenleri (`OPENBLAS_NUM_THREADS="1"`, `OMP_NUM_THREADS="1"`, `MALLOC_ARENA_MAX="2"`) devredeyken süreç 0.1s içinde fail-closed çıkış yapmaktadır.
    - Bu ortam değişkenleri bulunmadığında, 128 MiB altında başlatılan alt-süreç 3.0 saniye üzerinde zaman aşımına uğramaktadır (`TIMEOUT`).
 4. **Spinlock Nedenselliği:** `NOT_RUN / KANITLANAMAMIŞ HİPOTEZ`. Thread tahsisi sırasında glibc/OpenBLAS içinde spinlock döngüsüne girildiği iddiası sistem trace/ebpf düzeyinde bağımsız kanıtlanmadığı için raporda nedensellik iddiası kaldırılmış ve kanıtlanmamış hipotez olarak sınıflandırılmıştır.
+> **P4/R1 eki ([Issue #94](https://github.com/itopall/QIT/issues/94)):** Madde 4'teki hipotezin yerini alan kök neden (OpenBLAS `blas_memory_alloc` çıkışsız ENOMEM yeniden deneme döngüsü + eager qiskit importu) ve düzeltme için bkz. [`P4_R1_ISSUE25_ROOT_CAUSE_AND_DISCONNECT_CLOSURE.md`](P4_R1_ISSUE25_ROOT_CAUSE_AND_DISCONNECT_CLOSURE.md). Bu rapor P4/S3 anındaki durumu korur.
+
 5. **Issue #25 Durumu:** **BLOCKED / UNRESOLVED (AÇIK)**. Bellek limitinde 504 dönmesi durumu testlerde normalize edilmemiştir (`test_128mib_ceiling_fails_closed_without_corrupt_solution` yalnızca 500 ve 507 beklemektedir; 504 yalnızca gerçek deadline testi olan `test_deterministic_504_on_worker_timeout` ile sınanmaktadır). Issue #25 çözülmüş gibi kapatılamaz; bağımsız kusur olarak izlenmeye devam etmektedir.
 
 ---
