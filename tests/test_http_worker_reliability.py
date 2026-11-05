@@ -337,8 +337,11 @@ def test_executor_task_cancellation_and_process_group_cleanup(monkeypatch, tmp_p
     assert state in ("Z", "gone"), f"Child process {child} still runnable: state={state}"
 
 
-def test_asgi_receive_http_disconnect_cancels_worker_and_kills_process_group(monkeypatch, tmp_path):
-    """G3b ASGI http.disconnect Gate: Direct ASGI receive queue emits http.disconnect during active solve.
+def test_asgi_receive_http_disconnect_cancels_mock_worker_tree_and_kills_process_group(monkeypatch, tmp_path):
+    """G3b ASGI http.disconnect Gate: Direct ASGI receive queue emits http.disconnect while a mock worker runs.
+
+    Scope: the worker is a mock process tree (session leader + sleeping child) substituted for
+    qit_solver.http_worker; no real solver computation runs. Proves cancellation/cleanup only.
 
     Verifies that api._execute (qit_solver/api.py:596-622) observes {'type': 'http.disconnect'}
     from request.receive(), cancels solver_task, terminates the worker session leader and child
@@ -424,8 +427,11 @@ def test_asgi_receive_http_disconnect_cancels_worker_and_kills_process_group(mon
     assert state in ("Z", "gone"), f"Child process {child} still runnable after ASGI disconnect: state={state}"
 
 
-def test_live_uvicorn_tcp_disconnect_cancels_worker_and_kills_process_group(monkeypatch, tmp_path):
-    """G3b Wire-Level TCP Disconnect Gate: Real uvicorn HTTP server + client TCP socket close during solve.
+def test_live_uvicorn_tcp_disconnect_cancels_mock_worker_tree_and_kills_process_group(monkeypatch, tmp_path):
+    """G3b Wire-Level TCP Disconnect Gate: Real uvicorn HTTP server + client TCP socket close while a mock worker runs.
+
+    Scope: the HTTP server and loopback TCP close are real; the worker is a mock process tree
+    (session leader + sleeping child), not a real solver computation. Proves cancellation/cleanup only.
 
     Proves end-to-end over a real loopback TCP socket that closing the client connection causes
     uvicorn to deliver {'type': 'http.disconnect'} to FastAPI api._execute, killing the worker
