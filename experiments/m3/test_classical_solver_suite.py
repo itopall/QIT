@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import json
 from pathlib import Path
+import subprocess
 import sys
 from types import MappingProxyType
 from typing import Any
@@ -56,14 +58,21 @@ CANONICAL_FILE_HASHES: dict[str, str] = {
     "experiments/m3/classical_adapters.py": (
         "5bbead353f4d5de408af65be0fc7682ede1a8e1ffb1b9774058a1bc928bac1a6"
     ),
+    # PR #99 REWORK: the in-process sys.modules import check was replaced by a
+    # fresh-interpreter import-boundary probe (test isolation fix). Previously
+    # frozen hash: 762a382f357df18827509d956099e2bc5ce20aead182a97ee005121c34124aae
+    # (original bytes preserved in commit 79cad1d3e86993a64f9893a3809c7abce3bfdfac).
     "experiments/m3/test_classical_adapters.py": (
-        "762a382f357df18827509d956099e2bc5ce20aead182a97ee005121c34124aae"
+        "d8d4c3e8d914d568f9cc71f484e7076d6b869e24a62f8aebdf9d5682283bec3f"
     ),
     "experiments/m3/heuristic_adapters.py": (
         "e9d0dc0bb4717ab56b0d960f6ae6a49dd5043a9e3fcd525982f46d1c80928d2e"
     ),
+    # PR #99 REWORK: same import-boundary isolation fix. Previously frozen hash:
+    # 1bd2991889e5a0bd8d3140ea77d7a1dc272f237aafd1ec468504219de06a6a56
+    # (original bytes preserved in commit 79cad1d3e86993a64f9893a3809c7abce3bfdfac).
     "experiments/m3/test_heuristic_adapters.py": (
-        "1bd2991889e5a0bd8d3140ea77d7a1dc272f237aafd1ec468504219de06a6a56"
+        "140fe527b7a40a752a95499aa4d36fa297180dfe36c2b54eec94aa39dabc4441"
     ),
 }
 
@@ -478,11 +487,55 @@ def test_20_mock_only_barriers_preserved(
             adapter.solve(sample_solver_input, guard=isolated_guard)
 
 
+def _fresh_interpreter_import_boundary(
+    target_modules: tuple[str, ...], prohibited: tuple[str, ...]
+) -> list[str]:
+    """Import ``target_modules`` in a fresh Python process and report prohibited modules.
+
+    A process-wide ``sys.modules`` check inside pytest is order-dependent: any other
+    test file collected in the same session (e.g. one that legitimately imports qiskit)
+    pollutes it. Checking a clean interpreter tests the real import boundary of the
+    modules under test, independent of collection order, and still fails if they (or
+    anything they transitively import) load a prohibited module.
+    """
+    repo_root = str(Path(__file__).resolve().parents[2])
+    probe = (
+        "import importlib, json, sys\n"
+        f"sys.path.insert(0, {repo_root!r})\n"
+        f"prohibited = {list(prohibited)!r}\n"
+        f"targets = {list(target_modules)!r}\n"
+        "preloaded = [m for m in prohibited if m in sys.modules]\n"
+        "for name in targets:\n"
+        "    importlib.import_module(name)\n"
+        "missing = [m for m in targets if m not in sys.modules]\n"
+        "loaded = [m for m in prohibited if m in sys.modules]\n"
+        "print(json.dumps({'preloaded': preloaded, 'missing': missing, 'loaded': loaded}))\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Import probe failed:\n{proc.stderr}"
+    report = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert report["preloaded"] == [], f"Probe interpreter not clean: {report['preloaded']}"
+    assert report["missing"] == [], f"Target modules not imported: {report['missing']}"
+    return report["loaded"]
+
+
 # --- 21. No Forbidden Solver or Oracle Imports ---
 
 
 def test_21_no_forbidden_solver_or_oracle_imports() -> None:
     """Verify WP5 module does not import OR-Tools, Qiskit, Aer, or real oracle modules."""
+    targets = (
+        "experiments.m3.benchmark_harness",
+        "experiments.m3.classical_adapters",
+        "experiments.m3.heuristic_adapters",
+        "experiments.m3.classical_solver_suite",
+    )
     forbidden_modules = (
         "ortools",
         "ortools.sat",
@@ -491,8 +544,8 @@ def test_21_no_forbidden_solver_or_oracle_imports() -> None:
         "qiskit_aer",
         "scripts.task28a_pilot_oracle",
     )
-    for mod in forbidden_modules:
-        assert mod not in sys.modules, f"Forbidden module {mod} is loaded in sys.modules!"
+    loaded = _fresh_interpreter_import_boundary(targets, forbidden_modules)
+    assert loaded == [], f"Forbidden module(s) {loaded} loaded by WP5 import boundary!"
 
     source = SUITE_SRC_PATH.read_text(encoding="utf-8")
     for mod in ("ortools", "qiskit", "qiskit_aer", "task28a_pilot_oracle"):

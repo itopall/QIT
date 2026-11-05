@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import math
 from pathlib import Path
+import subprocess
 import sys
 from typing import Any
 import pytest
@@ -323,11 +325,54 @@ def test_real_execution_barrier_not_implemented(sample_solver_input: SolverInput
         rand.solve(sample_solver_input, guard=mock_guard, capability={"auth": "ok"})
 
 
+def _fresh_interpreter_import_boundary(
+    target_modules: tuple[str, ...], prohibited: tuple[str, ...]
+) -> list[str]:
+    """Import ``target_modules`` in a fresh Python process and report prohibited modules.
+
+    A process-wide ``sys.modules`` check inside pytest is order-dependent: any other
+    test file collected in the same session (e.g. one that legitimately imports qiskit)
+    pollutes it. Checking a clean interpreter tests the real import boundary of the
+    modules under test, independent of collection order, and still fails if they (or
+    anything they transitively import) load a prohibited module.
+    """
+    repo_root = str(Path(__file__).resolve().parents[2])
+    probe = (
+        "import importlib, json, sys\n"
+        f"sys.path.insert(0, {repo_root!r})\n"
+        f"prohibited = {list(prohibited)!r}\n"
+        f"targets = {list(target_modules)!r}\n"
+        "preloaded = [m for m in prohibited if m in sys.modules]\n"
+        "for name in targets:\n"
+        "    importlib.import_module(name)\n"
+        "missing = [m for m in targets if m not in sys.modules]\n"
+        "loaded = [m for m in prohibited if m in sys.modules]\n"
+        "print(json.dumps({'preloaded': preloaded, 'missing': missing, 'loaded': loaded}))\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Import probe failed:\n{proc.stderr}"
+    report = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert report["preloaded"] == [], f"Probe interpreter not clean: {report['preloaded']}"
+    assert report["missing"] == [], f"Target modules not imported: {report['missing']}"
+    return report["loaded"]
+
+
 # --- 17-20: Security, Model Reuse, Single-Invocation & Canonical Integrity ---
 
 
 def test_zero_prohibited_solver_or_oracle_imports() -> None:
     """17. Prohibited external modules are not imported in test environment."""
+    targets = (
+        "experiments.m3.benchmark_harness",
+        "experiments.m3.classical_adapters",
+        "experiments.m3.heuristic_adapters",
+    )
     prohibited = [
         "ortools",
         "qiskit",
@@ -335,8 +380,8 @@ def test_zero_prohibited_solver_or_oracle_imports() -> None:
         "scripts.task28a_pilot_oracle",
         "experiments.task31c.classical_benchmark",
     ]
-    for mod in prohibited:
-        assert mod not in sys.modules, f"Prohibited module {mod} loaded in test environment!"
+    loaded = _fresh_interpreter_import_boundary(targets, tuple(prohibited))
+    assert loaded == [], f"Prohibited module(s) {loaded} loaded by heuristic adapter boundary!"
 
 
 def test_wp3_model_reuse_with_oracle_eval(

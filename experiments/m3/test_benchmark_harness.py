@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 from typing import Any
 import pytest
@@ -435,19 +436,58 @@ def test_fixture_loader_manifest_fixture_set_mismatch(tmp_path: Path) -> None:
         loader.load_all_fixtures()
 
 
+def _fresh_interpreter_import_boundary(
+    target_modules: tuple[str, ...], prohibited: tuple[str, ...]
+) -> list[str]:
+    """Import ``target_modules`` in a fresh Python process and report prohibited modules.
+
+    A process-wide ``sys.modules`` check inside pytest is order-dependent: any other
+    test file collected in the same session (e.g. one that legitimately imports qiskit)
+    pollutes it. Checking a clean interpreter tests the real import boundary of the
+    modules under test, independent of collection order, and still fails if they (or
+    anything they transitively import) load a prohibited module.
+    """
+    repo_root = str(Path(__file__).resolve().parents[2])
+    probe = (
+        "import importlib, json, sys\n"
+        f"sys.path.insert(0, {repo_root!r})\n"
+        f"prohibited = {list(prohibited)!r}\n"
+        f"targets = {list(target_modules)!r}\n"
+        "preloaded = [m for m in prohibited if m in sys.modules]\n"
+        "for name in targets:\n"
+        "    importlib.import_module(name)\n"
+        "missing = [m for m in targets if m not in sys.modules]\n"
+        "loaded = [m for m in prohibited if m in sys.modules]\n"
+        "print(json.dumps({'preloaded': preloaded, 'missing': missing, 'loaded': loaded}))\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Import probe failed:\n{proc.stderr}"
+    report = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert report["preloaded"] == [], f"Probe interpreter not clean: {report['preloaded']}"
+    assert report["missing"] == [], f"Target modules not imported: {report['missing']}"
+    return report["loaded"]
+
+
 # --- Security & Isolation Tests ---
 
 
 def test_security_zero_prohibited_module_imports() -> None:
     """AC-SEC-01 / AC-R11: Verify that no quantum simulator, QPU, or solver packages are imported."""
+    targets = ("experiments.m3.benchmark_harness",)
     prohibited = [
         "qiskit",
         "qiskit_aer",
         "ortools",
         "scipy.optimize",
     ]
-    for mod_name in prohibited:
-        assert mod_name not in sys.modules, f"Prohibited module {mod_name} was loaded!"
+    loaded = _fresh_interpreter_import_boundary(targets, tuple(prohibited))
+    assert loaded == [], f"Prohibited module(s) {loaded} were loaded!"
 
 
 def test_static_code_contains_no_protected_file_references() -> None:
