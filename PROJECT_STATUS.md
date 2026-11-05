@@ -4,7 +4,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
-- [ ] [P4/S3] HTTP worker güvenilirliği, 128 MiB hata kök nedeni ve kontrollü pilot kapıları (Issue #90; Taslak PR açık; merge edilmedi; ChatGPT REWORK/incelemesi bekleniyor)
+- [ ] [P4/S3] HTTP worker güvenilirliği, 128 MiB hata kök nedeni ve kontrollü pilot kapıları (Issue #90; Taslak PR #91 açık; ChatGPT REWORK 1 düzeltmeleri uygulandı; merge edilmedi; inceleme bekleniyor)
 - [x] [P4/S2] Ölçek, performans, bağımsız oracle ve CP-SAT çözüm kalitesi kıyaslamaları (Issue #88; [Pull Request #89](https://github.com/itopall/QIT/pull/89) — MERGED via Commit `091a96c45c970ed583ad7be6a9013732d72e8da8`)
 - [x] [P4/S1] Gerçekçi sentetik üretim senaryoları, deterministik kabul testleri ve operatör UAT hazırlığı (Issue #86; [Pull Request #87](https://github.com/itopall/QIT/pull/87) — MERGED via Commit `d02b0753a903f73bcb429aa98c898937a12c00bc`)
 - [x] [P4/S0] P3 kapanış denetimi, kanonik senkronizasyon ve P4 yol haritası (Issue #84; [Pull Request #85](https://github.com/itopall/QIT/pull/85) — MERGED via Commit `9bafdd4cc00b89673563f97664d162e43df3812b`)
@@ -21,7 +21,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Eksik
 
-- [x] [Kusur] 128 MiB HTTP çözücü sınırında 504 timeout kusuru ve kök neden denetimi (Issue #25; P4/S3 kapsamında bilimsel kök neden analiz edildi, 128 MiB'in unsupported olduğu kanıtlandı, deterministik testlerle doğrulandı)
+- [ ] [Kusur] 128 MiB HTTP çözücü sınırında 504 timeout kusuru (Issue #25; BLOCKED/UNRESOLVED — 504 yalnızca deadline için döndürülmektedir; bellek tükenmesinde fail-closed 500/507 kanıtlanmıştır; kusur sıralama/yük bağımlılığı nedeniyle bağımsız açık tutulmaktadır)
 - [ ] [Pilot Hazırlığı] Solver MVP pilot hazırlığı koşullu (CONDITIONAL; Issue #66) — G1–G10 kapıları PASS, G11 (İnsan Operatör UAT) NOT_RUN; yalnızca localhost/tek worker/512 MiB limitlerinde kontrollü dağıtıma uygun; tam üretim/canlı dağıtıma hazır değil
 
 ## Yol haritası

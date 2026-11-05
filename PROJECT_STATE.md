@@ -113,16 +113,17 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
     - Negatif `VALIDATION_ERROR` durumları için raporda "100% VALID" yerine açıkça `INPUT_REJECTED (FAIL-CLOSED)` etiketlendi.
     - Ham kanıt dökümleri: `reports/p4_s2_scale_benchmark.json`, `reports/p4_s2_scale_benchmark.csv` ve detaylı `reports/p4_s2_scale_benchmark.md`.
     - Otomatik test paketi: `tests/test_p4_s2_scale_benchmarks.py` (16/16 PASS). Hedef regresyon: 122/122 PASS, Tam suite: 1383 PASS.
-- **TASK_P4_S3_HTTP_WORKER_PILOT_GATES (HTTP Worker Güvenilirliği, 128 MiB Hata Kök Nedeni ve Kontrollü Pilot Kapıları):** **IN REVIEW / DRAFT PR**.
+- **TASK_P4_S3_HTTP_WORKER_PILOT_GATES (HTTP Worker Güvenilirliği, 128 MiB Hata Kök Nedeni ve Kontrollü Pilot Kapıları):** **IN REVIEW / DRAFT PR (#91)**.
   - **Issue:** [Issue #90](https://github.com/itopall/QIT/issues/90) (`[P4/S3] HTTP worker güvenilirliği, 128 MiB hata kök nedeni ve kontrollü pilot kapıları`)
-  - **İlişkili Kusur / Kapı Issue'ları:** [Issue #25](https://github.com/itopall/QIT/issues/25) (128 MiB HTTP worker 504 timeout), [Issue #66](https://github.com/itopall/QIT/issues/66) (Pilot CONDITIONAL kapısı).
+  - **İlişkili Kusur / Kapı Issue'ları:** [Issue #25](https://github.com/itopall/QIT/issues/25) (128 MiB HTTP worker 504 timeout - BLOCKED/UNRESOLVED), [Issue #66](https://github.com/itopall/QIT/issues/66) (Pilot CONDITIONAL kapısı).
   - **Branch:** `task/p4-s3-http-worker-pilot-gates`
   - **İçerik:**
-    - Uçtan uca HTTP çözücü yürütme hattı ve hata eşleme mimarisi dosya:satır tablosu (`docs/reports/P4_S3_HTTP_WORKER_ROOT_CAUSE_AND_PILOT_GATES.md`).
-    - 128 MiB `RLIMIT_AS` sanal bellek kök neden analizi ve bilimsel ayrımı: Python 3.10 + NumPy + OR-Tools cold-start import VSS ayak izi (~350–400 MiB) nedeniyle 128 MiB altında başarılı optimizasyonun imkânsız olduğu (`UNSUPPORTED / UNSATISFIABLE`), thread/arena yetersizliğinde spinlock döngüsünün supervisor timeout'u (504) tetiklediği, bellek tükenmesinde ise fail-closed 500/507 üretildiği kanıtlandı. 128 MiB vaka matrisi çıkarıldı.
-    - Issue #66 pilot dağıtım kapıları denetimi: G1–G10 kapıları PASS; G11 (İnsan Operatör UAT) NOT_RUN; genel pilot hazırlık sonucu CONDITIONAL olarak tescillendi.
-    - Pilot operatör runbook: Başlatma, kapatma, kaynak tavanları, log güvenliği, hata kurtarma ve geri alma protokolü.
-    - Deterministik güvenilirlik testleri paketi (`tests/test_http_worker_reliability.py`): 7/7 PASS. Target Task20 (13/13 PASS), P3/P4 regresyonları (122/122 PASS).
+    - Uçtan uca HTTP çözücü yürütme hattı ve hata eşleme mimarisi dosya:satır tablosu ([`docs/reports/P4_S3_HTTP_WORKER_ROOT_CAUSE_AND_PILOT_GATES.md`](docs/reports/P4_S3_HTTP_WORKER_ROOT_CAUSE_AND_PILOT_GATES.md)).
+    - 128 MiB `RLIMIT_AS` sanal bellek kök neden analizi ve doğrudan ölçümleri: Baseline Python 3.10 VmSize 23,180 kB iken import sonrası VmSize 2,085,192 kB (~2,036 MiB) ölçüldü; 128 MiB sanal adres alanının yetersizliği nedeniyle sürecin 0.1s içinde fail-closed (500/507) sonlandığı kanıtlandı; thread-limit env yokluğundaki gecikme ve bellek tükenmesi ayrıldı; spinlock iddiası kanıtlanmamış hipotez olarak işaretlendi.
+    - Issue #25 açık ve BLOCKED/UNRESOLVED olarak tutuldu; 504 kodunun yalnızca supervisor deadline aşımında döndüğü kanıtlandı ve testte 504 normalizasyonu kaldırıldı.
+    - Issue #66 pilot dağıtım kapıları kanıt kapsamına göre sınıflandırıldı: G1–G5, G8–G10 `INTEGRATION_PASS`; G6–G7 `UNIT_PASS`; G11 (İnsan Operatör UAT) `NOT_RUN`; genel pilot hazırlık sonucu `CONDITIONAL` olarak donduruldu.
+    - Pilot operatör runbook: Başlatma, kapatma, kanıtlanmış varsayılan 512 MiB bellek tavanı, redaksiyon, hata kurtarma ve korunan repoya dokunmayan izole deploy rollback protokolü.
+    - Deterministik güvenilirlik ve pilot kapı testleri paketi (`tests/test_http_worker_reliability.py`): 10/10 PASS. Target Task20 (13/13 PASS), P3/P4 regresyonları (122/122 PASS).
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -138,25 +139,28 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ## 2. Doğrulanmış Test Kanıtları (P4/S3 HTTP Güvenilirlik & Pilot Kapıları, P4/S2 Benchmark, P4/S1, P3/S1–S5 ve Tarihsel P2-B)
 
-**P4/S3 Tam Regresyon ve Güvenilirlik Kanıtı (2026-11-05 — HEAD `task/p4-s3-http-worker-pilot-gates` üzerinde):**
-- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1390 passed, 1 skipped, 2 warnings in 892.38s (14m 52s)**
-  - Toplam Test: 1391
-  - PASS: 1390 test
+**P4/S3 Tam Regresyon ve Güvenilirlik Kanıtı (2026-11-05 — HEAD `task/p4-s3-http-worker-pilot-gates` üzerinde, REWORK 1 sonrası):**
+- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1393 passed, 1 skipped, 2 warnings in 794.95s (13m 14s)**
+  - Toplam Test: 1394
+  - PASS: 1393 test
   - SKIP: 1 test (`tests/test_openai_live.py:19` — `LIVE_NOT_RUN: requires OPENAI_API_KEY and QIT_RUN_OPENAI_LIVE=1`)
   - FAIL: 0
   - Warnings: 2 (httpx testclient deprecation uyarısı; test_task27ca_v2 zip duplicate name testi)
-- **Yeni P4/S3 Güvenilirlik Testleri (`tests/test_http_worker_reliability.py`):** **7/7 PASS** in 2.44s
-  - 128 MiB fail-closed koruması ve geçersiz/sahte çözüm üretilmeme garantisi (PASS)
+- **Yeni P4/S3 Güvenilirlik Testleri (`tests/test_http_worker_reliability.py`):** **10/10 PASS** in 2.69s
+  - 128 MiB fail-closed koruması ve geçersiz/sahte çözüm üretilmeme garantisi (500/507 fail-closed) (PASS)
   - Deterministik açık MemoryError durumunda 507 solver_resource_limit ve RESOURCE_LIMIT eşleme (PASS)
   - Deterministik açıklanamayan abort/çökme durumunda fail-closed 500 solver_execution_failed ve SOLVER_ERROR eşleme (PASS)
   - Deterministik supervisor deadline aşımında 504 solver_timeout ve TIMEOUT eşleme (PASS)
   - Eşzamanlı 2 aktif worker kapasite limiti: 3. istekte derhal 503 solver_busy (PASS)
+  - G2 Gate: 2 gerçek eşzamanlı HTTP isteği sırasında 3. isteğin anında 503 alması ve 0 slot sızıntısıyla temizlenmesi (PASS)
+  - G3/G4 Gate: İstemci iptali durumunda alt-süreç grubunun killpg/teardown ile temizlenmesi ve kapasite iadesi (PASS)
+  - G8 Gate: Alt-süreç hatasında iç traceback ve sistem yollarının redaksiyonu (PASS)
   - Teardown ve hata sonrası kapasite slotunun derhal iadesi ve temiz kurtarma (PASS)
   - GET /health engellemesiz 200 ok sağlık kontrolü (PASS)
 - **Hedef Alt-Süreç ve Regresyon Testleri:**
-  - `tests/test_task20_execution.py`: 13/13 PASS in 10.12s
-  - `tests/test_task27cb_editor.py::test_editor_import_csv_xlsx_lossless_and_horizon` + `tests/test_task20_execution.py::test_http_success_paths_and_turkish_resource_error` (Issue #25 ardışık sıra testi): 2/2 PASS in 7.78s
-  - `tests/test_p3_*.py tests/test_p4_*.py` (P3/S1–S5 ve P4/S1–S2 entegrasyonu): 122/122 PASS in 29.40s
+  - `tests/test_task20_execution.py`: 13/13 PASS in 8.28s
+  - `tests/test_task27cb_editor.py::test_editor_import_csv_xlsx_lossless_and_horizon` + `tests/test_task20_execution.py::test_http_success_paths_and_turkish_resource_error` (Issue #25 ardışık sıra testi): 2/2 PASS in 7.92s
+  - `tests/test_p3_*.py tests/test_p4_*.py` (P3/S1–S5 ve P4/S1–S2 entegrasyonu): 122/122 PASS in 29.21s
 - **Biçim ve Bütünlük:** `git diff --check origin/main`: **PASS (0 hata, temiz)**.
 
 **P4/S2 Bağımsız Doğrulama ve Benchmark Kanıtı (2026-11-04 — HEAD `task/88-cpsat-scale-benchmarks` üzerinde, REWORK 2 sonrası):**

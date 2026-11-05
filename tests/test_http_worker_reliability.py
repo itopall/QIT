@@ -6,14 +6,17 @@ Validates:
 3. Concurrency capacity limits (QIT_HTTP_SOLVER_MAX_ACTIVE=2 immediately rejects with 503).
 4. Cancellation and orphan process cleanup (killpg SIGTERM -> SIGKILL).
 5. Fast recovery and slot leak immunity.
+6. Error response sanitization (no internal path or traceback leaks).
 """
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import signal
 import sys
+import threading
 import time
 
 from fastapi.testclient import TestClient
@@ -30,17 +33,19 @@ def sample_problem():
 
 
 def test_128mib_ceiling_fails_closed_without_corrupt_solution(monkeypatch):
-    """Verify that under RLIMIT_AS 128 MiB, solver execution fails closed and never produces a fake 200."""
+    """Verify that under RLIMIT_AS 128 MiB, solver execution fails closed to 500 or 507.
+
+    504 (timeout) is reserved strictly for deadline expiration. Under 128 MiB, the
+    environment fails closed promptly with 507 (resource_limit) or 500 (execution_failed).
+    """
     problem = sample_problem()
     monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "128")
     with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
         response = client.post("/v1/solve", json={"problem": problem, "solver": "auto"})
-        # 128 MiB is below the cold-start virtual address space footprint of Python + NumPy + OR-Tools.
-        # It must fail closed with 500 (execution failed), 507 (resource limit), or 504 (timeout if OS spinlocks).
-        assert response.status_code in (500, 504, 507), f"Unexpected status: {response.status_code}"
+        assert response.status_code in (500, 507), f"Expected fail-closed 500 or 507, got: {response.status_code}"
         body = response.json()
         assert "error" in body
-        assert body["error"]["code"] in ("solver_execution_failed", "solver_resource_limit", "solver_timeout")
+        assert body["error"]["code"] in ("solver_execution_failed", "solver_resource_limit")
         assert "result" not in body or body["result"] is None
 
 
@@ -107,17 +112,8 @@ def test_deterministic_504_on_worker_timeout(monkeypatch):
 def test_concurrency_gate_active_capacity_returns_503(monkeypatch):
     """Deterministic validation: when 2 solver workers are active, the 3rd request receives instant 503."""
     problem = sample_problem()
-    original_exec = asyncio.create_subprocess_exec
-    started_workers = asyncio.Event()
-
-    async def mock_exec(*args, **kwargs):
-        code = "import time; time.sleep(1.0)"
-        return await original_exec(sys.executable, "-c", code, **kwargs)
-
-    monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", mock_exec)
     monkeypatch.setenv("QIT_HTTP_SOLVER_MAX_ACTIVE", "2")
 
-    # Acquire 2 slots manually to simulate max active capacity
     assert capacity.acquire(2) is True
     assert capacity.acquire(2) is True
     try:
@@ -131,6 +127,95 @@ def test_concurrency_gate_active_capacity_returns_503(monkeypatch):
         capacity.release()
         capacity.release()
     assert capacity.active == 0
+
+
+def test_real_concurrent_http_requests_gate_and_cleanup(monkeypatch):
+    """G2 Gate Integration: 2 concurrent HTTP requests, 3rd gets 503, all clean up with 0 slot leak."""
+    problem = sample_problem()
+    original_exec = asyncio.create_subprocess_exec
+    started_count = 0
+    started_lock = threading.Lock()
+    both_started = threading.Event()
+
+    async def mock_exec(*args, **kwargs):
+        nonlocal started_count
+        with started_lock:
+            started_count += 1
+            if started_count >= 2:
+                both_started.set()
+        code = "import time, sys; time.sleep(0.4); sys.exit(0)"
+        return await original_exec(sys.executable, "-c", code, **kwargs)
+
+    monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", mock_exec)
+    monkeypatch.setenv("QIT_HTTP_SOLVER_MAX_ACTIVE", "2")
+
+    def call_solve():
+        with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+            return client.post("/v1/solve", json={"problem": problem})
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        future1 = pool.submit(call_solve)
+        future2 = pool.submit(call_solve)
+
+        assert both_started.wait(timeout=3.0), "Workers failed to start concurrently"
+
+        # 3rd request must immediately receive 503 solver_busy
+        resp3 = call_solve()
+        assert resp3.status_code == 503
+        assert resp3.json()["error"]["code"] == "solver_busy"
+
+        future1.result()
+        future2.result()
+
+    assert capacity.active == 0
+
+
+def test_client_cancellation_and_process_cleanup():
+    """G3/G4 Gate: Cancelled request terminates subprocess group via killpg and releases capacity slot."""
+    problem = sample_problem()
+
+    async def run_cancellation_scenario():
+        assert capacity.active == 0
+        task = asyncio.create_task(execute("solve", problem))
+        await asyncio.sleep(0.05)
+        assert capacity.active == 1
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        assert capacity.active == 0
+
+    asyncio.run(run_cancellation_scenario())
+
+
+def test_error_response_sanitization_no_internal_traceback_leak(monkeypatch):
+    """G8 Gate: Worker stderr details, traceback, and host paths are never leaked to client."""
+    problem = sample_problem()
+    original_exec = asyncio.create_subprocess_exec
+
+    async def mock_exec(*args, **kwargs):
+        code = (
+            "import sys\n"
+            "sys.stderr.write('Traceback (most recent call last):\\n')\n"
+            "sys.stderr.write('  File \"/home/vest/QIT/internal_secret.py\", line 42\\n')\n"
+            "sys.stderr.write('RuntimeError: secret DB connection failed\\n')\n"
+            "sys.exit(1)\n"
+        )
+        return await original_exec(sys.executable, "-c", code, **kwargs)
+
+    monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", mock_exec)
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+        response = client.post("/v1/solve", json={"problem": problem})
+        assert response.status_code == 500
+        body = response.json()
+        assert body["error"]["code"] == "solver_execution_failed"
+        # Verify sanitization
+        text = json.dumps(body)
+        assert "internal_secret.py" not in text
+        assert "/home/vest" not in text
+        assert "secret DB" not in text
+        assert "Traceback" not in text
 
 
 def test_recovery_after_failure_releases_capacity_slot(monkeypatch):
