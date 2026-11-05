@@ -60,11 +60,11 @@ Tüm senaryolar deterministik sentetik verilerle (`SYNTHETIC_ANONYMIZED`) doğru
 
 | No | Önem Derecesi | Kusur Tanımı ve Yeniden Üretim Adımları | Dosya:Satır | Uygulanan En Küçük Güvenli Düzeltme |
 | :--- | :--- | :--- | :--- | :--- |
-| **BUG-01** | **MEDIUM** | **Gantt makespan sıfır durumunda sıfıra bölme riski:** Boş çizelge veya makespan=0 durumunda CSS yüzde hesaplaması `100 * x / m.makespan` sonucu `NaN%` veya `Infinity%` üretmekteydi. | [`qit_solver/web/app.js:138`](qit_solver/web/app.js#L138) | `const totalSpan = (m.makespan && m.makespan > 0) ? m.makespan : 1;` koruması eklendi. |
-| **BUG-02** | **MEDIUM** | **Gantt klavye ve ekran okuyucu erişilebilirlik eksikliği:** `.gantt-scroll` scroller'ı ve `.gantt-block` elemanları klavyeden odaklanamıyor (`tabindex` yok), ARIA rolleri ve etiketleri bulunmuyordu. | [`qit_solver/web/app.js:139-178`](qit_solver/web/app.js#L139-L178), [`qit_solver/web/style.css:40`](qit_solver/web/style.css#L40) | Scroller'a `role="region"`, `aria-label="Görsel Gantt Çizelgesi"`, `tabIndex=0`; bloklara `role="img"`, `tabIndex=0` ve `aria-label` eklendi; focus stilleri tanımlandı. |
-| **BUG-03** | **LOW** | **Gantt boş makine satırında belirsizlik:** Üzerine hiçbir iş ve bakım atanmamış makine track'i boş görünüyordu. | [`qit_solver/web/app.js:145-149`](qit_solver/web/app.js#L145-L149), [`qit_solver/web/style.css:42`](qit_solver/web/style.css#L42) | Boş track'e `aria-label="... (Boşta / Atama Yok)"` ve görünür `.gantt-empty-track` etiketi eklendi. |
-| **BUG-04** | **HIGH** | **What-If istemci tarafı sayısal girdi validasyonu eksikliği:** Operatör bakım penceresi için `start >= end` girdiğinde ya da süre için negatif girdiğinde istemci bunu doğrudan sunucuya iletiyor ve 400 hatası alıyordu. | [`qit_solver/web/app.js:525-560`](qit_solver/web/app.js#L525-L560) | İstemci tarafında `runScenario` içinde fail-closed girdi kontrolleri (0 <= start < end, duration > 0, priority > 0 vb.) eklendi. |
-| **BUG-05** | **MEDIUM** | **CSV / JSON indirme durum geri bildirimi şeffaflığı:** Operatör senaryo mu yoksa temel senaryoyu mu indirdiğini açık durum mesajında göremiyordu. | [`qit_solver/web/app.js:250, 1035`](qit_solver/web/app.js#L250) | İndirme anında `#work-status` içinde "Temel çizelge CSV olarak indirildi: ..." veya "Senaryo çizelgesi CSV olarak indirildi: ..." açık geri bildirimi sağlandı. |
+| **BUG-01** | **MEDIUM** | **Gantt makespan sıfır durumunda sıfıra bölme, taşma ve kullanım tablosu `%NaN` riski:** Boş çizelge veya `makespan=0` durumunda CSS yüzde hesaplaması `100 * x / m.makespan` sonucu `NaN%`/`Infinity%` veya `>100%` taşma üretmekte; `renderGanttUtilizationTable` içinde `utilization_percent` null/undefined iken `%NaN` yazmaktaydı. | [`qit_solver/web/app.js:138-216, 1002-1005`](qit_solver/web/app.js#L138-L216) | `maxObservedFinish` tabanlı `totalSpan` hesabı, `[0, 100]` aralığına sınırlı `calcPct` + `Math.min(100 - left, ...)` genişlik sınırı ve kullanım tablosunda null-safe `utilPctStr` (`—`) koruması eklendi. (Gerçek `app.js` üzerinde DOM/Playwright doğrulaması: `PASS`; insan gözüyle görsel zero-makespan doğrulaması: `NOT_RUN`). |
+| **BUG-02** | **MEDIUM** | **Gantt klavye ve ekran okuyucu erişilebilirlik eksikliği:** `.gantt-scroll` scroller'ı ve `.gantt-block` elemanları klavyeden odaklanamıyor (`tabindex` yok), ARIA rolleri ve etiketleri bulunmuyordu. | [`qit_solver/web/app.js:158-221`](qit_solver/web/app.js#L158-L221), [`qit_solver/web/style.css:40`](qit_solver/web/style.css#L40) | Scroller'a `role="region"`, `aria-label="Görsel Gantt Çizelgesi"`, `tabIndex=0`; bloklara `role="img"`, `tabIndex=0` ve `aria-label` eklendi; focus stilleri tanımlandı ve gerçek uygulama üzerinden `focus()` doğrulandı. |
+| **BUG-03** | **LOW** | **Gantt boş makine satırında belirsizlik:** Üzerine hiçbir iş ve bakım atanmamış makine track'i boş görünüyordu. | [`qit_solver/web/app.js:166-172`](qit_solver/web/app.js#L166-L172), [`qit_solver/web/style.css:42`](qit_solver/web/style.css#L42) | Boş track'e `aria-label="... (Boşta / Atama Yok)"` ve görünür `.gantt-empty-track` etiketi eklendi. |
+| **BUG-04** | **HIGH** | **What-If istemci tarafı boş string (`Number('')===0`) ve sayısal girdi validasyonu eksikliği:** `Number('') === 0` nedeniyle boş bırakılan `due_date` ve `setup_time` alanları sessizce geçerli `0` olarak kabul ediliyor; geçersiz bakım/süre/ağırlık girdileri doğrudan sunucuya iletilebiliyordu. | [`qit_solver/web/app.js:307, 424-480, 537-652`](qit_solver/web/app.js#L537-L652) | `runScenario` içinde tüm parametreler (`due_date`, `setup_time`, `priority_weight`, `duration`, `maintenance_window` start/end, `capacity`) `String(raw).trim()` ile sayıya dönüştürülmeden önce boşluk kontrolünden geçirildi; sıfırın yasak olduğu alanlar (`priority_weight > 0`, `duration > 0`), negatif sayılar, `NaN`/`Infinity` ve ters bakım aralıkları istemcide fail-closed reddedildi; sunucu tarafı doğrulama korundu. |
+| **BUG-05** | **MEDIUM** | **CSV / JSON indirme durum geri bildirimi şeffaflığı:** Operatör senaryo mu yoksa temel senaryoyu mu indirdiğini açık durum mesajında göremiyordu. | [`qit_solver/web/app.js:277, 1123`](qit_solver/web/app.js#L277) | İndirme anında `#work-status` içinde "Temel çizelge CSV olarak indirildi: ..." veya "Senaryo çizelgesi CSV olarak indirildi: ..." açık geri bildirimi sağlandı. |
 
 ---
 
@@ -278,23 +278,28 @@ Bu senaryo kartları tek bir fabrika planlama operatörü veya mühendisi taraf�
 
 ### 4.1 Test Komutları ve Sonuçları
 
-1. **Yeni P4/S4 Operatör İş Akışı ve E2E Testleri:**
+1. **Yeni P4/S4 Operatör İş Akışı, Gerçek Uygulama Gantt/Zero-Makespan ve What-If Negatif E2E Testleri:**
    ```bash
-   python3 -m pytest -q tests/test_p4_s4_operator_gantt_whatif.py
-   # 7 passed in 6.42s (100% PASS)
+   python3 -m pytest -v tests/test_p4_s4_operator_gantt_whatif.py
+   # 8 passed, 1 warning in 14.24s (100% PASS)
    ```
 2. **Hedef Çizelgeleme, Gantt, What-If ve E2E Regresyon Paketi:**
    ```bash
    python3 -m pytest -q tests/test_p4_s4_operator_gantt_whatif.py tests/test_p3_s5_gantt_whatif.py tests/test_p4_s1_manufacturing_scenarios.py tests/test_scheduling_csv_export.py tests/test_p2b_s3_scheduling_e2e.py tests/test_p2b_s2_whatif_behavior_e2e.py
-   # 83 passed, 1 warning in 95.90s (100% PASS)
+   # 84 passed, 1 warning in 110.30s (100% PASS)
    ```
-3. **Sözdizimi ve Biçim Kontrolleri:**
+3. **Tam Test Paketi Regresyonu:**
+   ```bash
+   python3 -m pytest -q tests/
+   # 1401 passed, 1 skipped, 2 warnings in 583.19s (0:09:43)
+   ```
+4. **Sözdizimi ve Biçim Kontrolleri:**
    ```bash
    node --check qit_solver/web/app.js  # PASS
    git diff --check origin/main        # PASS (0 hata)
    ```
-4. **Görsel / Manuel İnsan Operatör Doğrulaması:**
-   - Durum: **`NOT_RUN`**. Saha UAT insan mühendis tarafından yürütülecektir.
+5. **Görsel / Manuel İnsan Operatör Doğrulaması (Gantt Zero-Makespan & Saha UAT):**
+   - Durum: **`NOT_RUN`**. Gerçek `app.js` DOM/ARIA/yüzde sınırları Playwright ile doğrulanmıştır (`PASS`); insan gözüyle görsel zero-makespan kontrolü ve 8 saha UAT kartı insan mühendis tarafından yürütülecektir.
 
 ---
 

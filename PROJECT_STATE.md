@@ -127,16 +127,18 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
     - Deterministik güvenilirlik ve pilot kapı testleri paketi (`tests/test_http_worker_reliability.py`): 10/10 PASS. Target Task20 (13/13 PASS), P3/P4 regresyonları (122/122 PASS).
 - **TASK_P4_S4_OPERATOR_GANTT_WHATIF (Operatör Gantt/What-If İş Akışı, Kullanılabilirlik ve Kontrollü Pilot Kabul Paketi):** **IN REVIEW / DRAFT PR**.
   - **Issue:** [Issue #92](https://github.com/itopall/QIT/issues/92) (`[P4/S4] Operatör Gantt/What-If iş akışı, kullanılabilirlik ve kontrollü pilot kabul paketi`)
+  - **PR:** [Pull Request #93](https://github.com/itopall/QIT/pull/93) (`[P4/S4] Operatör Gantt/What-If iş akışı, kullanılabilirlik ve kontrollü pilot kabul paketi (#92)`) — **Aktif Taslak (Draft) PR**
   - **İlişkili Kusur / Kapı Issue'ları:** [Issue #25](https://github.com/itopall/QIT/issues/25) (128 MiB HTTP worker - BLOCKED/UNRESOLVED), [Issue #66](https://github.com/itopall/QIT/issues/66) (Pilot CONDITIONAL kapısı).
   - **Branch:** `task/p4-s4-operator-gantt-whatif`
-  - **İçerik:**
+  - **İçerik ve REWORK Düzeltmeleri:**
     - Uçtan uca operatör yolculuğu haritası (dosya yükleme -> validasyon -> CP-SAT -> What-If -> bağımsız doğrulama -> Gantt/CSV -> geri alma; dosya:satır ve test eşleştirmesi; [`docs/reports/P4_S4_OPERATOR_WORKFLOW_AND_PILOT_ACCEPTANCE.md`](docs/reports/P4_S4_OPERATOR_WORKFLOW_AND_PILOT_ACCEPTANCE.md)).
     - 7 sentetik üretim senaryosu fixture değerlendirmesi (vardiya, bakım, rota önceliği, asimetrik setup, teslim tarihleri, infeasible ve geçersiz girdiler fail-closed savunması).
-    - Gantt ve What-If kullanılabilirlik düzeltmeleri: makespan=0 durumunda sıfıra bölme koruması, klavye ve ekran okuyucu için ARIA nitelikleri (`role="region"`, `role="img"`, `tabindex="0"`, focus stilleri), boş makine track'i için görünür/erişilebilir durum etiketi, What-If istemci tarafı sayısal kontrolleri ve CSV/JSON indirme durum geri bildirimleri.
+    - Gantt ve What-If kullanılabilirlik düzeltmeleri (ChatGPT REWORK dahil): `m.makespan` 0 veya boş olduğunda `maxObservedFinish` tabanlı `totalSpan` hesabı ve `[0, 100]` aralığına sınırlı `calcPct` + `Math.min(100 - left, ...)` genişlik sınırı (`barWidth <= 100%`, `NaN%`/`Infinity%` ve taşma önleme), kullanım tablosunda `utilization_percent` null/undefined iken `%NaN` yerine `—` koruması (`utilPctStr`), klavye ve ekran okuyucu için ARIA nitelikleri (`role="region"`, `role="img"`, `tabindex="0"`, focus stilleri), boş makine track'i için görünür/erişilebilir durum etiketi (`.gantt-empty-track`).
+    - What-If istemci tarafı katı girdi doğrulama (`runScenario`): `Number('') === 0` nedeniyle boş/whitespace bırakılan `due_date` ve `setup_time` girdilerinin sessizce `0` kabul edilmesi engellendi; tüm parametreler (`due_date`, `setup_time`, `priority_weight`, `duration`, `maintenance_window` start/end, `capacity`) `String(raw).trim()` ile sayıya dönüştürülmeden önce boşluk kontrolünden geçirildi; sıfırın yasak olduğu alanlar (`priority_weight > 0`, `duration > 0`), negatif sayılar, `NaN`/`Infinity` ve ters bakım aralıkları istemcide fail-closed reddedildi (`len(scenario_requests) == 0`); sunucu tarafı doğrulama (`HTTP 400/422`) korundu.
     - Tek başına çalışan operatör için 8 detaylı UAT senaryo kartı (`docs/OPERATOR_UAT_GUIDE.md`, insan durumu: `NOT_RUN`).
     - PILOT_READINESS karar matrisi (G1–G10 PASS, G3b/G11 NOT_RUN, Issue #25 UNRESOLVED, genel statü `CONDITIONAL`).
     - Gantt/What-If operatör runbook'u ve korunan çalışma ağacı dokunulmazlığı.
-    - Deterministik kabul testleri (`tests/test_p4_s4_operator_gantt_whatif.py`): 7/7 PASS. Hedef regresyon: 83/83 PASS.
+    - Deterministik ve gerçek sayfa Playwright kabul testleri (`tests/test_p4_s4_operator_gantt_whatif.py`): 8/8 PASS (14.24s). Hedef regresyon: 84/84 PASS (110.30s). Tam paket: 1401 PASS, 1 SKIP, 0 FAIL (583.19s).
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -152,17 +154,17 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ## 2. Doğrulanmış Test Kanıtları (P4/S4 Operatör Kabul, P4/S3 HTTP Güvenilirlik & Pilot Kapıları, P4/S2 Benchmark, P4/S1, P3/S1–S5 ve Tarihsel P2-B)
 
-**P4/S4 Tam Regresyon ve Operatör Kabul Kanıtı (2026-11-05 — HEAD `task/p4-s4-operator-gantt-whatif` üzerinde):**
-- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1400 passed, 1 skipped, 2 warnings in 575.15s (9m 35s)**
-  - Toplam Test: 1401
-  - PASS: 1400 test
+**P4/S4 Tam Regresyon ve Operatör Kabul Kanıtı (2026-11-05 — HEAD `task/p4-s4-operator-gantt-whatif` üzerinde, REWORK sonrası):**
+- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1401 passed, 1 skipped, 2 warnings in 583.19s (9m 43s)**
+  - Toplam Test: 1402
+  - PASS: 1401 test
   - SKIP: 1 test (`tests/test_openai_live.py:19` — harici canlı API anahtarı gerekmediği için beklenen atlama)
   - FAIL: 0
   - Warnings: 2 (httpx testclient deprecation uyarısı; test_task27ca_v2 zip duplicate name testi)
-- **Yeni P4/S4 Operatör İş Akışı ve E2E Testleri (`tests/test_p4_s4_operator_gantt_whatif.py`):** **7/7 PASS** in 6.42s
-- **Hedef Regresyon Test Paketi (P4/S4, P3/S5, P4/S1, CSV export, E2E):** **83/83 PASS** in 95.90s
+- **Yeni P4/S4 Operatör İş Akışı, Gerçek Uygulama Gantt/Zero-Makespan ve What-If Negatif E2E Testleri (`tests/test_p4_s4_operator_gantt_whatif.py`):** **8/8 PASS** in 14.24s
+- **Hedef Regresyon Test Paketi (P4/S4, P3/S5, P4/S1, CSV export, E2E):** **84/84 PASS** in 110.30s
 - **Biçim ve Bütünlük:** `node --check qit_solver/web/app.js`: PASS; `git diff --check origin/main`: PASS (0 hata).
-- **Görsel / Manuel İnsan Operatör Doğrulaması:** `NOT_RUN` (Saha UAT insan mühendis tarafından yürütülecektir).
+- **Görsel / Manuel İnsan Operatör Doğrulaması (Gantt Zero-Makespan & Saha UAT):** `NOT_RUN` (Saha UAT insan mühendis tarafından yürütülecektir).
 
 **P4/S3 Tam Regresyon ve Güvenilirlik Kanıtı (2026-11-05 — HEAD `task/p4-s3-http-worker-pilot-gates` üzerinde, REWORK 3 sonrası):**
 - **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1393 passed, 1 skipped, 2 warnings in 559.11s (9m 19s)**

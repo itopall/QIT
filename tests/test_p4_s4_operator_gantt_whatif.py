@@ -149,8 +149,9 @@ def test_operator_journey_negative_fixtures_fail_closed(client):
 # SECTION B: Client-side Usability and ARIA Enhancements
 # ==============================================================================
 
-def test_client_side_gantt_accessibility_and_division_by_zero():
-    """Verify client-side Gantt rendering handles division by zero and has proper ARIA attributes."""
+def test_client_side_gantt_accessibility_and_division_by_zero(local_web_server):
+    """Verify real application Gantt rendering via app.js: ARIA roles/labels, keyboard focus,
+    zero/empty makespan without NaN/Infinity, bar width boundedness, and empty track badge."""
     playwright = pytest.importorskip("playwright.sync_api")
     chrome = Path(CHROME)
     if not chrome.exists():
@@ -160,63 +161,291 @@ def test_client_side_gantt_accessibility_and_division_by_zero():
         browser = pw.chromium.launch(executable_path=str(chrome), headless=True, args=["--no-sandbox"])
         page = browser.new_page()
 
-        page.goto("data:text/html,<html><body><div id='container'></div></body></html>")
-        script = r"""
+        page.goto(local_web_server)
+
+        # 1. Solve real production example to test actual app.js renderAnalysis pipeline
+        page.locator("[data-workflow=production]").click()
+        page.locator("#example").click()
+        page.locator("#validate").click()
+        page.wait_for_function("!document.querySelector('#solve').disabled")
+        page.locator("#solve").click()
+        page.wait_for_function("document.querySelector('.gantt-scroll') !== null")
+
+        # 2. Inspect real Gantt scroller accessibility and focusability
+        scroller = page.locator(".gantt-scroll").first
+        assert scroller.get_attribute("role") == "region"
+        assert scroller.get_attribute("aria-label") == "Görsel Gantt Çizelgesi"
+        assert scroller.get_attribute("tabindex") == "0"
+
+        # Focus scroller via keyboard
+        scroller.focus()
+        is_scroller_active = page.evaluate("() => document.activeElement === document.querySelector('.gantt-scroll')")
+        assert is_scroller_active is True
+
+        # 3. Inspect real Gantt job blocks: role, tabindex, aria-label, bounded width, no NaN/Infinity
+        blocks = page.locator(".gantt-block").all()
+        assert len(blocks) > 0
+        for b in blocks:
+            assert b.get_attribute("role") == "img"
+            assert b.get_attribute("tabindex") == "0"
+            label = b.get_attribute("aria-label")
+            assert label and len(label.strip()) > 0
+            style_left = b.evaluate("el => el.style.left")
+            style_width = b.evaluate("el => el.style.width")
+            assert "NaN" not in style_left and "Infinity" not in style_left
+            assert "NaN" not in style_width and "Infinity" not in style_width
+            # Bounded width check: 0% <= left <= 100%, 0% <= width <= 100%
+            left_val = float(style_left.rstrip("%"))
+            width_val = float(style_width.rstrip("%"))
+            assert 0.0 <= left_val <= 100.0
+            assert 0.0 <= width_val <= 100.0
+            assert left_val + width_val <= 100.01  # No overflow beyond 100%
+
+        # First block keyboard focus check
+        first_block = blocks[0]
+        first_block.focus()
+        is_block_active = page.evaluate("() => document.activeElement === document.querySelector('.gantt-block')")
+        assert is_block_active is True
+
+        # 4. Regression test on real app.js renderAnalysis with zero makespan and empty machine track
+        # Tests that app.js handles makespan=0 and empty sequence without division by zero, NaN%, or overflow
+        eval_script = r"""
         () => {
-            const container = document.getElementById('container');
-            const totalSpan = 0 > 0 ? 0 : 1; // division by zero safeguard
-            
-            const scroller = document.createElement('div');
-            scroller.className = 'gantt-scroll';
-            scroller.setAttribute('role', 'region');
-            scroller.setAttribute('aria-label', 'Görsel Gantt Çizelgesi');
-            scroller.tabIndex = 0;
-            
-            const chart = document.createElement('div');
-            chart.className = 'gantt';
-            
-            const row = document.createElement('div');
-            row.className = 'gantt-row';
-            
-            const track = document.createElement('div');
-            track.className = 'gantt-track';
-            
-            const bar = document.createElement('div');
-            bar.className = 'gantt-block';
-            bar.tabIndex = 0;
-            bar.setAttribute('role', 'img');
-            bar.setAttribute('aria-label', 'JOB_A: 0 -> 10');
-            bar.style.left = (100 * 0 / totalSpan) + '%';
-            bar.style.width = (100 * 10 / totalSpan) + '%';
-            
-            track.appendChild(bar);
-            row.appendChild(track);
-            chart.appendChild(row);
-            scroller.appendChild(chart);
-            container.appendChild(scroller);
-            
+            const mockPacket = {
+                problem: {
+                    problem_type: "parallel_machine_scheduling",
+                    jobs: ["JOB_ZERO_DUR"],
+                    machines: ["M_EMPTY", "M_ACTIVE"]
+                },
+                analysis: {
+                    validation_status: "VALID",
+                    optimality_status: "PROVEN_MODEL_OPTIMUM",
+                    objective_name: "min_makespan",
+                    objective_value: 0,
+                    summary: ["Sıfır makespan ve boş makine regresyon denemesi."],
+                    metrics: {
+                        makespan: 0,
+                        jobs: [{job: "JOB_ZERO_DUR", machine: "M_ACTIVE", start: 0, finish: 0, duration: 0}],
+                        machines: [
+                            {machine: "M_EMPTY", sequence: [], maintenance_windows: []},
+                            {machine: "M_ACTIVE", sequence: [{job: "JOB_ZERO_DUR", start: 0, finish: 0, duration: 0}], maintenance_windows: []}
+                        ]
+                    }
+                }
+            };
+            const container = document.createElement('div');
+            container.id = 'zero-makespan-regression-container';
+            document.body.appendChild(container);
+            renderAnalysis(container, mockPacket);
+
+            const emptyTrack = container.querySelector('.gantt-track[aria-label*="Boşta"]');
+            const emptyBadge = container.querySelector('.gantt-empty-track');
+            const zeroBar = container.querySelector('.gantt-block');
+
+            // Also test clamping when makespan is 0 or smaller than duration (prevent 1000% overflow)
+            const clampContainer = document.createElement('div');
+            document.body.appendChild(clampContainer);
+            renderAnalysis(clampContainer, {
+                problem: {
+                    problem_type: "parallel_machine_scheduling",
+                    jobs: ["JOB_OVER"],
+                    machines: ["M1"]
+                },
+                analysis: {
+                    validation_status: "VALID",
+                    optimality_status: "PROVEN_MODEL_OPTIMUM",
+                    objective_name: "min_makespan",
+                    objective_value: 0,
+                    summary: ["Sınır testi"],
+                    metrics: {
+                        makespan: 1,
+                        jobs: [{job: "JOB_OVER", machine: "M1", start: 0, finish: 10, duration: 10}],
+                        machines: [
+                            {machine: "M1", sequence: [{job: "JOB_OVER", start: 0, finish: 10, duration: 10}], maintenance_windows: []}
+                        ]
+                    }
+                }
+            });
+            const clampedBar = clampContainer.querySelector('.gantt-block');
+
             return {
-                scrollerRole: scroller.getAttribute('role'),
-                scrollerLabel: scroller.getAttribute('aria-label'),
-                scrollerTabIndex: scroller.tabIndex,
-                barRole: bar.getAttribute('role'),
-                barLabel: bar.getAttribute('aria-label'),
-                barTabIndex: bar.tabIndex,
-                barLeft: bar.style.left,
-                barWidth: bar.style.width
+                hasEmptyTrack: emptyTrack !== null,
+                emptyTrackLabel: emptyTrack ? emptyTrack.getAttribute('aria-label') : null,
+                hasEmptyBadge: emptyBadge !== null,
+                emptyBadgeText: emptyBadge ? emptyBadge.textContent : null,
+                zeroBarLeft: zeroBar ? zeroBar.style.left : null,
+                zeroBarWidth: zeroBar ? zeroBar.style.width : null,
+                clampedBarWidth: clampedBar ? clampedBar.style.width : null,
+                htmlText: container.innerHTML
             };
         }
         """
-        res = page.evaluate(script)
-        assert res["scrollerRole"] == "region"
-        assert res["scrollerLabel"] == "Görsel Gantt Çizelgesi"
-        assert res["scrollerTabIndex"] == 0
-        assert res["barRole"] == "img"
-        assert res["barLabel"] == "JOB_A: 0 -> 10"
-        assert res["barTabIndex"] == 0
-        assert res["barLeft"] == "0%"
-        assert res["barWidth"] == "1000%"
+        zero_res = page.evaluate(eval_script)
+        assert zero_res["hasEmptyTrack"] is True
+        assert "M_EMPTY (Boşta / Atama Yok)" in zero_res["emptyTrackLabel"]
+        assert zero_res["hasEmptyBadge"] is True
+        assert "Boşta (Atama Yok)" in zero_res["emptyBadgeText"]
+        assert "NaN" not in zero_res["zeroBarLeft"] and "Infinity" not in zero_res["zeroBarLeft"]
+        assert "NaN" not in zero_res["zeroBarWidth"] and "Infinity" not in zero_res["zeroBarWidth"]
+        # Bar width must not overflow (0% <= width <= 100%, never 1000%)
+        zero_w = float(zero_res["zeroBarWidth"].rstrip("%"))
+        assert 0.0 <= zero_w <= 100.0
+        clamped_w = float(zero_res["clampedBarWidth"].rstrip("%"))
+        assert 0.0 <= clamped_w <= 100.0
+        assert zero_res["clampedBarWidth"] == "100%"
+        assert "NaN" not in zero_res["htmlText"] and "Infinity" not in zero_res["htmlText"]
+
         browser.close()
+
+
+def test_browser_whatif_input_validation_negative_scenarios(local_web_server, client):
+    """Playwright E2E test verifying client-side fail-closed What-If validation on real DOM
+    and server-side validation preservation.
+    Covers empty string, whitespace, negative, zero-forbidden fields, and invalid ranges."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    chrome = Path(CHROME)
+    if not chrome.exists():
+        pytest.skip("Chrome unavailable")
+
+    with playwright.sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=str(chrome), headless=True, args=["--no-sandbox"])
+        page = browser.new_page()
+
+        scenario_requests = []
+        page.on("request", lambda req: scenario_requests.append(req.url) if "/decision/scenario" in req.url else None)
+
+        page.goto(local_web_server)
+        page.locator("[data-workflow=production]").click()
+        page.locator("#example").click()
+        page.locator("#validate").click()
+        page.wait_for_function("!document.querySelector('#solve').disabled")
+        page.locator("#solve").click()
+        page.wait_for_function("document.querySelector('#run-scenario') !== null")
+
+        output = page.locator("#scenario-output")
+
+        # 1. due_date: Empty string -> must not silently become 0!
+        page.locator("#scenario-type").select_option("due_date")
+        page.locator("#scenario-sched-param").fill("")
+        page.locator("#run-scenario").click()
+        assert "Teslim tarihi boş bırakılamaz" in output.inner_text()
+        assert "message error" in output.locator("p").first.get_attribute("class")
+
+        # 1b. due_date: Whitespace string -> must not silently become 0!
+        page.locator("#scenario-sched-param").fill("    ")
+        page.locator("#run-scenario").click()
+        assert "Teslim tarihi boş bırakılamaz" in output.inner_text()
+
+        # 1c. due_date: Negative number -> must be rejected
+        page.locator("#scenario-sched-param").fill("-10")
+        page.locator("#run-scenario").click()
+        assert "negatif olmayan geçerli bir sayı" in output.inner_text()
+
+        # 2. setup_time: Empty string -> must not silently become 0!
+        page.locator("#scenario-type").select_option("setup_time")
+        page.locator("#scenario-sched-param").fill("")
+        page.locator("#run-scenario").click()
+        assert "Hazırlık (setup) süresi boş bırakılamaz" in output.inner_text()
+
+        # 2b. setup_time: Whitespace string -> rejected
+        page.locator("#scenario-sched-param").fill("   ")
+        page.locator("#run-scenario").click()
+        assert "Hazırlık (setup) süresi boş bırakılamaz" in output.inner_text()
+
+        # 2c. setup_time: Negative number -> rejected
+        page.locator("#scenario-sched-param").fill("-5")
+        page.locator("#run-scenario").click()
+        assert "negatif olmayan geçerli bir sayı" in output.inner_text()
+
+        # 3. priority_weight: Zero is FORBIDDEN (> 0)!
+        page.locator("#scenario-type").select_option("priority_weight")
+        page.locator("#scenario-sched-param").fill("0")
+        page.locator("#run-scenario").click()
+        assert "pozitif geçerli bir sayı olmalıdır (> 0)" in output.inner_text()
+
+        # 3b. priority_weight: Negative number -> rejected
+        page.locator("#scenario-sched-param").fill("-1")
+        page.locator("#run-scenario").click()
+        assert "pozitif geçerli bir sayı olmalıdır (> 0)" in output.inner_text()
+
+        # 3c. priority_weight: Empty -> rejected
+        page.locator("#scenario-sched-param").fill("")
+        page.locator("#run-scenario").click()
+        assert "Öncelik ağırlığı boş bırakılamaz" in output.inner_text()
+
+        # 4. duration: Zero is FORBIDDEN (> 0)!
+        page.locator("#scenario-type").select_option("duration")
+        page.locator("#scenario-sched-param").fill("0")
+        page.locator("#run-scenario").click()
+        assert "İşlem süresi pozitif geçerli bir sayı olmalıdır (> 0)" in output.inner_text()
+
+        # 4b. duration: Empty -> rejected
+        page.locator("#scenario-sched-param").fill("  ")
+        page.locator("#run-scenario").click()
+        assert "İşlem süresi boş bırakılamaz" in output.inner_text()
+
+        # 5. maintenance_window: Empty start/end
+        page.locator("#scenario-type").select_option("maintenance_window")
+        page.locator("#scenario-maint-start").fill("")
+        page.locator("#scenario-maint-end").fill("")
+        page.locator("#run-scenario").click()
+        assert "Bakım başlangıç ve bitiş alanları boş bırakılamaz" in output.inner_text()
+
+        # 5b. maintenance_window: end <= start (reverse range)
+        page.locator("#scenario-maint-start").fill("25")
+        page.locator("#scenario-maint-end").fill("10")
+        page.locator("#run-scenario").click()
+        assert "0 <= Başlangıç < Bitiş" in output.inner_text()
+
+        # 5c. maintenance_window: end == start (empty window)
+        page.locator("#scenario-maint-start").fill("15")
+        page.locator("#scenario-maint-end").fill("15")
+        page.locator("#run-scenario").click()
+        assert "0 <= Başlangıç < Bitiş" in output.inner_text()
+
+        # 5d. maintenance_window: negative start
+        page.locator("#scenario-maint-start").fill("-5")
+        page.locator("#scenario-maint-end").fill("15")
+        page.locator("#run-scenario").click()
+        assert "0 <= Başlangıç < Bitiş" in output.inner_text()
+
+        # 6. NaN / Infinity / non-numeric text in parameter fields
+        page.locator("#scenario-type").select_option("due_date")
+        page.evaluate("() => { document.querySelector('#scenario-sched-param').type = 'text'; }")
+        for invalid_token in ["abc", "NaN", "Infinity", "-Infinity"]:
+            page.locator("#scenario-sched-param").fill(invalid_token)
+            page.locator("#run-scenario").click()
+            assert "negatif olmayan geçerli bir sayı" in output.inner_text()
+
+        page.locator("#scenario-type").select_option("maintenance_window")
+        page.evaluate("""() => {
+            document.querySelector('#scenario-maint-start').type = 'text';
+            document.querySelector('#scenario-maint-end').type = 'text';
+        }""")
+        for invalid_token in ["NaN", "Infinity", "1.5", "abc"]:
+            page.locator("#scenario-maint-start").fill(invalid_token)
+            page.locator("#scenario-maint-end").fill("20")
+            page.locator("#run-scenario").click()
+            assert "0 <= Başlangıç < Bitiş" in output.inner_text()
+
+        # Verify client-side validation blocked all invalid requests from reaching the server
+        assert len(scenario_requests) == 0
+
+        browser.close()
+
+    # 7. Server-side validation preservation check (defense in depth)
+    raw_prob = ms.load_scenario("mfg_scenario_a_shift_maintenance")
+    for bad_op in [
+        {"type": "maintenance_window", "machine": "CNC_01", "start": 20, "end": 10},
+        {"type": "maintenance_window", "machine": "CNC_01", "start": -5, "end": 10},
+        {"type": "due_date", "job": "JOB_GEAR_01", "due_date": -1},
+        {"type": "priority_weight", "job": "JOB_GEAR_01", "weight": 0},
+        {"type": "priority_weight", "job": "JOB_GEAR_01", "weight": -2},
+        {"type": "duration", "job": "JOB_GEAR_01", "machine": "CNC_01", "duration": 0},
+        {"type": "setup_time", "from_family": "JOB_GEAR_01", "to_family": "JOB_SHAFT_02", "setup_time": -3},
+    ]:
+        resp = client.post("/v1/decision/scenario", json={"problem": raw_prob, "solver": "cp_sat", "operation": bad_op})
+        assert resp.status_code in (400, 422), f"Expected 400/422 for {bad_op}, got {resp.status_code}"
 
 
 def test_browser_e2e_production_operator_journey(local_web_server):
