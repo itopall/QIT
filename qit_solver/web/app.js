@@ -135,46 +135,94 @@ function renderAnalysis(container,packet){
   table(container,['Üretim Emri','Makine','Başlangıç','Bitiş','İşlem Süresi'],m.jobs.map(x=>[x.job,x.machine,displayNumber(x.start),displayNumber(x.finish),displayNumber(x.duration)]));
   renderGanttUtilizationTable(container,packet);
   heading(container,'Görsel Çizelge (Gantt)');
-  const scroller=el('div');scroller.className='gantt-scroll';const chart=el('div');chart.className='gantt';
-  for(const machine of m.machines){
+  let maxObservedFinish = 0;
+  for(const machine of (m.machines || [])){
+    for(const job of (machine.sequence || [])){
+      if(job && typeof job.finish === 'number' && Number.isFinite(job.finish)){
+        if(job.finish > maxObservedFinish) maxObservedFinish = job.finish;
+      }
+    }
+    for(const mw of (machine.maintenance_windows || [])){
+      if(Array.isArray(mw) && typeof mw[1] === 'number' && Number.isFinite(mw[1])){
+        if(mw[1] > maxObservedFinish) maxObservedFinish = mw[1];
+      }
+    }
+  }
+  const candidateSpan = (typeof m.makespan === 'number' && Number.isFinite(m.makespan) && m.makespan > 0) ? m.makespan : maxObservedFinish;
+  const totalSpan = candidateSpan > 0 ? candidateSpan : 1;
+  const calcPct = (val) => {
+    if(typeof val !== 'number' || !Number.isFinite(val) || totalSpan <= 0) return 0;
+    const pct = (100 * val) / totalSpan;
+    return Math.max(0, Math.min(100, pct));
+  };
+  const scroller=el('div');scroller.className='gantt-scroll';
+  scroller.setAttribute('role', 'region');
+  scroller.setAttribute('aria-label', 'Görsel Gantt Çizelgesi');
+  scroller.tabIndex = 0;
+  const chart=el('div');chart.className='gantt';
+  for(const machine of (m.machines || [])){
     const row=el('div');row.className='gantt-row';row.append(el('strong',machine.machine));
     const track=el('div');track.className='gantt-track';
-    if(Array.isArray(machine.maintenance_windows)){
+    const hasJobs = Array.isArray(machine.sequence) && machine.sequence.length > 0;
+    const hasMaint = Array.isArray(machine.maintenance_windows) && machine.maintenance_windows.length > 0;
+    if(!hasJobs && !hasMaint){
+      track.setAttribute('aria-label', `${machine.machine} (Boşta / Atama Yok)`);
+      const emptyLabel = el('span', 'Boşta (Atama Yok)', 'gantt-empty-track');
+      track.append(emptyLabel);
+    }
+    if(hasMaint){
       for(const mw of machine.maintenance_windows){
         const mStart=mw[0],mEnd=mw[1],mDur=mEnd-mStart;
         const mBar=el('div','Bakım');
         mBar.className='gantt-maintenance';
-        mBar.style.left=(100*mStart/m.makespan)+'%';
-        mBar.style.width=(100*mDur/m.makespan)+'%';
+        const mLeft=calcPct(mStart);
+        const mWidth=Math.max(0, Math.min(100 - mLeft, calcPct(mDur)));
+        mBar.style.left=mLeft+'%';
+        mBar.style.width=mWidth+'%';
         mBar.title=`Planlı Bakım: ${mStart} → ${mEnd} ${unit(SCHED)}`;
+        mBar.tabIndex = 0;
+        mBar.setAttribute('role', 'img');
+        mBar.setAttribute('aria-label', mBar.title);
         track.append(mBar);
       }
     }
-    for(const job of machine.sequence){
-      const sTime=job.setup_time||0;
-      const sStart=job.setup_start!==undefined&&job.setup_start!==null?job.setup_start:(sTime>0?job.start-sTime:null);
-      if(sTime>0&&sStart!==null){
-        const sBar=el('div','Setup');
-        sBar.className='gantt-setup';
-        sBar.style.left=(100*sStart/m.makespan)+'%';
-        sBar.style.width=(100*sTime/m.makespan)+'%';
-        sBar.title=`Hazırlık / Değişim (Setup): ${displayNumber(sStart)} → ${displayNumber(job.start)} (${displayNumber(sTime)} ${unit(SCHED)})`;
-        track.append(sBar);
+    if(hasJobs){
+      for(const job of machine.sequence){
+        const sTime=job.setup_time||0;
+        const sStart=job.setup_start!==undefined&&job.setup_start!==null?job.setup_start:(sTime>0?job.start-sTime:null);
+        if(sTime>0&&sStart!==null){
+          const sBar=el('div','Setup');
+          sBar.className='gantt-setup';
+          const sLeft=calcPct(sStart);
+          const sWidth=Math.max(0, Math.min(100 - sLeft, calcPct(sTime)));
+          sBar.style.left=sLeft+'%';
+          sBar.style.width=sWidth+'%';
+          sBar.title=`Hazırlık / Değişim (Setup): ${displayNumber(sStart)} → ${displayNumber(job.start)} (${displayNumber(sTime)} ${unit(SCHED)})`;
+          sBar.tabIndex = 0;
+          sBar.setAttribute('role', 'img');
+          sBar.setAttribute('aria-label', sBar.title);
+          track.append(sBar);
+        }
+        const opLabel=job.operation_id?` (${job.operation_id})`:'';
+        const bar=el('div',`${job.job}${opLabel} ${displayNumber(job.start)}→${displayNumber(job.finish)}`);
+        bar.className='gantt-block';
+        if(job.tardy)bar.classList.add('gantt-tardy');
+        const jLeft=calcPct(job.start);
+        const jWidth=Math.max(0, Math.min(100 - jLeft, calcPct(job.duration)));
+        bar.style.left=jLeft+'%';
+        bar.style.width=jWidth+'%';
+        let tTip=`${job.job}${opLabel}: ${job.start} → ${job.finish} ${unit(SCHED)} (İşlem süresi: ${displayNumber(job.duration)}`;
+        if(sTime>0)tTip+=`, Hazırlık: ${displayNumber(sTime)}`;
+        if(job.due_date!==undefined&&job.due_date!==null)tTip+=`, Teslim tarihi: ${displayNumber(job.due_date)}`;
+        if(job.tardiness)tTip+=`, Gecikme: ${displayNumber(job.tardiness)}`;
+        if(job.priority&&job.priority!==1)tTip+=`, Öncelik: ${displayNumber(job.priority)}`;
+        tTip+=')';
+        bar.title=tTip;
+        bar.tabIndex = 0;
+        bar.setAttribute('role', 'img');
+        bar.setAttribute('aria-label', tTip);
+        track.append(bar);
       }
-      const opLabel=job.operation_id?` (${job.operation_id})`:'';
-      const bar=el('div',`${job.job}${opLabel} ${displayNumber(job.start)}→${displayNumber(job.finish)}`);
-      bar.className='gantt-block';
-      if(job.tardy)bar.classList.add('gantt-tardy');
-      bar.style.left=(100*job.start/m.makespan)+'%';
-      bar.style.width=(100*job.duration/m.makespan)+'%';
-      let tTip=`${job.job}${opLabel}: ${job.start} → ${job.finish} ${unit(SCHED)} (İşlem süresi: ${displayNumber(job.duration)}`;
-      if(sTime>0)tTip+=`, Hazırlık: ${displayNumber(sTime)}`;
-      if(job.due_date!==undefined&&job.due_date!==null)tTip+=`, Teslim tarihi: ${displayNumber(job.due_date)}`;
-      if(job.tardiness)tTip+=`, Gecikme: ${displayNumber(job.tardiness)}`;
-      if(job.priority&&job.priority!==1)tTip+=`, Öncelik: ${displayNumber(job.priority)}`;
-      tTip+=')';
-      bar.title=tTip;
-      track.append(bar);
     }
     row.append(track);chart.append(row);
   }
@@ -223,8 +271,10 @@ function renderDecision(){
       const url=URL.createObjectURL(blob);
       const link=el('a');
       link.href=url;
-      link.download='qit-validated-result.json';
+      const dlName = scenario ? 'qit-decision-scenario-result.json' : 'qit-validated-result.json';
+      link.download = dlName;
       link.click();
+      status('work-status', scenario ? ('Senaryo karar paketi JSON olarak indirildi: ' + dlName) : ('Temel çözüm JSON olarak indirildi: ' + dlName));
       setTimeout(()=>URL.revokeObjectURL(url),1000)
     }catch(e){
       if(revision===resultRevision)status('work-status',e.message,true)
@@ -254,10 +304,11 @@ function renderDecision(){
 
   const pProblem = baselineDecision.problem;
   const items = work ? pProblem.resources : pProblem.machines;
+  let typeSelect = null;
 
   if(!work){
     const typeLabel = el('label', 'Senaryo Türü');
-    const typeSelect = el('select');
+    typeSelect = el('select');
     typeSelect.id = 'scenario-type';
     const optTypes = [
       ['machine_unavailable', 'Makineyi devre dışı bırak'],
@@ -372,11 +423,10 @@ function renderDecision(){
     form.append(toFamWrap);
 
     const syncSchedInputs = () => {
-      const type = $('scenario-type')?.value || 'machine_unavailable';
-      const targetLbl = $('scenario-target-label');
+      const type = typeSelect?.value || 'machine_unavailable';
+      const targetLbl = label;
       if(type === 'machine_unavailable'){
-        targetLbl.hidden = false;
-        targetLbl.firstChild.textContent = 'Kullanılamayan makine';
+        if(targetLbl){targetLbl.hidden = false;targetLbl.firstChild.textContent = 'Kullanılamayan makine';}
         maintStartWrap.hidden = true;
         maintEndWrap.hidden = true;
         jobWrap.hidden = true;
@@ -384,8 +434,7 @@ function renderDecision(){
         fromFamWrap.hidden = true;
         toFamWrap.hidden = true;
       } else if(type === 'maintenance_window'){
-        targetLbl.hidden = false;
-        targetLbl.firstChild.textContent = 'Bakım yapılacak makine';
+        if(targetLbl){targetLbl.hidden = false;targetLbl.firstChild.textContent = 'Bakım yapılacak makine';}
         maintStartWrap.hidden = false;
         maintEndWrap.hidden = false;
         jobWrap.hidden = true;
@@ -393,7 +442,7 @@ function renderDecision(){
         fromFamWrap.hidden = true;
         toFamWrap.hidden = true;
       } else if(type === 'due_date' || type === 'priority_weight'){
-        targetLbl.hidden = true;
+        if(targetLbl){targetLbl.hidden = true;}
         maintStartWrap.hidden = true;
         maintEndWrap.hidden = true;
         jobWrap.hidden = false;
@@ -403,8 +452,7 @@ function renderDecision(){
         fromFamWrap.hidden = true;
         toFamWrap.hidden = true;
       } else if(type === 'duration'){
-        targetLbl.hidden = false;
-        targetLbl.firstChild.textContent = 'Hedef Makine';
+        if(targetLbl){targetLbl.hidden = false;targetLbl.firstChild.textContent = 'Hedef Makine';}
         maintStartWrap.hidden = true;
         maintEndWrap.hidden = true;
         jobWrap.hidden = false;
@@ -414,8 +462,7 @@ function renderDecision(){
         fromFamWrap.hidden = true;
         toFamWrap.hidden = true;
       } else if(type === 'setup_time'){
-        targetLbl.hidden = false;
-        targetLbl.firstChild.textContent = 'Hedef Makine (opsiyonel)';
+        if(targetLbl){targetLbl.hidden = false;targetLbl.firstChild.textContent = 'Hedef Makine (opsiyonel)';}
         maintStartWrap.hidden = true;
         maintEndWrap.hidden = true;
         jobWrap.hidden = true;
@@ -426,14 +473,11 @@ function renderDecision(){
         toFamWrap.hidden = false;
       }
     };
+    typeSelect.addEventListener('change', () => {
+      clearScenario();
+      syncSchedInputs();
+    });
     setTimeout(syncSchedInputs, 0);
-    const typeSelectElem = $('scenario-type');
-    if(typeSelectElem){
-      typeSelectElem.addEventListener('change', () => {
-        clearScenario();
-        syncSchedInputs();
-      });
-    }
   }
 
   const run=el('button','Senaryoyu Çöz');
@@ -492,47 +536,134 @@ async function runScenario(){
   let operation;
   try{
     if(family===RA){
-      operation=QITScenario.operation(family,$('scenario-target').value,$('scenario-capacity').value);
+      const target = $('scenario-target')?.value;
+      const rawCap = $('scenario-capacity')?.value;
+      if(!target || String(target).trim() === ''){
+        throw new Error('Senaryo için çalışan veya makine seçin.');
+      }
+      if(rawCap === undefined || rawCap === null || String(rawCap).trim() === ''){
+        throw new Error('Geçerli bir kapasite girin.');
+      }
+      operation=QITScenario.operation(family,String(target).trim(),String(rawCap).trim());
     }else{
       const type = $('scenario-type')?.value || 'machine_unavailable';
       if(type === 'machine_unavailable'){
-        operation = {type: 'machine_unavailable', machine: $('scenario-target').value};
+        const target = $('scenario-target')?.value;
+        if(!target || String(target).trim() === ''){
+          throw new Error('Geçerli bir makine seçiniz.');
+        }
+        operation = {type: 'machine_unavailable', machine: String(target).trim()};
       } else if(type === 'maintenance_window'){
+        const rawStart = $('scenario-maint-start')?.value;
+        const rawEnd = $('scenario-maint-end')?.value;
+        if(rawStart === undefined || rawStart === null || String(rawStart).trim() === '' ||
+           rawEnd === undefined || rawEnd === null || String(rawEnd).trim() === ''){
+          throw new Error('Bakım başlangıç ve bitiş alanları boş bırakılamaz.');
+        }
+        const strStart = String(rawStart).trim();
+        const strEnd = String(rawEnd).trim();
+        const start = Number(strStart);
+        const end = Number(strEnd);
+        if(!Number.isInteger(start) || start < 0 || !Number.isInteger(end) || end <= start){
+          throw new Error('Bakım penceresi için geçerli tamsayı aralığı giriniz (0 <= Başlangıç < Bitiş).');
+        }
+        const machine = $('scenario-target')?.value;
+        if(!machine || String(machine).trim() === ''){
+          throw new Error('Bakım için geçerli bir makine seçiniz.');
+        }
         operation = {
           type: 'maintenance_window',
-          machine: $('scenario-target').value,
-          start: Number($('scenario-maint-start').value),
-          end: Number($('scenario-maint-end').value)
+          machine: String(machine).trim(),
+          start,
+          end
         };
       } else if(type === 'due_date'){
+        const rawParam = $('scenario-sched-param')?.value;
+        if(rawParam === undefined || rawParam === null || String(rawParam).trim() === ''){
+          throw new Error('Teslim tarihi boş bırakılamaz.');
+        }
+        const strParam = String(rawParam).trim();
+        const due = Number(strParam);
+        if(Number.isNaN(due) || !Number.isFinite(due) || due < 0){
+          throw new Error('Teslim tarihi negatif olmayan geçerli bir sayı olmalıdır (>= 0).');
+        }
+        const job = $('scenario-sched-job')?.value;
+        if(!job || String(job).trim() === ''){
+          throw new Error('Teslim tarihi için iş seçiniz.');
+        }
         operation = {
           type: 'due_date',
-          job: $('scenario-sched-job').value,
-          due_date: Number($('scenario-sched-param').value)
+          job: String(job).trim(),
+          due_date: due
         };
       } else if(type === 'priority_weight'){
+        const rawParam = $('scenario-sched-param')?.value;
+        if(rawParam === undefined || rawParam === null || String(rawParam).trim() === ''){
+          throw new Error('Öncelik ağırlığı boş bırakılamaz.');
+        }
+        const strParam = String(rawParam).trim();
+        const weight = Number(strParam);
+        if(Number.isNaN(weight) || !Number.isFinite(weight) || weight <= 0){
+          throw new Error('Öncelik ağırlığı pozitif geçerli bir sayı olmalıdır (> 0).');
+        }
+        const job = $('scenario-sched-job')?.value;
+        if(!job || String(job).trim() === ''){
+          throw new Error('Öncelik ağırlığı için iş seçiniz.');
+        }
         operation = {
           type: 'priority_weight',
-          job: $('scenario-sched-job').value,
-          weight: Number($('scenario-sched-param').value)
+          job: String(job).trim(),
+          weight
         };
       } else if(type === 'duration'){
+        const rawParam = $('scenario-sched-param')?.value;
+        if(rawParam === undefined || rawParam === null || String(rawParam).trim() === ''){
+          throw new Error('İşlem süresi boş bırakılamaz.');
+        }
+        const strParam = String(rawParam).trim();
+        const dur = Number(strParam);
+        if(Number.isNaN(dur) || !Number.isFinite(dur) || dur <= 0){
+          throw new Error('İşlem süresi pozitif geçerli bir sayı olmalıdır (> 0).');
+        }
+        const job = $('scenario-sched-job')?.value;
+        const machine = $('scenario-target')?.value;
+        if(!job || String(job).trim() === '' || !machine || String(machine).trim() === ''){
+          throw new Error('İşlem süresi için iş ve makine seçiniz.');
+        }
         operation = {
           type: 'duration',
-          job: $('scenario-sched-job').value,
-          machine: $('scenario-target').value,
-          duration: Number($('scenario-sched-param').value)
+          job: String(job).trim(),
+          machine: String(machine).trim(),
+          duration: dur
         };
       } else if(type === 'setup_time'){
+        const rawParam = $('scenario-sched-param')?.value;
+        if(rawParam === undefined || rawParam === null || String(rawParam).trim() === ''){
+          throw new Error('Hazırlık (setup) süresi boş bırakılamaz.');
+        }
+        const strParam = String(rawParam).trim();
+        const setup = Number(strParam);
+        if(Number.isNaN(setup) || !Number.isFinite(setup) || setup < 0){
+          throw new Error('Hazırlık (setup) süresi negatif olmayan geçerli bir sayı olmalıdır (>= 0).');
+        }
+        const fromFam = $('scenario-sched-from')?.value;
+        const toFam = $('scenario-sched-to')?.value;
+        if(!fromFam || String(fromFam).trim() === '' || !toFam || String(toFam).trim() === ''){
+          throw new Error('Hazırlık (setup) süresi için kaynak ve hedef ürün ailesi giriniz.');
+        }
         operation = {
           type: 'setup_time',
-          from_family: $('scenario-sched-from').value,
-          to_family: $('scenario-sched-to').value,
-          setup_time: Number($('scenario-sched-param').value),
-          machine: $('scenario-target').value || undefined
+          from_family: String(fromFam).trim(),
+          to_family: String(toFam).trim(),
+          setup_time: setup,
+          machine: $('scenario-target')?.value ? String($('scenario-target').value).trim() : undefined
         };
       } else {
-        operation = {type: 'machine_unavailable', machine: $('scenario-target').value};
+        const target = $('scenario-target')?.value;
+        if(!target || String(target).trim() === ''){
+          throw new Error('Geçerli bir makine seçiniz.');
+        }
+        operation = {type: 'machine_unavailable', machine: String(target).trim()};
       }
     }
   }catch(e){
@@ -868,7 +999,10 @@ function renderGanttUtilizationTable(container,packet){
  const tbody=el('tbody');
  for(const mac of verified.machines){
   const seq=mac.sequence||[];
-  const utilSummary=`Meşgul: ${displayNumber(mac.busy_time)}${timeU?' '+timeU:''} · Boş: ${displayNumber(mac.idle_time)}${timeU?' '+timeU:''} · %${displayNumber(mac.utilization_percent)}`;
+  const busyStr=displayNumber(mac.busy_time??0);
+  const idleStr=displayNumber(mac.idle_time??0);
+  const utilPctStr=(mac.utilization_percent===null||mac.utilization_percent===undefined||Number.isNaN(Number(mac.utilization_percent)))?'—':'%'+displayNumber(mac.utilization_percent);
+  const utilSummary=`Meşgul: ${busyStr}${timeU?' '+timeU:''} · Boş: ${idleStr}${timeU?' '+timeU:''} · ${utilPctStr}`;
   if(seq.length===0){
    const tr=el('tr');
    const tdMac=el('th',mac.machine);
@@ -986,6 +1120,7 @@ function downloadSchedulingCSV(){
  document.body.append(link);
  link.click();
  link.remove();
+ status('work-status',scenario?(`Senaryo çizelgesi CSV olarak indirildi: ${filename}`):(`Temel çizelge CSV olarak indirildi: ${filename}`));
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 

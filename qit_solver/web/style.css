@@ -37,6 +37,9 @@
 .util-summary-cell{vertical-align:top;background:#f7faf8;font-size:.85rem;color:#244e38;border-left:2px solid #b9d6c3}
 
 /* P3/S5 Interactive Gantt & What-If Enhancements */
+.gantt-scroll:focus{outline:2px solid #126545;outline-offset:-2px}
+.gantt-block:focus,.gantt-setup:focus,.gantt-maintenance:focus{outline:2px solid #005fcc!important;outline-offset:1px;z-index:10}
+.gantt-empty-track{position:absolute;left:10px;top:8px;font-size:.78rem;color:#60786b;font-style:italic;pointer-events:none}
 .gantt-setup{position:absolute;top:2px;bottom:2px;background:repeating-linear-gradient(45deg,#f5c066,#f5c066 6px,#e6a23c 6px,#e6a23c 12px);color:#472c00;border:1px solid #d48b19;border-radius:4px;padding:5px;overflow:hidden;white-space:nowrap;font-size:.78rem;font-weight:650;z-index:2;cursor:help}
 .gantt-maintenance{position:absolute;top:2px;bottom:2px;background:repeating-linear-gradient(45deg,#ccd5d0,#ccd5d0 6px,#abb7b0 6px,#abb7b0 12px);color:#1e3328;border:1px solid #85968d;border-radius:4px;padding:5px;overflow:hidden;white-space:nowrap;font-size:.78rem;font-weight:650;z-index:1;opacity:.9;cursor:help}
 .gantt-block.gantt-tardy{border:2px solid #cf3b2b!important;background:#1b7450;box-shadow:0 0 6px rgba(207,59,43,.4)}

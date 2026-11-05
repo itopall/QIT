@@ -104,27 +104,36 @@ Negatif senaryoları yükleyerek sistemin güvenli savunma mekanizmalarını kon
 
 ---
 
-## 4. İnsan Operatör UAT Kontrol Listesi (Checklist)
+## 4. İnsan Operatör UAT Kontrol Listesi ve Senaryo Kartları
 
-Aşağıdaki kontrol listesi insan operatör tarafından sahada test edilecek maddeleri içerir:
+> [!NOTE]
+> **Tek Başına Operatör Protokolü:**
+> Kullanıcı tek başına bir fabrika planlama mühendisi veya operatör olarak bu testleri yürütebilir. Ek insan, denetçi veya çoklu ekip katılımı gerekmez.
 
-| No | Kontrol Maddesi | Test Tipi | Beklenen Sonuç | Operatör Durumu |
-| :--- | :--- | :--- | :--- | :--- |
-| **UAT-01** | Senaryo A: 2 vardiya ve bakım takvimi | Görsel / Tablo | Hiçbir iş bakıma çakışmaz; doğrulanmış optimal makespan 260 dk (CNC_01: 230 dk, CNC_02: 260 dk) | `NOT_RUN` |
-| **UAT-02** | Senaryo B: Çok operasyonlu rota önceliği | Mantıksal | Kaba -> Isıl -> Taşlama sırası asla bozulmaz | `NOT_RUN` |
-| **UAT-03** | Senaryo C: Asimetrik hazırlık süreleri | Tablosal | Aile değişimlerinde doğru setup süreleri eklenir | `NOT_RUN` |
-| **UAT-04** | Senaryo D: Ağırlıklı gecikme minimizasyonu | Sayısal | VIP işler önceliklidir; gecikme cezası minimize edilir | `NOT_RUN` |
-| **UAT-05** | Senaryo E: Infeasible kısıt tepkisi | Hata İzolasyonu | Fail-closed ret (HTTP 422); orijinal model bozulmaz | `NOT_RUN` |
-| **UAT-06** | Senaryo F: Döngüsel rota girdi validasyonu | Güvenlik | HTTP 400 ve döngü düğüm tespiti raporlanır | `NOT_RUN` |
-| **UAT-07** | What-If CNC_02 arıza simülasyonu | Sayısal / Karşılaştırma | Kalan makinede feasible çözüm; vardiya molası ve bakım kısıtıyla makespan 630 dk (+370 dk fark) | `NOT_RUN` |
-| **UAT-08** | CSV Dışa Aktarım ve Formül Koruması | Veri Bütünlüğü | UTF-8 BOM, tırnak koruması ve doğru süreler | `NOT_RUN` |
+Aşağıdaki kontrol listesi insan operatör tarafından sahada test edilecek 8 senaryo kartını özetler (Detaylı kartlar ve kabul kriterleri için bkz. [`docs/reports/P4_S4_OPERATOR_WORKFLOW_AND_PILOT_ACCEPTANCE.md`](reports/P4_S4_OPERATOR_WORKFLOW_AND_PILOT_ACCEPTANCE.md)):
+
+| No | Kontrol Maddesi | Başlangıç Koşulu | Beklenen Sonuç | Operatör Durumu | Kanıt / Ekran Görüntüsü Yeri | Geri Alma (Rollback) | Onay Sahibi |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **UAT-01** | Senaryo A: 2 vardiya ve bakım takvimi | Yerel sunucu aktif; JSON/Üretim modu | Hiçbir iş bakıma çakışmaz; doğrulanmış optimal makespan 260 dk (CNC_01: 230 dk, CNC_02: 260 dk) | `NOT_RUN` | `reports/uat_evidence/uat_01_shift_maintenance.png` | Sayfa yenileme (`F5`) | İnsan Operatör |
+| **UAT-02** | Senaryo B: Çok operasyonlu rota önceliği | Yerel sunucu aktif | 6 operasyonun tamamı planlanır; Kaba -> Isıl -> Taşlama sırası asla bozulmaz | `NOT_RUN` | `reports/uat_evidence/uat_02_multi_op_routing.png` | Sayfa yenileme (`F5`) | İnsan Operatör |
+| **UAT-03** | Senaryo C: Asimetrik hazırlık süreleri | Yerel sunucu aktif | Aile değişimlerinde doğru setup süreleri eklenir; toplam setup süresi raporlanır | `NOT_RUN` | `reports/uat_evidence/uat_03_asymmetric_setup.png` | Sayfa yenileme (`F5`) | İnsan Operatör |
+| **UAT-04** | Senaryo D: Ağırlıklı gecikme minimizasyonu | Yerel sunucu aktif | VIP işler önceliklidir; gecikme cezası minimize edilir | `NOT_RUN` | `reports/uat_evidence/uat_04_due_dates_priority.png` | Sayfa yenileme (`F5`) | İnsan Operatör |
+| **UAT-05** | Senaryo E: Infeasible kısıt tepkisi | Yerel sunucu aktif | Fail-closed ret (HTTP 422); orijinal model bozulmaz | `NOT_RUN` | `reports/uat_evidence/uat_05_infeasible_fail_closed.png` | Sayfa yenileme (`F5`) | İnsan Operatör |
+| **UAT-06** | Senaryo F: Döngüsel rota girdi validasyonu | Yerel sunucu aktif | HTTP 400 ve döngü düğüm tespiti raporlanır | `NOT_RUN` | `reports/uat_evidence/uat_06_precedence_cycle.png` | Sayfa yenileme (`F5`) | İnsan Operatör |
+| **UAT-07** | What-If CNC_02 arıza simülasyonu | Senaryo A çözülmüş | Kalan makinede feasible çözüm; vardiya molası ve bakım kısıtıyla makespan 630 dk (+370 dk fark) | `NOT_RUN` | `reports/uat_evidence/uat_07_whatif_cnc02_breakdown.png` | `#restore-baseline` butonu | İnsan Operatör |
+| **UAT-08** | CSV Dışa Aktarım ve Formül Koruması | Çözüm tamamlanmış | UTF-8 BOM, tırnak koruması ve doğru süreler | `NOT_RUN` | `reports/uat_evidence/uat_08_csv_export_verification.png` | İndirilen dosyayı sil | İnsan Operatör |
 
 ---
 
-## 5. Kaydedilecek Kanıtlar ve Raporlama Şablonu
+## 5. Güvenli Geri Alma ve Korunan Çalışma Ağacı
 
-İnsan operatör testi tamamladığında aşağıdaki kanıtları arşivlemelidir:
-1. **Gantt Ekran Görüntüleri:** Her senaryonun tarayıcıdaki Gantt ve kullanım tablosu ekran görüntüsü.
-2. **API Yanıt Kayıtları (`.json`):** `/v1/solve` ve `/v1/decision/scenario` uçlarından dönen JSON yükleri.
-3. **CSV Dışa Aktarım Dosyaları (`.csv`):** İndirilen çizelge CSV dosyalarının açılıp kontrol edilmesi.
-4. **Sunucu Logları:** Uvicorn terminal çıktısındaki işlem süreleri ve HTTP yanıt kodları (200, 400, 500 vb.).
+> [!CAUTION]
+> **Korunan Çalışma Ağacı Kuralı:**
+> `/home/vest/QIT` ana çalışma ağacında asla `git checkout`, `git switch`, `git reset`, `git clean` veya `git stash` komutlarını çalıştırmayın. Dağıtım veya geri alma işlemleri yalnızca izole bir dağıtım worktree'sinde yürütülür.
+
+1. **Web Arayüzünde Geri Alma:**
+   - What-If senaryolarını test ederken temel modele dönmek için her zaman formun altındaki **"Temel Senaryoya Dön"** (`#restore-baseline`) butonunu kullanın.
+2. **UAT Kanıtlarını Arşivleme:**
+   - İnsan operatör testleri icra ettiğinde ekran görüntülerini `reports/uat_evidence/` dizinine kaydederek durumu `PASS` veya `FAIL` olarak güncelleyebilir.
+3. **Pilot Durumu:**
+   - [Issue #66](https://github.com/itopall/QIT/issues/66) pilot genel statüsü: **`CONDITIONAL`**. İnsan UAT (`NOT_RUN`) ve Issue #25 (`UNRESOLVED`) tamamlanana kadar otomatik `READY` kararı verilemez.

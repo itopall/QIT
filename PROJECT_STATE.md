@@ -3,7 +3,7 @@
 - **Durum:** QIT Solver MVP v0.1.0 (Yerel Pilot Sürüm Adayı — CONDITIONAL Pilot Hazırlığı; Issue #66) ve Hibrit Optimizasyon Platformu
 - **Kanonik Tarih:** 2026-11-04
 - **Otorite:** Tek kanonik çapraz-workstream gerçek durumu.
-- **origin/main HEAD SHA:** `d02b0753a903f73bcb429aa98c898937a12c00bc` (PR #87 merge commit'i sonrası güncel HEAD)
+- **origin/main HEAD SHA:** `15b30fcb2b429e767d84dd3eeb54bc8c260712fc` (PR #91 merge commit'i sonrası güncel HEAD)
 
 ---
 
@@ -113,8 +113,9 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
     - Negatif `VALIDATION_ERROR` durumları için raporda "100% VALID" yerine açıkça `INPUT_REJECTED (FAIL-CLOSED)` etiketlendi.
     - Ham kanıt dökümleri: `reports/p4_s2_scale_benchmark.json`, `reports/p4_s2_scale_benchmark.csv` ve detaylı `reports/p4_s2_scale_benchmark.md`.
     - Otomatik test paketi: `tests/test_p4_s2_scale_benchmarks.py` (16/16 PASS). Hedef regresyon: 122/122 PASS, Tam suite: 1383 PASS.
-- **TASK_P4_S3_HTTP_WORKER_PILOT_GATES (HTTP Worker Güvenilirliği, 128 MiB Hata Kök Nedeni ve Kontrollü Pilot Kapıları):** **IN REVIEW / DRAFT PR (#91)**.
-  - **Issue:** [Issue #90](https://github.com/itopall/QIT/issues/90) (`[P4/S3] HTTP worker güvenilirliği, 128 MiB hata kök nedeni ve kontrollü pilot kapıları`)
+- **TASK_P4_S3_HTTP_WORKER_PILOT_GATES (HTTP Worker Güvenilirliği, 128 MiB Hata Kök Nedeni ve Kontrollü Pilot Kapıları):** **ACCEPTED / MERGED**.
+  - **Issue:** [Issue #90](https://github.com/itopall/QIT/issues/90) (`[P4/S3] HTTP worker güvenilirliği, 128 MiB hata kök nedeni ve kontrollü pilot kapıları` — CLOSED)
+  - **PR:** [Pull Request #91](https://github.com/itopall/QIT/pull/91) (`[P4/S3] HTTP worker güvenilirliği, 128 MiB hata kök nedeni ve kontrollü pilot kapıları (#90) (#91)` — MERGED via Commit `15b30fcb2b429e767d84dd3eeb54bc8c260712fc`)
   - **İlişkili Kusur / Kapı Issue'ları:** [Issue #25](https://github.com/itopall/QIT/issues/25) (128 MiB HTTP worker 504 timeout - BLOCKED/UNRESOLVED), [Issue #66](https://github.com/itopall/QIT/issues/66) (Pilot CONDITIONAL kapısı).
   - **Branch:** `task/p4-s3-http-worker-pilot-gates`
   - **İçerik:**
@@ -124,6 +125,20 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
     - Issue #66 pilot dağıtım kapıları kanıt kapsamına göre sınıflandırıldı: G1, G2 (kapasite), G3a, G4, G5, G8–G10 `INTEGRATION_PASS`; G6–G7 `UNIT_PASS`; G3b (wire-level disconnect), G11 (İnsan Operatör UAT) `NOT_RUN`; genel pilot hazırlık sonucu `CONDITIONAL` olarak donduruldu.
     - Pilot operatör runbook: Başlatma, kapatma, kanıtlanmış varsayılan 512 MiB bellek tavanı, redaksiyon, hata kurtarma ve korunan repoya dokunmayan izole deploy rollback protokolü.
     - Deterministik güvenilirlik ve pilot kapı testleri paketi (`tests/test_http_worker_reliability.py`): 10/10 PASS. Target Task20 (13/13 PASS), P3/P4 regresyonları (122/122 PASS).
+- **TASK_P4_S4_OPERATOR_GANTT_WHATIF (Operatör Gantt/What-If İş Akışı, Kullanılabilirlik ve Kontrollü Pilot Kabul Paketi):** **IN REVIEW / DRAFT PR**.
+  - **Issue:** [Issue #92](https://github.com/itopall/QIT/issues/92) (`[P4/S4] Operatör Gantt/What-If iş akışı, kullanılabilirlik ve kontrollü pilot kabul paketi`)
+  - **PR:** [Pull Request #93](https://github.com/itopall/QIT/pull/93) (`[P4/S4] Operatör Gantt/What-If iş akışı, kullanılabilirlik ve kontrollü pilot kabul paketi (#92)`) — **Aktif Taslak (Draft) PR**
+  - **İlişkili Kusur / Kapı Issue'ları:** [Issue #25](https://github.com/itopall/QIT/issues/25) (128 MiB HTTP worker - BLOCKED/UNRESOLVED), [Issue #66](https://github.com/itopall/QIT/issues/66) (Pilot CONDITIONAL kapısı).
+  - **Branch:** `task/p4-s4-operator-gantt-whatif`
+  - **İçerik ve REWORK Düzeltmeleri:**
+    - Uçtan uca operatör yolculuğu haritası (dosya yükleme -> validasyon -> CP-SAT -> What-If -> bağımsız doğrulama -> Gantt/CSV -> geri alma; dosya:satır ve test eşleştirmesi; [`docs/reports/P4_S4_OPERATOR_WORKFLOW_AND_PILOT_ACCEPTANCE.md`](docs/reports/P4_S4_OPERATOR_WORKFLOW_AND_PILOT_ACCEPTANCE.md)).
+    - 7 sentetik üretim senaryosu fixture değerlendirmesi (vardiya, bakım, rota önceliği, asimetrik setup, teslim tarihleri, infeasible ve geçersiz girdiler fail-closed savunması).
+    - Gantt ve What-If kullanılabilirlik düzeltmeleri (ChatGPT REWORK dahil): `m.makespan` 0 veya boş olduğunda `maxObservedFinish` tabanlı `totalSpan` hesabı ve `[0, 100]` aralığına sınırlı `calcPct` + `Math.min(100 - left, ...)` genişlik sınırı (`barWidth <= 100%`, `NaN%`/`Infinity%` ve taşma önleme), kullanım tablosunda `utilization_percent` null/undefined iken `%NaN` yerine `—` koruması (`utilPctStr`), klavye ve ekran okuyucu için ARIA nitelikleri (`role="region"`, `role="img"`, `tabindex="0"`, focus stilleri), boş makine track'i için görünür/erişilebilir durum etiketi (`.gantt-empty-track`).
+    - What-If istemci tarafı katı girdi doğrulama (`runScenario`): `Number('') === 0` nedeniyle boş/whitespace bırakılan `due_date` ve `setup_time` girdilerinin sessizce `0` kabul edilmesi engellendi; tüm parametreler (`due_date`, `setup_time`, `priority_weight`, `duration`, `maintenance_window` start/end, `capacity`) `String(raw).trim()` ile sayıya dönüştürülmeden önce boşluk kontrolünden geçirildi; sıfırın yasak olduğu alanlar (`priority_weight > 0`, `duration > 0`), negatif sayılar, `NaN`/`Infinity` ve ters bakım aralıkları istemcide fail-closed reddedildi (`len(scenario_requests) == 0`); sunucu tarafı doğrulama (`HTTP 400/422`) korundu.
+    - Tek başına çalışan operatör için 8 detaylı UAT senaryo kartı (`docs/OPERATOR_UAT_GUIDE.md`, insan durumu: `NOT_RUN`).
+    - PILOT_READINESS karar matrisi (G1–G10 PASS, G3b/G11 NOT_RUN, Issue #25 UNRESOLVED, genel statü `CONDITIONAL`).
+    - Gantt/What-If operatör runbook'u ve korunan çalışma ağacı dokunulmazlığı.
+    - Deterministik ve gerçek sayfa Playwright kabul testleri (`tests/test_p4_s4_operator_gantt_whatif.py`): 8/8 PASS (14.24s). Hedef regresyon: 84/84 PASS (110.30s). Tam paket: 1401 PASS, 1 SKIP, 0 FAIL (583.19s).
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -137,7 +152,19 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ---
 
-## 2. Doğrulanmış Test Kanıtları (P4/S3 HTTP Güvenilirlik & Pilot Kapıları, P4/S2 Benchmark, P4/S1, P3/S1–S5 ve Tarihsel P2-B)
+## 2. Doğrulanmış Test Kanıtları (P4/S4 Operatör Kabul, P4/S3 HTTP Güvenilirlik & Pilot Kapıları, P4/S2 Benchmark, P4/S1, P3/S1–S5 ve Tarihsel P2-B)
+
+**P4/S4 Tam Regresyon ve Operatör Kabul Kanıtı (2026-11-05 — HEAD `task/p4-s4-operator-gantt-whatif` üzerinde, REWORK sonrası):**
+- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1401 passed, 1 skipped, 2 warnings in 583.19s (9m 43s)**
+  - Toplam Test: 1402
+  - PASS: 1401 test
+  - SKIP: 1 test (`tests/test_openai_live.py:19` — harici canlı API anahtarı gerekmediği için beklenen atlama)
+  - FAIL: 0
+  - Warnings: 2 (httpx testclient deprecation uyarısı; test_task27ca_v2 zip duplicate name testi)
+- **Yeni P4/S4 Operatör İş Akışı, Gerçek Uygulama Gantt/Zero-Makespan ve What-If Negatif E2E Testleri (`tests/test_p4_s4_operator_gantt_whatif.py`):** **8/8 PASS** in 14.24s
+- **Hedef Regresyon Test Paketi (P4/S4, P3/S5, P4/S1, CSV export, E2E):** **84/84 PASS** in 110.30s
+- **Biçim ve Bütünlük:** `node --check qit_solver/web/app.js`: PASS; `git diff --check origin/main`: PASS (0 hata).
+- **Görsel / Manuel İnsan Operatör Doğrulaması (Gantt Zero-Makespan & Saha UAT):** `NOT_RUN` (Saha UAT insan mühendis tarafından yürütülecektir).
 
 **P4/S3 Tam Regresyon ve Güvenilirlik Kanıtı (2026-11-05 — HEAD `task/p4-s3-http-worker-pilot-gates` üzerinde, REWORK 3 sonrası):**
 - **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1393 passed, 1 skipped, 2 warnings in 559.11s (9m 19s)**
