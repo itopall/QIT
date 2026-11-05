@@ -243,8 +243,17 @@ where $S_{F, r}$ is the number of feasible bitstrings measured in run $r \in \{0
 $$\hat{P}_{F, r} = \frac{S_{F, r}}{K}$$
 
 ### 8.2 Primary Concordance Measure & Exact Binomial Test
-For each individual run, statistical consistency with the ideal statevector probability is evaluated using the **two-tailed exact binomial test** (Clopper–Pearson formulation):
+For each individual run, statistical consistency with the ideal statevector probability is evaluated using the **two-tailed exact binomial test** (probability-sum formulation):
 $$p_{\text{exact}} = \sum_{k : \Pr(S=k) \le \Pr(S=S_{F, r})} \binom{K}{k} (P_F^{\text{ideal}})^k (1 - P_F^{\text{ideal}})^{K-k}$$
+
+**Methodological Distinctions & Epistemic Boundaries:**
+1. **Exact Test vs. Clopper–Pearson Confidence Interval:**
+   The exact binomial test provides a two-tailed p-value by summing point probabilities under the null hypothesis that do not exceed the observed outcome probability. In contrast, the **Clopper–Pearson formulation** specifically denotes the inverted-binomial exact confidence interval. While both derive from the binomial distribution, the point significance test must be distinguished from the interval estimator.
+2. **Concordance vs. Proof of Equivalence:**
+   Retention of the null hypothesis ($p_{\text{exact}} \ge \alpha$) establishes statistical concordance and absence of detectable deviation under finite sample size $K$. It does **NOT** constitute mathematical proof of identical underlying distributions, nor does it establish formal two-one-sided-tests (TOST) equivalence unless an equivalence margin is pre-registered.
+3. **Finite-Sample Subspace Leakage Upper Bound:**
+   Observing exactly zero leakage bitstrings across $N_{\text{total}} = 1,720,320$ shots proves zero empirical leakage in the sample. By the statistical Rule of Three, this guarantees a 95% one-sided upper confidence bound on the true leakage rate $p_{\text{leak}} \le \frac{-\ln(0.05)}{N_{\text{total}}} \approx 1.74 \times 10^{-6}$. It demonstrates strict containment within the sampled envelope, but finite sampling cannot mathematically prove an absolute zero leakage probability in infinite limits or under hardware noise.
+
 In addition, the 95% Wilson score confidence interval around $\hat{P}_{F, r}$ must be constructed and verified to contain $P_F^{\text{ideal}}$.
 
 Across the $R = 10$ repetitions for a given (fixture, $K$) pair, the pooled feasibility count is:
@@ -252,30 +261,44 @@ $$S_{\text{pooled}} = \sum_{r=0}^{R-1} S_{F, r} \sim \text{Binomial}(R \cdot K, 
 with pooled estimator $\bar{P}_F = S_{\text{pooled}} / (R \cdot K)$. The standardized normal deviate is:
 $$Z_{\text{pooled}} = \frac{\bar{P}_F - P_F^{\text{ideal}}}{\sqrt{\frac{P_F^{\text{ideal}}(1 - P_F^{\text{ideal}})}{R \cdot K}}}$$
 
-### 8.3 Multiple Comparison Control
-The campaign generates 96 distinct cells (32 fixtures $\times$ 3 budgets). To prevent Type I error inflation:
-1. **Benjamini–Hochberg False Discovery Rate (FDR):** Primary family-wise error control at false discovery rate $q = 0.05$.
-2. **Bonferroni Adjustment:** Conservative threshold $\alpha_{\text{bonf}} = \frac{0.05}{96} \approx 5.21 \times 10^{-4}$ reported side-by-side for confirmatory screening.
+### 8.3 Multiple Comparison Control & Scope
+The campaign generates 96 distinct evaluation cells (32 fixtures $\times$ 3 shot budgets $K \in \{256, 1024, 4096\}$). To prevent Type I error inflation during comprehensive concordance screening:
 
-### 8.4 Overdispersion Diagnostic ($\hat{\phi}$)
-To detect PRNG correlation, simulator state leakage, or variance instability across the $R=10$ repeats:
+1. **Scope of Adjustments:**
+   Multiple comparison corrections are formally applied across the full family of $M = 96$ cell-level hypotheses (evaluating whether the empirical feasibility rate deviates significantly from $P_F^{\text{ideal}}$).
+2. **Benjamini–Hochberg False Discovery Rate (BH-FDR):**
+   Primary screening control at false discovery rate $q = 0.05$. BH-FDR controls the expected proportion of false positive discoveries among rejected nulls across the 96 cells, remaining robust under positive regression dependency or independent test statistics.
+3. **Bonferroni Adjustment:**
+   Conservative family-wise error rate (FWER) threshold $\alpha_{\text{bonf}} = \frac{0.05}{96} \approx 5.21 \times 10^{-4}$ reported side-by-side for stringent confirmatory screening.
+4. **Clarification on Shared Parameter vs. Sample Dependency:**
+   Evaluating the same fixture across three shot budgets ($K \in \{256, 1024, 4096\}$) means that the three cells share the identical underlying ideal probability parameter $P_F^{\text{ideal}}$. However, **sharing a common parameter does NOT by itself constitute empirical sample dependence**. Each individual run is initialized with a distinct, disjoint PRNG seed and executed as a separate simulation process. Conditionally on $P_F^{\text{ideal}}$, the resulting shot counts represent statistically independent binomial samples. Genuine sample dependence is evaluated strictly according to PRNG stream independence and the non-overlapping random seed allocation design (see §8.6 and §8.8).
+
+### 8.4 Overdispersion Diagnostic Warning ($\hat{\phi}$)
+To detect potential PRNG correlation, simulator state leakage, or variance instability across the $R=10$ repeats:
 - Empirical sample variance across repeats:
   $$s^2 = \frac{1}{R - 1} \sum_{r=0}^{R-1} (\hat{P}_{F, r} - \bar{P}_F)^2$$
 - Theoretical binomial variance:
   $$\sigma^2_{\text{binom}} = \frac{P_F^{\text{ideal}}(1 - P_F^{\text{ideal}})}{K}$$
 - Overdispersion ratio:
   $$\hat{\phi} = \frac{s^2}{\sigma^2_{\text{binom}}}$$
-Under ideal binomial sampling, $(R - 1)\hat{\phi} \sim \chi^2(R - 1)$ with expected value $\mathbb{E}[\hat{\phi}] = 1.0$.
-- **Interpretation:** If $\hat{\phi}$ significantly exceeds the 99th percentile of $\chi^2(9)/9$ ($\hat{\phi} > 2.41$), the cell exhibits excessive variance, triggering technical inspection for pseudo-random state sharing or memory leakage.
 
-### 8.5 Small Expected Count Safeguards & Chi-Square Limits
-Asymptotic $\chi^2$ goodness-of-fit tests require minimum expected cell counts ($\min(K \cdot P_F, K(1-P_F)) \ge 5$).
-- In ultra-sparse fixtures (e.g., `fixture_12` with $P_F = 0.01304$ at $K = 256$, expected feasible shots $256 \times 0.01304 \approx 3.34 < 5$), asymptotic chi-square approximations become inaccurate and unconservative.
-- **Rule:** When $K \cdot P_F^{\text{ideal}} < 5$, the asymptotic $\chi^2$ test is formally prohibited; evaluation must rely strictly on the **exact binomial test**.
+**Diagnostic Warning Semantics & Threshold Interpretation:**
+- Under idealized binomial sampling with large expected counts, $(R - 1)\hat{\phi}$ is approximately distributed as $\chi^2(R - 1)$ with expected value $\mathbb{E}[\hat{\phi}] = 1.0$.
+- The threshold $\hat{\phi} > 2.41$ corresponds to the 99th percentile of $\chi^2(9)/9$.
+- **Tanısal Uyarı (Diagnostic Alert Only):** Exceeding $\hat{\phi} > 2.41$ is strictly classified as a **diagnostic warning (tanısal uyarı)** for closer qualitative inspection, **NOT** an automated pass/fail gate, and **NOT definitive proof of a software defect or implementation bug**.
+- **Stochastic Fluctuation Expectation:** Across 96 simultaneous cells, the probability of observing at least one nominal 99th-percentile false alarm under pure binomial sampling is $1 - (1 - 0.01)^{96} \approx 62\%$. An isolated threshold exceedance is therefore statistically expected by chance alone and must not be treated as evidence of an implementation failure without reproducible cross-seed anomalies.
+
+### 8.5 Small Expected Count Safeguards & Chi-Square Limitations
+Asymptotic $\chi^2$ goodness-of-fit approximations rely on adequate sample sizes and moderate probabilities:
+- **Limitations at Small Probabilities:** When the true success probability $P_F$ is very small (e.g., $P_F \ll 0.05$ as in sparse held-out instances like `fixture_12` where $P_F \approx 0.01304$), the binomial distribution is strongly right-skewed. Consequently:
+  1. The sample variance $s^2$ across small repeats ($R=10$) exhibits substantial skewness and heavy tails.
+  2. The asymptotic approximation $(R-1)\hat{\phi} \sim \chi^2(R-1)$ degrades, and nominal chi-square percentiles can substantially underestimate or overestimate the actual tail probabilities.
+  3. Standard asymptotic $\chi^2$ goodness-of-fit tests lose validity whenever the expected count is small ($\min(K \cdot P_F, K(1-P_F)) < 5$). For example, at $K=256$, `fixture_12` yields an expected feasible count of $256 \times 0.01304 \approx 3.34 < 5$.
+- **Safeguard Rule:** When $K \cdot P_F^{\text{ideal}} < 5$, the asymptotic $\chi^2$ approximation is formally prohibited; statistical concordance must rely strictly on the **exact two-tailed binomial test** (§8.2).
 
 ### 8.6 Seed Independence & PRNG Verification Boundaries
 - Deterministic seeds are generated via $\text{Seed}(\text{slot}, K, r) = 20261015 + 10000 \cdot \text{slot} + 100 \cdot \text{round}(\log_2(K)) + r$.
-- **Boundary Disclosure:** Seed uniqueness ensures disjoint initialization states in the underlying PRNG (Qiskit Aer's Mersenne Twister / PCG implementation), but does not constitute an algebraic proof of statistical independence. Independence across repeats is an empirical assumption grounded in PRNG distributional quality.
+- **Boundary Disclosure:** Seed uniqueness ensures disjoint initialization states in the underlying PRNG (Qiskit Aer's PCG64 / Mersenne Twister implementation), but does not constitute an algebraic proof of statistical independence. Independence across repeats is an empirical assumption grounded in PRNG distributional quality.
 
 ### 8.7 Statistical Deviation Interpretation Policy
 A statistically significant deviation ($p < \alpha_{\text{adjusted}}$) between observed shot frequency and statevector probability does **NOT** automatically certify a software defect or implementation bug.
@@ -286,8 +309,8 @@ A statistically significant deviation ($p < \alpha_{\text{adjusted}}$) between o
 - **Protocol:** A flagged deviation requires quarantined re-inspection under diagnostic debug tracing, not immediate invalidation.
 
 ### 8.8 Dependence Assumptions
-- **Within-Fixture Repeats:** Assumed conditionally independent and identically distributed given $P_F^{\text{ideal}}$ and disjoint seeds.
-- **Across-Fixture Independence:** Fixtures are treated as independent combinatorial problem instances with distinct constraint graphs.
+- **Within-Fixture Repeats & Budgets:** Evaluated on the basis of PRNG stream design and sampling architecture. Conditionally on $P_F^{\text{ideal}}$, draws across distinct seeds are modeled as mutually independent Bernoulli streams. Sharing a common theoretical parameter $P_F^{\text{ideal}}$ does not introduce sample covariance across separate PRNG streams.
+- **Across-Fixture Independence:** Fixtures are treated as independent combinatorial problem instances with distinct constraint graphs and independent random generation seeds.
 
 ### 8.9 Formal Exclusion of TOST Equivalence Margin
 - Previous drafts considered a Two One-Sided Tests (TOST) equivalence criterion with a fixed tolerance of $\pm 0.005$.
