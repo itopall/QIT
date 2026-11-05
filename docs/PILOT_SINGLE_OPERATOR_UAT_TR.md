@@ -1,0 +1,321 @@
+# QIT Solver MVP — Tek Operatör Kontrollü Pilot UAT Rehberi (P4/R3)
+
+- **İlgili:** [Issue #97](https://github.com/itopall/QIT/issues/97) (bu rehber), [Issue #66](https://github.com/itopall/QIT/issues/66) (pilot kapısı, `CONDITIONAL`), [Issue #96](https://github.com/itopall/QIT/issues/96) (OpenBLAS artık riski, OPEN)
+- **Rehberin hazırlandığı taban:** `origin/main` = `d32ea9520240f83f0d42c64c174acd7afc0c790a` (PR #95 merge)
+- **Ajan otomatik smoke kanıtı:** [`reports/p4_r3_pilot_uat_smoke_evidence.json`](../reports/p4_r3_pilot_uat_smoke_evidence.json)
+
+> [!IMPORTANT]
+> **Durum beyanı:** Bu belgedeki **tüm insan adımları `NOT_RUN`** durumundadır. Ajan yalnızca kendi otomasyonuyla yerel sunucuya HTTP istekleri gönderdi; bu sonuçlar ayrı `AUTOMATED_PASS` sütununda gösterilir ve **insan UAT yerine geçmez**. Web arayüzü adımları ajan tarafından bu görevde elle denenmedi; yalnızca mevcut otomatik tarayıcı testleriyle (P4/S4) kapsanır. Bu rehber pilotu `READY` ilan etmez ve Issue #66'yı kapatmaz.
+
+Durum sabitleri: `PASS` · `FAIL` · `BLOCKED` (ön koşul sağlanamadı) · `NOT_RUN` (henüz yürütülmedi) · `AUTOMATED_PASS` (yalnızca ajan otomasyonu) · `UNVERIFIED` (kanıt yok).
+
+---
+
+## 0. Bu Rehberde Neler Yok (Yasak / Kapsam Dışı)
+
+- Gerçek üretim, müşteri veya kişisel veri; ERP bağlantısı veya ERP'ye otomatik yazma.
+- Dış ağa açma (`0.0.0.0`, port yönlendirme, reverse proxy), çok kullanıcı, birden fazla Uvicorn worker.
+- Ücretli API, OpenAI anahtarı, QPU. Kuantum avantajı iddiası **yoktur**; motor klasik OR-Tools CP-SAT'tır.
+- "Üretime hazır" (production `READY`) beyanı.
+
+Toplam süre: yaklaşık **60–75 dakika**. Ek kişi gerekmez.
+
+---
+
+## 1. Hazırlık (≈10 dk)
+
+### 1.1 İzole kopya ve kurulum
+
+Projeyi kendi bilgisayarınızda **ayrı bir dizinde** açın. `/home/vest/QIT` ana ağacında `git checkout/switch/reset/clean/stash` çalıştırmayın.
+
+```bash
+git -C /home/vest/QIT fetch origin
+git -C /home/vest/QIT worktree add /home/vest/QIT-worktrees/pilot-uat-run origin/main
+```
+
+```bash
+cd /home/vest/QIT-worktrees/pilot-uat-run
+```
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate && python -m pip install -r requirements.txt
+```
+
+Kayıt için git SHA ve tarih (her adımın `Git SHA` / `Tarih` alanına bunu yazın):
+
+```bash
+git rev-parse HEAD; date -Iseconds
+```
+
+Kanıt klasörü (yalnızca **sentetik/redakte** dosyalar):
+
+```bash
+mkdir -p reports/uat_evidence/p4_r3
+```
+
+### 1.2 Yardımcı komutlar (bir kez yapıştırın)
+
+Her yeni terminalde, proje dizininde ve `.venv` etkinken yapıştırın. `qit_body` fixture dosyasından istek gövdesi üretir; `qit_post` yanıtı dosyaya yazar ve yalnızca özet alanları basar.
+
+```bash
+qit_body() { python3 -c 'import json,sys; b={"problem": json.load(open(sys.argv[1])), "solver": "cp_sat"}; b.update(json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}); print(json.dumps(b))' "$@"; }
+qit_post() { curl -s -o "$2" -w 'HTTP %{http_code}  %{time_total}s\n' -X POST "http://127.0.0.1:${PORT:-8000}$1" -H 'Content-Type: application/json' --data-binary @-; python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); m=d.get("metadata") or {}; i=d.get("impact") or {}; e=d.get("error") or {}; print({k: v for k, v in {"validation_status": d.get("validation_status"), "objective_name": d.get("objective_name"), "objective_value": d.get("objective_value"), "solver_status": m.get("solver_status"), "proven_optimality_status": m.get("proven_optimality_status"), "optimality_gap": m.get("optimality_gap"), "impact_before": i.get("objective_before"), "impact_after": i.get("objective_after"), "impact_direction": i.get("direction"), "error_code": e.get("code"), "error_message": e.get("message")}.items() if v is not None})' "$2"; }
+```
+
+Kullanım örneği: `qit_body fixtures/manufacturing_scenarios/mfg_scenario_a_shift_maintenance.json | qit_post /v1/solve reports/uat_evidence/p4_r3/uat_02_a.json`
+
+### 1.3 Fixture envanteri (hepsi sentetik)
+
+| Dosya | Amaç | Beklenen |
+| :--- | :--- | :--- |
+| `fixtures/manufacturing_scenarios/mfg_scenario_a_shift_maintenance.json` | Vardiya + bakım | `OPTIMAL`, makespan 260 |
+| `fixtures/manufacturing_scenarios/mfg_scenario_b_multi_op_routing.json` | Çok operasyonlu rota | `OPTIMAL`, makespan 170 |
+| `fixtures/manufacturing_scenarios/mfg_scenario_c_asymmetric_setup.json` | Asimetrik setup | `OPTIMAL`, makespan 105 |
+| `fixtures/manufacturing_scenarios/mfg_scenario_d_due_dates_priority.json` | Ağırlıklı gecikme | `objective=min_weighted_tardiness` ile `OPTIMAL`, 30.0 |
+| `fixtures/manufacturing_scenarios/mfg_scenario_e_infeasible_tight_horizon.json` | Çözümsüz | HTTP 422 `NO_FEASIBLE_SCHEDULE` |
+| `fixtures/manufacturing_scenarios/mfg_scenario_f_invalid_precedence_cycle.json` | Döngüsel rota | HTTP 400 `INVALID_PROBLEM` (döngü düğümleri mesajda) |
+| `fixtures/manufacturing_scenarios/mfg_scenario_g_invalid_setup_transition.json` | Eksik setup geçişi | HTTP 400 `INVALID_PROBLEM` |
+| `fixtures/pilot_uat/pilot_large_feasible_120x8.json` | 120 iş × 8 makine (seed 97) | 1 s limitle `FEASIBLE` (optimal kanıtı yok); 503/504 adımlarında uzun çözüm |
+
+> [!NOTE]
+> Web arayüzünün **Gantt / What-If / CSV** paneli yalnızca *"Üretim işlerini makinelere planla"* akışında (örnek veya CSV/XLSX yükleme) çalışır. Yukarıdaki JSON fixture'ları (vardiya, rota, setup içerenler) bu panele yüklenemez; onları **API** ile (`qit_post`) çalıştırırsınız. Bu bir kısıttır, hata değildir.
+
+---
+
+## 2. Doldurulabilir UAT Kabul Matrisi
+
+Her satırı yürüttükten sonra `ACTUAL`, `İnsan durumu`, `Kanıt`, `Tarih`, `Git SHA` alanlarını doldurun. `AUTOMATED (ajan)` sütunu yalnızca ajan otomasyonunun sonucudur; insan sütununu **değiştirmez**.
+
+| No | Adım | EXPECTED (özet) | ACTUAL | İnsan durumu | AUTOMATED (ajan) | Kanıt (ekran görüntüsü / redakte log / CSV) | Tarih | Git SHA |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| UAT-01 | Kurulum ve başlatma | `/health` → `{"status":"ok"}`; sürüm `0.1.0`; tek süreç `127.0.0.1:8000` | | `NOT_RUN` | `AUTOMATED_PASS` (health) | `uat_01_start.log` | | |
+| UAT-02 | Fixture A çözümü (API) | HTTP 200, `VALID`, makespan 260, `OPTIMAL`/`PROVEN_OPTIMAL` | | `NOT_RUN` | `AUTOMATED_PASS` | `uat_02_a.json` | | |
+| UAT-03 | Fixture B, C, D (API) | B 170, C 105, D (`min_weighted_tardiness`) 30.0; hepsi `VALID`/`OPTIMAL` | | `NOT_RUN` | `AUTOMATED_PASS` | `uat_03_*.json` | | |
+| UAT-04 | Web: CSV şablonu indir → yükle → önizle → onayla | Önizlemede 3 makine/3 iş; "Verileri İnceledim" etkin | | `NOT_RUN` | `AUTOMATED_PASS` (yalnız import API) | `uat_04_preview.png` | | |
+| UAT-05 | Şema/veri hata mesajları | Bozuk başlıkta dosya+satır içeren Türkçe mesaj, onay kapalı; F/G → 400 açıklayıcı mesaj | | `NOT_RUN` | `AUTOMATED_PASS` (API) | `uat_05_*.png/json` | | |
+| UAT-06 | CP-SAT çözümü ve FEASIBLE/OPTIMAL ayrımı | Web: `VALID`; API büyük fixture 1 s → `FEASIBLE`, `PROVEN_OPTIMAL` **değil** | | `NOT_RUN` | `AUTOMATED_PASS` (API) | `uat_06_*.png/json` | | |
+| UAT-07 | Gantt ve kullanım tablosu | Çakışma yok; bloklar odaklanabilir; tablo makine başına doluluk gösterir | | `NOT_RUN` | `UNVERIFIED` (bu görevde; P4/S4 otomatik tarayıcı testi var) | `uat_07_gantt.png` | | |
+| UAT-08 | CSV dışa aktarım | UTF-8 BOM; `machine_id,job_id,start_time,completion_time,duration,time_unit,status`; formül enjeksiyonu yok | | `NOT_RUN` | `UNVERIFIED` (bu görevde; P2-B/S3 testleri var) | `uat_08_schedule.csv` | | |
+| UAT-09 | What-If senaryosu | Web: CNC-2 devre dışı → senaryo etkisi; API A/CNC_02 → 260→630, `worsened` | | `NOT_RUN` | `AUTOMATED_PASS` (API) | `uat_09_*.png/json` | | |
+| UAT-10 | Karşılaştırma ve temel senaryoya dönüş | Karşılaştırma tablosu; `-senaryo.csv` adı; "Temel Senaryoya Dön" sonrası temel çözüm aynı | | `NOT_RUN` | `UNVERIFIED` (bu görevde) | `uat_10_*.png` | | |
+| UAT-11 | Hatalı giriş | What-If'te boş/negatif/`start>=end` istek göndermeden reddedilir; E → 422 | | `NOT_RUN` | `AUTOMATED_PASS` (E, API) | `uat_11_*.png/json` | | |
+| UAT-12 | 503 kapasite | İkinci eşzamanlı istek HTTP 503 `solver_busy`; ilk istek 200; sonra yeni istek 200 | | `NOT_RUN` | `AUTOMATED_PASS` | `uat_12_*.log` | | |
+| UAT-13 | 504 timeout | ≈2 s'de HTTP 504 `solver_timeout`, `details.status=TIMEOUT`; çözüm gövdesi yok | | `NOT_RUN` | `AUTOMATED_PASS` | `uat_13_*.log` | | |
+| UAT-14 | 507 kaynak limiti | 128 MiB'de < 5 s içinde HTTP 507 `solver_resource_limit`; bozuk çözüm yok | | `NOT_RUN` | `AUTOMATED_PASS` | `uat_14_*.log` | | |
+| UAT-15 | İptal (istemci kesmesi) ve temizlik | Kesmeden sonra `qit_solver.http_worker` süreci kalmaz; sonraki istek 200 | | `NOT_RUN` | `AUTOMATED_PASS` (curl kesmesi) | `uat_15_*.log` | | |
+| UAT-16 | Yerel erişim ve veri redaksiyonu | Dinleme yalnız `127.0.0.1`; hata yanıtında stack trace/yol yok | | `NOT_RUN` | `AUTOMATED_PASS` (yanıt gövdeleri) | `uat_16_*.log` | | |
+| UAT-17 | Geri alma (rollback) | Sunucu durur, port boşalır, pilot kopya ve indirilen dosyalar kaldırılır; ana ağaç değişmez | | `NOT_RUN` | `UNVERIFIED` | `uat_17_rollback.log` | | |
+
+---
+
+## 3. Adım Adım Talimatlar
+
+Sunucuyu **Terminal 1**'de açık bırakın; komutları **Terminal 2**'de çalıştırın (`.venv` etkin + §1.2 yardımcıları yapıştırılmış). `E=reports/uat_evidence/p4_r3` kısaltmasını kullanın:
+
+```bash
+E=reports/uat_evidence/p4_r3; F=fixtures/manufacturing_scenarios
+```
+
+### UAT-01 — Kurulum ve başlatma
+Terminal 1:
+```bash
+python scripts/start_local.py 2>&1 | tee reports/uat_evidence/p4_r3/uat_01_start.log
+```
+Terminal 2:
+```bash
+curl -s http://127.0.0.1:8000/health; echo; python -m qit_solver --version; ss -ltnp | grep 8000
+```
+- **EXPECTED:** `{"status":"ok","service":"qit-solver"}`; `QIT Solver 0.1.0`; tek dinleme satırı `127.0.0.1:8000` (`0.0.0.0` **olmamalı**). Tarayıcıda `http://127.0.0.1:8000/` açılır.
+
+### UAT-02 — Fixture A (vardiya + bakım)
+```bash
+qit_body $F/mfg_scenario_a_shift_maintenance.json | qit_post /v1/solve $E/uat_02_a.json
+```
+- **EXPECTED:** `HTTP 200`; `validation_status: VALID`, `objective_name: makespan`, `objective_value: 260`, `solver_status: OPTIMAL`, `proven_optimality_status: PROVEN_OPTIMAL`.
+
+### UAT-03 — Fixture B, C, D
+```bash
+qit_body $F/mfg_scenario_b_multi_op_routing.json | qit_post /v1/solve $E/uat_03_b.json
+qit_body $F/mfg_scenario_c_asymmetric_setup.json | qit_post /v1/solve $E/uat_03_c.json
+qit_body $F/mfg_scenario_d_due_dates_priority.json '{"objective":"min_weighted_tardiness"}' | qit_post /v1/solve $E/uat_03_d.json
+```
+- **EXPECTED:** B → 170, C → 105, D → `objective_name: min_weighted_tardiness`, 30.0; hepsi `VALID` + `OPTIMAL`.
+- **Dikkat:** D için `objective` verilmezse varsayılan amaç **makespan**'dır (sonuç 115); bu beklenen davranıştır, ağırlıklı gecikme testi değildir.
+
+### UAT-04 — Web'de dosya yükleme
+1. Tarayıcıda **Üretim işlerini makinelere planla** kartı → **Excel / CSV yükle** → Dosya biçimi **Mevcut v1**.
+2. **Makine CSV şablonunu indir** ve **Üretim işleri CSV şablonunu indir** bağlantılarıyla iki sentetik dosyayı indirin.
+3. Bu iki dosyayı *Makine CSV* ve *Üretim işleri CSV* alanlarına seçin → **Dosyaları Önizle**.
+- **EXPECTED:** Önizlemede 3 makine (`CNC-1`, `CNC-2`, `Lazer-1`) ve 3 iş (`Parça-A/B/C`); **Verileri İnceledim, Forma Aktar** etkinleşir. Tıklayınca form dolar. Ekran görüntüsü: `uat_04_preview.png`.
+
+### UAT-05 — Şema/veri hata mesajları
+1. İndirdiğiniz `jobs` CSV'sinin bir kopyasında ilk satırdaki `name` başlığını `nmae` yapın; UAT-04'teki gibi önizleyin.
+   - **EXPECTED:** `jobs.csv, satır 1: Başlıklar tam ve sırayla şu alanlar olmalıdır: name, processing_times, eligible_machines.` benzeri mesaj; onay düğmesi **kapalı**.
+2. API negatifleri:
+```bash
+qit_body $F/mfg_scenario_f_invalid_precedence_cycle.json | qit_post /v1/solve $E/uat_05_f.json
+qit_body $F/mfg_scenario_g_invalid_setup_transition.json | qit_post /v1/solve $E/uat_05_g.json
+```
+   - **EXPECTED:** ikisi de `HTTP 400`, `INVALID_PROBLEM`; F mesajı `Precedence cycle detected: OP_1 -> OP_2 -> OP_3 -> OP_1`, G mesajı eksik `FAMILY_B → FAMILY_A` geçişini adlandırır. Çözüm gövdesi yok.
+
+### UAT-06 — CP-SAT çözümü ve FEASIBLE/OPTIMAL ayrımı
+1. Web: UAT-04 formuyla (veya **Örnek Yükle**) **Problemi Doğrula** → **Çöz**. **EXPECTED:** sonuçta `VALID`; Gantt ve **Çizelgeyi İndir (CSV)** görünür. Ekran görüntüsü `uat_06_web.png`.
+2. API, büyük fixture, 1 s limit:
+```bash
+qit_body fixtures/pilot_uat/pilot_large_feasible_120x8.json '{"cp_sat":{"time_limit":1}}' | qit_post /v1/solve $E/uat_06_feasible.json
+```
+   - **EXPECTED:** `HTTP 200`, `VALID`, `solver_status: FEASIBLE`, `proven_optimality_status: FEASIBLE` (≠ `PROVEN_OPTIMAL`), `optimality_gap > 0`. Sonuç geçerli bir çizelgedir ama **optimal olduğu kanıtlanmamıştır**; arayüz/rapor bunu "optimal" diye sunmamalıdır. (Çok hızlı bir makinede nadiren `OPTIMAL` dönebilir; o durumda ACTUAL'a yazın, `FAIL` saymayın.)
+
+### UAT-07 — Gantt ve kullanım tablosu
+UAT-06/1 sonucu üzerinde:
+- **EXPECTED:** Her makine satırında bloklar çakışmaz; `Tab` ile bloklara odaklanılır ve iş adı/süre okunur; kullanım tablosu (`#gantt-utilization-table`) her makine için çalışma süresi ve doluluk % gösterir; `NaN`/`Infinity` görünmez. Ekran görüntüsü `uat_07_gantt.png`.
+
+### UAT-08 — CSV dışa aktarım
+**Çizelgeyi İndir (CSV)** → dosyayı `$E/uat_08_schedule.csv` olarak kaydedin:
+```bash
+head -c 3 $E/uat_08_schedule.csv | od -An -tx1; head -3 $E/uat_08_schedule.csv
+```
+- **EXPECTED:** ilk baytlar `ef bb bf` (BOM); başlık `machine_id,job_id,start_time,completion_time,duration,time_unit,status`; satırlar `machine_id`, `start_time` sırasında. Excel/LibreOffice'te açınca hiçbir hücre formül olarak çalışmaz.
+
+### UAT-09 — What-If senaryosu
+1. Web (UAT-06/1 çözülmüş haldeyken): What-If panelinde hedef **CNC-2**, **Makineyi devre dışı bırak** → **Senaryoyu Çöz**. **EXPECTED:** "Senaryo Etkisi" bölümü ve karşılaştırma tablosu; temel çözüm silinmez. Ekran görüntüsü `uat_09_web.png`.
+2. API, fixture A'da CNC_02 arızası:
+```bash
+qit_body $F/mfg_scenario_a_shift_maintenance.json '{"operation":{"type":"machine_unavailable","machine":"CNC_02"}}' | qit_post /v1/decision/scenario $E/uat_09_a_cnc02.json
+```
+   - **EXPECTED:** `HTTP 200`, `impact_before: 260`, `impact_after: 630`, `impact_direction: worsened`.
+
+### UAT-10 — Karşılaştırma ve temel senaryoya dönüş
+1. Senaryo açıkken **Çizelgeyi İndir (CSV)** → dosya adı `-senaryo.csv` ile biter.
+2. **Temel Senaryoya Dön** (`#restore-baseline`) → durum satırında "Temel senaryo gösteriliyor"; yeniden indirilen CSV adı `-senaryo` **içermez** ve içeriği UAT-08 dosyasıyla aynıdır:
+```bash
+cmp $E/uat_08_schedule.csv <yeniden-indirilen-temel.csv> && echo AYNI
+```
+- **EXPECTED:** `AYNI`. Ekran görüntüsü `uat_10_restore.png`.
+
+### UAT-11 — Hatalı giriş
+1. Web What-If'te sırayla: teslim tarihi alanını **boş** bırakın; `   ` (boşluk); `-5`; bakım penceresinde başlangıç ≥ bitiş. **EXPECTED:** her biri alan yanında Türkçe hata ile reddedilir, temel çözüm değişmez.
+2. API çözümsüz model:
+```bash
+qit_body $F/mfg_scenario_e_infeasible_tight_horizon.json | qit_post /v1/solve $E/uat_11_e.json
+```
+   - **EXPECTED:** `HTTP 422`, `NO_FEASIBLE_SCHEDULE`, `Tam arama uygulanabilir çizelge bulamadı.`; çözüm gövdesi yok.
+
+### UAT-12 — 503 kapasite (geçici `MAX_ACTIVE=1`)
+Terminal 1'de sunucuyu `Ctrl+C` ile durdurun ve test için yeniden başlatın (limit **gevşetilmiyor**, daraltılıyor):
+```bash
+QIT_HTTP_SOLVER_MAX_ACTIVE=1 python scripts/start_local.py 2>&1 | tee reports/uat_evidence/p4_r3/uat_12_server.log
+```
+Terminal 2:
+```bash
+qit_body fixtures/pilot_uat/pilot_large_feasible_120x8.json '{"cp_sat":{"time_limit":10}}' > /tmp/qit_large10.json
+(qit_post /v1/solve $E/uat_12_first.json < /tmp/qit_large10.json &) ; sleep 1; qit_body $F/mfg_scenario_a_shift_maintenance.json | qit_post /v1/solve $E/uat_12_second.json
+```
+~10 s bekleyin, sonra:
+```bash
+qit_body $F/mfg_scenario_a_shift_maintenance.json | qit_post /v1/solve $E/uat_12_after.json
+```
+- **EXPECTED:** ikinci istek hemen `HTTP 503`, `solver_busy`, `Çözücü kapasitesi dolu. Lütfen tekrar deneyin.`; ilk istek ~10 s'de `HTTP 200`; son istek `HTTP 200` (kapasite iade edildi). Kuyruk yoktur.
+
+### UAT-13 — 504 timeout (geçici 2 s)
+Sunucuyu durdurup:
+```bash
+QIT_HTTP_SOLVER_TIMEOUT_SECONDS=2 python scripts/start_local.py 2>&1 | tee reports/uat_evidence/p4_r3/uat_13_server.log
+```
+```bash
+qit_post /v1/solve $E/uat_13_timeout.json < /tmp/qit_large10.json
+```
+- **EXPECTED:** ≈2 s'de `HTTP 504`, `solver_timeout`, `Çözüm için ayrılan süre doldu. Yeniden deneyin.`; çözüm gövdesi yok. Ardından `ps -eo pid,args | grep '[h]ttp_worker' || echo "worker yok"` → `worker yok`.
+
+### UAT-14 — 507 kaynak limiti (izin verilen en düşük 128 MiB)
+```bash
+QIT_HTTP_SOLVER_MEMORY_MB=128 python scripts/start_local.py 2>&1 | tee reports/uat_evidence/p4_r3/uat_14_server.log
+```
+```bash
+qit_body $F/mfg_scenario_a_shift_maintenance.json | qit_post /v1/solve $E/uat_14_507.json
+```
+- **EXPECTED:** 5 s'den kısa sürede `HTTP 507`, `solver_resource_limit`, `Çözüm bellek sınırını aştı.`; 504 **olmamalı**. Sonucu 504 veya askıda kalma ise `FAIL` yazın ve [Issue #96](https://github.com/itopall/QIT/issues/96)'ya sürüm bilgisiyle bildirin (`python -c "import numpy,ortools,sys;print(sys.version,numpy.__version__,ortools.__version__)"`). 128 MiB'in altına inmeyin (yapılandırma reddeder).
+- Testten sonra sunucuyu **varsayılan** ayarlarla (`python scripts/start_local.py`) yeniden başlatın.
+
+### UAT-15 — İptal (istemci kesmesi) ve temizlik
+```bash
+curl -s --max-time 2 -X POST http://127.0.0.1:8000/v1/solve -H 'Content-Type: application/json' --data-binary @/tmp/qit_large10.json; echo "curl rc=$?"
+sleep 1; ps -eo pid,args | grep '[h]ttp_worker' || echo "worker yok"
+qit_body $F/mfg_scenario_a_shift_maintenance.json | qit_post /v1/solve $E/uat_15_after.json
+```
+- **EXPECTED:** `curl rc=28` (istemci 2 s'de kesti); `worker yok`; son istek `HTTP 200`.
+- Web karşılığı: büyük bir çözüm sürerken sekmeyi kapatın, yeniden açın; arayüz normal çalışır.
+- **Bilinen gözlem:** kesme anında sunucu logunda `ERROR: Exception in ASGI application … CancelledError` traceback'i görünür. Bu, iptalin sunucu tarafında işlendiğini gösterir; istemciye veri gitmez. Log dosyasını paylaşmadan önce yine de redakte edin.
+
+### UAT-16 — Yerel erişim ve veri redaksiyonu
+```bash
+ss -ltnp | grep 8000
+grep -l -E 'Traceback|File "/' $E/*.json || echo "yanıtlarda stack trace yok"
+```
+- **EXPECTED:** yalnız `127.0.0.1:8000`; `yanıtlarda stack trace yok`. Paylaşılacak log/CSV'lerde kullanıcı adı, ev dizini yolu ve makine adı gibi bilgileri `<REDACTED>` ile değiştirin.
+
+### UAT-17 — Geri alma (rollback)
+Önce kanıt klasörünü pilot kopyanın dışına alın (kopya silinince klasör de silinir):
+```bash
+cp -r reports/uat_evidence/p4_r3 ~/qit_p4_r3_uat_evidence
+```
+```bash
+pkill -f 'scripts/start_local.py' ; sleep 1; ss -ltnp | grep 8000 || echo "port bos"
+deactivate; cd /home/vest; git -C /home/vest/QIT worktree remove --force /home/vest/QIT-worktrees/pilot-uat-run
+git -C /home/vest/QIT status --short | wc -l
+```
+- **EXPECTED:** `port bos`; pilot kopyası silinir; ana ağaç satır sayısı UAT öncesiyle aynı. Tarayıcının indirme klasörüne düşen sentetik CSV'ler kanıt olarak saklanmayacaksa silinir.
+
+---
+
+## 4. Otomatik Kanıt ile Gerçek Kullanım Kanıtının Ayrımı
+
+Aşağıdaki kanıtlar **test kapsamıdır**; insan operatörün gerçek kullanımını kanıtlamaz.
+
+| Alan | Mevcut otomatik kanıt | Tür | Bu rehberdeki karşılık |
+| :--- | :--- | :--- | :--- |
+| Entegrasyon/HTTP fixture A–G | `tests/test_p4_s1_manufacturing_scenarios.py`, `tests/test_p4_s4_operator_gantt_whatif.py`; bu görevde gerçek uvicorn smoke ([kanıt](../reports/p4_r3_pilot_uat_smoke_evidence.json)) | `AUTOMATED_PASS` | UAT-02/03/05/11 |
+| Gantt/What-If tarayıcı akışı | `tests/test_p4_s4_operator_gantt_whatif.py::test_browser_e2e_production_operator_journey` (headless Chrome) | `AUTOMATED_PASS` (önceki PR #93) | UAT-06/07/09/10 |
+| CSV dışa aktarım ve formül koruması | `tests/test_scheduling_csv_export.py`, `tests/test_p2b_s3_scheduling_e2e.py` | `AUTOMATED_PASS` (önceki PR #27/#93) | UAT-08 |
+| 503/504/507 sözleşmesi | `tests/test_http_worker_reliability.py`; bu görevde gerçek uvicorn smoke | `AUTOMATED_PASS` | UAT-12/13/14 |
+| G3b disconnect | gerçek uvicorn + loopback TCP kapatma, **mock worker süreç ağacı** ([P4/R1](reports/P4_R1_ISSUE25_ROOT_CAUSE_AND_DISCONNECT_CLOSURE.md)) | `INTEGRATION_PASS` | UAT-15 |
+| Gerçek CP-SAT hesaplaması sürerken bağlantı kopması | bu görevde curl `--max-time 2` ile tek koşu; otomatik regresyon testi yok | `NOT_RUN` (regresyon) / tek smoke gözlemi | UAT-15 |
+| Performans | [`reports/p4_s2_scale_benchmark.md`](../reports/p4_s2_scale_benchmark.md) | Benchmark | — |
+| İnsan operatör UAT (G11) | — | **`NOT_RUN`** | UAT-01…17 |
+
+---
+
+## 5. Pilot Kabul Kararı (READY / CONDITIONAL / BLOCKED)
+
+Karar yalnızca **kontrollü yerel tek-operatör pilotu** içindir; üretim kararı değildir.
+
+| Karar | Koşul |
+| :--- | :--- |
+| `READY` (kontrollü pilot) | UAT-01…17'nin tamamı insan tarafından `PASS`; kanıt dosyaları var; Issue #96 riski kabul edilmiş/izleniyor; ChatGPT incelemesi ve insanın açık onayı |
+| `CONDITIONAL` | Herhangi bir satır `NOT_RUN`, veya yalnız düşük etkili kozmetik `FAIL` (ör. metin/hizalama) var ve geçici çözümü yazılı |
+| `BLOCKED` | UAT-02, 03, 06, 11, 12, 13, 14, 15 veya 16'dan biri `FAIL`; veya yanlış/bozuk çözüm `VALID` gösterildi; veya `FEASIBLE` sonuç optimal olarak sunuldu; veya sunucu `127.0.0.1` dışına açıldı |
+
+**Güncel karar: `CONDITIONAL`** — gerekçe: insan UAT (G11) `NOT_RUN`; Issue #96 OPEN. Ajan smoke'u kararı değiştirmez.
+
+### Pilot sınırları (değiştirilmez)
+
+| Sınır | Değer |
+| :--- | :--- |
+| Erişim | yalnız `127.0.0.1` (yerel) |
+| Uvicorn | tek süreç, tek worker |
+| Eşzamanlı çözücü alt süreci | en fazla 2 (`QIT_HTTP_SOLVER_MAX_ACTIVE=2`), kuyruk yok → 503 |
+| Bellek | alt süreç başına 512 MiB `RLIMIT_AS` (izinli alt sınır 128 MiB) |
+| Süre | varsayılan 30 s, üst sınır 120 s |
+| Hata kodları | 400 `INVALID_PROBLEM`, 422 `NO_FEASIBLE_SCHEDULE`/`solver_validation_failed`, 503 `solver_busy`, 504 `solver_timeout`, 507 `solver_resource_limit`; yanıtlarda stack trace yok |
+
+### Açık artık risk — Issue #96
+OpenBLAS'ın düşük `RLIMIT_AS` altında ENOMEM döngüsü üçüncü taraf kusurudur. Bu ortamda uçurum 80–104 MiB'de ölçüldü (128 MiB alt sınırına ~24 MiB pay); farklı numpy/OpenBLAS/OR-Tools/CPython sürümlerinde kayabilir (**HYPOTHESIS**). Pilotta varsayılan 512 MiB kullanın; UAT-14 sonucu kendi ortamınızın erken uyarısıdır.
+
+---
+
+## 6. UAT Sonrası Ne Yapılır
+
+1. Matrisi doldurun; kanıtları redakte edin.
+2. Doldurulmuş matrisi ve kanıt listesini [Issue #66](https://github.com/itopall/QIT/issues/66)'ya yorum olarak ekleyin (gerçek veri yok).
+3. `FAIL` satırları için ayrı issue açın (adım no, EXPECTED, ACTUAL, git SHA).
+4. Pilot kararı yalnızca ChatGPT incelemesi + insan onayıyla güncellenir; ajan `READY` yazmaz.
