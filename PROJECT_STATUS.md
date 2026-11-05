@@ -4,7 +4,9 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
-- [ ] [P4/S4] Operatör Gantt/What-If iş akışı, kullanılabilirlik ve kontrollü pilot kabul paketi (Issue #92; Taslak [Pull Request #93](https://github.com/itopall/QIT/pull/93) açık; merge edilmedi; inceleme bekleniyor)
+- [ ] [P4/R3] Tek operatör kontrollü pilot UAT rehberi ve kabul kanıtları (Issue #97; Taslak PR; insan UAT `NOT_RUN`; merge edilmedi; ChatGPT incelemesi ve insan UAT bekleniyor)
+- [x] [P4/R1] Issue #25 128 MiB/504 kök nedeni, lazy qiskit düzeltmesi ve gerçek HTTP disconnect kanıtı (Issue #94; [Pull Request #95](https://github.com/itopall/QIT/pull/95) — MERGED via Commit `d32ea9520240f83f0d42c64c174acd7afc0c790a`)
+- [x] [P4/S4] Operatör Gantt/What-If iş akışı, kullanılabilirlik ve kontrollü pilot kabul paketi (Issue #92; [Pull Request #93](https://github.com/itopall/QIT/pull/93) — MERGED via Commit `6919d5bc43b31099ae8c85a4d8ad414805781c76`)
 - [x] [P4/S3] HTTP worker güvenilirliği, 128 MiB hata kök nedeni ve kontrollü pilot kapıları (Issue #90; [Pull Request #91](https://github.com/itopall/QIT/pull/91) — MERGED via Commit `15b30fcb2b429e767d84dd3eeb54bc8c260712fc`)
 - [x] [P4/S2] Ölçek, performans, bağımsız oracle ve CP-SAT çözüm kalitesi kıyaslamaları (Issue #88; [Pull Request #89](https://github.com/itopall/QIT/pull/89) — MERGED via Commit `091a96c45c970ed583ad7be6a9013732d72e8da8`)
 - [x] [P4/S1] Gerçekçi sentetik üretim senaryoları, deterministik kabul testleri ve operatör UAT hazırlığı (Issue #86; [Pull Request #87](https://github.com/itopall/QIT/pull/87) — MERGED via Commit `d02b0753a903f73bcb429aa98c898937a12c00bc`)
@@ -22,8 +24,8 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Eksik
 
-- [ ] [Kusur] 128 MiB HTTP çözücü sınırında 504 timeout kusuru (Issue #25; OPEN — P4/R1 [Issue #94](https://github.com/itopall/QIT/issues/94) Draft PR'ında kök neden PROVEN: eager qiskit importu + OpenBLAS `blas_memory_alloc` çıkışsız ENOMEM döngüsü; tarihsel 504 baz kodda yeniden üretildi, düzeltmede 128 MiB → deterministik 507; kapanış insan onayına bağlı, otomatik kapatma yok)
-- [ ] [Pilot Hazırlığı] Solver MVP pilot hazırlığı koşullu (CONDITIONAL; Issue #66) — G1–G10 kapıları PASS, G11 (İnsan Operatör UAT) NOT_RUN; yalnızca localhost/tek worker/512 MiB limitlerinde kontrollü dağıtıma uygun; tam üretim/canlı dağıtıma hazır değil
+- [x] [Kusur] 128 MiB HTTP çözücü sınırında 504 timeout kusuru (Issue #25 CLOSED — PR #95; artık OpenBLAS riski Issue #96'da OPEN olarak izleniyor)
+- [ ] [Pilot Hazırlığı] Solver MVP pilot hazırlığı koşullu (CONDITIONAL; Issue #66) — G1–G10 kapıları PASS, G3b INTEGRATION_PASS (mock worker süreç ağacı), G11 (İnsan Operatör UAT) NOT_RUN — tek operatör rehberi: `docs/PILOT_SINGLE_OPERATOR_UAT_TR.md`; yalnızca localhost/tek worker/512 MiB limitlerinde kontrollü dağıtıma uygun; tam üretim/canlı dağıtıma hazır değil
 
 ## Yol haritası
 

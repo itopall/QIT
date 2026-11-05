@@ -6,6 +6,7 @@ Bu belge, QIT Solver MVP paralel makine çizelgeleme modülünün (`parallel_mac
 > **Sentetik Veri ve UAT Durum Beyanı:**
 > - Bu kılavuzdaki tüm test senaryoları deterministik ve **sentetik** (`SYNTHETIC_ANONYMIZED`, `seed: 42`) olarak hazırlanmıştır; hiçbir canlı fabrika veya müşteri verisi içermez.
 > - Sistem herhangi bir ERP sistemine otomatik yazma yapmaz; otomatik iş emri dispatch yetkisi yoktur.
+> - **Tek operatör pilotu için güncel ve komutları doğrulanmış rehber:** [`PILOT_SINGLE_OPERATOR_UAT_TR.md`](PILOT_SINGLE_OPERATOR_UAT_TR.md) (P4/R3, Issue #97). Bu belge P4/S4 arka plan kılavuzu olarak korunur.
 > - **İnsan Operatör UAT Durumu: `NOT_RUN`**. Bu kılavuz, insan operatörler ve fabrika planlamacıları tarafından sahada uygulanacak denetlenebilir ve eyleme dönüştürülebilir kontrol listesini tanımlar. Tarayıcı veya saha ortamında henüz insan operatör testi yürütülmemiştir; uydurma kullanıcı gözlemi veya varsayımsal doğrulama beyanı yapılmaz.
 
 ---
@@ -34,7 +35,7 @@ Senaryo dosyaları `fixtures/manufacturing_scenarios/` dizininde JSON formatınd
 1. **Senaryo A (`mfg_scenario_a_shift_maintenance.json`):** Vardiya takvimi ve planlı önleyici bakım (2 vardiya [0-480, 540-1020], CNC_01 [240, 300] ve CNC_02 [600, 660] bakım).
 2. **Senaryo B (`mfg_scenario_b_multi_op_routing.json`):** Alternatif makineler ve 3 operasyonlu rota (Kaba Freze -> Isıl İşlem -> Taşlama).
 3. **Senaryo C (`mfg_scenario_c_asymmetric_setup.json`):** Asimetrik hazırlık süreleri (Alüminyum, Çelik, Titanyum geçişleri) ve ilk setup.
-4. **Senaryo D (`mfg_scenario_d_due_dates_priority.json`):** Müşteri teslim tarihleri ve VIP/Acil öncelik ağırlıkları (`min_weighted_tardiness`).
+4. **Senaryo D (`mfg_scenario_d_due_dates_priority.json`):** Müşteri teslim tarihleri ve VIP/Acil öncelik ağırlıkları (`min_weighted_tardiness`). İstek gövdesinde `"objective": "min_weighted_tardiness"` verilmelidir; verilmezse varsayılan amaç makespan'dır (sonuç 115, ağırlıklı gecikme 30.0 değil).
 5. **Senaryo E (`mfg_scenario_e_infeasible_tight_horizon.json`):** Dar horizon ve bakım nedeniyle çözümsüzlük (Negatif / Infeasible).
 6. **Senaryo F (`mfg_scenario_f_invalid_precedence_cycle.json`):** Döngüsel rota hatası (Negatif / Fail-closed).
 7. **Senaryo G (`mfg_scenario_g_invalid_setup_transition.json`):** Eksik hazırlık geçiş matrisi (Negatif / Fail-closed).
@@ -120,7 +121,7 @@ Aşağıdaki kontrol listesi insan operatör tarafından sahada test edilecek 8 
 | **UAT-04** | Senaryo D: Ağırlıklı gecikme minimizasyonu | Yerel sunucu aktif | VIP işler önceliklidir; gecikme cezası minimize edilir | `NOT_RUN` | `reports/uat_evidence/uat_04_due_dates_priority.png` | Sayfa yenileme (`F5`) | İnsan Operatör |
 | **UAT-05** | Senaryo E: Infeasible kısıt tepkisi | Yerel sunucu aktif | Fail-closed ret (HTTP 422); orijinal model bozulmaz | `NOT_RUN` | `reports/uat_evidence/uat_05_infeasible_fail_closed.png` | Sayfa yenileme (`F5`) | İnsan Operatör |
 | **UAT-06** | Senaryo F: Döngüsel rota girdi validasyonu | Yerel sunucu aktif | HTTP 400 ve döngü düğüm tespiti raporlanır | `NOT_RUN` | `reports/uat_evidence/uat_06_precedence_cycle.png` | Sayfa yenileme (`F5`) | İnsan Operatör |
-| **UAT-07** | What-If CNC_02 arıza simülasyonu | Senaryo A çözülmüş | Kalan makinede feasible çözüm; vardiya molası ve bakım kısıtıyla makespan 630 dk (+370 dk fark) | `NOT_RUN` | `reports/uat_evidence/uat_07_whatif_cnc02_breakdown.png` | `#restore-baseline` butonu | İnsan Operatör |
+| **UAT-07** | What-If CNC_02 arıza simülasyonu | Senaryo A, API `/v1/decision/scenario` ile (web What-If paneli fixture JSON'u yükleyemez; webde örnek veride `CNC-2` kullanılır) | Kalan makinede feasible çözüm; vardiya molası ve bakım kısıtıyla makespan 630 dk (+370 dk fark) | `NOT_RUN` | `reports/uat_evidence/uat_07_whatif_cnc02_breakdown.png` | `#restore-baseline` butonu | İnsan Operatör |
 | **UAT-08** | CSV Dışa Aktarım ve Formül Koruması | Çözüm tamamlanmış | UTF-8 BOM, tırnak koruması ve doğru süreler | `NOT_RUN` | `reports/uat_evidence/uat_08_csv_export_verification.png` | İndirilen dosyayı sil | İnsan Operatör |
 
 ---
