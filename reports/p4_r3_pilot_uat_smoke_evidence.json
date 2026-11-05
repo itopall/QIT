@@ -16,7 +16,7 @@
     "server": "python3 scripts/start_local.py --port 8765 (127.0.0.1, tek surec)",
     "data": "SYNTHETIC_ANONYMIZED fixtures only"
   },
-  "helpers": "docs/PILOT_SINGLE_OPERATOR_UAT_TR.md bolum 1.2 qit_body/qit_post tanimlari rehberden birebir cikarilip calistirildi",
+  "helpers": "docs/PILOT_SINGLE_OPERATOR_UAT_TR.md bolum 1.2 qit_body/qit_post tanimlari rehberden birebir cikarilip calistirildi; PR #98 REWORK: qit_port_free/qit_server_gate ayni bolumden birebir cikarilip calistirildi",
   "results": [
     {"uat": "UAT-01", "check": "GET /health + dinleme adresi", "observed": "{\"status\":\"ok\",\"service\":\"qit-solver\"}; LISTEN 127.0.0.1:8765", "status": "AUTOMATED_PASS"},
     {"uat": "UAT-02", "fixture": "mfg_scenario_a_shift_maintenance", "observed": "HTTP 200 VALID makespan 260 OPTIMAL PROVEN_OPTIMAL gap 0.0", "status": "AUTOMATED_PASS"},
@@ -39,7 +39,8 @@
     {"uat": "UAT-07", "observed": null, "status": "UNVERIFIED", "note": "Bu kosuda tarayici kullanilmadi; P4/S4 headless tarayici testi mevcut"},
     {"uat": "UAT-08", "observed": null, "status": "UNVERIFIED", "note": "Bu kosuda tarayici kullanilmadi; CSV export testleri mevcut"},
     {"uat": "UAT-10", "observed": null, "status": "UNVERIFIED", "note": "Bu kosuda tarayici kullanilmadi"},
-    {"uat": "UAT-17", "observed": null, "status": "UNVERIFIED", "note": "Rollback insan tarafindan yurutulecek"}
+    {"uat": "UAT-17", "observed": null, "status": "UNVERIFIED", "note": "Rollback insan tarafindan yurutulecek"},
+    {"uat": "UAT-13→14→15 sunucu gecisi", "observed": {"uat13_gate": "SUNUCU KAPISI OK [QIT_HTTP_SOLVER_TIMEOUT_SECONDS=2]", "uat13": "HTTP 504 solver_timeout 2.01 s", "uat14_ctrl_c_forgotten": "qit_port_free -> PORT DOLU; yeni 128 MiB sunucu rc=2 'QIT başlatılamadı'; qit_server_gate FAIL; istek gonderilmedi (cikti dosyasi yok)", "uat14_gate": "SUNUCU KAPISI OK [QIT_HTTP_SOLVER_MEMORY_MB=128]", "uat14": "HTTP 507 solver_resource_limit 0.18 s", "uat15_gate": "SUNUCU KAPISI OK [varsayilan]", "uat15": "curl rc=28; worker yok; HTTP 200 makespan 260 OPTIMAL", "after_stop": "port bos"}, "status": "AUTOMATED_PASS", "note": "PR #98 REWORK: rehber bolum 1.2 qit_port_free/qit_server_gate ve UAT-13/14/15 bloklari birebir, gercek start_local.py ile (PORT=18731) calistirildi; regresyon tests/test_p4_r3_single_operator_uat.py::test_guide_gate_blocks_requests_when_new_server_cannot_bind"}
   ],
   "not_run": [
     "Insan operator UAT (G11) UAT-01..UAT-17",

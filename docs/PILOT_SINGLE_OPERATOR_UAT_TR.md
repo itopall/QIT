@@ -64,6 +64,43 @@ qit_post() { curl -s -o "$2" -w 'HTTP %{http_code}  %{time_total}s\n' -X POST "h
 
 Kullanım örneği: `qit_body fixtures/manufacturing_scenarios/mfg_scenario_a_shift_maintenance.json | qit_post /v1/solve reports/uat_evidence/p4_r3/uat_02_a.json`
 
+**Sunucu geçişi yardımcıları (UAT-12…15 için zorunlu).** UAT-12, 13, 14 ve UAT-14 sonrası varsayılana dönüş, sunucuyu farklı bir yapılandırmayla yeniden başlatır. Eski sunucu açık kalırsa yeni sunucu `127.0.0.1:8000`'e bağlanamaz (`QIT başlatılamadı: … adresi kullanılamıyor`) ve Terminal 2'nin isteği **eski yapılandırmaya** gider (ör. UAT-14'te 507 yerine yanıltıcı 504). Bunu önlemek için:
+
+- `qit_port_free` — port boşsa `port 8000 bos` yazar; doluysa `PORT 8000 DOLU — DURUN` yazar ve hata döner.
+- `qit_server_gate <sunucu-logu> [BEKLENEN_DEGISKEN=deger ...]` — (1) logda `QIT running at http://127.0.0.1:8000` satırı olduğunu ve `QIT başlatılamadı` (port bind hatası) olmadığını, (2) portu dinleyen **tek** süreç olduğunu, (3) o sürecin `QIT_HTTP_SOLVER_*` ortam değişkenlerinin **tam olarak** beklenenle aynı olduğunu (hiç değişken verilmezse: hiçbiri tanımlı olmamalı = varsayılan), (4) `/health` → `"status":"ok"` olduğunu doğrular. Hepsi sağlanırsa `SUNUCU KAPISI OK` yazar; aksi halde `SUNUCU KAPISI FAIL — DURUN` yazar ve hata döner.
+
+```bash
+qit_port_free() {
+  local p="${PORT:-8000}"
+  if ss -Htln "sport = :$p" | grep -q .; then
+    echo "PORT $p DOLU — DURUN: Terminal 1'de eski sunucuyu Ctrl+C ile kapatin, sonra tekrar deneyin." >&2; return 1
+  fi
+  echo "port $p bos"
+}
+qit_server_gate() {
+  local log="$1" p="${PORT:-8000}" want got pid i; shift
+  want=$(printf '%s\n' "$@" | grep . | sort)
+  for i in $(seq 1 40); do curl -s -m 2 "http://127.0.0.1:$p/health" 2>/dev/null | grep -q '"status":"ok"' && break; sleep 0.5; done
+  if [ ! -f "$log" ] || ! grep -q "QIT running at http://127.0.0.1:$p" "$log" || grep -q 'QIT başlatılamadı' "$log"; then
+    echo "SUNUCU KAPISI FAIL — DURUN: $log yeni sunucunun $p portunda basladigini gostermiyor (port bind hatasi?). Istek GONDERMEYIN." >&2; return 1
+  fi
+  pid=$(ss -Htlnp "sport = :$p" | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u)
+  if [ -z "$pid" ] || [ "$(printf '%s\n' "$pid" | wc -l)" -ne 1 ] || [ ! -r "/proc/$pid/environ" ]; then
+    echo "SUNUCU KAPISI FAIL — DURUN: $p portunu dinleyen tek ve okunabilir surec yok [${pid:-yok}]. Istek GONDERMEYIN." >&2; return 1
+  fi
+  got=$(tr '\0' '\n' < "/proc/$pid/environ" | grep '^QIT_HTTP_SOLVER_' | sort)
+  if [ "$got" != "$want" ]; then
+    echo "SUNUCU KAPISI FAIL — DURUN: dinleyen sunucu (pid $pid) yapilandirmasi [${got:-varsayilan}], beklenen [${want:-varsayilan}]. Istek GONDERMEYIN." >&2; return 1
+  fi
+  if ! curl -s -m 3 "http://127.0.0.1:$p/health" | grep -q '"status":"ok"'; then
+    echo "SUNUCU KAPISI FAIL — DURUN: /health ok degil." >&2; return 1
+  fi
+  echo "SUNUCU KAPISI OK: pid=$pid port=$p yapilandirma=[${want:-varsayilan}]"
+}
+```
+
+Kural: UAT-12…15'teki **her istek bloğu** `qit_server_gate … && { … }` biçimindedir; kapı `FAIL` derse blok hiç istek göndermez. Bu durumda adımı `BLOCKED` işaretleyin, Terminal 1'deki hatayı log ile kaydedin ve geçişi baştan (Ctrl+C → `qit_port_free` → başlat → kapı) tekrarlayın. Kapıyı **atlamayın** ve komutu kapısız elle yazmayın.
+
 ### 1.3 Fixture envanteri (hepsi sentetik)
 
 | Dosya | Amaç | Beklenen |
@@ -202,48 +239,90 @@ qit_body $F/mfg_scenario_e_infeasible_tight_horizon.json | qit_post /v1/solve $E
    - **EXPECTED:** `HTTP 422`, `NO_FEASIBLE_SCHEDULE`, `Tam arama uygulanabilir çizelge bulamadı.`; çözüm gövdesi yok.
 
 ### UAT-12 — 503 kapasite (geçici `MAX_ACTIVE=1`)
-Terminal 1'de sunucuyu `Ctrl+C` ile durdurun ve test için yeniden başlatın (limit **gevşetilmiyor**, daraltılıyor):
+**Sunucu geçişi (varsayılan → `MAX_ACTIVE=1`).** Bu adımda limit **gevşetilmiyor**, daraltılıyor.
+1. Terminal 1'de çalışan sunucuyu `Ctrl+C` ile durdurun ve kabuk istemine dönmesini bekleyin.
+2. Terminal 2'de portun boşaldığını doğrulayın; `PORT 8000 DOLU — DURUN` görürseniz 1. adımı tekrarlayın, **devam etmeyin**:
+```bash
+qit_port_free
+```
+3. Terminal 1'de yeni yapılandırmayla başlatın:
 ```bash
 QIT_HTTP_SOLVER_MAX_ACTIVE=1 python scripts/start_local.py 2>&1 | tee reports/uat_evidence/p4_r3/uat_12_server.log
 ```
-Terminal 2:
+4. Terminal 2 (kapı geçmezse hiçbir istek gönderilmez):
 ```bash
+qit_server_gate $E/uat_12_server.log QIT_HTTP_SOLVER_MAX_ACTIVE=1 && {
 qit_body fixtures/pilot_uat/pilot_large_feasible_120x8.json '{"cp_sat":{"time_limit":10}}' > /tmp/qit_large10.json
 (qit_post /v1/solve $E/uat_12_first.json < /tmp/qit_large10.json &) ; sleep 1; qit_body $F/mfg_scenario_a_shift_maintenance.json | qit_post /v1/solve $E/uat_12_second.json
+}
 ```
 ~10 s bekleyin, sonra:
 ```bash
+qit_server_gate $E/uat_12_server.log QIT_HTTP_SOLVER_MAX_ACTIVE=1 && {
 qit_body $F/mfg_scenario_a_shift_maintenance.json | qit_post /v1/solve $E/uat_12_after.json
+}
 ```
-- **EXPECTED:** ikinci istek hemen `HTTP 503`, `solver_busy`, `Çözücü kapasitesi dolu. Lütfen tekrar deneyin.`; ilk istek ~10 s'de `HTTP 200`; son istek `HTTP 200` (kapasite iade edildi). Kuyruk yoktur.
+- **EXPECTED:** kapı `SUNUCU KAPISI OK … [QIT_HTTP_SOLVER_MAX_ACTIVE=1]`; ikinci istek hemen `HTTP 503`, `solver_busy`, `Çözücü kapasitesi dolu. Lütfen tekrar deneyin.`; ilk istek ~10 s'de `HTTP 200`; son istek `HTTP 200` (kapasite iade edildi). Kuyruk yoktur.
 
 ### UAT-13 — 504 timeout (geçici 2 s)
-Sunucuyu durdurup:
+**Sunucu geçişi (`MAX_ACTIVE=1` → `TIMEOUT_SECONDS=2`).**
+1. Terminal 1'de UAT-12 sunucusunu `Ctrl+C` ile durdurun.
+2. Terminal 2: `PORT 8000 DOLU — DURUN` görürseniz **devam etmeyin**, 1. adımı tekrarlayın.
+```bash
+qit_port_free
+```
+3. Terminal 1:
 ```bash
 QIT_HTTP_SOLVER_TIMEOUT_SECONDS=2 python scripts/start_local.py 2>&1 | tee reports/uat_evidence/p4_r3/uat_13_server.log
 ```
+4. Terminal 2:
 ```bash
+qit_server_gate $E/uat_13_server.log QIT_HTTP_SOLVER_TIMEOUT_SECONDS=2 && {
 qit_post /v1/solve $E/uat_13_timeout.json < /tmp/qit_large10.json
+}
 ```
-- **EXPECTED:** ≈2 s'de `HTTP 504`, `solver_timeout`, `Çözüm için ayrılan süre doldu. Yeniden deneyin.`; çözüm gövdesi yok. Ardından `ps -eo pid,args | grep '[h]ttp_worker' || echo "worker yok"` → `worker yok`.
+- **EXPECTED:** kapı `SUNUCU KAPISI OK … [QIT_HTTP_SOLVER_TIMEOUT_SECONDS=2]`; ≈2 s'de `HTTP 504`, `solver_timeout`, `Çözüm için ayrılan süre doldu. Yeniden deneyin.`; çözüm gövdesi yok. Ardından `ps -eo pid,args | grep '[h]ttp_worker' || echo "worker yok"` → `worker yok`.
 
 ### UAT-14 — 507 kaynak limiti (izin verilen en düşük 128 MiB)
+**Sunucu geçişi (`TIMEOUT_SECONDS=2` → `MEMORY_MB=128`).** UAT-13 sunucusu açık kalırsa yeni sunucu başlayamaz ve istek 2 s timeout sunucusuna gider; sonuç 507 yerine **yanıltıcı 504** olur. Bu yüzden:
+1. Terminal 1'de UAT-13 sunucusunu `Ctrl+C` ile durdurun.
+2. Terminal 2: `PORT 8000 DOLU — DURUN` görürseniz **devam etmeyin**, 1. adımı tekrarlayın.
+```bash
+qit_port_free
+```
+3. Terminal 1:
 ```bash
 QIT_HTTP_SOLVER_MEMORY_MB=128 python scripts/start_local.py 2>&1 | tee reports/uat_evidence/p4_r3/uat_14_server.log
 ```
+Terminal 1'de `QIT başlatılamadı: 127.0.0.1:8000 adresi kullanılamıyor` görürseniz adım `BLOCKED`'dır: 1. adıma dönün.
+4. Terminal 2:
 ```bash
+qit_server_gate $E/uat_14_server.log QIT_HTTP_SOLVER_MEMORY_MB=128 && {
 qit_body $F/mfg_scenario_a_shift_maintenance.json | qit_post /v1/solve $E/uat_14_507.json
+}
 ```
-- **EXPECTED:** 5 s'den kısa sürede `HTTP 507`, `solver_resource_limit`, `Çözüm bellek sınırını aştı.`; 504 **olmamalı**. Sonucu 504 veya askıda kalma ise `FAIL` yazın ve [Issue #96](https://github.com/itopall/QIT/issues/96)'ya sürüm bilgisiyle bildirin (`python -c "import numpy,ortools,sys;print(sys.version,numpy.__version__,ortools.__version__)"`). 128 MiB'in altına inmeyin (yapılandırma reddeder).
-- Testten sonra sunucuyu **varsayılan** ayarlarla (`python scripts/start_local.py`) yeniden başlatın.
+- **EXPECTED:** kapı `SUNUCU KAPISI OK … [QIT_HTTP_SOLVER_MEMORY_MB=128]`; 5 s'den kısa sürede `HTTP 507`, `solver_resource_limit`, `Çözüm bellek sınırını aştı.`; 504 **olmamalı**. Kapı `OK` verdikten sonra sonuç 504 veya askıda kalma ise `FAIL` yazın ve [Issue #96](https://github.com/itopall/QIT/issues/96)'ya sürüm bilgisiyle bildirin (`python -c "import numpy,ortools,sys;print(sys.version,numpy.__version__,ortools.__version__)"`). Kapı `FAIL` ise sonuç `FAIL` değil `BLOCKED`'dır (istek gönderilmedi). 128 MiB'in altına inmeyin (yapılandırma reddeder).
 
 ### UAT-15 — İptal (istemci kesmesi) ve temizlik
+**Sunucu geçişi (`MEMORY_MB=128` → varsayılan).** UAT-14 testinden sonra:
+1. Terminal 1'de 128 MiB sunucusunu `Ctrl+C` ile durdurun.
+2. Terminal 2: `PORT 8000 DOLU — DURUN` görürseniz **devam etmeyin**, 1. adımı tekrarlayın.
 ```bash
-curl -s --max-time 2 -X POST http://127.0.0.1:8000/v1/solve -H 'Content-Type: application/json' --data-binary @/tmp/qit_large10.json; echo "curl rc=$?"
+qit_port_free
+```
+3. Terminal 1'de **varsayılan** ayarlarla (hiçbir `QIT_HTTP_SOLVER_*` değişkeni olmadan) başlatın:
+```bash
+python scripts/start_local.py 2>&1 | tee reports/uat_evidence/p4_r3/uat_15_server.log
+```
+4. Terminal 2 (kapı argümansız: varsayılan yapılandırma beklenir):
+```bash
+qit_server_gate $E/uat_15_server.log && {
+curl -s --max-time 2 -X POST "http://127.0.0.1:${PORT:-8000}/v1/solve" -H 'Content-Type: application/json' --data-binary @/tmp/qit_large10.json; echo "curl rc=$?"
 sleep 1; ps -eo pid,args | grep '[h]ttp_worker' || echo "worker yok"
 qit_body $F/mfg_scenario_a_shift_maintenance.json | qit_post /v1/solve $E/uat_15_after.json
+}
 ```
-- **EXPECTED:** `curl rc=28` (istemci 2 s'de kesti); `worker yok`; son istek `HTTP 200`.
+- **EXPECTED:** kapı `SUNUCU KAPISI OK … [varsayilan]`; `curl rc=28` (istemci 2 s'de kesti); `worker yok`; son istek `HTTP 200`.
 - Web karşılığı: büyük bir çözüm sürerken sekmeyi kapatın, yeniden açın; arayüz normal çalışır.
 - **Bilinen gözlem:** kesme anında sunucu logunda `ERROR: Exception in ASGI application … CancelledError` traceback'i görünür. Bu, iptalin sunucu tarafında işlendiğini gösterir; istemciye veri gitmez. Log dosyasını paylaşmadan önce yine de redakte edin.
 
@@ -278,6 +357,7 @@ Aşağıdaki kanıtlar **test kapsamıdır**; insan operatörün gerçek kullan�
 | Gantt/What-If tarayıcı akışı | `tests/test_p4_s4_operator_gantt_whatif.py::test_browser_e2e_production_operator_journey` (headless Chrome) | `AUTOMATED_PASS` (önceki PR #93) | UAT-06/07/09/10 |
 | CSV dışa aktarım ve formül koruması | `tests/test_scheduling_csv_export.py`, `tests/test_p2b_s3_scheduling_e2e.py` | `AUTOMATED_PASS` (önceki PR #27/#93) | UAT-08 |
 | 503/504/507 sözleşmesi | `tests/test_http_worker_reliability.py`; bu görevde gerçek uvicorn smoke | `AUTOMATED_PASS` | UAT-12/13/14 |
+| Sunucu geçişi fail-safe (UAT-12→13→14→15) | `tests/test_p4_r3_single_operator_uat.py` (rehber sırası + gerçek `start_local.py` port bind hatasında kapı isteği engeller); bu görevde gerçek uvicorn smoke | `AUTOMATED_PASS` | UAT-12/13/14/15 |
 | G3b disconnect | gerçek uvicorn + loopback TCP kapatma, **mock worker süreç ağacı** ([P4/R1](reports/P4_R1_ISSUE25_ROOT_CAUSE_AND_DISCONNECT_CLOSURE.md)) | `INTEGRATION_PASS` | UAT-15 |
 | Gerçek CP-SAT hesaplaması sürerken bağlantı kopması | bu görevde curl `--max-time 2` ile tek koşu; otomatik regresyon testi yok | `NOT_RUN` (regresyon) / tek smoke gözlemi | UAT-15 |
 | Performans | [`reports/p4_s2_scale_benchmark.md`](../reports/p4_s2_scale_benchmark.md) | Benchmark | — |
