@@ -14,6 +14,7 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 - **Aktif GitHub PR:** [Pull Request #93](https://github.com/itopall/QIT/pull/93) (`[P4/S4] Operatör Gantt/What-If iş akışı, kullanılabilirlik ve kontrollü pilot kabul paketi (#92)`) — **Aktif Taslak (Draft) PR** (ChatGPT REWORK inceleme düzeltmeleri uygulandı; MERGE EDİLMEDİ; ChatGPT ve insan mühendis incelemesi beklenir).
 - **Temel Alınan Git Commit SHA:** `15b30fcb2b429e767d84dd3eeb54bc8c260712fc` (`origin/main` — PR #91 / P4/S3 merge noktası).
 - **Önceki PR #93 İnceleme HEAD SHA:** `4724a20b8bc37ec1e8d2aac64acde3858cac8129` (REWORK öncesi ilk P4/S4 commit'i).
+- **REWORK Kod Düzeltme Commit SHA:** `38140294966fcc09352b56efa68a738f354bca2a` (`fix(p4-s4): gercek app.js gantt zero-makespan/clamp, what-if trim girdi reddi ve PR #93 senkronizasyonu (#92)`).
 - **Önceki Kapanan Kilometre Taşı PR:** [Pull Request #91](https://github.com/itopall/QIT/pull/91) (`[P4/S3] HTTP worker güvenilirliği, 128 MiB hata kök nedeni ve kontrollü pilot kapıları (#90)`) — `main`e squash merge edildi (`15b30fcb2b429e767d84dd3eeb54bc8c260712fc`).
 - **Kapsam ve Sınırlar:**
   - Localhost `127.0.0.1`, tek Uvicorn worker, en fazla 2 solver subprocess (`QIT_HTTP_SOLVER_MAX_ACTIVE=2`), varsayılan 30s (üst sınır 120s), kanıtlanmış varsayılan 512 MiB sanal bellek limitleri korunmuştur.
