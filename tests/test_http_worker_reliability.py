@@ -130,12 +130,22 @@ def test_concurrency_gate_active_capacity_returns_503(monkeypatch):
 
 
 def test_real_concurrent_http_requests_gate_and_cleanup(monkeypatch):
-    """G2 Gate Integration: 2 concurrent HTTP requests, 3rd gets 503, all clean up with 0 slot leak."""
+    """G2 Gate Integration: 2 concurrent HTTP requests succeed with 200 VALID, 3rd gets 503, all clean up with 0 slot leak."""
     problem = sample_problem()
     original_exec = asyncio.create_subprocess_exec
     started_count = 0
     started_lock = threading.Lock()
     both_started = threading.Event()
+
+    valid_payload = json.dumps({
+        "status": "ok",
+        "result": {
+            "validation_status": "VALID",
+            "selected_solver": "exact_reference",
+            "assignment": {},
+            "objective_value": 0,
+        },
+    })
 
     async def mock_exec(*args, **kwargs):
         nonlocal started_count
@@ -143,7 +153,7 @@ def test_real_concurrent_http_requests_gate_and_cleanup(monkeypatch):
             started_count += 1
             if started_count >= 2:
                 both_started.set()
-        code = "import time, sys; time.sleep(0.4); sys.exit(0)"
+        code = f"import time, sys; time.sleep(0.4); sys.stdout.write({json.dumps(valid_payload)}); sys.exit(0)"
         return await original_exec(sys.executable, "-c", code, **kwargs)
 
     monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", mock_exec)
@@ -164,21 +174,45 @@ def test_real_concurrent_http_requests_gate_and_cleanup(monkeypatch):
         assert resp3.status_code == 503
         assert resp3.json()["error"]["code"] == "solver_busy"
 
-        future1.result()
-        future2.result()
+        resp1 = future1.result()
+        resp2 = future2.result()
+        assert resp1.status_code == 200
+        assert resp2.status_code == 200
+        assert resp1.json()["validation_status"] == "VALID"
+        assert resp2.json()["validation_status"] == "VALID"
 
     assert capacity.active == 0
 
 
-def test_client_cancellation_and_process_cleanup():
+def test_client_cancellation_and_process_cleanup(monkeypatch, tmp_path):
     """G3/G4 Gate: Cancelled request terminates subprocess group via killpg and releases capacity slot."""
     problem = sample_problem()
+    original = asyncio.create_subprocess_exec
+    child_pid_file = tmp_path / "child.pid"
+    leader_pids = []
+    script = (
+        "import os, subprocess, sys, time; "
+        "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(20)']); "
+        "open(sys.argv[1], 'w').write(str(p.pid)); "
+        "time.sleep(20)"
+    )
+
+    async def launch(*_args, **kwargs):
+        process = await original(sys.executable, "-c", script, str(child_pid_file), **kwargs)
+        leader_pids.append(process.pid)
+        return process
+
+    monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", launch)
 
     async def run_cancellation_scenario():
         assert capacity.active == 0
         task = asyncio.create_task(execute("solve", problem))
-        await asyncio.sleep(0.05)
+        for _ in range(100):
+            if capacity.active == 1 and child_pid_file.exists():
+                break
+            await asyncio.sleep(0.01)
         assert capacity.active == 1
+        assert child_pid_file.exists()
         task.cancel()
         try:
             await task
@@ -187,6 +221,21 @@ def test_client_cancellation_and_process_cleanup():
         assert capacity.active == 0
 
     asyncio.run(run_cancellation_scenario())
+
+    # Verify both session leader and grandchild/child process are terminated
+    for pid in leader_pids:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            continue
+        assert False, f"Leader process {pid} survived cancellation"
+
+    child = int(child_pid_file.read_text().strip())
+    try:
+        state = open(f"/proc/{child}/stat").read().split()[2]
+    except FileNotFoundError:
+        state = "gone"
+    assert state in ("Z", "gone"), f"Child process {child} still runnable: state={state}"
 
 
 def test_error_response_sanitization_no_internal_traceback_leak(monkeypatch):

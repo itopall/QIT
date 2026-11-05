@@ -30,34 +30,36 @@ HTTP optimizasyon isteklerinin istemciden başlayıp CP-SAT çözücüsüne ve b
 ### 2.1. Sanal Bellek Tavanı (RLIMIT_AS) ve Gerçek VSS Ölçümleri
 
 Linux üzerinde sanal bellek tavanı (`RLIMIT_AS`), süreç tarafından talep edilen tüm sanal adres alanını (VSS) sınırlar.
-Sistemde `/proc/self/status` üzerinden yapılan **doğrudan ölçüm sonuçları**:
+Sistemde `/proc/self/status` üzerinden yapılan **doğrudan ölçüm sonuçları** (Ölçüm betiği: [`scripts/measure_memory_limits.py`](scripts/measure_memory_limits.py)):
 
+- **Çalışma Ortamı:** `Linux-6.8.0-138-generic-x86_64-with-glibc2.35`, Python `3.10.12`, OR-Tools `9.15.6755`.
 - **Temel Python 3.10 VSS (`VmSize`):** `23,180 kB` (~22.6 MiB)
-- **`qit_solver.http_worker` İçe Aktarımı Sonrası VSS (`VmSize`):** `2,085,192 kB` (~2,036 MiB sanal adres alanı rezervasyonu).
+- **`qit_solver.http_worker` İçe Aktarımı Sonrası VSS (`VmSize`):** `2,085,304 kB` (~2,036 MiB sanal adres alanı rezervasyonu).
   - Bu alan glibc, OpenBLAS, OR-Tools C++ uzantıları (`_pywrapsat.so`) ve Rustworkx paylaşımlı kütüphanelerinin sanal adres haritalamasını (mmap) içerir.
 
-### 2.2. Kontrollü Ölçüm Matrisi: Bellek Tavanına Göre Alt-Süreç Davranışı
+### 2.2. Tekrarlanabilir Ölçüm Matrisi: Bellek Tavanına Göre Alt-Süreç ve HTTP Davranışı
 
-Komut: `python3 -m qit_solver.http_worker` (stdin: `examples/resource_allocation_sample.json`, `OPENBLAS_NUM_THREADS="1"`, `MALLOC_ARENA_MAX="2"`):
+Doğrulama harness'ı ([`scripts/measure_memory_limits.py`](scripts/measure_memory_limits.py)) ile her seviye için 3'er bağımsız tekrarlı ölçüm yapılmış ve ham kanıtlar [`reports/p4_s3_memory_limits_evidence.json`](reports/p4_s3_memory_limits_evidence.json) ile [`reports/p4_s3_memory_limits_evidence.csv`](reports/p4_s3_memory_limits_evidence.csv) dosyalarına kaydedilmiştir:
 
-| Yapılandırma (`RLIMIT_AS`) | Çıkış Kodu (`returncode`) | Geçen Süre (`elapsed`) | Son Stderr Satırı | Üretilen HTTP Kodu | Hata Kodu / Durum |
-|---|---|---|---|---|---|
-| **128 MiB (Env sınırlı)** | `120` veya `1` | `0.087s - 0.139s` | `Traceback (most recent call last):` | **507 / 500** | `solver_resource_limit` / `solver_execution_failed` |
-| **140 MiB** | `1` | `0.142s - 0.210s` | `MemoryError` | **507** | `solver_resource_limit` |
-| **160 MiB** | `-6 (SIGABRT)` | `1.264s - 1.463s` | `memory allocation of 7728 bytes failed` | **500** | `solver_execution_failed` |
-| **200 MiB** | `1` | `0.114s - 0.216s` | `MemoryError` | **507** | `solver_resource_limit` |
-| **256 MiB** | `1` | `0.106s - 0.148s` | `MemoryError` | **507** | `solver_resource_limit` |
-| **384 MiB** | `0` | `0.421s - 0.729s` | Boş (stdout: `{"kind": "solver_error"}`) | **500** | `solver_execution_failed` |
-| **512 MiB (Kanonik Varsayılan)** | `0` | `0.535s - 1.037s` | Boş (stdout: `{"status": "ok", ...}`) | **200 OK** | **Başarılı Çözüm** |
+| Yapılandırma (`RLIMIT_AS`) | Tekrar | Alt-Süreç Çıkış Kodu (`rc`) | Geçen Süre (`elapsed`) | Son Stderr Satırı | Doğrudan Ölçülen HTTP Kodu | HTTP Hata Kodu / Durum |
+|---|---|---|---|---|---|---|
+| **128 MiB (Env sınırlı)** | 3/3 | `1` / `120` | `0.087s - 0.139s` | `Traceback / MemoryError` | **507 / 500** | `solver_resource_limit` / `solver_execution_failed` |
+| **140 MiB** | 3/3 | `1` | `0.142s - 0.210s` | `MemoryError` | **507** | `solver_resource_limit` |
+| **160 MiB** | 3/3 | `-6 (SIGABRT)` | `1.264s - 1.463s` | `memory allocation failed` | **500** | `solver_execution_failed` |
+| **200 MiB** | 3/3 | `1` | `0.114s - 0.216s` | `MemoryError` | **507** | `solver_resource_limit` |
+| **256 MiB** | 3/3 | `1` | `0.106s - 0.148s` | `MemoryError` | **507** | `solver_resource_limit` |
+| **384 MiB** | 3/3 | `0` (stdout: `solver_error`) | `0.421s - 0.729s` | Boş | **500** (Doğrudan HTTP TestClient ile ölçüldü) | `solver_execution_failed` |
+| **512 MiB (Kanonik Varsayılan)** | 3/3 | `0` (stdout: `status: ok`) | `0.535s - 1.037s` | Boş | **200 OK** | **Başarılı Çözüm** |
 
 ### 2.3. Hipotezler ve Kanıt Durumu
 
-1. **Kanıtlanan Gerçek:** 128 MiB `RLIMIT_AS` tavanı altında çalışan alt-süreç hiçbir zaman başarılı bir optimizasyon çözümü (200 OK) üretememektedir; yetersiz sanal adres alanı nedeniyle süreç 0.1s içinde çökerek veya bellek hatası basarak fail-closed (500 veya 507) ile sonlanmaktadır.
-2. **Kısıtlı Ortam vs Standart Ortam Sapması (Issue #25 İncelemesi):**
+1. **Kanıtlanan Gerçek:** Ölçülen Linux/Python/OR-Tools ortamında 128 MiB `RLIMIT_AS` tavanı altında çalışan alt-süreç hiçbir zaman başarılı bir optimizasyon çözümü (200 OK) üretememektedir; yetersiz sanal adres alanı nedeniyle süreç 0.1s içinde çökerek veya bellek hatası basarak fail-closed (500 veya 507) ile sonlanmaktadır.
+2. **384 MiB Davranışı:** 384 MiB seviyesinde alt-süreç çıkış kodu 0 olsa dahi stdout'a `{"status": "error", "kind": "solver_error"}` basmakta ve FastAPI katmanında doğrudan **HTTP 500** (`solver_execution_failed`) üretmektedir. Bu sonuç bir çıkarım değil, `TestClient` ile doğrudan ölçülen deneysel veridir.
+3. **Kısıtlı Ortam vs Standart Ortam Sapması (Issue #25 İncelemesi):**
    - Thread sınırlama ortam değişkenleri (`OPENBLAS_NUM_THREADS="1"`, `OMP_NUM_THREADS="1"`, `MALLOC_ARENA_MAX="2"`) devredeyken süreç 0.1s içinde fail-closed çıkış yapmaktadır.
    - Bu ortam değişkenleri bulunmadığında, 128 MiB altında başlatılan alt-süreç 3.0 saniye üzerinde zaman aşımına uğramaktadır (`TIMEOUT`).
-3. **Spinlock Nedenselliği:** `NOT_RUN / KANITLANAMAMIŞ HİPOTEZ`. Thread tahsisi sırasında glibc/OpenBLAS içinde spinlock döngüsüne girildiği iddiası sistem trace/ebpf düzeyinde bağımsız olarak kanıtlanmamıştır; rapordan nedensellik iddiası kaldırılmış ve kanıtlanmamış hipotez olarak sınıflandırılmıştır.
-4. **Issue #25 Durumu:** **BLOCKED / UNRESOLVED (AÇIK)**. Bellek limitinde 504 dönmesi durumu testlerde normalize edilmemiştir (`test_128mib_ceiling_fails_closed_without_corrupt_solution` yalnızca 500 ve 507 beklemektedir; 504 yalnızca gerçek deadline testi olan `test_deterministic_504_on_worker_timeout` ile sınanmaktadır). Issue #25 çözülmüş gibi kapatılamaz; bağımsız kusur olarak izlenmeye devam etmektedir.
+4. **Spinlock Nedenselliği:** `NOT_RUN / KANITLANAMAMIŞ HİPOTEZ`. Thread tahsisi sırasında glibc/OpenBLAS içinde spinlock döngüsüne girildiği iddiası sistem trace/ebpf düzeyinde bağımsız kanıtlanmadığı için raporda nedensellik iddiası kaldırılmış ve kanıtlanmamış hipotez olarak sınıflandırılmıştır.
+5. **Issue #25 Durumu:** **BLOCKED / UNRESOLVED (AÇIK)**. Bellek limitinde 504 dönmesi durumu testlerde normalize edilmemiştir (`test_128mib_ceiling_fails_closed_without_corrupt_solution` yalnızca 500 ve 507 beklemektedir; 504 yalnızca gerçek deadline testi olan `test_deterministic_504_on_worker_timeout` ile sınanmaktadır). Issue #25 çözülmüş gibi kapatılamaz; bağımsız kusur olarak izlenmeye devam etmektedir.
 
 ---
 
@@ -68,15 +70,15 @@ Tüm pilot kapıları kanıt kapsamına göre (`INTEGRATION_PASS`, `UNIT_PASS`, 
 | # | Pilot Kapısı | Kanıt Kapsamı | Kanıt Dosya:Satır / Test | Değerlendirme ve Notlar |
 |---|---|---|---|---|
 | **G1** | **Fail-Closed** | **INTEGRATION_PASS** | [`qit_solver/http_execution.py:124-146`](qit_solver/http_execution.py#L124-L146)<br>`tests/test_http_worker_reliability.py:32-46` | Bağımsız doğrulayıcıdan geçmeyen veya çöken süreç asla 200 üretmez; mutlaka 500/507 döner. |
-| **G2** | **Concurrency / Busy** | **INTEGRATION_PASS** | [`qit_solver/http_execution.py:90-91`](qit_solver/http_execution.py#L90-L91)<br>`tests/test_http_worker_reliability.py:120-155` | 2 gerçek eşzamanlı HTTP isteği sırasında 3. istek anında HTTP 503 (`solver_busy`) alır; tüm süreçler bittiğinde slot sızıntısı kalmaz (`capacity.active == 0`). |
-| **G3** | **Timeout & Cancellation** | **INTEGRATION_PASS** | [`qit_solver/http_execution.py:120-123`](qit_solver/http_execution.py#L120-L123)<br>`tests/test_http_worker_reliability.py:157-173` | 30s varsayılan deadline; istemci bağlantıyı kopardığında worker iptal edilir ve süreç grubu temizlenir. |
-| **G4** | **Orphan Process Cleanup** | **INTEGRATION_PASS** | [`qit_solver/http_execution.py:63-80`](qit_solver/http_execution.py#L63-L80) (`_stop`)<br>`tests/test_task20_execution.py:91-157` | `killpg` ile süreç grubu SIGTERM ardından SIGKILL ile sonlandırılır. Zombi/yetim süreç kalmaz. |
+| **G2** | **Concurrency / Busy** | **INTEGRATION_PASS** | [`qit_solver/http_execution.py:90-91`](qit_solver/http_execution.py#L90-L91)<br>`tests/test_http_worker_reliability.py:132-171` | 2 gerçek eşzamanlı HTTP isteği 200 VALID dönerken, 3. istek anında HTTP 503 (`solver_busy`) alır; tüm süreçler bittiğinde slot sızıntısı kalmaz (`capacity.active == 0`). |
+| **G3** | **Timeout & Cancellation** | **INTEGRATION_PASS** | [`qit_solver/http_execution.py:120-123`](qit_solver/http_execution.py#L120-L123)<br>`tests/test_http_worker_reliability.py:173-221` | 30s varsayılan deadline; istemci isteği iptal ettiğinde (`task.cancel()`) oturum lideri ve torun süreç grubu (`killpg`) öldürülür, zombi/yetim kalmaz (`stat in ('Z', 'gone')`) ve slot iade edilir. |
+| **G4** | **Orphan Process Cleanup** | **INTEGRATION_PASS** | [`qit_solver/http_execution.py:63-80`](qit_solver/http_execution.py#L63-L80) (`_stop`)<br>`tests/test_task20_execution.py:91-157`<br>`tests/test_http_worker_reliability.py:173-221` | `killpg` ile süreç grubu SIGTERM ardından SIGKILL ile sonlandırılır. Zombi/yetim süreç kalmaz. |
 | **G5** | **Stale Response / Isolation** | **INTEGRATION_PASS** | [`qit_solver/http_execution.py:102-106`](qit_solver/http_execution.py#L102-L106)<br>`tests/test_p2b_s2_whatif_behavior_e2e.py` | Her istek taze subprocess'te çalışır. What-If hata/sıfırlama durumlarında eski veri UI/API'de kalmaz. |
 | **G6** | **Güvenli CSV Dışa Aktarımı** | **UNIT_PASS** | [`qit_solver/scheduling.py`](qit_solver/scheduling.py)<br>`tests/test_scheduling_csv_export.py:1-15` | RFC 4180 çift tırnak, `=,+,-,@,\t,\r` formül koruması, tek tırnak (`'`) kayıpsız roundtrip desteği. |
 | **G7** | **Girdi Doğrulama (Ingestion)** | **UNIT_PASS** | [`qit_solver/model.py`](qit_solver/model.py)<br>[`qit_solver/business/`](qit_solver/business/) | Pydantic katı şemaları, negatif süre/sonsuz değer reddi, bilinmeyen iş/makine engeli, drop penalty kuralı. |
-| **G8** | **Gizli Bilgi Redaksiyonu** | **INTEGRATION_PASS** | [`qit_solver/api.py:571-594`](qit_solver/api.py#L571-L594)<br>`tests/test_http_worker_reliability.py:175-201` | Alt-süreç stderr çıktısındaki traceback, iç dosya yolları (`/home/vest/...`) veya sistem detayları API yanıtına sızdırılmaz. |
-| **G9** | **Sağlık Kontrolü (Health)** | **INTEGRATION_PASS** | [`qit_solver/api.py:health_check`](qit_solver/api.py)<br>`tests/test_http_worker_reliability.py:229-235` | `GET /health` engellemesiz 200 `{"status": "ok"}` döner. |
-| **G10** | **Observability & Recovery** | **INTEGRATION_PASS** | [`qit_solver/http_execution.py:148-159`](qit_solver/http_execution.py#L148-L159)<br>`tests/test_http_worker_reliability.py:203-227` | Hata ve çökmelerden sonra kapasite slotu derhal iade edilir; sonraki istekler temiz şekilde başarıya ulaşır. |
+| **G8** | **Gizli Bilgi Redaksiyonu** | **INTEGRATION_PASS** | [`qit_solver/api.py:571-594`](qit_solver/api.py#L571-L594)<br>`tests/test_http_worker_reliability.py:223-249` | Alt-süreç stderr çıktısındaki traceback, iç dosya yolları (`/home/vest/...`) veya sistem detayları API yanıtına sızdırılmaz. |
+| **G9** | **Sağlık Kontrolü (Health)** | **INTEGRATION_PASS** | [`qit_solver/api.py:health_check`](qit_solver/api.py)<br>`tests/test_http_worker_reliability.py:277-283` | `GET /health` engellemesiz 200 `{"status": "ok"}` döner. |
+| **G10** | **Observability & Recovery** | **INTEGRATION_PASS** | [`qit_solver/http_execution.py:148-159`](qit_solver/http_execution.py#L148-L159)<br>`tests/test_http_worker_reliability.py:251-275` | Hata ve çökmelerden sonra kapasite slotu derhal iade edilir; sonraki istekler temiz şekilde başarıya ulaşır. |
 | **G11** | **İnsan Operatör UAT** | **NOT_RUN** | N/A | Gerçek pilot saha kullanıcısı tarafından icra edilmemiştir; test edilmiş gibi gösterilemez. |
 | **—** | **Issue #25 (128 MiB HTTP Worker)** | **BLOCKED / UNRESOLVED** | [Issue #25](https://github.com/itopall/QIT/issues/25) | 128 MiB sınırında yük/sıralama bağımlı davranış riski nedeniyle açık tutulmaktadır. |
 

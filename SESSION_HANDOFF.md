@@ -21,11 +21,12 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ---
 
-## 2. ChatGPT REWORK 1 Doğrulaması ve Pilot Kapıları Özeti
+## 2. ChatGPT REWORK 1 ve REWORK 2 Doğrulaması ve Pilot Kapıları Özeti
 
 1. **128 MiB Sanal Bellek Kök Neden Analizi ve Doğrudan Ölçümler:**
-   - `/proc/self/status` VmSize ölçümü: Baseline Python 3.10 `23,180 kB` (~22.6 MiB), `import qit_solver.http_worker` sonrası `2,085,192 kB` (~2,036 MiB sanal adres haritalama rezervasyonu).
-   - `python3 -m qit_solver.http_worker` kontrollü ölçüm matrisi: 128 MiB (0.087s–0.139s içinde RC 120 / RC 1 / MemoryError ile fail-closed 500/507), 140 MiB (507), 160 MiB (500 SIGABRT), 200 MiB (507), 256 MiB (507), 384 MiB (500), 512 MiB (200 OK — kanıtlanmış çalışma noktası).
+   - `/proc/self/status` VmSize ölçümü: Baseline Python 3.10 `23,180 kB` (~22.6 MiB), `import qit_solver.http_worker` sonrası `2,085,304 kB` (~2,036 MiB sanal adres haritalama rezervasyonu).
+   - Tekrarlanabilir ölçüm harness'ı geliştirildi ([`scripts/measure_memory_limits.py`](scripts/measure_memory_limits.py)) ve 3 tekrarlı ölçüm kanıtı [`reports/p4_s3_memory_limits_evidence.json`](reports/p4_s3_memory_limits_evidence.json) ile [`reports/p4_s3_memory_limits_evidence.csv`](reports/p4_s3_memory_limits_evidence.csv) dosyalarına kaydedildi.
+   - Ölçüm matrisi: 128 MiB (3/3 fail-closed 500/507), 140 MiB (3/3 507), 160 MiB (3/3 500 SIGABRT), 200 MiB (3/3 507), 256 MiB (3/3 507), 384 MiB (3/3 500 solver_execution_failed — doğrudan TestClient ile ölçüldü), 512 MiB (3/3 200 OK — kanıtlanmış çalışma noktası).
    - "Matematiksel imkânsızlık", "UNSATISFIABLE" ve "tam stabil" abartılı ifadeleri kaldırıldı; "sanal adres alanı yetersizliği nedeniyle fail-closed ret" olarak düzeltildi. Spinlock iddiası sistem eBPF/trace kanıtı olmadığı için `NOT_RUN / KANITLANAMAMIŞ HİPOTEZ` olarak etiketlendi.
 
 2. **Issue #25 Status Sapması (500/507 vs 504):**
@@ -33,16 +34,16 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
    - 504 yalnızca gerçek supervisor deadline aşımında (`test_deterministic_504_on_worker_timeout`) döndürülmektedir.
    - Issue #25 çözülmüş gibi sunulmadı; sıralama ve yük bağımlı sapma riski nedeniyle **BLOCKED / UNRESOLVED (AÇIK)** olarak tutuldu. 128 MiB sessizce yükseltilmedi, hata kodları keyfi yeniden adlandırılmadı.
 
-3. **Pilot Kapıları Kanıt Kapsamı ve Dar Testler:**
+3. **Pilot Kapıları Kanıt Kapsamı ve Güçlendirilmiş Testler:**
    - Her kapı kanıt kapsamına göre sınıflandırıldı:
      - G1 (Fail-Closed): `INTEGRATION_PASS`
-     - G2 (Concurrency / Busy): `INTEGRATION_PASS` (Yeni dar test: `test_real_concurrent_http_requests_gate_and_cleanup` — 2 eşzamanlı HTTP isteği sırasında 3. isteğin 503 alması ve 0 slot sızıntısıyla temizlik)
-     - G3 (Timeout & Cancellation): `INTEGRATION_PASS` (Yeni dar test: `test_client_cancellation_and_process_cleanup` — iptal edilen isteğin killpg/teardown ile temizlenmesi)
-     - G4 (Orphan Process Cleanup): `INTEGRATION_PASS` (`test_task20_execution.py`)
+     - G2 (Concurrency / Busy): `INTEGRATION_PASS` (Güçlendirilmiş test: `test_real_concurrent_http_requests_gate_and_cleanup` — 2 eşzamanlı HTTP isteğinin 200 VALID dönmesi, 3. isteğin 503 alması ve 0 slot sızıntısıyla temizlik)
+     - G3 (Timeout & Cancellation): `INTEGRATION_PASS` (Güçlendirilmiş test: `test_client_cancellation_and_process_cleanup` — iptal edilen isteğin oturum lideri ve çocuk/torun PID'sini killpg ile öldürerek `stat in ('Z', 'gone')` durumuna düşürmesi ve slot iadesi)
+     - G4 (Orphan Process Cleanup): `INTEGRATION_PASS` (`test_task20_execution.py` ve `test_client_cancellation_and_process_cleanup`)
      - G5 (Stale Response / Isolation): `INTEGRATION_PASS` (`test_p2b_s2_whatif_behavior_e2e.py`)
      - G6 (Güvenli CSV Dışa Aktarımı): `UNIT_PASS` (`test_scheduling_csv_export.py`)
      - G7 (Girdi Doğrulama): `UNIT_PASS` (`test_p2a_ingestion.py` / `model.py`)
-     - G8 (Gizli Bilgi Redaksiyonu): `INTEGRATION_PASS` (Yeni dar test: `test_error_response_sanitization_no_internal_traceback_leak` — sistem içi dosya yolları ve traceback redaksiyonu)
+     - G8 (Gizli Bilgi Redaksiyonu): `INTEGRATION_PASS` (`test_error_response_sanitization_no_internal_traceback_leak` — sistem içi dosya yolları ve traceback redaksiyonu)
      - G9 (Sağlık Kontrolü): `INTEGRATION_PASS` (`test_health_check_endpoint`)
      - G10 (Observability & Recovery): `INTEGRATION_PASS` (`test_recovery_after_failure_releases_capacity_slot`)
      - G11 (İnsan Operatör UAT): `NOT_RUN`
@@ -58,20 +59,20 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 3. Doğrulanmış Test Kanıtları
 
-- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1393 passed, 1 skipped, 2 warnings in 794.95s (13m 14s)**.
+- **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1393 passed, 1 skipped, 2 warnings in 545.75s (9m 05s)**.
   - Toplam Test: 1394
   - PASS: 1393 test
   - SKIP: 1 test (`tests/test_openai_live.py:19` — harici canlı API anahtarı gerekmediği için beklenen atlama)
   - FAIL: 0
   - Warnings: 2 (httpx testclient deprecation uyarısı; test_task27ca_v2 zip duplicate name testi)
 - **Hedef Güvenilirlik Test Paketi:**
-  - `python3 -m pytest -q tests/test_http_worker_reliability.py`: **10 passed, 1 warning in 2.69s (10/10 PASS)**.
+  - `python3 -m pytest -q tests/test_http_worker_reliability.py`: **10 passed, 1 warning in 1.95s (10/10 PASS)**.
 - **Task20 HTTP Subprocess Yürütme Testleri:**
-  - `python3 -m pytest -q tests/test_task20_execution.py`: **13 passed, 1 warning in 8.28s (13/13 PASS)**.
+  - `python3 -m pytest -q tests/test_task20_execution.py`: **13 passed, 1 warning in 7.08s (13/13 PASS)**.
 - **Issue #25 Ardışık Sıralama Testi:**
-  - `python3 -m pytest -q tests/test_task27cb_editor.py::test_editor_import_csv_xlsx_lossless_and_horizon tests/test_task20_execution.py::test_http_success_paths_and_turkish_resource_error`: **2 passed in 7.92s (2/2 PASS)**.
+  - `python3 -m pytest -q tests/test_task27cb_editor.py::test_editor_import_csv_xlsx_lossless_and_horizon tests/test_task20_execution.py::test_http_success_paths_and_turkish_resource_error`: **2 passed in 4.36s (2/2 PASS)**.
 - **P3 ve P4 Çizelgeleme Entegrasyon Paketi:**
-  - `python3 -m pytest -q tests/test_p3_*.py tests/test_p4_*.py`: **122 passed, 1 warning in 29.21s (122/122 PASS)**.
+  - `python3 -m pytest -q tests/test_p3_*.py tests/test_p4_*.py`: **122 passed, 1 warning in 19.86s (122/122 PASS)**.
 - **Biçim ve Bütünlük:** `git diff --check origin/main`: **PASS (0 hata, temiz)**.
 
 ---
