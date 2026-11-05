@@ -135,46 +135,69 @@ function renderAnalysis(container,packet){
   table(container,['Üretim Emri','Makine','Başlangıç','Bitiş','İşlem Süresi'],m.jobs.map(x=>[x.job,x.machine,displayNumber(x.start),displayNumber(x.finish),displayNumber(x.duration)]));
   renderGanttUtilizationTable(container,packet);
   heading(container,'Görsel Çizelge (Gantt)');
-  const scroller=el('div');scroller.className='gantt-scroll';const chart=el('div');chart.className='gantt';
+  const totalSpan = (m.makespan && m.makespan > 0) ? m.makespan : 1;
+  const scroller=el('div');scroller.className='gantt-scroll';
+  scroller.setAttribute('role', 'region');
+  scroller.setAttribute('aria-label', 'Görsel Gantt Çizelgesi');
+  scroller.tabIndex = 0;
+  const chart=el('div');chart.className='gantt';
   for(const machine of m.machines){
     const row=el('div');row.className='gantt-row';row.append(el('strong',machine.machine));
     const track=el('div');track.className='gantt-track';
-    if(Array.isArray(machine.maintenance_windows)){
+    const hasJobs = Array.isArray(machine.sequence) && machine.sequence.length > 0;
+    const hasMaint = Array.isArray(machine.maintenance_windows) && machine.maintenance_windows.length > 0;
+    if(!hasJobs && !hasMaint){
+      track.setAttribute('aria-label', `${machine.machine} (Boşta / Atama Yok)`);
+      const emptyLabel = el('span', 'Boşta (Atama Yok)', 'gantt-empty-track');
+      track.append(emptyLabel);
+    }
+    if(hasMaint){
       for(const mw of machine.maintenance_windows){
         const mStart=mw[0],mEnd=mw[1],mDur=mEnd-mStart;
         const mBar=el('div','Bakım');
         mBar.className='gantt-maintenance';
-        mBar.style.left=(100*mStart/m.makespan)+'%';
-        mBar.style.width=(100*mDur/m.makespan)+'%';
+        mBar.style.left=(100*mStart/totalSpan)+'%';
+        mBar.style.width=(100*mDur/totalSpan)+'%';
         mBar.title=`Planlı Bakım: ${mStart} → ${mEnd} ${unit(SCHED)}`;
+        mBar.tabIndex = 0;
+        mBar.setAttribute('role', 'img');
+        mBar.setAttribute('aria-label', mBar.title);
         track.append(mBar);
       }
     }
-    for(const job of machine.sequence){
-      const sTime=job.setup_time||0;
-      const sStart=job.setup_start!==undefined&&job.setup_start!==null?job.setup_start:(sTime>0?job.start-sTime:null);
-      if(sTime>0&&sStart!==null){
-        const sBar=el('div','Setup');
-        sBar.className='gantt-setup';
-        sBar.style.left=(100*sStart/m.makespan)+'%';
-        sBar.style.width=(100*sTime/m.makespan)+'%';
-        sBar.title=`Hazırlık / Değişim (Setup): ${displayNumber(sStart)} → ${displayNumber(job.start)} (${displayNumber(sTime)} ${unit(SCHED)})`;
-        track.append(sBar);
+    if(hasJobs){
+      for(const job of machine.sequence){
+        const sTime=job.setup_time||0;
+        const sStart=job.setup_start!==undefined&&job.setup_start!==null?job.setup_start:(sTime>0?job.start-sTime:null);
+        if(sTime>0&&sStart!==null){
+          const sBar=el('div','Setup');
+          sBar.className='gantt-setup';
+          sBar.style.left=(100*sStart/totalSpan)+'%';
+          sBar.style.width=(100*sTime/totalSpan)+'%';
+          sBar.title=`Hazırlık / Değişim (Setup): ${displayNumber(sStart)} → ${displayNumber(job.start)} (${displayNumber(sTime)} ${unit(SCHED)})`;
+          sBar.tabIndex = 0;
+          sBar.setAttribute('role', 'img');
+          sBar.setAttribute('aria-label', sBar.title);
+          track.append(sBar);
+        }
+        const opLabel=job.operation_id?` (${job.operation_id})`:'';
+        const bar=el('div',`${job.job}${opLabel} ${displayNumber(job.start)}→${displayNumber(job.finish)}`);
+        bar.className='gantt-block';
+        if(job.tardy)bar.classList.add('gantt-tardy');
+        bar.style.left=(100*job.start/totalSpan)+'%';
+        bar.style.width=(100*job.duration/totalSpan)+'%';
+        let tTip=`${job.job}${opLabel}: ${job.start} → ${job.finish} ${unit(SCHED)} (İşlem süresi: ${displayNumber(job.duration)}`;
+        if(sTime>0)tTip+=`, Hazırlık: ${displayNumber(sTime)}`;
+        if(job.due_date!==undefined&&job.due_date!==null)tTip+=`, Teslim tarihi: ${displayNumber(job.due_date)}`;
+        if(job.tardiness)tTip+=`, Gecikme: ${displayNumber(job.tardiness)}`;
+        if(job.priority&&job.priority!==1)tTip+=`, Öncelik: ${displayNumber(job.priority)}`;
+        tTip+=')';
+        bar.title=tTip;
+        bar.tabIndex = 0;
+        bar.setAttribute('role', 'img');
+        bar.setAttribute('aria-label', tTip);
+        track.append(bar);
       }
-      const opLabel=job.operation_id?` (${job.operation_id})`:'';
-      const bar=el('div',`${job.job}${opLabel} ${displayNumber(job.start)}→${displayNumber(job.finish)}`);
-      bar.className='gantt-block';
-      if(job.tardy)bar.classList.add('gantt-tardy');
-      bar.style.left=(100*job.start/m.makespan)+'%';
-      bar.style.width=(100*job.duration/m.makespan)+'%';
-      let tTip=`${job.job}${opLabel}: ${job.start} → ${job.finish} ${unit(SCHED)} (İşlem süresi: ${displayNumber(job.duration)}`;
-      if(sTime>0)tTip+=`, Hazırlık: ${displayNumber(sTime)}`;
-      if(job.due_date!==undefined&&job.due_date!==null)tTip+=`, Teslim tarihi: ${displayNumber(job.due_date)}`;
-      if(job.tardiness)tTip+=`, Gecikme: ${displayNumber(job.tardiness)}`;
-      if(job.priority&&job.priority!==1)tTip+=`, Öncelik: ${displayNumber(job.priority)}`;
-      tTip+=')';
-      bar.title=tTip;
-      track.append(bar);
     }
     row.append(track);chart.append(row);
   }
@@ -223,8 +246,10 @@ function renderDecision(){
       const url=URL.createObjectURL(blob);
       const link=el('a');
       link.href=url;
-      link.download='qit-validated-result.json';
+      const dlName = scenario ? 'qit-decision-scenario-result.json' : 'qit-validated-result.json';
+      link.download = dlName;
       link.click();
+      status('work-status', scenario ? ('Senaryo karar paketi JSON olarak indirildi: ' + dlName) : ('Temel çözüm JSON olarak indirildi: ' + dlName));
       setTimeout(()=>URL.revokeObjectURL(url),1000)
     }catch(e){
       if(revision===resultRevision)status('work-status',e.message,true)
@@ -498,37 +523,58 @@ async function runScenario(){
       if(type === 'machine_unavailable'){
         operation = {type: 'machine_unavailable', machine: $('scenario-target').value};
       } else if(type === 'maintenance_window'){
+        const start = Number($('scenario-maint-start').value);
+        const end = Number($('scenario-maint-end').value);
+        if(!Number.isInteger(start) || start < 0 || !Number.isInteger(end) || end <= start){
+          throw new Error('Bakım penceresi için geçerli tamsayı aralığı giriniz (0 <= Başlangıç < Bitiş).');
+        }
         operation = {
           type: 'maintenance_window',
           machine: $('scenario-target').value,
-          start: Number($('scenario-maint-start').value),
-          end: Number($('scenario-maint-end').value)
+          start,
+          end
         };
       } else if(type === 'due_date'){
+        const due = Number($('scenario-sched-param').value);
+        if(Number.isNaN(due) || !Number.isFinite(due) || due < 0){
+          throw new Error('Teslim tarihi negatif olmayan geçerli bir sayı olmalıdır (>= 0).');
+        }
         operation = {
           type: 'due_date',
           job: $('scenario-sched-job').value,
-          due_date: Number($('scenario-sched-param').value)
+          due_date: due
         };
       } else if(type === 'priority_weight'){
+        const weight = Number($('scenario-sched-param').value);
+        if(Number.isNaN(weight) || !Number.isFinite(weight) || weight <= 0){
+          throw new Error('Öncelik ağırlığı pozitif geçerli bir sayı olmalıdır (> 0).');
+        }
         operation = {
           type: 'priority_weight',
           job: $('scenario-sched-job').value,
-          weight: Number($('scenario-sched-param').value)
+          weight
         };
       } else if(type === 'duration'){
+        const dur = Number($('scenario-sched-param').value);
+        if(Number.isNaN(dur) || !Number.isFinite(dur) || dur <= 0){
+          throw new Error('İşlem süresi pozitif geçerli bir sayı olmalıdır (> 0).');
+        }
         operation = {
           type: 'duration',
           job: $('scenario-sched-job').value,
           machine: $('scenario-target').value,
-          duration: Number($('scenario-sched-param').value)
+          duration: dur
         };
       } else if(type === 'setup_time'){
+        const setup = Number($('scenario-sched-param').value);
+        if(Number.isNaN(setup) || !Number.isFinite(setup) || setup < 0){
+          throw new Error('Hazırlık (setup) süresi negatif olmayan geçerli bir sayı olmalıdır (>= 0).');
+        }
         operation = {
           type: 'setup_time',
           from_family: $('scenario-sched-from').value,
           to_family: $('scenario-sched-to').value,
-          setup_time: Number($('scenario-sched-param').value),
+          setup_time: setup,
           machine: $('scenario-target').value || undefined
         };
       } else {
@@ -986,6 +1032,7 @@ function downloadSchedulingCSV(){
  document.body.append(link);
  link.click();
  link.remove();
+ status('work-status',scenario?(`Senaryo çizelgesi CSV olarak indirildi: ${filename}`):(`Temel çizelge CSV olarak indirildi: ${filename}`));
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
