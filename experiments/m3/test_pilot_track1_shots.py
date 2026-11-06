@@ -386,8 +386,9 @@ def test_resource_guard_timeout_enforcement():
             time.sleep(0.5)
 
     start = time.monotonic()
-    with pytest.raises(TimeoutError, match="Per-run wall-clock timeout exceeded"):
+    with pytest.raises(TimeoutError, match="Per-run wall-clock timeout exceeded") as exc_info:
         run_guarded_computation(hanging_task, timeout_sec=0.1, enforce_cgroup=False)
+    assert exc_info.value.terminal_status == "TIMEOUT"
     elapsed = time.monotonic() - start
     assert elapsed < 1.0, f"Child took too long to terminate: {elapsed}s"
 
@@ -593,7 +594,7 @@ def test_execute_aer_shot_run_unauthorized_rejection():
 # --- 9. Resource Guard Telemetry and Crash Signal Tests ---
 
 def test_resource_guard_crash_signal_sigsegv_telemetry():
-    """Verify that a worker killed by SIGSEGV is reported with WORKER_CRASHED_SIGSEGV."""
+    """Verify SIGSEGV telemetry; allow 10s for host core/apport processing."""
     def segfault_worker():
         try:
             devnull = os.open(os.devnull, os.O_WRONLY)
@@ -603,13 +604,13 @@ def test_resource_guard_crash_signal_sigsegv_telemetry():
         os.kill(os.getpid(), signal.SIGSEGV)
 
     with pytest.raises(WorkerTerminatedError) as exc_info:
-        run_guarded_computation(segfault_worker, timeout_sec=2.0, enforce_cgroup=False)
+        run_guarded_computation(segfault_worker, timeout_sec=10.0, enforce_cgroup=False)
     assert exc_info.value.terminal_status == "WORKER_CRASHED_SIGSEGV"
     assert "SIGSEGV" in str(exc_info.value)
 
 
 def test_resource_guard_crash_signal_sigbus_telemetry():
-    """Verify that a worker killed by SIGBUS is reported with WORKER_CRASHED_SIGBUS."""
+    """Verify SIGBUS telemetry; allow 10s for host core/apport processing."""
     def sigbus_worker():
         try:
             devnull = os.open(os.devnull, os.O_WRONLY)
@@ -619,7 +620,7 @@ def test_resource_guard_crash_signal_sigbus_telemetry():
         os.kill(os.getpid(), signal.SIGBUS)
 
     with pytest.raises(WorkerTerminatedError) as exc_info:
-        run_guarded_computation(sigbus_worker, timeout_sec=2.0, enforce_cgroup=False)
+        run_guarded_computation(sigbus_worker, timeout_sec=10.0, enforce_cgroup=False)
     assert exc_info.value.terminal_status == "WORKER_CRASHED_SIGBUS"
     assert "SIGBUS" in str(exc_info.value)
 
@@ -633,3 +634,53 @@ def test_resource_guard_nonzero_exit_telemetry():
         run_guarded_computation(exit_worker, timeout_sec=2.0, enforce_cgroup=False)
     assert "code 42" in str(exc_info.value)
     assert exc_info.value.terminal_status == "WORKER_TERMINATED"
+
+
+@pytest.mark.parametrize(
+    ("termination", "expected"),
+    [(signal.SIGSEGV, "WORKER_CRASHED_SIGSEGV"),
+     (signal.SIGBUS, "WORKER_CRASHED_SIGBUS"),
+     (42, "WORKER_TERMINATED")],
+)
+def test_resource_guard_reaps_completed_child_before_timeout(monkeypatch, termination, expected):
+    """An observed, completed child wins even if the next poll sees an expired clock."""
+    import experiments.m3.pilot_resource_guard as guard
+
+    original_monotonic = guard.time.monotonic
+    completed = False
+
+    def completed_before_next_poll(readers, writers, errors, timeout):
+        nonlocal completed
+        if not completed:
+            # WNOWAIT observes a real kernel exit without consuming its status.
+            # The supervisor must still reap and classify that same child.
+            os.waitid(os.P_PID, active_pid[0], os.WEXITED | os.WNOWAIT)
+            completed = True
+            return [], [], []
+        return original_select(readers, writers, errors, timeout)
+
+    original_select = guard.select.select
+    original_fork = guard.os.fork
+    active_pid = []
+
+    def tracked_fork():
+        pid = original_fork()
+        if pid:
+            active_pid.append(pid)
+        return pid
+
+    monkeypatch.setattr(guard.os, "fork", tracked_fork)
+    monkeypatch.setattr(guard.select, "select", completed_before_next_poll)
+    monkeypatch.setattr(guard.time, "monotonic", lambda: original_monotonic() + (100 if completed else 0))
+
+    def exit_worker():
+        if termination == 42:
+            os._exit(42)
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, 2)
+        os.kill(os.getpid(), termination)
+
+    with pytest.raises(WorkerTerminatedError) as exc_info:
+        run_guarded_computation(exit_worker, timeout_sec=10.0, enforce_cgroup=False)
+    assert completed
+    assert exc_info.value.terminal_status == expected
