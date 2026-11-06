@@ -543,6 +543,24 @@ def run_guarded_computation(
             now = time.monotonic()
             elapsed_run = now - start_time
 
+            # Reap a child that has already terminated before assigning a timeout.
+            # A fatal signal may leave the result pipe readable only after the
+            # kernel has finished crash handling; the exit status is authoritative.
+            try:
+                wait_pid, status = os.waitpid(pid, os.WNOHANG)
+                if wait_pid == pid:
+                    child_exited = True
+                    child_exit_status = status
+                    while select.select([read_fd], [], [], 0)[0]:
+                        chunk = os.read(read_fd, 65536)
+                        if not chunk:
+                            break
+                        received_bytes.extend(chunk)
+                    break
+            except ChildProcessError:
+                child_exited = True
+                break
+
             # 1. Check per-run timeout
             if elapsed_run > timeout_sec:
                 timed_out = True

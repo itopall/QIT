@@ -603,7 +603,7 @@ def test_resource_guard_crash_signal_sigsegv_telemetry():
         os.kill(os.getpid(), signal.SIGSEGV)
 
     with pytest.raises(WorkerTerminatedError) as exc_info:
-        run_guarded_computation(segfault_worker, timeout_sec=2.0, enforce_cgroup=False)
+        run_guarded_computation(segfault_worker, timeout_sec=10.0, enforce_cgroup=False)
     assert exc_info.value.terminal_status == "WORKER_CRASHED_SIGSEGV"
     assert "SIGSEGV" in str(exc_info.value)
 
@@ -619,7 +619,7 @@ def test_resource_guard_crash_signal_sigbus_telemetry():
         os.kill(os.getpid(), signal.SIGBUS)
 
     with pytest.raises(WorkerTerminatedError) as exc_info:
-        run_guarded_computation(sigbus_worker, timeout_sec=2.0, enforce_cgroup=False)
+        run_guarded_computation(sigbus_worker, timeout_sec=10.0, enforce_cgroup=False)
     assert exc_info.value.terminal_status == "WORKER_CRASHED_SIGBUS"
     assert "SIGBUS" in str(exc_info.value)
 
@@ -633,3 +633,24 @@ def test_resource_guard_nonzero_exit_telemetry():
         run_guarded_computation(exit_worker, timeout_sec=2.0, enforce_cgroup=False)
     assert "code 42" in str(exc_info.value)
     assert exc_info.value.terminal_status == "WORKER_TERMINATED"
+
+
+def test_resource_guard_reaps_completed_child_before_timeout(monkeypatch):
+    """A delayed parent poll must retain a child's observed exit status."""
+    import experiments.m3.pilot_resource_guard as guard
+
+    original_select = guard.select.select
+
+    def delayed_select(*args):
+        time.sleep(0.05)
+        return original_select(*args)
+
+    monkeypatch.setattr(guard.select, "select", delayed_select)
+
+    def exit_worker():
+        os._exit(42)
+
+    with pytest.raises(WorkerTerminatedError) as exc_info:
+        run_guarded_computation(exit_worker, timeout_sec=0.02, enforce_cgroup=False)
+    assert exc_info.value.terminal_status == "WORKER_TERMINATED"
+    assert "code 42" in str(exc_info.value)
