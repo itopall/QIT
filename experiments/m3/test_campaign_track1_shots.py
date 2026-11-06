@@ -41,7 +41,6 @@ from experiments.m3.campaign_track1_shots import (
     ALLOWED_SHOT_BUDGETS,
     CAMPAIGN_AUTHORIZATION_TOKEN,
     CAMPAIGN_WATCHDOG_SEC,
-    DEFAULT_AUTHORIZATION_PATH,
     DEFAULT_CHECKPOINT_PATH,
     FROZEN_BETA,
     FROZEN_GAMMA,
@@ -257,10 +256,10 @@ def test_reject_pilot_authorization_token():
         )
 
 
-def test_execution_blocked_without_human_authorization_artifact():
+def test_execution_blocked_without_human_authorization_artifact(tmp_path):
     """Verify that static token or CLI flag alone is strictly INSUFFICIENT to authorize execution."""
-    # Production DEFAULT_AUTHORIZATION_PATH does NOT exist; must fail closed
-    assert not DEFAULT_AUTHORIZATION_PATH.exists()
+    authorization_path = tmp_path / "missing-authorization.json"
+    assert not authorization_path.exists()
 
     with pytest.raises(CampaignSecurityError, match="Human authorization record missing"):
         run_campaign(
@@ -268,7 +267,8 @@ def test_execution_blocked_without_human_authorization_artifact():
             execute=True,
             authorize_simulation=True,
             authorization_token=CAMPAIGN_AUTHORIZATION_TOKEN,
-            # Uses default non-existent path
+            authorization_path=authorization_path,
+            checkpoint_path=tmp_path / "checkpoint.json",
         )
 
 
