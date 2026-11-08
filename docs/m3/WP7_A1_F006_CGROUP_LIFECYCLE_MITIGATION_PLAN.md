@@ -61,28 +61,29 @@ Aşağıdaki durum makinesi; pre-spawn niyetinden başlayarak sürecin çalışm
        [2. CGROUP_ALLOCATED]
                 | (Create leaf cgroup, open O_PATH dirfd, record SliceIdentity, NORM-03)
                 v
-       [3. SPAWNED] <------------------------------------+
-                | (clone3/posix_spawn, get primary PID)  | [Pre-Admission Çökme Penceresi]
-                v                                        | --> BLOCKED_UNADMITTED_CRASH (NORM-05)
-       [4. ADMITTED] ------------------------------------+     (RUNNING kalır, max_retries=0)
-                | (Write PID to cgroup.procs, record admitted_at_utc)
+       [3. PRE_EXEC_MEMBERSHIP_SECURED] <----------------+
+                | Seçenek A: clone3(CLONE_INTO_CGROUP)   | [Güvenli Senkronizasyon Bariyeri]
+                | Seçenek B: Pre-exec sync_pipe handshake| --> Child execve öncesi bloke
+                v                                        | --> Onaysız kod yürütme engellenir
+       [4. ADMITTED_AND_VERIFIED] -----------------------+
+                | (Confirm cgroup membership via dirfd/procs, record admitted_at_utc)
                 v
        [5. RUNNING]
-                | (Solver execution, monitor memory/pids)
+                | (Solver execution inside cgroup, monitor memory/pids)
                 +---------------------------------------+
                 |                                       |
                 v (Normal Exit)                         v (Timeout / Memory / Error)
        [6. TERMINATING] <-------------------------------+
-                | (Send targeted pidfd SIGTERM -> wait -> SIGKILL, NORM-02)
+                | (Targeted pidfd SIGTERM -> grace period -> SIGKILL, NORM-02)
                 v
        [7. REAPED]
-                | (waitpid/pidfd reaping of primary PID, obtain exit status)
+                | (Subreaper / PID-NS / targeted reaping of primary PID, obtain exit status)
                 v
        [8. DRAINING_CHILDREN]
-                | (Loop: read cgroup.procs -> verify starttime -> pidfd signal)
+                | (Loop: pidfd_open -> verify identity & cgroup -> pidfd signal)
                 v
        [9. CGROUP_EMPTY_VERIFIED]
-                | (Verify cgroup.events populated==0 AND cgroup.procs count==0)
+                | (Dual-check: cgroup.events populated==0 AND cgroup.procs count==0)
                 v
        [10. PHYSICAL_CLEANUP_PROVEN]
                 | (rmdir directory -> verify ENOENT -> generate TrustedCleanupProof, NORM-07)
@@ -100,28 +101,35 @@ Aşağıdaki durum makinesi; pre-spawn niyetinden başlayarak sürecin çalışm
 | :--- | :--- | :--- | :--- | :--- |
 | **S-01** | `PRE_SPAWN_INTENT` | Defterde `claim_and_consume_case` çalıştırılır; `spawn_intent_committed=TRUE` commit edilir. | Durum `RUNNING` olur; niyet commit edilmeden işletim sisteminde spawn çağrısı yapılamaz (NORM-01). | Çökmede niyet kalıcıdır; vaka `RUNNING` kalır; otomatik silinemez. |
 | **S-02** | `CGROUP_ALLOCATED` | `/sys/fs/cgroup/qit.slice/.../case_<id>` oluşturulur; `O_PATH` ile `dirfd` alınır. | `SliceIdentity = (boot_id, mount_id, cgroup_ino, nonce)` kaydedilir (NORM-03). | Cgroup boş kalır; yeniden başlatmada inode uyuşmazlığı kontrol edilir. |
-| **S-03** | `SPAWNED` | Primary worker süreci oluşturulur (`clone3` veya `posix_spawn`). | Primary PID alınır; `/proc/<pid>/stat` field 22 (`starttime`) kaydedilir. | **Pre-Admission Gap:** Sistem çökerse süreç dışarıda kalabilir. |
-| **S-04** | `ADMITTED` | Worker PID'si cgroup'un `cgroup.procs` dosyasına yazılır. | Çekirdek yazımı teyit edilir; `admitted_at_utc` zaman damgası tescil edilir (NORM-04). | Eğer admission commit edilemeden çökme olursa `BLOCKED_UNADMITTED_CRASH` tetiklenir (NORM-05). |
+| **S-03** | `PRE_EXEC_MEMBERSHIP_SECURED` | Süreç cgroup içine doğurulur (`clone3(CLONE_INTO_CGROUP)`) veya pre-exec bariyerinde bekletilir. | Worker, cgroup üyeliği kesinleşmeden hiçbir çözücü kodunu (`execve`) yürütemez. | Denetçi çökerse bariyer borusu kapanır (`EOF`); child kod yürütmeden `_exit(1)` yapar. |
+| **S-04** | `ADMITTED_AND_VERIFIED` | Çekirdek cgroup üyeliği doğrulanır; `admitted_at_utc` kaydedilir; bariyere onay iletilir. | Çekirdek düzeyinde doğrulama yapılmadan çözücü başlatılamaz (NORM-04). | Deftere tescil edilemezse durum fail-closed `BLOCKED_UNADMITTED_CRASH` olur (NORM-05). |
 | **S-05** | `RUNNING` | Worker çözücü algoritmasını yürütür; kaynak limitleri izlenir. | Worker cgroup dışına çıkamaz; `pids.max` ve `memory.max` çekirdek tarafından uygulanır. | Süreç çökerse veya kill edilirse durum `TERMINATING` aşamasına geçer. |
-| **S-06** | `TERMINATING` | Denetçi hedefli sonlandırma başlatır (`pidfd_send_signal`). | `cgroup.kill` ve `killpg` KESİNLİKLE YASAKTIR (NORM-02). Sinyal yalnızca doğrulanmış `pidfd`ye iletilir. | Denetçi çökerse yetim süreçler cgroup içinde yaşamaya devam eder. |
-| **S-07** | `REAPED` | Primary worker `waitpid` ile toplanır; zombi olmaktan çıkarılır. | Primary PID'nin çıkış kodu (`exit_code`) alınır; `reaped = TRUE` tescil edilir. | Primary PID reaped edilmeden sonraki adımlara geçilemez. |
-| **S-08** | `DRAINING_CHILDREN`| Cgroup içinde kalan tüm torun süreçler taranır ve sonlandırılır. | Her bir PID için `starttime` doğrulanır; yarış durumlarına karşı döngüsel temizlik işletilir. | Süreçler sonlandırılamazsa `BLOCKED_UNVERIFIED_CLEANUP` tetiklenir. |
+| **S-06** | `TERMINATING` | Denetçi hedefli sonlandırma başlatır (`pidfd_send_signal`). | `cgroup.kill` ve `killpg` KESİNLİKLE YASAKTIR (NORM-02). Sinyal yalnızca doğrulanmış `pidfd`ye iletilir. | Denetçi çökerse süreçler cgroup sınırları içinde kalır; fail-closed kilitlenme. |
+| **S-07** | `REAPED` | Primary worker subreaper / PID-NS mekanizmasıyla toplanır. | Primary PID'nin çıkış kodu (`exit_code`) alınır; `reaped = TRUE` tescil edilir. | Primary PID reaped edilmeden sonraki adımlara geçilemez. |
+| **S-08** | `DRAINING_CHILDREN`| Cgroup içinde kalan tüm torun süreçler taranır ve sonlandırılır. | Her PID için önce `pidfd_open` alınır, kimlik/cgroup teyit edilir, ardından sinyal gönderilir. | Süreçler sonlandırılamazsa `BLOCKED_UNVERIFIED_CLEANUP` tetiklenir. |
 | **S-09** | `CGROUP_EMPTY_VERIFIED`| `cgroup.events` dosyasında `populated == 0` ve `cgroup.procs` boşluğu denetlenir. | Tek anlık okuma yetersizdir; çekirdek olay bildirimi ve çift yönlü teyit şarttır. | Populated 0 olmazsa `rmdir` çağrılamaz (`EBUSY`). |
 | **S-10** | `PHYSICAL_CLEANUP_PROVEN`| Cgroup dizini `rmdir` ile silinir; `ENOENT` doğrulanır; `TrustedCleanupProof` imzalanır. | Fiziksel dizin silinmeden temizlik kanıtı üretilemez (NORM-07, DEC-0023). | Kanıt üretilip deftere yazılamazsa defterde asimetrik açık kalır. |
 | **S-11** | `LEDGER_COMMITTED` | `cleanup_proofs` tablosuna kanıt yazılır, `consumed_cleanups` kaydedilir, vaka kapatılır. | Atomik SQLite transaction (`BEGIN IMMEDIATE`); `max_retries = 0`; terminal durum değişmezliği. | Transaction rollback olursa defterde durum `RUNNING` kalır. |
 | **S-12** | `CLOSED` | Cgroup `dirfd` kapatılır; oturum kaynakları serbest bırakılır. | Tanıtıcı sızıntısı kalmaz; operasyonel döngü başarıyla tamamlanır. | Normal sonlanma. |
 
-### 2.2 Kritik Çökme Pencereleri (Vulnerability Windows) Analizi
+### 2.2 Kritik Çökme Pencereleri ve Önleyici Karar/Ret Matrisi
 
-#### Pencere 1: Pre-Admission Çökme Penceresi ($T_{\text{spawn}} \to T_{\text{admitted}}$)
-- **Mekanizma:** Worker süreci işletim sisteminde çatallanır ancak henüz cgroup'un `cgroup.procs` dosyasına yazılmadan veya bu yazım deftere tescil edilmeden önce denetçi çöker.
-- **Tehdit:** Worker süreci cgroup sınırları dışında (ana makinenin veya supervisor'ın varsayılan cgroup'unda) çalışmaya başlar. Eğer worker bu aşamada alt süreç çatallarsa, bu süreçler cgroup tarafından asla yakalanamaz.
-- **Fail-Closed Mitigasyon:** NORM-04 ve NORM-05 uyarınca bu durum **`BLOCKED_UNADMITTED_CRASH`** olarak işaretlenir. Cgroup'un boş görünmesi (`populated == 0`) süreçlerin öldüğünün kanıtı sayılamaz. Otomatik kurtarma kesinlikle yasaktır; durum `RUNNING` kalır ve insan operatör eskalasyonu zorunludur.
+#### 2.2.1 Pre-Admission Kod Yürütme Açığı ve Önleme Tasarımı
+- **Kritik Açık Analizi:** Sürecin önce işletim sisteminde serbestçe çatallanıp (`spawn`), ardından `cgroup.procs` dosyasına yazılması yaklaşımı kabul edilemez bir mimari zafiyettir. Bu aralıkta (pre-admission penceresi) worker süreci cgroup sınırları dışında kontrolsüz kod çalıştırabilir veya alt süreçler türetebilir. Yalnızca reaktif bir etiket olan `BLOCKED_UNADMITTED_CRASH` bu önleyici açığı kapatmaya yetmez.
+- **Karar ve Ret Matrisi (Admission Architecture):**
 
-#### Pencere 2: Post-Termination Pre-Ledger Çökme Penceresi ($T_{\text{cleanup}} \to T_{\text{ledger}}$)
+| Yaklaşım | Mekanizma | Güvenlik Seviyesi | Karar | Gerekçe |
+| :--- | :--- | :--- | :--- | :--- |
+| **Yaklaşım 1 (Tercih Edilen Aday)** | `clone3(..., CLONE_INTO_CGROUP)` | En Yüksek (Pencere = 0 ns) | **KABUL (ADAY)** | Süreç çekirdek seviyesinde doğrudan yaprak cgroup'un içine doğar. Cgroup dışında 1 mikrosaniye dahi yaşayamaz. |
+| **Yaklaşım 2 (Güvenli Bariyer)** | Pre-exec Senkronizasyon Kanalı (`sync_pipe` / `socketpair`) | Yüksek | **KABUL (YEDEK)** | Child `fork` edildikten hemen sonra durur; denetçi PID'yi cgroup'a yazıp teyit edene kadar child `execve` çağıramaz. Denetçi çökerse child kod yürütmeden sonlanır. |
+| **Yaklaşım 3 (Eski Güvensiz)** | Spawn sonrası asenkron `cgroup.procs` yazımı | Kritik Açık | **KESİNLİKLE RET** | Child süreç denetçi cgroup'a yazmadan önce serbest kod yürütür ve cgroup dışında yetim süreç üretebilir. |
+
+- **Fail-Closed Durum Güvencesi:** Çekirdek düzeyinde üyelik sağlanmasına rağmen denetçinin defter kayıt adımı sırasında çökmesi durumunda, NORM-04/05 uyarınca vaka **`BLOCKED_UNADMITTED_CRASH`** olarak kilitlenir. Bu etiket reaktif bir durum kilididir; sistem otomatik kurtarma yapmaz, durum `RUNNING` kalır ve insan operatör incelemesi zorunludur.
+
+#### 2.2.2 Post-Termination Pre-Ledger Çökme Penceresi ($T_{\text{cleanup}} \to T_{\text{ledger}}$)
 - **Mekanizma:** Worker ve alt süreçleri öldürülmüş, cgroup dizini `rmdir` ile silinmiş ve `TrustedCleanupProof` üretilmiştir. Ancak kanıt SQLite defterine yazılırken elektrik kesintisi veya defter çökmesi yaşanır.
 - **Tehdit:** İşletim sisteminde cgroup ve süreçler fiziksel olarak yok edilmiştir; ancak defterde vaka halen `RUNNING` olarak görünmektedir.
-- **Fail-Closed Mitigasyon:** Sistem yeniden açıldığında cgroup dizinini bulamaz (`ENOENT`). Ancak elinde geçerli ve imzalı bir `TrustedCleanupProof` yoksa durumu kendiliğinden `CRASH_ABORTED` yapamaz; NORM-07 gereği **`BLOCKED_UNVERIFIED_CLEANUP`** durumunda kilitlenir.
+- **Fail-Closed Mitigasyon:** Sistem yeniden açıldığında cgroup dizinini bulamaz (`ENOENT`). Ancak otomatik proof replay veya yetkisiz defter mutasyonu KESİNLİKLE YASAKTIR. Sistem NORM-07 ve DEC-0023 gereği **`BLOCKED_UNVERIFIED_CLEANUP`** veya **`BLOCKED_POST_CLEANUP_CRASH`** durumunda kilitlenir; bağımsız insan onay kapısı olmadan defter terminal duruma geçirilemez.
 
 ---
 
@@ -133,32 +141,38 @@ A1 Karar Taslağı'nda (`WP7_A1_DECISION_RECORD_DRAFT.md`), alt süreç çatalla
 1. **Linux Çekirdeğinde Süreç ve İş Parçacığı (Thread) Eşitliği:**
    - Linux çekirdeğinde (NPTL - Native POSIX Thread Library), POSIX iş parçacıkları (`pthread_create`, `threading.Thread`) çekirdek seviyesinde bağımsız birer `task_struct` (lightweight process - LWP) olarak oluşturulur (`clone` bayrakları: `CLONE_VM | CLONE_FS | CLONE_FILES | CLONE_SIGHAND | CLONE_THREAD`).
    - **Cgroup v2 `pids` denetleyicisi, süreçler (processes) ile iş parçacıkları (threads) arasında ayrım yapmaz.** `pids.max` kotası cgroup içindeki toplam `task_struct` sayısını sınırlar!
-   - Dolayısıyla `pids.max = 1` tanımlandığında, ana worker süreci çalıştığı anda kota tükenir ($\text{current} = 1$). Worker sürecinin **tek bir ek iş parçacığı (thread) dahi başlatması imkansız hale gelir**; başlatma çağrısı çekirdek tarafından `EAGAIN` (`Resource temporarily unavailable`) ile reddedilir.
+   - Dolayısıyla `pids.max = 1` tanımlandığında, ana worker süreci çalıştığı anda kota tükenir ($\text{current} = 1$). Worker sürecinin **tek bir ek iş parçacığı (thread) dahi başlatması engellenir**; başlatma çağrısı çekirdek tarafından doğrudan `EAGAIN` (`Resource temporarily unavailable`) ile reddedilir.
 2. **QIT Çözücü Çekirdeği ve Paralel Kütüphanelerin İhtiyaçları:**
    - QIT üretim çekirdeğinin birincil çözücüsü olan **OR-Tools CP-SAT**, modern çok çekirdekli sistemlerde performansı sağlamak için dahili arama iş parçacıkları (search workers / parallel threads) kullanır (`num_search_workers`).
    - Benzer şekilde lineer cebir ve sayısal hesaplama kütüphaneleri (OpenBLAS, NumPy, SciPy) arka planda OpenMP iş parçacığı havuzları başlatır.
    - Python çalışma zamanı dahi dahili sinyal işleyicileri veya yardımcı thread'ler türetebilir.
    - `pids.max = 1` zorlaması, CP-SAT motorunu çökerterek çözücüyü iş göremez hale getirir.
 
-### 3.2 İş Yükü Bazlı Dinamik Kaynak Bütçesi ve Deterministik Limit Seçimi
-Çözüm; `pids.max` kuralını 1'e sabitlemek değil, çözülecek vakanın kaynak profiline ve yetkilendirme manifestosuna göre deterministik olarak hesaplamaktır:
+### 3.2 İş Yükü Bazlı Dinamik Kaynak Bütçesi ve Ampirik Kabul Kriterleri
+`pids.max` kuralı tek bir evrensel sabit sayıya (ör. 16) kilitlenemez; çözülecek vakanın donanım profiline, CPU çekirdek sayısına ve yetkilendirilmiş çözücü parametrelerine göre deterministik olarak bütçelenir:
 
 $$\text{pids.max} = \text{max\_worker\_threads} + \text{runtime\_overhead\_threads} + \text{safety\_margin}$$
 
-Örnek normatif bütçeleme kuralı:
+Örnek normatif bütçeleme parametreleri:
 - Tek iş parçacıklı saf sezgisel iş yükü: $\text{pids.max} = 1 + 1 + 1 = 3$
-- 4 iş parçacıklı CP-SAT paralel çizelgeleme: $\text{pids.max} = 4 + 2 + 2 = 8$
-- Kapsamlı benchmark iş yükü tavan sınırı: $\text{pids.max} \le 16$ (Mutlak tavan kota).
+- 4 iş parçacıklı CP-SAT paralel çizelgeleme (`num_search_workers=4`, `OPENBLAS_NUM_THREADS=1`): $\text{pids.max} = 4 + 2 + 2 = 8$
+- Yüksek paralellikli geniş benchmark iş yükü: Profilleme matrisine göre hesaplanan dinamik bütçe.
 
-### 3.3 Limit Aşımı ve Fail-Closed Davranış
-Worker süreci kendisine tahsis edilen `pids.max` limitini aşmaya çalıştığında (örneğin kötü niyetli bir `while(1) { fork(); }` döngüsü veya kontrolden çıkmış kütüphane thread sızıntısı):
+**Ampirik Kabul Kriterleri (Acceptance Criteria):**
+1. Çözücü süreç normal çalışma periyodunda asla çekirdekten `EAGAIN` almamalı; thread havuzu boğulmamalıdır.
+2. A2/A4 sentetik sentetik yük ortamında, CP-SAT ve OpenBLAS tepe iş parçacığı tüketimi ölçülerek tolerans payı ($\text{safety\_margin}$) ampirik olarak doğrulanmalıdır.
+3. Hiçbir sabit üst sınır kanıtlanmış evrensel kural gibi dayatılamaz; sınır vaka manifestosu ile doğrulanabilir olmalıdır.
+
+### 3.3 Limit Aşımı ve Delta Tabanlı Olay Sayacı Tespiti
+Worker süreci kendisine tahsis edilen `pids.max` limitini aşmaya çalıştığında (örneğin döngüsel `fork()` çağrıları veya kontrolden çıkmış thread sızıntısı):
 1. Linux çekirdeği yeni `clone`/`fork` sistem çağrılarını derhal `EAGAIN` ile engeller.
-2. Çekirdek cgroup'un `pids.events` dosyasındaki `max` sayacını artırır.
-3. Denetçi, `pids.events` içindeki `max > 0` durumunu tespit ettiği anda vakayı **kaynak ihlali (`RESOURCE_LIMIT_EXCEEDED`)** olarak işaretler ve kontrollü sonlandırma prosedürünü devreye sokar.
+2. Çekirdek cgroup'un `pids.events` dosyasındaki kümülatif `max` sayacını artırır.
+3. **Kümülatif Sayaç ve Delta Tespiti:** `pids.events` içindeki `max` alanı monotonik artan bir sayaçtır. Bu sebeple denetçi, vaka admission anında başlangıç taban değerini kaydeder ($M_{\text{baseline}} = \text{pids.events.max}$). Vaka süresince periyodik izleme veya epoll ile mevcut değer ($M_{\text{current}}$) okunur; yalnızca delta pozitif olduğunda ($\Delta M = M_{\text{current}} - M_{\text{baseline}} > 0$) yeni bir sınır aşımı tescil edilir.
+4. Delta tespiti durumunda denetçi vakayı **kaynak ihlali (`RESOURCE_LIMIT_EXCEEDED`)** olarak işaretler ve kontrollü hedefli sonlandırma sürecini tetikler.
 
 ### 3.4 A1-F-007 ile Kritik Mimari Bağımlılık (Fork-Bomb vs. Mutlak Yasak)
 - **Güvenlik Çelişkisi:** NORM-02 `cgroup.kill` ve `killpg` kullanımını yasaklamaktadır. Eğer `pids.max` sınırı gevşek tutulursa (örneğin 1024), kötü niyetli bir worker hızla yüzlerce süreç üreterek denetçinin hedefli `pidfd` sinyal mekanizmasını DoS saldırısıyla çökertebilir (`A1-F-007`).
-- **Mitigasyon Dengesi:** `pids.max` kotasının iş yüküne özel olarak çok dar bir bantta (örneğin $\le 8$ veya $\le 16$) sınırlandırılması, denetçinin hedefli `pidfd` ile yönetmek zorunda kalacağı maksimum süreç sayısını kesin bir üst sınırla dondurur. Böylece `cgroup.kill` yasağı korunurken fork-bomb DoS riski bertaraf edilir.
+- **Mitigasyon Dengesi ve Sınırları:** `pids.max` kotasının iş yüküne özel olarak dinamik ve dar bir bantta sınırlandırılması, denetçinin hedefli `pidfd` ile yönetmek zorunda kalacağı eşzamanlı süreç sayısını sınırlar ve DoS riskini önemli ölçüde hafifletir. Ancak bu önlem fork-bomb saldırılarını mutlak olarak ortadan kaldırmaz; kötü niyetli süreçlerin hızlı fork/exit döngüleri denetçiyi meşgul edebilir veya temizlik zaman aşımına yol açarak sistemi fail-closed kilitlenmeye (`BLOCKED_UNVERIFIED_CLEANUP`) zorlayabilir. Bu risk A2/A4 sentetik testlerinde (OB-07, OB-10) ampirik olarak değerlendirilecektir.
 
 ---
 
@@ -167,31 +181,47 @@ Worker süreci kendisine tahsis edilen `pids.max` limitini aşmaya çalıştığ
 ### 4.1 NORM-02 Yasağının Korunması ve Hedefli Sinyal Protokolü
 NORM-02'nin `cgroup.kill` ve `killpg` yasağı katı bir güvenlik gereksinimidir; çünkü kök veya paylaşımlı dilimlerde bu çağrılar denetçinin kendisini veya ilgisiz ana makine süreçlerini yok etme riski taşır.
 
-Denetçi, sonlandırma işlemini aşağıdaki **Hedefli PIDFD Algoritması** ile yürütür:
+Denetçi, sonlandırma işlemini aşağıdaki **Doğrulanmış PIDFD ve Subreaper Protokolü** ile yürütür:
 
 ```
 +---------------------------------------------------------------------------------------------+
-|                               HEDEFLİ PIDFD SONLANDIRMA PROTOKOLÜ                           |
+|                     DOĞRULANMIŞ PIDFD VE SUBREAPER SONLANDIRMA PROTOKOLÜ                    |
 +---------------------------------------------------------------------------------------------+
-   1. cgroup.procs dosyasını oku --> [PID_1, PID_2, ... PID_n]
-   2. Her PID_i için:
-      a. /proc/<PID_i>/stat dosyasından field 22 (starttime) oku.
-      b. Eğer PID_i primary worker ise, kayıtlı starttime ile karşılaştır.
-      c. starttime eşleşmezse --> Sinyal gönderme! (PID reuse tespit edildi -> Fail-Closed).
-      d. starttime eşleşirse --> pidfd_open(PID_i, 0) ile dosya tanıtıcısı al.
-   3. Sinyal Sıralaması:
-      a. Tüm geçerli pidfd'lere pidfd_send_signal(pidfd, SIGTERM) gönder.
-      b. Yapılandırılmış grace period (örn. 5.0 saniye) bekle.
-      c. Hala yaşayan süreçler için pidfd_send_signal(pidfd, SIGKILL) gönder.
-   4. waitpid(-1, WNOHANG) veya pidfd polling ile tüm süreçleri reap et.
-   5. Çift yönlü boşluk teyidi yap (cgroup.events populated==0 && cgroup.procs count==0).
+   1. Supervisor Başlangıç Kuralı:
+      prctl(PR_SET_CHILD_SUBREAPER, 1) etkinleştirilir (torunların supervisor'a devri sağlanır).
+   2. cgroup.procs dosyasını oku --> [PID_1, PID_2, ... PID_n]
+   3. Her PID_i için:
+      a. pidfd_open(PID_i, 0) çağrılır -> Dosya tanıtıcısı (pidfd) alınır.
+         (Süreç bu esnada sonlanmışsa ESRCH alınır; sonraki PID'ye geçilir).
+      b. pidfd alındıktan SONRA kimlik ve cgroup doğrulaması yapılır:
+         - /proc/<PID_i>/stat (field 22 starttime) okunur; kayıtlı primary starttime ile teyit edilir.
+         - /proc/<PID_i>/cgroup okunur; sürecin gerçekten bu yaprak cgroup içinde olduğu teyit edilir.
+         - /proc/<PID_i>/status üzerinden UID'nin qit-worker olduğu doğrulanır.
+      c. Doğrulama başarısız olursa -> pidfd derhal kapatılır, SİNYAL GÖNDERİLMEZ (PID reuse koruması).
+      d. Doğrulama başarılıysa -> pidfd güvenli hedef listesine eklenir.
+   4. Sinyal Sıralaması:
+      a. Teyit edilmiş tüm pidfd'lere pidfd_send_signal(pidfd, SIGTERM) gönderilir.
+      b. Yapılandırılmış grace period (örn. 5.0 saniye) beklenir.
+      c. Yaşayan süreçler için pidfd_send_signal(pidfd, SIGKILL) gönderilir.
+   5. Reaping (Zombi Temizleme):
+      - Subreaper devrede olduğu için supervisor waitpid(-1, &status, WNOHANG) ile hem doğrudan
+        çocukları hem de yetim kalıp kendisine devredilen tüm torun süreçleri eksiksiz toplar.
+   6. Çift yönlü boşluk teyidi yapılır (cgroup.events populated==0 && cgroup.procs count==0).
 ```
 
-### 4.2 Torun Süreçler (Grandchildren) ve Reparenting Yönetimi
-Worker'ın alt süreçleri `PID 1` tarafından evlat edinilse (`reparenting`) dahi:
-- Linux Cgroup v2 mimarisinde reparenting işlemi sürecin cgroup üyeliğini **değiştirmez**. Süreç `case_<id>` cgroup'u içinde kalmaya devam eder.
-- Denetçi `cgroup.procs` dosyasını döngüsel olarak okuduğu sürece, reparent edilmiş tüm torun süreçlerin PID'lerini görmeye devam eder.
-- Her torun süreç için `pidfd_open` yapılarak hedefli sonlandırma uygulanır.
+### 4.2 Torun Süreçler (Grandchildren), Reparenting ve Reaping Mimarisi
+Worker sürecinin alt süreçler türetmesi durumunda standart UNIX semantiğinde `waitpid(-1)` yalnızca çağıran sürecin doğrudan çocuklarını toplayabilir; ana worker öldüğünde reparent edilmiş yetim torun süreçleri toplayamaz (`ECHILD`).
+
+Bu açığı kapatmak için mimari düzeyde aşağıdaki seçenekler ve sahiplik kontrolleri şart koşulur:
+1. **Seçenek A (Supervisor Child Subreaper - Tercih Edilen Model):**
+   - Supervisor süreci başlatılırken `prctl(PR_SET_CHILD_SUBREAPER, 1)` sistem çağrısını yürütür.
+   - Bu sayede worker süreci kapandığında, geride kalan tüm torun süreçler `init` (PID 1) yerine doğrudan supervisor'a devredilir (`reparented to supervisor`).
+   - Supervisor, `waitpid(-1, WNOHANG)` döngüsü ile tüm torun süreçlerin çıkış durumlarını toplayabilir; zombi süreç kalması engellenir.
+2. **Seçenek B (İzole PID Namespace - `CLONE_NEWPID`):**
+   - Worker süreci izole bir PID namespace içinde başlatılır. Worker bu ad alanının PID 1'i olur.
+   - Worker öldüğünde çekirdek o PID namespace içindeki tüm torun süreçlere otomatik olarak `SIGKILL` gönderir ve namespace temizlenir.
+3. **Doğrulanabilir Sahiplik ve Sinyal İzolasyonu:**
+   - Süreç PID'si cgroup içinde görünse dahi, `pidfd_open` sonrasında `/proc/<pid>/cgroup` ve UID doğrulanmadan hiçbir sinyal gönderilemez. Eşleşmeyen hedefler sinyallenmeyerek host süreçlerinin korunması sağlanır.
 
 ### 4.3 Tek Anlık Boş Gözlemin Yetersizliği ve Çift Yönlü Doğrulama
 `cgroup.procs` dosyasının bir anlığına boş okunması (`EOF`), cgroup'un tamamen boşaldığının mutlak kanıtı **DEĞİLDİR**. Çekirdekte bir sürecin sonlanması ile cgroup sayaçlarının sıfırlanması arasında mikrosaniyelik gecikmeler veya zombi süreç barınması söz konusu olabilir.
@@ -228,9 +258,9 @@ Eğer Cgroup silindikten hemen sonra ve deftere yazım tamamlanmadan önce siste
 
 | Adım / Arıza Noktası | Oluşan Durum | Çekirdek / OS Hatası | Sistem Reaksiyonu | Kanıt ve Defter Durumu | Kurtarma Prosedürü |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Süreç sonlandırılamadı** | Cgroup içinde kaçan veya kilitlenen süreç var. | `rmdir()` $\to$ `EBUSY` | Temizlik durdurulur; proof üretilmez. | Defter `RUNNING` kalır; `BLOCKED_UNVERIFIED_CLEANUP` tetiklenir. | İnsan operatör `auditd` loglarını inceler; PID'leri elle temizler. |
-| **Dizin silinemedi** | Dosya sistemi hatası veya izin uyuşmazlığı. | `rmdir()` $\to$ `EPERM` / `EACCES` | Proof üretimi iptal edilir; fail-closed. | Defter `RUNNING` kalır; alarm loglanır. | Host dosya sistemi ve systemd izinleri denetlenir. |
-| **Proof üretildi, Defter çöktü** | Cgroup silindi, proof imzalandı ama DB yazılamadı. | SQLite `SQLITE_IOERR` / Elektrik kesintisi | Defter transaction'ı rollback olur. | Cgroup yok (`ENOENT`); Defterde `RUNNING` kalır. | Sistem açılışta yerel geçici dizindeki imzalı proof'u bulursa deftere işler; bulamazsa `BLOCKED_*` kalır. |
+| **Süreç sonlandırılamadı** | Cgroup içinde kaçan veya kilitlenen süreç var. | `rmdir()` $\to$ `EBUSY` | Temizlik durdurulur; proof üretilmez. | Defter `RUNNING` kalır; `BLOCKED_UNVERIFIED_CLEANUP` tetiklenir. | Manuel host PID temizliği veya yetkisiz müdahale yapılmaz. Durum kilitli kalır; NORM-07 uyarınca resmi insan onay kapısı beklenir (`RECOVERY_BLOCKED`). |
+| **Dizin silinemedi** | Dosya sistemi hatası veya izin uyuşmazlığı. | `rmdir()` $\to$ `EPERM` / `EACCES` | Proof üretimi iptal edilir; fail-closed. | Defter `RUNNING` kalır; alarm loglanır. | Host dosya sistemi ve cgroup delegasyon izinleri denetlenir; yetkisiz recovery çalıştırılmaz. |
+| **Proof üretildi, Defter çöktü** | Cgroup silindi, proof imzalandı ama DB yazılamadı. | SQLite `SQLITE_IOERR` / Elektrik kesintisi | Defter transaction'ı rollback olur. | Cgroup yok (`ENOENT`); Defterde `RUNNING` kalır. | Otomatik proof replay veya geçici dizinden otomatik kurtarma KESİNLİKLE YASAKTIR. Proof'un dayanıklı ve mülkiyeti korunmuş saklanması, nonce/kimlik doğrulaması ve tekil tüketim şarttır; NORM-07/DEC-0023/24 kararı beklenir (`PENDING_OPERATOR_DECISION`). |
 | **Sahte Proof Sunumu** | İlgisiz veya tahrif edilmiş proof deftere verilmeye çalışıldı. | İptal / Nonce uyuşmazlığı | SQLite trigger veya doğrulayıcı reddeder. | Defter mutasyonu sıfır; vaka `RUNNING` kalır. | Güvenlik ihlali raporlanır; süreç durdurulur. |
 | **Mükerrer Proof Tüketimi** | Daha önce kullanılmış bir `proof_id` veya `nonce` tekrar sunuldu. | SQLite `UNIQUE constraint failed: consumed_cleanups.proof_id` | Transaction derhal rollback edilir. | İkinci kullanım reddedilir; durum değişmezliği korunur. | Replay saldırısı tespit logu üretilir. |
 
@@ -245,7 +275,7 @@ Bu mitigasyon planı; NORM-02 (toplu sinyal yasağı), NORM-03 (cgroup nesne kim
 
 | Seçenek | Mimari Yaklaşım | Avantajlar | Riskler ve Dezavantajlar |
 | :--- | :--- | :--- | :--- |
-| **Seçenek A (Kanonik - Tercih Edilen)** | Saf Hedefli `pidfd` Döngüsü + Dinamik Sıkı `pids.max` (NORM-02'nin Tam Korunması) | Toplu sinyal riski sıfırdır; yanlışlıkla supervisor veya host süreçlerinin öldürülmesi imkansızdır. | Aşırı agresif fork-bomb durumlarında denetçinin temizlik döngüsü zaman aşımına uğrayabilir (`BLOCKED_*`). |
+| **Seçenek A (Kanonik - Tercih Edilen)** | Saf Hedefli `pidfd` Döngüsü + Dinamik Sıkı `pids.max` (NORM-02'nin Tam Korunması) | Toplu sinyal riskini asgariye indirir; hedefli pidfd doğrulaması ve UID/cgroup denetimi ile ilgisiz host süreçlerinin hedeflenmesi engellenmek üzere tasarlanmıştır (OB-10 ile ampirik test edilecektir). | Aşırı agresif fork-bomb durumlarında denetçinin temizlik döngüsü zaman aşımına uğrayabilir (`BLOCKED_*`). |
 | **Seçenek B (Koşullu İstisna)** | Hedefli `pidfd` Başarısız Olduğunda, Yalnızca İlgili Yaprak Cgroup'a Kontrollü `cgroup.kill = 1` İstisnası | Fork-bomb saldırılarını atomik ve anında yok eder; denetçinin kilitlenmesini önler. | NORM-02 sözleşmesinde normatif değişiklik gerektirir; cgroup hiyerarşisi yanlış yapılandırılmışsa risklidir. |
 
 ### 6.2 Kalan Riskler (Residual Risks)
