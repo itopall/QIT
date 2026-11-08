@@ -118,12 +118,13 @@ Aşağıdaki durum makinesi; pre-spawn niyetinden başlayarak sürecin çalışm
 - **Kritik Açık Analizi:** Sürecin önce işletim sisteminde serbestçe çatallanıp (`spawn`), ardından `cgroup.procs` dosyasına yazılması yaklaşımı kabul edilemez bir mimari zafiyettir. Bu aralıkta (pre-admission penceresi) worker süreci cgroup sınırları dışında kontrolsüz kod çalıştırabilir veya alt süreçler türetebilir. Yalnızca reaktif bir etiket olan `BLOCKED_UNADMITTED_CRASH` bu önleyici açığı kapatmaya yetmez.
 - **Karar ve Ret Matrisi (Admission Architecture):**
 
-| Yaklaşım | Mekanizma | Güvenlik Seviyesi | Karar | Gerekçe |
+| Yaklaşım | Mekanizma | Güvenlik Seviyesi | Karar | Önkoşullar ve Güvenli Fallback |
 | :--- | :--- | :--- | :--- | :--- |
-| **Yaklaşım 1 (Tercih Edilen Aday)** | `clone3(..., CLONE_INTO_CGROUP)` | En Yüksek (Pencere = 0 ns) | **KABUL (ADAY)** | Süreç çekirdek seviyesinde doğrudan yaprak cgroup'un içine doğar. Cgroup dışında 1 mikrosaniye dahi yaşayamaz. |
-| **Yaklaşım 2 (Güvenli Bariyer)** | Pre-exec Senkronizasyon Kanalı (`sync_pipe` / `socketpair`) | Yüksek | **KABUL (YEDEK)** | Child `fork` edildikten hemen sonra durur; denetçi PID'yi cgroup'a yazıp teyit edene kadar child `execve` çağıramaz. Denetçi çökerse child kod yürütmeden sonlanır. |
+| **Yaklaşım 1 (Tercih Edilen Aday)** | `clone3(..., CLONE_INTO_CGROUP)` | En Yüksek (Çekirdek Düzeyinde Atomik Üyelik) | **KABUL (ADAY)** | **Önkoşullar:** Çekirdek $\ge 5.7$, `SYS_clone3` desteği ve hedef cgroup `dirfd` yazma izni.<br>**Fallback:** Syscall `ENOSYS`, `EPERM` veya `EINVAL` dönerse, sistem denetimsiz yürütmeye geçmez; derhal Yaklaşım 2'ye fallback yapar. |
+| **Yaklaşım 2 (Güvenli Bariyer)** | Pre-exec Senkronizasyon Kanalı (`sync_pipe` / `socketpair`) | Yüksek (Deterministik İki Evreli El Sıkışma) | **KABUL (YEDEK / FALLBACK)** | Child `fork` edildikten hemen sonra durdurulur (`read()` bekler); denetçi PID'yi cgroup'a yazıp üyeliği teyit edene kadar child `execve` çağıramaz. Denetçi çökerse boru kapanır (`EOF`), child kod yürütmeden `_exit(1)` yapar. |
 | **Yaklaşım 3 (Eski Güvensiz)** | Spawn sonrası asenkron `cgroup.procs` yazımı | Kritik Açık | **KESİNLİKLE RET** | Child süreç denetçi cgroup'a yazmadan önce serbest kod yürütür ve cgroup dışında yetim süreç üretebilir. |
 
+- **Doğrulanacak Giriş Önkoşulu:** İşçi kodunun (`execve`), cgroup üyeliği çekirdek seviyesinde (`clone3`) veya bariyer onayında doğrulanmadan önce yürütülememesi şartı, A2/A4 sentetik ortamında doğrulanacak zorunlu bir önkoşul olarak tutulur.
 - **Fail-Closed Durum Güvencesi:** Çekirdek düzeyinde üyelik sağlanmasına rağmen denetçinin defter kayıt adımı sırasında çökmesi durumunda, NORM-04/05 uyarınca vaka **`BLOCKED_UNADMITTED_CRASH`** olarak kilitlenir. Bu etiket reaktif bir durum kilididir; sistem otomatik kurtarma yapmaz, durum `RUNNING` kalır ve insan operatör incelemesi zorunludur.
 
 #### 2.2.2 Post-Termination Pre-Ledger Çökme Penceresi ($T_{\text{cleanup}} \to T_{\text{ledger}}$)

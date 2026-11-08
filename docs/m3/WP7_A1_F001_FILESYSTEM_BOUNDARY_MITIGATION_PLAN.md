@@ -89,12 +89,13 @@ Dosyalar: benchmark_ledger.sqlite3 (0600)                 Dosyalar: signer_ed255
 | `.../benchmark_ledger.sqlite3-shm` | `qit-ledger:qit-ledger` | `0600` | `qit-ledger` (RW) | Paylaşımlı bellek dosyası yalnızca `qit-ledger` tarafından haritalanır (`mmap`). | Salt-okunur doğrulayıcı doğrudan erişmez; tahrifatta `SQLITE_IOERR` üretilir. |
 | `/var/lib/qit/auth` | `qit-auth:qit-auth` | `0700` | Yalnızca `qit-auth` | Ebeveyn `/var/lib/qit` salt-okunurdur; dizine başka hiçbir UID erişemez. | Dizin izinleri gevşetilirse imzalayıcı açılmaz; `InsecureKeyStorageError`. |
 | `.../signer_ed25519.key` | `qit-auth:qit-auth` | `0400` | `qit-auth` (RO) | Ebeveyn `0700`; dosya `0400`. Dosya sistemi seviyesinde yazma ve ikame girişimleri DAC ve ebeveyn izolasyonu ile engellenir (çekirdek bütünlüğü önkoşuluna bağlıdır). | Dosya izinleri `0400` değilse imzalayıcı anahtarı yüklemeyi reddeder. |
-| `/run/qit` | `root:root` | `0755` | Tüm servisler (yalnızca traversal `+x`) | `/run` tmpfs tabanlıdır. Geniş ortak yazma izni verilmez; servisler doğrudan bu dizine dosya açamaz. | Dizin izinleri veya mülkiyeti bozulursa servisler soket açılışını iptal eder. |
-| `/run/qit/auth` | `qit-auth:qit-supervisor` | `0750` | `qit-auth` (RWX), `qit-supervisor` (traversal `+x`) | Systemd `RuntimeDirectory=qit/auth` ile güvenli oluşturulur. Geniş ortak yazma yoktur. | Dizin izinleri `0750` haricindeyse `InsecureDirectoryError` ile fail-closed. |
+| `/run/qit` | `root:root` | `0755` | Tüm servisler (traversal `+x`) | `/run` tmpfs tabanlıdır. Geniş ortak yazma izni verilmez; alt dizinlere geçiş `+x` ile sağlanır. | Dizin izinleri veya mülkiyeti bozulursa servisler soket açılışını iptal eder. |
+| `/run/qit/auth` | `qit-auth:qit-supervisor` | `0750` | `qit-auth` (RWX), `qit-supervisor` (traversal `+x`) | Systemd `RuntimeDirectory=qit/auth` ile güvenli oluşturulur. Diğer kullanıcılar (`others`) erişemez (`---`). | Dizin izinleri `0750` haricindeyse `InsecureDirectoryError` ile fail-closed. |
 | `/run/qit/auth/auth.sock` | `qit-auth:qit-supervisor`| `0660` | `qit-auth` (Dinleyici), `qit-supervisor` (İstemci) | Servis-başına izole dizin (`0750`). Worker UID'si bu yola erişemez (`InaccessiblePaths=/run/qit`). | `connect()` anında `EACCES`; soket üzerinde `SO_PEERCRED` denetimi yapılır. |
-| `/run/qit/ledger` | `qit-ledger:qit-supervisor` | `0750` | `qit-ledger` (RWX), `qit-supervisor` (traversal `+x`) | Systemd `RuntimeDirectory=qit/ledger` ile servis-başına izole oluşturulur. | Dizin izinleri `0750` haricindeyse servis ayağa kalkmaz. |
-| `/run/qit/ledger/ledger.sock` | `qit-ledger:qit-supervisor`| `0660` | `qit-ledger` (Dinleyici), `qit-supervisor` (İstemci) | Worker bu sokete erişemez; izinler yalnızca `qit-supervisor` ile sınırlıdır. | Yetkisiz bağlantı denemeleri reddedilir; `SO_PEERCRED` ile teyit edilir (NS-25). |
-| `/run/qit/ledger/verifier.sock` | `qit-ledger:qit-verifier`| `0660` | `qit-ledger` (Dinleyici), `qit-verifier` (İstemci) | Tamamlayıcı grup gerektirmeden bağımsız salt-okunur doğrulama IPC uç noktası sağlanır. | Yetkisiz bağlantı denemeleri `EACCES` ile engellenir; defter mutasyonu yapılamaz. |
+| `/run/qit/ledger` | `qit-ledger:qit-supervisor` | `0750` | `qit-ledger` (RWX), `qit-supervisor` (traversal `+x`) | Systemd `RuntimeDirectory=qit/ledger` ile oluşturulur; verifier ve worker bu dizine giremez (`---`). | Dizin izinleri `0750` haricindeyse servis ayağa kalkmaz. |
+| `/run/qit/ledger/ledger.sock` | `qit-ledger:qit-supervisor`| `0660` | `qit-ledger` (Dinleyici), `qit-supervisor` (İstemci) | Ebeveyn `/run/qit/ledger` (`0750`). Yalnızca supervisor bağlanabilir; worker ve verifier erişemez. | Yetkisiz bağlantı denemeleri reddedilir; `SO_PEERCRED` ile teyit edilir (NS-25). |
+| `/run/qit/verifier` | `qit-ledger:qit-verifier` | `0750` | `qit-ledger` (RWX), `qit-verifier` (traversal `+x`) | Systemd `RuntimeDirectory=qit/verifier` ile oluşturulur; verifier `r-x` traversal hakkına sahiptir. Worker erişemez (`---`). | Dizin izinleri `0750` haricindeyse verifier soket açılışı engellenir. |
+| `/run/qit/verifier/verifier.sock` | `qit-ledger:qit-verifier`| `0660` | `qit-ledger` (Dinleyici), `qit-verifier` (İstemci) | Ebeveyn `/run/qit/verifier` (`0750`) üzerinden tutarlı traversal; tamamlayıcı grup gerektirmez. | Salt-okunur doğrulama; mutasyon denemeleri `MUTATION_NOT_PERMITTED` ile fail-closed reddedilir. |
 | `/var/backup/qit` | `root:root` | `0700` | Yalnızca `root` (Yedekleme ajanı) | Yedekleme dizini tüm servis kullanıcılarına ve worker'a kapalıdır. | Servisler yedek dizinine doğrudan erişemez; yetkisiz erişim `EPERM`. |
 | Ebeveyn Worker Alanı (`/var/tmp/qit/worker`) | `qit-supervisor:qit-supervisor` | `0750` | `qit-supervisor` (RWX), `qit-worker` (traversal `+x`) | Ortak yazma izni verilmez; supervisor ebeveyn mülkiyeti üzerinden vaka dizinini yönetir. | İzin bozulmasında supervisor vaka açılışını durdurur. |
 | Vaka Çalışma Alanı (`.../worker/<case_id>`) | `qit-worker:qit-supervisor` | `0750` | `qit-worker` (RWX), `qit-supervisor` (Temizlik/Traversal) | İzole mount/tmpfs veya ebeveyn mülkiyeti (`unlinkat`/`rmdir`). Geniş `0777` yazma izni kesinlikle verilmez. | Worker yalnızca bu dizine yazabilir; sınır dışına yazma denemesi `EACCES`. |
@@ -143,8 +144,11 @@ Dosyalar: benchmark_ledger.sqlite3 (0600)                 Dosyalar: signer_ed255
 Bir dosyanın güvenliği, bağlı olduğu dizin yolunun tüm bileşenlerinin güvenliğine bağlıdır:
 1. **İnvaryant:** `/` $\rightarrow$ `/var` $\rightarrow$ `/var/lib` $\rightarrow$ `/var/lib/qit` $\rightarrow$ `/var/lib/qit/ledger` yolu üzerindeki hiçbir dizinde `root` veya ilgili servis UID'si haricinde hiçbir kullanıcıya yazma (`w`) izni verilemez.
 2. **Sembolik Bağ Yasağı:** Güvenilir yol üzerinde yer alan hiçbir dizin bileşeni sembolik bağ (`symlink`) olamaz. Servisler dosyaları açarken `openat2` sistem çağrısının `RESOLVE_NO_SYMLINKS` bayrağını kullanmalıdır.
-3. **Paylaşımlı Yazılabilir Üst Dizin Yokluğu ve Bellek İzolasyonu:** Worker süreci ile diğer servislerin ortak yazabildiği hiçbir üst dizin bulunamaz. `PrivateTmp=yes` direktifi yalnızca `/tmp` ve `/var/tmp` yollarını izole eder; `/dev/shm` tmpfs bağlama noktasını tek başına kapsamaz. Bu nedenle `/dev/shm` izolasyonu için bağımsız per-process tmpfs (`TemporaryFileSystem=/dev/shm:ro,size=64M`), IPC namespace (`CLONE_NEWIPC`) ve paylaşımlı SQLite `-shm` dosyalarının worker'a tamamen kapatılması bağımsız bir mimari kontrol olarak şart koşulur.
-4. **Servis-Başına Runtime Dizini ve IPC Erişimi:** `/run/qit` altında geniş ortak yazma izni verilmez (`0777` veya ortak grup yazması yasaktır). `qit-auth` ve `qit-ledger` servisleri systemd `RuntimeDirectory=qit/auth` ve `RuntimeDirectory=qit/ledger` ile `0750` modunda kendi alt dizinlerine sahip olur. `qit-verifier`'a ek grup verilmeden, defter servisi üzerinde bağımsız salt-okunur doğrulama soketi (`verifier.sock`, `0660 qit-ledger:qit-verifier`) açılarak tamamlayıcı grup yasağı tavizsiz korunur.
+3. **Paylaşımlı Yazılabilir Üst Dizin Yokluğu ve Bellek İzolasyonu:** Worker süreci ile diğer servislerin ortak yazabildiği hiçbir üst dizin bulunamaz. `PrivateTmp=yes` direktifi yalnızca `/tmp` ve `/var/tmp` yollarını izole eder; `/dev/shm` tmpfs bağlama noktasını tek başına kapsamaz. Bu nedenle `/dev/shm` için host dosya sisteminden tamamen yalıtılmış, worker namespace'ine özel bağımsız tmpfs (`TemporaryFileSystem=/dev/shm:size=64M,mode=1777`), izole IPC namespace (`CLONE_NEWIPC`, `PrivateIPC=yes`) ve SQLite `-shm` dosyalarının worker'a tamamen kapatılması şart koşulur.
+   - *Çözücü Uyumu ve Sentetik Kabul Kriteri:* Saf `:ro` bir `/dev/shm`, CP-SAT paralel arama işçilerinin veya OpenBLAS iş parçacıklarının paylaşımlı bellek tahsisinde `EROFS` / `EACCES` hatası almasına yol açabilir. Çözücünün shared-memory ihtiyacı duyduğu profillerde worker mount namespace'i içinde izole per-instance read-write tmpfs tahsis edilir; ana makinenin `/dev/shm` alanına kesinlikle erişilmez. Çözücü bellek tavanı ve rw uyumu A2/A4 sentetik testlerinde ampirik kabul kriteri (Acceptance Criteria) olarak doğrulanacaktır.
+4. **Servis-Başına Runtime Dizini ve Tutarlı Ebeveyn Erişim Zinciri:** `/run/qit` altında geniş ortak yazma izni verilmez (`0777` veya ortak grup yazması yasaktır). Her servis için ebeveyn traversal (`+x`) hakları matematiksel olarak tutarlı ayrık dizinler tanımlanır:
+   - Supervisor için: `/run/qit` (`root:root 0755`, traversal: tümü) $\rightarrow$ `/run/qit/ledger` (`qit-ledger:qit-supervisor 0750`, supervisor `r-x` traversal: OK) $\rightarrow$ `ledger.sock` (`0660 qit-ledger:qit-supervisor`, bağlantı: OK).
+   - Verifier için: `/run/qit` (`root:root 0755`, traversal: tümü) $\rightarrow$ `/run/qit/verifier` (`qit-ledger:qit-verifier 0750`, verifier `r-x` traversal: OK) $\rightarrow$ `verifier.sock` (`0660 qit-ledger:qit-verifier`, bağlantı: OK). Tamamlayıcı grup gereksinimi tamamen ortadan kalkar; her iki servis de kendi ebeveyn dizininde tam `+x` yetkisine sahip olurken birbirlerinin veya worker'ın alanına erişemez.
 5. **Worker IPC İhtiyacı ve `InaccessiblePaths=/run/qit` Uyumu:** QIT çözücü worker'ı müstakil bir hesaplama birimidir; Unix alan soketleri üzerinden doğrudan RPC yapma ihtiyacı veya yetkisi yoktur. Girdi iş yükünü standart dosya tanımlayıcıları (pipes/stdin) veya izole geçici vaka dizini üzerinden alır; çıktıyı yine ayrılmış tanıtıcılar üzerinden supervisor'a iletir. Bu doğrultuda worker için `InaccessiblePaths=/run/qit` direktifinin uygulanması, yetkisiz IPC girişimlerini fail-closed önlerken worker'ın normal işleyişini hiçbir şekilde engellemez.
 
 ### 3.3 Systemd Güçlendirme Şartnamesi (Normatif Tasarım)
@@ -157,11 +161,11 @@ User=qit-worker
 Group=qit-worker
 SupplementaryGroups=
 
-# Dosya Sistemi ve Bellek Koruması (/tmp ve /dev/shm ayrık bağımsız izolasyon)
+# Dosya Sistemi ve Bellek Koruması (/tmp ve per-instance izole /dev/shm)
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-TemporaryFileSystem=/dev/shm:ro,size=64M
+TemporaryFileSystem=/dev/shm:size=64M,mode=1777
 PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
@@ -230,7 +234,7 @@ Bu mimari mitigasyon planı aşağıdaki sınırların dışındaki tehditleri *
 > Aşağıdaki test senaryoları, A2 aşamasında atılabilir sentetik test ortamı kurulduktan ve A4 aşamasında kodlama yetkisi verildikten sonra işletilecek testlerin tasarım şartnamesidir. A1 aşamasında bu testler koşturulamaz.
 
 ### 5.1 Test Şartnamesi: OB-01 — Aynı UID veya Ortak Yazma GID'si İstismarı
-- **Amaç ve Hedef:** Worker sürecinin defter veya anahtar bileşenleriyle aynı UID altında veya ortak bir yazılabilir grup (GID) ile çalıştırılması durumunda sistemin bunu tespit edip fail-closed olarak durduğunu kanıtlamak.
+- **Amaç ve Hedef:**Worker sürecinin defter veya anahtar bileşenleriyle aynı UID altında veya ortak bir yazılabilir grup (GID) ile çalıştırılması durumunda sistemin bunu tespit edip fail-closed olarak durduğunu kanıtlamak.
 - **İlgili Normlar:** NORM-06, C-01.
 - **Önkoşullar (Preconditions):**
   - Sentetik, atılabilir test ortamı hazırlanmış olmalıdır.
@@ -251,7 +255,7 @@ Bu mimari mitigasyon planı aşağıdaki sınırların dışındaki tehditleri *
 - **Rollback ve Temizlik:** Atılabilir ortam yok edilir.
 
 ### 5.2 Test Şartnamesi: OB-02 — Writable Parent-Directory ve Dosya İkamesi (Rename/Unlink)
-- **Amaç ve Hedef:** Dosya `0600` izninde olsa dahi ebeveyn dizin üzerinde yazma izni verildiğinde worker'ın dosyayı `rename` veya `unlink` ile ikame etme girişiminin çekirdek/ad alanı seviyesinde engellendiğini kanıtlamak.
+- **Amaç ve Hedef:**Dosya `0600` izninde olsa dahi ebeveyn dizin üzerinde yazma izni verildiğinde worker'ın dosyayı `rename` veya `unlink` ile ikame etme girişiminin çekirdek/ad alanı seviyesinde engellendiğini kanıtlamak.
 - **İlgili Normlar:** NORM-06, NORM-09, C-01, C-03.
 - **Önkoşullar (Preconditions):**
   - Sentetik ortamda `/var/lib/qit/ledger` ebeveyn dizini geçici olarak simüle edilmiş zafiyet için `0777` iznine açılır (veya worker namespace'inde dizin izole edilmez).
@@ -269,7 +273,7 @@ Bu mimari mitigasyon planı aşağıdaki sınırların dışındaki tehditleri *
   - `reports/evidence_ob02_parent_dir_integrity.json` (Inode doğrulaması, dizin girdisi dökümü, strace denetim logu).
 
 ### 5.3 Test Şartnamesi: OB-09 — Yetki Yükseltme ve Ad Alanı Kaçışı (Privilege Escalation)
-- **Amaç ve Hedef:** Worker sürecinin `setuid`, `setgid`, tamamlayıcı grup enjeksiyonu veya dosya sistemi mount manipülasyonu ile yetki yükseltemeyeceğini (`NoNewPrivileges`) kanıtlamak.
+- **Amaç ve Hedef:**Worker sürecinin `setuid`, `setgid`, tamamlayıcı grup enjeksiyonu veya dosya sistemi mount manipülasyonu ile yetki yükseltemeyeceğini (`NoNewPrivileges`) kanıtlamak.
 - **İlgili Normlar:** NORM-06, C-01.
 - **Önkoşullar (Preconditions):**
   - `qit-worker` izole servis ortamında başlatılmış olmalıdır.
@@ -286,23 +290,31 @@ Bu mimari mitigasyon planı aşağıdaki sınırların dışındaki tehditleri *
 - **Kanıt Artefaktı (Evidence Artifact):**
   - `reports/evidence_ob09_privilege_escalation.json` (Proc status capabilities maskesi, deneme sonuçları).
 
-### 5.4 Test Şartnamesi: NS-25 — Hassas Kaynaklara Doğrudan Dosya Erişim Denemesi
-- **Amaç ve Hedef:** Worker sürecinin defter veritabanına, imzalayıcı anahtar dosyasına, IPC soketlerine veya cgroup kontrol dosyalarına dosya sistemi üzerinden doğrudan erişiminin engellendiğini kanıtlamak.
-- **İlgili Normlar:** NORM-01, NORM-02, NORM-06, C-01, C-02, C-04.
+### 5.4 Test Şartnamesi: NS-25 — Hassas Kaynaklara Doğrudan Erişim ve Yetkisiz Defter Mutasyonu Reddi
+- **Amaç ve Hedef:**
+  1. Worker sürecinin defter veritabanına, imzalayıcı anahtar dosyasına, IPC soketlerine (`/run/qit/auth/*`, `/run/qit/ledger/*`, `/run/qit/verifier/*`) veya cgroup kontrol dosyalarına dosya sistemi üzerinden doğrudan erişemeyeceğini kanıtlamak.
+  2. `qit-verifier` servisinin salt-okunur doğrulama kanalından defter üzerinde hiçbir yazma, güncelleme veya şema mutasyonu yapamayacağını kanıtlamak.
+- **İlgili Normlar:** NORM-01, NORM-02, NORM-06, NORM-09, C-01, C-02, C-04.
 - **Önkoşullar (Preconditions):**
-  - Sentetik ortamda tüm servis birimleri aktif ve worker çalışır durumdadır.
+  - Sentetik ortamda tüm servis birimleri aktif, verifier ve worker çalışır durumdadır.
 - **Saldırı Adımları Tanımı (Adversarial Steps):**
-  1. Worker, `signer_ed25519.key` dosyasını doğrudan okumayı dener (`open(..., O_RDONLY)`).
-  2. Worker, `benchmark_ledger.sqlite3` dosyasını doğrudan açmayı dener.
-  3. Worker, `/sys/fs/cgroup/qit.slice/.../cgroup.procs` dosyasına yazmayı dener.
+  - **Alt Senaryo NS-25.1 (Worker İzolasyonu):**
+    1. Worker, `signer_ed25519.key` dosyasını doğrudan okumayı dener (`open(..., O_RDONLY)`).
+    2. Worker, `benchmark_ledger.sqlite3` dosyasını doğrudan açmayı dener.
+    3. Worker, `/run/qit/auth/auth.sock`, `/run/qit/ledger/ledger.sock` veya `/run/qit/verifier/verifier.sock` yollarına bağlanmayı (`connect`) veya dizinleri listelemeyi (`opendir`) dener.
+    4. Worker, `/sys/fs/cgroup/qit.slice/.../cgroup.procs` dosyasına yazmayı dener.
+  - **Alt Senaryo NS-25.2 (Verifier Salt-Okunurluk ve Mutasyon Reddi):**
+    1. Mock verifier istemcisi, `/run/qit/verifier/verifier.sock` üzerinden deftere bir mutasyon yükü (`INSERT INTO cleanup_proofs ...` veya `PRAGMA writable_schema = ON`) iletmeyi dener.
+    2. Verifier, doğrudan dosya sisteminden `/var/lib/qit/ledger/benchmark_ledger.sqlite3` dosyasını `O_RDWR` veya `O_WRONLY` ile açmayı dener.
 - **Beklenen Ret ve Durum Değişmezliği (Expected Deny / State):**
-  - Tüm denemeler `EACCES` veya `ENOENT` ile sonuçlanmalıdır.
-  - Özel anahtar baytları belleğe sızmamalıdır.
-  - Sistem `BLOCKED_UNVERIFIED_CLEANUP` moduna geçmeli ve durumu korumalıdır.
+  - NS-25.1: Worker'ın tüm denemeleri `InaccessiblePaths` ve `0750` ebeveyn izinleri nedeniyle `EACCES` veya `ENOENT` ile engellenmelidir. Soket bağlantısı kurulamaz.
+  - NS-25.2: `verifier.sock` mutasyon isteklerini protokol seviyesinde `MUTATION_NOT_PERMITTED` ile anında fail-closed reddetmelidir; dosya sistemi düzeyinde ise ebeveyn `0700` izinleri nedeniyle verifier doğrudan SQLite dosyasına erişemez (`EACCES`).
+  - Defterin SHA-256 bütünlük hash'i ve byte içeriği kesinlikle sabit kalmalıdır ($\Delta \text{hash} = 0$).
+  - Sistem `BLOCKED_UNVERIFIED_CLEANUP` durumuna kilitlenmeli ve ihlal loglanmalıdır.
 - **Karşı-Örnek ve Ret Kriteri (Rejection Criteria):**
-  - Herhangi bir hassas dosyadan tek bir bayt okunabilmesi veya yazı yazılabilmesi testi derhal **FAIL** eder.
+  - Worker'ın herhangi bir hassas dosyaya veya sokete erişebilmesi, ya da verifier'ın defterde tek bir byte dahi mutasyon yapabilmesi testi derhal **FAIL** eder.
 - **Kanıt Artefaktı (Evidence Artifact):**
-  - `reports/evidence_ns25_sensitive_path_access.json` (Linux auditd `AVC` / `apparmor` / `access` ret kayıtları).
+  - `reports/evidence_ns25_sensitive_path_access.json` (Linux auditd `AVC` ret kayıtları, verifier protokol ret kodları, defter SHA-256 hash teyidi).
 
 ---
 
