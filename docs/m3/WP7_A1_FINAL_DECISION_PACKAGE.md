@@ -35,8 +35,8 @@ A1 Karar Kapısı, **Seçenek 1 (Ayrı UID + Bağımsız Sistem Servisleri)** mi
 
 | Çelişki Konusu | Erken Aşama İddiası (PR #109) | Karşıt İnceleme Tespiti (PR #111 / #113) | Nihai Çözüm ve Kanonik Karar |
 | :--- | :--- | :--- | :--- |
-| **1. Cgroup Sinyalleme & DoS (C-04)** | NORM-02 hedefli `pidfd_send_signal` ve mutlak `cgroup.kill` yasağı süreç temizliği için tek başına yeterlidir. | Hızlı alt süreç çatallanması (fork-bomb) ve reparenting durumunda supervisor `cgroup.procs` okurken TOCTOU yarışına girer; DoS oluşur. | **ÇÖZÜLDÜ (Mimari Şart):** Worker cgroup'unda `pids.max` zorunlu tutulur (`pids.max = 1` veya dar tavan). Alt süreç türetimi çekirdekten engellenir. Acil durum için atomik cgroup imha istisnası denetçi ve insan kararına sunulur. |
-| **2. SQLite WAL ve -shm İzolasyonu (C-03)** | Doğrulayıcının `mode=ro` ve `immutable=1` ile canlı veritabanını okuması yan etkisizliği garanti eder. | `mode=ro` okuyucular `-shm` dosyasında kilit tutar; tahrif edilebilir veya `SQLITE_BUSY` üretebilir. `immutable=1` değişen defterde kullanılamaz. | **ÇÖZÜLDÜ (Mimari Şart):** Verifier hiçbir koşulda canlı veritabanı dizinine doğrudan erişemez. Doğrulama yalnızca `wal_checkpoint(TRUNCATE)` sonrası alınan izole snapshot veya salt-okunur doğrulama RPC servisi üzerinden yürütülür. |
+| **1. Cgroup Sinyalleme & DoS (C-04)** | NORM-02 hedefli `pidfd_send_signal` ve mutlak `cgroup.kill` yasağı süreç temizliği için tek başına yeterlidir. | Hızlı alt süreç çatallanması (fork-bomb) ve reparenting durumunda supervisor `cgroup.procs` okurken TOCTOU yarışına girer; DoS oluşur. | **MİMARİ ŞARTLANDIRILDI (Ölçülecek Dinamik Bütçe & Artık Risk):** Sabit `pids.max = 1` kuralı yerine, çözücü iş yükü profiline (CP-SAT/OpenBLAS) dayalı manifesto bütçesi ve `pids.events` baseline/delta takibi şart koşulur. Fork-bomb mutlak olarak imkânsız kılınamaz; artık DoS ve temizlik zaman aşımı riski korunur. NORM-02 `cgroup.kill` yasağı yürürlüktedir; istisna mevcut mitigasyon değil, yalnızca gelecekteki ayrı normatif insan kararı seçeneğidir. |
+| **2. SQLite WAL ve -shm İzolasyonu (C-03)** | Doğrulayıcının `mode=ro` ve `immutable=1` ile canlı veritabanını okuması yan etkisizliği garanti eder. | `mode=ro` okuyucular `-shm` dosyasında kilit tutar; tahrif edilebilir veya `SQLITE_BUSY` üretebilir. `immutable=1` değişen defterde kullanılamaz. | **MİMARİ ŞARTLANDIRILDI (Güven Sınırları & RPC Tercihi):** Verifier hiçbir koşulda canlı veritabanı dizinine doğrudan dosya sistemi erişimi sağlayamaz. `wal_checkpoint(TRUNCATE)` tek başına araya giren writer'ları engellemez; bu nedenle canlı defterde doğrulama anına kadar commit tutarlılığı, manifest eşleme ve transaction sınırları şartlandırılır. Canlı kilit ve tazelik çatışmalarını bertaraf eden öncelikli mimari model izole salt-okunur doğrulama RPC servisidir (`/run/qit/verifier/verifier.sock`). |
 | **3. A1 Karar Statüsü Semantiği** | Bazı ilk taslaklarda Seçenek 1 için peşin şartlı kabul ("Conditional ACCEPT") ifadeleri kullanılmıştır. | A1 bağımsız dış denetim ve insan onayı olmadan kabul edilemez; peşin kabul güvenlik ilkelerine aykırıdır. | **ÇÖZÜLDÜ:** A1 statüsü kesin olarak `PENDING_INDEPENDENT_AUDIT_AND_HUMAN_APPROVAL` olarak dondurulmuştur. Ajanların A1'i onaylama yetkisi yoktur. |
 | **4. A1-F-013 Kanıt Döngüsü (C-01–08)** | 35 negatif test `NOT_RUN` iken tasarımın kabul edilip edilemeyeceği belirsizdi; test istenirse A2'ye geçilemiyor, A2'ye geçilmezse test üretilemiyordu. | Mimari karar ile ampirik test icrası iki farklı eksendir. A1 tasarım şartlarını belirler; A4 fiili testleri icra eder. | **ÇÖZÜLDÜ:** İki ayrı eksen tesis edildi: A1 Mimari Tasarımı için "Koşullu Ertelenen Doğrulama" uygulanır; Nihai M3 ve NORM-06 kapanışı ise ampirik testler A4'te PASS olmadan kesinlikle **`BLOCKED`** kalır. |
 
@@ -113,21 +113,22 @@ A1 Karar Kapısı, **Seçenek 1 (Ayrı UID + Bağımsız Sistem Servisleri)** mi
 - **Önem Derecesi:** **HIGH** | **Durum:** `NEEDS_EVIDENCE` | **Önerilen Karar:** `REWORK`
 - **Referanslar:** C-03, NORM-06, NORM-09, OB-03, NS-21, NS-22
 - **1. Mitigasyon:**
-  - Doğrulayıcı (`qit-verifier`) ve diğer harici süreçlerin canlı defter dizinine (`/var/lib/qit/ledger`) doğrudan dosya sistemi erişimi tamamen yasaklanır (`0700` `qit-ledger`).
-  - Doğrulama işlemi iki alternatiften biriyle yürütülür:
-    1. *Snapshot Yaklaşımı:* `wal_checkpoint(TRUNCATE)` sonrası salt-okunur snapshot kopyası oluşturulup verifier'a sunulur.
-    2. *RPC Sorgu Yaklaşımı:* Verifier, `qit-ledger` sürecinin sunduğu yerel Unix soket RPC arayüzünden (`/run/qit/verifier/verifier.sock`, `0660`) sorgu çeker; veritabanı dosyasına doğrudan dokunmaz.
+  - Doğrulayıcı (`qit-verifier`) ve harici süreçlerin canlı defter dizinine (`/var/lib/qit/ledger`) doğrudan dosya sistemi erişimi tamamen yasaklanır (`0700` `qit-ledger`). Paylaşımlı bellek (`-shm`) veya WAL dosyası üzerinde harici okuyucu kilitleri (`SQLITE_BUSY`) mimari olarak önlenir.
+  - Doğrulama işlemi iki alternatiften biriyle şartlandırılır (Öncelikli Model: RPC):
+    1. *Öncelikli Mimari: RPC Sorgu Yaklaşımı:* Doğrulayıcı veritabanı dosyalarına doğrudan dokunmaz; `qit-ledger` sürecinin sunduğu izole Unix alan soketi RPC arayüzünden (`/run/qit/verifier/verifier.sock`, `0660`, ebeveyn `/run/qit/verifier` `0750`) salt-okunur sorgu çeker. Canlı `-shm` tahrifatı ve kilit çatışmaları bütünüyle bertaraf edilir.
+    2. *Şartlı Snapshot Yaklaşımı:* `wal_checkpoint(TRUNCATE)` tek başına başka bir writer sürecinin araya girmesini engellemez veya dosya kopyasını atomik bir snapshot yapmaz. Dosya kopyası modeli tercih edilirse, snapshot işlemi canlı transaction kilidi (`BEGIN IMMEDIATE`) veya SQLite `sqlite3_backup` API'si ile transaction tutarlılığı garanti edilerek ve kopyalama esnasında writer izolasyonu sağlanarak icra edilmelidir.
 - **2. Artık Risk (Residual Risk):**
-  - Snapshot kopyalama anında I/O gecikmesi veya disk alanı tükenmesi.
+  - RPC yaklaşımında: Yoğun doğrulama trafiğinde defter sürecinde kuyruk gecikmesi (RPC backpressure).
+  - Snapshot yaklaşımında: Dosya kopyalama penceresinde I/O yükü ve doğrulama anına kadar canlı defterde oluşabilecek commit değişimi nedeniyle bayatlama riski.
 - **3. Kanıt Gereksinimi:**
-  - *Mimari Kanıt:* Verifier erişim mimarisi şeması (Snapshot vs. RPC).
-  - *Ampirik OS Kanıtı (A2/A4 Ertelenen):* `OB-03` (Veritabanı dosya erişimi), `NS-21` (SHM manipülasyonu) ve `NS-22` (Kilit çatışması) test koşuları.
+  - *Mimari Kanıt:* Verifier erişim mimarisi şeması (RPC vs. Sıkı Şartlandırılmış Snapshot) ve soket izin spesifikasyonu.
+  - *Ampirik OS Kanıtı (A2/A4 Ertelenen):* `OB-03` (Veritabanı dosya erişim engeli), `NS-21` (SHM manipülasyonu) ve `NS-22` (Kilit çatışması) test koşuları.
 - **4. Bağımsız Denetçi Soruları:**
-  - "Performans ve güvenlik dengesinde izole sorgu RPC servisi mi yoksa snapshot kopyalama mı tercih edilmelidir?"
+  - "Canlı SQLite defterinde snapshot kopyalamanın yol açabileceği atomiklik ve yarış riskleri göz önüne alındığında, izole Unix soket RPC servisi tek zorunlu standart yapılmalı mıdır?"
 - **5. İnsan Karar Seçenekleri:**
-  - *Seçenek A (Kabul - RPC Tercihi):* Doğrulayıcı doğrudan dosya okumaz; izole RPC soketi mimarisi kabul edilir.
-  - *Seçenek B (Kabul - Snapshot Tercihi):* Her doğrulama için atomik snapshot kopyası oluşturulması kabul edilir.
-  - *Seçenek C (Ret):* SQLite yerine istemci/sunucu mimarili PostgreSQL benzeri bir defter motoru şart koşulur.
+  - *Seçenek A (Kabul - RPC Tercihi):* Doğrulayıcı doğrudan dosya okumaz; izole RPC soketi mimarisi birincil standart olarak onaylanır.
+  - *Seçenek B (Şartlı Kabul - Sıkı Şartlandırılmış Snapshot):* `sqlite3_backup` API ve kilit altında üretilen atomik snapshot onaylanır; yalın dosya kopyalama yasaklanır.
+  - *Seçenek C (Ret):* SQLite yerine tam ACID istemci/sunucu (client-server) defter motoru şart koşulur.
 
 ---
 
@@ -135,18 +136,19 @@ A1 Karar Kapısı, **Seçenek 1 (Ayrı UID + Bağımsız Sistem Servisleri)** mi
 - **Önem Derecesi:** **MEDIUM** | **Durum:** `OPEN` | **Önerilen Karar:** `REWORK`
 - **Referanslar:** C-03, NORM-08, NORM-11, NS-18, NS-20
 - **1. Mitigasyon:**
-  - Snapshot oluşturma işlemi yalnızca `wal_checkpoint(TRUNCATE)` başarıyla tamamlandıktan sonra atomik olarak tetiklenir.
-  - Her snapshot, canlı defterdeki son commit SHA/hash'i ve monotonic transaction ID ile etiketlenir (`snapshot_manifest.json`).
-  - Doğrulayıcı, snapshot manifestindeki hash ile canlı defterin commit hash'ini doğrular; uyuşmazlık veya gecikme durumunda doğrulamayı reddeder (`SNAPSHOT_STALE_ERROR`).
+  - Snapshot atomikliği ve tazeliği için yalın `wal_checkpoint(TRUNCATE)` çağrısına güvenilmez; işlem transaction tutarlılık garantisiyle (`sqlite3_backup` veya transaction kilidi) mühürlenir.
+  - Her snapshot, canlı defterdeki son commit SHA/hash'i, monotonic event sequence ID ve zaman damgasıyla kriptografik bir manifest ile etiketlenir (`snapshot_manifest.json`).
+  - Doğrulayıcı, snapshot manifestindeki hash ile canlı defterin güncel commit hash'ini doğrular; doğrulama anına kadar canlı defterde yeni bir commit gerçekleşmişse veya manifest hash uyuşmazlığı varsa doğrulama derhal fail-closed reddedilir (`SNAPSHOT_STALE_ERROR`).
+  - Canlı defterde doğrulama anına kadar commit değişimi toleransı sıfırdır (zero-lag invariant).
 - **2. Artık Risk (Residual Risk):**
-  - Çok yüksek yazma frekansında snapshot tazelik denetiminin sık sık reddedilmesi (throughput azalması).
+  - Yüksek işlem hacimli ortamlarda canlı defterin hızla ilerlemesi nedeniyle snapshot doğrulama reddi sıklığının artması (liveness/throughput riski).
 - **3. Kanıt Gereksinimi:**
-  - *Mimari Kanıt:* Snapshot manifest ve tazelik doğrulama protokolü.
+  - *Mimari Kanıt:* Snapshot manifest, transaction tutarlılık spesifikasyonu ve tazelik doğrulama protokolü.
   - *Ampirik OS Kanıtı (A2/A4 Ertelenen):* `NS-18` (Snapshot tutarlılığı) ve `NS-20` (Checkpoint yarışı) test sonuçları.
 - **4. Bağımsız Denetçi Soruları:**
-  - "Maksimum tolere edilebilir snapshot tazelik gecikmesi (lag window) ne olmalıdır?"
+  - "Sıfır gecikme (zero-lag) kuralı altında canlı defterde eşzamanlı commit trafiği varken, snapshot doğrulaması yerine canlı RPC doğrulayıcısının zorunlu tutulması operasyonel süreklilik için elzem midir?"
 - **5. İnsan Karar Seçenekleri:**
-  - *Seçenek A (Kabul):* Manifest ve hash eşleştirme şartı onaylanır.
+  - *Seçenek A (Kabul):* Manifest, transaction tutarlılık kilidi ve hash eşleştirme şartı onaylanır.
   - *Seçenek B (Şartlı Kabul):* Zaman aşımı toleransı tanımlanarak kabul edilir.
 
 ---
@@ -157,20 +159,23 @@ A1 Karar Kapısı, **Seçenek 1 (Ayrı UID + Bağımsız Sistem Servisleri)** mi
 - **1. Mitigasyon:**
   - Ayrıntılı mimari plan: `WP7_A1_F006_CGROUP_LIFECYCLE_MITIGATION_PLAN.md`.
   - Supervisor, systemd delegasyon dilimi (`/sys/fs/cgroup/qit.slice/`) altında her vaka için izole yaprak cgroup oluşturur (`worker_cases/case_<id>/`).
-  - Worker'a hiçbir ata cgroup veya kontrol dosyası (`cgroup.procs`, `memory.max`) yazma izni verilmez; `dirfd` tanıtıcıları `O_CLOEXEC` ve spawn-time `close_range` ile izole edilir.
-  - Alt süreç türetimi `pids.max` ile sınırlandırılır (`pids.max = 1` veya dar sınır).
-  - Cgroup boşalma doğrulaması çift yönlü yapılır: `cgroup.events` içindeki `populated==0` VE `cgroup.procs` dosyasının boş olduğu doğrulanmadan cgroup dizini silinemez (`rmdir`), fiziksel temizlik kanıtı üretilemez.
+  - Worker'a hiçbir ata cgroup veya kontrol dosyası (`cgroup.procs`, `memory.max`, `pids.max`) yazma izni verilmez; `dirfd` tanıtıcıları `O_CLOEXEC` ve spawn-time `close_range` ile izole edilir.
+  - **Pre-Admission Üyelik Mimarisi:** Sürecin işletim sisteminde serbestçe çatallanıp ardından `cgroup.procs` dosyasına taşınması ("spawn sonrası cgroup.procs") mimari bir zafiyet olarak kesinlikle reddedilmiştir. Önleme iki kademeli olarak yapılandırılır:
+    1. *Birincil Mekanizma:* Linux çekirdeğinin `clone3(CLONE_INTO_CGROUP)` sistem çağrısı kullanılarak süreç doğrudan hedef yaprak cgroup içine doğurulur.
+    2. *Güvenli Geri Çekilme (Fallback Bariyeri):* Çekirdek desteği veya ortam kısıtları nedeniyle `clone3` kullanılamazsa, iki yönlü pre-exec senkronizasyon bariyeri (`sync_pipe` handshake) devreye girer. Worker süreci çatallandığında hiçbir çözücü kodunu çalıştırmadan (`execve` öncesinde) bariyerde bloke edilir; supervisor sürecin yaprak cgroup üyeliğini çekirdek seviyesinde doğrulayıp deftere tescil ettikten sonra onay sinyali iletir. Supervisor çökerse bariyer borusu kapanır (`EOF`) ve worker hiçbir kod yürütmeden anında `_exit(1)` yapar.
+  - **Dinamik `pids.max` Bütçesi ve Delta Takibi:** Sabit evrensel tekil sınır (`pids.max = 1`) yerine; çözücü profiline göre (CP-SAT ve OpenBLAS iş parçacığı gereksinimleri + çalışma zamanı ek yükü + güvenlik marjı) dinamik manifesto bütçesi atanır. Limit aşımı çekirdeğin kümülatif `pids.events.max` sayacından baseline/delta yöntemiyle ($\Delta M = M_{\text{current}} - M_{\text{baseline}} > 0$) izlenir ve kaynak ihlali (`RESOURCE_LIMIT_EXCEEDED`) tescil edilir.
+  - **Çift Yönlü Boşalma ve Sıralı Temizlik:** `cgroup.events` içindeki `populated == 0` VE `cgroup.procs` dosyasının boş olduğu doğrulanmadan cgroup silinemez (`rmdir`); fiziksel silme (`ENOENT`) kesinleşmeden `TrustedCleanupProof` üretilemez ve deftere terminal commit yapılamaz (Bkz. A1-F-010).
   - Reparenting riskine karşı supervisor `PR_SET_CHILD_SUBREAPER` olarak yapılandırılır veya worker ayrık PID namespace (`CLONE_NEWPID`) içine hapsedilir.
 - **2. Artık Risk (Residual Risk):**
   - Çekirdeğin cgroup v2 denetleyicisindeki bellek veya durum senkronizasyon hataları.
 - **3. Kanıt Gereksinimi:**
-  - *Mimari Kanıt:* 12 sıralı durum makinesi analizi, atomiklik şartnamesi ve F-006 mitigasyon planı.
+  - *Mimari Kanıt:* 12 sıralı durum makinesi analizi, `clone3`/`sync_pipe` önleme spesifikasyonu ve F-006 mitigasyon planı.
   - *Ampirik OS Kanıtı (A2/A4 Ertelenen):* `OB-07` (Cgroup izolasyonu), `NS-06` (Zombi süreç temizliği) ve `NS-07` (Kaçak süreç tespiti) test koşu logları.
 - **4. Bağımsız Denetçi Soruları:**
   - "`PR_SET_CHILD_SUBREAPER` yaklaşımı mı yoksa worker için izole PID namespace (`CLONE_NEWPID`) kullanılması mı reparenting riskini daha kesin çözer?"
 - **5. İnsan Karar Seçenekleri:**
-  - *Seçenek A (Kabul):* F-006 mitigasyon planındaki subreaper + PID namespace + çift kontrol modeli mimari olarak kabul edilir.
-  - *Seçenek B (Şartlı Kabul):* Mutlak `pids.max = 1` şartıyla kabul edilir (worker asla alt süreç çatallayamaz).
+  - *Seçenek A (Kabul):* F-006 mitigasyon planındaki pre-admission bariyeri (`clone3`/`sync_pipe`), subreaper/PID-NS, dinamik manifesto bütçeli `pids.max` ve çift yönlü boşalma modeli mimari olarak kabul edilir.
+  - *Seçenek B (Şartlı Kabul):* İzole PID namespace (`CLONE_NEWPID`) kullanımının zorunlu kılınması şartıyla kabul edilir.
   - *Seçenek C (Ret / Blocker):* Ampirik OS testleri koşulmadan cgroup izolasyonu kabul edilemez.
 
 ---
@@ -179,20 +184,23 @@ A1 Karar Kapısı, **Seçenek 1 (Ayrı UID + Bağımsız Sistem Servisleri)** mi
 - **Önem Derecesi:** **HIGH** | **Durum:** `OPEN` | **Önerilen Karar:** `REWORK`
 - **Referanslar:** C-04, NORM-02, NS-05, OB-10
 - **1. Mitigasyon:**
-  - Worker cgroup'una `pids.max = 1` (veya kontrollü üst sınır $\le 4$) tanımlanarak çekirdek düzeyinde fork-bomb imkânsız hale getirilir. Çatallanma denemesinde çekirdek `EAGAIN` döner.
-  - Hedefli sonlandırmada supervisor `cgroup.procs` içindeki PID'leri okuyup `pidfd_open` ile açar ve `pidfd_send_signal` ile sırayla `SIGTERM` ve süresi aşılırsa `SIGKILL` iletir.
-  - Acil durum güvenlik supabı (Fail-Closed Circuit Breaker): Eğer tanımlanan süre zarfında süreçler sonlandırılamazsa ve PID sayısı tükenmiyorsa, supervisor durumu `EMERGENCY_CGROUP_STUCK` olarak deftere işler, yeni iş kabulünü durdurur ve insan operatöre alarm üretir.
+  - Fork-bomb'un mutlak olarak "imkânsız" kılındığı iddiası kaldırılmıştır. Worker cgroup'una, CP-SAT ve OpenBLAS çözücü profilleme bütçesine ve vaka manifestosuna dayalı dinamik `pids.max` kotası uygulanır.
+  - Limit aşımında çekirdek yeni `fork`/`clone` çağrılarını `EAGAIN` ile engeller ve `pids.events.max` sayacı artar; supervisor baseline/delta ($\Delta M > 0$) tespitiyle kaynak ihlali tescil eder ve kontrollü sonlandırma başlatır.
+  - Hedefli sonlandırmada supervisor `cgroup.procs` içindeki PID'leri okuyup `pidfd_open` ile açar, kimlik/cgroup doğrulaması yapar ve `pidfd_send_signal` ile sırayla `SIGTERM` ve süre aşımında `SIGKILL` iletir.
+  - Fail-Closed Kilitlenme: Tanımlanan süre zarfında süreçler sonlandırılamaz veya temizlik doğrulanamazsa, sistem fail-closed `BLOCKED_UNVERIFIED_CLEANUP` durumuna kilitlenir, yeni vaka kabulü durdurulur ve insan operatöre alarm üretilir.
+  - **`cgroup.kill` NORM-02 Durumu:** NORM-02 altında `cgroup.kill` ve `killpg` KESİNLİKLE YASAKTIR. Supervisor mevcut mimaride bu çağrıları kullanamaz; bir istisna mevcut mitigasyon unsuru olarak sunulamaz. Olası bir son çare (last resort) istisnası yalnızca gelecekte bağımsız normatif değişiklik (NORM-02 revizyonu) ve insan operatör kararı için bir değerlendirme seçeneğidir.
 - **2. Artık Risk (Residual Risk):**
-  - Çok kısa ömürlü süreçlerin PID geri dönüşümü (PID recycling) oluşturarak denetçiyi yanıltması.
+  - Dinamik `pids.max` DoS riskini hafifletse de mutlak ortadan kaldırmaz; hızlı fork/exit döngüleri supervisor'ın hedefli `pidfd` mekanizmasını meşgul edebilir, temizlik gecikmelerine veya fail-closed kilitlenmeye (`BLOCKED_UNVERIFIED_CLEANUP`) yol açabilir (Residual DoS riski).
+  - Çok kısa ömürlü süreçlerin PID geri dönüşümü (PID recycling) oluşturarak hedefli sinyallemeyi zorlaştırması.
 - **3. Kanıt Gereksinimi:**
-  - *Mimari Kanıt:* `pids.max` kısıt spesifikasyonu ve circuit breaker mantığı.
+  - *Mimari Kanıt:* Dinamik `pids.max` bütçe spesifikasyonu, `pids.events` delta protokolü ve fail-closed circuit breaker mantığı.
   - *Ampirik OS Kanıtı (A2/A4 Ertelenen):* `NS-05` (Fork-bomb dayanıklılığı) ve `OB-10` (Kaynak limit zorlaması) stres testleri.
 - **4. Bağımsız Denetçi Soruları:**
-  - "NORM-02'nin mutlak `cgroup.kill` yasağı esnetilerek, supervisor'ın tüm hedefli denemeleri başarısız olduğunda son çare (last resort fallback) olarak `cgroup.kill` çağırmasına izin verilmeli midir?"
+  - "NORM-02'nin mutlak `cgroup.kill` yasağı tavizsiz korunmalı mıdır; yoksa circuit breaker aşamasında hedefli pidfd'nin yetersiz kaldığı durumlar için son çare olarak kontrollü bir `cgroup.kill` istisnası normatif olarak değerlendirilmeli midir?"
 - **5. İnsan Karar Seçenekleri:**
-  - *Seçenek A (Kabul - Katı Kural Koruması):* NORM-02 korunur; `pids.max = 1` ile fork tamamen yasaklanır.
-  - *Seçenek B (Şartlı Kabul - İstisna Tanımı):* Yalnızca acil durum circuit breaker aşamasında `cgroup.kill` istisnası tanınır.
-  - *Seçenek C (Ret):* `cgroup.kill` yasağı tamamen kaldırılarak standart cgroup imhasına dönülmelidir.
+  - *Seçenek A (Kabul - NORM-02 Korunumu):* NORM-02 korunur; `cgroup.kill` kesinlikle yasak kalır; dinamik manifesto bütçeli `pids.max`, `pids.events` delta tespiti ve hedefli pidfd sonlandırma modeli kabul edilir; DoS durumunda fail-closed kilitlenme esastır.
+  - *Seçenek B (Ayrı Normatif Karar Değerlendirmesi):* NORM-02 revizyonu değerlendirilerek, yalnızca circuit breaker kilitlenmelerinde son çare istisnası tanımlanması insan kararına sunulur.
+  - *Seçenek C (Ret):* Hedefli sonlandırma modeli tamamen yetersiz görülür; alternatif izolasyon talep edilir.
 
 ---
 
@@ -200,20 +208,22 @@ A1 Karar Kapısı, **Seçenek 1 (Ayrı UID + Bağımsız Sistem Servisleri)** mi
 - **Önem Derecesi:** **HIGH** | **Durum:** `NEEDS_EVIDENCE` | **Önerilen Karar:** `REWORK`
 - **Referanslar:** C-05, NORM-06, OB-05, NS-03
 - **1. Mitigasyon:**
-  - Worker süreci çatallanırken `posix_spawn` dosya aksiyonları (`posix_spawn_file_actions_addclose`) kullanılır veya fork-exec arasında kontrollü `close_range(3, ~0, 0)` çağrılır.
-  - Standard girdi, çıktı ve hata (`0, 1, 2`) dışındaki tüm tanıtıcılar koşulsuz kapatılır.
+  - Standart seccomp BPF (cBPF) filtreleri, işaretçi dereferencing yapamadığından `sendmsg`/`recvmsg` sistem çağrılarının kontrol mesajı belleğini (`struct msghdr -> msg_control`) inceleyerek yalnızca `SCM_RIGHTS` tipini seçici biçimde filtreleyemez. Bu sebeple seçici filtre vaadi düzeltilmiş ve yerine çok katmanlı savunma derinliği mimarisi getirilmiştir:
+    1. *FD Sızıntı Önleme (Doğum Anı):* Worker çatallanırken `posix_spawn` dosya aksiyonları (`posix_spawn_file_actions_addclose`) ve spawn anında kontrollü `close_range(3, ~0, 0)` çağrılır. Standart akışlar (`0, 1, 2`) dışındaki tüm dosya tanıtıcıları koşulsuz kapatılır.
+    2. *Syscall Düzeyinde Engelleme (Seccomp):* Worker profilinde ağ veya IPC soketi gerekmiyorsa `sendmsg`, `recvmsg`, `sendmmsg`, `recvmmsg` ve `socketcall` sistem çağrıları seccomp filtresiyle koşulsuz olarak tamamen engellenir (`EPERM` / `ENOSYS`).
+    3. *İzole IPC Topolojisi ve Soket Sınırı:* Worker'ın mount ve IPC namespace sınırlarında erişebileceği hiçbir Unix alan soketi bırakılmaz (`InaccessiblePaths=/run/qit`, `TemporaryFileSystem=/dev/shm`, `CLONE_NEWIPC`, `CLONE_NEWNET`, soyut soket engeli). Worker yetkili soketlere erişemezse FD kaçakçılığı kanalı oluşamaz.
+    4. *Gelişmiş LSM / Ayrı Aracı Alternatifi:* Kontrol mesajı düzeyinde kısıtlama gereken durumlar için seccomp yerine eBPF LSM, Landlock, AppArmor veya SELinux tabanlı gelişmiş erişim kontrol politikaları değerlendirilir.
   - Supervisor ve servisler çok iş parçacıklı fork çalıştırmaz; spawn işlemleri tek iş parçacıklı izole başlatıcı (launcher) alt süreci üzerinden yürütülür.
-  - Worker'ın Unix soketleri üzerinden tanıtıcı devralmasını engellemek için seccomp filtresi ile `sendmsg` / `recvmsg` çağrılarında `SCM_RIGHTS` kontrol mesajları engellenir.
 - **2. Artık Risk (Residual Risk):**
-  - Python çalışma zamanının arka plan iş parçacıkları üretmesi (garbage collector, telemetri vb.).
+  - Çözücü kütüphanelerin (OpenBLAS/CP-SAT) içsel IPC veya thread haberleşme gereksinimleri nedeniyle bazı syscall engellerinin uyumsuzluk yaratması riski.
 - **3. Kanıt Gereksinimi:**
-  - *Mimari Kanıt:* Launcher süreci mimarisi ve seccomp BPF filtre kuralı.
-  - *Ampirik OS Kanıtı (A2/A4 Ertelenen):* `OB-05` (Açık FD dökümü) ve `NS-03` (FD sızıntı simülasyonu) ampirik koşuları.
+  - *Mimari Kanıt:* Launcher mimarisi, seccomp BPF syscall reddetme kuralları ve IPC namespace izolasyon spesifikasyonu.
+  - *Ampirik OS Kanıtı (A2/A4 Ertelenen):* `OB-05` (Açık FD dökümü) ve `NS-03` (FD sızıntı simülasyonu) ampirik koşuları; çözücü kütüphaneleriyle syscall uyumluluk ve negatif test doğrulaması.
 - **4. Bağımsız Denetçi Soruları:**
-  - "Python `subprocess` yerine C/Rust ile yazılmış minimal, statik bir launcher ikilisinin kullanılması zorunlu kılınmalı mıdır?"
+  - "Worker süreçlerinde `sendmsg`/`recvmsg` çağrılarının toptan yasaklanması CP-SAT ve OpenBLAS çalışma zamanlarıyla tam uyumlu mudur, yoksa LSM/eBPF düzeyinde kontrol mesajı denetimi mi gereklidir?"
 - **5. İnsan Karar Seçenekleri:**
-  - *Seçenek A (Kabul):* `posix_spawn` + `close_range` ve seccomp filtre tasarımı yeterlidir.
-  - *Seçenek B (Şartlı Kabul):* Minimal bağımsız C/Rust launcher yazılması şartıyla kabul edilir.
+  - *Seçenek A (Kabul - Çok Katmanlı IPC & FD İzolasyonu):* `close_range` + izole IPC/mount namespace (`InaccessiblePaths=/run/qit`) ve toptan seccomp syscall engeli modeli onaylanır.
+  - *Seçenek B (Şartlı Kabul - LSM / Minimal Launcher):* eBPF LSM veya bağımsız minimal C/Rust launcher ikilisi şartıyla kabul edilir.
   - *Seçenek C (Ret):* Konteyner dışı süreç çatallamada FD güvenliği garanti edilemez; tam OCI konteyner zorunludur.
 
 ---
@@ -222,20 +232,23 @@ A1 Karar Kapısı, **Seçenek 1 (Ayrı UID + Bağımsız Sistem Servisleri)** mi
 - **Önem Derecesi:** **HIGH** | **Durum:** `OPEN` | **Önerilen Karar:** `REWORK`
 - **Referanslar:** C-06, NORM-04, NORM-11, NS-13, NS-14, NS-15
 - **1. Mitigasyon:**
-  - Başlatma niyeti (`MAY_HAVE_SPAWNED`) ile kabul (`ADMITTED`) arasındaki süre mikrosaniye seviyesine indirilir (sync_pipe handshake).
-  - Çökme meydana geldiğinde sistemin fail-closed olarak `BLOCKED_UNADMITTED_CRASH` durumuna geçmesi güvenlik açısından korunur (otomatik kurtarma yasaktır).
-  - Operasyonel darboğazı önlemek için operatör onaylı, deterministik ve imzalı CLI kurtarma aracı (`qit-admin unlock-crash`) tasarlanır. Araç, ölü cgroup'u doğrular, temizlik kanıtı üretir ve defteri tutarlı bir terminal duruma (`CRASH_ABORTED`) taşır.
+  - Başlatma niyeti (`MAY_HAVE_SPAWNED`) ile kabul (`ADMITTED`) arasındaki pencere pre-exec `sync_pipe` handshake ile mikrosaniyelere indirilir.
+  - Çökme meydana geldiğinde sistemin fail-closed olarak `BLOCKED_UNADMITTED_CRASH` durumuna geçmesi mimari güvenlik değişmezi olarak tavizsiz korunur.
+  - **Mevcut Recovery BLOCKED Kilitlenmesi ve Yetkisiz Kurtarma Tasarımı Yasağı:**
+    - Mevcut sistemde recovery güvenlik kilidi devrededir ve katı biçimde **`BLOCKED`** durumundadır.
+    - Tasarlanan `qit-admin unlock-crash` CLI prosedürü şu anda **uygulanabilir veya izinli bir operasyonel mekanizma DEĞİLDİR**. Operatör imzası bulunsa dahi mevcut recovery BLOCKED kilidini kaldıramaz veya aşamaz.
+    - Bu prosedür; ileride ayrı bir yetkilendirme kapısı (**A5 Kapısı**), `NORM-07` normatif kararı ve bağımsız dış denetim gerektiren **taslak bir mimari öneri** olarak kaydedilmiştir.
+    - **Otomatik Zaman Aşımı Yasağı:** Operatörsüz otomatik zaman aşımı ile kurtarma veya cgroup temizliği yapılması fail-closed güvenlik felsefesine ve NORM-04/05/11 kurallarına mutlak aykırıdır; koşullu kabul seçeneği olarak dahi sunulamaz. Sistem insan müdahalesi ve resmi yetkilendirme olmaksızın fail-closed `BLOCKED_UNADMITTED_CRASH` statüsünde kilitli kalır.
 - **2. Artık Risk (Residual Risk):**
-  - Donanım veya elektrik kesintilerinin sık tekrarlandığı kararsız altyapılarda insan operatör iş yükünün artması.
+  - Fail-closed kilitlenme neticesinde sistemin insan operatör ve resmi onay kapısı açılana kadar iş kabulünü durdurması (operasyonel kilitlenme/liveness riski).
 - **3. Kanıt Gereksinimi:**
-  - *Mimari Kanıt:* İki evreli başlatma zamanlama analizi ve operatör kurtarma protokolü spesifikasyonu.
+  - *Mimari Kanıt:* Pre-admission senkronizasyon bariyeri zamanlama analizi ve taslak kurtarma spesifikasyonu.
   - *Ampirik OS Kanıtı (A2/A4 Ertelenen):* `NS-13–15` (Pre-admission çökme enjeksiyonları) test kanıtları.
 - **4. Bağımsız Denetçi Soruları:**
-  - "Operatörsüz otomatik zaman aşımı ile temizlik yapılması fail-closed güvenlik felsefesini zedeler mi?"
+  - "Pre-admission çökme durumlarında sistemin fail-closed kilitlenmesi operasyonel risk yaratsa da en yüksek güvenlik seviyesi için tek kabul edilebilir yaklaşım mıdır?"
 - **5. İnsan Karar Seçenekleri:**
-  - *Seçenek A (Kabul):* Fail-closed kilitlenme ve operatör onaylı CLI kurtarma modeli onaylanır.
-  - *Seçenek B (Şartlı Kabul):* Sıkı kriptografik şartlar altında sınırlı otomatik zaman aşımı kurtarması araştırılmalıdır.
-  - *Seçenek C (Ret):* Pre-admission penceresi kabul edilemez; başlatma mimarisi tek atomik işlem haline getirilmelidir.
+  - *Seçenek A (Kabul - Katı Fail-Closed ve Taslak Prosedür):* Fail-closed kilitlenme kuralı onaylanır; kurtarma mekanizması yalnızca ileride A5/NORM-07 kapısında değerlendirilmek üzere taslak öneri olarak bekletilir.
+  - *Seçenek B (Ret):* Pre-admission penceresi kabul edilemez; başlatma mimarisi tek atomik işlem haline getirilmelidir.
 
 ---
 
@@ -243,21 +256,24 @@ A1 Karar Kapısı, **Seçenek 1 (Ayrı UID + Bağımsız Sistem Servisleri)** mi
 - **Önem Derecesi:** **HIGH** | **Durum:** `NEEDS_EVIDENCE` | **Önerilen Karar:** `REWORK`
 - **Referanslar:** C-07, NORM-07, NORM-12, NS-04, NS-17, NS-24
 - **1. Mitigasyon:**
-  - Temizlik protokolü iki aşamalı taahhüt (two-phase commit) benzeri bir sıra izler:
-    1. Supervisor cgroup'un boşaldığını doğrular ve imzalı `TrustedCleanupProof` hazırlar.
-    2. Kanıt deftere sunulur ve `BEGIN IMMEDIATE` işleminde defter durumunun terminale geçişi (`COMPLETED`/`FAILED`) ile kanıtın tüketimi tek bir veritabanı işleminde commit edilir.
-    3. Defter commit'i başarılı olduktan sonra fiziksel cgroup dizini silinir (`rmdir`).
-  - Eğer defter commit'i başarısız olursa cgroup silinmez; sistem `BLOCKED_UNCOMMITTED_CLEANUP` durumuna geçer ve durum yeniden denenebilir (idempotent retry).
+  - Temizlik protokolü merged PR #113 (`WP7_A1_F006_CGROUP_LIFECYCLE_MITIGATION_PLAN.md`) ile tam uyumlu olarak aşağıdaki katı sıralamayı izler:
+    1. *Adım 1 — Çift Yönlü Boşalma Doğrulaması (S-09):* Supervisor, vaka cgroup'unun `cgroup.events` dosyasında `populated == 0` olduğunu VE `cgroup.procs` dosyasının tamamen boş olduğunu doğrular.
+    2. *Adım 2 — Fiziksel Cgroup Silinmesi (S-10):* Yalnızca çift yönlü boşalma teyit edildikten sonra fiziksel cgroup dizini `rmdir` ile silinir ve çekirdek seviyesinde `ENOENT` kesinleşir. `rmdir` başarısız olursa (ör. `EBUSY`), temizlik kanıtı üretilemez ve defterde terminal duruma geçilemez. Fiziksel silme başarılı olduktan sonra `SliceIdentity` ve silme zamanını içeren imzalı `TrustedCleanupProof` üretilir.
+    3. *Adım 3 — Tekil Atomik Defter Commit (S-11):* İmzalı `TrustedCleanupProof` deftere sunulur; tek bir atomik SQLite işleminde (`BEGIN IMMEDIATE`, `max_retries = 0`) `cleanup_proofs` tablosuna kanıt yazılır, `consumed_cleanups` işlenir ve vaka terminal duruma (`COMPLETED` veya `FAILED`) geçirilir.
+  - **Kritik Güvenlik Kuralı ve Kilitlenme:**
+    - `rmdir` başarısızken terminal durum KESİNLİKLE commit edilemez.
+    - Post-cleanup crash durumu (fiziksel cgroup silindikten sonra ancak defter commit gerçekleşmeden önce veya işlem anında çökme yaşanması): Sistem fail-closed olarak `BLOCKED_UNCOMMITTED_CLEANUP` durumunda kilitli kalır (`BLOCKED`). Otomatik proof replay, yeniden deneme (retry) veya yetkisiz temizlik tescili KESİNLİKLE YASAKTIR.
+    - Bu durum ancak NORM-07 / DEC-0023 / DEC-0024 kapsamında resmi insan operatör kararı ile çözülebilir; açık bir **BLOCKER** olarak kütüğe işlenmiştir.
 - **2. Artık Risk (Residual Risk):**
-  - Disk arızası nedeniyle commit sonrasında `rmdir` çağrısının başarısız olması.
+  - Fiziksel silme ile defter commit arasındaki pencerede meydana gelen çökmelerde sistemin `BLOCKED` kalması ve operasyonel müdahale gerektirmesi.
 - **3. Kanıt Gereksinimi:**
-  - *Mimari Kanıt:* İki aşamalı temizlik durum diyagramı ve idempotent işlem tasarımı.
+  - *Mimari Kanıt:* Sıralı temizlik durum makinesi (S-09 -> S-10 -> S-11), atomik transaction şartnamesi ve F-006 mitigasyon planı.
   - *Ampirik OS Kanıtı (A2/A4 Ertelenen):* `NS-04`, `NS-17` ve `NS-24` (Temizlik kesinti ve sahte kanıt testleri).
 - **4. Bağımsız Denetçi Soruları:**
-  - "Fiziksel silme ile mantıksal commit sırasının bu şekilde kurgulanması kaynak sızıntısı riskini tamamen bertaraf eder mi?"
+  - "Fiziksel cgroup silinmesi (`rmdir`) sonrasında ancak defter commit öncesinde gerçekleşen çökmelerin otomatik replay yerine katı `BLOCKED` kilitlenmeyle insan onayına bırakılması güvenlik bütünlüğünü garanti eder mi?"
 - **5. İnsan Karar Seçenekleri:**
-  - *Seçenek A (Kabul):* İdempotent iki aşamalı temizlik protokolü onaylanır.
-  - *Seçenek B (Ret):* Mantıksal defter ile işletim sistemi cgroup durumu arasında atomik bağlantı garantilenemez.
+  - *Seçenek A (Kabul - Kanonik Sıralı Temizlik):* PR #113 uyumlu `populated=0` -> `rmdir` -> `TrustedCleanupProof` -> atomik ledger commit protokolü ve post-cleanup crash `BLOCKED` kuralı onaylanır.
+  - *Seçenek B (Ret):* Mantıksal defter ile işletim sistemi cgroup durumu arasında atomik bağlantı garanti edilemez.
 
 ---
 
@@ -285,20 +301,20 @@ A1 Karar Kapısı, **Seçenek 1 (Ayrı UID + Bağımsız Sistem Servisleri)** mi
 - **Önem Derecesi:** **HIGH** | **Durum:** `OPEN` | **Önerilen Karar:** `REWORK`
 - **Referanslar:** C-08, NORM-10, OB-02, NS-23
 - **1. Mitigasyon:**
-  - Defter kayıtlarına kesin olarak monoton artan kriptografik sayaç (`monotonic_event_seq`) ve dış zaman damgası zinciri eklenir.
-  - Yedekten geri yükleme işlemi münhasıran ayrı bir yetki kapısına (**A5 Kapısı**) tabidir ve operatörün imzalı geri yükleme manifesti (`restore_manifest.signed`) olmadan sistem açılamaz.
-  - Eski bir yedek geri yüklendiğinde, sistem defterin son bilinen hash'i ile uyuşmazlık tespit ederse sistemi `BLOCKED_ROLLBACK_DETECTED` durumuna kilitler.
+  - Defter kayıtlarına monoton artan kriptografik sayaç (`monotonic_event_seq`) ve dış zaman damgası zinciri eklenir.
+  - **Zorunlu Dış Güven Çıpası (External Trust Anchor) Önkoşulu:** `monotonic_event_seq` ve tepe commit hash'i yalnızca geri yüklenen aynı SQLite veritabanı dosyasının içinde tutulursa, eski bir yedek geri yüklendiğinde sayaç ve hash de eski değere geri sarılır; bu durumda veritabanının kendi içinden rollback tespiti yapması imkânsızdır. Bu nedenle SQLite defteri dışındaki bağımsız, güvenilir bir dış çıpa (**External Trust Anchor** — ör. işletim sistemi seviyesinde mühürlü durum dosyası, donanımsal monoton sayaç/TPM NVRAM veya bağımsız harici audit log sunucusu) **zorunlu mimari önkoşul ve bağımsız karar engeli (BLOCKER)** olarak belirlenmiştir.
+  - Yedekten geri yükleme işlemi münhasıran ayrı bir yetki kapısına (**A5 Kapısı**) tabidir; bağımsız dış güven çıpası ile doğrulanmış ve operatörce imzalanmış geri yükleme manifesti (`restore_manifest.signed`) olmadan sistem açılamaz.
+  - Dış çıpadaki tepe sayaç/hash ile geri yüklenen yedek uyuşmazsa sistem fail-closed `BLOCKED_ROLLBACK_DETECTED` durumuna kilitlenir.
 - **2. Artık Risk (Residual Risk):**
-  - Felaket kurtarma durumunda son commit hash kaydının da kaybedilmiş olması.
+  - Felaket kurtarma senaryosunda harici güven çıpasının veya operatör imza anahtarının da fiziksel olarak tahrip olması.
 - **3. Kanıt Gereksinimi:**
-  - *Mimari Kanıt:* Monoton dizi şeması ve A5 yetkilendirme sözleşmesi.
+  - *Mimari Kanıt:* Dış güven çıpası (External Trust Anchor) mimari spesifikasyonu, monoton dizi şeması ve A5 yetkilendirme sözleşmesi.
   - *Ampirik OS Kanıtı (A2/A4 Ertelenen):* `NS-23` (Yedek geri yükleme ve rollback tespiti) ve `OB-02`.
 - **4. Bağımsız Denetçi Soruları:**
-  - "Monoton dizinin SQLite içinde tutulması, SQLite dosyasının kendisi geri sarıldığında tek başına saldırıyı tespit etmeye yeterli midir; bağımsız bir donanım monotonic counter'ı gerekir mi?"
+  - "TPM/NVRAM veya harici bağımsız imza sunucusu tabanlı bir dış güven çıpası olmadan salt yerel disk mühürleri geri yükleme bütünlüğünü garanti etmekte yeterli midir?"
 - **5. İnsan Karar Seçenekleri:**
-  - *Seçenek A (Kabul):* A5 onay kapısı ve imzalı geri yükleme manifesti tasarımı onaylanır.
-  - *Seçenek B (Şartlı Kabul):* Dışarıda tutulan bağımsız bir audit log defteri şartıyla kabul edilir.
-  - *Seçenek C (Ret):* Defter geri yükleme yetkisi tamamen yasaklanmalıdır.
+  - *Seçenek A (Kabul - Dış Güven Çıpası Şartı):* Bağımsız dış güven çıpası mimari önkoşul olarak onaylanır; A5 yetkilendirmesi bu çıpa kurulmadan açılamaz.
+  - *Seçenek B (Ret):* Dış çıpa olmadan yedekten geri yükleme riski kabul edilemez; defter geri yükleme yetkisi tamamen yasaklanmalıdır.
 
 ---
 
@@ -383,13 +399,16 @@ Dış güvenlik denetçisinin bu nihai karar paketini incelerken aşağıdaki ru
 ## 7. Çözülen Konular ve Açık Kalan Bağımsız Karar Engelleri Özeti
 
 ### Çözülen Konular:
-1. **Mimari Mitigasyon Tasarımları:** 13 güvenlik bulgusunun tamamı için somut, uygulanabilir ve çok katmanlı mimari mitigasyonlar tanımlanmıştır.
-2. **Çelişkilerin Giderilmesi:** PR #109, #111 ve #113 arasındaki sinyalleme, veritabanı okuma, statü tanımları ve döngüsel bağımlılık çelişkileri çözülmüş ve netleştirilmiştir.
-3. **İkili Eksen Ayrımı:** `A1-F-013` kapsamındaki mantıksal kilitlenme çözülmüş; A1 mimari kapısı ile A4 ampirik test kapısı ayrıştırılmıştır.
-4. **Kanonik Statü Güvenliği:** A1'in kendi kendini onaylaması mutlak olarak engellenmiş, projenin korunan sınırları %100 muhafaza edilmiştir.
+1. **Mimari Mitigasyon Tasarımları:** 13 güvenlik bulgusunun tamamı için somut, çok katmanlı ve savunma derinliği ilkelerine uygun mimari mitigasyonlar tanımlanmıştır.
+2. **PR #113 ile Çelişkilerin Giderilmesi:** `pids.max` dinamik bütçelemesi, `pids.events` delta takibi, pre-admission senkronizasyon bariyeri (`clone3`/`sync_pipe`), hedefli pidfd sonlandırma ve sıralı temizlik (`populated=0` -> `rmdir` -> `TrustedCleanupProof` -> atomik ledger commit) tam uyumlu hale getirilmiştir.
+3. **Gerçekçi Güvenlik Sınırları:** Standart seccomp BPF'in SCM_RIGHTS filtreleme kısıtı, SQLite WAL snapshot yarış riskleri ve RPC servisinin önceliği netleştirilmiştir.
+4. **İkili Eksen Ayrımı:** `A1-F-013` kapsamındaki mantıksal kilitlenme çözülmüş; A1 mimari kapısı ile A4 ampirik test kapısı ayrıştırılmıştır.
+5. **Kanonik Statü Güvenliği:** A1'in kendi kendini onaylaması mutlak olarak engellenmiş, projenin korunan sınırları %100 muhafaza edilmiştir.
 
 ### Bağımsız Karar Gerektiren Açık Engeller (Blockers):
 1. **Dış Güvenlik Denetçisi İncelemesi:** Resmi bir harici güvenlik uzmanı tarafından bu dosyadaki soruların incelenmesi ve yazılı değerlendirme sunulması henüz gerçekleşmemiştir (`NOT_PERFORMED`).
 2. **İnsan Operatör Onayı:** A1 nihai kapısı ve olası A2 yetkilendirmesi için insan operatörün açık kararı beklenmektedir (`PENDING`).
 3. **Ampirik OS Kanıtı (M3/NORM-06):** 35 negatif test `NOT_RUN` durumunda olup, bu testler tamamlanmadan `NORM-06` kapatılamaz ve M3 güvenlik blokajı kaldırılamaz (`BLOCKED`).
-4. **DEC-0025 ve Hassas Girdi Korunumu:** Yerel hassas girdi dokunulmamış ve açılmamış olarak kilitli kalmaya devam etmektedir (`UNVERIFIED_LOCAL_INPUT`).
+4. **Dış Güven Çıpası Önkoşulu (F-012):** Yedekten geri yüklemede rollback tespiti için SQLite dışı bağımsız güvenilir bir dış çıpa (**External Trust Anchor**) tasarımı mimari önkoşul ve karar engelidir (`BLOCKER`).
+5. **Post-Cleanup Çökme ve Kurtarma Blokajı (F-009 / F-010):** Post-cleanup crash ve pre-admission çökme durumlarında kurtarma prosedürleri (`qit-admin unlock-crash`) şu an izinli/yetkili değildir; sistem fail-closed `BLOCKED` kalır; otomatik replay/retry yetkisi yoktur. NORM-07 / DEC-0023 / DEC-0024 insan operatör kararı beklenmektedir (`BLOCKER`).
+6. **DEC-0025 ve Hassas Girdi Korunumu:** Yerel hassas girdi dokunulmamış ve açılmamış olarak kilitli kalmaya devam etmektedir (`UNVERIFIED_LOCAL_INPUT`).
