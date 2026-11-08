@@ -106,7 +106,7 @@ Harici denetçinin ve insan operatörün A1 veya sonraki aşamalarda kanıtları
 
 ## 5. A1 İnsan Operatör ve Bağımsız Denetçi Karar Formu (DRAFT / PENDING)
 
-*Bu form insan operatör ve bağımsız güvenlik denetçisi tarafından doldurulmak üzere boş bırakılmıştır.*
+*Bu form insan operatör ve bağımsız güvenlik denetçisi tarafından doldurulmak üzere hazırlanmış şablondur. Onay için belirli bir yöntem dayatılmaz; ıslak/dijital imza, kriptografik onay veya resmi kayıt yöntemlerinden biriyle açık ve izlenebilir bir onay kaydı oluşturulması esastır.*
 
 ```markdown
 ================================================================================
@@ -137,9 +137,9 @@ Harici denetçinin ve insan operatörün A1 veya sonraki aşamalarda kanıtları
    2. _________________________________________________________________________
    3. _________________________________________________________________________
 
-5. İMZALAR:
-   Bağımsız Güvenlik Denetçisi İmzası: ___________________________  Tarih: _________
-   İnsan Operatör İmzası:               ___________________________  Tarih: _________
+5. AÇIK VE İZLENEBİLİR ONAY KAYDI:
+   Bağımsız Güvenlik Denetçisi Onayı: ___________________________  Tarih: _________
+   İnsan Operatör Onayı:               ___________________________  Tarih: _________
 ================================================================================
 ```
 
@@ -149,15 +149,17 @@ Harici denetçinin ve insan operatörün A1 veya sonraki aşamalarda kanıtları
 
 A1 kapısından bir sonraki aşama olan **A2: Atılabilir Sentetik Test Ortamı Kurulumu**'na geçilebilmesi için aşağıdaki önkoşulların eksiksiz sağlanması zorunludur:
 
-1. **A1 İnsan ve Denetçi İmzası:** Yukarıdaki karar formunun insan operatör ve bağımsız denetçi tarafından resmi olarak imzalanmış olması (`A1 ACCEPTED`).
-2. **Kritik Bulguların Kapatılması:** `WP7_A1_FINDINGS_REGISTER.md` içinde listelenen 3 adet **CRITICAL** bulgunun (`A1-F-001`, `A1-F-006`, `A1-F-013`) mimari düzeyde çözüme kavuşturulması veya denetçi tarafından kabul edilebilir mitigasyon şartına bağlanması.
-3. **Müstakil Görev ve Worktree:** A2 çalışmalarının ana ağaçtan bağımsız yeni bir GitHub Issue (`[M3/WP7] A2 — Atılabilir Sentetik Test Ortamı Kurulumu`) ve izole bir worktree (`/home/vest/QIT-worktrees/m3-wp7-a2-synthetic-env`) altında başlatılması.
-4. **Sıfır Otomatik Yetki:** A1'in kabul edilmesi A3 veya A4 kodlaması için yetki teşkil etmez; her kapı sıralı olarak insan onayına tabidir.
+1. **A1 Açık ve İzlenebilir Onay Kaydı:** Karar kaydının insan operatör ve bağımsız güvenlik denetçisi tarafından belirli bir yöntem dayatılmaksızın açık, izlenebilir resmi bir onay kaydı (imzalı form, onay kaydı veya resmi kabul beyanı) ile tamamlanmış olması (`A1 ACCEPTED`).
+2. **Kritik Bulguların Mimari Mitigasyonu ve Karara Bağlanması:**
+   - Mimari tasarım odaklı CRITICAL bulgular (`A1-F-001` ebeveyn dizin izolasyonu ve `A1-F-006` cgroup delegasyonu/yetim süreç) için somut mimari mitigasyon planlarının hazırlanması ve bağımsız denetçi ile insan operatör tarafından kabul edilebilir şartlara bağlanması.
+   - Ampirik test yokluğunu temsil eden `A1-F-013` bulgusu için iki ayrı değerlendirme ekseni gözetilir: A1 mimari tasarım kararı açısından bu durum "kanıt eksikliği / koşullu ertelenen doğrulama" (conditional deferred verification) olarak kabul edilir ve A1 kapısını mantıksal bir döngüyle kilitlemez. Ancak nihai M3 ve NORM-06 kapanışı açısından ampirik testler tamamlanana kadar BLOCKED kalmaya devam eder; negatif testler peşinen PASS sayılamaz. (Önem dereceleri ampirik zafiyet kanıtı değil, tasarım aşamasındaki potansiyel risk değerlendirmesidir).
+3. **Müstakil Görev ve Ayrı İnsan Yetkilendirmesi:** A1 ACCEPTED kararı, A2 için yalnızca zorunlu bir önkoşul sağlar; doğrudan veya otomatik geçiş hakkı vermez. A2 çalışmaları ana ağaçtan bağımsız yeni bir GitHub Issue (`[M3/WP7] A2 — Atılabilir Sentetik Test Ortamı Kurulumu`), ayrı bir insan yetkilendirmesi ve izole bir worktree (`/home/vest/QIT-worktrees/m3-wp7-a2-synthetic-env`) olmadan kesinlikle başlatılamaz.
+4. **Sıfır Otomatik Yetki:** A1'in kabul edilmesi A2 ortam kurulumunu otomatik olarak tetiklemediği gibi, A3 veya A4 kodlaması için de hiçbir yetki teşkil etmez; her kapı sıralı olarak ayrı açık insan onayına ve müstakil PR sürecine tabidir.
 
 ---
 
 ## 7. A1 Karar Seçeneklerinin Operasyonel Anlamları
 
-- **A1 ACCEPTED:** C-01 — C-08 tasarım adayları bağımsız denetçi tarafından onaylanmıştır; A2 sentetik ortam kurulumu başlatılabilir. (M3 genel kilitleri ampirik testler tamamlanana kadar açılmaz).
+- **A1 ACCEPTED:** C-01 — C-08 tasarım adayları bağımsız denetçi ve insan operatör tarafından incelenmiş, mimari mitigasyon şartları ve izlenebilir onay kaydı sağlanmıştır. A1 ACCEPTED, A2 için yalnız önkoşul sağlar; A2 ayrı Issue/PR ve ayrı insan yetkilendirmesi olmadan başlatılamaz. (M3 genel kilitleri ampirik testler tamamlanana kadar açılmaz; ampirik testler peşinen PASS ilan edilemez).
 - **A1 REWORK:** Karşıt incelemede tespit edilen ebeveyn dizin, imza oraklı, SQLite WAL veya cgroup kaçışı riskleri mimari dokümanlarda yeniden tasarlanmalıdır; A2 başlatılamaz.
 - **A1 BLOCKED:** M3/WP7 mimarisinin varsayımları ile işletim sistemi güvenliği arasında uzlaştırılamaz çelişkiler tespit edilmiştir; araştırma hattı durdurulur ve alternatif mimariler (örneğin Seçenek 3 veya tam sanallaştırma) değerlendirilir.

@@ -15,12 +15,14 @@
 Her güvenlik bulgusu aşağıdaki katı kurallara göre yönetilir:
 1. **Kimlik ve İzlenebilirlik:** Her bulgu benzersiz bir `A1-F-###` formatında kimliğe sahiptir ve doğrudan C-XX kararları, NORM-XX standartları, NS-XX negatif testleri veya OB-XX işletim sistemi sınır testleri ile eşleştirilmiştir.
 2. **Önem Derecesi (Severity):**
-   - **CRITICAL:** Sistemin güvenliğini temelden çökerten, yetkisiz kod çalıştırma, yetki yükseltme veya süreç sınırlarını delme riski barındıran mimari eksiklikler.
+   *Not:* Önem derecesi (Severity), ampirik olarak doğrulanmış bir işletim sistemi zafiyeti değil; tasarım, mimari model ve kanıt eksikliği seviyesindeki potansiyel risk değerlendirmesidir (risk assessment).
+   - **CRITICAL:** Sistemin güvenliğini temelden çökerten, yetkisiz kod çalıştırma, yetki yükseltme veya süreç sınırlarını delme potansiyeli barındıran mimari eksiklikler veya tasarım riskleri.
    - **HIGH:** Defter tahrifatı, anahtar güvenliği ihlali, hizmet engelleme (DoS) veya süreç kaçışı potansiyeli taşıyan açıklar.
    - **MEDIUM:** Operasyonel darboğaz, yarış durumu veya tutarsızlık üretebilecek tasarım kusurları.
    - **LOW:** Belge eksikliği, loglama veya takip süreçlerindeki iyileştirme alanları.
 3. **Sahip ve Durum:** Tüm bulgular varsayılan olarak `owner=UNASSIGNED` olarak kaydedilir. Durumlar yalnızca `OPEN` (henüz çözülmemiş) veya `NEEDS_EVIDENCE` (ampirik OS kanıtı bekleyen) olabilir. Hiçbir doğrulanmamış bulgu kapatılamaz (`CLOSED`) veya çözüldü sayılamaz.
 4. **Önerilen Karar İlkesi:** Teknik çelişki veya ampirik kanıt eksikliği bulunan maddelerde açıkça `REWORK` veya `BLOCKED` önerilir; belirsizlikler asla `PASS` veya `ACCEPT` olarak geçiştirilemez.
+5. **Mimari Karar Önkoşulları ve Ampirik Doğrulama Ayrımı:** A1 kapısı mimari bir karar kapısıdır. Tasarım mitigasyon planları ve denetçi/operatör değerlendirmeleri A1 için önkoşul teşkil ederken; A1 aşamasında koşturulması yetki gereği kesinlikle yasak olan işletim sistemi testlerinin ampirik kanıtları (A2–A4 aşamalarına ertelenen doğrulama) A1 mimari kapısını döngüsel olarak kilitlemez. Ancak söz konusu testler tamamlanmadan ampirik testler asla PASS sayılamaz ve nihai M3/NORM-06 kapanışı BLOCKED kalmaya devam eder.
 
 ---
 
@@ -40,7 +42,7 @@ Her güvenlik bulgusu aşağıdaki katı kurallara göre yönetilir:
 | **A1-F-010** | Asimetrik Temizlik Kanıtı Üretimi ve Defter Kilitlenmesi (Deadlock) | **HIGH** | C-07, NORM-07, NORM-12, NS-04, NS-17, NS-24 | `NEEDS_EVIDENCE` | UNASSIGNED | **REWORK** |
 | **A1-F-011** | Konteynerize Ortamda Sabit `boot_id` ve PID Yeniden Kullanımı | **HIGH** | C-08, NORM-04, NORM-05, OB-08, OB-10 | `OPEN` | UNASSIGNED | **REWORK** |
 | **A1-F-012** | Yedekten Geri Yüklemede Monotonluk Kaybı ve Defter Geri Sarma | **HIGH** | C-08, NORM-10, OB-02, NS-23 | `OPEN` | UNASSIGNED | **REWORK** |
-| **A1-F-013** | Ampirik İşletim Sistemi Sınırı ve Yetenek (Capability) Kanıtı Yokluğu | **CRITICAL** | C-01–08, NORM-06, OB-01–10, NS-01–25 | `NEEDS_EVIDENCE` | UNASSIGNED | **BLOCKED** |
+| **A1-F-013** | Ampirik İşletim Sistemi Sınırı ve Yetenek (Capability) Kanıtı Yokluğu | **CRITICAL** | C-01–08, NORM-06, OB-01–10, NS-01–25 | `NEEDS_EVIDENCE` | UNASSIGNED | A1 Tasarımı: Koşullu Ertelenen Doğrulama; Nihai M3/NORM-06: **BLOCKED** |
 
 ---
 
@@ -179,13 +181,16 @@ Her güvenlik bulgusu aşağıdaki katı kurallara göre yönetilir:
 ---
 
 ### A1-F-013: Ampirik İşletim Sistemi Sınırı ve Yetenek (Capability) Kanıtı Yokluğu
-- **Önem Derecesi:** **CRITICAL**
+- **Önem Derecesi:** **CRITICAL** *(Not: Önem derecesi ampirik bir zafiyet kanıtı değil, henüz test edilmemiş işletim sistemi tasarımının oluşturduğu potansiyel risk değerlendirmesidir.)*
 - **Referanslar:** C-01–08, NORM-06, OB-01–10, NS-01–25.
 - **Mevcut Kanıt:** Dokümantasyon, mimari tasarımlar ve test şartnameleri.
-- **Eksik Kanıt:** 35 adet negatif güvenlik testinin (NS-01–25 ve OB-01–10) tamamı `NOT_RUN` durumundadır. Gerçek işletim sistemi üzerinde doğrulanmış hiçbir kanıt bulunmamaktadır.
-- **Teknik Çelişki / Zafiyet:** Tasarımın doğruluğu ampirik olarak kanıtlanmamıştır. Kodlanmamış ve test edilmemiş sınırların güvenli varsayılması bilimsel ve güvenlik standartlarına aykırıdır.
-- **Önerilen Önlem:** A2 aşamasında yalıtılmış sentetik test ortamının kurulması; A3 aşamasında harness hazırlığının yapılması; A4 aşamasında uygulamanın kodlanıp 35 testin tamamının bağımsız denetçi eşliğinde koşturulması.
-- **Sahip:** UNASSIGNED | **Durum:** `NEEDS_EVIDENCE` | **Önerilen A1 Kararı:** **BLOCKED**
+- **Eksik Kanıt:** 35 adet negatif güvenlik testinin (NS-01–25 ve OB-01–10) tamamı `NOT_RUN` durumundadır. A1 aşamasında OS negatif testlerinin yürütülmesi yetki gereği kesinlikle yasak olduğundan gerçek işletim sistemi üzerinde doğrulanmış ampirik kanıt henüz üretilemez.
+- **Teknik Çelişki ve Döngü Riski:** Tasarımın doğruluğu ampirik olarak henüz kanıtlanmamıştır. Kodlanmamış ve test edilmemiş sınırların güvenli varsayılması bilimsel ve güvenlik standartlarına aykırıdır; ancak A1 kapısında fiili test kanıtı talep edilmesi, A2/A4'e geçmeden test üretilemeyeceğinden süreci mantıksal olarak kilitler.
+- **İki Ayrı Değerlendirme Ekseni:**
+  1. **A1 Mimari Tasarım Kararı Ekseni:** Kanıt eksikliği / koşullu ertelenen doğrulama (conditional deferred verification). A1 kapısında tasarım adaylarının mimari yeterliliği ve mitigasyon şartları karara bağlanır; ampirik test kanıtının yokluğu A1 mimari değerlendirmesini döngüsel olarak kilitlemez.
+  2. **Nihai M3 ve NORM-06 Kapanış Ekseni:** **BLOCKED**. A2/A4 aşamalarında atılabilir ortamda 35 negatif test fiilen koşturulup doğrulanmadıkça NORM-06 kapanamaz, testler peşinen PASS sayılamaz ve M3 güvenlik kilitleri açılamaz.
+- **Önerilen Önlem:** Mimari karar önkoşulları ile uygulama sonrası ampirik güvenlik kapanışının birbirinden ayrılması. A2 aşamasında yalıtılmış sentetik test ortamının kurulması; A3 aşamasında harness hazırlığının yapılması; A4 aşamasında uygulamanın kodlanıp 35 testin tamamının bağımsız denetçi gözetiminde koşturulması ve ampirik kanıtların sunulması.
+- **Sahip:** UNASSIGNED | **Durum:** `NEEDS_EVIDENCE` | **Önerilen Karar:** A1 Tasarımı için: Koşullu Ertelenen Doğrulama; Nihai M3 / NORM-06 için: **BLOCKED**
 
 ---
 
@@ -196,5 +201,9 @@ Kütükte yer alan **13 bulgunun** dağılımı:
 - **HIGH:** 9 adet (`A1-F-002`, `A1-F-003`, `A1-F-004`, `A1-F-007`, `A1-F-008`, `A1-F-009`, `A1-F-010`, `A1-F-011`, `A1-F-012`)
 - **MEDIUM:** 1 adet (`A1-F-005`)
 
-**Genel A1 Karar Tavsiyesi:** **REWORK / BLOCKED**
-Sistem henüz bağımsız bir güvenlik denetçisi tarafından incelenmemiş ve 35 negatif güvenlik testinin hiçbiri (`NOT_RUN`) ampirik olarak doğrulanmamıştır. Bu bulgular giderilmeden ve bağımsız denetçinin yazılı onayı alınmadan A1 kapısı açılamaz (`A1 ACCEPTED` ilan edilemez) ve A2 aşamasına geçilemez.
+*Not:* Belirtilen önem dereceleri ampirik bir zafiyet kanıtı değil, tasarım ve mimari seviyedeki potansiyel risk değerlendirmesidir.
+
+**Genel A1 Karar Tavsiyesi:** **REWORK / ŞARTLI KABUL İNCELEMESİ**
+1. **Mimari Önkoşullar:** Mimari tasarım odaklı CRITICAL bulguların (`A1-F-001`, `A1-F-006`) mitigasyon planları ve bağımsız denetçi ile insan operatörün açık, izlenebilir karar kaydı A1 önkoşuludur.
+2. **Ampirik Test Doğrulaması:** `A1-F-013` (35 negatif testin `NOT_RUN` olması) A1 mimari kararı için koşullu ertelenen doğrulama olarak kabul edilirken; ampirik testler tamamlanmadan testler kesinlikle PASS sayılamaz, NORM-06 açık kalır ve nihai M3 kapanışı **BLOCKED** olmaya devam eder.
+3. **Yetki ve Kapı Sınırı:** Olası bir A1 kabulü (`A1 ACCEPTED`), A2 aşaması için yalnızca bir önkoşul sağlar; A2 ayrı bir Issue/PR ve ayrı açık insan yetkilendirmesi olmadan başlatılamaz.

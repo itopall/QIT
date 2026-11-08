@@ -16,7 +16,7 @@
 
 Bu karşıt inceleme belgesinin varlık sebebi; söz konusu kararların ve koruma iddialarının **kötü niyetli bir saldırgan gözüyle sınanması**, sistemin yalnızca kağıt üzerindeki tasarımla güvenli varsayılmasının engellenmesi ve otomatik `ACCEPT` kabullerinin reddedilmesidir. İnceleme; Linux çekirdeğinin gerçek çalışma dinamiklerini, dosya sistemi hiyerarşisini, süreç çatallanma yarışlarını ve işletim sistemi sınırlarının kırılganlıklarını merkezine alır.
 
-Her karar adayı (C-01 — C-08) için en az bir gerçekçi kötüye kullanım senaryosu (adversarial abuse-case), saldırı önkoşulları, güven sınırları, kanıt eksiklikleri, ölçülebilir ret kriterleri, risk derecesi ve bağımsız denetçiye yöneltilecek açık sorular tanımlanmıştır.
+Her karar adayı (C-01 — C-08) için en az bir gerçekçi kötüye kullanım senaryosu (adversarial abuse-case), saldırı önkoşulları, güven sınırları, kanıt eksiklikleri, ölçülebilir ret kriterleri, risk derecesi ve bağımsız denetçiye yöneltilecek açık sorular tanımlanmıştır. Raporda belirtilen önem dereceleri (CRITICAL, HIGH, MEDIUM), ampirik olarak doğrulanmış bir işletim sistemi zafiyeti kanıtı değil, tasarım ve mimari seviyedeki potansiyel risk değerlendirmesidir (risk assessment). Ayrıca mimari karar önkoşulları ile uygulama sonrası ampirik güvenlik kapanışı kesin olarak birbirinden ayrılmıştır; A1 aşamasında OS negatif testlerinin koşulması yetki sınırları gereği yasak olduğundan ampirik test kanıtı yokluğu A1 mimari değerlendirmesini döngüsel olarak kilitlemez, ancak nihai M3/NORM-06 kapanışını BLOCKED tutar.
 
 ---
 
@@ -181,12 +181,15 @@ Her karar adayı (C-01 — C-08) için en az bir gerçekçi kötüye kullanım s
 
 ## 3. Karşıt İnceleme Sonuç ve Risk Değerlendirmesi
 
-Yukarıdaki sekiz başlık altında yapılan karşıt analiz, Seçenek 1'in teorik olarak doğru bir istikamet olduğunu; ancak **gerçek işletim sistemi düzeyinde ampirik kanıtlar toplanmadan ve bağımsız güvenlik denetçisi tarafından doğrulanmadan kesinlikle ACCEPTED ilan edilemeyeceğini** göstermektedir.
+Yukarıdaki sekiz başlık altında yapılan karşıt analiz, Seçenek 1'in teorik olarak doğru bir istikamet olduğunu; ancak **mimari mitigasyon şartları ve bağımsız güvenlik denetçisi ile insan operatörün açık, izlenebilir onay kaydı sağlanmadan kesinlikle ACCEPTED ilan edilemeyeceğini** göstermektedir.
 
-Mimarideki temel zayıflık noktaları şunlardır:
+Mimarideki temel zayıflık noktaları ve risk değerlendirmesi şunlardır:
 1. **Ebeveyn Dizin ve Paylaşımlı Alanlar (C-01, C-03):** Salt dosya izinleri yetersizdir; dizin hiyerarşisi ve paylaşımlı bellek alanları katı kısıtlar gerektirir.
 2. **Kör İmza Riski (C-02):** İmzalayıcının bir imza oraklına dönüşme tehlikesi mevcuttur.
 3. **Cgroup Kaçışı ve Zombi Süreçler (C-04):** `cgroup.kill` yasağı süreç temizliğini zorlaştırmaktadır.
 4. **Çökme Durumunda Hizmet Engelleme (C-06):** İki evreli başlatma modelindeki `BLOCKED_*` durumları operasyonel darboğaz yaratabilir.
 
-Bu riskler nedeniyle A1 süreci **şartsız bir onay olarak görülemez**; bağımsız denetçi incelemesi tamamlanana ve A2–A4 ampirik testleri PASS verene kadar tüm kapılar kapalı kalmalıdır.
+**Karar ve Yetki Sınırları Ayrımı:**
+- **Önem Seviyesi Niteliği:** Raporda geçen önem seviyeleri (CRITICAL, HIGH vb.) ampirik zafiyet kanıtı değil, henüz kodlanmamış ve test edilmemiş mimarinin taşıdığı potansiyel risk değerlendirmesidir.
+- **Mimari Önkoşullar vs. Ampirik Kapanış:** CRITICAL bulguların mimari mitigasyon planları ve denetçi/operatör incelemesi A1 kapısının önkoşuludur. 35 işletim sistemi negatif testinin (`NOT_RUN`) ampirik olarak doğrulanması ise A2–A4 aşamalarına ertelenmiş bir doğrulama adımıdır; gerçek testler peşinen PASS sayılamaz ve nihai M3/NORM-06 kapanışı ampirik kanıtlar sunulana kadar BLOCKED kalır.
+- **A1/A2 Yetki Sınırı:** Olası bir A1 kabulü (`A1 ACCEPTED`), A2 aşaması için yalnızca zorunlu bir önkoşul sağlar. A2 sentetik ortam kurulumu ayrı bir Issue/PR ve ayrı bir açık insan yetkilendirmesi olmadan kesinlikle başlatılamaz.
