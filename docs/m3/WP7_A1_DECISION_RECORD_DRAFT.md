@@ -30,21 +30,21 @@ Güvenlik mimarisi için üç ana alternatif değerlendirilmiştir:
 
 | Değerlendirme Boyutu | Seçenek 1: Ayrı UID + Servisler (Aday A) | Seçenek 2: Aynı UID + Namespace (Aday B) | Seçenek 3: Ayrı Host / Daemon (Aday C) |
 | :--- | :--- | :--- | :--- |
-| **Güvenlik ve İzolasyon Sınırı** | **Çok Katmanlı:** POSIX kimlik ayrımı + cgroup v2 + dosya izinleri + systemd servis sınırları. NORM-06 ile doğrudan uyumlu. | **Tek Katmanlı ve Kırılgan:** Aynı UID altında dosya sahipliği, açık FD mirası ve parent-dir erişimi engellenemez. NORM-06'yı karşılamaz. | **Fiziksel / Ağ Sınırı:** Mükemmel anahtar izolasyonu; ancak yerel worker denetimi için yine yerel OS sınırına ihtiyaç duyar. |
+| **Güvenlik ve İzolasyon Sınırı** | **Çok Katmanlı:** POSIX kimlik ayrımı + cgroup v2 + dosya izinleri + systemd servis sınırları. NORM-06 ile tasarımsal olarak uyumlu aday. | **Yetersiz Güvence:** Aynı UID altında dosya sahipliği, açık FD mirası ve parent-dir erişimi güvenilir biçimde sınırlandırılamaz; mevcut tehdit modelinde güvencesi yetersizdir. | **Fiziksel / Ağ Sınırı:** Ağ seviyesinde anahtar ayrımı sağlar; ancak yerel worker denetimi için yine yerel OS sınırına ihtiyaç duyar. |
 | **Saldırı Yüzeyi** | Kısıtlı yerel Unix domain soketleri (`SO_PEERCRED`), dosya ACL'leri, hedefli `pidfd`. Ağ dinleme portu yoktur. | Geniş yerel saldırı yüzeyi; aynı UID'ye ait bellek erişimi (`/proc`), sinyal gönderme ve paylaşımlı geçici alanlar. | Ağ saldırı yüzeyi: TCP yığını, TLS yapılandırması, uzak RPC arayüzü, DNS ve hizmet engelleme (DoS) tehditleri. |
 | **Operasyonel Karmaşıklık** | **Orta:** 5 sistem kullanıcısı ve systemd birimleri. Yerel dağıtım için yönetilebilir ve hafif. | **Düşük / Aldatıcı:** Kullanıcı yönetimi az görünür; ancak kullanıcı ad alanları (user namespaces) çekirdek riskleri barındırır. | **Çok Yüksek:** Ayrık sunucu yönetimi, ağ sertifikasyonu, yedekleme senkronizasyonu ve split-brain senaryoları. |
 | **Arıza Modları ve Gözlem** | Deterministik çekirdek logları (auditd, journalctl, cgroup event); fail-closed kilitlenme noktaları açıkça ölçülebilir. | Karmaşık çekirdek ad alanı etkileşimleri; zafiyet tespitinde gözlemlenebilirlik ve kanıt toplama belirsiz. | Ağ gecikmesi, bağlantı kopması, asenkron zaman uyumsuzlukları ve dağıtık işlem kilitlenmeleri. |
-| **NORM Standartlarına Uyum** | **TAM UYUMLU (ALIGNED):** NORM-01'den NORM-12'ye kadar tüm çekirdek gereksinimleri karşılar. | **UYUMSUZ (REJECTED):** NORM-06 gereksinimlerini sağlamaz; OB-01/02 testlerinde doğrudan elenir. | **KISMİ:** Anahtar güvenliğini sağlar; ancak yerel süreç denetiminde (NORM-02–05) Seçenek 1'e bağımlıdır. |
+| **NORM Standartlarına Uyum** | **TERCİH EDİLEN ADAY (DOĞRULANMAMIŞ):** NORM-01–12 hedefleriyle uyumlu aday; ancak NORM-06 halen OPEN ve OS testleri NOT_RUN durumundadır. | **YETERSİZ GÜVENCE (REJECTED):** Mevcut tehdit modeli ve güvence yetersizliği nedeniyle NORM-06 gereksinimlerini karşılamaz. | **KISMİ:** Anahtar güvenliğini destekleyebilir; ancak yerel süreç denetiminde (NORM-02–05) Seçenek 1 benzeri yerel OS sınırlarına bağımlıdır. |
 
 ---
 
 ## 3. Tercih Edilen Aday ve Gerekçesi
 
-**Önerilen Karar Adayı:** **Seçenek 1 (Ayrı UID + Bağımsız Sistem Servisleri)**
+**Önerilen Karar Adayı:** **Seçenek 1 (Ayrı UID + Bağımsız Sistem Servisleri) — Tercih Edilen Doğrulanmamış Aday**
 
 ### Gerekçe:
-1. **Deterministik POSIX Ayrımı:** `qit-auth`, `qit-ledger`, `qit-supervisor`, `qit-verifier` ve `qit-worker` kullanıcıları arasında işletim sistemi düzeyinde açık yetki sınırları çizer. Ortak yazma gruplarının bulunmaması, worker'ın defter dosyalarına veya özel anahtara doğrudan erişimini çekirdek düzeyinde imkansız kılar.
-2. **Fail-Closed İlkelerine Tam Uyum:** Süreç yaşam döngüsü iki evreli intent/admission yapısına ve hedefli `pidfd` sinyallemesine dayanır. Toplu sinyal yasağı (`cgroup.kill` yasağı) tam olarak işletilebilir.
+1. **Deterministik POSIX Ayrımı:** `qit-auth`, `qit-ledger`, `qit-supervisor`, `qit-verifier` ve `qit-worker` kullanıcıları arasında işletim sistemi düzeyinde açık yetki sınırları çizer. Ortak yazma gruplarının bulunmaması, worker'ın defter dosyalarına veya özel anahtara doğrudan erişimini işletim sistemi düzeyinde sınırlandırmayı hedefler; ancak bu sınırların geçerliliği henüz ampirik OS testleriyle kanıtlanmamıştır (NORM-06 OPEN, OS testleri NOT_RUN).
+2. **Fail-Closed İlkelerine Uyum:** Süreç yaşam döngüsü iki evreli intent/admission yapısına ve hedefli `pidfd` sinyallemesine dayanır. Toplu sinyal yasağı (`cgroup.kill` yasağı) tasarımsal olarak işletilebilir.
 3. **QIT Mimarisi ile Ölçülü Uyumluluk:** Yerel ve hafif çalışan QIT Solver MVP ve M3 araştırma platformunun sanal bellek tavanı ve yerellik kısıtlarını aşırı ağ yükü getirmeden karşılar.
 
 ---
@@ -60,31 +60,31 @@ Seçenek 1'in uygulanabilmesi için sağlanması gereken minimum normatif sını
      - Özel anahtar dosyası: `0400` (`qit-auth:qit-auth`).
      - Defter ana dizini ve yedekleri: `0700` (`qit-ledger:qit-ledger`).
      - Defter dosyaları (`.db`, `-wal`, `-shm`): `0600` (`qit-ledger:qit-ledger`).
-     - Doğrulayıcı görünümü: Salt-okunur bind-mount veya ayrık dosya kopyası (`0400`).
+     - Doğrulayıcı görünümü: Salt-okunur bind-mount, snapshot kopyası veya ayrık doğrulama RPC/sorgu arayüzü (`0400`). SQLite WAL/SHM için `immutable=1` canlı/değişen ledger'a genel bir çözüm değildir; yalnızca doğrulanmış değişmez snapshot kopyaları üzerinde değerlendirilebilir. `mode=ro` da tek başına yan etkisizlik kanıtı değildir. Verifier'a ayrı snapshot yaklaşımı ile doğrulama RPC yaklaşımının tutarlılık ve trust sınırları dikkate alınmalıdır.
      - Worker çalışma dizini: İzole geçici dizin (`0700`, `qit-worker:qit-worker`).
 2. **Süreç ve Ayrıcalık Kısıtları:**
    - Tüm servislerde `NoNewPrivs=true`.
    - Çekirdek yeteneklerinin (capabilities) düşürülmesi (`CapabilityBoundingSet=` boş veya minimal).
    - `/proc` gizliliği: `hidepid=2` veya `protect_proc`.
 3. **Tanıtıcı (FD) ve Süreç Çatallama Disiplini:**
-   - Worker çatallanmadan önce `close_range(3, ~0, 0)` ile standart girdi/çıktı dışındaki tüm tanıtıcıların kapatılması.
-   - Tüm soket ve dosya işlemlerinde `O_CLOEXEC` bayrağının zorunlu tutulması.
-4. **Cgroup v2 Denetim ve Sinyalleme:**
-   - `qit-supervisor` kullanıcısına yetkilendirilmiş izole delegasyon alt ağacı.
-   - Worker'a hiçbir cgroup denetim dosyasının gösterilmemesi.
-   - Sinyallerin yalnızca doğrulanmış `pidfd` üzerinden gönderilmesi; `killpg` ve `cgroup.kill` kesin yasağı.
-5. **Veritabanı ve İşlem Atomikliği:**
-   - İki evreli başlatma (`BEGIN IMMEDIATE`): yetki talebi, durum geçişi (`PENDING → RUNNING`) ve başlatma niyeti (`MAY_HAVE_SPAWNED`) tek işlemde kilitlenir.
-   - Temizlik kanıtı üretimi, tekil tüketim (`proof_id`, `proof_nonce`) ve terminal durum geçişi tek işlemde commit edilir; `max_retries=0`.
+   - Tanıtıcı kapatma (`close_range(3, ~0, 0)` vb.) körlemesine tüm spawn yollarına uygulanacak genel bir reçete değildir; yalnızca gerekli FD allowlist'i koruyan, doğru spawn aşamasında (fork-exec arası veya posix_spawn dosya aksiyonlarında) çalışan ve sentetik testlerle kanıtlanan kontrollü yöntem olarak uygulanır.
+   - `CLOEXEC` bayrağı tek başına fork'ta FD sızıntısını önlemediğinden, spawn anında allowlist dışındaki tüm tanıtıcıların kapatıldığı sentetik testlerle doğrulanmalıdır.
+   - IPC uç noktalarında salt `SO_PEERCRED` ile yetinilmeyip; tek kullanımlık nonce, yeniden oynatma (replay) engeli ve işlem yetkilendirme (authorization) kapsamı ayrı ayrı denetlenmelidir.
+4. **Cgroup v2 Denetim ve Sinyalleme (Uygulama Öncesi Koşullar ve Kanıt Hedefleri):**
+   - **Uygulama Öncesi Koşul:** `qit-supervisor` kullanıcısına yetkilendirilmiş izole delegasyon alt ağacı tahsisi; worker'a hiçbir cgroup denetim dosyasının gösterilmemesi; sinyallerin yalnızca doğrulanmış `pidfd` üzerinden gönderilmesi (`killpg` ve `cgroup.kill` kesin yasağı).
+   - **Kanıt Hedefi:** Cgroup v2 üyelik gözlemi, alt süreç kaçışı yokluğu ve hedefli `pidfd_send_signal` disiplini sentetik negatif testlerde (OB-07, OB-10, NS-05–07) ampirik olarak kanıtlanmalıdır.
+5. **Veritabanı ve İşlem Atomikliği (Uygulama Öncesi Koşullar ve Kanıt Hedefleri):**
+   - **Uygulama Öncesi Koşul:** İki evreli başlatma (`BEGIN IMMEDIATE`): yetki talebi, durum geçişi (`PENDING → RUNNING`) ve başlatma niyeti (`MAY_HAVE_SPAWNED`) tek işlemde kilitlenir. `PRAGMA synchronous = FULL` veya `EXTRA` yapılandırması hedeflenir. Temizlik kanıtı üretimi, tekil tüketim (`proof_id`, `proof_nonce`) ve terminal durum geçişi tek işlemde commit edilir; `max_retries=0`.
+   - **Kanıt Hedefi:** Çökme ve elektrik kesintisi simülasyonları altında SQLite WAL bütünlüğü, işlem atomikliği ve fail-closed kilitlenme davranışları sentetik testlerde ampirik olarak kanıtlanmalıdır.
 
 ---
 
 ## 5. Alternatiflerin Reddedilme Gerekçeleri
 
 ### 5.1 Seçenek 2 (Namespace Ağırlıklı Aynı UID) Neden Reddedildi?
-- **NORM-06 İhlali:** Güvenlik Addendumu NORM-06 maddesi, aktörlerin işletim sistemi kimliklerinin ayrılmasını şart koşar. Aynı UID altında çalışan aktörlerin dizin, dosya ve süreç seviyesinde birbirlerinin kaynaklarını tahrif etmesi engellenemez.
-- **FD ve Parent-Dir Savunmasızlığı:** Tek kullanıcı altında çalışıldığında, üst dizin hakları veya açık tanıtıcılar mount namespace sınırlarını aşarak dosya silme veya değiştirme olanağı tanır.
-- **Konteyner ve Çekirdek Karmaşıklığı:** Rootless kullanıcı ad alanları (user namespaces) Linux çekirdeğinde geniş bir saldırı yüzeyi oluşturur ve işletim güvenilirliğini azaltır.
+- **Mevcut Tehdit Modeli ve Güvence Yetersizliği:** Güvenlik Addendumu NORM-06 maddesi, aktörlerin işletim sistemi kimliklerinin ayrılmasını şart koşar. Aynı UID altında çalışan aktörlerin dizin, dosya ve süreç seviyesinde birbirlerinin kaynaklarını tahrif etmesine karşı güvenilir çok katmanlı savunma ve yetki ayrımı güvencesi sağlanamaz.
+- **FD ve Parent-Dir Kırılganlığı:** Tek kullanıcı altında çalışıldığında, üst dizin hakları veya açık tanıtıcılar mount namespace sınırlarını aşarak dosya silme veya değiştirme riski barındırır.
+- **Konteyner ve Çekirdek Karmaşıklığı:** Rootless kullanıcı ad alanları (user namespaces) Linux çekirdeğinde ek bir saldırı yüzeyi oluşturur ve deterministik güvenlik güvencelerini zayıflatır.
 
 ### 5.2 Seçenek 3 (Ayrı Daemon / Host Otoritesi) Neden Tercih Edilmedi?
 - **Aşırı Operasyonel Yük:** Yerel bir hesaplama çekirdeği için bağımsız sunucu altyapısı, ağ yönetimi, mTLS sertifika dağıtımı ve ağ arıza yönetimi orantısız bir operasyonel yük getirir.
@@ -95,13 +95,15 @@ Seçenek 1'in uygulanabilmesi için sağlanması gereken minimum normatif sını
 
 ## 6. Açık Koşullar, Önkoşullar ve Aşamalı Kapı Bağımlılıkları
 
-Bu karar kaydı taslağının onaylanması tek başına sistemin hayata geçirilmesi anlamına gelmez. Aşağıdaki sıralı ve bağımsız koşullar sağlanmalıdır:
+Bu karar kaydı taslağının onaylanması tek başına sistemin hayata geçirilmesi anlamına gelmez. Uygulanmamış OS sınırlarının gerçek negatif testleri A4 kodlamasından önce PASS sayılamaz. Bu bağımlılık döngüsü şu aşamalı kapılarla çözülür:
 
-1. **Bağımsız Güvenlik İncelemesi:** Harici bir güvenlik denetçisi tarafından bu karar taslağının, tehdit modelinin ve risk analizinin incelenmesi ve yazılı görüş bildirilmesi.
-2. **A2 Kapısı (Atılabilir Sentetik Ortam):** Üretim veya ana geliştirme ortamına dokunulmaksızın, tamamen atılabilir (disposable) sentetik bir test hostunda sahte anahtarlar ve geçici hesaplarla test altyapısının kurulması.
-3. **A3 Kapısı (Negatif Test Koşuları):** `PR-A NS-01–25` ve `PR-B OB-01–10` negatif testlerinin tamamının atılabilir ortamda koşulması ve ampirik kanıtların toplanması.
-4. **A4 Kapısı (Uygulama):** Yalnızca A3 test sonuçları başarılı olduğunda ve güvenlik denetçisi onay verdiğinde kodlama ve yetkilendirilmiş uygulamanın başlatılması.
+1. **A1 Kapısı (Mimari Güvenlik Kararı):** Harici bir güvenlik denetçisi ve insan operatör tarafından bu karar taslağının, tehdit modelinin ve risk analizinin açık ve izlenebilir olarak incelenmesi.
+2. **A2 Kapısı (Atılabilir Sentetik Ortam ve Fixture Readiness):** Üretim veya ana geliştirme ortamına dokunulmaksızın, tamamen atılabilir (disposable) sentetik bir test hostunda sahte anahtarlar, geçici hesaplar, test harness'ı ve fixture hazırlığının tamamlanması.
+3. **A3 Kapısı (Önkoşul ve Baseline Kontrol Koşuları):** Uygulanmamış OS sınırlarının gerçek testleri bu aşamada `NOT_RUN / BLOCKED` olarak sınıflanır; test enjeksiyon araçları, harness doğrulaması ve mevcut kontrol testleri çalıştırılır.
+4. **A4 Kapısı (Yetkilendirilmiş Uygulama ve Bağımsız Yeniden Koşu):** A3 test hazırlığı ve güvenlik denetçisi onayından sonra yetkilendirilmiş sentetik implementasyon ve sertleştirme kodlanır. Ardından tüm `PR-A NS-01–25` ve `PR-B OB-01–10` negatif test bataryası bağımsız denetçiler eşliğinde A4 regresyon koşusu olarak fiilen yürütülür ve tam PASS kanıtı bu aşamada toplanır.
 5. **A5 Kapısı (Üretim Kurtarma ve Kalıcı Geçiş):** Üretim ortamında kurtarma veya kalıcı şema geçişi yapılması tamamen bağımsız ve en son aşamadaki ayrı bir insan onayına tabidir.
+
+Her kapı (A1–A5) için bağımsız insan onayı şartı kesin olarak korunur.
 
 ---
 
@@ -124,8 +126,8 @@ Herhangi bir arıza, beklenmeyen durum veya güvenlik ihlali tespit edildiğinde
 
 | Onay Makamı | Görev / İnceleme Alanı | Tarih | Karar / Durum |
 | :--- | :--- | :--- | :--- |
-| **İnsan Operatör** | Nihai mimari yetkilendirme ve politika onayı | — | ☐ `PENDING` (Onaylanmadı) |
+| **İnsan Operatör** | Nihai mimari yetkilendirme ve politika onayı (açık ve izlenebilir onay) | — | ☐ `PENDING` (Onaylanmadı) |
 | **Bağımsız Güvenlik Denetçisi** | Tehdit matrisi, işletim sistemi sınırları ve saldırı vektörleri incelemesi | — | ☐ `PENDING` (İncelenmedi) |
 | **ChatGPT (Koordinatör Ajan)** | Mimari kapsam ve kanonik dokümantasyon incelemesi | — | ☐ `PENDING` (İncelenmedi) |
 
-**Kapanış Beyanı:** Bu karar metni bir öneri ve inceleme taslağıdır. İnsan operatörün ıslak imzalı veya doğrulanmış dijital onayı olmadan hiçbir maddesi yürürlüğe girmiş sayılamaz.
+**Kapanış Beyanı:** Bu karar metni bir öneri ve inceleme taslağıdır. İnsan operatörün açık ve izlenebilir onayı olmadan hiçbir maddesi yürürlüğe girmiş sayılamaz (onay yöntemi ayrıca belirlenebilir).

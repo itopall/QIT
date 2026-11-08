@@ -63,40 +63,42 @@ M3/WP7 güvenlik mimarisinin kapanış süreci beş sıralı aşamadan (A1–A5)
 
 ---
 
-### 2.3 A3: Sentetik Negatif Güvenlik Testleri (Synthetic Negative Verification Runs)
+### 2.3 A3: Negatif Güvenlik Önkoşul ve Baseline Kontrol Koşuları (Negative Verification Baseline & Fixture Runs)
 
-- **Tanım ve Kapsam:** `PR-A WP7_NEGATIVE_SECURITY_TEST_PLAN.md` (NS-01–25) ve `PR-B WP7_OS_BOUNDARY_VERIFICATION_PLAN.md` (OB-01–10) belgelerinde tanımlanan toplam 35 özgül negatif güvenlik testinin bağımsız gözetim altında fiilen koşturulması.
-- **Gerekli Önkoşullar:** A2 atılabilir test ortamının eksiksiz kurulduğunun ve doğrulandığının belgelenmesi (`A2 ACCEPTED`).
-- **İş Takibi:** Ayrı bir GitHub Issue (`[M3/WP7] A3 — Sentetik NS-01–25 ve OB-01–10 Negatif Güvenlik Koşuları`) ve izole test dalı.
-- **Aşama Ayrımı (Harness Hazırlığı ve Uygulama Bağımlılığı):**
-  - **Faz A3.1 (Uygulama Öncesi Harness Doğrulaması):** Kodlama öncesinde, test enjeksiyon araçlarının, mock worker süreçlerinin ve arıza simülatörlerinin atılabilir ortamda test mantığını doğru işlettiğinin kanıtlanması.
-  - **Faz A3.2 (Fiili Negatif Test Koşuları):** 35 test senaryosunun her biri için taze (fresh) fixture oluşturularak saldırıların enjekte edilmesi; fail-closed yanıtların ve sıfır yan etkinin ölçülmesi.
-  - **Faz A3.3 (Uygulama Sonrası Regresyon Doğrulaması):** A4 aşamasında yazılan gerçek kodun, bu test bataryasından hiçbir gerileme (regression) olmadan geçtiğinin nihai teyidi.
+- **Tanım ve Kapsam:** `PR-A WP7_NEGATIVE_SECURITY_TEST_PLAN.md` (NS-01–25) ve `PR-B WP7_OS_BOUNDARY_VERIFICATION_PLAN.md` (OB-01–10) belgelerinde tanımlanan toplam 35 özgül negatif güvenlik test senaryosunun test mantığının, harness doğrulamalarının ve baseline kontrollerinin atılabilir ortamda yürütülmesi.
+- **A3/A4 Döngü Çözümü:** Henüz uygulanmamış OS sınırlarının ve korumalarının gerçek negatif testleri A4 uygulamasından önce PASS sayılamaz; aksi takdirde henüz var olmayan bir sınırın koruduğu iddia edilmiş olur. Bu nedenle A3 aşamasında uygulanmamış sınırlar için testler `NOT_RUN / BLOCKED` olarak sınıflanır; harness hazırlığı, test araçları ve mevcut kontrol zafiyetleri belgelenir. Tam PASS koşulu A4 aşamasındaki bağımsız yeniden koşu ve regresyon testlerine bırakılır.
+- **Gerekli Önkoşullar:** A2 atılabilir test ortamının, harness ve fixture altyapısının kurulduğunun belgelenmesi (`A2 ACCEPTED`).
+- **İş Takibi:** Ayrı bir GitHub Issue (`[M3/WP7] A3 — Sentetik NS-01–25 ve OB-01–10 Negatif Güvenlik Önkoşul ve Baseline Koşuları`) ve izole test dalı.
+- **Aşama Ayrımı (Harness Hazırlığı, Baseline ve Regresyon Bağımlılığı):**
+  - **Faz A3.1 (Harness ve Fixture Hazırlığı - Fixture Readiness):** Test enjeksiyon araçlarının, mock süreçlerin ve arıza simülatörlerinin atılabilir ortamda fixture yönetimini doğru işlettiğinin kanıtlanması.
+  - **Faz A3.2 (Önkoşul ve Baseline Kontrol Koşuları):** Uygulanmamış işletim sistemi kontrollerinin baseline tespiti; açık kapıların ve henüz kodlanmamış sınırların `NOT_RUN / BLOCKED` olarak sınıflandırılması.
+  - **Faz A3.3 (A4 Sonrası Bağımsız Yeniden Koşu / Regresyon):** A4 sentetik implementasyonu tamamlandıktan sonra 35 negatif test senaryosunun tamamının bağımsız gözlemciler eşliğinde fiilen koşulması ve %100 PASS kanıtının bu aşamada üretilmesi.
 - **Beklenen Kanıt Paketi:**
-  - Her bir test vakası için bağımsız gözlemci tarafından imzalanmış başlangıç ve bitiş anlık görüntüleri (dosya hash'leri, dizin girdileri, WAL/SHM durumu).
-  - Linux `auditd` logları, cgroup süreç dökümleri ve çekirdek sinyal sayaçları.
-  - `reports/m3_wp7_negative_security_evidence.json` kanıt dosyası.
-- **Başarısızlık ve Durdurma Kuralı:** Tek bir yetkisiz dosya yazımı, özel anahtar sızıntısı, miras kalan yazılabilir FD, geniş cgroup kontrolü, toplu sinyal veya eksik admission durumunda otomatik mühürleme tespit edilirse test **FAIL** olur; tüm süreç durdurulur ve A4 kapısı açılamaz.
-- **Mevcut Durum:** ☐ `PENDING` (Testler `NOT_RUN`).
+  - Test harness doğrulaması ve fixture hazırlık raporu (`reports/m3_wp7_fixture_readiness.json`).
+  - Uygulanmamış sınırlar için baseline durum matrisi (`NOT_RUN / BLOCKED` gerekçeleriyle).
+  - Linux `auditd` logları ve test enjektörü doğrulama çıktıları.
+- **Başarısızlık ve Durdurma Kuralı:** Test harness'ının kendisinde arıza, sahte PASS üretme riski veya atılabilir ortam sınırlarının ihlali durumunda süreç durdurulur (`FAIL` / `BLOCKED`); harness doğrulanmadan A4'e geçilemez.
+- **Mevcut Durum:** ☐ `PENDING` (Önkoşul testleri `NOT_RUN / BLOCKED`).
 
 ---
 
-### 2.4 A4: Yetkilendirilmiş Uygulama ve Güçlendirme (Authorized Implementation & Hardening)
+### 2.4 A4: Yetkilendirilmiş Sentetik Uygulama, Güçlendirme ve Yeniden Koşu (Authorized Implementation, Hardening & Re-run)
 
-- **Tanım ve Kapsam:** A1 mimari kararı ve A3 ampirik test bulguları doğrultusunda, QIT M3/WP7 üretim çekirdeğinde gerekli kod değişikliklerinin yapılması; servis birimlerinin, defter yöneticisinin ve denetçi sürecinin kodlanması.
-- **Gerekli Önkoşullar:** A1, A2 ve A3 aşamalarının eksiksiz tamamlanması; A3 test raporunun bağımsız güvenlik denetçisi ve insan operatör tarafından onaylanması (`A3 ACCEPTED`).
-- **İş Takibi:** Ayrı bir GitHub Issue (`[M3/WP7] A4 — Yetkilendirilmiş Güvenlik Mimarisi Uygulaması ve Sertleştirme`) ve PR.
+- **Tanım ve Kapsam:** A1 mimari kararı ve A3 baseline/harness bulguları doğrultusunda, QIT M3/WP7 çekirdeğinde gerekli sentetik yetki ve izolasyon kodlamasının yapılması; servis birimlerinin, defter yöneticisinin ve denetçi sürecinin uygulanması; ardından A3 negatif test bataryasının regresyon koşusu olarak bağımsız gözetim altında yeniden koşturulması.
+- **Gerekli Önkoşullar:** A1, A2 ve A3 aşamalarının tamamlanması; A3 harness/baseline raporunun bağımsız denetçi ve insan operatör tarafından onaylanması (`A3 ACCEPTED`).
+- **İş Takibi:** Ayrı bir GitHub Issue (`[M3/WP7] A4 — Yetkilendirilmiş Güvenlik Mimarisi Uygulaması, Sertleştirme ve A3 Negatif Test Regresyonu`) ve PR.
 - **Kapsam İçi Bileşenler:**
-  - Defter iki evreli intent/admission mekanizmasının kodlanması (`qit_solver/ledger/`).
-  - Hedefli `pidfd` ve cgroup v2 denetçi katmanının uygulanması (`qit_supervisor/`).
-  - Tanıtıcı kapatma (`close_range`) ve IPC uç nokta kimlik doğrulamasının entegrasyonu.
+  - Defter iki evreli intent/admission mekanizmasının kodlanması (`qit_solver/ledger/`); `BEGIN IMMEDIATE` ve `PRAGMA synchronous = FULL` (veya EXTRA) tasarımı ve çökme kanıtları.
+  - Doğrulayıcı için güvenli salt-okunur snapshot veya bağımsız doğrulama RPC sınırlarının uygulanması (canlı defter üzerinde `immutable=1` genel çözüm değildir; `mode=ro` tek başına yan etkisizlik kanıtı değildir).
+  - Hedefli `pidfd` ve cgroup v2 denetçi katmanının uygulanması (`qit_supervisor/`); cgroup üyelik gözlemi ve toplu sinyal yasağı kanıtları.
+  - Tanıtıcı kapatma (FD allowlist korumalı `close_range` ve spawn disiplini; fork'ta `CLOEXEC` tek başına yeterli sayılmaz) ve IPC uç noktalarında `SO_PEERCRED` ile birlikte tek kullanımlık nonce, replay koruması ve yetkilendirme kapsam (authorization scope) denetiminin entegrasyonu.
   - Fail-closed durum yöneticisinin (`BLOCKED_UNADMITTED_CRASH`, `BLOCKED_UNVERIFIED_CLEANUP`) kodlanması.
-  - Birim, entegrasyon ve A3.3 regresyon testlerinin başarıyla geçmesi.
+  - **A3 Negatif Testlerinin Bağımsız Yeniden Koşusu:** NS-01–25 ve OB-01–10 testlerinin tamamının A4 kodu üzerinde fiilen koşturularak sıfır yan etki ve %100 PASS kanıtının toplanması.
 - **Beklenen Kanıt Paketi:**
-  - Temiz `git diff --check` çıktısı.
-  - Statik kod analizi ve güvenlik tarama raporları.
-  - Tam test paketi regresyon kanıtları (%100 geçiş).
-- **Başarısızlık ve Durdurma Kuralı:** Herhangi bir test başarısızlığı, bellek sınırı aşımı veya NORM uyumsuzluğunda PR reddedilir; kod ana dala alınamaz.
+  - Temiz `git diff --check` çıktısı ve servis manifestleri.
+  - A3 negatif güvenlik testlerinin bağımsız gözlemciler tarafından imzalanmış nihai PASS kanıt raporu (`reports/m3_wp7_negative_security_evidence.json`).
+  - Başlangıç ve bitiş anlık görüntüleri (dosya hash'leri, cgroup süreç dökümleri, auditd logları).
+- **Başarısızlık ve Durdurma Kuralı:** Tek bir yetkisiz dosya yazımı, özel anahtar sızıntısı, miras kalan yazılabilir FD, geniş cgroup kontrolü, toplu sinyal veya eksik admission durumunda otomatik mühürleme tespit edilirse test **FAIL** olur; PR merge edilemez ve A5 açılamaz.
 - **Mevcut Durum:** ☐ `PENDING` (Uygulama yetkilendirilmedi; kod değişikliği yasaktır).
 
 ---
@@ -104,15 +106,15 @@ M3/WP7 güvenlik mimarisinin kapanış süreci beş sıralı aşamadan (A1–A5)
 ### 2.5 A5: Üretim Kurtarma ve Kalıcı Geçiş Kararı (Production Recovery & Migration Decision)
 
 - **Tanım ve Kapsam:** Güvenlik mimarisinin nihai üretim ortamına konuşlandırılması; kalıcı veritabanı şema geçişinin (persistent migration) yetkilendirilmesi; askıda kalan üretim durumlarının kurtarılması ve `GAP-C5.2-01`, `NORM-06`, `GAP-01/B1` kapılarının resmen kapatılması.
-- **Gerekli Önkoşullar:** A1, A2, A3 ve A4 aşamalarının tamamlanmış ve ana dala merge edilmiş olması; üretim yedekleme ve felaket kurtarma testlerinin tamamlanması; bağımsız güvenlik denetçisinin nihai kapanış onay raporu.
-- **İş Takibi:** Ayrı bir GitHub Issue (`[M3/WP7] A5 — Üretim Kurtarma, Kalıcı Şema Geçişi ve Güvenlik Kapanış Kararı`) ve insan operatör imza protokolü.
+- **Gerekli Önkoşullar:** A1, A2, A3 ve A4 aşamalarının tamamlanmış ve ana dala merge edilmiş olması; A4 negatif test kanıtlarının bağımsız güvenlik denetçisi tarafından onaylanması; üretim yedekleme ve felaket kurtarma testlerinin tamamlanması.
+- **İş Takibi:** Ayrı bir GitHub Issue (`[M3/WP7] A5 — Üretim Kurtarma, Kalıcı Şema Geçişi ve Güvenlik Kapanış Kararı`) ve insan operatör onay süreci.
 - **Özel Kısıtlar:**
   - NORM-07 ve NORM-12 gereğince, üretimde otomatik çökme mühürlemesi (automatic sealing) kesinlikle yasaktır; her kurtarma açık operatör onayıyla yürütülür.
   - `DEC-0025` hassas yerel girdisi bağımsız yetkili karar sahibi tarafından ayrı olarak doğrulanmalıdır.
 - **Beklenen Kanıt Paketi:**
   - Üretim şema geçişi geri alma (rollback) test raporu.
   - Bağımsız dış güvenlik denetçisi nihai onay sertifikası.
-  - İnsan operatörün ıslak veya doğrulanmış dijital kapanış imzası.
+  - İnsan operatörün açık ve izlenebilir kapanış onayı (onay yöntemi ayrıca belirlenebilir).
 - **Başarısızlık ve Durdurma Kuralı:** En ufak bir operasyonel veya güvenlik belirsizliğinde üretim kurtarma `BLOCKED` kalır; kalıcı migration `NOT_AUTHORIZED` olarak muhafaza edilir.
 - **Mevcut Durum:** ☐ `PENDING` (Kurtarma `BLOCKED`, migration `NOT_AUTHORIZED`).
 
@@ -128,23 +130,23 @@ M3/WP7 güvenlik mimarisinin kapanış süreci beş sıralı aşamadan (A1–A5)
                                     |
                                     v (A1 ACCEPTED)
 +--------------------------------------------------------------------------+
-| A2: Atılabilir Sentetik Ortam (5 UID/GID, Cgroup v2, Sahte DB/Anahtar)   |
+| A2: Atılabilir Sentetik Ortam (5 UID/GID, Cgroup v2, Harness Readiness)  |
 | [Status: PENDING] -> Ayrı Issue/PR, Yalıtılmış Test Altyapısı            |
 +--------------------------------------------------------------------------+
                                     |
                                     v (A2 ACCEPTED)
 +--------------------------------------------------------------------------+
-| A3: Negatif Güvenlik Testleri (NS-01-25 & OB-01-10 Fiili Koşuları)       |
-| [Status: PENDING] -> 35 Vaka, 0 Yan Etki, Bağımsız Kanıt Snapshot        |
+| A3: Önkoşul ve Baseline Koşuları (Uygulanmamış Sınırlar NOT_RUN/BLOCKED)  |
+| [Status: PENDING] -> Harness Doğrulaması + Baseline Fixture Raporu       |
 +--------------------------------------------------------------------------+
                                     |
-                                    v (A3 ACCEPTED - Sıfır Zafiyet Kanıtı)
+                                    v (A3 ACCEPTED - Harness/Baseline Hazır)
 +--------------------------------------------------------------------------+
-| A4: Yetkilendirilmiş Uygulama (Kodlama, Service Units, Fail-Closed Core) |
-| [Status: PENDING] -> Ayrı Issue/PR, Regresyon Testleri                   |
+| A4: Yetkilendirilmiş Uygulama + A3 Yeniden Koşusu (Fiili PASS Kanıtı)    |
+| [Status: PENDING] -> Kodlama + 35 Negatif Test Regresyonu (0 Yan Etki)   |
 +--------------------------------------------------------------------------+
                                     |
-                                    v (A4 ACCEPTED - Kod Merge)
+                                    v (A4 ACCEPTED - Kod Merge & Bağımsız PASS)
 +--------------------------------------------------------------------------+
 | A5: Üretim Kurtarma ve Kalıcı Geçiş (Production Recovery & Migration)    |
 | [Status: PENDING] -> GAP-C5.2-01 / NORM-06 / GAP-01/B1 Nihai Kapanışı   |
@@ -168,8 +170,8 @@ M3/WP7 güvenlik mimarisinin kapanış süreci beş sıralı aşamadan (A1–A5)
 | :--- | :--- | :--- | :--- | :--- |
 | **A1** | Mimari Güvenlik Kararı | `WP7_A1_SECURITY_ARCHITECTURE_REVIEW.md`<br>`WP7_A1_DECISION_RECORD_DRAFT.md` | Dış Denetçi + İnsan Operatör | ☐ `PENDING` |
 | **A2** | Atılabilir Sentetik Ortam | `WP7_PR_C_SYNTHETIC_TEST_READINESS.md`<br>A2 Kurulum Raporu | İnsan Operatör | ☐ `PENDING` |
-| **A3** | NS-01–25 / OB-01–10 Koşuları | `WP7_NEGATIVE_SECURITY_TEST_PLAN.md`<br>`WP7_OS_BOUNDARY_VERIFICATION_PLAN.md` | Bağımsız Gözlemci + Dış Denetçi | ☐ `PENDING` (Testler `NOT_RUN`) |
-| **A4** | Yetkilendirilmiş Uygulama | PR-C Kod Değişiklik Paketi | İnsan Operatör (PR İnceleme) | ☐ `PENDING` |
+| **A3** | Baseline ve Harness Kontrolleri | `WP7_NEGATIVE_SECURITY_TEST_PLAN.md`<br>`WP7_OS_BOUNDARY_VERIFICATION_PLAN.md` | Bağımsız Gözlemci + Dış Denetçi | ☐ `PENDING` (Uygulanmamış testler `NOT_RUN / BLOCKED`) |
+| **A4** | Yetkilendirilmiş Uygulama & Yeniden Koşu | PR-C Kod Değişiklik Paketi + A3 Kanıt Raporu | İnsan Operatör (PR İnceleme) | ☐ `PENDING` |
 | **A5** | Üretim Kurtarma & Geçiş | Üretim Kapanış Paketi | Dış Denetçi + İnsan Operatör | ☐ `PENDING` (Kurtarma `BLOCKED`) |
 
 **Kapanış Beyanı:** Bu yol haritası M3/WP7 güvenlik sürecinin kanonik ilerleme rehberidir. Aşamalara riayet edilmeden atılan her adım geçersiz ve hükümsüzdür.
