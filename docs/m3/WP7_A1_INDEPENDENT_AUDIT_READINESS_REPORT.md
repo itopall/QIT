@@ -1,31 +1,43 @@
-# [M3/WP7][A1] PR #126 / #128 / #130 Bağımsız Denetim ve Audit Hazırlık Raporu (WP7_A1_INDEPENDENT_AUDIT_READINESS_REPORT)
+# [M3/WP7][A1] Ajan Denetim Hazırlığı Raporu: PR #126 / #128 / #130 Bağımlılık ve Güvenlik Kanıtı (WP7_A1_INDEPENDENT_AUDIT_READINESS_REPORT)
 
 - **Belge Kimliği:** `WP7_A1_INDEPENDENT_AUDIT_READINESS_REPORT`
 - **Tarih:** 2026-11-09
-- **Yetki ve Rol:** Antigravity (Uygulama ve Statik Güvenlik Denetimi)
-- **Kapsam:** QIT Milestone M3 / Workstream WP7 Aşama A1 sentetik katmanında bekleyen üç Taslak PR (#126, #128, #130) için bağımsız audit hazırlığı, bağımlılık topolojisi ve güvenlik kanıt matrisi.
+- **Hazırlayan ve Rol:** Antigravity (Yapay Zekâ Ajanı — Statik Kod Denetimi ve Audit Hazırlığı)
+- **Kapsam:** QIT Milestone M3 / Workstream WP7 Aşama A1 sentetik katmanında bekleyen üç Taslak PR (#126, #128, #130) için bağımlılık topolojisi, kod düzeyinde sınır analizi, sentetik test kanıtları ve audit hazırlığı.
 - **İlişkili GitHub Issue:** [Issue #131](https://github.com/itopall/QIT/issues/131)
 - **İlişkili Taslak PR'lar:**
   - [PR #126](https://github.com/itopall/QIT/pull/126) (`task/123-m3-wp7-f007-pids-budgeting` → `main`)
   - [PR #128](https://github.com/itopall/QIT/pull/128) (`task/123-m3-wp7-f006-secure-launch` → `main`)
   - [PR #130](https://github.com/itopall/QIT/pull/130) (`task/129-m3-wp7-f006-secure-launcher-interface` → `task/123-m3-wp7-f006-secure-launch`)
-- **Durum:** `PENDING_INDEPENDENT_AUDIT_AND_HUMAN_APPROVAL`
+- **Aşama ve Yetki Durumu:**
+  - A1 Statüsü: strictly **`PENDING_INDEPENDENT_AUDIT_AND_HUMAN_APPROVAL`**
+  - Gerçek Bağımsız Dış Denetim: strictly **`NOT_PERFORMED`**
+  - A2–A5 İleri Yetki Kapıları: strictly **`NOT_AUTHORIZED`**
+  - A1-F-006: strictly **`OPEN / BLOCKED`**
+  - A1-F-007: strictly **`REWORK`**
+  - 35 Canlı OS Testi: strictly **`NOT_RUN`**
+  - NORM-06 / NORM-12 (İşletim sistemi tecrit sınırı & canlı kurtarma): strictly **`BLOCKED`**
+  - DEC-0025: strictly **`UNVERIFIED`**
 
 ---
 
 ## 1. Yönetici Özeti ve Katı Yetki Sınırları
 
-Bu rapor, QIT M3/WP7 A1 araştırma hattında açık bulunan üç Taslak PR'ın kod, test ve dokümantasyon bütünlüğünü dış ve bağımsız denetçiler için şeffaf, doğrulanabilir ve eksiksiz bir teknik temele oturtmak amacıyla hazırlanmıştır.
+> [!IMPORTANT]
+> **Denetim Niteliği Beyanı:** Bu belge bağımsız bir dış denetim sertifikasyonu DEĞİLDİR. Bu belge, yapay zekâ ajanı (Antigravity) tarafından insan denetçiler ve bağımsız üçüncü taraf denetçiler için hazırlanmış bir **Audit Hazırlık (Audit-Readiness) Raporu**dur. Gerçek bağımsız dış denetim **`NOT_PERFORMED`** durumundadır.
 
-### Katı Yasaklar ve Değişmez Durumlar
-1. **Merge ve Yetki Yasağı:** Bu çalışma bir PR onaylama (`ACCEPT`) veya merge işlemi değildir. Hiçbir PR merge edilmemiş, hiçbir dal doğrudan `main`e gönderilmemiştir. Otomatik merge yasaktır; tüm PR'lar `Draft` (Taslak) durumundadır.
-2. **Gerçek OS İşlemleri Yasağı:** Canlı root, UID geçişi, gerçek cgroup hiyerarşisi oluşturma, Linux montaj ad alanı (`mount namespace`), ACL veya gerçek ayrık C launcher (`clone3`) çağrısı yapılmamıştır.
+Bu rapor, QIT M3/WP7 A1 araştırma hattında açık bulunan üç Taslak PR'ın kod, test ve mimari sınırlarını bağımsız dış denetime sunulmadan önce teknik ve analitik hassasiyetle ortaya koymak amacıyla hazırlanmıştır.
+
+### Katı Yetki Kısıtları ve Değişmez Sınırlar
+1. **Merge ve Yetki Yasağı:** Bu çalışma bir PR onaylama (`ACCEPT`) veya merge işlemi değildir. Hiçbir PR merge edilmemiş, hiçbir dal doğrudan `main`e gönderilmemiştir. Otomatik PR merge (`gh pr merge`, `--auto-merge`) kesinlikle yasaktır; tüm PR'lar `Draft` (Taslak) durumunda tutulmaktadır.
+2. **Gerçek OS İşlemleri Yasağı:** Canlı root, UID geçişi, gerçek cgroup hiyerarşisi oluşturma, Linux montaj ad alanı (`mount namespace`), yetkili dosya sistemi montajı veya gerçek ayrık C launcher (`clone3`) çağrısı yapılmamıştır.
 3. **35 OS Testi Durumu:** 35 canlı OS testi strictly **`NOT_RUN`** durumundadır.
 4. **Bulgu Durumları:**
-   - **A1-F-006 (Pre-admission fork-to-exec yürütme penceresi):** strictly **`OPEN / BLOCKED`**
+   - **A1-F-006 (Pre-admission host yürütme penceresi):** strictly **`OPEN / BLOCKED`**
    - **A1-F-007 (Descendant fork-bomb ve pids bütçelemesi):** strictly **`REWORK`**
    - **NORM-06 / NORM-12 (İşletim sistemi güven sınırı & canlı otomatik kurtarma):** strictly **`BLOCKED`**
-5. **Sentetik Mock vs. Gerçek Kanıt Ayrımı:** Mock veya sentetik testlerin `PASS` alması hiçbir koşulda çekirdek düzeyinde doğrulanmış işletim sistemi kanıtı (`PROVEN_OS_EVIDENCE`) olarak sunulamaz.
+5. **Sentetik Mock vs. Gerçek Kanıt Ayrımı:** Python düzeyinde in-memory mock ve sentetik testlerin `PASS` alması hiçbir koşulda Linux çekirdeği düzeyinde doğrulanmış işletim sistemi kanıtı (`PROVEN_OS_EVIDENCE`) olarak sunulamaz.
+6. **İleri Aşama Kapıları:** A2 (Ayrık C binary'si ve kısıtlı OS testleri), A3, A4 ve A5 aşamaları strictly **`NOT_AUTHORIZED`** durumundadır. Bu rapor hiçbir yetki kapısını açmaz.
 
 ---
 
@@ -115,56 +127,118 @@ Aşağıdaki matris, [`docs/m3/QIT_M3_WP7_TASK_07C_2_SECURITY_ADDENDUM.md`](QIT_
 
 ---
 
-## 4. PR #130 Güvenlik Sınırları Adversarial Statik İnceleme Bulguları
+## 4. PR #130 Güvenlik Sınırları ve Kod Düzeyinde İnceleme Bulguları
 
-PR #130 (`task/129-m3-wp7-f006-secure-launcher-interface`) kod tabanı üzerinde yürütülen karşıt (adversarial) statik incelemede aşağıdaki 6 kritik sınır denetlenmiştir:
+PR #130 (`task/129-m3-wp7-f006-secure-launcher-interface`) kod tabanı üzerinde yürütülen teknik incelemede aşağıdaki 6 kritik sınırın mevcut kod satırları, test kanıtları ve açık riskleri denetlenmiştir:
 
-### 4.1 `has_os_proof` ve Adaptör Boolean Sahteciliği (Boolean Spoofing)
-- **Denetim:** Bir istemcinin `backend.has_os_proof = True` veya `is_synthetic_model = False` sahte nitelikleri taşıyan nesneler enjekte ederek canlı korumaya sızıp sızamayacağı incelendi.
-- **Bulgu & Güvence:** `CgroupV2LifecycleGuard.run_guarded_worker` girişinde (satır 2020–2030), yalnızca backend nitelikleri değil, aynı zamanda supervisor'ın kanonik `self.f006_status == 'OPEN/BLOCKED'` kuralı da zorunlu kılınmıştır. Bu sayede sahte boolean sağlansa dahi süreç derhal `MockBackendEscalationError` ile durdurulur; hiçbir `slice_dir` oluşturulamaz ve `pidfd` açılamaz.
+### 4.1 Backend Boolean Sahteciliği (Boolean Spoofing) ve Guard Gating İfadesi
+- **Kod İncelemesi ve Satır Referansı:** `experiments/m3/cgroup_lifecycle_guard.py` (satır 2013–2030) içinde yer alan gerçek guard gating ifadesi şöyledir:
+  ```python
+  # Satır 2013-2030 (cgroup_lifecycle_guard.py)
+  if self._launcher_adapter is not None:
+      backend = self._launcher_adapter.backend
+      if backend.mode == LaunchMode.LEGACY_POPEN and not self._launcher_adapter.is_authorized_for_start:
+          raise LegacyLaunchEscapeError(...)
+      if (
+          getattr(self._launcher_adapter, "allow_synthetic_mode", False)
+          or getattr(backend, "is_synthetic_model", False)
+          or not getattr(backend, "has_os_proof", False)
+          or self.f006_status == FindingStatus.OPEN_BLOCKED.value
+      ):
+          raise MockBackendEscalationError(
+              f"Mock/synthetic launcher adapter '{backend.mode.value}' cannot be executed "
+              "in live CgroupV2LifecycleGuard: real OS process, pidfd, and cgroup side-effects "
+              "are prohibited for synthetic mock models (A1-F-006: OPEN/BLOCKED; 35 OS tests NOT_RUN)"
+          )
+  ```
+- **Test Kanıtı:** `experiments/m3/test_f006_secure_launcher_interface.py::test_guard_rejects_mock_adapter_before_any_side_effects` (satır 667–695). Bu test, mock adapter verildiğinde guard'ın `self.create_slice(slice_name)` (satır 2045) ve `os.open(slice_fd)` (satır 2050) satırlarına ulaşmadan önce `MockBackendEscalationError` fırlattığını ve disk üzerinde hiçbir dizin oluşturulmadığını (`assert not slice_path.exists()`) sentetik olarak kanıtlar.
+- **Açık Risk Sınıflandırması (AÇIK RİSK):** Yalnızca backend'in kendisinin beyan ettiği `has_os_proof` veya `is_synthetic_model` boolean nitelikleri bir donanım veya çekirdek güvenlik sınırı teşkil etmez. Süreç içinde `self.f006_status == 'OPEN/BLOCKED'` kontrolü bir yazılımsal koruma bariyeridir; ancak konfigürasyon nesnesi manipüle edilirse ya da sahte bir backend nesnesi `has_os_proof=True` ve `is_synthetic_model=False` döndürürse, Python düzeyindeki bu koşullu dallanma atlanabilir. Bu durum "kesin garanti" olarak değil, **çekirdek/donanım düzeyinde kanıtlanmamış açık mimari risk** olarak sınıflandırılmıştır.
 
-### 4.2 `allow_synthetic_mode` İzolasyon Sınırı
-- **Denetim:** `allow_synthetic_mode=True` bayrağının canlı koruma ortamına sızdırılması riski.
-- **Bulgu & Güvence:**
-  1. `SecureLauncherLifecycleAdapter.execute_launch_handshake` içinde (satır 320–329) sentetik modun `/sys` veya `/proc` yollarını hedeflemesi kesin olarak engellenmiş, `SecureLauncherAdapterError` fırlatılmıştır.
-  2. `CgroupV2LifecycleGuard.run_guarded_worker` girişinde (satır 2021) `getattr(adapter, 'allow_synthetic_mode', False)` kontrolü ile sentetik adaptörlerin canlı guard altında yürütülmesi engellenmiştir.
+### 4.2 Sentetik Yol İzolasyonu (`/sys` ve `/proc`) ve Sandbox Yetersizliği
+- **Kod İncelemesi ve Satır Referansı:** `experiments/m3/secure_launcher_adapter.py` (satır 320–329):
+  ```python
+  # Satır 320-329 (secure_launcher_adapter.py)
+  if self._allow_synthetic_mode:
+      raw_path_str = str(request.slice_dir)
+      if raw_path_str.startswith("/sys") or raw_path_str.startswith("/proc"):
+          self._protocol._fail_closed(
+              SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+              f"Mock isolation violation: synthetic mode cannot target real host OS path '{raw_path_str}'",
+          )
+          raise SecureLauncherAdapterError(...)
+  ```
+- **Açık Risk Sınıflandırması (AÇIK RİSK):** Bu kontrol yalnızca ham dizge öneki (`str.startswith('/sys')`, `startswith('/proc')`) denetimidir.
+  1. Sembolik bağlar (symlink, örn. `/tmp/symlink_to_cgroup`),
+  2. Göreli yol aşımı (`..`, path traversal),
+  3. Bind mount dizinleri,
+  4. Alternatif cgroup montaj noktaları (`/cgroup2`, özel mount noktaları) bu kontrolü kolaylıkla atlatabilir.
+  5. `os.path.realpath` eklenmiş olsa dahi, bu dosya sistemi montaj doğrulamasının (`statfs` / `cgroup2fs magic 0x63677270`) yerini tutamaz.
+  **Sonuç:** Bu önek denetimi güvenilir bir sandbox DEĞİLDİR. Sentetik mock modunun güvenli sayılabilmesi için yegâne geçerli hedef **saf bellek içi (in-memory) mock nesneleri** veya **konak dosya sisteminden tamamen yalıtılmış açık test harness düzenekleridir**.
 
-### 4.3 Sahte Cgroup Dizin Yolu (Fake Cgroup Path)
-- **Denetim:** Adaptörün disk limit doğrulaması yaparken (`_verify_limits_on_disk`) hedef dizinin gerçekten `cgroup2fs` olup olmadığını denetleyip denetlemediği.
-- **Bulgu:** `_verify_limits_on_disk` metodu hedef dizindeki dosyaları yalnızca metin olarak okumaktadır; dosya sistemi büyü sayısını (`fstatfs` / `0x63677270`) denetlemez. Ancak `CgroupV2LifecycleGuard.create_slice` aşamasında `enforce_cgroup2` devrede olduğu için entegre akışta korunur. Adaptörün tek başına kullanımında bu sınır bir risk olarak not edilmiş ve PR #130'a yorum olarak iletilmiştir.
+### 4.3 Bağımsız Adaptörde Sahte Limit Dosyaları Riski (ext4/tmpfs)
+- **Kod İncelemesi ve Satır Referansı:** `experiments/m3/secure_launcher_adapter.py` içindeki `_verify_limits_on_disk` metodu (satır 500–521), `slice_dir` altındaki `memory.max`, `memory.swap.max` ve `pids.max` dosyalarını düz metin (`read_text()`) olarak okuyup beklenen tam sayı değerleriyle karşılaştırmaktadır.
+- **Açık Risk Sınıflandırması (OPEN / NOT_PROVEN):**
+  1. `SecureLauncherLifecycleAdapter` tek başına (standalone) kullanıldığında, `slice_dir`'in dosya sistemi türünü denetlemez. Sıradan bir `ext4` veya `tmpfs` dizini içine elle konulmuş metin dosyaları (`pids.max` içine `64` yazılması) adaptör tarafından geçerli limit kanıtı olarak kabul edilir.
+  2. `CgroupV2LifecycleGuard.create_slice` aşamasında yer alan montaj kontrolleri yalnızca guard ile entegre kullanımda çağrılır; standalone kullanımda bu koruma tamamen devre dışıdır.
+  3. Kaldı ki, entegre akıştaki `create_slice` denetimlerinin dahi A1 aşamasında gerçek bir Linux çekirdeği üzerinde doğrulanmış hiçbir canlı OS kanıtı (`PROVEN_OS_EVIDENCE`) bulunmamaktadır (35 OS testi `NOT_RUN`). Dolayısıyla bu risk **OPEN / NOT_PROVEN** olarak sınıflandırılmıştır.
 
-### 4.4 Defter Makbuzu Bütünlüğü ve In-Memory Tüketim Sınırı (NORM-01 / NORM-10)
-- **Denetim:** `durable_ledger_proof` parametresine sahte dict verilmesi veya aynı makbuzun mükerrer kullanılması.
-- **Bulgu & Güvence:**
-  1. Çağrıcı tarafından elle oluşturulan sözlükler (`Mapping`) `UNTRUSTED_SYNTHETIC_INPUT` olarak işaretlenir; `_durable_ledger_verified = False` kalır ve `authorize_start()` fail-closed reddeder.
-  2. `_CONSUMED_RECEIPT_REGISTRY: set[str]` yapısı Python süreç içi tekil tüketimi sağlar (`test_negative_receipt_reuse_rejected`). Ancak süreç yeniden başlatıldığında sıfırlanacağı için, kalıcı engellemenin SQLite `consumed_cleanups` seviyesinde kalması gerektiği audit notu olarak belgelenmiştir.
+### 4.4 In-Memory Makbuz Tüketimi vs. Dayanıklı SQLite Defter Kontratı
+- **Kod İncelemesi ve Satır Referansı:** `experiments/m3/secure_launcher_adapter.py` (satır 116–123 ve 311–317) içinde yer alan makbuz tüketim mekanizması:
+  ```python
+  # Satır 116-123 & 311-317 (secure_launcher_adapter.py)
+  _CONSUMED_RECEIPT_REGISTRY: set[str] = set()
+  ...
+  if receipt_id in _CONSUMED_RECEIPT_REGISTRY:
+      raise AdapterReuseError(f"Receipt reuse prohibited: receipt '{receipt_id}' has already been consumed...")
+  _CONSUMED_RECEIPT_REGISTRY.add(receipt_id)
+  ```
+- **Açık Risk Sınıflandırması (AÇIK RİSK):** Süreç içi `_CONSUMED_RECEIPT_REGISTRY` yapısı Python çalışma zamanının bellek alanındaki bir `set` kümesidir.
+  1. Süreç çöktüğünde veya yeniden başlatıldığında sıfırlanır;
+  2. Çoklu süreç veya dağıtık işçi ortamında süreçler arasında paylaşılmaz.
+  3. Bu mekanizma NORM-08/NORM-10 anlamında **dayanıklı (durable) tekil kullanım kanıtı oluşturmaz**.
+- **Üretim Kontratı Ayrımı:** Gerçek dayanıklı tekil kullanım koruması, `BenchmarkLedger` içindeki SQLite `consumed_cleanups` ve `consumed_authorizations` tablolarının `BEGIN IMMEDIATE` / `WAL` kısıtlarına dayalıdır. Bu ilişki **önerilen üretim kontratı (PROPOSED_PRODUCTION_CONTRACT)** statüsündedir; A1 aşamasında `SecureLauncherLifecycleAdapter` ile SQLite defteri arasında canlı, eş zamanlı bir entegrasyon testi **yapılmamıştır (`INTEGRATION_NOT_PERFORMED`)**.
 
 ### 4.5 PIDfd ve Starttime Doğrulaması (PID Reuse Koruması)
-- **Denetim:** Sürecin ölmesi ve PID'in yeniden tahsis edilmesi durumunda sahte starttime kabulü.
-- **Bulgu & Güvence:** Korumalı modda (`allow_synthetic_mode=False`), `_resolve_starttime` metodu `starttime_getter` parametresinin `None` dönmesi veya verilmemesi durumunda `handle.starttime` beyanına geri dönmeyi kesinlikle yasaklamış, `PIDReuseDetectedError` fırlatmıştır (`test_negative_missing_starttime_rejected_in_protected_mode`).
+- **Kod İncelemesi ve Satır Referansı:** `experiments/m3/secure_launcher_adapter.py` (satır 522–541):
+  Korumalı modda (`allow_synthetic_mode=False`), `_resolve_starttime` metodu `starttime_getter` parametresinin `None` dönmesi veya sağlanmaması durumunda `handle.starttime` beyanına geri dönmeyi kesinlikle yasaklar ve `PIDReuseDetectedError` fırlatır (`test_negative_missing_starttime_rejected_in_protected_mode`).
+- **Sınır:** Mock ortamda sentetik testler başarılıdır; ancak canlı Linux çekirdeğinde `/proc/[pid]/stat` 22. alanının (starttime) jiffies/clock ticks ayrıştırması A2 aşamasına ertelenmiştir.
 
-### 4.6 Mock-to-Live Yükseltme (Escalation) Engeli
-- **Bulgu & Güvence:** PR #130 commit `75d9fd3` ile `run_guarded_worker` başındaki tecrit denetimi en üste taşınmıştır. Mock adaptör tespit edildiğinde disk üzerinde hiçbir iz bırakılmadan (`slice_dir` oluşturulmadan) fail-closed sonlanma garanti altına alınmıştır (`test_guard_rejects_mock_adapter_before_any_side_effects`).
+### 4.6 Mock-to-Live Yükseltme (Escalation) Bariyeri
+- **Kod İncelemesi ve Satır Referansı:** PR #130 commit `75d9fd3` ile `run_guarded_worker` girişindeki tecrit denetimi (satır 2013–2030) `create_slice` (satır 2045) öncesine taşınmıştır. Mock adaptör tespit edildiğinde disk üzerinde hiçbir iz bırakılmadan (`slice_dir` oluşturulmadan, `pidfd` açılmadan) sonlanma garanti altına alınmıştır (`test_guard_rejects_mock_adapter_before_any_side_effects`).
+- **Sınır:** Bu koruma Python seviyesinde bir guard mantığıdır; çekirdek düzeyinde ayrık bir kullanıcı (`qit_worker`) veya mount namespace bulunmadığı sürece konak ortamından tam yalıtım sağlanamaz (NORM-06 `BLOCKED`).
 
 ---
 
 ## 5. İzinli Sentetik Test Koşuları ve Doğrulama Kanıtları
 
-A1 aşamasında izin verilen sentetik test paketleri yerel çalışma ağacında çalıştırılmış ve tam başarı elde edilmiştir. Canlı OS, cgroup veya harici ağ testi çalıştırılmamıştır.
+A1 aşamasında izin verilen sentetik test paketleri yerel çalışma ağacında çalıştırılmış ve tam başarı elde edilmiştir. Canlı OS, cgroup, root veya harici ağ testi çalıştırılmamıştır.
 
-### 5.1 Test Koşum Sonuçları Özeti
+### 5.1 Test Koşum Sonuçları ve Kapsam Ayrımı
 
-| Test Paketi / Modülü | İlgili PR | Çalıştırılan Komut | Test Sayısı | Sonuç | Süre |
+> [!NOTE]
+> **74 vs. 143 Guard Testi Açıklaması:**
+> PR #130 inceleme raporunda `test_cgroup_lifecycle_guard.py` için 143 test raporlanırken, audit hazırlık taslağında 74 test yer almıştır. Bu fark test seçimi ve pytest konfigürasyonundan kaynaklanmaktadır:
+> - **74 Testlik Kapsam:** Yalnızca çekirdek yaşam döngüsü ve temel guard durumlarını içeren temel test alt kümesidir (`test_c01..c17`, `test_r01..r10`, `test_f01..f02`, `test_nb06..nb07`).
+> - **143 Testlik Kapsam:** Modülün tamamında toplanan (collected) ve parametrik Task 01 / Task 04a/b RSS ve telemetri vaka varyasyonlarını içeren tam pakettir.
+> Güncel HEAD üzerinde her iki komut da bağımsız olarak doğrulanmış, 143 testin tamamı 1.06 saniyede başarıyla geçmiştir.
+
+| Test Paketi / Modülü | İlgili PR / Bileşen | Çalıştırılan Komut | Test Sayısı | Sonuç | Süre |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `experiments/m3/test_f007_pids_budgeting.py` | PR #126 | `python3 -m pytest -v experiments/m3/test_f007_pids_budgeting.py` | 27 | **27 PASS / 0 FAIL** | 0.08 s |
 | `experiments/m3/test_f006_secure_launch.py` | PR #128 | `python3 -m pytest -v experiments/m3/test_f006_secure_launch.py` | 44 | **44 PASS / 0 FAIL** | 0.11 s |
 | `experiments/m3/test_f006_secure_launcher_interface.py` | PR #130 | `python3 -m pytest -v experiments/m3/test_f006_secure_launcher_interface.py` | 34 | **34 PASS / 0 FAIL** | 0.15 s |
 | **Toplam A1 Sentetik Testleri** | **#126 + #128 + #130** | `python3 -m pytest experiments/m3/test_f007_*.py experiments/m3/test_f006_*.py` | **105** | **105 PASS / 0 FAIL** | **0.15 s** |
-| `experiments/m3/test_cgroup_lifecycle_guard.py` | Regresyon | `python3 -m pytest -q experiments/m3/test_cgroup_lifecycle_guard.py` | 74 | **74 PASS / 0 FAIL** | 1.82 s |
-| `experiments/m3/test_benchmark_ledger.py` | Regresyon | `python3 -m pytest -q experiments/m3/test_benchmark_ledger.py` | 227 | **227 PASS / 0 FAIL** | 11.88 s |
-| **Toplam Doğrulanan Paket** | **M3 Bütünlüğü** | *Bileşik regresyon paketi* | **406** | **406 PASS / 0 FAIL** | **13.85 s** |
+| `experiments/m3/test_cgroup_lifecycle_guard.py` (Tam Modül) | Regresyon / M3 Guard | `python3 -m pytest -q experiments/m3/test_cgroup_lifecycle_guard.py` | 143 | **143 PASS / 0 FAIL** | 1.06 s |
+| `experiments/m3/test_benchmark_ledger.py` | Regresyon / Defter | `python3 -m pytest -q experiments/m3/test_benchmark_ledger.py` | 227 | **227 PASS / 0 FAIL** | 11.88 s |
+| **Toplam Doğrulanan Paket (Tam Modül)** | **M3 Bütünlüğü** | *Bileşik regresyon paketi (105 + 143 + 227)* | **475** | **475 PASS / 0 FAIL** | **13.09 s** |
+| *(Alternatif: Çekirdek Guard Alt Kümesi)* | *Çekirdek Regresyon* | *(105 + 74 + 227)* | *406* | *406 PASS / 0 FAIL* | *13.85 s* |
 
 *Hiçbir test atlanmamış (0 SKIP), hiçbir test başarısız olmamıştır (0 FAIL).*
+
+### 5.2 Test Kanıtlarının Kapsam Sınırı
+
+> [!WARNING]
+> Yukarıdaki 475 (veya 406) testin `PASS` alması, **yalnızca belirtilen git dalı, mock fixture'lar ve Python sentetik test ortamı ile sınırlıdır**. Bu sonuçlar genel bir işletim sistemi (OS) güvenlik onayı, çekirdek seviyesinde tecrit kanıtı veya bağımsız dış denetim sertifikası olarak YORUMLANAMAZ. 35 canlı OS testi strictly **`NOT_RUN`** durumundadır.
 
 ---
 
@@ -173,7 +247,7 @@ A1 aşamasında izin verilen sentetik test paketleri yerel çalışma ağacında
 > [!IMPORTANT]
 > Bu bölüm bir PR onaylama (`ACCEPT`) veya birleştirme (`merge`) eylemi değildir. Bağımsız denetçi ve insan operatörün değerlendirmesine sunulan **teknik öneridir**.
 
-Bölüm 2'de kanıtlanan kod bağımlılıkları ve git commit geçmişi doğrultusunda, insan operatör incelemesi sonrasında izlenmesi önerilen birleşme sırası şöyledir:
+Bölüm 2'de kanıtlanan kod bağımlılıkları ve git commit geçmişi doğrultusunda, bağımsız denetim ve insan operatör onayı sonrasında izlenmesi önerilen birleşme sırası şöyledir:
 
 1. **Adım 1: PR #126 (`task/123-m3-wp7-f007-pids-budgeting` → `main`)**
    - **Gerekçe:** F-007 bütçeleme altyapısını ve `CgroupGuardConfig.expected_pids_max` alanlarını sisteme kazandırır. Bağımsızdır, doğrudan `main` üzerine temiz birleşir.
@@ -184,25 +258,50 @@ Bölüm 2'de kanıtlanan kod bağımlılıkları ve git commit geçmişi doğrul
 
 ---
 
-## 7. Bağımsız Denetçi İçin İnceleme Soruları, Açık Riskler ve Yetki Kapıları
+## 7. Mevcut Kodda Çözülmemiş Açık Riskler Tablosu (OPEN RISKS)
 
-Bağımsız denetçinin (Independent Auditor) ve insan operatörün A1 aşamasını kapatıp A2 aşamasına geçmeden önce yanıtlaması gereken temel teknik sorular ve riskler:
+Aşağıdaki tablo, mevcut kod tabanında çözülmemiş, sentetik mock sınırlarının ötesine geçemeyen ve bağımsız denetçinin dikkatine sunulan açık mimari ve işletim sistemi risklerini listeler:
 
-### 7.1 Bağımsız Denetçi İnceleme Soruları
+| Risk Kimliği | Alan / Norm | Tanım | Durum | Mevcut Kod / Mimari Sınır |
+| :--- | :--- | :--- | :--- | :--- |
+| **RISK-A1-01** | §4.1 / Boolean Spoofing | Backend-reported booleans (`has_os_proof`, `is_synthetic_model`) | **OPEN** | Yalnızca Python nesne niteliğine dayalıdır. Yazılımsal `f006_status` kontrolü donanım/çekirdek güven sınırı oluşturmaz. |
+| **RISK-A1-02** | §4.2 / Path Sandbox | Sentetik mod yol denetimi (`/sys`, `/proc` prefix) | **OPEN** | Yalnızca `startswith` dizge kontrolüdür; symlink, `..`, bind mount ve alternatif cgroup yollarını kapsamaz. |
+| **RISK-A1-03** | §4.3 / Fake Limit Files | Standalone adaptörün ext4/tmpfs limit dosyalarını kabulü | **OPEN / NOT_PROVEN** | `_verify_limits_on_disk` dosya sistemi büyü sayısını (`cgroup2fs 0x63677270`) denetlemez. Entegre akışta da canlı OS kanıtı yoktur. |
+| **RISK-A1-04** | §4.4 / Receipt Persistence | `_CONSUMED_RECEIPT_REGISTRY` in-memory tekil tüketim | **OPEN** | Python süreç içi `set` kümesidir; çökme/restart ve çoklu süreçte dayanıklı değildir. SQLite entegrasyonu henüz icra edilmemiştir. |
+| **RISK-A1-05** | NORM-06 / Host Security | Tek kullanıcılı çalışma ortamı (`vest`, UID 1000) | **BLOCKED** | Ayrık sistem kullanıcısı (`qit_worker`) veya mount namespace kurulmamıştır; SQLite ve cgroup manipülasyon riski mevcuttur. |
+| **RISK-A1-06** | A1-F-006 / Pre-admission | Host yürütme penceresi (pre-admission fork-bomb) | **OPEN / BLOCKED** | Mevcut `subprocess.Popen` akışında süreç cgroup'a eklenene kadar konak makinede fork yapabilir. Ayrık C binary'si yoktur. |
+| **RISK-A1-07** | A1-F-007 / Pids Accounting | Linux cgroup v2 pids controller iş parçacığı sayımı | **REWORK / UNVERIFIED** | Çekirdek her thread'i (`task_struct`) PID sayar. CP-SAT ve OpenBLAS thread patlamaları gerçek QPU/sunucu ortamında test edilmemiştir. |
+| **RISK-A1-08** | NORM-10 / Durable Contract | SQLite defter makbuz tekil tüketimi canlı entegrasyonu | **PROPOSED_CONTRACT** | SQLite `consumed_cleanups` şeması mevcuttur fakat `SecureLauncherLifecycleAdapter` ile canlı çalışma zamanı entegrasyonu icra edilmemiştir. |
+| **RISK-A1-09** | NORM-12 / Recovery | Canlı tek kullanıcılı ana makinede otomatik kurtarma | **BLOCKED** | Otomatik kurtarma fail-closed olarak kilitlidir; `BlockedAutomatedRecoveryError` fırlatır. İnsan operatör müdahalesi gerektirir. |
+| **RISK-A1-10** | Dış Denetim | Gerçek bağımsız üçüncü taraf denetimi | **NOT_PERFORMED** | Harici profesyonel güvenlik/audit denetimi henüz icra edilmemiştir. Ajan raporu yalnızca hazırlık niteliğindedir. |
+| **RISK-A1-11** | Canlı OS Testleri | 35 negatif ve canlı işletim sistemi testi | **NOT_RUN** | Canlı root, cgroup v2, namespace veya clone3 testi çalıştırılmamıştır. |
+| **RISK-A1-12** | İleri Aşamalar | A2–A5 yetki kapıları | **NOT_AUTHORIZED** | A2 (ayrık C launcher prototipi ve kısıtlı OS testleri) ve sonraki aşamalara geçiş kesinlikle yetkisizdir. |
+
+---
+
+## 8. PR #130 Karşıt (Adversarial) İnceleme Bulguları ile Çapraz Bağlantılar
+
+Bu rapordaki tespitler, PR #130 üzerinde gerçekleştirilen adversarial statik inceleme bulguları ([PR #130 Issue Comment #6742089849](https://github.com/itopall/QIT/pull/130#issuecomment-6742089849)) ile doğrudan uyumludur:
+1. **In-Memory Defter Makbuzu Tekil Tüketim Sınırı (NORM-08 / NORM-10):** §4.4 ve RISK-A1-04 ile eşleşmektedir.
+2. **Yalnızca Dosya Okumasına Dayalı Limit Doğrulaması ve Dosya Sistemi Büyü Sayısı (F-007 / NORM-03):** §4.3 ve RISK-A1-03 ile eşleşmektedir.
+3. **Canlı Koruma Girişinde Fail-Closed Mock Tecridi ve Sentetik/Canlı Kod Dallanması:** §4.1, §4.6 ve RISK-A1-01 ile eşleşmektedir.
+
+---
+
+## 9. Bağımsız Denetçi İçin İnceleme Soruları ve A2 Yetki Kapısı Önkoşulları
+
+### 9.1 Bağımsız Denetçi İnceleme Soruları
 1. **Ayrık C Launcher Binary Mimarisi:** Sentetik aşamada modellenen pre-exec sync barrier (`sync_pipe`) ve `CLONE_INTO_CGROUP` mekanizması, Python çalışma zamanının başlatılması öncesinde işletim sistemi düzeyinde bağımsız bir C/Rust binary'si olarak derlenip statik olarak bağlanabilir mi?
 2. **Ayrık Kullanıcı Güven Sınırı (NORM-06):** Tek kullanıcılı geliştirme ortamında (`vest`), işçi süreçlerinin `qit_worker` kullanıcısı altında çalıştırılması için gerekli `sudo` / `polkit` yetki delegasyonu kurumsal güvenlik politikalarına uygun mudur?
 3. **Pids Sayımı Çekirdek Davranışı:** Linux cgroup v2 pids controller'ının her iş parçacığını (`task_struct`) bir PID olarak sayması karşısında, OR-Tools CP-SAT ve OpenBLAS iş parçacığı patlamalarını engellemek için önerilen formül (`pids.max = worker_threads + runtime_overhead + safety_margin`) yeterli midir?
 
-### 7.2 Açık Kalan Mimari Riskler
-- **GAP-C5.2-01 (Kalıcı Kimlik Bağlama):** Üretim ortamında `authorization_id` üretecek bağımsız bir signing authority servisi henüz mevcut değildir (DEC-0025 draft durumundadır).
-- **Ayrık UID Yokluğu:** İşçi süreçleri supervisor ile aynı UID (1000) altında çalıştığı sürece SQLite veritabanı dosyasının (`budget.sqlite3`) doğrudan manipülasyon riski teorik olarak devam eder.
-- **Pre-admission Fork Açığı:** Standart `subprocess.Popen` akışında süreç cgroup'a eklenene kadar ana makinede serbestçe fork yapabilir (F-006 açık ve engellidir).
-
-### 7.3 A2 Yetki Kapısı Önkoşulları
+### 9.2 A2 Yetki Kapısı Önkoşulları (A2 Strictly NOT_AUTHORIZED)
 Aşama A2'ye (Ayrık C binary'si prototipi ve kısıtlı OS testleri) geçilebilmesi için:
-1. İnsan operatörün ve ChatGPT koordinatörünün A1 paketini ve bu audit raporunu resmi olarak onaylaması (`ACCEPT`),
-2. DEC-0025 karar taslağının nihai onay alması,
-3. Ayrık sistem kullanıcısı (`qit_worker`) veya mount namespace sandbox mimarisinin karara bağlanması şarttır.
+1. Gerçek bağımsız dış denetçinin (Third-Party Independent Auditor) bu hazırlık raporunu incelemesi ve resmi audit raporunu sunması,
+2. İnsan operatörün ve ChatGPT koordinatörünün A1 paketini ve audit raporunu resmi olarak onaylaması (`ACCEPT`),
+3. DEC-0025 karar taslağının nihai onay alması,
+4. Ayrık sistem kullanıcısı (`qit_worker`) veya mount namespace sandbox mimarisinin karara bağlanması şarttır.
+*Bu şartlar sağlanmadan A2 yetki kapısı açılamaz.*
 
 ---
 
