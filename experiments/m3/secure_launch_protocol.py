@@ -117,6 +117,18 @@ class FindingStatus(str, Enum):
     CLOSED = "CLOSED"
 
 
+class DurableLedgerClassification(str, Enum):
+    """Classification of pre-spawn intent persistence proofs (NORM-01).
+    
+    Distinguishes unverified caller input from genuinely verified durable receipts.
+    """
+
+    NONE = "NONE"
+    UNTRUSTED_SYNTHETIC_INPUT = "UNTRUSTED_SYNTHETIC_INPUT"
+    SYNTHETIC_MOCK_VERIFIED = "SYNTHETIC_MOCK_VERIFIED"
+    DURABLE_LEDGER_VERIFIED = "DURABLE_LEDGER_VERIFIED"
+
+
 # Audit constants
 A1_F006_STATUS: str = FindingStatus.OPEN_BLOCKED.value
 A1_F007_STATUS: str = FindingStatus.REWORK.value
@@ -174,6 +186,113 @@ class ParentCrashDetectedError(SecureLaunchError):
     """Raised when parent death is detected by launcher prior to admission (getppid mismatch or pipe broken)."""
 
     pass
+
+
+# --- Trusted Ledger Adapter & Proof Abstraction (NORM-01) ---
+
+
+@dataclass(frozen=True)
+class DurableLedgerCommitReceipt:
+    """Receipt representing a verified pre-spawn intent commit bound to case_id and slice_name.
+
+    Issued exclusively by a trusted ledger adapter. Must never be accepted from
+    arbitrary caller-crafted mappings in production flows.
+    """
+
+    case_id: str
+    slice_name: str
+    ledger_fingerprint: str
+    t_spawn_intent_utc: str
+    adapter_id: str
+    is_synthetic_mock: bool = False
+
+
+class TrustedLedgerAdapter(ABC):
+    """Abstract interface for verifying durable ledger intent commits (NORM-01).
+
+    Production implementation will connect to SQLite/BenchmarkLedger under A2-A4.
+    Real SQLite/OS access or live integration is strictly deferred to authorized milestones.
+    """
+
+    @property
+    @abstractmethod
+    def adapter_id(self) -> str:
+        """Identifier of the ledger adapter."""
+        pass
+
+    @property
+    @abstractmethod
+    def is_synthetic(self) -> bool:
+        """Whether this adapter operates in synthetic mock mode."""
+        pass
+
+    @abstractmethod
+    def verify_intent_commit(
+        self,
+        case_id: str,
+        slice_name: str,
+        receipt: DurableLedgerCommitReceipt,
+    ) -> tuple[bool, str | None]:
+        """Verify that pre-spawn intent was genuinely committed in durable storage for case_id & slice_name.
+
+        Returns (is_verified, failure_reason_if_any).
+        """
+        pass
+
+
+class MockSyntheticLedgerAdapter(TrustedLedgerAdapter):
+    """Explicitly marked synthetic mock ledger adapter for candidate testing.
+
+    Mock success is strictly confined to explicitly marked synthetic mode
+    (is_synthetic=True, is_synthetic_mock=True).
+    """
+
+    def __init__(
+        self,
+        should_verify: bool = True,
+        adapter_id: str = "mock-synthetic-ledger",
+        reject_reason: str | None = None,
+    ) -> None:
+        self._should_verify = should_verify
+        self._adapter_id = adapter_id
+        self._reject_reason = reject_reason
+
+    @property
+    def adapter_id(self) -> str:
+        return self._adapter_id
+
+    @property
+    def is_synthetic(self) -> bool:
+        return True
+
+    def create_mock_receipt(self, case_id: str, slice_name: str) -> DurableLedgerCommitReceipt:
+        """Issue an explicitly marked synthetic mock receipt bound to case_id and slice_name."""
+        return DurableLedgerCommitReceipt(
+            case_id=case_id.strip(),
+            slice_name=slice_name.strip(),
+            ledger_fingerprint=f"mock-fp-{case_id.strip()}-{slice_name.strip()}",
+            t_spawn_intent_utc=datetime.now(timezone.utc).isoformat(),
+            adapter_id=self._adapter_id,
+            is_synthetic_mock=True,
+        )
+
+    def verify_intent_commit(
+        self,
+        case_id: str,
+        slice_name: str,
+        receipt: DurableLedgerCommitReceipt,
+    ) -> tuple[bool, str | None]:
+        if not self._should_verify:
+            return False, self._reject_reason or "Simulated ledger verification failure"
+        if not isinstance(receipt, DurableLedgerCommitReceipt):
+            return False, f"Receipt must be DurableLedgerCommitReceipt, got {type(receipt).__name__}"
+        if receipt.case_id != case_id:
+            return False, f"Receipt case_id mismatch: expected {case_id!r}, got {receipt.case_id!r}"
+        if receipt.slice_name != slice_name:
+            return False, f"Receipt slice_name mismatch: expected {slice_name!r}, got {receipt.slice_name!r}"
+        if not receipt.is_synthetic_mock:
+            return False, "Mock adapter can only verify synthetic receipts"
+        return True, None
 
 
 # --- Process Handle & Backend Abstraction ---
@@ -605,15 +724,24 @@ class SecureLaunchProtocol:
        fake or forged commit proofs are detected and fail-closed.
     """
 
-    def __init__(self, backend: LaunchMechanismBackend | None = None) -> None:
+    def __init__(
+        self,
+        backend: LaunchMechanismBackend | None = None,
+        *,
+        ledger_adapter: TrustedLedgerAdapter | None = None,
+        allow_synthetic_mode: bool = False,
+    ) -> None:
         self._state: SecureLaunchState = SecureLaunchState.UNINITIALIZED
         self._backend: LaunchMechanismBackend = backend or LegacyPopenLaunchBackend()
+        self._ledger_adapter: TrustedLedgerAdapter | None = ledger_adapter
+        self._allow_synthetic_mode: bool = allow_synthetic_mode
         self._handle: LaunchProcessHandle | None = None
         self._pinned_identity: Any | None = None
         self._pinned_tuple: tuple[str, int, int, str] | None = None
         self._admitted_pid: int | None = None
         self._durable_ledger_verified: bool = False
-        self._durable_ledger_proof: dict[str, Any] | None = None
+        self._durable_ledger_classification: DurableLedgerClassification = DurableLedgerClassification.NONE
+        self._durable_ledger_proof: Any = None
         self._require_durable_ledger: bool = False
         self._intent_case_id: str | None = None
         self._intent_slice_name: str | None = None
@@ -642,13 +770,28 @@ class SecureLaunchProtocol:
 
     @property
     def is_durable_ledger_verified(self) -> bool:
-        """Whether durable ledger intent has been verified (distinguishing state machine vs ledger)."""
+        """Whether durable ledger intent has been verified by a trusted adapter (NORM-01)."""
         return self._durable_ledger_verified
 
     @property
-    def durable_ledger_proof(self) -> Mapping[str, Any] | None:
-        """Verified durable ledger proof if provided, or None."""
+    def durable_ledger_classification(self) -> DurableLedgerClassification:
+        """Classification of pre-spawn intent persistence proof."""
+        return self._durable_ledger_classification
+
+    @property
+    def durable_ledger_proof(self) -> Any:
+        """Verified durable ledger proof or unverified synthetic input if provided, or None."""
         return self._durable_ledger_proof
+
+    @property
+    def allow_synthetic_mode(self) -> bool:
+        """Whether explicitly marked synthetic mock mode is permitted."""
+        return self._allow_synthetic_mode
+
+    @property
+    def ledger_adapter(self) -> TrustedLedgerAdapter | None:
+        """Configured trusted ledger adapter."""
+        return self._ledger_adapter
 
     @property
     def audit_trail(self) -> Sequence[SecureLaunchAuditRecord]:
@@ -694,21 +837,29 @@ class SecureLaunchProtocol:
         case_id: str,
         slice_name: str,
         *,
-        durable_ledger_proof: Mapping[str, Any] | None = None,
+        durable_ledger_proof: Any = None,
         require_durable_ledger: bool = False,
     ) -> None:
         """Step 1: Signal pre-spawn intent in the supervisor state machine (NORM-01).
-        
-        EXPLICIT AUDIT DISTINCTION:
+
+        EXPLICIT AUDIT BOUNDARY & TRUST DISTINCTION:
         This method executes an IN-MEMORY protocol state machine transition to INTENT_COMMITTED.
         It DOES NOT by itself constitute durable SQLite/filesystem ledger commit proof.
-        Durable ledger persistence requires BenchmarkLedger.record_pre_spawn_intent()
-        with spawn_intent_committed=1.
-        
-        If `durable_ledger_proof` is supplied, it is validated for authenticity
-        (case_id match, spawn_intent_committed=1, valid t_spawn_intent_utc).
-        Fake or forged commit proofs trigger fail-closed BLOCKED_PRE_ADMISSION_ERROR.
-        If `require_durable_ledger=True` and proof is absent, it triggers fail-closed.
+
+        Untrusted Synthetic Input Classification:
+        Any caller-crafted Mapping/dict is strictly classified as UNTRUSTED_SYNTHETIC_INPUT.
+        It does NOT verify durable ledger persistence (_durable_ledger_verified remains False).
+        Anyone can craft mapping fields like case_id, spawn_intent_committed=1, and t_spawn_intent_utc.
+        Therefore, untrusted caller mappings CANNOT authorize START under any circumstances.
+
+        Trusted Ledger Adapter Requirement:
+        START authorization strictly requires verified proof issued and verified by a
+        TrustedLedgerAdapter bound to (case_id, slice_name).
+
+        Synthetic Mock Mode:
+        Mock verification success is strictly confined to explicitly marked synthetic mode
+        (allow_synthetic_mode=True and MockSyntheticLedgerAdapter). In protected flow
+        (allow_synthetic_mode=False), mock receipts and unverified inputs are rejected fail-closed.
         """
         self._check_not_blocked("commit_intent")
         if self._state != SecureLaunchState.UNINITIALIZED:
@@ -736,15 +887,42 @@ class SecureLaunchProtocol:
         self._intent_slice_name = slice_name_clean
         self._require_durable_ledger = require_durable_ledger
 
-        # Validate durable ledger proof if provided or required
-        if durable_ledger_proof is not None:
-            if not isinstance(durable_ledger_proof, Mapping):
+        # Handle durable ledger proof
+        if isinstance(durable_ledger_proof, DurableLedgerCommitReceipt):
+            if self._ledger_adapter is None:
                 self._fail_closed(
                     SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
-                    f"Forged durable ledger proof: proof must be a mapping, got {type(durable_ledger_proof).__name__}",
+                    "Cannot verify DurableLedgerCommitReceipt: no trusted ledger adapter configured",
                 )
-                raise SecureLaunchError("Fake durable ledger proof: must be a mapping")
+                raise SecureLaunchError("No trusted ledger adapter configured to verify receipt")
 
+            ok, reason = self._ledger_adapter.verify_intent_commit(
+                case_id_clean, slice_name_clean, durable_ledger_proof
+            )
+            if not ok:
+                self._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    f"Trusted ledger adapter verification rejected: {reason}",
+                )
+                raise SecureLaunchError(f"Trusted ledger adapter rejected intent commit: {reason}")
+
+            if durable_ledger_proof.is_synthetic_mock:
+                if not self._allow_synthetic_mode:
+                    self._fail_closed(
+                        SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                        "Synthetic mock ledger receipt rejected in protected production flow (allow_synthetic_mode=False)",
+                    )
+                    raise SecureLaunchError("Synthetic mock ledger receipt rejected in protected production flow")
+                self._durable_ledger_classification = DurableLedgerClassification.SYNTHETIC_MOCK_VERIFIED
+                self._durable_ledger_verified = True
+                self._durable_ledger_proof = durable_ledger_proof
+            else:
+                self._durable_ledger_classification = DurableLedgerClassification.DURABLE_LEDGER_VERIFIED
+                self._durable_ledger_verified = True
+                self._durable_ledger_proof = durable_ledger_proof
+
+        elif isinstance(durable_ledger_proof, Mapping):
+            # Caller provided a raw mapping / dict
             proof_case = str(durable_ledger_proof.get("case_id", "")).strip()
             if proof_case != case_id_clean:
                 self._fail_closed(
@@ -773,8 +951,20 @@ class SecureLaunchProtocol:
                 )
                 raise SecureLaunchError("Fake durable ledger proof: missing t_spawn_intent_utc")
 
-            self._durable_ledger_verified = True
+            # Crucial NORM-01 trust boundary:
+            # Caller-crafted mapping is strictly classified as UNTRUSTED_SYNTHETIC_INPUT.
+            # It DOES NOT verify durable ledger persistence (_durable_ledger_verified remains False).
+            self._durable_ledger_classification = DurableLedgerClassification.UNTRUSTED_SYNTHETIC_INPUT
+            self._durable_ledger_verified = False
             self._durable_ledger_proof = dict(durable_ledger_proof)
+
+        elif durable_ledger_proof is not None:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                f"Forged durable ledger proof: proof must be a DurableLedgerCommitReceipt or Mapping, got {type(durable_ledger_proof).__name__}",
+            )
+            raise SecureLaunchError("Fake durable ledger proof: must be a DurableLedgerCommitReceipt or Mapping")
+
         elif require_durable_ledger:
             self._fail_closed(
                 SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
@@ -782,12 +972,13 @@ class SecureLaunchProtocol:
             )
             raise SecureLaunchError("Durable ledger commit proof is required (require_durable_ledger=True)")
         else:
+            self._durable_ledger_classification = DurableLedgerClassification.NONE
             self._durable_ledger_verified = False
             self._durable_ledger_proof = None
 
         self._transition(
             SecureLaunchState.INTENT_COMMITTED,
-            details=f"case_id={case_id_clean}, slice_name={slice_name_clean}, durable_verified={self._durable_ledger_verified}",
+            details=f"case_id={case_id_clean}, slice_name={slice_name_clean}, classification={self._durable_ledger_classification.value}",
         )
 
     def pin_cgroup_identity(self, cgroup_identity: Any) -> None:
@@ -1019,14 +1210,19 @@ class SecureLaunchProtocol:
 
     def authorize_start(self) -> None:
         """Step 6: Authorize transmission of START / release of pre-exec barrier.
-        
-        Strict Fail-Closed Rule:
+
+        Strict Fail-Closed Rules:
         1. START is authorized IF AND ONLY IF current state is ADMISSION_VERIFIED.
         2. Legacy/non-atomic backend (LegacyPopenLaunchBackend) is STRICTLY PROHIBITED
            from issuing START.
-        3. If release_barrier() raises an exception or returns False, the protocol
+        3. Raw mapping inputs labeled UNTRUSTED_SYNTHETIC_INPUT CANNOT authorize START
+           (forged truthy values and caller-supplied mappings fail closed).
+        4. In protected flow (allow_synthetic_mode=False, default), require_durable_ledger=False
+           CANNOT bypass durable verification: verified durable ledger receipt from trusted adapter is strictly required.
+        5. In synthetic mode (allow_synthetic_mode=True), mock success is strictly confined
+           to verified receipts from a trusted mock adapter.
+        6. If release_barrier() raises an exception or returns False, the protocol
            locks in BLOCKED_PRE_ADMISSION_ERROR and START is NEVER authorized.
-        4. If durable ledger was required and not verified, START is rejected.
         """
         self._check_not_blocked("authorize_start")
         if self._state != SecureLaunchState.ADMISSION_VERIFIED:
@@ -1035,7 +1231,7 @@ class SecureLaunchProtocol:
                 f"must be ADMISSION_VERIFIED"
             )
 
-        # Enforce rejection of legacy/non-atomic backends
+        # 1. Enforce rejection of legacy/non-atomic backends
         if not getattr(self._backend, "is_authorized_for_start", False) or self._backend.mode == LaunchMode.LEGACY_POPEN:
             self._fail_closed(
                 SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
@@ -1046,13 +1242,48 @@ class SecureLaunchProtocol:
                 "START requires an explicitly authorized secure synthetic backend"
             )
 
-        # Enforce durable ledger commit if required
-        if self._require_durable_ledger and not self._durable_ledger_verified:
+        # 2. Reject UNTRUSTED_SYNTHETIC_INPUT mapping
+        if self._durable_ledger_classification == DurableLedgerClassification.UNTRUSTED_SYNTHETIC_INPUT:
             self._fail_closed(
                 SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
-                "Durable ledger commit not verified; refusing START authorization",
+                "START rejected: durable_ledger_proof is UNTRUSTED_SYNTHETIC_INPUT; "
+                "untrusted caller-supplied mapping cannot verify durable ledger persistence (NORM-01)",
             )
-            raise SecureLaunchError("START authorization rejected: durable ledger commit was not verified")
+            raise SecureLaunchError(
+                "START authorization rejected: untrusted synthetic mapping cannot verify durable ledger persistence"
+            )
+
+        # 3. Protection-required flow enforcement (cannot be bypassed by require_durable_ledger=False or missing proof)
+        if not self._allow_synthetic_mode:
+            # Protected production flow: strictly requires verified non-synthetic durable ledger proof
+            if (
+                not self._durable_ledger_verified
+                or self._durable_ledger_classification != DurableLedgerClassification.DURABLE_LEDGER_VERIFIED
+            ):
+                self._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    "START rejected: protected flow strictly requires verified durable ledger proof from trusted adapter; "
+                    "require_durable_ledger=False bypass attempt or unverified input rejected (NORM-01)",
+                )
+                raise SecureLaunchError(
+                    "START authorization rejected: protected flow strictly requires verified durable ledger proof from trusted adapter"
+                )
+        else:
+            # Synthetic mode: mock success is permitted ONLY when verified by trusted mock adapter
+            if (
+                not self._durable_ledger_verified
+                or self._durable_ledger_classification not in (
+                    DurableLedgerClassification.SYNTHETIC_MOCK_VERIFIED,
+                    DurableLedgerClassification.DURABLE_LEDGER_VERIFIED,
+                )
+            ):
+                self._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    "START rejected in synthetic mode: durable ledger receipt was not verified by trusted mock adapter",
+                )
+                raise SecureLaunchError(
+                    "START authorization rejected: synthetic mode requires verified receipt from trusted mock adapter"
+                )
 
         if self._handle is not None and not self._handle.is_alive:
             self._fail_closed(

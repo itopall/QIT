@@ -48,6 +48,8 @@ from experiments.m3.secure_launch_protocol import (
     EMPIRICAL_TESTS_STATUS,
     RECOVERY_STATUS,
     CgroupIdentityMismatchError,
+    DurableLedgerClassification,
+    DurableLedgerCommitReceipt,
     FindingStatus,
     LaunchMode,
     LaunchProcessHandle,
@@ -55,6 +57,7 @@ from experiments.m3.secure_launch_protocol import (
     LegacyPopenLaunchBackend,
     MockClone3LauncherBackend,
     MockPreExecPipeLauncherBackend,
+    MockSyntheticLedgerAdapter,
     ParentCrashDetectedError,
     PreAdmissionCrashError,
     PreAdmissionEOFError,
@@ -63,6 +66,7 @@ from experiments.m3.secure_launch_protocol import (
     SecureLaunchProtocol,
     SecureLaunchState,
     SecureLaunchTransitionError,
+    TrustedLedgerAdapter,
     WrongCgroupError,
 )
 
@@ -141,20 +145,27 @@ def test_legacy_flow_labeling_in_guard() -> None:
 
 
 def test_happy_path_pre_exec_pipe_launcher() -> None:
-    """Verify complete successful progression of the secure launch protocol."""
+    """Verify complete successful progression of the secure launch protocol in synthetic mock mode."""
+    mock_adapter = MockSyntheticLedgerAdapter()
     backend = MockPreExecPipeLauncherBackend(mock_pid=42001, mock_ppid=1001)
-    proto = SecureLaunchProtocol(backend=backend)
+    proto = SecureLaunchProtocol(
+        backend=backend,
+        allow_synthetic_mode=True,
+        ledger_adapter=mock_adapter,
+    )
 
     # Initial state
     assert proto.state == SecureLaunchState.UNINITIALIZED
     assert proto.is_start_authorized is False
     assert proto.is_blocked is False
 
-    # 1. Commit Intent (NORM-01)
-    proto.commit_intent(case_id="case_001", slice_name="qit_slice_001")
+    # 1. Commit Intent (NORM-01) with verified synthetic mock receipt
+    receipt = mock_adapter.create_mock_receipt(case_id="case_001", slice_name="qit_slice_001")
+    proto.commit_intent(case_id="case_001", slice_name="qit_slice_001", durable_ledger_proof=receipt)
     assert proto.state == SecureLaunchState.INTENT_COMMITTED
     assert proto.is_start_authorized is False
-    assert proto.is_durable_ledger_verified is False  # Explicitly distinguished from ledger
+    assert proto.is_durable_ledger_verified is True
+    assert proto.durable_ledger_classification == DurableLedgerClassification.SYNTHETIC_MOCK_VERIFIED
 
     # 2. Pin Cgroup Identity (NORM-03)
     identity = DummyCgroupIdentity(cgroup_ino=99991)
@@ -513,11 +524,17 @@ def test_canonical_audit_status_constants() -> None:
 
 
 def test_mock_clone3_candidate_backend() -> None:
-    """Verify candidate clone3 backend properties and simulated atomic barrier release."""
+    """Verify candidate clone3 backend properties and simulated atomic barrier release in synthetic mode."""
+    mock_adapter = MockSyntheticLedgerAdapter()
     backend = MockClone3LauncherBackend(mock_pid=66001, mock_ppid=1001)
-    proto = SecureLaunchProtocol(backend=backend)
+    proto = SecureLaunchProtocol(
+        backend=backend,
+        allow_synthetic_mode=True,
+        ledger_adapter=mock_adapter,
+    )
 
-    proto.commit_intent("case_clone3", "slice_clone3")
+    receipt = mock_adapter.create_mock_receipt("case_clone3", "slice_clone3")
+    proto.commit_intent("case_clone3", "slice_clone3", durable_ledger_proof=receipt)
     identity = DummyCgroupIdentity(cgroup_ino=77771)
     proto.pin_cgroup_identity(identity)
     proto.verify_limits(True, True, pids_max_verified=True)
@@ -851,11 +868,17 @@ def test_pin_cgroup_identity_incomplete_tuple_fails_closed() -> None:
 
 def test_authorize_start_barrier_release_returns_false_fails_closed() -> None:
     """REWORK #4: If backend.release_barrier() returns False, protocol locks in BLOCKED_PRE_ADMISSION_ERROR and denies START."""
+    mock_adapter = MockSyntheticLedgerAdapter()
     backend = MockPreExecPipeLauncherBackend(simulate_barrier_failure=True)
-    proto = SecureLaunchProtocol(backend=backend)
+    proto = SecureLaunchProtocol(
+        backend=backend,
+        allow_synthetic_mode=True,
+        ledger_adapter=mock_adapter,
+    )
 
     identity = DummyCgroupIdentity()
-    proto.commit_intent("case_bfail", "slice_bfail")
+    receipt = mock_adapter.create_mock_receipt("case_bfail", "slice_bfail")
+    proto.commit_intent("case_bfail", "slice_bfail", durable_ledger_proof=receipt)
     proto.pin_cgroup_identity(identity)
     proto.verify_limits(True, True, pids_max_verified=True)
     handle = proto.request_launch(["python3"])
@@ -878,11 +901,17 @@ def test_authorize_start_barrier_release_returns_false_fails_closed() -> None:
 
 def test_authorize_start_barrier_release_raises_exception_fails_closed() -> None:
     """REWORK #4: If backend.release_barrier() raises an exception, protocol locks in BLOCKED_PRE_ADMISSION_ERROR and denies START."""
+    mock_adapter = MockSyntheticLedgerAdapter()
     backend = MockPreExecPipeLauncherBackend(simulate_barrier_exception=True)
-    proto = SecureLaunchProtocol(backend=backend)
+    proto = SecureLaunchProtocol(
+        backend=backend,
+        allow_synthetic_mode=True,
+        ledger_adapter=mock_adapter,
+    )
 
     identity = DummyCgroupIdentity()
-    proto.commit_intent("case_bexc", "slice_bexc")
+    receipt = mock_adapter.create_mock_receipt("case_bexc", "slice_bexc")
+    proto.commit_intent("case_bexc", "slice_bexc", durable_ledger_proof=receipt)
     proto.pin_cgroup_identity(identity)
     proto.verify_limits(True, True, pids_max_verified=True)
     handle = proto.request_launch(["python3"])
@@ -932,7 +961,7 @@ def test_verify_limits_unprotected_flow_explicit_flag() -> None:
     assert proto.state == SecureLaunchState.LIMITS_VERIFIED
 
 
-# --- Group 16: REWORK Negative Regression Tests for Review Finding 5 ---
+# --- Group 16: REWORK Negative Regression Tests for Review Finding 5 & NORM-01 Proof Boundary ---
 
 
 def test_commit_intent_empty_inputs_fail_closed() -> None:
@@ -994,28 +1023,171 @@ def test_commit_intent_require_durable_ledger_missing_proof_fails_closed() -> No
     assert proto.is_blocked is True
 
 
-def test_commit_intent_valid_durable_ledger_proof_distinction() -> None:
-    """REWORK #5: Valid durable ledger proof verified and distinguished from purely in-memory state."""
-    backend = MockPreExecPipeLauncherBackend()
-    proto = SecureLaunchProtocol(backend=backend)
-
-    valid_proof = {
-        "case_id": "case_valid_proof",
+def test_caller_mapping_is_labeled_untrusted_synthetic_input_and_never_verified() -> None:
+    """Review 2: Caller-supplied mapping is strictly UNTRUSTED_SYNTHETIC_INPUT and does NOT verify durability."""
+    proto = SecureLaunchProtocol()
+    mapping_proof = {
+        "case_id": "case_map",
         "spawn_intent_committed": 1,
-        "t_spawn_intent_utc": "2026-11-09T12:00:00.123456+00:00",
+        "t_spawn_intent_utc": "2026-11-09T12:00:00.000000+00:00",
     }
-    proto.commit_intent(
-        "case_valid_proof",
-        "slice_valid_proof",
-        durable_ledger_proof=valid_proof,
-        require_durable_ledger=True,
+    proto.commit_intent("case_map", "slice_map", durable_ledger_proof=mapping_proof)
+    assert proto.state == SecureLaunchState.INTENT_COMMITTED
+    # MUST NOT claim genuine verification
+    assert proto.is_durable_ledger_verified is False
+    assert proto.durable_ledger_classification == DurableLedgerClassification.UNTRUSTED_SYNTHETIC_INPUT
+    assert proto.durable_ledger_proof == mapping_proof
+
+
+def test_untrusted_synthetic_mapping_cannot_authorize_start_fail_closed() -> None:
+    """Review 2: Untrusted caller mapping cannot authorize START; fails closed with BLOCKED_PRE_ADMISSION_ERROR."""
+    backend = MockPreExecPipeLauncherBackend()
+    # Even in synthetic mode, untrusted mapping CANNOT authorize START
+    proto = SecureLaunchProtocol(backend=backend, allow_synthetic_mode=True)
+    mapping_proof = {
+        "case_id": "case_map_start",
+        "spawn_intent_committed": 1,
+        "t_spawn_intent_utc": "2026-11-09T12:00:00.000000+00:00",
+    }
+    proto.commit_intent("case_map_start", "slice_map_start", durable_ledger_proof=mapping_proof)
+    identity = DummyCgroupIdentity()
+    proto.pin_cgroup_identity(identity)
+    proto.verify_limits(True, True, pids_max_verified=True)
+    handle = proto.request_launch(["python3"])
+    proto.verify_admission(
+        handle.pid,
+        [handle.pid],
+        observed_identity=identity,
+        starttime=handle.starttime,
     )
+    assert proto.state == SecureLaunchState.ADMISSION_VERIFIED
+
+    with pytest.raises(SecureLaunchError, match="(untrusted synthetic mapping|UNTRUSTED_SYNTHETIC_INPUT)"):
+        proto.authorize_start()
+
+    assert proto.state == SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR
+    assert proto.is_blocked is True
+    assert proto.is_start_authorized is False
+
+
+def test_forged_truthy_mapping_cannot_authorize_start_fail_closed() -> None:
+    """Review 2: Forged truthy values (e.g. spawn_intent_committed=True) in mapping cannot authorize START."""
+    backend = MockPreExecPipeLauncherBackend()
+    proto = SecureLaunchProtocol(backend=backend, allow_synthetic_mode=True)
+    forged_proof = {
+        "case_id": "case_forged",
+        "spawn_intent_committed": True,
+        "t_spawn_intent_utc": "2026-11-09T12:00:00Z",
+    }
+    proto.commit_intent("case_forged", "slice_forged", durable_ledger_proof=forged_proof)
+    assert proto.durable_ledger_classification == DurableLedgerClassification.UNTRUSTED_SYNTHETIC_INPUT
+    assert proto.is_durable_ledger_verified is False
+
+    identity = DummyCgroupIdentity()
+    proto.pin_cgroup_identity(identity)
+    proto.verify_limits(True, True, pids_max_verified=True)
+    handle = proto.request_launch(["python3"])
+    proto.verify_admission(
+        handle.pid,
+        [handle.pid],
+        observed_identity=identity,
+        starttime=handle.starttime,
+    )
+
+    with pytest.raises(SecureLaunchError, match="(untrusted synthetic mapping|UNTRUSTED_SYNTHETIC_INPUT)"):
+        proto.authorize_start()
+
+    assert proto.state == SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR
+    assert proto.is_start_authorized is False
+
+
+def test_require_durable_ledger_false_cannot_bypass_protection_for_start() -> None:
+    """Review 2: require_durable_ledger=False cannot bypass durable ledger requirement for START in protected flow."""
+    backend = MockPreExecPipeLauncherBackend()
+    # Protected production flow (allow_synthetic_mode=False, default)
+    proto = SecureLaunchProtocol(backend=backend)
+    proto.commit_intent("case_bypass", "slice_bypass", require_durable_ledger=False)
+    assert proto.state == SecureLaunchState.INTENT_COMMITTED
+    assert proto.is_durable_ledger_verified is False
+    assert proto.durable_ledger_classification == DurableLedgerClassification.NONE
+
+    identity = DummyCgroupIdentity()
+    proto.pin_cgroup_identity(identity)
+    proto.verify_limits(True, True, pids_max_verified=True)
+    handle = proto.request_launch(["python3"])
+    proto.verify_admission(
+        handle.pid,
+        [handle.pid],
+        observed_identity=identity,
+        starttime=handle.starttime,
+    )
+    assert proto.state == SecureLaunchState.ADMISSION_VERIFIED
+
+    # Authorizing START in protected flow without verified durable ledger MUST fail closed
+    with pytest.raises(SecureLaunchError, match="protected flow strictly requires verified durable ledger proof"):
+        proto.authorize_start()
+
+    assert proto.state == SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR
+    assert proto.is_blocked is True
+    assert proto.is_start_authorized is False
+
+
+def test_default_parameters_cannot_reach_start_in_protected_flow() -> None:
+    """Review 2: SecureLaunchProtocol with default parameters cannot reach START_AUTHORIZED."""
+    proto = SecureLaunchProtocol(backend=MockPreExecPipeLauncherBackend())
+    # Calling commit_intent without proof and with require_durable_ledger=False
+    proto.commit_intent("case_defaults", "slice_defaults", require_durable_ledger=False)
+    identity = DummyCgroupIdentity()
+    proto.pin_cgroup_identity(identity)
+    proto.verify_limits(True, True, pids_max_verified=True)
+    handle = proto.request_launch(["python3"])
+    proto.verify_admission(
+        handle.pid,
+        [handle.pid],
+        observed_identity=identity,
+        starttime=handle.starttime,
+    )
+
+    with pytest.raises(SecureLaunchError, match="protected flow strictly requires verified durable ledger proof"):
+        proto.authorize_start()
+
+    assert proto.state == SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR
+    assert proto.is_start_authorized is False
+
+
+def test_synthetic_mock_receipt_rejected_in_protected_flow() -> None:
+    """Review 2: In protected flow (allow_synthetic_mode=False), synthetic mock receipt is rejected fail-closed."""
+    mock_adapter = MockSyntheticLedgerAdapter()
+    proto = SecureLaunchProtocol(
+        backend=MockPreExecPipeLauncherBackend(),
+        allow_synthetic_mode=False,
+        ledger_adapter=mock_adapter,
+    )
+    receipt = mock_adapter.create_mock_receipt("case_prot", "slice_prot")
+
+    with pytest.raises(SecureLaunchError, match="Synthetic mock ledger receipt rejected in protected production flow"):
+        proto.commit_intent("case_prot", "slice_prot", durable_ledger_proof=receipt)
+
+    assert proto.state == SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR
+    assert proto.is_blocked is True
+
+
+def test_mock_success_strictly_confined_to_explicit_synthetic_mode() -> None:
+    """Review 2: Mock success is strictly confined to explicitly marked synthetic mode with trusted mock adapter."""
+    mock_adapter = MockSyntheticLedgerAdapter()
+    backend = MockPreExecPipeLauncherBackend()
+    proto = SecureLaunchProtocol(
+        backend=backend,
+        allow_synthetic_mode=True,
+        ledger_adapter=mock_adapter,
+    )
+
+    receipt = mock_adapter.create_mock_receipt("case_syn_ok", "slice_syn_ok")
+    proto.commit_intent("case_syn_ok", "slice_syn_ok", durable_ledger_proof=receipt)
     assert proto.state == SecureLaunchState.INTENT_COMMITTED
     assert proto.is_durable_ledger_verified is True
-    assert proto.durable_ledger_proof is not None
-    assert proto.durable_ledger_proof["case_id"] == "case_valid_proof"
+    assert proto.durable_ledger_classification == DurableLedgerClassification.SYNTHETIC_MOCK_VERIFIED
 
-    # Proceed through full lifecycle with verified durable proof
     identity = DummyCgroupIdentity()
     proto.pin_cgroup_identity(identity)
     proto.verify_limits(True, True, pids_max_verified=True)
@@ -1029,3 +1201,37 @@ def test_commit_intent_valid_durable_ledger_proof_distinction() -> None:
     proto.authorize_start()
     assert proto.state == SecureLaunchState.START_AUTHORIZED
     assert proto.is_start_authorized is True
+
+
+def test_mock_adapter_rejection_fails_closed() -> None:
+    """Review 2: If trusted mock adapter rejects verification, protocol locks in BLOCKED_PRE_ADMISSION_ERROR."""
+    mock_adapter = MockSyntheticLedgerAdapter(should_verify=False, reject_reason="Simulated ledger lock timeout")
+    proto = SecureLaunchProtocol(
+        backend=MockPreExecPipeLauncherBackend(),
+        allow_synthetic_mode=True,
+        ledger_adapter=mock_adapter,
+    )
+    receipt = mock_adapter.create_mock_receipt("case_rej", "slice_rej")
+
+    with pytest.raises(SecureLaunchError, match="Simulated ledger lock timeout"):
+        proto.commit_intent("case_rej", "slice_rej", durable_ledger_proof=receipt)
+
+    assert proto.state == SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR
+    assert proto.is_blocked is True
+
+
+def test_mock_adapter_case_or_slice_mismatch_fails_closed() -> None:
+    """Review 2: If receipt case_id or slice_name does not match intent, protocol locks in BLOCKED_PRE_ADMISSION_ERROR."""
+    mock_adapter = MockSyntheticLedgerAdapter()
+    proto = SecureLaunchProtocol(
+        backend=MockPreExecPipeLauncherBackend(),
+        allow_synthetic_mode=True,
+        ledger_adapter=mock_adapter,
+    )
+    receipt_mismatch = mock_adapter.create_mock_receipt("case_mismatch", "other_slice")
+
+    with pytest.raises(SecureLaunchError, match="Receipt slice_name mismatch"):
+        proto.commit_intent("case_mismatch", "expected_slice", durable_ledger_proof=receipt_mismatch)
+
+    assert proto.state == SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR
+    assert proto.is_blocked is True
