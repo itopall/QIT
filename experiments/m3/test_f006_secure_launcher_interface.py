@@ -56,16 +56,28 @@ from experiments.m3.secure_launch_protocol import (
     WrongCgroupError,
 )
 from experiments.m3.secure_launcher_adapter import (
+    AdapterReuseError,
     BarrierReleaseFailedError,
     FDLeakDetectedError,
     IdentityABADetectedError,
     LegacyLaunchEscapeError,
+    MockBackendEscalationError,
     PIDReuseDetectedError,
     SecureLaunchRequest,
     SecureLaunchResult,
+    SecureLauncherAdapterError,
     SecureLauncherLifecycleAdapter,
     _MockCgroupIdentity,
+    clear_consumed_receipt_registry,
 )
+
+
+@pytest.fixture(autouse=True)
+def reset_receipt_registry():
+    """Ensure consumed receipt registry is cleared before and after each test."""
+    clear_consumed_receipt_registry()
+    yield
+    clear_consumed_receipt_registry()
 
 
 @pytest.fixture
@@ -649,11 +661,11 @@ def test_out_of_order_handshake_steps_rejected():
         protocol.verify_limits(True, True, True)
 
 
-# --- 7. End-to-End Guard Integration ---
+# --- 7. End-to-End Guard Integration & Synthetic Escalation Boundary ---
 
 
-def test_guard_integration_runs_guarded_worker_with_adapter(mock_slice_env):
-    """Prove end-to-end integration of CgroupV2LifecycleGuard with SecureLauncherLifecycleAdapter in synthetic mode."""
+def test_guard_integration_rejects_mock_backend_escalation_in_protected_mode(mock_slice_env):
+    """Prove that require_secure_launch=True rejects mock backends fail-closed (mock-to-production escalation prevention)."""
     ledger_adapter = MockSyntheticLedgerAdapter()
     receipt = ledger_adapter.create_mock_receipt(mock_slice_env["case_id"], mock_slice_env["slice_name"])
     backend = MockPreExecPipeLauncherBackend(mock_pid=42000)
@@ -672,7 +684,6 @@ def test_guard_integration_runs_guarded_worker_with_adapter(mock_slice_env):
     guard = CgroupV2LifecycleGuard(
         config=cfg,
         launcher_adapter=adapter,
-        # Synthetic mock acquirers / verifiers
         delegation_verifier=lambda p: True,
     )
 
@@ -683,16 +694,354 @@ def test_guard_integration_runs_guarded_worker_with_adapter(mock_slice_env):
     fresh_slice = "case_guard_fresh_01"
     fresh_dir = mock_slice_env["slice_dir"].parent / fresh_slice
     fresh_dir.mkdir(parents=True, exist_ok=True)
+    (fresh_dir / "cgroup.procs").write_text("42000\n", encoding="utf-8")
+    (fresh_dir / "cgroup.events").write_text("populated 0\nfrozen 0\n", encoding="utf-8")
+    (fresh_dir / "pids.events").write_text("max 0\n", encoding="utf-8")
+    (fresh_dir / "memory.events").write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+    (fresh_dir / "memory.max").write_text("1073741824\n", encoding="utf-8")
+    (fresh_dir / "memory.swap.max").write_text("0\n", encoding="utf-8")
+    (fresh_dir / "pids.max").write_text("64\n", encoding="utf-8")
+
+    with pytest.raises(MockBackendEscalationError, match="synthetic mock candidate without empirical OS kernel proof"):
+        guard.run_guarded_worker(slice_name=fresh_slice)
+
+
+def test_guard_integration_synthetic_run_does_not_claim_os_success(mock_slice_env):
+    """Prove that synthetic/mock adapter execution never yields guard SUCCESS or genuine OS proof."""
+    ledger_adapter = MockSyntheticLedgerAdapter()
+    receipt = ledger_adapter.create_mock_receipt(mock_slice_env["case_id"], mock_slice_env["slice_name"])
+    backend = MockPreExecPipeLauncherBackend(mock_pid=42000)
+    adapter = SecureLauncherLifecycleAdapter(
+        backend=backend,
+        ledger_adapter=ledger_adapter,
+        allow_synthetic_mode=True,
+    )
+
+    cfg = CgroupGuardConfig(
+        cgroup_root=mock_slice_env["slice_dir"].parent,
+        expected_pids_max=64,
+        enforce_pids_limit=True,
+        require_secure_launch=False,  # Permitted in unit test without protected escalation
+    )
+    guard = CgroupV2LifecycleGuard(
+        config=cfg,
+        launcher_adapter=adapter,
+        delegation_verifier=lambda p: True,
+    )
+
+    fresh_slice = "case_guard_synth_02"
+    fresh_dir = mock_slice_env["slice_dir"].parent / fresh_slice
+    fresh_dir.mkdir(parents=True, exist_ok=True)
     (fresh_dir / "cgroup.procs").write_text("", encoding="utf-8")
     (fresh_dir / "cgroup.events").write_text("populated 0\nfrozen 0\n", encoding="utf-8")
     (fresh_dir / "pids.events").write_text("max 0\n", encoding="utf-8")
     (fresh_dir / "memory.events").write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+    (fresh_dir / "memory.max").write_text("1073741824\n", encoding="utf-8")
+    (fresh_dir / "memory.swap.max").write_text("0\n", encoding="utf-8")
+    (fresh_dir / "pids.max").write_text("64\n", encoding="utf-8")
 
     evidence = guard.run_guarded_worker(slice_name=fresh_slice)
 
-    assert evidence.success is True
-    assert evidence.exit_code == 0
-    assert evidence.stage_reached == LifecycleStage.CLEANED_UP
+    # Mock/synthetic execution must NEVER claim guard SUCCESS or genuine ledger persistence
+    assert evidence.success is False
+    assert evidence.spawn_intent_committed is False
+    assert evidence.t_admitted is None
+    assert evidence.t_start is None
+    assert evidence.atomic_admission is False
+    assert "Synthetic candidate execution: empirical OS proof not established" in (evidence.error_message or "")
     assert backend.last_handle is not None
     assert backend.last_handle.pid == 42000
     assert backend.last_handle.solver_executed is True
+
+
+# --- 8. Comprehensive Fail-Closed Negative Regression Tests (REWORK Points 1-5) ---
+
+
+def test_negative_missing_limit_files_fail_closed(tmp_path):
+    """Prove that missing limit files (memory.max, memory.swap.max, pids.max) fail closed without synthetic pass."""
+    slice_dir = tmp_path / "slice_missing_limits"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.procs").write_text("42000\n", encoding="utf-8")
+    # Omit memory.max, memory.swap.max, pids.max entirely!
+
+    backend = MockPreExecPipeLauncherBackend(mock_pid=42000)
+    adapter = SecureLauncherLifecycleAdapter(
+        backend=backend,
+        allow_synthetic_mode=True,
+    )
+    req = SecureLaunchRequest(
+        cmd=["python3", "-m", "worker"],
+        case_id="case_missing_limits",
+        slice_name="slice_missing_limits",
+        slice_dir=slice_dir,
+        expected_memory_max=1073741824,
+        expected_swap_max=0,
+        pids_max=64,
+        require_pids_limit=True,
+    )
+
+    with pytest.raises(SecureLaunchError, match="Required memory limits not verified prior to launch"):
+        adapter.execute_launch_handshake(req)
+
+    assert adapter.protocol.state == SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR
+
+
+def test_negative_wrong_limit_values_fail_closed(tmp_path):
+    """Prove that limit files with incorrect values fail closed without bool(val) loose bypass."""
+    slice_dir = tmp_path / "slice_wrong_limits"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.procs").write_text("42000\n", encoding="utf-8")
+    (slice_dir / "memory.max").write_text("536870912\n", encoding="utf-8")  # Wrong: 512MB instead of 1GB
+    (slice_dir / "memory.swap.max").write_text("0\n", encoding="utf-8")
+    (slice_dir / "pids.max").write_text("64\n", encoding="utf-8")
+
+    backend = MockPreExecPipeLauncherBackend(mock_pid=42000)
+    adapter = SecureLauncherLifecycleAdapter(
+        backend=backend,
+        allow_synthetic_mode=True,
+    )
+    req = SecureLaunchRequest(
+        cmd=["python3", "-m", "worker"],
+        case_id="case_wrong_limits",
+        slice_name="slice_wrong_limits",
+        slice_dir=slice_dir,
+        expected_memory_max=1073741824,
+        expected_swap_max=0,
+        pids_max=64,
+    )
+
+    with pytest.raises(SecureLaunchError, match="Required memory limits not verified prior to launch"):
+        adapter.execute_launch_handshake(req)
+
+    assert adapter.protocol.state == SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR
+
+
+def test_negative_mock_identity_rejected_in_protected_mode(tmp_path):
+    """Prove that protected mode (allow_synthetic_mode=False) strictly rejects synthetic mock identity fallback."""
+    slice_dir = tmp_path / "slice_prot_ident"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    backend = MockPreExecPipeLauncherBackend(mock_pid=42000)
+    adapter = SecureLauncherLifecycleAdapter(
+        backend=backend,
+        allow_synthetic_mode=False,  # Protected mode
+    )
+    req = SecureLaunchRequest(
+        cmd=["python3", "-m", "worker"],
+        case_id="case_prot_ident",
+        slice_name="slice_prot_ident",
+        slice_dir=slice_dir,
+    )
+
+    with pytest.raises(SecureLauncherAdapterError, match="cgroup identity acquirer required in protected mode"):
+        adapter.execute_launch_handshake(req)
+
+
+def test_negative_missing_starttime_rejected_in_protected_mode(tmp_path):
+    """Prove that protected mode strictly rejects missing starttime without hardcoded 987654 fallback."""
+    slice_dir = tmp_path / "slice_prot_st"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.procs").write_text("42000\n", encoding="utf-8")
+    (slice_dir / "memory.max").write_text("1073741824\n", encoding="utf-8")
+    (slice_dir / "memory.swap.max").write_text("0\n", encoding="utf-8")
+    (slice_dir / "pids.max").write_text("64\n", encoding="utf-8")
+
+    # Backend that produces a handle with starttime = None
+    backend = MockPreExecPipeLauncherBackend(mock_pid=42000)
+    orig_request_launch = backend.request_launch
+    def _launch_no_st(*args, **kwargs):
+        h = orig_request_launch(*args, **kwargs)
+        object.__setattr__(h, "starttime", None)
+        return h
+    backend.request_launch = _launch_no_st
+
+    identity = _MockCgroupIdentity("boot-1", 1, 2, "nonce-1")
+    adapter = SecureLauncherLifecycleAdapter(
+        backend=backend,
+        allow_synthetic_mode=False,
+        identity_acquirer=lambda p: identity,
+        starttime_getter=lambda pid: None,  # No OS starttime available
+    )
+    req = SecureLaunchRequest(
+        cmd=["python3", "-m", "worker"],
+        case_id="case_prot_st",
+        slice_name="slice_prot_st",
+        slice_dir=slice_dir,
+        expected_memory_max=1073741824,
+        expected_swap_max=0,
+        pids_max=64,
+    )
+
+    with pytest.raises(PIDReuseDetectedError, match="process starttime could not be verified"):
+        adapter.execute_launch_handshake(req)
+
+
+def test_negative_fake_cgroup_membership_rejected_in_protected_mode(tmp_path):
+    """Prove that protected mode strictly rejects missing/unverified cgroup membership without [pid] fallback."""
+    slice_dir = tmp_path / "slice_prot_mem"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "memory.max").write_text("1073741824\n", encoding="utf-8")
+    (slice_dir / "memory.swap.max").write_text("0\n", encoding="utf-8")
+    (slice_dir / "pids.max").write_text("64\n", encoding="utf-8")
+    # cgroup.procs is missing or contains other pid!
+    (slice_dir / "cgroup.procs").write_text("99999\n", encoding="utf-8")
+
+    identity = _MockCgroupIdentity("boot-1", 1, 2, "nonce-1")
+    backend = MockPreExecPipeLauncherBackend(mock_pid=42000)
+    adapter = SecureLauncherLifecycleAdapter(
+        backend=backend,
+        allow_synthetic_mode=False,
+        identity_acquirer=lambda p: identity,
+        starttime_getter=lambda pid: 987654,
+    )
+    req = SecureLaunchRequest(
+        cmd=["python3", "-m", "worker"],
+        case_id="case_prot_mem",
+        slice_name="slice_prot_mem",
+        slice_dir=slice_dir,
+        expected_memory_max=1073741824,
+        expected_swap_max=0,
+        pids_max=64,
+    )
+
+    with pytest.raises(WrongCgroupError, match="admission readback verification failed"):
+        adapter.execute_launch_handshake(req)
+
+
+def test_negative_no_filesystem_mutation_during_handshake(tmp_path):
+    """Prove that execute_launch_handshake does NOT write to cgroup.procs or cgroup.events on disk."""
+    slice_dir = tmp_path / "slice_no_mutate"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    (slice_dir / "cgroup.procs").write_text("42000\n", encoding="utf-8")
+    (slice_dir / "cgroup.events").write_text("populated 1\nfrozen 0\n", encoding="utf-8")
+    (slice_dir / "memory.max").write_text("1073741824\n", encoding="utf-8")
+    (slice_dir / "memory.swap.max").write_text("0\n", encoding="utf-8")
+    (slice_dir / "pids.max").write_text("64\n", encoding="utf-8")
+
+    ledger_adapter = MockSyntheticLedgerAdapter()
+    receipt = ledger_adapter.create_mock_receipt("case_no_mutate", "slice_no_mutate")
+    backend = MockPreExecPipeLauncherBackend(mock_pid=42000)
+    adapter = SecureLauncherLifecycleAdapter(
+        backend=backend,
+        ledger_adapter=ledger_adapter,
+        allow_synthetic_mode=True,
+    )
+    req = SecureLaunchRequest(
+        cmd=["python3", "-m", "worker"],
+        case_id="case_no_mutate",
+        slice_name="slice_no_mutate",
+        slice_dir=slice_dir,
+        durable_ledger_proof=receipt,
+        expected_memory_max=1073741824,
+        expected_swap_max=0,
+        pids_max=64,
+    )
+
+    result = adapter.execute_launch_handshake(req)
+    assert result.is_start_authorized is True
+
+    # Assert that cgroup.events was NOT modified to populated 0
+    events_text = (slice_dir / "cgroup.events").read_text(encoding="utf-8")
+    assert events_text == "populated 1\nfrozen 0\n"
+
+    # Assert that cgroup.procs was NOT mutated
+    procs_text = (slice_dir / "cgroup.procs").read_text(encoding="utf-8")
+    assert procs_text == "42000\n"
+
+
+def test_negative_legacy_escape_rejected_in_protected_mode(mock_slice_env):
+    """Prove that allow_legacy_escape=True cannot bypass protection when allow_synthetic_mode=False."""
+    backend = LegacyPopenLaunchBackend()
+    adapter = SecureLauncherLifecycleAdapter(
+        backend=backend,
+        allow_synthetic_mode=False,  # Protected mode
+        allow_legacy_escape=True,    # Must NOT permit bypass in protected mode!
+    )
+    req = SecureLaunchRequest(
+        cmd=["python3", "-m", "worker"],
+        case_id=mock_slice_env["case_id"],
+        slice_name=mock_slice_env["slice_name"],
+        slice_dir=mock_slice_env["slice_dir"],
+    )
+
+    with pytest.raises(LegacyLaunchEscapeError, match="legacy subprocess.Popen cannot be used for protected execution"):
+        adapter.execute_launch_handshake(req)
+
+
+def test_negative_repeated_handshake_rejected_adapter_reuse(mock_slice_env):
+    """Prove that reusing the same adapter instance for multiple handshakes is strictly rejected with AdapterReuseError."""
+    ledger_adapter = MockSyntheticLedgerAdapter()
+    receipt = ledger_adapter.create_mock_receipt(mock_slice_env["case_id"], mock_slice_env["slice_name"])
+    backend = MockPreExecPipeLauncherBackend(mock_pid=42000)
+    adapter = SecureLauncherLifecycleAdapter(
+        backend=backend,
+        ledger_adapter=ledger_adapter,
+        allow_synthetic_mode=True,
+    )
+    req = SecureLaunchRequest(
+        cmd=["python3", "-m", "worker"],
+        case_id=mock_slice_env["case_id"],
+        slice_name=mock_slice_env["slice_name"],
+        slice_dir=mock_slice_env["slice_dir"],
+        durable_ledger_proof=receipt,
+        expected_memory_max=1073741824,
+        expected_swap_max=0,
+        pids_max=64,
+    )
+
+    result = adapter.execute_launch_handshake(req)
+    assert result.is_start_authorized is True
+
+    # Second execution must raise AdapterReuseError
+    with pytest.raises(AdapterReuseError, match="Adapter reuse prohibited"):
+        adapter.execute_launch_handshake(req)
+
+
+def test_negative_receipt_reuse_rejected(mock_slice_env):
+    """Prove that reusing the same durable ledger receipt across adapter instances is strictly rejected."""
+    ledger_adapter = MockSyntheticLedgerAdapter()
+    receipt = ledger_adapter.create_mock_receipt(mock_slice_env["case_id"], mock_slice_env["slice_name"])
+
+    backend1 = MockPreExecPipeLauncherBackend(mock_pid=42000)
+    adapter1 = SecureLauncherLifecycleAdapter(backend=backend1, ledger_adapter=ledger_adapter, allow_synthetic_mode=True)
+    req1 = SecureLaunchRequest(
+        cmd=["python3", "-m", "worker"],
+        case_id=mock_slice_env["case_id"],
+        slice_name=mock_slice_env["slice_name"],
+        slice_dir=mock_slice_env["slice_dir"],
+        durable_ledger_proof=receipt,
+        expected_memory_max=1073741824,
+        expected_swap_max=0,
+        pids_max=64,
+    )
+    adapter1.execute_launch_handshake(req1)
+
+    # Second instance attempting to reuse the same receipt
+    backend2 = MockPreExecPipeLauncherBackend(mock_pid=42001)
+    adapter2 = SecureLauncherLifecycleAdapter(backend=backend2, ledger_adapter=ledger_adapter, allow_synthetic_mode=True)
+    req2 = SecureLaunchRequest(
+        cmd=["python3", "-m", "worker"],
+        case_id=mock_slice_env["case_id"],
+        slice_name=mock_slice_env["slice_name"],
+        slice_dir=mock_slice_env["slice_dir"],
+        durable_ledger_proof=receipt,
+        expected_memory_max=1073741824,
+        expected_swap_max=0,
+        pids_max=64,
+    )
+    with pytest.raises(AdapterReuseError, match="Receipt reuse prohibited"):
+        adapter2.execute_launch_handshake(req2)
+
+
+def test_clone3_candidate_is_atomic_false_without_os_proof(mock_slice_env):
+    """Prove that guard.is_atomic_admission evaluates strictly to False for MockClone3LauncherBackend without OS proof."""
+    backend = MockClone3LauncherBackend()
+    assert backend.is_atomic is True
+    assert backend.has_os_proof is False
+
+    adapter = SecureLauncherLifecycleAdapter(backend=backend, allow_synthetic_mode=True)
+    guard = CgroupV2LifecycleGuard(launcher_adapter=adapter)
+
+    # Invariant: clone3 candidate cannot claim atomic admission without empirical OS proof (A1-F-006: OPEN/BLOCKED)
+    assert guard.is_atomic_admission is False
+    assert guard.launch_security_label == LaunchSecurityLabel.KERNEL_ATOMIC_CANDIDATE.value

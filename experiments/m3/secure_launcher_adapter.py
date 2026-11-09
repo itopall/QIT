@@ -77,6 +77,18 @@ class LegacyLaunchEscapeError(SecureLauncherAdapterError):
     pass
 
 
+class MockBackendEscalationError(SecureLauncherAdapterError):
+    """Raised when a mock/synthetic backend is escalated to protected execution without real OS proof."""
+
+    pass
+
+
+class AdapterReuseError(SecureLaunchTransitionError, SecureLauncherAdapterError):
+    """Raised when an adapter, receipt, or handle is reused across multiple launches (NORM-08: zero reuse / max_retries=0)."""
+
+    pass
+
+
 class FDLeakDetectedError(SecureLauncherAdapterError):
     """Raised when unapproved inherited file descriptors are detected in child prior to admission (A1-F-008)."""
 
@@ -99,6 +111,15 @@ class BarrierReleaseFailedError(SecureLauncherAdapterError):
     """Raised when the pre-exec synchronization barrier fails to release (False or exception)."""
 
     pass
+
+
+# Global registry of consumed receipts to prevent receipt reuse across adapter instances (NORM-08)
+_CONSUMED_RECEIPT_REGISTRY: set[str] = set()
+
+
+def clear_consumed_receipt_registry() -> None:
+    """Clear the consumed receipt registry (for testing purposes)."""
+    _CONSUMED_RECEIPT_REGISTRY.clear()
 
 
 # --- Request and Result Data Models ---
@@ -245,6 +266,7 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
         # Internal state
         self._pinned_identity: Any | None = None
         self._last_result: SecureLaunchResult | None = None
+        self._has_executed: bool = False
 
     @property
     def protocol(self) -> SecureLaunchProtocol:
@@ -272,17 +294,36 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
 
     def execute_launch_handshake(self, request: SecureLaunchRequest) -> SecureLaunchResult:
         """Execute the full canonical 6-step pre-admission handshake sequence."""
+        # Check single-shot adapter reuse (NORM-08: zero reuse / max_retries=0)
+        if self._has_executed:
+            raise AdapterReuseError(
+                "Adapter reuse prohibited: SecureLauncherLifecycleAdapter is a single-shot "
+                "contract and cannot be reused across multiple launches (NORM-08: zero reuse / max_retries=0)"
+            )
+        self._has_executed = True
+
+        # Check receipt reuse across launches
+        if request.durable_ledger_proof is not None:
+            receipt_id = getattr(request.durable_ledger_proof, "receipt_id", None) or str(request.durable_ledger_proof)
+            if receipt_id in _CONSUMED_RECEIPT_REGISTRY:
+                raise AdapterReuseError(
+                    f"Receipt reuse prohibited: receipt '{receipt_id}' has already been consumed (NORM-08: max_retries=0)"
+                )
+            _CONSUMED_RECEIPT_REGISTRY.add(receipt_id)
+
         # 0. Legacy Escape Check
-        if self._backend.mode == LaunchMode.LEGACY_POPEN and not self._allow_legacy_escape:
-            self._protocol._fail_closed(
-                SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
-                "Protected launch rejected: backend is LEGACY_POPEN (A1-F-006: OPEN/BLOCKED). "
-                "Legacy Popen escape to protected execution is strictly prohibited.",
-            )
-            raise LegacyLaunchEscapeError(
-                "Protected launch rejected: legacy subprocess.Popen cannot be used for "
-                "protected execution (A1-F-006: OPEN/BLOCKED)"
-            )
+        # allow_legacy_escape can NEVER provide a security bypass in protected mode (not allow_synthetic_mode)
+        if self._backend.mode == LaunchMode.LEGACY_POPEN:
+            if not self._allow_synthetic_mode or not self._allow_legacy_escape:
+                self._protocol._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    "Protected launch rejected: backend is LEGACY_POPEN (A1-F-006: OPEN/BLOCKED). "
+                    "Legacy Popen escape to protected execution is strictly prohibited.",
+                )
+                raise LegacyLaunchEscapeError(
+                    "Protected launch rejected: legacy subprocess.Popen cannot be used for "
+                    "protected execution (A1-F-006: OPEN/BLOCKED)"
+                )
 
         # Step 1: Commit Pre-Spawn Intent (NORM-01)
         proof = request.durable_ledger_proof
@@ -322,22 +363,6 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
             expected_ppid=request.expected_ppid,
         )
 
-        def _on_term():
-            events_f = request.slice_dir / "cgroup.events"
-            if events_f.is_file():
-                try:
-                    events_f.write_text("populated 0\nfrozen 0\n", encoding="utf-8")
-                except Exception:
-                    pass
-            procs_f = request.slice_dir / "cgroup.procs"
-            if procs_f.is_file():
-                try:
-                    procs_f.write_text("", encoding="utf-8")
-                except Exception:
-                    pass
-
-        handle.on_terminate_callback = _on_term
-
         # Step 4b: Check for File Descriptor Leaks (A1-F-008)
         if self.simulate_fd_leak:
             self._protocol._fail_closed(
@@ -348,19 +373,8 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
                 "Unapproved file descriptor leak detected prior to admission (A1-F-008)"
             )
 
-        # Step 4c: Supervisor attaches launched PID to cgroup.procs (NORM-04)
-        if not self.simulate_wrong_cgroup:
-            procs_file = request.slice_dir / "cgroup.procs"
-            if procs_file.is_file():
-                try:
-                    current_pids = procs_file.read_text(encoding="utf-8").strip().split()
-                    if str(handle.pid) not in current_pids:
-                        with procs_file.open("a", encoding="utf-8") as f:
-                            f.write(f"{handle.pid}\n")
-                except Exception:
-                    pass
-
         # Step 5: Verify Admission (NORM-04)
+        # Note: In-memory simulation / kernel manages membership; no filesystem mutation during handshake.
         starttime = self._resolve_starttime(handle)
         if self.simulate_pid_reuse:
             # Simulate PID reuse by corrupting observed starttime
@@ -413,9 +427,18 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
 
     def _acquire_identity(self, slice_dir: Path, slice_fd: int | None = None) -> Any:
         if self._identity_acquirer is not None:
-            return self._identity_acquirer(slice_dir)
+            val = self._identity_acquirer(slice_dir)
+            if val is None:
+                raise SecureLauncherAdapterError("Identity acquirer returned None; fail-closed")
+            return val
 
-        # Synthetic fallback identity tuple
+        if not self._allow_synthetic_mode:
+            raise SecureLauncherAdapterError(
+                "Fail-closed: cgroup identity acquirer required in protected mode; "
+                "synthetic fallback prohibited (NORM-03)"
+            )
+
+        # Synthetic fallback identity tuple ONLY when explicitly enabled in mock test mode
         return _MockCgroupIdentity(
             cgroup_boot_id="boot-synth-001",
             cgroup_mount_id=42,
@@ -444,35 +467,26 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
         if self._limits_verifier is not None:
             return self._limits_verifier(slice_dir, pids_max)
 
-        # Check real files if they exist on disk, otherwise synthetic pass
-        mem_ok = True
-        swap_ok = True
-        pids_ok = True
-
-        mem_file = slice_dir / "memory.max"
-        if mem_file.is_file():
+        def _verify_single_limit(filename: str, expected_val: int | None) -> bool:
+            path = slice_dir / filename
+            if not path.is_file():
+                return False
             try:
-                val = mem_file.read_text().strip()
-                mem_ok = bool(val)
+                text = path.read_text(encoding="utf-8").strip()
+                if not text:
+                    return False
+                if expected_val is not None:
+                    if text == "max":
+                        return False
+                    return int(text) == expected_val
+                # If no expected value specified, file must contain a non-empty numeric limit
+                return text.isdigit()
             except Exception:
-                mem_ok = False
+                return False
 
-        swap_file = slice_dir / "memory.swap.max"
-        if swap_file.is_file():
-            try:
-                val = swap_file.read_text().strip()
-                swap_ok = bool(val)
-            except Exception:
-                swap_ok = False
-
-        if pids_max is not None:
-            pids_file = slice_dir / "pids.max"
-            if pids_file.is_file():
-                try:
-                    val = pids_file.read_text().strip()
-                    pids_ok = bool(val)
-                except Exception:
-                    pids_ok = False
+        mem_ok = _verify_single_limit("memory.max", expected_mem)
+        swap_ok = _verify_single_limit("memory.swap.max", expected_swap)
+        pids_ok = _verify_single_limit("pids.max", pids_max) if pids_max is not None else True
 
         return mem_ok, swap_ok, pids_ok
 
@@ -481,7 +495,15 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
             st = self._starttime_getter(handle.pid)
             if st is not None:
                 return st
-        return handle.starttime or 987654
+        if handle.starttime is not None:
+            return handle.starttime
+
+        if not self._allow_synthetic_mode:
+            raise PIDReuseDetectedError(
+                "Fail-closed: process starttime could not be verified; "
+                "synthetic fallback prohibited in protected mode (NORM-04)"
+            )
+        return None
 
     def _read_cgroup_procs(self, slice_dir: Path, pid: int) -> Sequence[int | str]:
         if self.simulate_wrong_cgroup:
@@ -493,12 +515,18 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
         procs_file = slice_dir / "cgroup.procs"
         if procs_file.is_file():
             try:
-                lines = procs_file.read_text().strip().splitlines()
-                return [int(l.strip()) for l in lines if l.strip().isdigit()]
+                lines = procs_file.read_text(encoding="utf-8").strip().splitlines()
+                pids = [int(l.strip()) for l in lines if l.strip().isdigit()]
+                if pids:
+                    return pids
             except Exception:
                 pass
 
-        # In synthetic mock mode, default to containing the launched pid
+        if not self._allow_synthetic_mode:
+            # Protected mode: missing or unreadable cgroup.procs must return empty list (fail-closed)
+            return []
+
+        # Synthetic mock mode ONLY: default to containing launched pid if file doesn't exist
         return [pid]
 
 

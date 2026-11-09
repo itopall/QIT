@@ -64,10 +64,12 @@ from experiments.m3.secure_launch_protocol import (
     ParentCrashDetectedError,
 )
 from experiments.m3.secure_launcher_adapter import (
+    AdapterReuseError,
     BarrierReleaseFailedError,
     FDLeakDetectedError,
     IdentityABADetectedError,
     LegacyLaunchEscapeError,
+    MockBackendEscalationError,
     PIDReuseDetectedError,
     SecureLaunchRequest,
     SecureLaunchResult,
@@ -222,7 +224,16 @@ class LifecycleStage(str, Enum):
 
 @dataclass(frozen=True)
 class CgroupGuardConfig:
-    """Configuration parameters for cgroup v2 lifecycle supervisor."""
+    """Configuration parameters for cgroup v2 lifecycle supervisor.
+
+    CRITICAL SECURITY & AUDIT NOTICE (A1-F-006 / DEC-0034):
+    Defaulting require_secure_launch=False leaves the supervisor in the legacy subprocess.Popen
+    mode where worker processes execute unconfined host/Python instructions prior to cgroup.procs
+    attachment (trust boundary defect). Protected production execution MUST require
+    require_secure_launch=True with verified empirical OS proof (has_os_proof=True). Under Phase A1,
+    all candidate backends remain synthetic without OS proof (35 OS tests NOT_RUN), meaning
+    require_secure_launch=True will fail-closed against synthetic mock backends.
+    """
 
     cgroup_root: Path = Path("/sys/fs/cgroup/qit_benchmark")
     expected_memory_max: int = EXPECTED_MEMORY_MAX
@@ -431,10 +442,12 @@ class CgroupV2LifecycleGuard:
 
         CRITICAL AUDIT NOTICE (A1-F-006): Under the legacy subprocess.Popen flow, processes
         execute pre-admission host instructions prior to cgroup.procs attachment.
-        This property is strictly False unless backed by an authorized atomic backend.
+        This property is strictly False unless backed by an authorized atomic backend with verified OS proof.
+        Mock clone3 has is_atomic=True but has_os_proof=False, and therefore evaluates strictly to False.
         """
         if self._launcher_adapter is not None:
-            return self._launcher_adapter.backend.is_atomic
+            backend = self._launcher_adapter.backend
+            return bool(getattr(backend, "is_atomic", False) and getattr(backend, "has_os_proof", False))
         return IS_ATOMIC_ADMISSION
 
     @property
@@ -2011,6 +2024,12 @@ class CgroupV2LifecycleGuard:
                         f"Launcher adapter backend '{self._launcher_adapter.backend.mode.value}' is not "
                         "authorized for protected START (A1-F-006: OPEN/BLOCKED)"
                     )
+                if not getattr(self._launcher_adapter.backend, "has_os_proof", False):
+                    raise MockBackendEscalationError(
+                        f"Protected execution rejected: launcher backend "
+                        f"'{self._launcher_adapter.backend.mode.value}' is a synthetic mock candidate "
+                        "without empirical OS kernel proof (A1-F-006: OPEN/BLOCKED; 35 OS tests NOT_RUN)"
+                    )
 
             # 1 & 2: Create Slice
             slice_dir = self.create_slice(slice_name)
@@ -2048,6 +2067,14 @@ class CgroupV2LifecycleGuard:
 
             # Pre-spawn intent commitment and cgroup identity acquisition (NORM-01, NORM-03)
             if self._launcher_adapter is not None:
+                is_mock_adapter = not getattr(self._launcher_adapter.backend, "has_os_proof", False)
+                if self._require_secure_launch and is_mock_adapter:
+                    raise MockBackendEscalationError(
+                        f"Protected execution rejected: launcher backend "
+                        f"'{self._launcher_adapter.backend.mode.value}' is a synthetic mock candidate "
+                        "without empirical OS kernel proof (A1-F-006: OPEN/BLOCKED; 35 OS tests NOT_RUN)"
+                    )
+
                 # 4-6: Canonical Secure Launch Handshake via Adapter Contract (NORM-01..04, F-006, F-007)
                 req = SecureLaunchRequest(
                     cmd=worker_args or ["python3", "-m", "worker"],
@@ -2077,12 +2104,20 @@ class CgroupV2LifecycleGuard:
                     except Exception:
                         self._active_worker_pidfd = None
 
-                t_admitted = self._time()
                 stage = LifecycleStage.PID_ATTACHED
                 stage = LifecycleStage.LIMITS_VERIFIED
-                t_start = self._time()
                 stage = LifecycleStage.START_TRANSMITTED
-                spawn_intent_persisted = True
+
+                # Synthetic/mock adapter results MUST NOT fabricate genuine ledger commit or OS timing
+                if is_mock_adapter:
+                    spawn_intent_persisted = False
+                    t_admitted = None
+                    t_start = None
+                else:
+                    spawn_intent_persisted = True
+                    t_admitted = self._time()
+                    t_start = self._time()
+
                 cgroup_identity = launch_result.cgroup_identity
                 post_attach_identity = cgroup_identity
             else:
@@ -2227,7 +2262,8 @@ class CgroupV2LifecycleGuard:
 
             # 7: Running, periodic RSS monitoring, and Watchdog monitoring (T_watchdog = T_start + 32.0s)
             stage = LifecycleStage.RUNNING
-            watchdog_deadline = t_start + self.config.watchdog_timeout_s
+            effective_t_start = t_start or t_spawn or self._time()
+            watchdog_deadline = effective_t_start + self.config.watchdog_timeout_s
             t_watchdog_deadline = watchdog_deadline
             poll_interval = (
                 self.config.rss_poll_interval_s
@@ -2522,12 +2558,18 @@ class CgroupV2LifecycleGuard:
                     f"PID limit exceeded: pids.events max counter incremented (delta={pids_max_delta})"
                 )
 
+            is_mock_adapter = (
+                self._launcher_adapter is not None
+                and not getattr(self._launcher_adapter.backend, "has_os_proof", False)
+            )
+
             success = (
                 exit_code == 0
                 and not watchdog_triggered
                 and not rss_kill_triggered
                 and not rss_limit_exceeded
                 and not pids_limit_breached
+                and not is_mock_adapter
             )
 
             return GuardedExecutionResult(
@@ -2538,15 +2580,19 @@ class CgroupV2LifecycleGuard:
                 stage_reached=stage,
                 success=success,
                 error_message=None if success else (
-                    f"Watchdog timeout exceeded ({self.config.watchdog_timeout_s}s)"
-                    if watchdog_triggered
+                    "Synthetic candidate execution: empirical OS proof not established (A1-F-006: OPEN/BLOCKED; 35 OS tests NOT_RUN)"
+                    if is_mock_adapter
                     else (
-                        f"Supervisor RSS limit exceeded ({rss_peak_bytes} >= {self.config.rss_ceiling_bytes if self.config.rss_ceiling_bytes is not None else self.config.expected_memory_max} bytes)"
-                        if (rss_kill_triggered or rss_limit_exceeded)
+                        f"Watchdog timeout exceeded ({self.config.watchdog_timeout_s}s)"
+                        if watchdog_triggered
                         else (
-                            f"PID limit exceeded: pids.events max counter incremented (delta={pids_max_delta})"
-                            if pids_limit_breached
-                            else f"Worker exited with non-zero code {exit_code}"
+                            f"Supervisor RSS limit exceeded ({rss_peak_bytes} >= {self.config.rss_ceiling_bytes if self.config.rss_ceiling_bytes is not None else self.config.expected_memory_max} bytes)"
+                            if (rss_kill_triggered or rss_limit_exceeded)
+                            else (
+                                f"PID limit exceeded: pids.events max counter incremented (delta={pids_max_delta})"
+                                if pids_limit_breached
+                                else f"Worker exited with non-zero code {exit_code}"
+                            )
                         )
                     )
                 ),
@@ -2599,6 +2645,9 @@ class CgroupV2LifecycleGuard:
                 cgroup_identity=cgroup_identity,
                 spawn_intent_committed=spawn_intent_persisted,
                 cleanup_evidence=cleanup_evidence,
+                atomic_admission=self.is_atomic_admission,
+                f006_status=self.f006_status,
+                launch_security_label=self.launch_security_label,
             )
 
         except Exception as exc:
