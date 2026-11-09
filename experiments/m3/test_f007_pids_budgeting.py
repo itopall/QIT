@@ -117,6 +117,12 @@ def test_config_expected_pids_max_enables_enforce_pids_limit_automatically() -> 
     assert cfg.enforce_pids_limit is True
 
 
+def test_config_expected_pids_max_with_explicit_enforce_false_rejected() -> None:
+    """Explicitly passing enforce_pids_limit=False when expected_pids_max is configured fails closed."""
+    with pytest.raises(CgroupLimitError, match="expected_pids_max cannot be configured with enforce_pids_limit=False"):
+        CgroupGuardConfig(expected_pids_max=16, enforce_pids_limit=False)
+
+
 def test_config_enforce_pids_limit_without_budget_fails_closed(mock_guard_env: dict[str, Any]) -> None:
     """enforce_pids_limit=True without explicit expected_pids_max fails closed."""
     cfg = CgroupGuardConfig(
@@ -441,12 +447,51 @@ def test_guarded_worker_enforce_pids_limit_with_corrupt_events_fails_closed(
 
 
 # ==============================================================================
-# 7. Case Decision Engine & Security Policy Enforcement (F-007 / NORM-02)
+# 7. Protection-Required Execution Invariants & Case Decision Engine
 # ==============================================================================
 
 
-def test_pids_breach_causes_case_failure_and_blocks_completion() -> None:
-    """pids.events max delta > 0 blocks terminal COMPLETED status and produces FAILED."""
+def test_protection_required_execution_rejects_unbudgeted_config(tmp_path: Path) -> None:
+    """Live cgroup execution without delegation verifier forbids unbudgeted PID configuration fail-closed."""
+    fake_root = tmp_path / "sys_fs_cgroup" / "qit_live"
+    fake_root.mkdir(parents=True, exist_ok=True)
+    cfg = CgroupGuardConfig(
+        cgroup_root=fake_root,
+        enforce_cgroup2=True,
+        require_spawn_intent=True,
+        expected_pids_max=None,
+    )
+    guard = CgroupV2LifecycleGuard(config=cfg)  # no delegation_verifier = live cgroup mode
+    with pytest.raises(CgroupLimitError, match="Protection-required live execution requires explicit expected_pids_max budget"):
+        guard.run_guarded_worker("slice_live_unbudgeted")
+
+
+def test_execute_guarded_case_rejects_unbudgeted_protected_run(tmp_path: Path) -> None:
+    """execute_guarded_case rejects protection-required guard without explicit expected_pids_max."""
+    from experiments.m3.guarded_case_runner import execute_guarded_case
+    fake_root = tmp_path / "sys_fs_cgroup" / "qit_live"
+    fake_root.mkdir(parents=True, exist_ok=True)
+    cfg = CgroupGuardConfig(
+        cgroup_root=fake_root,
+        enforce_cgroup2=True,
+        require_spawn_intent=True,
+        expected_pids_max=None,
+    )
+    guard = CgroupV2LifecycleGuard(config=cfg)
+    guard._intent_persister = lambda *args: None  # Satisfy NORM-01 intent persister gate
+    oracle = OracleEvidence(oracle_validation_passed=True, is_feasible=True, makespan=10)
+    with pytest.raises(GuardedCaseRunnerError, match="Protection-required execution requires explicit expected_pids_max budget"):
+        execute_guarded_case(
+            case_id="case_unbudgeted",
+            manifest_id="manifest_unbudgeted",
+            oracle=oracle,
+            guard=guard,
+            rss_peak_bytes=100_000,
+        )
+
+
+def test_pids_breach_segregated_from_cleanup_failed_and_blocks_completion() -> None:
+    """pids.events max delta > 0 is segregated from cleanup_failed and blocks COMPLETED via guard failure rule."""
     oracle = OracleEvidence(oracle_validation_passed=True, is_feasible=True, makespan=10)
     guard_res = GuardedExecutionResult(
         slice_name="slice_pids_breach",
@@ -473,19 +518,52 @@ def test_pids_breach_causes_case_failure_and_blocks_completion() -> None:
         pids_events_final={"max": 5},
         pids_max_delta=5,
         pids_limit_breached=True,
+        cleanup_error=None,  # Physical cleanup succeeded cleanly
     )
 
+    # 1. Physical cleanup failure is NOT asserted; cleanup succeeded cleanly
+    assert guard_res.cleanup_error is None
+
+    # 2. Case decision is FAILED, not COMPLETED, and sub_status is NOT CLEANUP_FAILED
     decision = decide_synthetic_case_for_test(
         guard_res,
         case_id="case_pids_test",
         manifest_id="manifest_pids_test",
         oracle=oracle,
     )
-
-    # Vaka COMPLETED olamaz; FAILED ve CLEANUP_FAILED olmalıdır
     assert decision.status is TerminalStatus.FAILED
-    assert decision.sub_status is SubStatus.CLEANUP_FAILED
-    assert "PID limit breached" in (decision.error_message or "")
+    assert decision.sub_status != SubStatus.CLEANUP_FAILED
+    assert decision.status != TerminalStatus.COMPLETED
+
+    # 3. If a decision engine attempts to return COMPLETED while guard.success is False,
+    # the existing guard failure invariant unconditionally blocks it fail-closed
+    class FakeCompletedEngine:
+        def decide(self, inp: Any) -> Any:
+            from experiments.m3.budget_decision_engine import (
+                BudgetDecisionResult,
+                ResourceViolation,
+                TerminationReason,
+            )
+            return BudgetDecisionResult(
+                case_id=inp.case_id,
+                manifest_id=inp.manifest_id,
+                status=TerminalStatus.COMPLETED,
+                sub_status=SubStatus.SUCCESS,
+                termination_reason=TerminationReason.EXIT_ZERO,
+                resource_violation=ResourceViolation.NONE,
+                oom_delta=0,
+                oom_kill_delta=0,
+                rss_peak_bytes=0,
+            )
+
+    with pytest.raises(GuardedCaseRunnerError, match="Guard failure cannot become terminal success"):
+        decide_synthetic_case_for_test(
+            guard_res,
+            case_id="case_pids_test",
+            manifest_id="manifest_pids_test",
+            oracle=oracle,
+            engine=FakeCompletedEngine(),
+        )
 
 
 def test_successful_guard_with_pids_breach_evidence_rejected() -> None:

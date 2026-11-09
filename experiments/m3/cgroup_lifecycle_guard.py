@@ -204,11 +204,18 @@ class CgroupGuardConfig:
     def __post_init__(self) -> None:
         """Fail-closed configuration consistency checks for F-007.
 
-        If expected_pids_max is explicitly configured, enforce_pids_limit defaults to True
-        to prevent silent bypass in guarded execution.
+        - If expected_pids_max is configured, enforce_pids_limit cannot be explicitly set to False to bypass protection.
+        - If expected_pids_max is configured and enforce_pids_limit is not specified (None), it defaults to True.
         """
-        if self.enforce_pids_limit is None:
-            object.__setattr__(self, "enforce_pids_limit", self.expected_pids_max is not None)
+        if self.expected_pids_max is not None:
+            if self.enforce_pids_limit is False:
+                raise CgroupLimitError(
+                    "Conflicting configuration: expected_pids_max cannot be configured with enforce_pids_limit=False (PID protection bypass rejected)"
+                )
+            if self.enforce_pids_limit is None:
+                object.__setattr__(self, "enforce_pids_limit", True)
+        elif self.enforce_pids_limit is None:
+            object.__setattr__(self, "enforce_pids_limit", False)
 
 
 @dataclass(frozen=True)
@@ -1896,6 +1903,13 @@ class CgroupV2LifecycleGuard:
             return False
 
         try:
+            # F-007: Protection-required live executions forbid unbudgeted PID configurations fail-closed
+            if self.config.enforce_cgroup2 and self._delegation_verifier is None:
+                if self.config.expected_pids_max is None:
+                    raise CgroupLimitError(
+                        "Protection-required live execution requires explicit expected_pids_max budget under F-007"
+                    )
+
             # 1 & 2: Create Slice
             slice_dir = self.create_slice(slice_name)
             stage = LifecycleStage.SLICE_CREATED

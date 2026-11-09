@@ -506,8 +506,8 @@ def _decide_case_internal(
         oracle=oracle,
         causality=effective_causality,
         infrastructure=InfrastructureEvidence(
-            cleanup_failed=guard.cleanup_error is not None or pids_limit_breached,
-            cleanup_error_message=error_detail if (guard.cleanup_error or pids_limit_breached) else None,
+            cleanup_failed=guard.cleanup_error is not None,
+            cleanup_error_message=error_detail if guard.cleanup_error else None,
         ),
     )
     if (
@@ -672,6 +672,14 @@ def execute_guarded_case(
                 raise GuardedCaseRunnerError(
                     "Durable pre-spawn intent required: execute_guarded_case cannot spawn worker "
                     "without an active BenchmarkLedger or configured intent_persister (NORM-01)"
+                )
+
+    # F-007: Protection-required live executions forbid unbudgeted PID configurations
+    if isinstance(guard_instance, CgroupV2LifecycleGuard):
+        if getattr(guard_instance.config, "enforce_cgroup2", False) and getattr(guard_instance.config, "require_spawn_intent", False):
+            if getattr(guard_instance.config, "expected_pids_max", None) is None:
+                raise GuardedCaseRunnerError(
+                    "Protection-required execution requires explicit expected_pids_max budget under F-007"
                 )
 
     guard_result = guard_instance.run_guarded_worker(
