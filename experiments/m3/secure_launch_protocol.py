@@ -237,6 +237,26 @@ class LaunchMechanismBackend(ABC):
         """Audit finding status associated with this launch mechanism."""
         pass
 
+    @property
+    @abstractmethod
+    def is_authorized_for_start(self) -> bool:
+        """Whether this backend is authorized to release barrier and issue START.
+        
+        Only explicitly authorized secure synthetic backends (e.g. MockPreExecPipeLauncherBackend)
+        are permitted to advance to START_AUTHORIZED. Legacy and non-atomic backends are strictly prohibited.
+        """
+        pass
+
+    @property
+    def has_os_proof(self) -> bool:
+        """Whether this backend has verified empirical OS proof (under A1, 35 OS tests NOT_RUN)."""
+        return False
+
+    @property
+    def is_synthetic_model(self) -> bool:
+        """Whether this backend is an in-memory synthetic model."""
+        return False
+
     @abstractmethod
     def request_launch(
         self,
@@ -286,6 +306,19 @@ class LegacyPopenLaunchBackend(LaunchMechanismBackend):
     def f006_status(self) -> str:
         return FindingStatus.OPEN_BLOCKED.value
 
+    @property
+    def is_authorized_for_start(self) -> bool:
+        # Legacy Popen is strictly prohibited from authorizing START
+        return False
+
+    @property
+    def has_os_proof(self) -> bool:
+        return False
+
+    @property
+    def is_synthetic_model(self) -> bool:
+        return False
+
     def request_launch(
         self,
         cmd: Sequence[str],
@@ -333,6 +366,8 @@ class MockPreExecPipeLauncherBackend(LaunchMechanismBackend):
         simulate_startup_timeout: bool = False,
         simulate_parent_crash: bool = False,
         simulate_wrong_cgroup: bool = False,
+        simulate_barrier_failure: bool = False,
+        simulate_barrier_exception: bool = False,
         mock_pid: int = 42000,
         mock_ppid: int = 1000,
     ) -> None:
@@ -341,6 +376,8 @@ class MockPreExecPipeLauncherBackend(LaunchMechanismBackend):
         self.simulate_startup_timeout = simulate_startup_timeout
         self.simulate_parent_crash = simulate_parent_crash
         self.simulate_wrong_cgroup = simulate_wrong_cgroup
+        self.simulate_barrier_failure = simulate_barrier_failure
+        self.simulate_barrier_exception = simulate_barrier_exception
         self.mock_pid = mock_pid
         self.mock_ppid = mock_ppid
         self.last_handle: LaunchProcessHandle | None = None
@@ -362,6 +399,19 @@ class MockPreExecPipeLauncherBackend(LaunchMechanismBackend):
     def f006_status(self) -> str:
         # Remains OPEN/BLOCKED until real binary implementation and independent audit
         return FindingStatus.OPEN_BLOCKED.value
+
+    @property
+    def is_authorized_for_start(self) -> bool:
+        # MockPreExecPipeLauncherBackend is the authorized secure synthetic model
+        return True
+
+    @property
+    def has_os_proof(self) -> bool:
+        return False
+
+    @property
+    def is_synthetic_model(self) -> bool:
+        return True
 
     def request_launch(
         self,
@@ -412,6 +462,10 @@ class MockPreExecPipeLauncherBackend(LaunchMechanismBackend):
     def release_barrier(self, handle: LaunchProcessHandle) -> bool:
         if not handle.is_alive:
             raise PreAdmissionCrashError("Cannot release barrier to dead process")
+        if self.simulate_barrier_exception:
+            raise OSError("Simulated sync pipe write error during barrier release")
+        if self.simulate_barrier_failure:
+            return False
         if handle.barrier_released:
             return True
 
@@ -429,7 +483,10 @@ class MockPreExecPipeLauncherBackend(LaunchMechanismBackend):
 class MockClone3LauncherBackend(LaunchMechanismBackend):
     """Candidate model of clone3(CLONE_INTO_CGROUP) kernel atomic placement.
     
-    Prepared architectural candidate for future A2-A4 validation.
+    EXPLICIT AUDIT CLASSIFICATION:
+    This class is purely a synthetic candidate simulation for architectural evaluation (A2-A4 target).
+    The property is_atomic=True represents modeled candidate semantics only, and DOES NOT constitute
+    real OS kernel proof or empirical evidence (35 OS tests NOT_RUN; A2-A5 NOT_AUTHORIZED).
     """
 
     def __init__(self, mock_pid: int = 55000, mock_ppid: int = 1000) -> None:
@@ -442,6 +499,7 @@ class MockClone3LauncherBackend(LaunchMechanismBackend):
 
     @property
     def is_atomic(self) -> bool:
+        # Candidate architecture model; simulated atomic placement in mock, NOT real OS proof
         return True
 
     @property
@@ -451,6 +509,20 @@ class MockClone3LauncherBackend(LaunchMechanismBackend):
     @property
     def f006_status(self) -> str:
         return FindingStatus.OPEN_BLOCKED.value
+
+    @property
+    def is_authorized_for_start(self) -> bool:
+        # Authorized solely for candidate synthetic testing
+        return True
+
+    @property
+    def has_os_proof(self) -> bool:
+        # Purely synthetic model; zero real kernel clone3 OS proof exists under A1
+        return False
+
+    @property
+    def is_synthetic_model(self) -> bool:
+        return True
 
     def request_launch(
         self,
@@ -483,6 +555,31 @@ class MockClone3LauncherBackend(LaunchMechanismBackend):
 # --- Secure Launch State Machine & Protocol ---
 
 
+def _extract_cgroup_identity_tuple(identity: Any) -> tuple[str, int, int, str]:
+    """Extract and validate the full (boot_id, mount_id, cgroup_ino, nonce) tuple (NORM-03).
+    
+    Raises CgroupIdentityMismatchError if identity is None or any component is missing/invalid.
+    """
+    if identity is None:
+        raise CgroupIdentityMismatchError("cgroup_identity cannot be None (NORM-03)")
+
+    boot_id = getattr(identity, "cgroup_boot_id", getattr(identity, "boot_id", None))
+    mount_id = getattr(identity, "cgroup_mount_id", getattr(identity, "mount_id", None))
+    cgroup_ino = getattr(identity, "cgroup_ino", getattr(identity, "ino", None))
+    nonce = getattr(identity, "cgroup_nonce", getattr(identity, "nonce", None))
+
+    if not isinstance(boot_id, str) or not boot_id.strip():
+        raise CgroupIdentityMismatchError(f"Missing or invalid cgroup_boot_id: {boot_id!r}")
+    if not isinstance(mount_id, int) or isinstance(mount_id, bool) or mount_id <= 0:
+        raise CgroupIdentityMismatchError(f"Missing or invalid cgroup_mount_id: {mount_id!r}")
+    if not isinstance(cgroup_ino, int) or isinstance(cgroup_ino, bool) or cgroup_ino <= 0:
+        raise CgroupIdentityMismatchError(f"Missing or invalid cgroup_ino: {cgroup_ino!r}")
+    if not isinstance(nonce, str) or not nonce.strip():
+        raise CgroupIdentityMismatchError(f"Missing or invalid cgroup_nonce: {nonce!r}")
+
+    return (boot_id.strip(), mount_id, cgroup_ino, nonce.strip())
+
+
 @dataclass
 class SecureLaunchAuditRecord:
     """Audit trail record for a single transition in the secure launch protocol."""
@@ -502,6 +599,10 @@ class SecureLaunchProtocol:
        transitions immediately to a terminal BLOCKED_* state.
     3. Once in a BLOCKED_* state, the protocol is locked; no retries (NORM-08: max_retries = 0)
        and no START authorization can ever occur.
+    4. START authorization strictly refuses legacy/non-atomic backends (LegacyPopenLaunchBackend)
+       and requires an explicitly authorized secure synthetic backend.
+    5. Durable ledger intent persistence is strictly distinguished from in-memory state transitions;
+       fake or forged commit proofs are detected and fail-closed.
     """
 
     def __init__(self, backend: LaunchMechanismBackend | None = None) -> None:
@@ -509,7 +610,13 @@ class SecureLaunchProtocol:
         self._backend: LaunchMechanismBackend = backend or LegacyPopenLaunchBackend()
         self._handle: LaunchProcessHandle | None = None
         self._pinned_identity: Any | None = None
+        self._pinned_tuple: tuple[str, int, int, str] | None = None
         self._admitted_pid: int | None = None
+        self._durable_ledger_verified: bool = False
+        self._durable_ledger_proof: dict[str, Any] | None = None
+        self._require_durable_ledger: bool = False
+        self._intent_case_id: str | None = None
+        self._intent_slice_name: str | None = None
         self._audit_trail: list[SecureLaunchAuditRecord] = []
         self._error_message: str | None = None
 
@@ -532,6 +639,16 @@ class SecureLaunchProtocol:
     def is_blocked(self) -> bool:
         """Whether the protocol is in a fail-closed blocked state."""
         return self._state.value.startswith("BLOCKED_")
+
+    @property
+    def is_durable_ledger_verified(self) -> bool:
+        """Whether durable ledger intent has been verified (distinguishing state machine vs ledger)."""
+        return self._durable_ledger_verified
+
+    @property
+    def durable_ledger_proof(self) -> Mapping[str, Any] | None:
+        """Verified durable ledger proof if provided, or None."""
+        return self._durable_ledger_proof
 
     @property
     def audit_trail(self) -> Sequence[SecureLaunchAuditRecord]:
@@ -572,16 +689,105 @@ class SecureLaunchProtocol:
 
     # --- Protocol Steps ---
 
-    def commit_intent(self, case_id: str, slice_name: str) -> None:
-        """Step 1: Commit durable pre-spawn intent (NORM-01)."""
+    def commit_intent(
+        self,
+        case_id: str,
+        slice_name: str,
+        *,
+        durable_ledger_proof: Mapping[str, Any] | None = None,
+        require_durable_ledger: bool = False,
+    ) -> None:
+        """Step 1: Signal pre-spawn intent in the supervisor state machine (NORM-01).
+        
+        EXPLICIT AUDIT DISTINCTION:
+        This method executes an IN-MEMORY protocol state machine transition to INTENT_COMMITTED.
+        It DOES NOT by itself constitute durable SQLite/filesystem ledger commit proof.
+        Durable ledger persistence requires BenchmarkLedger.record_pre_spawn_intent()
+        with spawn_intent_committed=1.
+        
+        If `durable_ledger_proof` is supplied, it is validated for authenticity
+        (case_id match, spawn_intent_committed=1, valid t_spawn_intent_utc).
+        Fake or forged commit proofs trigger fail-closed BLOCKED_PRE_ADMISSION_ERROR.
+        If `require_durable_ledger=True` and proof is absent, it triggers fail-closed.
+        """
         self._check_not_blocked("commit_intent")
         if self._state != SecureLaunchState.UNINITIALIZED:
             raise SecureLaunchTransitionError(
                 f"commit_intent requires UNINITIALIZED state, current is '{self._state.value}'"
             )
+
+        if not isinstance(case_id, str) or not case_id.strip():
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                f"Invalid or empty case_id: {case_id!r}",
+            )
+            raise SecureLaunchError("case_id must be a non-empty string")
+
+        if not isinstance(slice_name, str) or not slice_name.strip():
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                f"Invalid or empty slice_name: {slice_name!r}",
+            )
+            raise SecureLaunchError("slice_name must be a non-empty string")
+
+        case_id_clean = case_id.strip()
+        slice_name_clean = slice_name.strip()
+        self._intent_case_id = case_id_clean
+        self._intent_slice_name = slice_name_clean
+        self._require_durable_ledger = require_durable_ledger
+
+        # Validate durable ledger proof if provided or required
+        if durable_ledger_proof is not None:
+            if not isinstance(durable_ledger_proof, Mapping):
+                self._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    f"Forged durable ledger proof: proof must be a mapping, got {type(durable_ledger_proof).__name__}",
+                )
+                raise SecureLaunchError("Fake durable ledger proof: must be a mapping")
+
+            proof_case = str(durable_ledger_proof.get("case_id", "")).strip()
+            if proof_case != case_id_clean:
+                self._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    f"Durable ledger proof case_id mismatch: expected {case_id_clean!r}, got {proof_case!r}",
+                )
+                raise SecureLaunchError(
+                    f"Fake durable ledger proof: case_id mismatch ({case_id_clean!r} != {proof_case!r})"
+                )
+
+            committed_val = durable_ledger_proof.get("spawn_intent_committed")
+            if committed_val not in (1, True):
+                self._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    f"Durable ledger proof uncommitted: spawn_intent_committed={committed_val!r}",
+                )
+                raise SecureLaunchError(
+                    f"Fake durable ledger proof: spawn_intent_committed is not 1 (got {committed_val!r})"
+                )
+
+            t_intent = durable_ledger_proof.get("t_spawn_intent_utc")
+            if not isinstance(t_intent, str) or not t_intent.strip():
+                self._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    f"Durable ledger proof missing valid t_spawn_intent_utc: {t_intent!r}",
+                )
+                raise SecureLaunchError("Fake durable ledger proof: missing t_spawn_intent_utc")
+
+            self._durable_ledger_verified = True
+            self._durable_ledger_proof = dict(durable_ledger_proof)
+        elif require_durable_ledger:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                "Durable ledger commit proof is required by policy but was not provided",
+            )
+            raise SecureLaunchError("Durable ledger commit proof is required (require_durable_ledger=True)")
+        else:
+            self._durable_ledger_verified = False
+            self._durable_ledger_proof = None
+
         self._transition(
             SecureLaunchState.INTENT_COMMITTED,
-            details=f"case_id={case_id}, slice_name={slice_name}",
+            details=f"case_id={case_id_clean}, slice_name={slice_name_clean}, durable_verified={self._durable_ledger_verified}",
         )
 
     def pin_cgroup_identity(self, cgroup_identity: Any) -> None:
@@ -598,10 +804,17 @@ class SecureLaunchProtocol:
             )
             raise CgroupIdentityMismatchError("Pre-spawn cgroup identity cannot be None")
 
+        try:
+            pinned_tuple = _extract_cgroup_identity_tuple(cgroup_identity)
+        except CgroupIdentityMismatchError as exc:
+            self._fail_closed(SecureLaunchState.BLOCKED_IDENTITY_MISMATCH, str(exc))
+            raise
+
         self._pinned_identity = cgroup_identity
+        self._pinned_tuple = pinned_tuple
         self._transition(
             SecureLaunchState.CGROUP_IDENTITY_PINNED,
-            details=f"ino={getattr(cgroup_identity, 'cgroup_ino', None)}",
+            details=f"ino={pinned_tuple[2]}, mount_id={pinned_tuple[1]}, boot_id={pinned_tuple[0]}",
         )
 
     def verify_limits(
@@ -609,8 +822,14 @@ class SecureLaunchProtocol:
         memory_max_verified: bool,
         swap_max_verified: bool,
         pids_max_verified: bool | None = None,
+        *,
+        require_pids_limit: bool = True,
     ) -> None:
-        """Step 3: Verify configured cgroup limits on disk prior to launch (NORM-03 / F-007)."""
+        """Step 3: Verify configured cgroup limits on disk prior to launch (NORM-03 / F-007).
+        
+        Under protected flow (require_pids_limit=True, default), pids_max_verified MUST be True.
+        pids_max_verified=None or False in protected flow triggers fail-closed BLOCKED_PRE_ADMISSION_ERROR.
+        """
         self._check_not_blocked("verify_limits")
         if self._state != SecureLaunchState.CGROUP_IDENTITY_PINNED:
             raise SecureLaunchTransitionError(
@@ -624,12 +843,22 @@ class SecureLaunchProtocol:
             )
             raise SecureLaunchError("Required memory limits not verified prior to launch")
 
-        if pids_max_verified is False:
-            self._fail_closed(
-                SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
-                "pids.max verification failed under F-007",
-            )
-            raise SecureLaunchError("Required pids.max limit not verified prior to launch (F-007)")
+        if require_pids_limit:
+            if pids_max_verified is not True:
+                self._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    f"pids.max verification required under F-007 in protected flow (got {pids_max_verified!r})",
+                )
+                raise SecureLaunchError(
+                    f"Required pids.max limit not verified prior to launch (F-007, got {pids_max_verified!r})"
+                )
+        else:
+            if pids_max_verified is False:
+                self._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    "pids.max verification failed under F-007",
+                )
+                raise SecureLaunchError("Required pids.max limit not verified prior to launch (F-007)")
 
         self._transition(SecureLaunchState.LIMITS_VERIFIED, details="Limits verified on disk")
 
@@ -682,15 +911,32 @@ class SecureLaunchProtocol:
         observed_identity: Any | None = None,
         starttime: int | None = None,
     ) -> None:
-        """Step 5: Verify kernel admission of PID into cgroup.procs before releasing barrier (NORM-04)."""
+        """Step 5: Verify kernel admission of PID into cgroup.procs before releasing barrier (NORM-04).
+        
+        Strict Fail-Closed Invariants:
+        1. Process handle must exist and be alive.
+        2. pid must strictly match self._handle.pid.
+        3. starttime is mandatory, must be positive, and must strictly match self._handle.starttime
+           to prevent PID reuse.
+        4. observed_identity is mandatory and full tuple (boot_id, mount_id, cgroup_ino, nonce)
+           must strictly match pinned identity (NORM-03).
+        5. pid must appear in observed_cgroup_procs.
+        """
         self._check_not_blocked("verify_admission")
         if self._state != SecureLaunchState.LAUNCH_REQUESTED:
             raise SecureLaunchTransitionError(
                 f"verify_admission requires LAUNCH_REQUESTED state, current is '{self._state.value}'"
             )
 
-        # Check process liveness
-        if self._handle is not None and not self._handle.is_alive:
+        # 1. Process handle and liveness check
+        if self._handle is None:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                "Process handle missing during admission verification",
+            )
+            raise SecureLaunchError("Process handle missing during admission verification")
+
+        if not self._handle.is_alive:
             self._fail_closed(
                 SecureLaunchState.BLOCKED_UNADMITTED_CRASH,
                 f"Worker PID {pid} died before admission verification (returncode={self._handle.returncode})",
@@ -699,7 +945,64 @@ class SecureLaunchProtocol:
                 f"Worker PID {pid} died prematurely before admission (NORM-04, NORM-05)"
             )
 
-        # Verify PID presence in cgroup.procs readback
+        # 2. Strict PID matching (PID reuse / handle mismatch prevention)
+        if pid != self._handle.pid:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_WRONG_CGROUP,
+                f"PID mismatch: handle PID {self._handle.pid} != admission PID {pid} (PID spoofing/reuse prevention)",
+            )
+            raise WrongCgroupError(
+                f"PID mismatch: handle PID {self._handle.pid} != admission PID {pid}"
+            )
+
+        # 3. Strict starttime verification (PID reuse prevention)
+        if starttime is None or not isinstance(starttime, int) or isinstance(starttime, bool) or starttime <= 0:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_IDENTITY_MISMATCH,
+                f"Missing or invalid starttime in verify_admission: {starttime!r} (PID reuse prevention)",
+            )
+            raise CgroupIdentityMismatchError("Admission verification requires a valid, positive starttime")
+
+        if self._handle.starttime is not None and starttime != self._handle.starttime:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_IDENTITY_MISMATCH,
+                f"starttime mismatch (PID reuse detected): expected {self._handle.starttime}, observed {starttime}",
+            )
+            raise CgroupIdentityMismatchError(
+                f"Process starttime mismatch: expected {self._handle.starttime}, observed {starttime} (PID reuse detected)"
+            )
+
+        # 4. Mandatory observed cgroup identity and full tuple matching (NORM-03)
+        if observed_identity is None:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_IDENTITY_MISMATCH,
+                "observed_identity cannot be None during admission verification (NORM-03)",
+            )
+            raise CgroupIdentityMismatchError("Admission verification requires observed cgroup identity (NORM-03)")
+
+        if self._pinned_tuple is None:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_IDENTITY_MISMATCH,
+                "Protocol lacks pinned cgroup identity tuple",
+            )
+            raise CgroupIdentityMismatchError("Protocol lacks pinned cgroup identity tuple")
+
+        try:
+            observed_tuple = _extract_cgroup_identity_tuple(observed_identity)
+        except CgroupIdentityMismatchError as exc:
+            self._fail_closed(SecureLaunchState.BLOCKED_IDENTITY_MISMATCH, str(exc))
+            raise
+
+        if observed_tuple != self._pinned_tuple:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_IDENTITY_MISMATCH,
+                f"Cgroup identity tuple mismatch (NORM-03): pinned {self._pinned_tuple} vs observed {observed_tuple}",
+            )
+            raise CgroupIdentityMismatchError(
+                f"Cgroup identity tuple mismatch (NORM-03): pinned {self._pinned_tuple} != observed {observed_tuple}"
+            )
+
+        # 5. Verify PID presence in cgroup.procs readback
         procs_str = [str(p).strip() for p in observed_cgroup_procs]
         if str(pid) not in procs_str:
             self._fail_closed(
@@ -708,29 +1011,22 @@ class SecureLaunchProtocol:
             )
             raise WrongCgroupError(f"PID {pid} admission readback verification failed")
 
-        # Verify cgroup identity tuple consistency (NORM-03)
-        if self._pinned_identity is not None and observed_identity is not None:
-            pinned_ino = getattr(self._pinned_identity, "cgroup_ino", None)
-            obs_ino = getattr(observed_identity, "cgroup_ino", None)
-            if pinned_ino != obs_ino:
-                self._fail_closed(
-                    SecureLaunchState.BLOCKED_IDENTITY_MISMATCH,
-                    f"cgroup_ino mismatch: pinned {pinned_ino} vs observed {obs_ino}",
-                )
-                raise CgroupIdentityMismatchError("Admission cgroup inode mismatch (path ABA risk)")
-
         self._admitted_pid = pid
         self._transition(
             SecureLaunchState.ADMISSION_VERIFIED,
-            details=f"admitted_pid={pid}, starttime={starttime}",
+            details=f"admitted_pid={pid}, starttime={starttime}, identity_tuple={observed_tuple}",
         )
 
     def authorize_start(self) -> None:
         """Step 6: Authorize transmission of START / release of pre-exec barrier.
         
         Strict Fail-Closed Rule:
-        START is authorized IF AND ONLY IF current state is ADMISSION_VERIFIED.
-        Under ANY other state or any blocked failure, this method raises and refuses to authorize.
+        1. START is authorized IF AND ONLY IF current state is ADMISSION_VERIFIED.
+        2. Legacy/non-atomic backend (LegacyPopenLaunchBackend) is STRICTLY PROHIBITED
+           from issuing START.
+        3. If release_barrier() raises an exception or returns False, the protocol
+           locks in BLOCKED_PRE_ADMISSION_ERROR and START is NEVER authorized.
+        4. If durable ledger was required and not verified, START is rejected.
         """
         self._check_not_blocked("authorize_start")
         if self._state != SecureLaunchState.ADMISSION_VERIFIED:
@@ -739,6 +1035,25 @@ class SecureLaunchProtocol:
                 f"must be ADMISSION_VERIFIED"
             )
 
+        # Enforce rejection of legacy/non-atomic backends
+        if not getattr(self._backend, "is_authorized_for_start", False) or self._backend.mode == LaunchMode.LEGACY_POPEN:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                f"Backend '{self._backend.mode.value}' is legacy/non-atomic and strictly prohibited from issuing START (A1-F-006: OPEN/BLOCKED)",
+            )
+            raise SecureLaunchError(
+                f"START authorization rejected: backend '{self._backend.mode.value}' is legacy/non-atomic; "
+                "START requires an explicitly authorized secure synthetic backend"
+            )
+
+        # Enforce durable ledger commit if required
+        if self._require_durable_ledger and not self._durable_ledger_verified:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                "Durable ledger commit not verified; refusing START authorization",
+            )
+            raise SecureLaunchError("START authorization rejected: durable ledger commit was not verified")
+
         if self._handle is not None and not self._handle.is_alive:
             self._fail_closed(
                 SecureLaunchState.BLOCKED_UNADMITTED_CRASH,
@@ -746,9 +1061,23 @@ class SecureLaunchProtocol:
             )
             raise PreAdmissionCrashError("Process died before START token could be delivered")
 
-        # Release barrier in backend
+        # Release barrier in backend with fail-closed exception & False check
         if self._handle is not None:
-            self._backend.release_barrier(self._handle)
+            try:
+                barrier_ok = self._backend.release_barrier(self._handle)
+            except Exception as exc:
+                self._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    f"Pre-exec barrier release raised exception: {exc}",
+                )
+                raise SecureLaunchError(f"Pre-exec barrier release failed with exception: {exc}") from exc
+
+            if not barrier_ok:
+                self._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    "Pre-exec barrier release returned False; barrier could not be released",
+                )
+                raise SecureLaunchError("Pre-exec barrier release returned False; START aborted")
 
         self._transition(SecureLaunchState.START_AUTHORIZED, details="START authorized and transmitted")
 
