@@ -4,6 +4,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
+- [ ] [M3/WP7][A1] 12 açık riskin sınıflandırılması ve sentetik kapanış planı (Issue #133; `docs/m3/WP7_A1_RISK_DISPOSITION_PLAN.md`; Taslak PR; 12 risk sınıflandırıldı, kod değiştirilmedi, testler `NOT_RUN`, A1 statüsü `PENDING_INDEPENDENT_AUDIT_AND_HUMAN_APPROVAL`, A2–A5 yetkisiz)
 - [ ] [M3/WP7] PR #126 / #128 / #130 Bağımsız Denetim ve Audit Hazırlığı (Issue #131; `docs/m3/WP7_A1_INDEPENDENT_AUDIT_READINESS_REPORT.md`; Taslak PR; A1 PENDING_INDEPENDENT_AUDIT_AND_HUMAN_APPROVAL, dış denetim NOT_PERFORMED, F-006 OPEN/BLOCKED, F-007 REWORK, 35 OS NOT_RUN, A2–A5 NOT_AUTHORIZED, NORM-06/recovery BLOCKED, DEC-0025 UNVERIFIED; bağımsız denetçi ve insan operatör onayı bekleniyor)
 - [ ] [M3/WP7] A1 Kapsamlı Nihai Güvenlik Mimarisi Karar Paketi ve Bulgular Değerlendirmesi (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md`; A1 statüsü `PENDING_INDEPENDENT_AUDIT_AND_HUMAN_APPROVAL`; bağımsız dış denetçi ve insan operatör onayı bekleniyor; A2–A5 yetkisiz; M3/NORM-06 BLOCKED; 35 negatif/OS test NOT_RUN)
 - [ ] [P4/R3] Tek operatör kontrollü pilot UAT rehberi ve kabul kanıtları (Issue #97; Taslak PR; insan UAT `NOT_RUN`; merge edilmedi; ChatGPT incelemesi ve insan UAT bekleniyor)
