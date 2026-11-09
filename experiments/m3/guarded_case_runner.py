@@ -129,6 +129,8 @@ def _decide_case_internal(
         raise GuardedCaseRunnerError("Unknown RSS telemetry evidence state")
     if guard.memory_peak_evidence_state not in {"VALID", "INVALID", "UNAVAILABLE"}:
         raise GuardedCaseRunnerError("Unknown memory.peak evidence state")
+    if guard.pids_events_evidence_state not in {"VALID", "INVALID", "UNAVAILABLE", "PARTIAL"}:
+        raise GuardedCaseRunnerError("Unknown pids.events evidence state")
 
     valid_memory = guard.memory_events_evidence_state == "VALID"
     if valid_memory and (
@@ -141,6 +143,15 @@ def _decide_case_internal(
         raise GuardedCaseRunnerError("INVALID memory.events lacks integrity detail")
     if not valid_memory and (guard.oom_delta is not None or guard.oom_kill_delta is not None):
         raise GuardedCaseRunnerError("Invalid memory.events cannot carry verified deltas")
+
+    valid_pids = guard.pids_events_evidence_state == "VALID"
+    if valid_pids and (
+        type(guard.pids_max_delta) is not int or guard.pids_max_delta < 0
+        or guard.pids_events_integrity_error is not None
+    ):
+        raise GuardedCaseRunnerError("Contradictory VALID pids.events evidence")
+    if guard.pids_events_evidence_state == "INVALID" and guard.pids_events_integrity_error is None:
+        raise GuardedCaseRunnerError("INVALID pids.events lacks integrity detail")
 
     if guard.rss_telemetry_evidence_state == "VALID" and (
         type(guard.rss_peak_bytes) is not int
@@ -186,8 +197,16 @@ def _decide_case_internal(
         and (guard.t_start - guard.t_spawn) > 5.0
     )
     startup_failed = guard.t_start is None or startup_timed_out
+    pids_limit_breached = bool(
+        guard.pids_limit_breached
+        or (guard.pids_max_delta is not None and guard.pids_max_delta > 0)
+    )
     has_infrastructure_fault = (
-        startup_failed or not valid_all_telemetry or guard.cleanup_error is not None
+        startup_failed
+        or not valid_all_telemetry
+        or guard.cleanup_error is not None
+        or pids_limit_breached
+        or (guard.pids_events_evidence_state == "INVALID")
     )
 
     if rss_peak_bytes is not _UNSET:
@@ -346,6 +365,7 @@ def _decide_case_internal(
         or guard.watchdog_triggered
         or guard.rss_kill_triggered
         or guard.rss_limit_exceeded
+        or pids_limit_breached
     ):
         raise GuardedCaseRunnerError("Successful guard carries failure evidence")
 
@@ -360,6 +380,11 @@ def _decide_case_internal(
     peak_error = guard.memory_peak_integrity_error or (
         None if valid_memory_peak else f"memory.peak evidence {guard.memory_peak_evidence_state}"
     )
+    pids_error = guard.pids_events_integrity_error or (
+        f"PID limit breached (pids.events max delta={guard.pids_max_delta})"
+        if pids_limit_breached
+        else None
+    )
     errors = [
         x
         for x in (
@@ -367,6 +392,7 @@ def _decide_case_internal(
             memory_error,
             rss_error,
             peak_error,
+            pids_error,
             guard.cleanup_error,
             ipc_error,
         )
@@ -480,8 +506,8 @@ def _decide_case_internal(
         oracle=oracle,
         causality=effective_causality,
         infrastructure=InfrastructureEvidence(
-            cleanup_failed=guard.cleanup_error is not None,
-            cleanup_error_message=error_detail if guard.cleanup_error else None,
+            cleanup_failed=guard.cleanup_error is not None or pids_limit_breached,
+            cleanup_error_message=error_detail if (guard.cleanup_error or pids_limit_breached) else None,
         ),
     )
     if (

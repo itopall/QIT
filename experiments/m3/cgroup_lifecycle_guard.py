@@ -190,7 +190,7 @@ class CgroupGuardConfig:
     expected_memory_max: int = EXPECTED_MEMORY_MAX
     expected_swap_max: int = EXPECTED_MEMORY_SWAP_MAX
     expected_pids_max: int | None = None
-    enforce_pids_limit: bool = False
+    enforce_pids_limit: bool | None = None
     startup_timeout_s: float = DEFAULT_STARTUP_TIMEOUT_S
     reap_timeout_s: float = DEFAULT_REAP_TIMEOUT_S
     kill_timeout_s: float = DEFAULT_KILL_TIMEOUT_S
@@ -200,6 +200,15 @@ class CgroupGuardConfig:
     require_spawn_intent: bool = True
     enforce_cgroup2: bool = True
     allow_cgroup_kill: bool = False
+
+    def __post_init__(self) -> None:
+        """Fail-closed configuration consistency checks for F-007.
+
+        If expected_pids_max is explicitly configured, enforce_pids_limit defaults to True
+        to prevent silent bypass in guarded execution.
+        """
+        if self.enforce_pids_limit is None:
+            object.__setattr__(self, "enforce_pids_limit", self.expected_pids_max is not None)
 
 
 @dataclass(frozen=True)
@@ -623,14 +632,6 @@ class CgroupV2LifecycleGuard:
         if not mem_events.exists():
             try:
                 mem_events.write_text("oom 0\noom_kill 0\n", encoding="utf-8")
-            except OSError:
-                pass
-
-        # Initialize mock pids.events on simulated/test filesystems if not present (F-007)
-        pids_events = slice_dir / "pids.events"
-        if not pids_events.exists():
-            try:
-                pids_events.write_text("max 0\n", encoding="utf-8")
             except OSError:
                 pass
 
@@ -2361,11 +2362,17 @@ class CgroupV2LifecycleGuard:
                 )
 
             t_end = self._time()
+            if raise_on_error and pids_limit_breached:
+                raise CgroupLimitError(
+                    f"PID limit exceeded: pids.events max counter incremented (delta={pids_max_delta})"
+                )
+
             success = (
                 exit_code == 0
                 and not watchdog_triggered
                 and not rss_kill_triggered
                 and not rss_limit_exceeded
+                and not pids_limit_breached
             )
 
             return GuardedExecutionResult(
@@ -2381,7 +2388,11 @@ class CgroupV2LifecycleGuard:
                     else (
                         f"Supervisor RSS limit exceeded ({rss_peak_bytes} >= {self.config.rss_ceiling_bytes if self.config.rss_ceiling_bytes is not None else self.config.expected_memory_max} bytes)"
                         if (rss_kill_triggered or rss_limit_exceeded)
-                        else f"Worker exited with non-zero code {exit_code}"
+                        else (
+                            f"PID limit exceeded: pids.events max counter incremented (delta={pids_max_delta})"
+                            if pids_limit_breached
+                            else f"Worker exited with non-zero code {exit_code}"
+                        )
                     )
                 ),
                 startup_duration_s=startup_duration,

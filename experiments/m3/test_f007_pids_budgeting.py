@@ -25,9 +25,19 @@ from experiments.m3.cgroup_lifecycle_guard import (
     CgroupGuardError,
     CgroupLimitError,
     CgroupV2LifecycleGuard,
+    GuardedExecutionResult,
     LifecycleStage,
     PidsEventsIntegrityError,
     compute_pids_budget,
+)
+from experiments.m3.guarded_case_runner import (
+    GuardedCaseRunnerError,
+    decide_synthetic_case_for_test,
+)
+from experiments.m3.budget_decision_engine import (
+    OracleEvidence,
+    SubStatus,
+    TerminalStatus,
 )
 
 
@@ -98,6 +108,13 @@ def test_config_expected_pids_max_default_none_not_forced() -> None:
     cfg = CgroupGuardConfig()
     assert cfg.expected_pids_max is None
     assert cfg.enforce_pids_limit is False
+
+
+def test_config_expected_pids_max_enables_enforce_pids_limit_automatically() -> None:
+    """Configuring expected_pids_max automatically sets enforce_pids_limit=True to prevent silent bypass."""
+    cfg = CgroupGuardConfig(expected_pids_max=10)
+    assert cfg.expected_pids_max == 10
+    assert cfg.enforce_pids_limit is True
 
 
 def test_config_enforce_pids_limit_without_budget_fails_closed(mock_guard_env: dict[str, Any]) -> None:
@@ -318,34 +335,64 @@ def test_guarded_worker_captures_pids_telemetry_in_mock_env(mock_guard_env: dict
     assert res.pids_events_integrity_error is None
 
 
-def test_guarded_worker_detects_pids_limit_breached(mock_guard_env: dict[str, Any]) -> None:
-    """When pids.events max increments during execution, pids_limit_breached is set True."""
-    slice_name = "test_pids_breach"
-    slice_dir = mock_guard_env["root"] / slice_name
-    slice_dir.mkdir(parents=True, exist_ok=True)
-    (slice_dir / "cgroup.procs").write_text("", encoding="utf-8")
-    (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
-    (slice_dir / "memory.events").write_text("oom 0\noom_kill 0\n", encoding="utf-8")
-    (slice_dir / "pids.events").write_text("max 0\n", encoding="utf-8")
+def test_create_slice_directory_does_not_create_kernel_pids_events(mock_guard_env: dict[str, Any]) -> None:
+    """create_slice does NOT attempt to create kernel-managed pids.events file on filesystem."""
+    guard, _ = mock_guard_env["make_guard"]()
+    slice_name = "test_no_synthetic_pids_events"
+    slice_dir = guard.create_slice(slice_name)
+    assert slice_dir.exists()
+    assert not (slice_dir / "pids.events").exists()
 
-    proc = FakeProcess(pid=50002, exit_code=0)
 
-    # When worker runs, simulate kernel incrementing pids.events max due to fork-bomb / thread exhaustion
-    def on_communicate() -> None:
-        (slice_dir / "pids.events").write_text("max 14\n", encoding="utf-8")
+def test_guarded_worker_detects_pids_limit_breached_and_fails(mock_guard_env: dict[str, Any]) -> None:
+    """When pids.events max increments during execution, execution fails and breaches limit."""
+    slice_name_raise = "test_pids_breach_raise"
+    slice_dir_raise = mock_guard_env["root"] / slice_name_raise
+    slice_dir_raise.mkdir(parents=True, exist_ok=True)
+    (slice_dir_raise / "cgroup.procs").write_text("", encoding="utf-8")
+    (slice_dir_raise / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir_raise / "memory.events").write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+    (slice_dir_raise / "pids.events").write_text("max 0\n", encoding="utf-8")
 
-    proc.on_communicate_callback = on_communicate
+    proc_raise = FakeProcess(pid=50002, exit_code=0)
 
-    guard, _ = mock_guard_env["make_guard"](proc=proc)
+    def on_communicate_raise() -> None:
+        (slice_dir_raise / "pids.events").write_text("max 14\n", encoding="utf-8")
 
-    res = guard.run_guarded_worker(slice_name, raise_on_error=True)
+    proc_raise.on_communicate_callback = on_communicate_raise
+    guard_raise, _ = mock_guard_env["make_guard"](proc=proc_raise)
 
+    # 1. raise_on_error=True raises CgroupLimitError fail-closed
+    with pytest.raises(CgroupLimitError, match="PID limit exceeded: pids.events max counter incremented"):
+        guard_raise.run_guarded_worker(slice_name_raise, raise_on_error=True)
+
+    # 2. raise_on_error=False records failure outcome and telemetry
+    slice_name_no_raise = "test_pids_breach_no_raise"
+    slice_dir_no_raise = mock_guard_env["root"] / slice_name_no_raise
+    slice_dir_no_raise.mkdir(parents=True, exist_ok=True)
+    (slice_dir_no_raise / "cgroup.procs").write_text("", encoding="utf-8")
+    (slice_dir_no_raise / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+    (slice_dir_no_raise / "memory.events").write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+    (slice_dir_no_raise / "pids.events").write_text("max 0\n", encoding="utf-8")
+
+    proc_no_raise = FakeProcess(pid=50003, exit_code=0)
+
+    def on_communicate_no_raise() -> None:
+        (slice_dir_no_raise / "pids.events").write_text("max 14\n", encoding="utf-8")
+
+    proc_no_raise.on_communicate_callback = on_communicate_no_raise
+    guard_no_raise, _ = mock_guard_env["make_guard"](proc=proc_no_raise)
+
+    res = guard_no_raise.run_guarded_worker(slice_name_no_raise, raise_on_error=False)
+
+    assert res.success is False
     assert res.pids_events_evidence_state == "VALID"
     assert res.pids_events_baseline == {"max": 0}
     assert res.pids_events_final == {"max": 14}
     assert res.pids_max_delta == 14
     assert res.pids_limit_breached is True
     assert res.pids_events_integrity_error is None
+    assert "PID limit exceeded" in (res.error_message or "")
 
 
 def test_guarded_worker_enforce_pids_limit_with_corrupt_events_fails_closed(
@@ -391,3 +438,89 @@ def test_guarded_worker_enforce_pids_limit_with_corrupt_events_fails_closed(
     assert res.stage_reached == LifecycleStage.FAILED
     assert res.pids_events_evidence_state == "INVALID"
     assert "Invalid key-value entry in 'pids.events'" in (res.pids_events_integrity_error or "")
+
+
+# ==============================================================================
+# 7. Case Decision Engine & Security Policy Enforcement (F-007 / NORM-02)
+# ==============================================================================
+
+
+def test_pids_breach_causes_case_failure_and_blocks_completion() -> None:
+    """pids.events max delta > 0 blocks terminal COMPLETED status and produces FAILED."""
+    oracle = OracleEvidence(oracle_validation_passed=True, is_feasible=True, makespan=10)
+    guard_res = GuardedExecutionResult(
+        slice_name="slice_pids_breach",
+        exit_code=0,
+        stdout_text='{"status": "COMPLETED", "is_feasible": true, "makespan": 10, "c1_duration_ns": 1, "c4_duration_ns": 1, "c5_duration_ns": 1}',
+        stderr_text="",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        success=False,
+        error_message="PID limit exceeded: pids.events max counter incremented (delta=5)",
+        wall_duration_s=1.0,
+        t_spawn=10.0,
+        t_admitted=10.1,
+        t_start=10.2,
+        t_exit=11.0,
+        memory_events_evidence_state="VALID",
+        memory_events_baseline={"oom": 0, "oom_kill": 0},
+        memory_events_final={"oom": 0, "oom_kill": 0},
+        oom_delta=0,
+        oom_kill_delta=0,
+        rss_telemetry_evidence_state="VALID",
+        rss_peak_bytes=100_000_000,
+        pids_events_evidence_state="VALID",
+        pids_events_baseline={"max": 0},
+        pids_events_final={"max": 5},
+        pids_max_delta=5,
+        pids_limit_breached=True,
+    )
+
+    decision = decide_synthetic_case_for_test(
+        guard_res,
+        case_id="case_pids_test",
+        manifest_id="manifest_pids_test",
+        oracle=oracle,
+    )
+
+    # Vaka COMPLETED olamaz; FAILED ve CLEANUP_FAILED olmalıdır
+    assert decision.status is TerminalStatus.FAILED
+    assert decision.sub_status is SubStatus.CLEANUP_FAILED
+    assert "PID limit breached" in (decision.error_message or "")
+
+
+def test_successful_guard_with_pids_breach_evidence_rejected() -> None:
+    """Contradictory state (guard.success=True with pids_limit_breached=True) is rejected fail-closed."""
+    oracle = OracleEvidence(oracle_validation_passed=True, is_feasible=True, makespan=10)
+    guard_res = GuardedExecutionResult(
+        slice_name="slice_contradictory",
+        exit_code=0,
+        stdout_text='{"status": "COMPLETED", "is_feasible": true, "makespan": 10}',
+        stderr_text="",
+        stage_reached=LifecycleStage.CLEANED_UP,
+        success=True,  # Contradictory success
+        wall_duration_s=1.0,
+        t_spawn=10.0,
+        t_admitted=10.1,
+        t_start=10.2,
+        t_exit=11.0,
+        memory_events_evidence_state="VALID",
+        memory_events_baseline={"oom": 0, "oom_kill": 0},
+        memory_events_final={"oom": 0, "oom_kill": 0},
+        oom_delta=0,
+        oom_kill_delta=0,
+        rss_telemetry_evidence_state="VALID",
+        rss_peak_bytes=100_000_000,
+        pids_events_evidence_state="VALID",
+        pids_events_baseline={"max": 0},
+        pids_events_final={"max": 3},
+        pids_max_delta=3,
+        pids_limit_breached=True,
+    )
+
+    with pytest.raises(GuardedCaseRunnerError, match="Successful guard carries failure evidence"):
+        decide_synthetic_case_for_test(
+            guard_res,
+            case_id="case_contradictory",
+            manifest_id="manifest_contradictory",
+            oracle=oracle,
+        )
