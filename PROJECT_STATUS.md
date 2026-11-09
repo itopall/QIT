@@ -4,7 +4,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
-- [ ] [M3/WP7] A1 Kapsamlı Nihai Güvenlik Mimarisi Karar Paketi ve Bulgular Değerlendirmesi (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md`; A1 statüsü `PENDING_INDEPENDENT_AUDIT_AND_HUMAN_APPROVAL`; bağımsız dış denetçi ve insan operatör onayı bekleniyor; A2–A5 yetkisiz; M3/NORM-06 BLOCKED; 35 negatif/OS test NOT_RUN)
+- [ ] [M3/WP7] A1 Kapsamlı Nihai Güvenlik Mimarisi Karar Paketi ve Kabul Kriterleri Kapsam Denetimi (Issue #135; `docs/m3/WP7_A1_ORIGINAL_ACCEPTANCE_GAP_AUDIT.md`; `docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md`; A1 statüsü `PENDING_INDEPENDENT_AUDIT_AND_HUMAN_APPROVAL`; bağımsız dış denetçi ve insan operatör onayı bekleniyor; A2–A5 yetkisiz; M3/NORM-06 BLOCKED; 35 negatif/OS test NOT_RUN)
 - [ ] [P4/R3] Tek operatör kontrollü pilot UAT rehberi ve kabul kanıtları (Issue #97; Taslak PR; insan UAT `NOT_RUN`; merge edilmedi; ChatGPT incelemesi ve insan UAT bekleniyor)
 - [x] [P4/R1] Issue #25 128 MiB/504 kök nedeni, lazy qiskit düzeltmesi ve gerçek HTTP disconnect kanıtı (Issue #94; [Pull Request #95](https://github.com/itopall/QIT/pull/95) — MERGED via Commit `d32ea9520240f83f0d42c64c174acd7afc0c790a`)
 - [x] [P4/S4] Operatör Gantt/What-If iş akışı, kullanılabilirlik ve kontrollü pilot kabul paketi (Issue #92; [Pull Request #93](https://github.com/itopall/QIT/pull/93) — MERGED via Commit `6919d5bc43b31099ae8c85a4d8ad414805781c76`)
