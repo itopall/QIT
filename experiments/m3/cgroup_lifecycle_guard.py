@@ -440,15 +440,12 @@ class CgroupV2LifecycleGuard:
     def is_atomic_admission(self) -> bool:
         """Whether this supervisor provides verified atomic cgroup admission from instruction 0.
 
-        CRITICAL AUDIT NOTICE (A1-F-006): Under the legacy subprocess.Popen flow, processes
-        execute pre-admission host instructions prior to cgroup.procs attachment.
-        This property is strictly False unless backed by an authorized atomic backend with verified OS proof.
-        Mock clone3 has is_atomic=True but has_os_proof=False, and therefore evaluates strictly to False.
+        CRITICAL AUDIT NOTICE (A1-F-006 / Review 2): Under Phase A1, all backends lack empirical OS proof
+        (35 OS tests NOT_RUN; F-006 OPEN/BLOCKED). User-supplied or backend self-declared
+        booleans (including MockClone3LauncherBackend.is_atomic=True or has_os_proof=True)
+        CANNOT produce a genuine security claim. This property is strictly False under A1.
         """
-        if self._launcher_adapter is not None:
-            backend = self._launcher_adapter.backend
-            return bool(getattr(backend, "is_atomic", False) and getattr(backend, "has_os_proof", False))
-        return IS_ATOMIC_ADMISSION
+        return False
 
     @property
     def f006_status(self) -> str:
@@ -2012,24 +2009,37 @@ class CgroupV2LifecycleGuard:
                         "Protection-required live execution requires explicit expected_pids_max budget under F-007"
                     )
 
-            # F-006: Protection-required live executions forbid legacy Popen escape fail-closed
-            if self._require_secure_launch:
-                if self._launcher_adapter is None:
+            # F-006 / Review 2: Reject mock/synthetic adapters before any OS side-effects (slice creation, pidfd, cgroups)
+            if self._launcher_adapter is not None:
+                backend = self._launcher_adapter.backend
+                if backend.mode == LaunchMode.LEGACY_POPEN and not self._launcher_adapter.is_authorized_for_start:
                     raise LegacyLaunchEscapeError(
-                        "Protected execution requires a verified secure launcher adapter; "
-                        "legacy Popen is strictly prohibited (A1-F-006: OPEN/BLOCKED)"
+                        f"Launcher adapter backend '{backend.mode.value}' is not "
+                        "authorized for protected START (A1-F-006: OPEN/BLOCKED)"
+                    )
+                if (
+                    getattr(self._launcher_adapter, "allow_synthetic_mode", False)
+                    or getattr(backend, "is_synthetic_model", False)
+                    or not getattr(backend, "has_os_proof", False)
+                    or self.f006_status == FindingStatus.OPEN_BLOCKED.value
+                ):
+                    raise MockBackendEscalationError(
+                        f"Mock/synthetic launcher adapter '{backend.mode.value}' cannot be executed "
+                        "in live CgroupV2LifecycleGuard: real OS process, pidfd, and cgroup side-effects "
+                        "are prohibited for synthetic mock models (A1-F-006: OPEN/BLOCKED; 35 OS tests NOT_RUN)"
                     )
                 if not self._launcher_adapter.is_authorized_for_start:
                     raise LegacyLaunchEscapeError(
-                        f"Launcher adapter backend '{self._launcher_adapter.backend.mode.value}' is not "
+                        f"Launcher adapter backend '{backend.mode.value}' is not "
                         "authorized for protected START (A1-F-006: OPEN/BLOCKED)"
                     )
-                if not getattr(self._launcher_adapter.backend, "has_os_proof", False):
-                    raise MockBackendEscalationError(
-                        f"Protected execution rejected: launcher backend "
-                        f"'{self._launcher_adapter.backend.mode.value}' is a synthetic mock candidate "
-                        "without empirical OS kernel proof (A1-F-006: OPEN/BLOCKED; 35 OS tests NOT_RUN)"
-                    )
+
+            # F-006: Protection-required live executions forbid legacy Popen escape fail-closed
+            if self._require_secure_launch and self._launcher_adapter is None:
+                raise LegacyLaunchEscapeError(
+                    "Protected execution requires a verified secure launcher adapter; "
+                    "legacy Popen is strictly prohibited (A1-F-006: OPEN/BLOCKED)"
+                )
 
             # 1 & 2: Create Slice
             slice_dir = self.create_slice(slice_name)

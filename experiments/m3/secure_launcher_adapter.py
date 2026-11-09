@@ -278,6 +278,11 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
 
     @property
     def is_authorized_for_start(self) -> bool:
+        # In protected mode (not allow_synthetic_mode), no backend can claim authorization
+        # solely on self-reported booleans without empirical OS proof. Under A1, all backends
+        # lack OS proof (35 OS tests NOT_RUN; F-006 OPEN/BLOCKED).
+        if not self._allow_synthetic_mode:
+            return False
         return getattr(self._backend, "is_authorized_for_start", False)
 
     @property
@@ -311,6 +316,18 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
                 )
             _CONSUMED_RECEIPT_REGISTRY.add(receipt_id)
 
+        # Isolation check: synthetic mode must never target real OS / host cgroup or proc paths
+        if self._allow_synthetic_mode:
+            raw_path_str = str(request.slice_dir)
+            if raw_path_str.startswith("/sys") or raw_path_str.startswith("/proc"):
+                self._protocol._fail_closed(
+                    SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                    f"Mock isolation violation: synthetic mode cannot target real host OS path '{raw_path_str}'",
+                )
+                raise SecureLauncherAdapterError(
+                    f"Mock isolation violation: synthetic mode cannot target real host OS path '{raw_path_str}'"
+                )
+
         # 0. Legacy Escape Check
         # allow_legacy_escape can NEVER provide a security bypass in protected mode (not allow_synthetic_mode)
         if self._backend.mode == LaunchMode.LEGACY_POPEN:
@@ -343,11 +360,22 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
         self._pinned_identity = identity
 
         # Step 3: Verify Limits on Disk (NORM-03 / F-007)
+        # Default expected memory and swap to canonical QIT limit profile (1 GiB memory / 0 swap) if not specified
+        expected_mem = (
+            request.expected_memory_max
+            if request.expected_memory_max is not None
+            else 1073741824
+        )
+        expected_swap = (
+            request.expected_swap_max
+            if request.expected_swap_max is not None
+            else 0
+        )
         mem_ok, swap_ok, pids_ok = self._verify_limits_on_disk(
             request.slice_dir,
             request.pids_max,
-            request.expected_memory_max,
-            request.expected_swap_max,
+            expected_mem,
+            expected_swap,
         )
         self._protocol.verify_limits(
             memory_max_verified=mem_ok,
@@ -460,33 +488,34 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
     def _verify_limits_on_disk(
         self,
         slice_dir: Path,
-        pids_max: int | None,
-        expected_mem: int | None,
-        expected_swap: int | None,
+        pids_max: int | None = None,
+        expected_mem: int | None = None,
+        expected_swap: int | None = None,
+        *,
+        expected_swap_max: int | None = None,
     ) -> tuple[bool, bool, bool]:
+        eff_swap = expected_swap_max if expected_swap_max is not None else expected_swap
         if self._limits_verifier is not None:
             return self._limits_verifier(slice_dir, pids_max)
 
         def _verify_single_limit(filename: str, expected_val: int | None) -> bool:
+            if expected_val is None:
+                # Fail-closed: An explicit expected budget is mandatory; arbitrary positive number is not proof (Review 2 #3)
+                return False
             path = slice_dir / filename
             if not path.is_file():
                 return False
             try:
                 text = path.read_text(encoding="utf-8").strip()
-                if not text:
+                if not text or text == "max":
                     return False
-                if expected_val is not None:
-                    if text == "max":
-                        return False
-                    return int(text) == expected_val
-                # If no expected value specified, file must contain a non-empty numeric limit
-                return text.isdigit()
+                return int(text) == expected_val
             except Exception:
                 return False
 
         mem_ok = _verify_single_limit("memory.max", expected_mem)
-        swap_ok = _verify_single_limit("memory.swap.max", expected_swap)
-        pids_ok = _verify_single_limit("pids.max", pids_max) if pids_max is not None else True
+        swap_ok = _verify_single_limit("memory.swap.max", eff_swap)
+        pids_ok = _verify_single_limit("pids.max", pids_max)
 
         return mem_ok, swap_ok, pids_ok
 
@@ -495,15 +524,20 @@ class SecureLauncherLifecycleAdapter(SecureLauncherAdapterContract):
             st = self._starttime_getter(handle.pid)
             if st is not None:
                 return st
-        if handle.starttime is not None:
-            return handle.starttime
+            if not self._allow_synthetic_mode:
+                raise PIDReuseDetectedError(
+                    "Fail-closed: starttime_getter returned None; self-declared handle.starttime "
+                    "cannot serve as verified OS starttime proof in protected mode (NORM-04)"
+                )
 
         if not self._allow_synthetic_mode:
             raise PIDReuseDetectedError(
-                "Fail-closed: process starttime could not be verified; "
-                "synthetic fallback prohibited in protected mode (NORM-04)"
+                "Fail-closed: starttime verification from OS kernel required in protected mode; "
+                "self-declared handle.starttime fallback is strictly prohibited (NORM-04)"
             )
-        return None
+
+        # Synthetic mock mode ONLY: fallback to handle.starttime
+        return handle.starttime
 
     def _read_cgroup_procs(self, slice_dir: Path, pid: int) -> Sequence[int | str]:
         if self.simulate_wrong_cgroup:
