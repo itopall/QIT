@@ -72,6 +72,7 @@ from experiments.m3.secure_launcher_adapter import (
     MockBackendEscalationError,
     PIDReuseDetectedError,
     SecureLaunchRequest,
+    SecureLaunchRequiredError,
     SecureLaunchResult,
     SecureLauncherAdapterContract,
     SecureLauncherAdapterError,
@@ -167,6 +168,12 @@ class CgroupSecurityError(CgroupGuardError):
     pass
 
 
+class ConfigValidationError(CgroupSecurityError):
+    """Raised when configuration violates normative security policies (e.g. NORM-02)."""
+
+    pass
+
+
 class InitialPopulatedCgroupError(CgroupGuardError):
     """Raised when target cgroup already exists and contains active processes."""
 
@@ -252,11 +259,17 @@ class CgroupGuardConfig:
     require_secure_launch: bool = False
 
     def __post_init__(self) -> None:
-        """Fail-closed configuration consistency checks for F-007.
+        """Fail-closed configuration consistency checks for F-007 and NORM-02.
 
+        - If allow_cgroup_kill is True in protected/cgroup2/A1 configurations, strictly reject under NORM-02.
         - If expected_pids_max is configured, enforce_pids_limit cannot be explicitly set to False to bypass protection.
         - If expected_pids_max is configured and enforce_pids_limit is not specified (None), it defaults to True.
         """
+        if self.allow_cgroup_kill:
+            if self.enforce_cgroup2 or self.require_secure_launch or self.require_spawn_intent or self.expected_pids_max is not None:
+                raise ConfigValidationError(
+                    "allow_cgroup_kill=True is strictly prohibited under NORM-02 fail-closed policy (cgroup.kill bypass rejected)"
+                )
         if self.expected_pids_max is not None:
             if self.enforce_pids_limit is False:
                 raise CgroupLimitError(
@@ -1495,8 +1508,10 @@ class CgroupV2LifecycleGuard:
 
         signal_accepted = False
 
-        # 1. cgroup.kill interface (Linux 5.14+) - ONLY if explicitly allowed by config
+        # 1. cgroup.kill interface (Linux 5.14+) - strictly prohibited in protected mode under NORM-02
         if self.config.allow_cgroup_kill:
+            if self.config.enforce_cgroup2 or self._require_secure_launch or self.config.require_spawn_intent:
+                raise CgroupSecurityError("cgroup.kill execution is strictly prohibited under NORM-02")
             kill_file = slice_dir / "cgroup.kill"
             if kill_file.exists():
                 try:
@@ -1889,7 +1904,7 @@ class CgroupV2LifecycleGuard:
             slice_dir,
             proc=proc,
             slice_name=slice_dir.name,
-            termination_mechanism="CGROUP_KILL" if self.config.allow_cgroup_kill else "PIDFD_SIGNAL",
+            termination_mechanism="PIDFD_SIGNAL",
         )
 
     # --- High-Level Orchestrated Execution ---
@@ -2035,8 +2050,11 @@ class CgroupV2LifecycleGuard:
                     )
 
             # F-006: Protection-required live executions forbid legacy Popen escape fail-closed
-            if self._require_secure_launch and self._launcher_adapter is None:
-                raise LegacyLaunchEscapeError(
+            is_protected_live_run = self._require_secure_launch or (
+                self.config.enforce_cgroup2 and self._delegation_verifier is None
+            )
+            if is_protected_live_run and self._launcher_adapter is None:
+                raise SecureLaunchRequiredError(
                     "Protected execution requires a verified secure launcher adapter; "
                     "legacy Popen is strictly prohibited (A1-F-006: OPEN/BLOCKED)"
                 )

@@ -6,33 +6,65 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 1. Aktif Görev ve Kapsam
 
-- **Aktif Görev Kimliği:** `TASK_P4_R3_SINGLE_OPERATOR_PILOT_UAT`
-- **İlgili GitHub Issue:** [Issue #97](https://github.com/itopall/QIT/issues/97) (`[P4/R3] Tek operatör kontrollü pilot UAT — gerçek kullanım kanıtı ve Issue #66 kabul kapısı`)
-- **Aktif GitHub PR:** P4/R3 Taslak (Draft) PR — `task/p4-r3-single-operator-pilot-uat` dalı; **MERGE EDİLMEDİ**; ChatGPT incelemesi ve insan UAT bekler.
-- **Temel Alınan Git Commit SHA:** `d32ea9520240f83f0d42c64c174acd7afc0c790a` (`origin/main` — PR #95 / P4/R1 merge). Zincir: `6919d5b` (PR #93, P4/S4) → `d32ea95` (PR #95, P4/R1).
-- **İlişkili kayıtlar:**
-  - [Issue #66](https://github.com/itopall/QIT/issues/66) — pilot kapısı **OPEN**, durum **`CONDITIONAL`** (G11 insan UAT `NOT_RUN`).
-  - [Issue #96](https://github.com/itopall/QIT/issues/96) — OpenBLAS düşük `RLIMIT_AS` artık riski **OPEN**.
-  - [Issue #25](https://github.com/itopall/QIT/issues/25) — **CLOSED** (PR #95).
-- **Kapsam ve Sınırlar:** `127.0.0.1`, tek Uvicorn worker, en fazla 2 solver alt süreci, 512 MiB `RLIMIT_AS` (alt sınır 128 MiB), 30 s / 120 s. Gerçek veri, ERP, dış ağ, ücretli API, QPU yok. Kuantum avantajı iddiası **YOKTUR**.
+- **Aktif Görev Kimliği:** `TASK_M3_WP7_A1_REWORK_FOUR_FIXES`
+- **İlgili GitHub Issue:** [Issue #137](https://github.com/itopall/QIT/issues/137) (`[M3/WP7][A1] Mevcut PR #126/#128/#130 için onaylı dört minimal REWORK — kapsam donduruldu`)
+- **İlişkili Önceki Kayıtlar:** [Issue #135](https://github.com/itopall/QIT/issues/135) / Draft [PR #136](https://github.com/itopall/QIT/pull/136) (`docs/m3/WP7_A1_ORIGINAL_ACCEPTANCE_GAP_AUDIT.md`)
+- **İlgili Pull Request Zinciri:**
+  - [PR #126](https://github.com/itopall/QIT/pull/126) (`task/123-m3-wp7-f007-pids-budgeting` — F-007 cgroup pids.max bütçelemesi ve telemetrisi) — **DRAFT, MERGE EDİLMEDİ**
+  - [PR #128](https://github.com/itopall/QIT/pull/128) (`task/123-m3-wp7-f006-secure-launch` — A1-F-006 güvenli başlatma protokolü ve fail-closed durum makinesi) — **DRAFT, MERGE EDİLMEDİ**
+  - [PR #130](https://github.com/itopall/QIT/pull/130) (`task/129-m3-wp7-f006-secure-launcher-interface` — güvenli launcher entegrasyon arayüzü ve sentetik kontrat testleri) — **DRAFT, MERGE EDİLMEDİ**
+- **Kapsam ve Sınırlar:** Yeni A1-S1..S5 veya yeni özellik **YOKTUR**. Gerçek cgroup/OS/kernel/root/sudo/systemd/UID/GID/mount/ACL/worker/launcher, clone3, SQLite migration, recovery kesinlikle **YOKTUR**. Yalnızca statik analiz, sentetik mock modeller ve unit regresyon testleri.
 
 ---
 
-## 2. P4/R3 Teslimleri
+## 2. Onaylı Dört Minimal REWORK Düzeltmesi
 
-1. **Tek operatör UAT rehberi ve doldurulabilir kabul matrisi:** [`docs/PILOT_SINGLE_OPERATOR_UAT_TR.md`](docs/PILOT_SINGLE_OPERATOR_UAT_TR.md) — UAT-01…17 (kurulum, fixture çözümü, dosya yükleme, hata mesajları, FEASIBLE/OPTIMAL, Gantt, CSV, What-If, karşılaştırma, hatalı giriş, 503, 504, 507, iptal, yerel erişim/redaksiyon, rollback). Her satırda `EXPECTED`, `ACTUAL`, insan durumu (`NOT_RUN`), ajan sütunu (`AUTOMATED_PASS`/`UNVERIFIED`), kanıt, tarih, git SHA. `READY / CONDITIONAL / BLOCKED` karar kuralları; güncel karar **`CONDITIONAL`**.
-2. **Ajan smoke kanıtı:** [`reports/p4_r3_pilot_uat_smoke_evidence.json`](reports/p4_r3_pilot_uat_smoke_evidence.json) — gerçek uvicorn (`scripts/start_local.py`) üzerinde rehber yardımcı komutları birebir çalıştırıldı: A 260 / B 170 / C 105 / D 30.0 `OPTIMAL`; E 422; F, G 400; büyük fixture 1 s → `FEASIBLE` (≠ `PROVEN_OPTIMAL`); What-If A/CNC_02 260→630; 503 (`MAX_ACTIVE=1`), 504 (2 s), 507 (128 MiB); istemci kesmesinde worker temizliği.
-3. **Yeni sentetik fixture:** `fixtures/pilot_uat/pilot_large_feasible_120x8.json` (seed 97).
-4. **Doküman düzeltmeleri:** `docs/OPERATOR_UAT_GUIDE.md` — Senaryo D için `objective` parametresi zorunluluğu (verilmezse makespan 115); UAT-07 What-If'in fixture A için API ile yapılabildiği (web paneli fixture JSON'u yüklemez).
-5. **Regresyon testi:** `tests/test_p4_r3_single_operator_uat.py` (5 test).
+1. **PR #128 Stacked Base (PASS):**
+   - GitHub REST API aracılığıyla PR #128 hedef dalı (base) `main` yerine `task/123-m3-wp7-f007-pids-budgeting` (PR #126) yapıldı.
+   - PR #130 base'i `task/123-m3-wp7-f006-secure-launch` (PR #128) olarak korundu.
+   - Zincir: `main` → PR #126 → PR #128 → PR #130.
+   - Hiçbir PR merge edilmedi, dal geçmişi zorla değiştirilmedi (`--force` kullanılmadı).
 
-**Bilinen gözlem (kod değişikliği yapılmadı):** İstemci kesmesinde sunucu logunda `CancelledError` traceback'i görünüyor; istemciye veri gitmiyor. Rehberde operatöre not edildi.
+2. **PR #130 Korumalı Başlatma Fail-Closed (PASS):**
+   - `experiments/m3/secure_launcher_adapter.py` içinde `SecureLaunchRequiredError` (miras: `LegacyLaunchEscapeError`) tanımlandı.
+   - `experiments/m3/cgroup_lifecycle_guard.py` (`run_guarded_worker`) içinde korumalı canlı yürütme modunda (`require_secure_launch` veya `enforce_cgroup2=True` ve delegasyon verifier yokluğu) launcher adapter bulunmadığında sessiz legacy `Popen` fallback'i engellendi, `SecureLaunchRequiredError` fırlatıldı.
+   - `experiments/m3/guarded_case_runner.py` (`execute_guarded_case`) içinde korumalı vaka yürütmelerinde adapter yokluğu fail-closed `GuardedCaseRunnerError` ile durduruldu.
+   - `enforce_pids_limit=True` otomatik olarak korumalı moda eşittir varsayımı yapılmadı; sentetik birim testlerinin geriye dönük uyumluluğu korundu.
+   - Mock backend'lerin canlı cgroup/OS yetkisi kazanması `MockBackendEscalationError` ile yasaklandı; F-006 `OPEN/BLOCKED`.
 
-**NOT_RUN:** İnsan UAT UAT-01…17; gerçek CP-SAT hesaplaması sırasında disconnect için otomatik regresyon testi (G3b mock worker kullanır); farklı bağımlılık sürümlerinde 128 MiB davranışı (Issue #96).
+3. **NORM-02 Mutlak Yasak (PASS):**
+   - `experiments/m3/cgroup_lifecycle_guard.py` içinde `ConfigValidationError` tanımlandı.
+   - `CgroupGuardConfig.__post_init__` içinde korumalı/A1 modda `allow_cgroup_kill=True` seçeneği `ConfigValidationError` ile fail-closed reddedildi.
+   - `kill_cgroup_processes` içinde korumalı modda `cgroup.kill` çağrısı `CgroupSecurityError` ile engellendi.
+   - `cgroup_lifecycle_guard.py` içinde `os.killpg` kesinlikle bulunmamaktadır; `cgroup.kill` ve `os.killpg` geri dönüşü imkansız kılındı.
+   - Hedefli `pidfd` ve `starttime` doğrulama akışı muhafaza edildi.
+   - `experiments/m3/test_f006_secure_launcher_interface.py` içine 6 yeni sentetik regresyon testi eklendi.
+
+4. **Kanonik Durum Belgeleri Senkronizasyonu (PASS):**
+   - `PROJECT_STATUS.md`, `PROJECT_STATE.md`, `SESSION_HANDOFF.md` belgeleri Issue #135, Issue #137, PR #126/#128/#130 ve dondurulan A1 kilitleriyle senkronize edildi.
 
 ---
 
-## 3. Sıradaki Somut Adım ve Bekleyen Onaylar
+## 3. Sabit Kilitler ve İcra Kuralları
 
-1. İnsan operatör `docs/PILOT_SINGLE_OPERATOR_UAT_TR.md` rehberini kendi bilgisayarında yürütür ve matrisi doldurur; sonucu Issue #66'ya yorum olarak ekler.
-2. ChatGPT Draft PR'ı inceler. Merge yalnızca insan operatörün açık onayıyla; ajan merge etmez, Issue #66'yı kapatmaz, pilotu `READY` ilan etmez.
+- **A1 Statüsü:** `PENDING_INDEPENDENT_AUDIT_AND_HUMAN_APPROVAL`
+- **F-006:** `OPEN/BLOCKED`
+- **F-007:** `OPEN/REWORK`
+- **35 Gerçek OS Testi:** `NOT_RUN`
+- **M3/NORM-06 / Kurtarma (Recovery):** `BLOCKED`
+- **DEC-0025:** `UNVERIFIED_LOCAL_INPUT`
+- **A2–A5:** `NOT_AUTHORIZED`
+- **PR Statüleri:** PR #126, PR #128, PR #130 Draft kalır; hiçbir PR merge edilmez. Bağımsız dış güvenlik denetimi ve nihai insan operatör onayı beklenir.
+
+---
+
+## 4. Test ve Doğrulama Kanıtı
+
+- **WP7 Çekirdek Test Paketi:**
+  `python3 -m pytest experiments/m3/test_f007_pids_budgeting.py experiments/m3/test_f006_secure_launch.py experiments/m3/test_f006_secure_launcher_interface.py experiments/m3/test_cgroup_lifecycle_guard.py experiments/m3/test_guarded_case_runner.py`
+  - Sonuç: **358 passed in 1.21s** (0 FAILED).
+- **M3 Sentetik Test Paketi:**
+  `python3 -m pytest experiments/m3/ --ignore=experiments/m3/test_l2_acceptance.py`
+  - Sonuç: **1893 passed in 38.44s** (0 FAILED).
+- **Gerçek OS İzolasyonu:**
+  - 35 OS / root delegasyon testi dokunulmamış ve `NOT_RUN` bırakıldı (`test_l2_acceptance.py`).

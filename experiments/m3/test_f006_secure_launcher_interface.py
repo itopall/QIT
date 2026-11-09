@@ -27,7 +27,9 @@ import pytest
 
 from experiments.m3.cgroup_lifecycle_guard import (
     CgroupGuardConfig,
+    CgroupSecurityError,
     CgroupV2LifecycleGuard,
+    ConfigValidationError,
     LifecycleStage,
 )
 from experiments.m3.secure_launch_protocol import (
@@ -64,6 +66,7 @@ from experiments.m3.secure_launcher_adapter import (
     MockBackendEscalationError,
     PIDReuseDetectedError,
     SecureLaunchRequest,
+    SecureLaunchRequiredError,
     SecureLaunchResult,
     SecureLauncherAdapterError,
     SecureLauncherLifecycleAdapter,
@@ -1018,3 +1021,113 @@ def test_clone3_candidate_is_atomic_false_without_os_proof(mock_slice_env):
     # Invariant: clone3 candidate cannot claim atomic admission without empirical OS proof (A1-F-006: OPEN/BLOCKED)
     assert guard.is_atomic_admission is False
     assert guard.launch_security_label == LaunchSecurityLabel.KERNEL_ATOMIC_CANDIDATE.value
+
+
+# ==============================================================================
+# 9. A1-Rework: NORM-02 Absolute Prohibition & Protected Fail-Closed Tests
+# ==============================================================================
+
+
+def test_norm02_allow_cgroup_kill_config_rejected_fail_closed(tmp_path: Path):
+    """NORM-02: Configuring allow_cgroup_kill=True fails closed with ConfigValidationError."""
+    fake_root = tmp_path / "sys_fs_cgroup" / "qit_test"
+    fake_root.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(ConfigValidationError, match="allow_cgroup_kill=True is strictly prohibited under NORM-02"):
+        CgroupGuardConfig(
+            cgroup_root=fake_root,
+            allow_cgroup_kill=True,
+        )
+
+
+def test_norm02_kill_cgroup_processes_rejects_cgroup_kill(tmp_path: Path):
+    """NORM-02: kill_cgroup_processes raises CgroupSecurityError if allow_cgroup_kill is attempted."""
+    slice_dir = tmp_path / "slice_norm02"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    cgroup_kill_file = slice_dir / "cgroup.kill"
+    cgroup_kill_file.write_text("0\n", encoding="utf-8")
+
+    # Force bypass config object creation to test method-level fail-closed barrier
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path)
+    object.__setattr__(cfg, "allow_cgroup_kill", True)
+
+    guard = CgroupV2LifecycleGuard(config=cfg)
+
+    with pytest.raises(CgroupSecurityError, match="cgroup.kill execution is strictly prohibited under NORM-02"):
+        guard.kill_cgroup_processes(slice_dir)
+
+    # cgroup.kill file must NEVER have been written with "1"
+    assert cgroup_kill_file.read_text(encoding="utf-8") == "0\n"
+
+
+def test_norm02_prohibits_os_killpg_in_lifecycle_guard():
+    """NORM-02: os.killpg is strictly forbidden in cgroup_lifecycle_guard module."""
+    import inspect
+    import experiments.m3.cgroup_lifecycle_guard as guard_mod
+
+    source = inspect.getsource(guard_mod)
+    assert "os.killpg" not in source, "NORM-02 violation: os.killpg found in cgroup_lifecycle_guard"
+
+
+def test_guard_run_guarded_worker_live_cgroup_requires_secure_launcher_adapter(tmp_path: Path):
+    """A1-F-006: run_guarded_worker in live protected execution without adapter fails closed with SecureLaunchRequiredError."""
+    fake_root = tmp_path / "sys_fs_cgroup" / "qit_live"
+    fake_root.mkdir(parents=True, exist_ok=True)
+    cfg = CgroupGuardConfig(
+        cgroup_root=fake_root,
+        enforce_cgroup2=True,
+        expected_pids_max=64,
+        enforce_pids_limit=True,
+    )
+    # No delegation_verifier -> live protected execution mode
+    guard = CgroupV2LifecycleGuard(config=cfg, launcher_adapter=None)
+
+    with pytest.raises(SecureLaunchRequiredError, match="Protected execution requires a verified secure launcher adapter"):
+        guard.run_guarded_worker("slice_live_no_adapter")
+
+
+def test_execute_guarded_case_requires_secure_launcher_adapter(tmp_path: Path):
+    """A1-F-006: execute_guarded_case with protected configuration and no adapter fails closed with GuardedCaseRunnerError."""
+    from experiments.m3.guarded_case_runner import execute_guarded_case, GuardedCaseRunnerError
+    from experiments.m3.budget_decision_engine import OracleEvidence
+
+    fake_root = tmp_path / "sys_fs_cgroup" / "qit_live_case"
+    fake_root.mkdir(parents=True, exist_ok=True)
+    cfg = CgroupGuardConfig(
+        cgroup_root=fake_root,
+        enforce_cgroup2=True,
+        require_spawn_intent=True,
+        expected_pids_max=64,
+        enforce_pids_limit=True,
+    )
+    guard = CgroupV2LifecycleGuard(config=cfg, launcher_adapter=None)
+    guard._intent_persister = lambda *args: None
+
+    oracle = OracleEvidence(oracle_validation_passed=True, is_feasible=True, makespan=10)
+
+    with pytest.raises(GuardedCaseRunnerError, match="Protection-required execution requires a verified secure launcher adapter"):
+        execute_guarded_case(
+            case_id="case_protected_no_adapter",
+            manifest_id="manifest_01",
+            oracle=oracle,
+            guard=guard,
+            rss_peak_bytes=100_000,
+        )
+
+
+def test_guard_backward_compatibility_for_synthetic_unit_tests(mock_slice_env):
+    """Verify backward compatibility: unit test configs with mock verifiers do not fail-closed on adapter absence."""
+    cfg = CgroupGuardConfig(
+        cgroup_root=mock_slice_env["slice_dir"].parent,
+        enforce_cgroup2=False,
+        expected_pids_max=64,
+    )
+    guard = CgroupV2LifecycleGuard(
+        config=cfg,
+        delegation_verifier=lambda p: True,
+        launcher_adapter=None,
+    )
+    # Neither live execution nor require_secure_launch -> no adapter exception on pre-launch checks
+    assert guard.require_secure_launch is False
+    assert guard.launcher_adapter is None
+

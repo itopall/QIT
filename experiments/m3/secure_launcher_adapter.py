@@ -77,6 +77,12 @@ class LegacyLaunchEscapeError(SecureLauncherAdapterError):
     pass
 
 
+class SecureLaunchRequiredError(LegacyLaunchEscapeError):
+    """Raised when protected execution is attempted without a verified secure launcher adapter (A1-F-006 fail-closed)."""
+
+    pass
+
+
 class MockBackendEscalationError(SecureLauncherAdapterError):
     """Raised when a mock/synthetic backend is escalated to protected execution without real OS proof."""
 

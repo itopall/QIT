@@ -682,6 +682,22 @@ def execute_guarded_case(
                     "Protection-required execution requires explicit expected_pids_max budget under F-007"
                 )
 
+    # F-006: Protection-required live executions forbid legacy Popen fallback without verified secure launcher adapter
+    if isinstance(guard_instance, CgroupV2LifecycleGuard):
+        is_protected_case = (
+            getattr(guard_instance.config, "require_secure_launch", False)
+            or getattr(guard_instance, "_require_secure_launch", False)
+            or (
+                getattr(guard_instance.config, "enforce_cgroup2", False)
+                and getattr(guard_instance.config, "require_spawn_intent", False)
+            )
+        )
+        if is_protected_case and guard_instance.launcher_adapter is None:
+            raise GuardedCaseRunnerError(
+                "Protection-required execution requires a verified secure launcher adapter; "
+                "legacy Popen is strictly prohibited (A1-F-006: OPEN/BLOCKED)"
+            )
+
     guard_result = guard_instance.run_guarded_worker(
         slice_name=target_slice,
         worker_args=worker_args,
