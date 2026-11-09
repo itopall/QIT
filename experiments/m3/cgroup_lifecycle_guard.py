@@ -63,6 +63,18 @@ from experiments.m3.secure_launch_protocol import (
     CgroupIdentityMismatchError,
     ParentCrashDetectedError,
 )
+from experiments.m3.secure_launcher_adapter import (
+    BarrierReleaseFailedError,
+    FDLeakDetectedError,
+    IdentityABADetectedError,
+    LegacyLaunchEscapeError,
+    PIDReuseDetectedError,
+    SecureLaunchRequest,
+    SecureLaunchResult,
+    SecureLauncherAdapterContract,
+    SecureLauncherAdapterError,
+    SecureLauncherLifecycleAdapter,
+)
 
 # Explicit Audit & Security Classification (A1-F-006 / A1-F-007)
 # CRITICAL NOTICE: The legacy subprocess.Popen -> cgroup.procs flow has a non-atomic
@@ -226,6 +238,7 @@ class CgroupGuardConfig:
     require_spawn_intent: bool = True
     enforce_cgroup2: bool = True
     allow_cgroup_kill: bool = False
+    require_secure_launch: bool = False
 
     def __post_init__(self) -> None:
         """Fail-closed configuration consistency checks for F-007.
@@ -375,6 +388,8 @@ class CgroupV2LifecycleGuard:
         intent_persister: Callable[..., Any] | None = None,
         cgroup_identity_acquirer: Callable[[Path], CgroupIdentity] | None = None,
         admission_recorder: Callable[..., Any] | None = None,
+        launcher_adapter: SecureLauncherAdapterContract | None = None,
+        require_secure_launch: bool = False,
     ) -> None:
         self.config = config or CgroupGuardConfig()
         self._process_factory = process_factory or subprocess.Popen
@@ -393,10 +408,22 @@ class CgroupV2LifecycleGuard:
         self._intent_persister = intent_persister
         self._cgroup_identity_acquirer = cgroup_identity_acquirer
         self._admission_recorder = admission_recorder
+        self._launcher_adapter = launcher_adapter
+        self._require_secure_launch = require_secure_launch or self.config.require_secure_launch
         self._active_slice_fd: int | None = None
         self._active_worker_pid: int | None = None
         self._active_worker_starttime: int | None = None
         self._active_worker_pidfd: int | None = None
+
+    @property
+    def launcher_adapter(self) -> SecureLauncherAdapterContract | None:
+        """Configured secure launcher adapter contract."""
+        return self._launcher_adapter
+
+    @property
+    def require_secure_launch(self) -> bool:
+        """Whether secure launch is strictly required (escape to legacy Popen prohibited)."""
+        return self._require_secure_launch
 
     @property
     def is_atomic_admission(self) -> bool:
@@ -404,8 +431,10 @@ class CgroupV2LifecycleGuard:
 
         CRITICAL AUDIT NOTICE (A1-F-006): Under the legacy subprocess.Popen flow, processes
         execute pre-admission host instructions prior to cgroup.procs attachment.
-        This property is strictly False.
+        This property is strictly False unless backed by an authorized atomic backend.
         """
+        if self._launcher_adapter is not None:
+            return self._launcher_adapter.backend.is_atomic
         return IS_ATOMIC_ADMISSION
 
     @property
@@ -416,6 +445,8 @@ class CgroupV2LifecycleGuard:
     @property
     def launch_security_label(self) -> str:
         """Security classification of the active process launch flow."""
+        if self._launcher_adapter is not None:
+            return self._launcher_adapter.security_label.value
         return LEGACY_LAUNCH_SECURITY_LABEL
 
     def create_secure_launch_protocol(
@@ -1968,6 +1999,19 @@ class CgroupV2LifecycleGuard:
                         "Protection-required live execution requires explicit expected_pids_max budget under F-007"
                     )
 
+            # F-006: Protection-required live executions forbid legacy Popen escape fail-closed
+            if self._require_secure_launch:
+                if self._launcher_adapter is None:
+                    raise LegacyLaunchEscapeError(
+                        "Protected execution requires a verified secure launcher adapter; "
+                        "legacy Popen is strictly prohibited (A1-F-006: OPEN/BLOCKED)"
+                    )
+                if not self._launcher_adapter.is_authorized_for_start:
+                    raise LegacyLaunchEscapeError(
+                        f"Launcher adapter backend '{self._launcher_adapter.backend.mode.value}' is not "
+                        "authorized for protected START (A1-F-006: OPEN/BLOCKED)"
+                    )
+
             # 1 & 2: Create Slice
             slice_dir = self.create_slice(slice_name)
             stage = LifecycleStage.SLICE_CREATED
@@ -2003,136 +2047,175 @@ class CgroupV2LifecycleGuard:
                     pids_events_evidence_state = "INVALID"
 
             # Pre-spawn intent commitment and cgroup identity acquisition (NORM-01, NORM-03)
-            if self.config.require_spawn_intent or self._intent_persister is not None:
-                if self._intent_persister is None:
-                    raise CgroupSecurityError(
-                        "Durable pre-spawn intent required: require_spawn_intent is enabled "
-                        "but no intent_persister is configured (NORM-01)"
-                    )
-                try:
-                    cgroup_identity = self.acquire_cgroup_identity(slice_dir, dir_fd=slice_fd)
-                except Exception as exc:
-                    raise CgroupGuardError(
-                        f"Pre-spawn cgroup identity acquisition failed: {exc}"
-                    ) from exc
-
-                try:
-                    self._intent_persister(slice_name, slice_dir, cgroup_identity)
-                    spawn_intent_persisted = True
-                except Exception as exc:
-                    raise CgroupGuardError(
-                        f"Pre-spawn intent persistence failed: {exc}"
-                    ) from exc
-
-            # 4: Spawn Dormant Worker (PID P)
-            proc = self._spawn_dormant_worker_internal(worker_args=worker_args)
-            t_spawn = self._time()  # Recorded strictly AFTER successful Popen return
-            stage = LifecycleStage.WORKER_SPAWNED
-
-            # Capture worker PID and starttime, open and retain pidfd (NORM-02, NORM-03 / TASK-07C.2-C3)
-            worker_pid = proc.pid
-            self._active_worker_pid = worker_pid
-            self._active_worker_starttime = self.get_process_starttime(worker_pid, proc=proc)
-
-            opener = self._pidfd_opener or getattr(os, "pidfd_open", None)
-            if opener is not None:
-                try:
-                    self._active_worker_pidfd = opener(worker_pid, 0)
-                except Exception:
-                    self._active_worker_pidfd = None
-
-            # Premature exit check
-            if proc.poll() is not None:
-                raise WorkerPrematureExitError(
-                    f"Worker exited prematurely with code {proc.returncode} before attachment"
+            if self._launcher_adapter is not None:
+                # 4-6: Canonical Secure Launch Handshake via Adapter Contract (NORM-01..04, F-006, F-007)
+                req = SecureLaunchRequest(
+                    cmd=worker_args or ["python3", "-m", "worker"],
+                    case_id=slice_name,
+                    slice_name=slice_name,
+                    slice_dir=slice_dir,
+                    slice_fd=slice_fd,
+                    expected_ppid=os.getpid(),
+                    require_durable_ledger=self.config.require_spawn_intent,
+                    pids_max=self.config.expected_pids_max,
+                    require_pids_limit=bool(self.config.enforce_pids_limit),
+                    expected_memory_max=self.config.expected_memory_max,
+                    expected_swap_max=self.config.expected_swap_max,
                 )
+                launch_result = self._launcher_adapter.execute_launch_handshake(req)
+                proc = launch_result.handle
+                worker_pid = launch_result.pid
+                self._active_worker_pid = worker_pid
+                self._active_worker_starttime = launch_result.starttime
+                t_spawn = self._time()
+                stage = LifecycleStage.WORKER_SPAWNED
 
-            # 5: Attach PID P to cgroup.procs and verify membership
-            self.attach_and_verify_pid(slice_dir, proc.pid)
-            t_admitted = self._time()
-            stage = LifecycleStage.PID_ATTACHED
-
-            # 5.1 Post-attachment kernel identity re-observation & validation (NORM-03, NORM-04)
-            if cgroup_identity is not None or self.config.require_spawn_intent:
-                if cgroup_identity is None:
-                    raise CgroupSecurityError("Pre-spawn cgroup identity is missing at admission")
-
-                # Re-observe identity from pinned descriptor
-                post_attach_identity = self.acquire_cgroup_identity(
-                    slice_dir,
-                    dir_fd=slice_fd,
-                    nonce=cgroup_identity.cgroup_nonce,
-                )
-
-                # Verify pinned descriptor identity matches pre-spawn tuple
-                if post_attach_identity.cgroup_ino != cgroup_identity.cgroup_ino:
-                    raise CgroupSecurityError(
-                        f"Post-attachment cgroup inode mismatch: "
-                        f"pre-spawn={cgroup_identity.cgroup_ino}, post-admission={post_attach_identity.cgroup_ino}"
-                    )
-                if post_attach_identity.cgroup_boot_id != cgroup_identity.cgroup_boot_id:
-                    raise CgroupSecurityError(
-                        f"Host kernel boot_id changed across admission: "
-                        f"pre-spawn={cgroup_identity.cgroup_boot_id!r}, post-admission={post_attach_identity.cgroup_boot_id!r}"
-                    )
-                if post_attach_identity.cgroup_mount_id != cgroup_identity.cgroup_mount_id:
-                    raise CgroupSecurityError(
-                        f"Cgroup mount_id changed across admission: "
-                        f"pre-spawn={cgroup_identity.cgroup_mount_id}, post-admission={post_attach_identity.cgroup_mount_id}"
-                    )
-
-                # Cross-verify pinned descriptor against current filesystem path (detect ABA path recycling)
-                try:
-                    path_stat = os.stat(str(slice_dir))
-                    if path_stat.st_ino != cgroup_identity.cgroup_ino:
-                        raise CgroupSecurityError(
-                            f"Cgroup path inode divergence detected (ABA replacement detected): "
-                            f"path '{slice_dir}' has inode {path_stat.st_ino}, "
-                            f"but pinned descriptor has inode {cgroup_identity.cgroup_ino}"
-                        )
-                except Exception as exc:
-                    if isinstance(exc, CgroupSecurityError):
-                        raise
-                    raise CgroupSecurityError(
-                        f"Failed to verify cgroup path identity against pinned descriptor: {exc}"
-                    ) from exc
-
-                # 5.2 Record admission in ledger using verified post-attachment identity
-                if self._admission_recorder is not None:
+                opener = self._pidfd_opener or getattr(os, "pidfd_open", None)
+                if opener is not None:
                     try:
-                        self._admission_recorder(slice_name, proc.pid, slice_dir, post_attach_identity)
+                        self._active_worker_pidfd = opener(worker_pid, 0)
+                    except Exception:
+                        self._active_worker_pidfd = None
+
+                t_admitted = self._time()
+                stage = LifecycleStage.PID_ATTACHED
+                stage = LifecycleStage.LIMITS_VERIFIED
+                t_start = self._time()
+                stage = LifecycleStage.START_TRANSMITTED
+                spawn_intent_persisted = True
+                cgroup_identity = launch_result.cgroup_identity
+                post_attach_identity = cgroup_identity
+            else:
+                if self.config.require_spawn_intent or self._intent_persister is not None:
+                    if self._intent_persister is None:
+                        raise CgroupSecurityError(
+                            "Durable pre-spawn intent required: require_spawn_intent is enabled "
+                            "but no intent_persister is configured (NORM-01)"
+                        )
+                    try:
+                        cgroup_identity = self.acquire_cgroup_identity(slice_dir, dir_fd=slice_fd)
                     except Exception as exc:
                         raise CgroupGuardError(
-                            f"Admission recording failed: {exc}"
+                            f"Pre-spawn cgroup identity acquisition failed: {exc}"
                         ) from exc
 
+                    try:
+                        self._intent_persister(slice_name, slice_dir, cgroup_identity)
+                        spawn_intent_persisted = True
+                    except Exception as exc:
+                        raise CgroupGuardError(
+                            f"Pre-spawn intent persistence failed: {exc}"
+                        ) from exc
 
-            # 6: Verify Limits on Disk
-            self.verify_slice_limits(slice_dir)
-            stage = LifecycleStage.LIMITS_VERIFIED
+                # 4: Spawn Dormant Worker (PID P)
+                proc = self._spawn_dormant_worker_internal(worker_args=worker_args)
+                t_spawn = self._time()  # Recorded strictly AFTER successful Popen return
+                stage = LifecycleStage.WORKER_SPAWNED
 
-            # Check if startup timeout already exceeded before sending START
-            if (self._time() - t_spawn) > self.config.startup_timeout_s:
-                raise StartupTimeoutError(
-                    f"Startup barrier exceeded {self.config.startup_timeout_s}s limit before START"
-                )
+                # Capture worker PID and starttime, open and retain pidfd (NORM-02, NORM-03 / TASK-07C.2-C3)
+                worker_pid = proc.pid
+                self._active_worker_pid = worker_pid
+                self._active_worker_starttime = self.get_process_starttime(worker_pid, proc=proc)
 
-            if proc.poll() is not None:
-                raise WorkerPrematureExitError(
-                    f"Worker exited prematurely with code {proc.returncode} before START transmission"
-                )
+                opener = self._pidfd_opener or getattr(os, "pidfd_open", None)
+                if opener is not None:
+                    try:
+                        self._active_worker_pidfd = opener(worker_pid, 0)
+                    except Exception:
+                        self._active_worker_pidfd = None
 
-            # 6: Send START handshake (write START and flush)
-            self.send_start_handshake(proc)
-            t_start = self._time()  # Recorded strictly AFTER successful flush
-            startup_duration = t_start - t_spawn
+                # Premature exit check
+                if proc.poll() is not None:
+                    raise WorkerPrematureExitError(
+                        f"Worker exited prematurely with code {proc.returncode} before attachment"
+                    )
 
-            # Strict 5.0s handshake boundary: T_start - T_spawn <= 5.0s
-            if startup_duration > self.config.startup_timeout_s:
-                raise StartupTimeoutError(
-                    f"Startup barrier exceeded {self.config.startup_timeout_s}s limit ({startup_duration:.3f}s)"
-                )
-            stage = LifecycleStage.START_TRANSMITTED
+                # 5: Attach PID P to cgroup.procs and verify membership
+                self.attach_and_verify_pid(slice_dir, proc.pid)
+                t_admitted = self._time()
+                stage = LifecycleStage.PID_ATTACHED
+
+                # 5.1 Post-attachment kernel identity re-observation & validation (NORM-03, NORM-04)
+                if cgroup_identity is not None or self.config.require_spawn_intent:
+                    if cgroup_identity is None:
+                        raise CgroupSecurityError("Pre-spawn cgroup identity is missing at admission")
+
+                    # Re-observe identity from pinned descriptor
+                    post_attach_identity = self.acquire_cgroup_identity(
+                        slice_dir,
+                        dir_fd=slice_fd,
+                        nonce=cgroup_identity.cgroup_nonce,
+                    )
+
+                    # Verify pinned descriptor identity matches pre-spawn tuple
+                    if post_attach_identity.cgroup_ino != cgroup_identity.cgroup_ino:
+                        raise CgroupSecurityError(
+                            f"Post-attachment cgroup inode mismatch: "
+                            f"pre-spawn={cgroup_identity.cgroup_ino}, post-admission={post_attach_identity.cgroup_ino}"
+                        )
+                    if post_attach_identity.cgroup_boot_id != cgroup_identity.cgroup_boot_id:
+                        raise CgroupSecurityError(
+                            f"Host kernel boot_id changed across admission: "
+                            f"pre-spawn={cgroup_identity.cgroup_boot_id!r}, post-admission={post_attach_identity.cgroup_boot_id!r}"
+                        )
+                    if post_attach_identity.cgroup_mount_id != cgroup_identity.cgroup_mount_id:
+                        raise CgroupSecurityError(
+                            f"Cgroup mount_id changed across admission: "
+                            f"pre-spawn={cgroup_identity.cgroup_mount_id}, post-admission={post_attach_identity.cgroup_mount_id}"
+                        )
+
+                    # Cross-verify pinned descriptor against current filesystem path (detect ABA path recycling)
+                    try:
+                        path_stat = os.stat(str(slice_dir))
+                        if path_stat.st_ino != cgroup_identity.cgroup_ino:
+                            raise CgroupSecurityError(
+                                f"Cgroup path inode divergence detected (ABA replacement detected): "
+                                f"path '{slice_dir}' has inode {path_stat.st_ino}, "
+                                f"but pinned descriptor has inode {cgroup_identity.cgroup_ino}"
+                            )
+                    except Exception as exc:
+                        if isinstance(exc, CgroupSecurityError):
+                            raise
+                        raise CgroupSecurityError(
+                            f"Failed to verify cgroup path identity against pinned descriptor: {exc}"
+                        ) from exc
+
+                    # 5.2 Record admission in ledger using verified post-attachment identity
+                    if self._admission_recorder is not None:
+                        try:
+                            self._admission_recorder(slice_name, proc.pid, slice_dir, post_attach_identity)
+                        except Exception as exc:
+                            raise CgroupGuardError(
+                                f"Admission recording failed: {exc}"
+                            ) from exc
+
+
+                # 6: Verify Limits on Disk
+                self.verify_slice_limits(slice_dir)
+                stage = LifecycleStage.LIMITS_VERIFIED
+
+                # Check if startup timeout already exceeded before sending START
+                if (self._time() - t_spawn) > self.config.startup_timeout_s:
+                    raise StartupTimeoutError(
+                        f"Startup barrier exceeded {self.config.startup_timeout_s}s limit before START"
+                    )
+
+                if proc.poll() is not None:
+                    raise WorkerPrematureExitError(
+                        f"Worker exited prematurely with code {proc.returncode} before START transmission"
+                    )
+
+                # 6: Send START handshake (write START and flush)
+                self.send_start_handshake(proc)
+                t_start = self._time()  # Recorded strictly AFTER successful flush
+                startup_duration = t_start - t_spawn
+
+                # Strict 5.0s handshake boundary: T_start - T_spawn <= 5.0s
+                if startup_duration > self.config.startup_timeout_s:
+                    raise StartupTimeoutError(
+                        f"Startup barrier exceeded {self.config.startup_timeout_s}s limit ({startup_duration:.3f}s)"
+                    )
+                stage = LifecycleStage.START_TRANSMITTED
 
             # Optional command on stdin
             if worker_stdin_cmd and hasattr(proc, "stdin") and proc.stdin is not None:

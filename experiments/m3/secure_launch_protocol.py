@@ -59,6 +59,7 @@ Normative Standard Guarantees:
 
 from __future__ import annotations
 
+import io
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -311,22 +312,48 @@ class LaunchProcessHandle:
     barrier_held: bool = True
     barrier_released: bool = False
     solver_executed: bool = False
+    stdin: Any | None = field(default_factory=io.StringIO)
+    stdout: Any | None = field(default_factory=io.StringIO)
+    stderr: Any | None = field(default_factory=io.StringIO)
+    on_terminate_callback: Any | None = None
 
     def poll(self) -> int | None:
         """Poll process status."""
         return self.returncode if not self.is_alive else None
+
+    def wait(self, timeout: float | None = None) -> int:
+        """Wait for process completion."""
+        self.is_alive = False
+        if self.returncode is None:
+            self.returncode = 0
+        if self.on_terminate_callback is not None:
+            try:
+                self.on_terminate_callback()
+            except Exception:
+                pass
+        return self.returncode
 
     def terminate(self) -> None:
         """Terminate process simulation."""
         self.is_alive = False
         if self.returncode is None:
             self.returncode = -15  # SIGTERM
+        if self.on_terminate_callback is not None:
+            try:
+                self.on_terminate_callback()
+            except Exception:
+                pass
 
     def kill(self) -> None:
         """Kill process simulation."""
         self.is_alive = False
         if self.returncode is None:
             self.returncode = -9  # SIGKILL
+        if self.on_terminate_callback is not None:
+            try:
+                self.on_terminate_callback()
+            except Exception:
+                pass
 
 
 class LaunchMechanismBackend(ABC):
@@ -591,6 +618,8 @@ class MockPreExecPipeLauncherBackend(LaunchMechanismBackend):
         handle.barrier_held = False
         handle.barrier_released = True
         handle.solver_executed = True  # Solver code is authorized to run now
+        handle.is_alive = False
+        handle.returncode = 0
         return True
 
     def abort_launch(self, handle: LaunchProcessHandle, reason: str) -> None:
@@ -665,6 +694,8 @@ class MockClone3LauncherBackend(LaunchMechanismBackend):
         handle.barrier_held = False
         handle.barrier_released = True
         handle.solver_executed = True
+        handle.is_alive = False
+        handle.returncode = 0
         return True
 
     def abort_launch(self, handle: LaunchProcessHandle, reason: str) -> None:
