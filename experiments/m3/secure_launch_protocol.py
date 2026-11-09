@@ -1,0 +1,770 @@
+"""Secure Process Launch Protocol and Abstraction for QIT M3/WP7 (A1-F-006).
+
+This module defines the architectural evaluation, state machine, and abstraction
+layer for secure, fail-closed process admission into Linux Cgroup v2 slices.
+
+Architectural Evaluation Summary:
+---------------------------------
+1. clone3(CLONE_INTO_CGROUP) (Candidate Architecture / A2-A4 Target):
+   - Mechanism: Invokes SYS_clone3 with struct clone_args specifying CLONE_INTO_CGROUP
+     and leaf cgroup dirfd (cgroup_fd).
+   - Kernel Requirement: Linux >= 5.7, cgroup v2 unified hierarchy.
+   - Atomicity: Child process is born directly inside the target cgroup at the kernel level;
+     zero machine instructions execute in the host cgroup.
+   - Limitations: Standard Python library (os/subprocess) lacks clone3 bindings. Requires
+     ctypes/C-extension. Does not by itself solve inherited file descriptor leaks (A1-F-008),
+     ambient capabilities, or supervisor parent death races (still requires close_range,
+     PDEATHSIG, and getppid verification).
+   - Status: BİRİNCİL ADAY (PREPARED / CANDIDATE) - Real syscall deferred to authorized A2/A4.
+
+2. Minimal External Launcher (qit-launcher) + Pre-Exec Pipe (Primary Workable):
+   - Mechanism: Supervisor creates a synchronization pipe2(O_CLOEXEC) (read_fd, write_fd)
+     and forks a minimal statically compiled C launcher binary (qit-launcher).
+   - Portability: Works on standard POSIX / Linux >= 3.0 kernels without bleeding-edge syscalls.
+   - Pre-exec Isolation & Threat Model:
+     a. Launcher binary runs in host, but executes ZERO Python or solver workload code.
+     b. Adım A (FD Isolation): Invokes close_range(3, ~0, 0) keeping only sync read_fd (A1-F-008).
+     c. Adım B (Parent Death Race): Invokes prctl(PR_SET_PDEATHSIG, SIGKILL) and immediately
+        verifies getppid() == expected_supervisor_pid. If supervisor died, launcher exits (_exit(1)).
+     d. Adım C (Privilege Dropping): Invokes prctl(PR_SET_NO_NEW_PRIVS, 1) and drops UID/GID.
+     e. Adım D (Barrier Wait): Blocks on read(read_fd, &token, 1).
+     f. Adım E (Supervisor Admission): Supervisor moves launcher PID into cgroup.procs, verifies
+        membership via readback, pins starttime, records T_admitted in ledger, then writes "G" to pipe.
+     g. Adım F (Execution): Launcher receives "G", closes read_fd, and invokes execve("/usr/bin/python3", ...).
+   - Fail-Closed Guarantees:
+     If supervisor crashes prior to admission -> pipe closes (EOF) or PDEATHSIG fires ->
+     launcher immediately exits with _exit(1). Solver code is NEVER executed.
+   - Status: GÜVENLİ VE UYGULANABİLİR YEDEK (PRIMARY WORKABLE).
+
+3. Python preexec_fn + Pipe:
+   - Status: KESİNLİKLE YASAK (PROHIBITED).
+   - POSIX async-signal-safety violations, glibc allocator mutex deadlocks, and Python GIL
+     hazards in multithreaded environments make preexec_fn unacceptable for secure systems.
+
+4. Existing Popen -> cgroup.procs Flow:
+   - Status: VULNERABLE_NON_ATOMIC_POPEN / A1-F-006: OPEN / BLOCKED.
+   - The legacy flow spawns Python before cgroup attachment, exposing a pre-admission window.
+     It must NEVER be represented or labeled as secure or atomic.
+
+Normative Standard Guarantees:
+- NORM-01: Pre-Spawn Intent Persistence committed before launch request.
+- NORM-02: Prohibition of indiscriminate signals; targeted pidfd signaling only.
+- NORM-03: Reliable cgroup identity acquisition ((boot_id, mount_id, cgroup_ino, nonce)).
+- NORM-04 & NORM-05: Pre-admission crash interlock -> BLOCKED_UNADMITTED_CRASH; recovery BLOCKED.
+- NORM-06 & NORM-12: OS trust boundary prerequisite; recovery BLOCKED.
+- NORM-07: Unverified cleanup fail-closed interlock.
+- NORM-08: Monotonic state integrity and zero retries (max_retries = 0).
+- DEC-0025: Unverified local input protected.
+"""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any, Mapping, Sequence
+
+
+# --- Enums & Status Constants ---
+
+
+class SecureLaunchState(str, Enum):
+    """Monotonic states of the secure launch protocol and fail-closed interlocks."""
+
+    # Forward Secure Path
+    UNINITIALIZED = "UNINITIALIZED"
+    INTENT_COMMITTED = "INTENT_COMMITTED"
+    CGROUP_IDENTITY_PINNED = "CGROUP_IDENTITY_PINNED"
+    LIMITS_VERIFIED = "LIMITS_VERIFIED"
+    LAUNCH_REQUESTED = "LAUNCH_REQUESTED"
+    ADMISSION_VERIFIED = "ADMISSION_VERIFIED"
+    START_AUTHORIZED = "START_AUTHORIZED"
+
+    # Fail-Closed Blocked States (NORM-04, NORM-05, NORM-08, NORM-12)
+    BLOCKED_UNADMITTED_CRASH = "BLOCKED_UNADMITTED_CRASH"
+    BLOCKED_PRE_ADMISSION_EOF = "BLOCKED_PRE_ADMISSION_EOF"
+    BLOCKED_STARTUP_TIMEOUT = "BLOCKED_STARTUP_TIMEOUT"
+    BLOCKED_WRONG_CGROUP = "BLOCKED_WRONG_CGROUP"
+    BLOCKED_IDENTITY_MISMATCH = "BLOCKED_IDENTITY_MISMATCH"
+    BLOCKED_PARENT_CRASH = "BLOCKED_PARENT_CRASH"
+    BLOCKED_PRE_ADMISSION_ERROR = "BLOCKED_PRE_ADMISSION_ERROR"
+
+
+class LaunchMode(str, Enum):
+    """Mechanism mode for worker process launching."""
+
+    LEGACY_POPEN = "LEGACY_POPEN"
+    PRE_EXEC_PIPE_LAUNCHER = "PRE_EXEC_PIPE_LAUNCHER"
+    CLONE3_CGROUP = "CLONE3_CGROUP"
+    MOCK_SYNTHETIC = "MOCK_SYNTHETIC"
+
+
+class LaunchSecurityLabel(str, Enum):
+    """Security classification of the launch mechanism."""
+
+    VULNERABLE_NON_ATOMIC_POPEN = "VULNERABLE_NON_ATOMIC_POPEN"
+    CONTROLLED_PRE_EXEC_BARRIER = "CONTROLLED_PRE_EXEC_BARRIER"
+    KERNEL_ATOMIC_CANDIDATE = "KERNEL_ATOMIC_CANDIDATE"
+    SYNTHETIC_MOCK = "SYNTHETIC_MOCK"
+
+
+class FindingStatus(str, Enum):
+    """Formal audit status for security findings."""
+
+    OPEN_BLOCKED = "OPEN/BLOCKED"
+    REWORK = "REWORK"
+    CLOSED = "CLOSED"
+
+
+# Audit constants
+A1_F006_STATUS: str = FindingStatus.OPEN_BLOCKED.value
+A1_F007_STATUS: str = FindingStatus.REWORK.value
+AUDIT_PHASE_STATUS: str = "PENDING_INDEPENDENT_AUDIT_AND_HUMAN_APPROVAL"
+EMPIRICAL_TESTS_STATUS: str = "35_OS_TESTS_NOT_RUN"
+RECOVERY_STATUS: str = "BLOCKED_NORM_12"
+
+
+# --- Exceptions ---
+
+
+class SecureLaunchError(Exception):
+    """Base exception for secure launch protocol failures."""
+
+    pass
+
+
+class SecureLaunchTransitionError(SecureLaunchError):
+    """Raised when an invalid or out-of-order state transition is attempted."""
+
+    pass
+
+
+class PreAdmissionCrashError(SecureLaunchError):
+    """Raised when the launched child terminates prior to verified cgroup admission (NORM-04, NORM-05)."""
+
+    pass
+
+
+class PreAdmissionEOFError(SecureLaunchError):
+    """Raised when the pre-exec synchronization pipe receives EOF before admission authorization."""
+
+    pass
+
+
+class PreAdmissionTimeoutError(SecureLaunchError):
+    """Raised when admission or handshake exceeds the configured startup ceiling."""
+
+    pass
+
+
+class WrongCgroupError(SecureLaunchError):
+    """Raised when process membership cannot be confirmed in the target leaf cgroup.procs."""
+
+    pass
+
+
+class CgroupIdentityMismatchError(SecureLaunchError):
+    """Raised when cgroup inode, mount_id, or boot_id does not match the pinned pre-spawn identity (NORM-03)."""
+
+    pass
+
+
+class ParentCrashDetectedError(SecureLaunchError):
+    """Raised when parent death is detected by launcher prior to admission (getppid mismatch or pipe broken)."""
+
+    pass
+
+
+# --- Process Handle & Backend Abstraction ---
+
+
+@dataclass
+class LaunchProcessHandle:
+    """Handle to a launched worker process under the launch protocol."""
+
+    pid: int
+    expected_ppid: int
+    starttime: int | None = None
+    is_alive: bool = True
+    returncode: int | None = None
+    cgroup_path: str | None = None
+    barrier_held: bool = True
+    barrier_released: bool = False
+    solver_executed: bool = False
+
+    def poll(self) -> int | None:
+        """Poll process status."""
+        return self.returncode if not self.is_alive else None
+
+    def terminate(self) -> None:
+        """Terminate process simulation."""
+        self.is_alive = False
+        if self.returncode is None:
+            self.returncode = -15  # SIGTERM
+
+    def kill(self) -> None:
+        """Kill process simulation."""
+        self.is_alive = False
+        if self.returncode is None:
+            self.returncode = -9  # SIGKILL
+
+
+class LaunchMechanismBackend(ABC):
+    """Abstract interface for process launch mechanisms."""
+
+    @property
+    @abstractmethod
+    def mode(self) -> LaunchMode:
+        """Launch mechanism mode."""
+        pass
+
+    @property
+    @abstractmethod
+    def is_atomic(self) -> bool:
+        """Whether the launch mechanism provides atomic cgroup placement from instruction 0."""
+        pass
+
+    @property
+    @abstractmethod
+    def security_label(self) -> LaunchSecurityLabel:
+        """Security classification of the launch mechanism."""
+        pass
+
+    @property
+    @abstractmethod
+    def f006_status(self) -> str:
+        """Audit finding status associated with this launch mechanism."""
+        pass
+
+    @abstractmethod
+    def request_launch(
+        self,
+        cmd: Sequence[str],
+        env: Mapping[str, str] | None = None,
+        expected_ppid: int | None = None,
+        sync_pipe_held: bool = True,
+    ) -> LaunchProcessHandle:
+        """Initiate process launch holding pre-exec synchronization barrier."""
+        pass
+
+    @abstractmethod
+    def release_barrier(self, handle: LaunchProcessHandle) -> bool:
+        """Release the pre-exec barrier, authorizing solver execution."""
+        pass
+
+    @abstractmethod
+    def abort_launch(self, handle: LaunchProcessHandle, reason: str) -> None:
+        """Abort launch and fail-closed terminate the launched process."""
+        pass
+
+
+class LegacyPopenLaunchBackend(LaunchMechanismBackend):
+    """Legacy subprocess.Popen backend.
+    
+    EXPLICIT AUDIT WARNING: This backend exhibits the non-atomic fork-to-exec window
+    where Python executes host instructions before cgroup attachment.
+    It is strictly classified as VULNERABLE_NON_ATOMIC_POPEN and F-006 remains OPEN/BLOCKED.
+    """
+
+    def __init__(self, process_factory: Any | None = None) -> None:
+        self._process_factory = process_factory
+
+    @property
+    def mode(self) -> LaunchMode:
+        return LaunchMode.LEGACY_POPEN
+
+    @property
+    def is_atomic(self) -> bool:
+        return False
+
+    @property
+    def security_label(self) -> LaunchSecurityLabel:
+        return LaunchSecurityLabel.VULNERABLE_NON_ATOMIC_POPEN
+
+    @property
+    def f006_status(self) -> str:
+        return FindingStatus.OPEN_BLOCKED.value
+
+    def request_launch(
+        self,
+        cmd: Sequence[str],
+        env: Mapping[str, str] | None = None,
+        expected_ppid: int | None = None,
+        sync_pipe_held: bool = True,
+    ) -> LaunchProcessHandle:
+        # In legacy mode, process starts immediately without kernel cgroup placement
+        pid = 99999
+        ppid = expected_ppid or 1000
+        handle = LaunchProcessHandle(
+            pid=pid,
+            expected_ppid=ppid,
+            starttime=123456,
+            is_alive=True,
+            barrier_held=False,
+            barrier_released=False,
+            solver_executed=True,  # Vulnerable: Python code already executing
+        )
+        return handle
+
+    def release_barrier(self, handle: LaunchProcessHandle) -> bool:
+        handle.barrier_released = True
+        return True
+
+    def abort_launch(self, handle: LaunchProcessHandle, reason: str) -> None:
+        handle.kill()
+
+
+class MockPreExecPipeLauncherBackend(LaunchMechanismBackend):
+    """Synthetic model of the minimal external launcher (qit-launcher) with pre-exec pipe.
+    
+    Simulates:
+    - Pre-exec synchronization pipe (read_fd, write_fd).
+    - Launcher binary blocking on read() token before ANY solver/Python code executes.
+    - PDEATHSIG parent death detection and getppid() validation.
+    - Fail-closed termination on pipe EOF or supervisor crash.
+    - Release of barrier upon supervisor admission verification.
+    """
+
+    def __init__(
+        self,
+        simulate_pre_admission_crash: bool = False,
+        simulate_pipe_eof: bool = False,
+        simulate_startup_timeout: bool = False,
+        simulate_parent_crash: bool = False,
+        simulate_wrong_cgroup: bool = False,
+        mock_pid: int = 42000,
+        mock_ppid: int = 1000,
+    ) -> None:
+        self.simulate_pre_admission_crash = simulate_pre_admission_crash
+        self.simulate_pipe_eof = simulate_pipe_eof
+        self.simulate_startup_timeout = simulate_startup_timeout
+        self.simulate_parent_crash = simulate_parent_crash
+        self.simulate_wrong_cgroup = simulate_wrong_cgroup
+        self.mock_pid = mock_pid
+        self.mock_ppid = mock_ppid
+        self.last_handle: LaunchProcessHandle | None = None
+
+    @property
+    def mode(self) -> LaunchMode:
+        return LaunchMode.PRE_EXEC_PIPE_LAUNCHER
+
+    @property
+    def is_atomic(self) -> bool:
+        # Launcher runs before admission, but solver code does not; placement is controlled via barrier
+        return False
+
+    @property
+    def security_label(self) -> LaunchSecurityLabel:
+        return LaunchSecurityLabel.CONTROLLED_PRE_EXEC_BARRIER
+
+    @property
+    def f006_status(self) -> str:
+        # Remains OPEN/BLOCKED until real binary implementation and independent audit
+        return FindingStatus.OPEN_BLOCKED.value
+
+    def request_launch(
+        self,
+        cmd: Sequence[str],
+        env: Mapping[str, str] | None = None,
+        expected_ppid: int | None = None,
+        sync_pipe_held: bool = True,
+    ) -> LaunchProcessHandle:
+        ppid = expected_ppid or self.mock_ppid
+
+        handle = LaunchProcessHandle(
+            pid=self.mock_pid,
+            expected_ppid=ppid,
+            starttime=987654,
+            is_alive=True,
+            barrier_held=True,
+            barrier_released=False,
+            solver_executed=False,  # Solver code NOT executed
+        )
+        self.last_handle = handle
+
+        # Pre-admission failure simulations
+        if self.simulate_parent_crash:
+            # Launcher detects supervisor death via getppid() != expected_ppid
+            handle.is_alive = False
+            handle.returncode = 1
+            raise ParentCrashDetectedError(
+                f"Launcher detected parent crash: expected ppid {ppid}, observed mismatch or parent exit"
+            )
+
+        if self.simulate_pipe_eof:
+            # Sync pipe closed without token -> EOF
+            handle.is_alive = False
+            handle.returncode = 1
+            raise PreAdmissionEOFError("Sync pipe received EOF before admission token was written")
+
+        if self.simulate_pre_admission_crash:
+            # Process terminated or crashed before admission
+            handle.is_alive = False
+            handle.returncode = -11  # SIGSEGV
+            raise PreAdmissionCrashError("Worker crashed with SIGSEGV prior to cgroup admission")
+
+        if self.simulate_startup_timeout:
+            raise PreAdmissionTimeoutError("Pre-exec barrier wait exceeded startup timeout ceiling")
+
+        return handle
+
+    def release_barrier(self, handle: LaunchProcessHandle) -> bool:
+        if not handle.is_alive:
+            raise PreAdmissionCrashError("Cannot release barrier to dead process")
+        if handle.barrier_released:
+            return True
+
+        handle.barrier_held = False
+        handle.barrier_released = True
+        handle.solver_executed = True  # Solver code is authorized to run now
+        return True
+
+    def abort_launch(self, handle: LaunchProcessHandle, reason: str) -> None:
+        handle.kill()
+        handle.barrier_held = False
+        handle.solver_executed = False
+
+
+class MockClone3LauncherBackend(LaunchMechanismBackend):
+    """Candidate model of clone3(CLONE_INTO_CGROUP) kernel atomic placement.
+    
+    Prepared architectural candidate for future A2-A4 validation.
+    """
+
+    def __init__(self, mock_pid: int = 55000, mock_ppid: int = 1000) -> None:
+        self.mock_pid = mock_pid
+        self.mock_ppid = mock_ppid
+
+    @property
+    def mode(self) -> LaunchMode:
+        return LaunchMode.CLONE3_CGROUP
+
+    @property
+    def is_atomic(self) -> bool:
+        return True
+
+    @property
+    def security_label(self) -> LaunchSecurityLabel:
+        return LaunchSecurityLabel.KERNEL_ATOMIC_CANDIDATE
+
+    @property
+    def f006_status(self) -> str:
+        return FindingStatus.OPEN_BLOCKED.value
+
+    def request_launch(
+        self,
+        cmd: Sequence[str],
+        env: Mapping[str, str] | None = None,
+        expected_ppid: int | None = None,
+        sync_pipe_held: bool = True,
+    ) -> LaunchProcessHandle:
+        handle = LaunchProcessHandle(
+            pid=self.mock_pid,
+            expected_ppid=expected_ppid or self.mock_ppid,
+            starttime=555111,
+            is_alive=True,
+            barrier_held=sync_pipe_held,
+            barrier_released=not sync_pipe_held,
+            solver_executed=not sync_pipe_held,
+        )
+        return handle
+
+    def release_barrier(self, handle: LaunchProcessHandle) -> bool:
+        handle.barrier_held = False
+        handle.barrier_released = True
+        handle.solver_executed = True
+        return True
+
+    def abort_launch(self, handle: LaunchProcessHandle, reason: str) -> None:
+        handle.kill()
+
+
+# --- Secure Launch State Machine & Protocol ---
+
+
+@dataclass
+class SecureLaunchAuditRecord:
+    """Audit trail record for a single transition in the secure launch protocol."""
+
+    from_state: SecureLaunchState
+    to_state: SecureLaunchState
+    timestamp_utc: str
+    details: str | None = None
+
+
+class SecureLaunchProtocol:
+    """Manages the lifecycle state transitions and fail-closed verification for process launch.
+    
+    Guarantees that:
+    1. START is NEVER authorized unless state successfully reaches ADMISSION_VERIFIED.
+    2. Any failure (crash, EOF, timeout, wrong cgroup, identity mismatch, parent death)
+       transitions immediately to a terminal BLOCKED_* state.
+    3. Once in a BLOCKED_* state, the protocol is locked; no retries (NORM-08: max_retries = 0)
+       and no START authorization can ever occur.
+    """
+
+    def __init__(self, backend: LaunchMechanismBackend | None = None) -> None:
+        self._state: SecureLaunchState = SecureLaunchState.UNINITIALIZED
+        self._backend: LaunchMechanismBackend = backend or LegacyPopenLaunchBackend()
+        self._handle: LaunchProcessHandle | None = None
+        self._pinned_identity: Any | None = None
+        self._admitted_pid: int | None = None
+        self._audit_trail: list[SecureLaunchAuditRecord] = []
+        self._error_message: str | None = None
+
+    @property
+    def state(self) -> SecureLaunchState:
+        """Current protocol state."""
+        return self._state
+
+    @property
+    def backend(self) -> LaunchMechanismBackend:
+        """Configured launch backend."""
+        return self._backend
+
+    @property
+    def is_start_authorized(self) -> bool:
+        """Whether the START token has been authorized."""
+        return self._state == SecureLaunchState.START_AUTHORIZED
+
+    @property
+    def is_blocked(self) -> bool:
+        """Whether the protocol is in a fail-closed blocked state."""
+        return self._state.value.startswith("BLOCKED_")
+
+    @property
+    def audit_trail(self) -> Sequence[SecureLaunchAuditRecord]:
+        """Sequence of state transitions recorded."""
+        return tuple(self._audit_trail)
+
+    @property
+    def error_message(self) -> str | None:
+        """Error message if a blocked state was reached."""
+        return self._error_message
+
+    def _check_not_blocked(self, action: str) -> None:
+        """Enforce NORM-08 zero retries invariant: no actions permitted once locked in BLOCKED_*."""
+        if self.is_blocked:
+            raise SecureLaunchTransitionError(
+                f"Protocol is locked in fail-closed state '{self._state.value}'; "
+                f"action '{action}' rejected (NORM-08: max_retries=0)"
+            )
+
+    def _transition(self, next_state: SecureLaunchState, details: str | None = None) -> None:
+        """Execute a state transition with monotonic validation and fail-closed checks."""
+        # NORM-08: Zero retries. If already blocked, no transitions are permitted.
+        if self.is_blocked:
+            raise SecureLaunchTransitionError(
+                f"Protocol is locked in fail-closed state '{self._state.value}'; "
+                f"transition to '{next_state.value}' rejected (NORM-08: max_retries=0)"
+            )
+
+        now_utc = datetime.now(timezone.utc).isoformat()
+        record = SecureLaunchAuditRecord(
+            from_state=self._state,
+            to_state=next_state,
+            timestamp_utc=now_utc,
+            details=details,
+        )
+        self._audit_trail.append(record)
+        self._state = next_state
+
+    # --- Protocol Steps ---
+
+    def commit_intent(self, case_id: str, slice_name: str) -> None:
+        """Step 1: Commit durable pre-spawn intent (NORM-01)."""
+        self._check_not_blocked("commit_intent")
+        if self._state != SecureLaunchState.UNINITIALIZED:
+            raise SecureLaunchTransitionError(
+                f"commit_intent requires UNINITIALIZED state, current is '{self._state.value}'"
+            )
+        self._transition(
+            SecureLaunchState.INTENT_COMMITTED,
+            details=f"case_id={case_id}, slice_name={slice_name}",
+        )
+
+    def pin_cgroup_identity(self, cgroup_identity: Any) -> None:
+        """Step 2: Pin cgroup dirfd and identity tuple (boot_id, mount_id, cgroup_ino, nonce) (NORM-03)."""
+        self._check_not_blocked("pin_cgroup_identity")
+        if self._state != SecureLaunchState.INTENT_COMMITTED:
+            raise SecureLaunchTransitionError(
+                f"pin_cgroup_identity requires INTENT_COMMITTED state, current is '{self._state.value}'"
+            )
+        if cgroup_identity is None:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_IDENTITY_MISMATCH,
+                "cgroup_identity is None",
+            )
+            raise CgroupIdentityMismatchError("Pre-spawn cgroup identity cannot be None")
+
+        self._pinned_identity = cgroup_identity
+        self._transition(
+            SecureLaunchState.CGROUP_IDENTITY_PINNED,
+            details=f"ino={getattr(cgroup_identity, 'cgroup_ino', None)}",
+        )
+
+    def verify_limits(
+        self,
+        memory_max_verified: bool,
+        swap_max_verified: bool,
+        pids_max_verified: bool | None = None,
+    ) -> None:
+        """Step 3: Verify configured cgroup limits on disk prior to launch (NORM-03 / F-007)."""
+        self._check_not_blocked("verify_limits")
+        if self._state != SecureLaunchState.CGROUP_IDENTITY_PINNED:
+            raise SecureLaunchTransitionError(
+                f"verify_limits requires CGROUP_IDENTITY_PINNED state, current is '{self._state.value}'"
+            )
+
+        if not memory_max_verified or not swap_max_verified:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                "memory.max or memory.swap.max verification failed",
+            )
+            raise SecureLaunchError("Required memory limits not verified prior to launch")
+
+        if pids_max_verified is False:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR,
+                "pids.max verification failed under F-007",
+            )
+            raise SecureLaunchError("Required pids.max limit not verified prior to launch (F-007)")
+
+        self._transition(SecureLaunchState.LIMITS_VERIFIED, details="Limits verified on disk")
+
+    def request_launch(
+        self,
+        cmd: Sequence[str],
+        env: Mapping[str, str] | None = None,
+        expected_ppid: int | None = None,
+    ) -> LaunchProcessHandle:
+        """Step 4: Request process launch holding pre-exec synchronization barrier."""
+        self._check_not_blocked("request_launch")
+        if self._state != SecureLaunchState.LIMITS_VERIFIED:
+            raise SecureLaunchTransitionError(
+                f"request_launch requires LIMITS_VERIFIED state, current is '{self._state.value}'"
+            )
+
+        try:
+            handle = self._backend.request_launch(
+                cmd=cmd,
+                env=env,
+                expected_ppid=expected_ppid,
+                sync_pipe_held=True,
+            )
+            self._handle = handle
+            self._transition(
+                SecureLaunchState.LAUNCH_REQUESTED,
+                details=f"pid={handle.pid}, mode={self._backend.mode.value}",
+            )
+            return handle
+        except ParentCrashDetectedError as exc:
+            self._fail_closed(SecureLaunchState.BLOCKED_PARENT_CRASH, str(exc))
+            raise
+        except PreAdmissionEOFError as exc:
+            self._fail_closed(SecureLaunchState.BLOCKED_PRE_ADMISSION_EOF, str(exc))
+            raise
+        except PreAdmissionCrashError as exc:
+            self._fail_closed(SecureLaunchState.BLOCKED_UNADMITTED_CRASH, str(exc))
+            raise
+        except PreAdmissionTimeoutError as exc:
+            self._fail_closed(SecureLaunchState.BLOCKED_STARTUP_TIMEOUT, str(exc))
+            raise
+        except Exception as exc:
+            self._fail_closed(SecureLaunchState.BLOCKED_PRE_ADMISSION_ERROR, str(exc))
+            raise
+
+    def verify_admission(
+        self,
+        pid: int,
+        observed_cgroup_procs: Sequence[int | str],
+        observed_identity: Any | None = None,
+        starttime: int | None = None,
+    ) -> None:
+        """Step 5: Verify kernel admission of PID into cgroup.procs before releasing barrier (NORM-04)."""
+        self._check_not_blocked("verify_admission")
+        if self._state != SecureLaunchState.LAUNCH_REQUESTED:
+            raise SecureLaunchTransitionError(
+                f"verify_admission requires LAUNCH_REQUESTED state, current is '{self._state.value}'"
+            )
+
+        # Check process liveness
+        if self._handle is not None and not self._handle.is_alive:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_UNADMITTED_CRASH,
+                f"Worker PID {pid} died before admission verification (returncode={self._handle.returncode})",
+            )
+            raise PreAdmissionCrashError(
+                f"Worker PID {pid} died prematurely before admission (NORM-04, NORM-05)"
+            )
+
+        # Verify PID presence in cgroup.procs readback
+        procs_str = [str(p).strip() for p in observed_cgroup_procs]
+        if str(pid) not in procs_str:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_WRONG_CGROUP,
+                f"PID {pid} not found in cgroup.procs: {procs_str}",
+            )
+            raise WrongCgroupError(f"PID {pid} admission readback verification failed")
+
+        # Verify cgroup identity tuple consistency (NORM-03)
+        if self._pinned_identity is not None and observed_identity is not None:
+            pinned_ino = getattr(self._pinned_identity, "cgroup_ino", None)
+            obs_ino = getattr(observed_identity, "cgroup_ino", None)
+            if pinned_ino != obs_ino:
+                self._fail_closed(
+                    SecureLaunchState.BLOCKED_IDENTITY_MISMATCH,
+                    f"cgroup_ino mismatch: pinned {pinned_ino} vs observed {obs_ino}",
+                )
+                raise CgroupIdentityMismatchError("Admission cgroup inode mismatch (path ABA risk)")
+
+        self._admitted_pid = pid
+        self._transition(
+            SecureLaunchState.ADMISSION_VERIFIED,
+            details=f"admitted_pid={pid}, starttime={starttime}",
+        )
+
+    def authorize_start(self) -> None:
+        """Step 6: Authorize transmission of START / release of pre-exec barrier.
+        
+        Strict Fail-Closed Rule:
+        START is authorized IF AND ONLY IF current state is ADMISSION_VERIFIED.
+        Under ANY other state or any blocked failure, this method raises and refuses to authorize.
+        """
+        self._check_not_blocked("authorize_start")
+        if self._state != SecureLaunchState.ADMISSION_VERIFIED:
+            raise SecureLaunchTransitionError(
+                f"Cannot authorize START: current state is '{self._state.value}', "
+                f"must be ADMISSION_VERIFIED"
+            )
+
+        if self._handle is not None and not self._handle.is_alive:
+            self._fail_closed(
+                SecureLaunchState.BLOCKED_UNADMITTED_CRASH,
+                "Process died between admission verification and start authorization",
+            )
+            raise PreAdmissionCrashError("Process died before START token could be delivered")
+
+        # Release barrier in backend
+        if self._handle is not None:
+            self._backend.release_barrier(self._handle)
+
+        self._transition(SecureLaunchState.START_AUTHORIZED, details="START authorized and transmitted")
+
+    # --- Fail-Closed Handlers ---
+
+    def _fail_closed(self, blocked_state: SecureLaunchState, error_msg: str) -> None:
+        """Lock protocol in a fail-closed blocked state and abort process."""
+        self._error_message = error_msg
+        if self._handle is not None and self._handle.is_alive:
+            try:
+                self._backend.abort_launch(self._handle, reason=error_msg)
+            except Exception:
+                pass
+
+        try:
+            self._transition(blocked_state, details=error_msg)
+        except SecureLaunchTransitionError:
+            # Already blocked
+            pass

@@ -44,6 +44,32 @@ from experiments.m3.benchmark_ledger import (
     generate_cgroup_nonce,
     validate_cgroup_nonce,
 )
+from experiments.m3.secure_launch_protocol import (
+    A1_F006_STATUS,
+    A1_F007_STATUS,
+    FindingStatus,
+    LaunchMode,
+    LaunchProcessHandle,
+    LaunchSecurityLabel,
+    SecureLaunchAuditRecord,
+    SecureLaunchError,
+    SecureLaunchProtocol,
+    SecureLaunchState,
+    SecureLaunchTransitionError,
+    PreAdmissionCrashError,
+    PreAdmissionEOFError,
+    PreAdmissionTimeoutError,
+    WrongCgroupError,
+    CgroupIdentityMismatchError,
+    ParentCrashDetectedError,
+)
+
+# Explicit Audit & Security Classification (A1-F-006 / A1-F-007)
+# CRITICAL NOTICE: The legacy subprocess.Popen -> cgroup.procs flow has a non-atomic
+# pre-admission window before attachment. It is strictly NOT labeled as secure or atomic.
+LEGACY_LAUNCH_SECURITY_LABEL: str = LaunchSecurityLabel.VULNERABLE_NON_ATOMIC_POPEN.value
+IS_ATOMIC_ADMISSION: bool = False
+A1_F006_AUDIT_STATUS: str = A1_F006_STATUS  # "OPEN/BLOCKED"
 
 # --- Constants & Policies ---
 EXPECTED_MEMORY_MAX: int = 1073741824  # 1 GiB = 1024 MiB
@@ -311,6 +337,11 @@ class GuardedExecutionResult:
     cgroup_identity: CgroupIdentity | None = None
     spawn_intent_committed: bool | None = None
     cleanup_evidence: PhysicalCleanupEvidence | None = None
+    # F-006 Secure Launch and Audit Telemetry (explicitly labeled)
+    atomic_admission: bool = False
+    f006_status: str = A1_F006_STATUS
+    launch_security_label: str = LEGACY_LAUNCH_SECURITY_LABEL
+    secure_launch_state: str | None = None
 
 
 # --- CgroupV2LifecycleGuard Implementation ---
@@ -366,6 +397,33 @@ class CgroupV2LifecycleGuard:
         self._active_worker_pid: int | None = None
         self._active_worker_starttime: int | None = None
         self._active_worker_pidfd: int | None = None
+
+    @property
+    def is_atomic_admission(self) -> bool:
+        """Whether this supervisor provides verified atomic cgroup admission from instruction 0.
+
+        CRITICAL AUDIT NOTICE (A1-F-006): Under the legacy subprocess.Popen flow, processes
+        execute pre-admission host instructions prior to cgroup.procs attachment.
+        This property is strictly False.
+        """
+        return IS_ATOMIC_ADMISSION
+
+    @property
+    def f006_status(self) -> str:
+        """Audit status for finding A1-F-006."""
+        return A1_F006_AUDIT_STATUS
+
+    @property
+    def launch_security_label(self) -> str:
+        """Security classification of the active process launch flow."""
+        return LEGACY_LAUNCH_SECURITY_LABEL
+
+    def create_secure_launch_protocol(
+        self,
+        backend: LaunchMechanismBackend | None = None,
+    ) -> SecureLaunchProtocol:
+        """Instantiate a SecureLaunchProtocol state machine instance."""
+        return SecureLaunchProtocol(backend=backend)
 
     def acquire_cgroup_identity(
         self,
