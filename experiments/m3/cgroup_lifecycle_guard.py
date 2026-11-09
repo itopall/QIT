@@ -59,6 +59,40 @@ DEFAULT_PAGE_SIZE_BYTES: int = 4096
 
 SAFE_SLICE_NAME_PATTERN: re.Pattern[str] = re.compile(r"^[a-zA-Z0-9_][a-zA-Z0-9_-]*$")
 
+# Workload pids.max budget profiles (F-007 containment)
+# Formula: pids.max = max_worker_threads + runtime_overhead_threads + safety_margin
+# pids.max must be >= 2 because Linux cgroup v2 pids controller counts task_structs
+# (threads and processes equally); pids.max = 1 forbids any thread creation.
+PIDS_BUDGET_PROFILES: Mapping[str, dict[str, int]] = {
+    "heuristic_single_thread": {"worker_threads": 1, "runtime_overhead": 2, "safety_margin": 2},  # 5
+    "cpsat_standard_4w": {"worker_threads": 4, "runtime_overhead": 3, "safety_margin": 3},        # 10
+    "cpsat_parallel_8w": {"worker_threads": 8, "runtime_overhead": 4, "safety_margin": 4},        # 16
+    "stress_benchmark_16w": {"worker_threads": 16, "runtime_overhead": 6, "safety_margin": 6},    # 28
+}
+
+
+def compute_pids_budget(
+    worker_threads: int,
+    runtime_overhead: int = 3,
+    safety_margin: int = 3,
+) -> int:
+    """Compute deterministic pids.max budget for worker workload profile (F-007).
+
+    Formula: pids.max = worker_threads + runtime_overhead + safety_margin.
+    pids.max must be >= 2 because Linux cgroup v2 pids controller counts task_structs
+    (threads and processes equally); pids.max = 1 forbids any thread creation.
+    """
+    if worker_threads < 1:
+        raise ValueError(f"worker_threads must be >= 1, got {worker_threads}")
+    if runtime_overhead < 0:
+        raise ValueError(f"runtime_overhead must be >= 0, got {runtime_overhead}")
+    if safety_margin < 0:
+        raise ValueError(f"safety_margin must be >= 0, got {safety_margin}")
+    total = worker_threads + runtime_overhead + safety_margin
+    if total < 2:
+        raise ValueError(f"Calculated pids.max budget must be >= 2, got {total}")
+    return total
+
 
 # --- Exception Hierarchy ---
 
@@ -71,6 +105,12 @@ class CgroupGuardError(Exception):
 
 class MemoryEventsIntegrityError(CgroupGuardError):
     """Required memory.events evidence is missing or invalid."""
+
+    pass
+
+
+class PidsEventsIntegrityError(CgroupGuardError):
+    """Required pids.events evidence is missing, invalid, or shows non-monotonic counter decrement (F-007)."""
 
     pass
 
@@ -149,6 +189,8 @@ class CgroupGuardConfig:
     cgroup_root: Path = Path("/sys/fs/cgroup/qit_benchmark")
     expected_memory_max: int = EXPECTED_MEMORY_MAX
     expected_swap_max: int = EXPECTED_MEMORY_SWAP_MAX
+    expected_pids_max: int | None = None
+    enforce_pids_limit: bool = False
     startup_timeout_s: float = DEFAULT_STARTUP_TIMEOUT_S
     reap_timeout_s: float = DEFAULT_REAP_TIMEOUT_S
     kill_timeout_s: float = DEFAULT_KILL_TIMEOUT_S
@@ -216,6 +258,12 @@ class GuardedExecutionResult:
     oom_kill_delta: int | None = None
     memory_events_evidence_state: str = "UNAVAILABLE"
     memory_events_integrity_error: str | None = None
+    pids_events_baseline: dict[str, int] = field(default_factory=dict)
+    pids_events_final: dict[str, int] = field(default_factory=dict)
+    pids_max_delta: int | None = None
+    pids_events_evidence_state: str = "UNAVAILABLE"
+    pids_events_integrity_error: str | None = None
+    pids_limit_breached: bool = False
     cleanup_error: str | None = None
     worker_alive_at_deadline: bool | None = None
     watchdog_triggered: bool = False
@@ -578,10 +626,18 @@ class CgroupV2LifecycleGuard:
             except OSError:
                 pass
 
+        # Initialize mock pids.events on simulated/test filesystems if not present (F-007)
+        pids_events = slice_dir / "pids.events"
+        if not pids_events.exists():
+            try:
+                pids_events.write_text("max 0\n", encoding="utf-8")
+            except OSError:
+                pass
+
         return slice_dir
 
     def set_limits(self, slice_dir: Path) -> None:
-        """Write memory.max and memory.swap.max to cgroup slice."""
+        """Write memory.max, memory.swap.max, and optional pids.max to cgroup slice."""
         mem_max_file = slice_dir / "memory.max"
         swap_max_file = slice_dir / "memory.swap.max"
 
@@ -595,8 +651,24 @@ class CgroupV2LifecycleGuard:
         except Exception as exc:
             raise CgroupLimitError(f"Failed to write memory.swap.max in '{slice_dir}': {exc}") from exc
 
+        if self.config.enforce_pids_limit and self.config.expected_pids_max is None:
+            raise CgroupLimitError(
+                "expected_pids_max must be explicitly configured when enforce_pids_limit is True"
+            )
+
+        if self.config.expected_pids_max is not None:
+            if self.config.expected_pids_max < 2:
+                raise CgroupLimitError(
+                    f"expected_pids_max must be >= 2 (Linux cgroup v2 pids counts task_struct threads and processes equally), got {self.config.expected_pids_max}"
+                )
+            pids_max_file = slice_dir / "pids.max"
+            try:
+                pids_max_file.write_text(f"{self.config.expected_pids_max}\n", encoding="utf-8")
+            except Exception as exc:
+                raise CgroupLimitError(f"Failed to write pids.max in '{slice_dir}': {exc}") from exc
+
     def verify_slice_limits(self, slice_dir: Path) -> None:
-        """Verify that memory.max and memory.swap.max match configured policies exactly."""
+        """Verify that memory.max, memory.swap.max, and pids.max match configured policies exactly."""
         mem_max_file = slice_dir / "memory.max"
         swap_max_file = slice_dir / "memory.swap.max"
 
@@ -625,6 +697,26 @@ class CgroupV2LifecycleGuard:
             raise CgroupLimitError(
                 f"memory.swap.max limit mismatch: expected {self.config.expected_swap_max}, got {swap_val!r}"
             )
+
+        if self.config.enforce_pids_limit and self.config.expected_pids_max is None:
+            raise CgroupLimitError(
+                "expected_pids_max must be explicitly configured when enforce_pids_limit is True"
+            )
+
+        if self.config.expected_pids_max is not None:
+            pids_max_file = slice_dir / "pids.max"
+            if not pids_max_file.exists():
+                raise CgroupLimitError(f"'pids.max' missing in slice '{slice_dir}'")
+
+            try:
+                pids_val = pids_max_file.read_text(encoding="utf-8").strip()
+            except Exception as exc:
+                raise CgroupLimitError(f"Failed to read 'pids.max' in '{slice_dir}': {exc}") from exc
+
+            if pids_val != str(self.config.expected_pids_max):
+                raise CgroupLimitError(
+                    f"pids.max limit mismatch: expected {self.config.expected_pids_max}, got {pids_val!r}"
+                )
 
     # --- Worker Process Management ---
 
@@ -810,6 +902,69 @@ class CgroupV2LifecycleGuard:
                 f"Counter decrement detected in memory.events: oom_delta={oom_delta}, oom_kill_delta={oom_kill_delta}"
             )
         return oom_delta, oom_kill_delta
+
+    def parse_pids_events(self, slice_dir: Path) -> dict[str, int]:
+        """Parse key-value counters from pids.events with duplicate key and integer validation (F-007)."""
+        events_file = slice_dir / "pids.events"
+        if not events_file.exists():
+            raise PidsEventsIntegrityError(f"'pids.events' missing in '{slice_dir}'")
+
+        try:
+            content = events_file.read_text(encoding="utf-8")
+        except Exception as exc:
+            raise PidsEventsIntegrityError(f"Failed to read 'pids.events' in '{slice_dir}': {exc}") from exc
+
+        res: dict[str, int] = {}
+        for line in content.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            parts = line.split()
+            if len(parts) != 2 or not parts[1].isdigit():
+                raise PidsEventsIntegrityError(
+                    f"Invalid key-value entry in 'pids.events' in '{slice_dir}': {line!r}"
+                )
+            key, val_str = parts[0], parts[1]
+            if key in res:
+                raise PidsEventsIntegrityError(
+                    f"Duplicate key '{key}' detected in 'pids.events' in '{slice_dir}'"
+                )
+            try:
+                val = int(val_str)
+            except ValueError as exc:
+                raise PidsEventsIntegrityError(
+                    f"Invalid counter value in 'pids.events' in '{slice_dir}': {line!r}"
+                ) from exc
+            if val < 0:
+                raise PidsEventsIntegrityError(
+                    f"Negative counter value in 'pids.events' in '{slice_dir}': {line!r}"
+                )
+            res[key] = val
+
+        if "max" not in res:
+            raise PidsEventsIntegrityError(
+                f"Required counter 'max' missing in 'pids.events' in '{slice_dir}'"
+            )
+        return res
+
+    @staticmethod
+    def pids_event_deltas(baseline: Mapping[str, int], final: Mapping[str, int]) -> int:
+        """Calculate monotonic max counter delta from complete pids.events snapshots (F-007).
+
+        Returns:
+            max_delta: Number of times pids.max limit was breached.
+        Raises:
+            PidsEventsIntegrityError: If 'max' counter is missing or decrements.
+        """
+        for name, snapshot in (("baseline", baseline), ("final", final)):
+            if "max" not in snapshot:
+                raise PidsEventsIntegrityError(f"Required counter 'max' missing in {name} pids.events")
+        max_delta = final["max"] - baseline["max"]
+        if max_delta < 0:
+            raise PidsEventsIntegrityError(
+                f"Counter decrement detected in pids.events: max_delta={max_delta}"
+            )
+        return max_delta
 
     def parse_memory_peak(self, slice_dir: Path) -> int | None:
         """Parse optional cgroup v2 memory.peak counter separately from statm RSS and memory.events."""
@@ -1530,11 +1685,13 @@ class CgroupV2LifecycleGuard:
             for ctl_name in (
                 "memory.max",
                 "memory.swap.max",
+                "pids.max",
                 "cgroup.procs",
                 "cgroup.events",
                 "cgroup.kill",
                 "memory.events",
                 "memory.peak",
+                "pids.events",
             ):
                 ctl_path = slice_dir / ctl_name
                 if ctl_path.exists():
@@ -1672,6 +1829,13 @@ class CgroupV2LifecycleGuard:
         oom_delta: int | None = None
         oom_kill_delta: int | None = None
         memory_events_integrity_error: str | None = None
+        pids_events_baseline: dict[str, int] = {}
+        pids_events_final: dict[str, int] = {}
+        pids_events_baseline_attempted = False
+        pids_max_delta: int | None = None
+        pids_events_integrity_error: str | None = None
+        pids_events_evidence_state: str = "UNAVAILABLE"
+        pids_limit_breached: bool = False
         cleanup_error: str | None = None
         worker_alive_at_deadline: bool | None = None
         worker_alive_before_kill: bool = False
@@ -1751,6 +1915,19 @@ class CgroupV2LifecycleGuard:
             # Baseline memory.events snapshot prior to START
             memory_events_baseline_attempted = True
             memory_events_baseline = self.parse_memory_events(slice_dir)
+
+            # Baseline pids.events snapshot prior to START if present or enforced (F-007)
+            pids_events_file = slice_dir / "pids.events"
+            if pids_events_file.exists() or self.config.enforce_pids_limit or self.config.expected_pids_max is not None:
+                pids_events_baseline_attempted = True
+                try:
+                    pids_events_baseline = self.parse_pids_events(slice_dir)
+                    pids_events_evidence_state = "CAPTURED"
+                except PidsEventsIntegrityError as pids_exc:
+                    if self.config.enforce_pids_limit:
+                        raise
+                    pids_events_integrity_error = str(pids_exc)
+                    pids_events_evidence_state = "INVALID"
 
             # Pre-spawn intent commitment and cgroup identity acquisition (NORM-01, NORM-03)
             if self.config.require_spawn_intent or self._intent_persister is not None:
@@ -2124,7 +2301,7 @@ class CgroupV2LifecycleGuard:
 
             stage = LifecycleStage.TERMINATED
 
-            # 8: Final memory.events and memory.peak snapshots (before slice cleanup)
+            # 8: Final memory.events, memory.peak, and pids.events snapshots (before slice cleanup)
             memory_events_final = self.parse_memory_events(slice_dir)
             oom_delta, oom_kill_delta = self.memory_event_deltas(memory_events_baseline, memory_events_final)
             try:
@@ -2134,6 +2311,22 @@ class CgroupV2LifecycleGuard:
                 memory_peak_integrity_error = str(peak_exc)
                 memory_peak_evidence_state = "INVALID"
                 raise
+
+            if pids_events_baseline_attempted or (slice_dir / "pids.events").exists():
+                try:
+                    pids_events_final = self.parse_pids_events(slice_dir)
+                    if pids_events_baseline_attempted and pids_events_integrity_error is None:
+                        pids_max_delta = self.pids_event_deltas(pids_events_baseline, pids_events_final)
+                        pids_events_evidence_state = "VALID"
+                        if pids_max_delta > 0:
+                            pids_limit_breached = True
+                    elif not pids_events_baseline_attempted:
+                        pids_events_evidence_state = "PARTIAL"
+                except PidsEventsIntegrityError as pids_exc:
+                    pids_events_integrity_error = str(pids_exc)
+                    pids_events_evidence_state = "INVALID"
+                    if self.config.enforce_pids_limit:
+                        raise
 
             # 9: Cleanup slice
             cleanup_evidence = self.cleanup_slice(slice_dir, proc=proc)
@@ -2203,6 +2396,12 @@ class CgroupV2LifecycleGuard:
                 oom_kill_delta=oom_kill_delta,
                 memory_events_evidence_state="VALID",
                 memory_events_integrity_error=None,
+                pids_events_baseline=pids_events_baseline,
+                pids_events_final=pids_events_final,
+                pids_max_delta=pids_max_delta,
+                pids_events_evidence_state=pids_events_evidence_state,
+                pids_events_integrity_error=pids_events_integrity_error,
+                pids_limit_breached=pids_limit_breached,
                 cleanup_error=None,
                 worker_alive_at_deadline=worker_alive_at_deadline,
                 watchdog_triggered=watchdog_triggered,
@@ -2242,6 +2441,9 @@ class CgroupV2LifecycleGuard:
             t_end = self._time()
             if isinstance(exc, MemoryEventsIntegrityError):
                 memory_events_integrity_error = str(exc)
+            if isinstance(exc, PidsEventsIntegrityError):
+                pids_events_integrity_error = str(exc)
+                pids_events_evidence_state = "INVALID"
             if isinstance(exc, RssTelemetryIntegrityError) and memory_peak_integrity_error is None:
                 rss_telemetry_integrity_error = str(exc)
                 rss_telemetry_evidence_state = "INVALID"
@@ -2264,6 +2466,25 @@ class CgroupV2LifecycleGuard:
                     memory_events_integrity_error = f"Failed to obtain memory.events telemetry: {telemetry_exc}"
                     memory_events_final = {}
                     oom_delta = oom_kill_delta = None
+
+            if pids_max_delta is None and pids_events_integrity_error is None and slice_dir is not None and slice_dir.exists():
+                try:
+                    pids_events_final = self.parse_pids_events(slice_dir)
+                    if pids_events_baseline_attempted:
+                        pids_max_delta = self.pids_event_deltas(pids_events_baseline, pids_events_final)
+                        pids_events_evidence_state = "VALID"
+                        if pids_max_delta > 0:
+                            pids_limit_breached = True
+                except PidsEventsIntegrityError as telemetry_exc:
+                    pids_events_integrity_error = str(telemetry_exc)
+                    pids_events_final = {}
+                    pids_max_delta = None
+                    pids_events_evidence_state = "INVALID"
+                except Exception as telemetry_exc:
+                    pids_events_integrity_error = f"Failed to obtain pids.events telemetry: {telemetry_exc}"
+                    pids_events_final = {}
+                    pids_max_delta = None
+                    pids_events_evidence_state = "INVALID"
 
             if (
                 memory_peak_bytes is None
@@ -2356,6 +2577,12 @@ class CgroupV2LifecycleGuard:
                     else "VALID" if oom_delta is not None and oom_kill_delta is not None
                     else "UNAVAILABLE"
                 )
+                exc.pids_events_integrity_error = pids_events_integrity_error
+                exc.pids_events_evidence_state = (
+                    "INVALID" if pids_events_integrity_error is not None
+                    else "VALID" if pids_max_delta is not None
+                    else pids_events_evidence_state
+                )
                 exc.rss_telemetry_integrity_error = rss_telemetry_integrity_error
                 exc.rss_telemetry_evidence_state = rss_telemetry_evidence_state
                 exc.memory_peak_integrity_error = memory_peak_integrity_error
@@ -2392,6 +2619,16 @@ class CgroupV2LifecycleGuard:
                     else "UNAVAILABLE"
                 ),
                 memory_events_integrity_error=memory_events_integrity_error,
+                pids_events_baseline=pids_events_baseline,
+                pids_events_final=pids_events_final,
+                pids_max_delta=pids_max_delta,
+                pids_events_evidence_state=(
+                    "INVALID" if pids_events_integrity_error is not None
+                    else "VALID" if pids_max_delta is not None
+                    else pids_events_evidence_state
+                ),
+                pids_events_integrity_error=pids_events_integrity_error,
+                pids_limit_breached=pids_limit_breached,
                 cleanup_error=cleanup_error,
                 worker_alive_at_deadline=worker_alive_at_deadline,
                 watchdog_triggered=watchdog_triggered,
