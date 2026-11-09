@@ -4,6 +4,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yapılacak
 
+- [ ] [M3/WP7] PR #126 / #128 / #130 Bağımsız Denetim ve Audit Hazırlığı (Issue #131; `docs/m3/WP7_A1_INDEPENDENT_AUDIT_READINESS_REPORT.md`; Taslak PR; bağımsız denetçi ve insan operatör onayı bekleniyor)
 - [ ] [M3/WP7] A1 Kapsamlı Nihai Güvenlik Mimarisi Karar Paketi ve Bulgular Değerlendirmesi (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md`; A1 statüsü `PENDING_INDEPENDENT_AUDIT_AND_HUMAN_APPROVAL`; bağımsız dış denetçi ve insan operatör onayı bekleniyor; A2–A5 yetkisiz; M3/NORM-06 BLOCKED; 35 negatif/OS test NOT_RUN)
 - [ ] [P4/R3] Tek operatör kontrollü pilot UAT rehberi ve kabul kanıtları (Issue #97; Taslak PR; insan UAT `NOT_RUN`; merge edilmedi; ChatGPT incelemesi ve insan UAT bekleniyor)
 - [x] [P4/R1] Issue #25 128 MiB/504 kök nedeni, lazy qiskit düzeltmesi ve gerçek HTTP disconnect kanıtı (Issue #94; [Pull Request #95](https://github.com/itopall/QIT/pull/95) — MERGED via Commit `d32ea9520240f83f0d42c64c174acd7afc0c790a`)
