@@ -203,9 +203,9 @@ PR #130 (`task/129-m3-wp7-f006-secure-launcher-interface`) kod tabanı üzerinde
   Korumalı modda (`allow_synthetic_mode=False`), `_resolve_starttime` metodu `starttime_getter` parametresinin `None` dönmesi veya sağlanmaması durumunda `handle.starttime` beyanına geri dönmeyi kesinlikle yasaklar ve `PIDReuseDetectedError` fırlatır (`test_negative_missing_starttime_rejected_in_protected_mode`).
 - **Sınır:** Mock ortamda sentetik testler başarılıdır; ancak canlı Linux çekirdeğinde `/proc/[pid]/stat` 22. alanının (starttime) jiffies/clock ticks ayrıştırması A2 aşamasına ertelenmiştir.
 
-### 4.6 Mock-to-Live Yükseltme (Escalation) Bariyeri
-- **Kod İncelemesi ve Satır Referansı:** PR #130 commit `75d9fd3` ile `run_guarded_worker` girişindeki tecrit denetimi (satır 2013–2030) `create_slice` (satır 2045) öncesine taşınmıştır. Mock adaptör tespit edildiğinde disk üzerinde hiçbir iz bırakılmadan (`slice_dir` oluşturulmadan, `pidfd` açılmadan) sonlanma garanti altına alınmıştır (`test_guard_rejects_mock_adapter_before_any_side_effects`).
-- **Sınır:** Bu koruma Python seviyesinde bir guard mantığıdır; çekirdek düzeyinde ayrık bir kullanıcı (`qit_worker`) veya mount namespace bulunmadığı sürece konak ortamından tam yalıtım sağlanamaz (NORM-06 `BLOCKED`).
+### 4.6 Mock-to-Live Yükseltme (Escalation) Bariyeri ve Gözlemlenen Sınır
+- **Kod İncelemesi ve Sentetik Test Kanıtı:** PR #130 commit `75d9fd3` ile `run_guarded_worker` girişindeki tecrit denetimi (satır 2013–2030) `create_slice` (satır 2045) öncesine taşınmıştır. Bu davranış, `test_guard_rejects_mock_adapter_before_any_side_effects` testinde **yalnızca mevcut sentetik test senaryosunda kullanılan mock adaptör (`MockPreExecPipeLauncherBackend` ile `allow_synthetic_mode=True`) ve belirli guard konfigürasyonu (`self.f006_status == 'OPEN/BLOCKED'`) için** gözlemlenmiş bir fail-closed sonucudur (disk üzerinde `slice_dir` oluşturulmamış ve `pidfd` açılmamıştır).
+- **Açık Sınır ve Tutarlılık (RISK-A1-01 ile Uyum):** Bu durum tüm sahte backend'ler veya işletim sistemi ortamları için mutlak bir tecrit garantisi DEĞİLDİR. §4.1 ve `RISK-A1-01` kapsamında açıklandığı üzere: Guard konfigürasyonu manipüle edilirse ya da sahte bir adaptör `allow_synthetic_mode=False` altında sahte boolean nitelikleri (`has_os_proof=True`, `is_synthetic_model=False`) üretirse, Python düzeyindeki yazılımsal koşullu kontrol çekirdek/donanım düzeyinde bir engel oluşturamaz. Çekirdek düzeyinde ayrık bir sistem kullanıcısı (`qit_worker`) veya mount namespace bulunmadığı sürece konak ortamından tam izolasyon sağlanamaz (NORM-06 strictly `BLOCKED`).
 
 ---
 
@@ -216,13 +216,13 @@ A1 aşamasında izin verilen sentetik test paketleri yerel çalışma ağacında
 ### 5.1 Test Koşum Sonuçları ve Kapsam Ayrımı
 
 > [!NOTE]
-> **74 vs. 143 Guard Testi Açıklaması:**
-> PR #130 inceleme raporunda `test_cgroup_lifecycle_guard.py` için 143 test raporlanırken, audit hazırlık taslağında 74 test yer almıştır. Bu fark test seçimi ve pytest konfigürasyonundan kaynaklanmaktadır:
-> - **74 Testlik Kapsam:** Yalnızca çekirdek yaşam döngüsü ve temel guard durumlarını içeren temel test alt kümesidir (`test_c01..c17`, `test_r01..r10`, `test_f01..f02`, `test_nb06..nb07`).
-> - **143 Testlik Kapsam:** Modülün tamamında toplanan (collected) ve parametrik Task 01 / Task 04a/b RSS ve telemetri vaka varyasyonlarını içeren tam pakettir.
-> Güncel HEAD üzerinde her iki komut da bağımsız olarak doğrulanmış, 143 testin tamamı 1.06 saniyede başarıyla geçmiştir.
+> **74 vs. 143 Guard Testi ve Raporlama Ayrımı:**
+> PR #130 inceleme raporunda `test_cgroup_lifecycle_guard.py` için 143 test raporlanırken, audit hazırlık ilk taslağında 74 test yer almıştır:
+> - **74 Testlik Sayım:** Belirli bir pytest test seçimi/komut parametresi kanıtı bulunmadığından, **geçmiş raporlamadaki sınırlı bir yerel alt küme koşusu** olarak etiketlenmiştir.
+> - **143 Testlik Sayım:** `experiments/m3/test_cgroup_lifecycle_guard.py` modülü bütünüyle çalıştırıldığında pytest tarafından toplanan (collected) tam test sayısıdır (yerel doğrulamada 143 testin tamamı 1.06 saniyede PASS vermiştir).
+> - **475 PASS Bildirimi:** Toplam 475 testlik (105 A1 sentetik + 143 guard regresyon + 227 defter) sonuç, **yalnızca geliştirici ajan (Codex/Antigravity) tarafından bildirilen yerel sentetik test koşusudur**; bağımsız veya harici bir denetçi tarafından çalıştırılmış bir doğrulama değildir.
 
-| Test Paketi / Modülü | İlgili PR / Bileşen | Çalıştırılan Komut | Test Sayısı | Sonuç | Süre |
+| Test Paketi / Modülü | İlgili PR / Bileşen | Çalıştırılan Komut | Test Sayısı | Sonuç (Ajan Yerel Koşusu) | Süre |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `experiments/m3/test_f007_pids_budgeting.py` | PR #126 | `python3 -m pytest -v experiments/m3/test_f007_pids_budgeting.py` | 27 | **27 PASS / 0 FAIL** | 0.08 s |
 | `experiments/m3/test_f006_secure_launch.py` | PR #128 | `python3 -m pytest -v experiments/m3/test_f006_secure_launch.py` | 44 | **44 PASS / 0 FAIL** | 0.11 s |
@@ -230,15 +230,15 @@ A1 aşamasında izin verilen sentetik test paketleri yerel çalışma ağacında
 | **Toplam A1 Sentetik Testleri** | **#126 + #128 + #130** | `python3 -m pytest experiments/m3/test_f007_*.py experiments/m3/test_f006_*.py` | **105** | **105 PASS / 0 FAIL** | **0.15 s** |
 | `experiments/m3/test_cgroup_lifecycle_guard.py` (Tam Modül) | Regresyon / M3 Guard | `python3 -m pytest -q experiments/m3/test_cgroup_lifecycle_guard.py` | 143 | **143 PASS / 0 FAIL** | 1.06 s |
 | `experiments/m3/test_benchmark_ledger.py` | Regresyon / Defter | `python3 -m pytest -q experiments/m3/test_benchmark_ledger.py` | 227 | **227 PASS / 0 FAIL** | 11.88 s |
-| **Toplam Doğrulanan Paket (Tam Modül)** | **M3 Bütünlüğü** | *Bileşik regresyon paketi (105 + 143 + 227)* | **475** | **475 PASS / 0 FAIL** | **13.09 s** |
-| *(Alternatif: Çekirdek Guard Alt Kümesi)* | *Çekirdek Regresyon* | *(105 + 74 + 227)* | *406* | *406 PASS / 0 FAIL* | *13.85 s* |
+| **Ajan Tarafından Bildirilen Yerel Paket (Tam Modül)** | **M3 Bütünlüğü** | *Ajan yerel regresyon paketi (105 + 143 + 227)* | **475** | **475 PASS / 0 FAIL** | **13.09 s** |
+| *(Geçmiş Raporlamadaki Sınırlı Koşu)* | *Geçmiş Sınırlı Alt Küme* | *(105 + 74 + 227)* | *406* | *406 PASS / 0 FAIL* | *13.85 s* |
 
-*Hiçbir test atlanmamış (0 SKIP), hiçbir test başarısız olmamıştır (0 FAIL).*
+*Ajan yerel koşusunda hiçbir test atlanmamış (0 SKIP), hiçbir test başarısız olmamıştır (0 FAIL).*
 
 ### 5.2 Test Kanıtlarının Kapsam Sınırı
 
 > [!WARNING]
-> Yukarıdaki 475 (veya 406) testin `PASS` alması, **yalnızca belirtilen git dalı, mock fixture'lar ve Python sentetik test ortamı ile sınırlıdır**. Bu sonuçlar genel bir işletim sistemi (OS) güvenlik onayı, çekirdek seviyesinde tecrit kanıtı veya bağımsız dış denetim sertifikası olarak YORUMLANAMAZ. 35 canlı OS testi strictly **`NOT_RUN`** durumundadır.
+> Yukarıdaki 475 (veya geçmiş sınırlı koşudaki 406) testin `PASS` sonucu, **yalnızca ajan tarafından yerel geliştirme ortamında çalıştırılan sentetik testler, mock fixture'lar ve in-process Python çalışma zamanı ile sınırlıdır**. Bu sonuçlar bağımsız olarak yürütülmüş bir dış denetim kanıtı, genel bir işletim sistemi (OS) güvenlik onayı veya çekirdek düzeyinde tecrit doğrulaması DEĞİLDİR. 35 canlı OS testi strictly **`NOT_RUN`** durumundadır.
 
 ---
 
@@ -279,12 +279,12 @@ Aşağıdaki tablo, mevcut kod tabanında çözülmemiş, sentetik mock sınırl
 
 ---
 
-## 8. PR #130 Karşıt (Adversarial) İnceleme Bulguları ile Çapraz Bağlantılar
+## 8. PR #130 Karşıt (Adversarial) İnceleme Bulguları ve PR #132 REWORK Girdileri ile Çapraz Bağlantılar
 
-Bu rapordaki tespitler, PR #130 üzerinde gerçekleştirilen adversarial statik inceleme bulguları ([PR #130 Issue Comment #6742089849](https://github.com/itopall/QIT/pull/130#issuecomment-6742089849)) ile doğrudan uyumludur:
-1. **In-Memory Defter Makbuzu Tekil Tüketim Sınırı (NORM-08 / NORM-10):** §4.4 ve RISK-A1-04 ile eşleşmektedir.
-2. **Yalnızca Dosya Okumasına Dayalı Limit Doğrulaması ve Dosya Sistemi Büyü Sayısı (F-007 / NORM-03):** §4.3 ve RISK-A1-03 ile eşleşmektedir.
-3. **Canlı Koruma Girişinde Fail-Closed Mock Tecridi ve Sentetik/Canlı Kod Dallanması:** §4.1, §4.6 ve RISK-A1-01 ile eşleşmektedir.
+Bu rapordaki tespitler, PR #130 üzerinde gerçekleştirilen adversarial statik inceleme bulguları ([PR #130 Yorumu #6741993880](https://github.com/itopall/QIT/pull/130#issuecomment-6741993880)) ve PR #132 üzerindeki inceleme geri bildirimleri ([PR #132 REWORK Yorumu #6742089849](https://github.com/itopall/QIT/pull/132#issuecomment-6742089849), [PR #132 Review 2 Yorumu #6743094828](https://github.com/itopall/QIT/pull/132#issuecomment-6743094828)) ile doğrudan uyumludur:
+1. **In-Memory Defter Makbuzu Tekil Tüketim Sınırı (NORM-08 / NORM-10):** §4.4 ve RISK-A1-04 ile eşleşmektedir (PR #130 Yorumu #6741993880 Madde 1).
+2. **Yalnızca Dosya Okumasına Dayalı Limit Doğrulaması ve Dosya Sistemi Büyü Sayısı (F-007 / NORM-03):** §4.3 ve RISK-A1-03 ile eşleşmektedir (PR #130 Yorumu #6741993880 Madde 2).
+3. **Canlı Koruma Girişinde Fail-Closed Mock Tecridi ve Sentetik/Canlı Kod Dallanması:** §4.1, §4.6 ve RISK-A1-01 ile eşleşmektedir (PR #130 Yorumu #6741993880 Madde 3).
 
 ---
 
