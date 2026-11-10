@@ -34,11 +34,9 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 3. **NORM-02 Mutlak Yasak (PASS):**
    - `experiments/m3/cgroup_lifecycle_guard.py` içinde `ConfigValidationError` tanımlandı.
-   - `CgroupGuardConfig.__post_init__` içinde korumalı/A1 modda `allow_cgroup_kill=True` seçeneği `ConfigValidationError` ile fail-closed reddedildi.
-   - `kill_cgroup_processes` içinde korumalı modda `cgroup.kill` çağrısı `CgroupSecurityError` ile engellendi.
-   - `cgroup_lifecycle_guard.py` içinde `os.killpg` kesinlikle bulunmamaktadır; `cgroup.kill` ve `os.killpg` geri dönüşü imkansız kılındı.
-   - Hedefli `pidfd` ve `starttime` doğrulama akışı muhafaza edildi.
-   - `experiments/m3/test_f006_secure_launcher_interface.py` içine 6 yeni sentetik regresyon testi eklendi.
+   - `CgroupGuardConfig.__post_init__` içinde `allow_cgroup_kill=True` seçeneği tüm konfigürasyonlarda (korumalı ve korumasız dahil) koşulsuz `ConfigValidationError` ile fail-closed reddedildi.
+   - `kill_cgroup_processes` içinden `cgroup.kill` yazma yolu tamamen kaldırıldı; bypass/mutasyon teşebbüsünde koşulsuz `CgroupSecurityError` fırlatılır. `os.killpg` bulunmamaktadır; yalnız hedefli `pidfd` ve `starttime` doğrulama akışı muhafaza edildi.
+   - Hem korumalı hem korumasız config ve mutasyonla bypass durumları için `cgroup.kill` dosyasının hiç yazılmadığını doğrulayan negatif sentetik testler `test_f006_secure_launcher_interface.py` içine eklendi.
 
 4. **Kanonik Durum Belgeleri Senkronizasyonu (PASS):**
    - `PROJECT_STATUS.md`, `PROJECT_STATE.md`, `SESSION_HANDOFF.md` belgeleri Issue #135, Issue #137, PR #126/#128/#130 ve dondurulan A1 kilitleriyle senkronize edildi.

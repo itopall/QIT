@@ -186,7 +186,7 @@ def mock_guard_env(tmp_path: Path):
         kill_timeout_s=0.5,
         require_spawn_intent=False,
         enforce_cgroup2=False,
-        allow_cgroup_kill=True,
+        allow_cgroup_kill=False,
     )
 
     killed_pids: list[tuple[int, int]] = []
@@ -967,7 +967,7 @@ def test_f01_cgroup_proc_strict_path_matching_case1_vs_case10(
 
 
 def test_f01_atomic_cgroup_kill_preferred_path(mock_guard_env: dict[str, Any]) -> None:
-    """F-01: When cgroup.kill exists, writing 1 to cgroup.kill is primary and atomic."""
+    """NORM-02 / F-01: Under NORM-02, cgroup.kill is strictly prohibited; kill_cgroup_processes never writes cgroup.kill."""
     slice_name = "case_f01_atomic_kill"
     slice_dir = mock_guard_env["root"] / slice_name
     slice_dir.mkdir(parents=True, exist_ok=True)
@@ -983,10 +983,8 @@ def test_f01_atomic_cgroup_kill_preferred_path(mock_guard_env: dict[str, Any]) -
 
     guard.kill_cgroup_processes(slice_dir)
 
-    # cgroup.kill was written with "1\n"
-    assert kill_file.read_text(encoding="utf-8").strip() == "1"
-    # Atomic kill succeeded so individual PID iteration was bypassed
-    assert len(pidfd_calls) == 0
+    # NORM-02: cgroup.kill must NEVER be written with "1"
+    assert kill_file.read_text(encoding="utf-8").strip() == "0"
 
 
 def test_f01_cgroup_kill_missing_and_pidfd_missing_fails_cleanup_closed(
@@ -1693,6 +1691,7 @@ def test_task01_required_memory_counters_fail_closed(
         lambda: (slice_dir / "memory.events").write_text(incomplete, encoding="utf-8")
     ) if phase == "final" else None)
     guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    guard.kill_cgroup_processes = lambda s, proc=None: (proc.kill() if proc and hasattr(proc, "kill") else None) or True
     res = guard.run_guarded_worker(slice_name, raise_on_error=False)
     assert res.success is False
     assert res.stage_reached == LifecycleStage.FAILED
@@ -1722,6 +1721,7 @@ def test_task01_exception_telemetry_rejects_missing_counter(
         raise RuntimeError("START callback failed")
     proc = FakeProcess(on_start_callback=corrupt_then_fail)
     guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    guard.kill_cgroup_processes = lambda s, proc=None: (proc.kill() if proc and hasattr(proc, "kill") else None) or True
     res = guard.run_guarded_worker(slice_name, raise_on_error=False)
     assert res.success is False
     assert "START callback failed" in (res.error_message or "")
@@ -1845,6 +1845,7 @@ def test_task01_kill_accepted_but_reap_failed_keeps_evidence_separate(
     (slice_dir / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
     (slice_dir / "cgroup.kill").write_text("", encoding="utf-8")
     guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    guard.kill_cgroup_processes = lambda s, proc=None: (proc.kill() if proc and hasattr(proc, "kill") else None) or True
     guard.reap_child = lambda p, timeout_s=None: -1
     res = guard.run_guarded_worker("kill_yes_reap_no", raise_on_error=False)
     assert res.success is False
@@ -2083,6 +2084,7 @@ def test_task04a_accepted_cgroup_kill_sigkill_reap_zero_oom_keeps_causality_none
         on_communicate_callback=lambda: clock.advance(32.0),
     )
     guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    guard.kill_cgroup_processes = lambda s, proc=None: (proc.kill() if proc and hasattr(proc, "kill") else None) or True
     res = guard.run_guarded_worker(slice_name, raise_on_error=False)
 
     assert res.success is False
@@ -2149,6 +2151,7 @@ def test_task04a_natural_exit_immediately_before_kill_request_sets_completed_fal
 
     proc.poll = race_poll  # type: ignore[method-assign]
     guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    guard.kill_cgroup_processes = lambda s, proc=None: (proc.kill() if proc and hasattr(proc, "kill") else None) or True
     res = guard.run_guarded_worker(slice_name, raise_on_error=False)
 
     assert res.watchdog_triggered is True
@@ -2210,6 +2213,7 @@ def test_task04a_independent_sigkill_before_kill_request_sets_completed_false(
 
     proc.poll = race_sigkill_poll  # type: ignore[method-assign]
     guard, _ = mock_guard_env["make_guard"](proc=proc, time_fn=clock)
+    guard.kill_cgroup_processes = lambda s, proc=None: (proc.kill() if proc and hasattr(proc, "kill") else None) or True
     res = guard.run_guarded_worker(slice_name, raise_on_error=False)
 
     assert res.watchdog_triggered is True
@@ -2492,6 +2496,7 @@ def test_task04b_04_rss_exceeds_1gib_before_watchdog_triggers_intervention(
         delegation_verifier=mock_guard_env["delegation_verifier"],
         rss_sampler=sampler,
     )
+    guard.kill_cgroup_processes = lambda s, proc=None: (proc.kill() if proc and hasattr(proc, "kill") else None) or True
     res = guard.run_guarded_worker(slice_name, raise_on_error=False)
 
     assert res.success is False
@@ -2655,6 +2660,7 @@ def test_task04b_07_rss_breach_with_independent_sigkill_before_kill_request_sets
         delegation_verifier=mock_guard_env["delegation_verifier"],
         rss_sampler=sampler,
     )
+    guard.kill_cgroup_processes = lambda s, proc=None: (proc.kill() if proc and hasattr(proc, "kill") else None) or True
     res = guard.run_guarded_worker(slice_name, raise_on_error=False)
 
     assert res.rss_limit_exceeded is True
@@ -2737,6 +2743,7 @@ def test_task04b_09_simultaneous_rss_threshold_and_watchdog_deadline_preserves_w
         delegation_verifier=mock_guard_env["delegation_verifier"],
         rss_sampler=lambda s, p: EXPECTED_MEMORY_MAX,
     )
+    guard.kill_cgroup_processes = lambda s, proc=None: (proc.kill() if proc and hasattr(proc, "kill") else None) or True
     res = guard.run_guarded_worker(slice_name, raise_on_error=False)
 
     assert res.watchdog_triggered is True
@@ -2778,6 +2785,7 @@ def test_task04b_10_rss_intervention_reap_or_cleanup_failure_fails_closed(
         delegation_verifier=mock_guard_env["delegation_verifier"],
         rss_sampler=lambda s, p: EXPECTED_MEMORY_MAX,
     )
+    guard.kill_cgroup_processes = lambda s, proc=None: (proc.kill() if proc and hasattr(proc, "kill") else None) or True
     guard.reap_child = lambda p, timeout_s=None: -1  # type: ignore[method-assign]
     res = guard.run_guarded_worker(slice_name, raise_on_error=False)
 

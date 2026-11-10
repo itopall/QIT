@@ -261,15 +261,14 @@ class CgroupGuardConfig:
     def __post_init__(self) -> None:
         """Fail-closed configuration consistency checks for F-007 and NORM-02.
 
-        - If allow_cgroup_kill is True in protected/cgroup2/A1 configurations, strictly reject under NORM-02.
+        - allow_cgroup_kill=True is unconditionally prohibited under NORM-02 fail-closed policy.
         - If expected_pids_max is configured, enforce_pids_limit cannot be explicitly set to False to bypass protection.
         - If expected_pids_max is configured and enforce_pids_limit is not specified (None), it defaults to True.
         """
         if self.allow_cgroup_kill:
-            if self.enforce_cgroup2 or self.require_secure_launch or self.require_spawn_intent or self.expected_pids_max is not None:
-                raise ConfigValidationError(
-                    "allow_cgroup_kill=True is strictly prohibited under NORM-02 fail-closed policy (cgroup.kill bypass rejected)"
-                )
+            raise ConfigValidationError(
+                "allow_cgroup_kill=True is strictly prohibited under NORM-02 fail-closed policy (cgroup.kill bypass rejected)"
+            )
         if self.expected_pids_max is not None:
             if self.enforce_pids_limit is False:
                 raise CgroupLimitError(
@@ -1508,18 +1507,9 @@ class CgroupV2LifecycleGuard:
 
         signal_accepted = False
 
-        # 1. cgroup.kill interface (Linux 5.14+) - strictly prohibited in protected mode under NORM-02
-        if self.config.allow_cgroup_kill:
-            if self.config.enforce_cgroup2 or self._require_secure_launch or self.config.require_spawn_intent:
-                raise CgroupSecurityError("cgroup.kill execution is strictly prohibited under NORM-02")
-            kill_file = slice_dir / "cgroup.kill"
-            if kill_file.exists():
-                try:
-                    kill_file.write_text("1\n", encoding="utf-8")
-                    if proc_alive_before_kill:
-                        signal_accepted = True
-                except Exception:
-                    pass
+        # 1. cgroup.kill interface (Linux 5.14+) - strictly prohibited under NORM-02 in all configurations
+        if getattr(self.config, "allow_cgroup_kill", False):
+            raise CgroupSecurityError("cgroup.kill execution is strictly prohibited under NORM-02")
 
         # For synthetic test doubles (e.g. FakeProcess in unit test suites)
         if proc is not None and not isinstance(proc, subprocess.Popen):
@@ -1532,9 +1522,7 @@ class CgroupV2LifecycleGuard:
                     pass
             if signal_accepted:
                 return True
-            if self.config.allow_cgroup_kill:
-                return None
-            return True
+            return None
 
         # 2. Targeted termination of admitted worker via verified pidfd (production)
         target_pid = getattr(proc, "pid", self._active_worker_pid)

@@ -1033,9 +1033,21 @@ def test_norm02_allow_cgroup_kill_config_rejected_fail_closed(tmp_path: Path):
     fake_root = tmp_path / "sys_fs_cgroup" / "qit_test"
     fake_root.mkdir(parents=True, exist_ok=True)
 
+    # 1. Protected/default configuration
     with pytest.raises(ConfigValidationError, match="allow_cgroup_kill=True is strictly prohibited under NORM-02"):
         CgroupGuardConfig(
             cgroup_root=fake_root,
+            allow_cgroup_kill=True,
+        )
+
+    # 2. Unprotected configuration (all security guards set to False / None)
+    with pytest.raises(ConfigValidationError, match="allow_cgroup_kill=True is strictly prohibited under NORM-02"):
+        CgroupGuardConfig(
+            cgroup_root=fake_root,
+            enforce_cgroup2=False,
+            require_secure_launch=False,
+            require_spawn_intent=False,
+            expected_pids_max=None,
             allow_cgroup_kill=True,
         )
 
@@ -1047,16 +1059,41 @@ def test_norm02_kill_cgroup_processes_rejects_cgroup_kill(tmp_path: Path):
     cgroup_kill_file = slice_dir / "cgroup.kill"
     cgroup_kill_file.write_text("0\n", encoding="utf-8")
 
-    # Force bypass config object creation to test method-level fail-closed barrier
-    cfg = CgroupGuardConfig(cgroup_root=tmp_path)
-    object.__setattr__(cfg, "allow_cgroup_kill", True)
-
-    guard = CgroupV2LifecycleGuard(config=cfg)
+    # Case 1: Protected config mutation bypass
+    cfg_protected = CgroupGuardConfig(cgroup_root=tmp_path)
+    object.__setattr__(cfg_protected, "allow_cgroup_kill", True)
+    guard_prot = CgroupV2LifecycleGuard(config=cfg_protected)
 
     with pytest.raises(CgroupSecurityError, match="cgroup.kill execution is strictly prohibited under NORM-02"):
-        guard.kill_cgroup_processes(slice_dir)
+        guard_prot.kill_cgroup_processes(slice_dir)
 
-    # cgroup.kill file must NEVER have been written with "1"
+    assert cgroup_kill_file.read_text(encoding="utf-8") == "0\n"
+
+    # Case 2: Unprotected config mutation bypass
+    cfg_unprotected = CgroupGuardConfig(
+        cgroup_root=tmp_path,
+        enforce_cgroup2=False,
+        require_secure_launch=False,
+        require_spawn_intent=False,
+        expected_pids_max=None,
+    )
+    object.__setattr__(cfg_unprotected, "allow_cgroup_kill", True)
+    guard_unprot = CgroupV2LifecycleGuard(config=cfg_unprotected)
+
+    with pytest.raises(CgroupSecurityError, match="cgroup.kill execution is strictly prohibited under NORM-02"):
+        guard_unprot.kill_cgroup_processes(slice_dir)
+
+    assert cgroup_kill_file.read_text(encoding="utf-8") == "0\n"
+
+    # Case 3: Normal execution without mutation - cgroup.kill exists but is NEVER written
+    cfg_normal = CgroupGuardConfig(
+        cgroup_root=tmp_path,
+        enforce_cgroup2=False,
+        require_secure_launch=False,
+        require_spawn_intent=False,
+    )
+    guard_normal = CgroupV2LifecycleGuard(config=cfg_normal)
+    guard_normal.kill_cgroup_processes(slice_dir)
     assert cgroup_kill_file.read_text(encoding="utf-8") == "0\n"
 
 
