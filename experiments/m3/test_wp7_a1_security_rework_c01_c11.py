@@ -15,6 +15,7 @@ based on Claude adversarial security audit and ChatGPT verification in Issue #14
 
 from __future__ import annotations
 
+import functools
 import os
 from pathlib import Path
 import signal
@@ -22,7 +23,12 @@ import subprocess
 from typing import Any
 import pytest
 
-from experiments.m3.benchmark_ledger import CgroupIdentity, PidfdIdentityMismatchError
+from experiments.m3.benchmark_ledger import (
+    CgroupIdentity,
+    LedgerIntegrityError,
+    PidfdIdentityMismatchError,
+    acquire_kernel_cgroup_identity,
+)
 from experiments.m3.cgroup_lifecycle_guard import (
     CgroupGuardConfig,
     CgroupLimitError,
@@ -30,6 +36,7 @@ from experiments.m3.cgroup_lifecycle_guard import (
     CgroupV2LifecycleGuard,
     CleanupFailedError,
     PhysicalCleanupEvidence,
+    is_prohibited_signal_sender,
     is_real_cgroup_fs,
 )
 from experiments.m3.secure_launch_protocol import (
@@ -40,6 +47,7 @@ from experiments.m3.secure_launch_protocol import (
     SecureLaunchState,
 )
 from experiments.m3.secure_launcher_adapter import (
+    MockBackendEscalationError,
     SecureLaunchRequest,
     SecureLaunchRequiredError,
     SecureLaunchResult,
@@ -84,7 +92,7 @@ def test_c01_kill_cgroup_processes_rejects_non_popen_in_protected_run(tmp_path: 
 
 
 def test_c01_kill_cgroup_processes_rejects_raw_os_kill_sender(tmp_path: Path) -> None:
-    """C-01: Raw os.kill / killpg sender is rejected under NORM-02 even in synthetic mode."""
+    """C-01: Raw os.kill sender is rejected under NORM-02 even in synthetic mode."""
     cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
     guard = CgroupV2LifecycleGuard(config=cfg, signal_sender=os.kill)
 
@@ -94,6 +102,94 @@ def test_c01_kill_cgroup_processes_rejects_raw_os_kill_sender(tmp_path: Path) ->
 
     with pytest.raises(CgroupSecurityError, match="Raw signal sender prohibited under NORM-02"):
         guard.kill_cgroup_processes(slice_dir, proc=proc)
+
+
+def test_c01_kill_cgroup_processes_rejects_partial_os_kill_sender(tmp_path: Path) -> None:
+    """C-01: functools.partial(os.kill) wrapper is rejected under NORM-02 fail-closed."""
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+    guard = CgroupV2LifecycleGuard(config=cfg, signal_sender=functools.partial(os.kill))
+
+    proc = DummyProc(pid=54321)
+    slice_dir = tmp_path / "cgroup" / "slice_01"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(CgroupSecurityError, match="Raw signal sender prohibited under NORM-02"):
+        guard.kill_cgroup_processes(slice_dir, proc=proc)
+
+
+def test_c01_kill_cgroup_processes_rejects_nested_partial_os_kill_sender(tmp_path: Path) -> None:
+    """C-01: Deeply nested functools.partial wrappers are unrolled and rejected fail-closed."""
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+    guard = CgroupV2LifecycleGuard(config=cfg, signal_sender=functools.partial(functools.partial(os.kill)))
+
+    proc = DummyProc(pid=54321)
+    slice_dir = tmp_path / "cgroup" / "slice_01"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(CgroupSecurityError, match="Raw signal sender prohibited under NORM-02"):
+        guard.kill_cgroup_processes(slice_dir, proc=proc)
+
+
+def test_c01_kill_cgroup_processes_rejects_lambda_os_kill_sender(tmp_path: Path) -> None:
+    """C-01: Lambda wrapper calling os.kill(pid, sig) is detected and rejected under NORM-02."""
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+    guard = CgroupV2LifecycleGuard(config=cfg, signal_sender=lambda p, s: os.kill(p, s))
+
+    proc = DummyProc(pid=54321)
+    slice_dir = tmp_path / "cgroup" / "slice_01"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(CgroupSecurityError, match="Raw signal sender prohibited under NORM-02"):
+        guard.kill_cgroup_processes(slice_dir, proc=proc)
+
+
+def test_c01_kill_cgroup_processes_rejects_lambda_killpg_sender(tmp_path: Path) -> None:
+    """C-01: Lambda wrapper calling os.killpg(pgrp, sig) is detected and rejected under NORM-02."""
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+    guard = CgroupV2LifecycleGuard(config=cfg, signal_sender=lambda p, s: os.killpg(p, s))
+
+    proc = DummyProc(pid=54321)
+    slice_dir = tmp_path / "cgroup" / "slice_01"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(CgroupSecurityError, match="Raw signal sender prohibited under NORM-02"):
+        guard.kill_cgroup_processes(slice_dir, proc=proc)
+
+
+def test_c01_kill_cgroup_processes_rejects_mock_proc_kill_calling_os_kill(tmp_path: Path) -> None:
+    """C-01: Non-Popen process whose kill method invokes os.kill is rejected fail-closed."""
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+    guard = CgroupV2LifecycleGuard(config=cfg)
+
+    class DangerousMockProc(DummyProc):
+        def kill(self) -> None:
+            os.kill(self.pid, signal.SIGKILL)
+
+    proc = DangerousMockProc(pid=54321)
+    slice_dir = tmp_path / "cgroup" / "slice_01"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(CgroupSecurityError, match="Raw signal sender prohibited under NORM-02"):
+        guard.kill_cgroup_processes(slice_dir, proc=proc)
+
+
+def test_c01_kill_cgroup_processes_allows_safe_synthetic_recorder(tmp_path: Path) -> None:
+    """C-01: Safe in-memory synthetic signal recorders are allowed under the synthetic contract."""
+    recorded_signals: list[tuple[int, int]] = []
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+    guard = CgroupV2LifecycleGuard(
+        config=cfg,
+        signal_sender=lambda pid, sig: recorded_signals.append((pid, sig)),
+    )
+
+    proc = DummyProc(pid=54321)
+    slice_dir = tmp_path / "cgroup" / "slice_01"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    res = guard.kill_cgroup_processes(slice_dir, proc=proc)
+    assert res is None
+    assert proc.killed is True
+    assert recorded_signals == [(54321, signal.SIGKILL)]
 
 
 # --- C-02 Tests ---
@@ -152,6 +248,26 @@ def test_c02_no_event_fabrication_on_real_cgroupfs(tmp_path: Path, monkeypatch: 
     assert is_real_cgroup_fs(Path("/sys/fs/cgroup")) is True
     assert is_real_cgroup_fs(Path("/sys/fs/cgroup/sub/path")) is True
     assert is_real_cgroup_fs(tmp_path / "fake_cgroup") is False
+
+
+def test_c02_is_real_cgroup_fs_detects_custom_mountinfo_and_bindmount(tmp_path: Path) -> None:
+    """C-02: Kernel mountinfo inspection correctly identifies custom mountpoints and bind-mounts as cgroup2."""
+    fake_proc = tmp_path / "proc"
+    (fake_proc / "self").mkdir(parents=True, exist_ok=True)
+    mountinfo_content = (
+        "40 25 0:29 / /sys/fs/cgroup rw,nosuid,nodev - cgroup2 cgroup2 rw\n"
+        "41 25 0:30 / /mnt/custom_cgroup_mount rw,relatime - cgroup2 cgroup2 rw\n"
+        "42 25 8:1 / /var rw,relatime - ext4 /dev/sda1 rw\n"
+    )
+    (fake_proc / "self" / "mountinfo").write_text(mountinfo_content, encoding="utf-8")
+
+    # Path inside /mnt/custom_cgroup_mount must be recognized as real cgroup fs
+    custom_slice = Path("/mnt/custom_cgroup_mount/my_slice")
+    assert is_real_cgroup_fs(custom_slice, proc_root=fake_proc) is True
+
+    # Path on ext4 must NOT be recognized as cgroup fs
+    ext4_path = Path("/var/log/my_slice")
+    assert is_real_cgroup_fs(ext4_path, proc_root=fake_proc) is False
 
 
 # --- C-05 Tests ---
@@ -246,15 +362,13 @@ def test_c06_aba_directory_replacement_st_dev_check(tmp_path: Path) -> None:
             cgroup_identity=tampered_ino_identity,
         )
 
-    # Test 2: Device ID mismatch on custom identity
-    class ExtendedIdentity(CgroupIdentity):
-        cgroup_dev: int = stat.st_dev + 9999
-
-    tampered_dev_identity = ExtendedIdentity(
+    # Test 2: Device ID mismatch on native CgroupIdentity schema
+    tampered_dev_identity = CgroupIdentity(
         cgroup_ino=stat.st_ino,
         cgroup_mount_id=1,
         cgroup_boot_id="boot-1",
         cgroup_nonce="nonce-1",
+        cgroup_dev=stat.st_dev + 9999,
     )
 
     with pytest.raises(CleanupFailedError, match="Cgroup dev mismatch before cleanup"):
@@ -265,11 +379,89 @@ def test_c06_aba_directory_replacement_st_dev_check(tmp_path: Path) -> None:
         )
 
 
+def test_c06_pinned_fd_identity_divergence_detected(tmp_path: Path) -> None:
+    """C-06: Pre-cleanup check detects divergence against active pinned directory descriptor."""
+    slice_dir = tmp_path / "cgroup" / "slice_pinned_fd"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+    guard = CgroupV2LifecycleGuard(config=cfg)
+
+    # Open a real pinned directory descriptor to another directory (simulating ABA swap)
+    other_dir = tmp_path / "cgroup" / "other_dir"
+    other_dir.mkdir(parents=True, exist_ok=True)
+    pinned_fd = os.open(str(other_dir), os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+    guard._active_slice_fd = pinned_fd
+
+    try:
+        with pytest.raises(CleanupFailedError, match="Cgroup directory diverged from pinned descriptor before cleanup"):
+            guard.verify_and_execute_cleanup(
+                slice_dir,
+                proc=None,
+                cgroup_identity=None,
+            )
+    finally:
+        os.close(pinned_fd)
+        guard._active_slice_fd = None
+
+
 # --- C-08 Tests ---
 
 
-def test_c08_retained_pidfd_validates_starttime_divergence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """C-08: Opening retained pidfd in adapter mode immediately validates starttime against launch_result."""
+def test_c08_retained_pidfd_validates_starttime_divergence_in_production_flow(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C-08: Production run_guarded_worker execution detects starttime divergence upon pidfd retainment and closes pidfd."""
+    cgroup_root = tmp_path / "cgroup"
+    cgroup_root.mkdir(parents=True, exist_ok=True)
+    cfg = CgroupGuardConfig(
+        cgroup_root=cgroup_root,
+        enforce_cgroup2=False,
+        require_spawn_intent=False,
+    )
+    closed_fds: list[int] = []
+
+    real_close = os.close
+
+    def tracking_close(fd: int) -> None:
+        closed_fds.append(fd)
+        try:
+            real_close(fd)
+        except OSError:
+            pass
+
+    monkeypatch.setattr(os, "close", tracking_close)
+
+    mock_proc = DummyProc(pid=88888)
+    guard = CgroupV2LifecycleGuard(
+        config=cfg,
+        process_factory=lambda *a, **k: mock_proc,
+        pidfd_opener=lambda pid, flags: 777,
+        delegation_verifier=lambda p: True,
+    )
+
+    call_count = 0
+
+    def flipper_starttime(pid: int, proc: Any = None) -> int:
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return 1000  # Baseline starttime
+        return 2000  # Diverged starttime after pidfd open (simulating PID reuse)
+
+    monkeypatch.setattr(guard, "get_process_starttime", flipper_starttime)
+
+    # Verify that run_guarded_worker itself detects divergence and raises PidfdIdentityMismatchError
+    with pytest.raises(PidfdIdentityMismatchError, match="starttime mismatch on pidfd retainment"):
+        guard.run_guarded_worker("slice_c08_prod")
+
+    # Verify that production code closed the opened pidfd before aborting
+    assert 777 in closed_fds
+    assert guard._active_worker_pidfd is None
+
+
+def test_c08_adapter_live_run_blocked_fail_closed_under_f006(tmp_path: Path) -> None:
+    """C-08: Mock launcher adapter in run_guarded_worker is blocked fail-closed under Gate A1-F-006 (OPEN/BLOCKED)."""
     cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
 
     class MockAdapter(SecureLauncherAdapterContract):
@@ -277,6 +469,8 @@ def test_c08_retained_pidfd_validates_starttime_divergence(tmp_path: Path, monke
         def backend(self) -> Any:
             class B:
                 mode = LaunchMode.LEGACY_POPEN
+                has_os_proof = False
+                is_synthetic_model = True
             return B()
 
         @property
@@ -285,7 +479,7 @@ def test_c08_retained_pidfd_validates_starttime_divergence(tmp_path: Path, monke
 
         @property
         def allow_synthetic_mode(self) -> bool:
-            return False
+            return True
 
         @property
         def protocol(self) -> Any:
@@ -296,60 +490,11 @@ def test_c08_retained_pidfd_validates_starttime_divergence(tmp_path: Path, monke
             return "MOCK"
 
         def execute_launch_handshake(self, request: SecureLaunchRequest) -> SecureLaunchResult:
-            handle = DummyProc(pid=88888)
-            return SecureLaunchResult(
-                handle=handle,
-                pid=88888,
-                starttime=12345,  # Claimed starttime
-                cgroup_identity=CgroupIdentity(
-                    cgroup_ino=1,
-                    cgroup_mount_id=1,
-                    cgroup_boot_id="b",
-                    cgroup_nonce="n",
-                ),
-                protocol_state=SecureLaunchState.ADMISSION_VERIFIED,
-                security_label=LaunchSecurityLabel.VULNERABLE_NON_ATOMIC_POPEN,
-                is_start_authorized=True,
-            )
+            raise AssertionError("Should never be reached: blocked fail-closed before launch")
 
-    guard = CgroupV2LifecycleGuard(
-        config=cfg,
-        launcher_adapter=MockAdapter(),
-        pidfd_opener=lambda pid, flags: 99,  # Mock pidfd
-    )
-    # Mock get_process_starttime returning a diverged starttime (simulating PID reuse)
-    monkeypatch.setattr(guard, "get_process_starttime", lambda pid, proc=None: 99999)
-
-    # Running execute_launch_handshake branch
-    slice_dir = tmp_path / "cgroup" / "slice_c08"
-    slice_dir.mkdir(parents=True, exist_ok=True)
-
-    # When opening pidfd, starttime mismatch raises PidfdIdentityMismatchError fail-closed
-    with pytest.raises(PidfdIdentityMismatchError, match="starttime mismatch on pidfd retainment"):
-        # Trigger the adapter launch pathway directly
-        req = SecureLaunchRequest(
-            cmd=["python3"],
-            case_id="c08",
-            slice_name="slice_c08",
-            slice_dir=slice_dir,
-            slice_fd=None,
-            expected_ppid=os.getpid(),
-            require_durable_ledger=False,
-            pids_max=64,
-            require_pids_limit=False,
-            expected_memory_max=1024,
-            expected_swap_max=0,
-        )
-        launch_res = guard.launcher_adapter.execute_launch_handshake(req)
-        # Directly execute the retainment check
-        opener = guard._pidfd_opener
-        pfd = opener(launch_res.pid, 0)
-        observed = guard.get_process_starttime(launch_res.pid, proc=launch_res.handle)
-        if launch_res.starttime is not None and observed != launch_res.starttime:
-            raise PidfdIdentityMismatchError(
-                f"Adapter worker PID {launch_res.pid} starttime mismatch on pidfd retainment: "
-                f"expected {launch_res.starttime}, observed {observed}"
-            )
+    guard = CgroupV2LifecycleGuard(config=cfg, launcher_adapter=MockAdapter())
+    with pytest.raises(MockBackendEscalationError, match="cannot be executed in live CgroupV2LifecycleGuard"):
+        guard.run_guarded_worker("slice_c08_adapter")
 
 
 # --- C-10 Tests ---

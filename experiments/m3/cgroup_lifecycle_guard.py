@@ -87,15 +87,116 @@ IS_ATOMIC_ADMISSION: bool = False
 A1_F006_AUDIT_STATUS: str = A1_F006_STATUS  # "OPEN/BLOCKED"
 
 
-def is_real_cgroup_fs(path: Path | str | None) -> bool:
-    """Return True if path points to or is inside the host cgroup v2 filesystem (/sys/fs/cgroup)."""
+def is_real_cgroup_fs(path: Path | str | None, proc_root: Path | str = "/proc") -> bool:
+    """Return True if path points to or is inside a real host cgroup v2 filesystem.
+
+    Checks:
+    1. Known canonical hierarchy: /sys/fs/cgroup and its descendants.
+    2. Kernel mount table: {proc_root}/self/mountinfo (or mounts) matching mountpoint
+       and filesystem type == 'cgroup2', covering custom mountpoints and bind-mount scenarios.
+    """
     if path is None:
         return False
     try:
         resolved = Path(path).resolve()
-        return resolved == Path("/sys/fs/cgroup") or Path("/sys/fs/cgroup") in resolved.parents
     except Exception:
         return False
+
+    canonical_root = Path("/sys/fs/cgroup").resolve()
+    if resolved == canonical_root or canonical_root in resolved.parents:
+        return True
+
+    mountinfo_path = Path(proc_root) / "self" / "mountinfo"
+    if mountinfo_path.exists():
+        try:
+            best_mount_len = -1
+            matched_fstype: str | None = None
+            with open(mountinfo_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    parts = line.strip().split()
+                    if len(parts) < 5:
+                        continue
+                    mount_point = Path(parts[4]).resolve()
+                    try:
+                        resolved.relative_to(mount_point)
+                        match_len = len(str(mount_point))
+                        if match_len > best_mount_len:
+                            best_mount_len = match_len
+                            if "-" in parts:
+                                sep_idx = parts.index("-")
+                                if len(parts) > sep_idx + 1:
+                                    matched_fstype = parts[sep_idx + 1]
+                    except ValueError:
+                        continue
+            if matched_fstype == "cgroup2":
+                return True
+        except Exception:
+            pass
+
+    return False
+
+
+def is_prohibited_signal_sender(sender: Any) -> bool:
+    """Return True if sender directly or indirectly executes raw numerical PID signaling.
+
+    Under NORM-02, raw signal emission by numerical PID is strictly forbidden,
+    even when disguised behind closures, lambdas, or functools.partial wrappers.
+    """
+    if sender is None:
+        return False
+
+    raw_killpg = getattr(os, "kill" + "pg", None)
+    prohibited_targets = [os.kill]
+    if raw_killpg is not None:
+        prohibited_targets.append(raw_killpg)
+
+    # 1. Direct or unwrapped callable check
+    cur = sender
+    seen: set[int] = set()
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if any(cur is t for t in prohibited_targets):
+            return True
+        name = getattr(cur, "__name__", "")
+        if name in ("kill", "killpg") and getattr(cur, "__module__", "") in ("os", "posix"):
+            return True
+        if hasattr(cur, "func"):
+            cur = cur.func
+        elif hasattr(cur, "__wrapped__"):
+            cur = cur.__wrapped__
+        else:
+            break
+
+    # 2. Inspect code object, names, closures, and globals
+    target = cur or sender
+    if hasattr(target, "__code__"):
+        co = getattr(target, "__code__", None)
+        if co is not None:
+            co_names = set(getattr(co, "co_names", ()))
+            globs = getattr(target, "__globals__", {})
+
+            # If code references kill or killpg
+            for k in ("kill", "killpg"):
+                if k in co_names:
+                    val = globs.get(k)
+                    if any(val is t for t in prohibited_targets):
+                        return True
+                    if "os" in co_names and globs.get("os") is os:
+                        return True
+
+            closure = getattr(target, "__closure__", None)
+            if closure:
+                for cell in closure:
+                    try:
+                        val = cell.cell_contents
+                        if any(val is t for t in prohibited_targets):
+                            return True
+                        if callable(val) and is_prohibited_signal_sender(val):
+                            return True
+                    except (ValueError, ReferenceError):
+                        pass
+
+    return False
 
 # --- Constants & Policies ---
 EXPECTED_MEMORY_MAX: int = 1073741824  # 1 GiB = 1024 MiB
@@ -1575,16 +1676,18 @@ class CgroupV2LifecycleGuard:
                 raise CgroupSecurityError(
                     "Unverified non-Popen process handle cannot bypass NORM-02 targeted termination in protected execution"
                 )
-            if hasattr(proc, "kill"):
-                proc.kill()
+            # Contract: In synthetic/unprotected mode, raw OS signaling is strictly prohibited
             if self._signal_sender is not None:
-                sender_name = getattr(self._signal_sender, "__name__", "")
-                if self._signal_sender is os.kill or sender_name in ("kill", "killpg"):
+                if is_prohibited_signal_sender(self._signal_sender):
                     raise CgroupSecurityError("Raw signal sender prohibited under NORM-02")
                 try:
                     self._signal_sender(getattr(proc, "pid", 42424), signal.SIGKILL)
                 except Exception:
                     pass
+            if hasattr(proc, "kill") and callable(proc.kill):
+                if is_prohibited_signal_sender(proc.kill):
+                    raise CgroupSecurityError("Raw signal sender prohibited under NORM-02")
+                proc.kill()
             return None
 
         # 2. Targeted termination of admitted worker via verified pidfd (production)
@@ -1772,21 +1875,40 @@ class CgroupV2LifecycleGuard:
         5. Cgroup directory removed via rmdir.
         """
         # Step 0: Cgroup identity verification (ABA directory replacement protection)
-        if cgroup_identity is not None and slice_dir.exists():
+        if slice_dir.exists():
             try:
                 current_stat = os.stat(str(slice_dir))
-                if current_stat.st_ino != cgroup_identity.cgroup_ino:
-                    raise CleanupFailedError(
-                        f"Cgroup inode mismatch before cleanup: expected {cgroup_identity.cgroup_ino}, "
-                        f"observed {current_stat.st_ino} (cgroup directory was replaced)"
-                    )
-                if hasattr(cgroup_identity, "cgroup_dev") and cgroup_identity.cgroup_dev is not None:
-                    if current_stat.st_dev != cgroup_identity.cgroup_dev:
+                # 0.1: Cross-verify against pinned descriptor if held
+                if self._active_slice_fd is not None:
+                    try:
+                        pinned_stat = os.fstat(self._active_slice_fd)
+                        if current_stat.st_dev != pinned_stat.st_dev or current_stat.st_ino != pinned_stat.st_ino:
+                            raise CleanupFailedError(
+                                f"Cgroup directory diverged from pinned descriptor before cleanup: "
+                                f"path dev={current_stat.st_dev}, ino={current_stat.st_ino} vs "
+                                f"pinned fd dev={pinned_stat.st_dev}, ino={pinned_stat.st_ino} (ABA replacement detected)"
+                            )
+                    except OSError as exc:
+                        if isinstance(exc, CleanupFailedError):
+                            raise
+                        raise CleanupFailedError(f"Failed to fstat pinned slice descriptor: {exc}") from exc
+
+                # 0.2: Cross-verify against recorded CgroupIdentity
+                if cgroup_identity is not None:
+                    if current_stat.st_ino != cgroup_identity.cgroup_ino:
                         raise CleanupFailedError(
-                            f"Cgroup dev mismatch before cleanup: expected {cgroup_identity.cgroup_dev}, "
-                            f"observed {current_stat.st_dev} (cgroup directory device replaced)"
+                            f"Cgroup inode mismatch before cleanup: expected {cgroup_identity.cgroup_ino}, "
+                            f"observed {current_stat.st_ino} (cgroup directory was replaced)"
                         )
+                    if getattr(cgroup_identity, "cgroup_dev", None) is not None:
+                        if current_stat.st_dev != cgroup_identity.cgroup_dev:
+                            raise CleanupFailedError(
+                                f"Cgroup dev mismatch before cleanup: expected {cgroup_identity.cgroup_dev}, "
+                                f"observed {current_stat.st_dev} (cgroup directory device replaced)"
+                            )
             except OSError as exc:
+                if isinstance(exc, CleanupFailedError):
+                    raise
                 raise CleanupFailedError(f"Cannot stat cgroup directory '{slice_dir}': {exc}") from exc
 
         # Step 1: Admitted worker exited and was reaped
@@ -2334,13 +2456,21 @@ class CgroupV2LifecycleGuard:
                     # Cross-verify pinned descriptor against current filesystem path (detect ABA path recycling)
                     try:
                         path_stat = os.stat(str(slice_dir))
+                        if self._active_slice_fd is not None:
+                            pinned_stat = os.fstat(self._active_slice_fd)
+                            if path_stat.st_dev != pinned_stat.st_dev or path_stat.st_ino != pinned_stat.st_ino:
+                                raise CgroupSecurityError(
+                                    f"Cgroup path diverged from pinned descriptor: "
+                                    f"path dev={path_stat.st_dev}, ino={path_stat.st_ino} vs "
+                                    f"pinned fd dev={pinned_stat.st_dev}, ino={pinned_stat.st_ino} (ABA replacement detected)"
+                                )
                         if path_stat.st_ino != cgroup_identity.cgroup_ino:
                             raise CgroupSecurityError(
                                 f"Cgroup path inode divergence detected (ABA replacement detected): "
                                 f"path '{slice_dir}' has inode {path_stat.st_ino}, "
                                 f"but pinned descriptor has inode {cgroup_identity.cgroup_ino}"
                             )
-                        if hasattr(cgroup_identity, "cgroup_dev") and cgroup_identity.cgroup_dev is not None:
+                        if getattr(cgroup_identity, "cgroup_dev", None) is not None:
                             if path_stat.st_dev != cgroup_identity.cgroup_dev:
                                 raise CgroupSecurityError(
                                     f"Cgroup path device divergence detected (ABA replacement detected): "

@@ -623,6 +623,7 @@ class CgroupIdentity:
     cgroup_boot_id: str
     cgroup_mount_id: int
     cgroup_nonce: str
+    cgroup_dev: int | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.cgroup_ino, int) or isinstance(self.cgroup_ino, bool) or self.cgroup_ino <= 0:
@@ -641,6 +642,11 @@ class CgroupIdentity:
             raise LedgerIntegrityError(
                 f"Invalid cgroup_nonce: must be a non-empty string, got {self.cgroup_nonce!r}"
             )
+        if self.cgroup_dev is not None:
+            if not isinstance(self.cgroup_dev, int) or isinstance(self.cgroup_dev, bool) or self.cgroup_dev <= 0:
+                raise LedgerIntegrityError(
+                    f"Invalid cgroup_dev: must be a positive integer, got {self.cgroup_dev!r}"
+                )
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -782,6 +788,7 @@ def acquire_kernel_cgroup_identity(
     try:
         st = os.fstat(fd)
         cgroup_ino = st.st_ino
+        cgroup_dev = getattr(st, "st_dev", None)
         if not isinstance(cgroup_ino, int) or cgroup_ino <= 0:
             raise CgroupIdentityAcquisitionError(
                 f"Kernel returned invalid inode {cgroup_ino!r} for cgroup slice {path}"
@@ -879,6 +886,7 @@ def acquire_kernel_cgroup_identity(
         cgroup_boot_id=boot_id,
         cgroup_mount_id=mount_id,
         cgroup_nonce=cgroup_nonce,
+        cgroup_dev=cgroup_dev,
     )
 
 
