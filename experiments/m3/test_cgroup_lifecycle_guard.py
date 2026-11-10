@@ -43,6 +43,7 @@ from experiments.m3.cgroup_lifecycle_guard import (
     LifecycleStage,
     RssTelemetryIntegrityError,
     StartupTimeoutError,
+    SyntheticSignalRecorder,
     WorkerPrematureExitError,
 )
 
@@ -189,7 +190,8 @@ def mock_guard_env(tmp_path: Path):
         allow_cgroup_kill=False,
     )
 
-    killed_pids: list[tuple[int, int]] = []
+    fake_kill = SyntheticSignalRecorder()
+    killed_pids = fake_kill.recorded_signals
 
     def simulate_kernel_cleanup(pid: int) -> None:
         # Kernel removes terminated PIDs from cgroup.procs in any slice under cgroup_root
@@ -209,9 +211,6 @@ def mock_guard_env(tmp_path: Path):
                 except Exception:
                     pass
 
-    def fake_kill(pid: int, sig: int) -> None:
-        killed_pids.append((pid, sig))
-        simulate_kernel_cleanup(pid)
 
     def make_guard(
         proc: FakeProcess | None = None,

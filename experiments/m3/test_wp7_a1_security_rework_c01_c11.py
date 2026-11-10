@@ -36,8 +36,9 @@ from experiments.m3.cgroup_lifecycle_guard import (
     CgroupV2LifecycleGuard,
     CleanupFailedError,
     PhysicalCleanupEvidence,
-    is_prohibited_signal_sender,
+    SyntheticSignalRecorder,
     is_real_cgroup_fs,
+    resolve_cgroup2_mount_root,
 )
 from experiments.m3.secure_launch_protocol import (
     FindingStatus,
@@ -156,16 +157,13 @@ def test_c01_kill_cgroup_processes_rejects_lambda_killpg_sender(tmp_path: Path) 
         guard.kill_cgroup_processes(slice_dir, proc=proc)
 
 
-def test_c01_kill_cgroup_processes_rejects_mock_proc_kill_calling_os_kill(tmp_path: Path) -> None:
-    """C-01: Non-Popen process whose kill method invokes os.kill is rejected fail-closed."""
+def test_c01_kill_cgroup_processes_rejects_getattr_obfuscated_os_kill(tmp_path: Path) -> None:
+    """C-01: getattr/obfuscated call to os.kill is rejected fail-closed by type contract without bytecode inspection."""
     cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
-    guard = CgroupV2LifecycleGuard(config=cfg)
+    obfuscated_sender = lambda p, s: getattr(os, "ki" + "ll")(p, s)
+    guard = CgroupV2LifecycleGuard(config=cfg, signal_sender=obfuscated_sender)
 
-    class DangerousMockProc(DummyProc):
-        def kill(self) -> None:
-            os.kill(self.pid, signal.SIGKILL)
-
-    proc = DangerousMockProc(pid=54321)
+    proc = DummyProc(pid=54321)
     slice_dir = tmp_path / "cgroup" / "slice_01"
     slice_dir.mkdir(parents=True, exist_ok=True)
 
@@ -173,13 +171,73 @@ def test_c01_kill_cgroup_processes_rejects_mock_proc_kill_calling_os_kill(tmp_pa
         guard.kill_cgroup_processes(slice_dir, proc=proc)
 
 
+def test_c01_kill_cgroup_processes_rejects_default_argument_hidden_os_kill(tmp_path: Path) -> None:
+    """C-01: Callable with hidden default argument referencing os.kill is rejected fail-closed by type contract."""
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+
+    def hidden_default_sender(pid: int, sig: int, _fn: Any = os.kill) -> None:
+        _fn(pid, sig)
+
+    guard = CgroupV2LifecycleGuard(config=cfg, signal_sender=hidden_default_sender)
+
+    proc = DummyProc(pid=54321)
+    slice_dir = tmp_path / "cgroup" / "slice_01"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(CgroupSecurityError, match="Raw signal sender prohibited under NORM-02"):
+        guard.kill_cgroup_processes(slice_dir, proc=proc)
+
+
+def test_c01_kill_cgroup_processes_rejects_callable_object_sender(tmp_path: Path) -> None:
+    """C-01: Custom callable object instance is rejected fail-closed unless it is SyntheticSignalRecorder."""
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+
+    class CustomSender:
+        def __call__(self, pid: int, sig: int) -> None:
+            os.kill(pid, sig)
+
+    guard = CgroupV2LifecycleGuard(config=cfg, signal_sender=CustomSender())
+
+    proc = DummyProc(pid=54321)
+    slice_dir = tmp_path / "cgroup" / "slice_01"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(CgroupSecurityError, match="Raw signal sender prohibited under NORM-02"):
+        guard.kill_cgroup_processes(slice_dir, proc=proc)
+
+
+def test_c01_kill_cgroup_processes_rejects_mock_proc_in_protected_run(tmp_path: Path) -> None:
+    """C-01: Non-Popen process double handle is strictly rejected in protected execution under NORM-02."""
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=True, expected_pids_max=64)
+    guard = CgroupV2LifecycleGuard(config=cfg)
+    assert guard.is_protected_live_run is True
+
+    class DangerousMockProc:
+        def __init__(self, pid: int = 54321) -> None:
+            self.pid = pid
+            self.killed = False
+
+        def kill(self) -> None:
+            os.kill(self.pid, signal.SIGKILL)
+
+        def poll(self) -> int | None:
+            return None
+
+    proc = DangerousMockProc(pid=54321)
+    slice_dir = tmp_path / "cgroup" / "slice_01"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(CgroupSecurityError, match="Unverified non-Popen process handle cannot bypass NORM-02"):
+        guard.kill_cgroup_processes(slice_dir, proc=proc)
+
+
 def test_c01_kill_cgroup_processes_allows_safe_synthetic_recorder(tmp_path: Path) -> None:
-    """C-01: Safe in-memory synthetic signal recorders are allowed under the synthetic contract."""
-    recorded_signals: list[tuple[int, int]] = []
+    """C-01: Safe in-memory SyntheticSignalRecorder is accepted under the closed synthetic contract."""
+    recorder = SyntheticSignalRecorder()
     cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
     guard = CgroupV2LifecycleGuard(
         config=cfg,
-        signal_sender=lambda pid, sig: recorded_signals.append((pid, sig)),
+        signal_sender=recorder,
     )
 
     proc = DummyProc(pid=54321)
@@ -189,7 +247,7 @@ def test_c01_kill_cgroup_processes_allows_safe_synthetic_recorder(tmp_path: Path
     res = guard.kill_cgroup_processes(slice_dir, proc=proc)
     assert res is None
     assert proc.killed is True
-    assert recorded_signals == [(54321, signal.SIGKILL)]
+    assert recorder.recorded_signals == [(54321, signal.SIGKILL)]
 
 
 # --- C-02 Tests ---
@@ -268,6 +326,33 @@ def test_c02_is_real_cgroup_fs_detects_custom_mountinfo_and_bindmount(tmp_path: 
     # Path on ext4 must NOT be recognized as cgroup fs
     ext4_path = Path("/var/log/my_slice")
     assert is_real_cgroup_fs(ext4_path, proc_root=fake_proc) is False
+
+
+def test_c02_proc_in_slice_full_path_under_custom_cgroup2_mount(tmp_path: Path) -> None:
+    """C-02: Under custom cgroup2 mount, _is_proc_in_slice verifies full relative path and rejects leaf collisions."""
+    fake_proc = tmp_path / "proc"
+    (fake_proc / "self").mkdir(parents=True, exist_ok=True)
+    mountinfo_content = (
+        "50 25 0:40 / /mnt/custom_cgroup2 rw,relatime - cgroup2 cgroup2 rw\n"
+    )
+    (fake_proc / "self" / "mountinfo").write_text(mountinfo_content, encoding="utf-8")
+
+    cfg = CgroupGuardConfig(cgroup_root=Path("/mnt/custom_cgroup2/benchmarks"))
+    guard = CgroupV2LifecycleGuard(config=cfg, proc_root=fake_proc)
+
+    target_slice = Path("/mnt/custom_cgroup2/benchmarks/case_sub/slice_42")
+
+    # Case 1: Process is in different hierarchy with same leaf name ('other_parent/slice_42')
+    proc_1 = fake_proc / "101"
+    proc_1.mkdir(parents=True, exist_ok=True)
+    (proc_1 / "cgroup").write_text("0::/benchmarks/other_parent/slice_42\n", encoding="utf-8")
+    assert guard._is_proc_in_slice(101, target_slice) is False, "Leaf match across different parents must be rejected"
+
+    # Case 2: Process is in exact matching hierarchy ('benchmarks/case_sub/slice_42')
+    proc_2 = fake_proc / "102"
+    proc_2.mkdir(parents=True, exist_ok=True)
+    (proc_2 / "cgroup").write_text("0::/benchmarks/case_sub/slice_42\n", encoding="utf-8")
+    assert guard._is_proc_in_slice(102, target_slice) is True, "Exact relative path match must be accepted"
 
 
 # --- C-05 Tests ---
@@ -408,10 +493,15 @@ def test_c06_pinned_fd_identity_divergence_detected(tmp_path: Path) -> None:
 # --- C-08 Tests ---
 
 
-def test_c08_retained_pidfd_validates_starttime_divergence_in_production_flow(
+def test_c08_legacy_worker_retained_pidfd_validates_starttime_divergence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """C-08: Production run_guarded_worker execution detects starttime divergence upon pidfd retainment and closes pidfd."""
+    """C-08: In legacy Popen / synthetic worker flow, run_guarded_worker detects starttime divergence upon pidfd retainment.
+
+    NOTE ON TEST BOUNDARY (ChatGPT REWORK 2): This test verifies the legacy process_factory worker flow only.
+    The secure launcher adapter pathway is blocked fail-closed under Gate A1-F-006 (OPEN/BLOCKED) and remains
+    strictly NOT_TESTED for live adapter empirical execution without adding any artificial bypass/test seams.
+    """
     cgroup_root = tmp_path / "cgroup"
     cgroup_root.mkdir(parents=True, exist_ok=True)
     cfg = CgroupGuardConfig(

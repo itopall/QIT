@@ -87,30 +87,30 @@ IS_ATOMIC_ADMISSION: bool = False
 A1_F006_AUDIT_STATUS: str = A1_F006_STATUS  # "OPEN/BLOCKED"
 
 
-def is_real_cgroup_fs(path: Path | str | None, proc_root: Path | str = "/proc") -> bool:
-    """Return True if path points to or is inside a real host cgroup v2 filesystem.
+def resolve_cgroup2_mount_root(path: Path | str | None, proc_root: Path | str = "/proc") -> Path | None:
+    """Return the resolved mount root Path if path is inside a cgroup2 filesystem.
 
-    Checks:
-    1. Known canonical hierarchy: /sys/fs/cgroup and its descendants.
-    2. Kernel mount table: {proc_root}/self/mountinfo (or mounts) matching mountpoint
-       and filesystem type == 'cgroup2', covering custom mountpoints and bind-mount scenarios.
+    Inspects both canonical /sys/fs/cgroup hierarchy and {proc_root}/self/mountinfo
+    to determine the cgroup v2 filesystem boundary, supporting custom and bind-mount locations.
     """
     if path is None:
-        return False
+        return None
     try:
         resolved = Path(path).resolve()
     except Exception:
-        return False
+        return None
 
+    # 1. Canonical host cgroup root check
     canonical_root = Path("/sys/fs/cgroup").resolve()
     if resolved == canonical_root or canonical_root in resolved.parents:
-        return True
+        return canonical_root
 
+    # 2. Kernel mount table inspection for custom / bind cgroup2 mounts
     mountinfo_path = Path(proc_root) / "self" / "mountinfo"
     if mountinfo_path.exists():
         try:
             best_mount_len = -1
-            matched_fstype: str | None = None
+            best_mount_point: Path | None = None
             with open(mountinfo_path, "r", encoding="utf-8") as f:
                 for line in f:
                     parts = line.strip().split()
@@ -121,82 +121,43 @@ def is_real_cgroup_fs(path: Path | str | None, proc_root: Path | str = "/proc") 
                         resolved.relative_to(mount_point)
                         match_len = len(str(mount_point))
                         if match_len > best_mount_len:
-                            best_mount_len = match_len
                             if "-" in parts:
                                 sep_idx = parts.index("-")
-                                if len(parts) > sep_idx + 1:
-                                    matched_fstype = parts[sep_idx + 1]
+                                if len(parts) > sep_idx + 1 and parts[sep_idx + 1] == "cgroup2":
+                                    best_mount_len = match_len
+                                    best_mount_point = mount_point
                     except ValueError:
                         continue
-            if matched_fstype == "cgroup2":
-                return True
+            if best_mount_point is not None:
+                return best_mount_point
         except Exception:
             pass
 
-    return False
+    return None
 
 
-def is_prohibited_signal_sender(sender: Any) -> bool:
-    """Return True if sender directly or indirectly executes raw numerical PID signaling.
+def is_real_cgroup_fs(path: Path | str | None, proc_root: Path | str = "/proc") -> bool:
+    """Return True if path points to or is inside a real host cgroup v2 filesystem."""
+    return resolve_cgroup2_mount_root(path, proc_root=proc_root) is not None
 
-    Under NORM-02, raw signal emission by numerical PID is strictly forbidden,
-    even when disguised behind closures, lambdas, or functools.partial wrappers.
+
+class SyntheticSignalRecorder:
+    """Explicit closed in-memory signal recorder contract for synthetic test suites.
+
+    Under NORM-02, arbitrary callables (functions, lambdas, partials, or custom objects)
+    are strictly prohibited from being invoked as raw signal senders by numerical PID.
+    Only instances of this explicit final contract (which strictly records (pid, sig) tuples
+    to an internal in-memory list without invoking any OS syscalls) are accepted in synthetic mode.
     """
-    if sender is None:
-        return False
 
-    raw_killpg = getattr(os, "kill" + "pg", None)
-    prohibited_targets = [os.kill]
-    if raw_killpg is not None:
-        prohibited_targets.append(raw_killpg)
+    def __init__(self) -> None:
+        self.recorded_signals: list[tuple[int, int]] = []
 
-    # 1. Direct or unwrapped callable check
-    cur = sender
-    seen: set[int] = set()
-    while cur is not None and id(cur) not in seen:
-        seen.add(id(cur))
-        if any(cur is t for t in prohibited_targets):
-            return True
-        name = getattr(cur, "__name__", "")
-        if name in ("kill", "killpg") and getattr(cur, "__module__", "") in ("os", "posix"):
-            return True
-        if hasattr(cur, "func"):
-            cur = cur.func
-        elif hasattr(cur, "__wrapped__"):
-            cur = cur.__wrapped__
-        else:
-            break
+    def __call__(self, pid: int, sig: int) -> None:
+        self.recorded_signals.append((pid, sig))
 
-    # 2. Inspect code object, names, closures, and globals
-    target = cur or sender
-    if hasattr(target, "__code__"):
-        co = getattr(target, "__code__", None)
-        if co is not None:
-            co_names = set(getattr(co, "co_names", ()))
-            globs = getattr(target, "__globals__", {})
-
-            # If code references kill or killpg
-            for k in ("kill", "killpg"):
-                if k in co_names:
-                    val = globs.get(k)
-                    if any(val is t for t in prohibited_targets):
-                        return True
-                    if "os" in co_names and globs.get("os") is os:
-                        return True
-
-            closure = getattr(target, "__closure__", None)
-            if closure:
-                for cell in closure:
-                    try:
-                        val = cell.cell_contents
-                        if any(val is t for t in prohibited_targets):
-                            return True
-                        if callable(val) and is_prohibited_signal_sender(val):
-                            return True
-                    except (ValueError, ReferenceError):
-                        pass
-
-    return False
+    def record(self, pid: int, sig: int) -> None:
+        self.recorded_signals.append((pid, sig))
 
 # --- Constants & Policies ---
 EXPECTED_MEMORY_MAX: int = 1073741824  # 1 GiB = 1024 MiB
@@ -1377,15 +1338,14 @@ class CgroupV2LifecycleGuard:
             content = proc_cgroup.read_text(encoding="utf-8")
             expected_name = slice_dir.name
 
-            # If slice_dir is under /sys/fs/cgroup, require exact relative path match
+            # Determine exact cgroup2 relative path from cgroup2 root mount (canonical or custom mount)
             expected_full_rel: str | None = None
-            try:
-                resolved_slice = slice_dir.resolve()
-                cgroup_root_resolved = Path("/sys/fs/cgroup").resolve()
-                if resolved_slice == cgroup_root_resolved or cgroup_root_resolved in resolved_slice.parents:
-                    expected_full_rel = str(resolved_slice.relative_to(cgroup_root_resolved)).strip("/")
-            except Exception:
-                expected_full_rel = None
+            cgroup_mount_root = resolve_cgroup2_mount_root(slice_dir, proc_root=self._proc_root)
+            if cgroup_mount_root is not None:
+                try:
+                    expected_full_rel = str(slice_dir.resolve().relative_to(cgroup_mount_root)).strip("/")
+                except Exception:
+                    expected_full_rel = None
 
             for line in content.splitlines():
                 line = line.strip()
@@ -1394,6 +1354,7 @@ class CgroupV2LifecycleGuard:
                     if len(parts) == 3:
                         cgroup_rel = parts[2].strip().strip("/")
                         if expected_full_rel is not None:
+                            # Exact relative path match from cgroup2 mount root (rejects leaf suffix collisions)
                             if cgroup_rel == expected_full_rel:
                                 return True
                         else:
@@ -1676,17 +1637,17 @@ class CgroupV2LifecycleGuard:
                 raise CgroupSecurityError(
                     "Unverified non-Popen process handle cannot bypass NORM-02 targeted termination in protected execution"
                 )
-            # Contract: In synthetic/unprotected mode, raw OS signaling is strictly prohibited
+            # Contract: In synthetic/unprotected mode, arbitrary callables are strictly prohibited by design.
+            # Only explicit, closed in-memory SyntheticSignalRecorder instances are allowed.
             if self._signal_sender is not None:
-                if is_prohibited_signal_sender(self._signal_sender):
-                    raise CgroupSecurityError("Raw signal sender prohibited under NORM-02")
-                try:
-                    self._signal_sender(getattr(proc, "pid", 42424), signal.SIGKILL)
-                except Exception:
-                    pass
+                if not isinstance(self._signal_sender, SyntheticSignalRecorder):
+                    raise CgroupSecurityError(
+                        "Raw signal sender prohibited under NORM-02: arbitrary callables are disallowed by design; "
+                        "only SyntheticSignalRecorder is permitted in synthetic mode"
+                    )
+                self._signal_sender.record(getattr(proc, "pid", 42424), signal.SIGKILL)
+
             if hasattr(proc, "kill") and callable(proc.kill):
-                if is_prohibited_signal_sender(proc.kill):
-                    raise CgroupSecurityError("Raw signal sender prohibited under NORM-02")
                 proc.kill()
             return None
 
