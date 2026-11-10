@@ -43,6 +43,7 @@ from experiments.m3.cgroup_lifecycle_guard import (
     LifecycleStage,
     RssTelemetryIntegrityError,
     StartupTimeoutError,
+    SyntheticProcessDoubleContract,
     SyntheticSignalRecorder,
     WorkerPrematureExitError,
 )
@@ -77,7 +78,7 @@ class FakeStdin:
         return self._buffer.getvalue()
 
 
-class FakeProcess:
+class FakeProcess(SyntheticProcessDoubleContract):
     """Controlled subprocess double simulating isolated worker behavior."""
 
     def __init__(

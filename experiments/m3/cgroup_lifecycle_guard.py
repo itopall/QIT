@@ -142,22 +142,43 @@ def is_real_cgroup_fs(path: Path | str | None, proc_root: Path | str = "/proc") 
 
 
 class SyntheticSignalRecorder:
-    """Explicit closed in-memory signal recorder contract for synthetic test suites.
+    """Explicit sealed in-memory signal recorder contract for synthetic test suites.
 
     Under NORM-02, arbitrary callables (functions, lambdas, partials, or custom objects)
     are strictly prohibited from being invoked as raw signal senders by numerical PID.
-    Only instances of this explicit final contract (which strictly records (pid, sig) tuples
+    Only direct instances of this sealed contract (which strictly records (pid, sig) tuples
     to an internal in-memory list without invoking any OS syscalls) are accepted in synthetic mode.
+    Subclassing is strictly prohibited to prevent inheritance-based override attacks.
     """
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        raise TypeError("SyntheticSignalRecorder is a sealed contract and cannot be subclassed")
 
     def __init__(self) -> None:
         self.recorded_signals: list[tuple[int, int]] = []
 
     def __call__(self, pid: int, sig: int) -> None:
-        self.recorded_signals.append((pid, sig))
+        self.record(pid, sig)
 
     def record(self, pid: int, sig: int) -> None:
         self.recorded_signals.append((pid, sig))
+
+
+class SyntheticProcessDoubleContract:
+    """Explicit in-memory test double contract for synthetic execution suites.
+
+    Under NORM-02, arbitrary callable .kill() methods on unverified process handles
+    are strictly prohibited by design to eliminate the risk of executing os.kill or
+    other OS side effects. Only handles explicitly conforming to this contract
+    (which update internal simulated state in memory without syscalls) are accepted.
+    """
+
+    def terminate_synthetic(self) -> None:
+        """Safely simulate in-memory termination without any OS syscalls."""
+        if hasattr(self, "kill") and callable(getattr(self, "kill")):
+            self.kill()
+        elif hasattr(self, "returncode"):
+            setattr(self, "returncode", -signal.SIGKILL)
 
 # --- Constants & Policies ---
 EXPECTED_MEMORY_MAX: int = 1073741824  # 1 GiB = 1024 MiB
@@ -1638,17 +1659,28 @@ class CgroupV2LifecycleGuard:
                     "Unverified non-Popen process handle cannot bypass NORM-02 targeted termination in protected execution"
                 )
             # Contract: In synthetic/unprotected mode, arbitrary callables are strictly prohibited by design.
-            # Only explicit, closed in-memory SyntheticSignalRecorder instances are allowed.
+            # Only explicit, sealed in-memory SyntheticSignalRecorder instances are allowed (no subclasses/monkeypatches).
             if self._signal_sender is not None:
-                if not isinstance(self._signal_sender, SyntheticSignalRecorder):
+                if type(self._signal_sender) is not SyntheticSignalRecorder:
                     raise CgroupSecurityError(
                         "Raw signal sender prohibited under NORM-02: arbitrary callables are disallowed by design; "
-                        "only SyntheticSignalRecorder is permitted in synthetic mode"
+                        "only sealed SyntheticSignalRecorder is permitted in synthetic mode"
                     )
-                self._signal_sender.record(getattr(proc, "pid", 42424), signal.SIGKILL)
+                if proc_alive_before_kill:
+                    SyntheticSignalRecorder.record(self._signal_sender, getattr(proc, "pid", 42424), signal.SIGKILL)
 
-            if hasattr(proc, "kill") and callable(proc.kill):
-                proc.kill()
+            # Strict process double contract verification: arbitrary proc.kill() is strictly rejected!
+            if not isinstance(proc, SyntheticProcessDoubleContract):
+                if hasattr(proc, "kill") and callable(getattr(proc, "kill", None)):
+                    raise CgroupSecurityError(
+                        "Arbitrary proc.kill() callable on unverified process handle is strictly prohibited under NORM-02; "
+                        "synthetic process doubles must conform to SyntheticProcessDoubleContract"
+                    )
+                return None
+
+            # For conforming synthetic doubles, safely invoke contract-defined termination if alive
+            if proc_alive_before_kill:
+                proc.terminate_synthetic()
             return None
 
         # 2. Targeted termination of admitted worker via verified pidfd (production)

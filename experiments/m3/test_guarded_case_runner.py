@@ -26,6 +26,7 @@ from experiments.m3.cgroup_lifecycle_guard import (
     CgroupV2LifecycleGuard,
     GuardedExecutionResult,
     LifecycleStage,
+    SyntheticProcessDoubleContract,
 )
 from experiments.m3.guarded_case_runner import (
     GuardedCaseRunnerError,
@@ -1069,7 +1070,7 @@ def test_execute_guarded_case_end_to_end_with_real_guard_lifecycle(tmp_path: Pat
     (cgroup_root / "cgroup.subtree_control").write_text("memory\n", encoding="utf-8")
     (cgroup_root / "cgroup.procs").write_text("", encoding="utf-8")
 
-    class TestDoubleProcess:
+    class TestDoubleProcess(SyntheticProcessDoubleContract):
         def __init__(self, stdout_payload: str) -> None:
             self.pid = 98765
             self.returncode: int | None = None
@@ -1161,7 +1162,7 @@ def test_real_guard_synthetic_fs_watchdog_expiry_keeps_unknown_termination(tmp_p
     def fake_time() -> float:
         return now[0]
 
-    class HangingDoubleProcess:
+    class HangingDoubleProcess(SyntheticProcessDoubleContract):
         def __init__(self) -> None:
             self.pid = 54321
             self.returncode: int | None = None
@@ -1251,7 +1252,7 @@ def test_real_guard_synthetic_fs_cleanup_failure_produces_cleanup_failed(tmp_pat
         now[0] += 0.5
         return now[0]
 
-    class StuckGrandchildProcess:
+    class StuckGrandchildProcess(SyntheticProcessDoubleContract):
         def __init__(self, stdout_payload: str) -> None:
             self.pid = 67890
             self.returncode: int | None = None
@@ -1515,7 +1516,7 @@ def test_task04a_s07_real_guard_synthetic_fs_passive_stall_and_watchdog(tmp_path
     def fake_time() -> float:
         return now[0]
 
-    class StalledHangingProcess:
+    class StalledHangingProcess(SyntheticProcessDoubleContract):
         def __init__(self) -> None:
             self.pid = 54322
             self.returncode: int | None = None
@@ -1766,7 +1767,7 @@ def test_task04c_runner_s05_unproven_rss_causality_is_blocked(tmp_path: Path) ->
 
     now = [100.0]
 
-    class RssBreachingProcess:
+    class RssBreachingProcess(SyntheticProcessDoubleContract):
         def __init__(self) -> None:
             self.pid = 65432
             self.returncode: int | None = None

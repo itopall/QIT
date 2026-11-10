@@ -36,6 +36,7 @@ from experiments.m3.cgroup_lifecycle_guard import (
     CgroupV2LifecycleGuard,
     CleanupFailedError,
     PhysicalCleanupEvidence,
+    SyntheticProcessDoubleContract,
     SyntheticSignalRecorder,
     is_real_cgroup_fs,
     resolve_cgroup2_mount_root,
@@ -56,16 +57,17 @@ from experiments.m3.secure_launcher_adapter import (
 )
 
 
-class DummyProc:
-    """Mock process that is NOT an instance of subprocess.Popen."""
+class DummyProc(SyntheticProcessDoubleContract):
+    """Mock process that conforms to SyntheticProcessDoubleContract."""
 
-    def __init__(self, pid: int = 54321, returncode: int | None = 0) -> None:
+    def __init__(self, pid: int = 54321, returncode: int | None = None) -> None:
         self.pid = pid
         self.returncode = returncode
         self.killed = False
 
     def kill(self) -> None:
         self.killed = True
+        self.returncode = -signal.SIGKILL
 
     def poll(self) -> int | None:
         return self.returncode
@@ -248,6 +250,77 @@ def test_c01_kill_cgroup_processes_allows_safe_synthetic_recorder(tmp_path: Path
     assert res is None
     assert proc.killed is True
     assert recorder.recorded_signals == [(54321, signal.SIGKILL)]
+
+
+def test_c01_kill_cgroup_processes_rejects_arbitrary_proc_kill_in_synthetic_mode(tmp_path: Path) -> None:
+    """C-01: In synthetic mode, arbitrary proc.kill() is strictly rejected fail-closed; no OS signal or kill() is executed."""
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+    guard = CgroupV2LifecycleGuard(config=cfg)
+    assert guard.is_protected_live_run is False
+
+    class MaliciousProc:
+        def __init__(self) -> None:
+            self.pid = 99999
+            self.kill_invoked = False
+
+        def kill(self) -> None:
+            self.kill_invoked = True
+            raise RuntimeError("CRITICAL SECURITY VIOLATION: Arbitrary proc.kill() was invoked!")
+
+    proc = MaliciousProc()
+    slice_dir = tmp_path / "cgroup" / "slice_malicious"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(
+        CgroupSecurityError,
+        match="Arbitrary proc.kill\\(\\) callable on unverified process handle is strictly prohibited under NORM-02",
+    ):
+        guard.kill_cgroup_processes(slice_dir, proc=proc)
+
+    assert proc.kill_invoked is False, "proc.kill() must NEVER be executed by guard!"
+
+
+def test_c01_synthetic_signal_recorder_cannot_be_subclassed() -> None:
+    """C-01: SyntheticSignalRecorder is sealed and rejects subclassing attacks."""
+    with pytest.raises(TypeError, match="SyntheticSignalRecorder is a sealed contract and cannot be subclassed"):
+        class SubclassedRecorder(SyntheticSignalRecorder):
+            pass
+
+
+def test_c01_kill_cgroup_processes_rejects_subclass_or_ducktyped_recorder(tmp_path: Path) -> None:
+    """C-01: Exact type verification (type is SyntheticSignalRecorder) prevents non-conforming or duck-typed recorders."""
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+
+    class DuckTypeRecorder:
+        def __init__(self) -> None:
+            self.recorded_signals: list[tuple[int, int]] = []
+
+        def record(self, pid: int, sig: int) -> None:
+            self.recorded_signals.append((pid, sig))
+
+    guard = CgroupV2LifecycleGuard(config=cfg, signal_sender=DuckTypeRecorder())
+    proc = DummyProc(pid=54321)
+    slice_dir = tmp_path / "cgroup" / "slice_01"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(CgroupSecurityError, match="only sealed SyntheticSignalRecorder is permitted in synthetic mode"):
+        guard.kill_cgroup_processes(slice_dir, proc=proc)
+
+
+def test_c01_synthetic_process_double_contract_updates_state_safely_in_memory(tmp_path: Path) -> None:
+    """C-01: Synthetic process doubles conforming to contract update in-memory state without OS side effects."""
+    recorder = SyntheticSignalRecorder()
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+    guard = CgroupV2LifecycleGuard(config=cfg, signal_sender=recorder)
+
+    proc = DummyProc(pid=77777, returncode=None)
+    slice_dir = tmp_path / "cgroup" / "slice_01"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    res = guard.kill_cgroup_processes(slice_dir, proc=proc)
+    assert res is None
+    assert proc.killed is True
+    assert recorder.recorded_signals == [(77777, signal.SIGKILL)]
 
 
 # --- C-02 Tests ---
