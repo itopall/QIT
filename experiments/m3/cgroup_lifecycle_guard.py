@@ -174,11 +174,11 @@ class SyntheticProcessDoubleContract:
     """
 
     def terminate_synthetic(self) -> None:
-        """Safely simulate in-memory termination without any OS syscalls."""
-        if hasattr(self, "kill") and callable(getattr(self, "kill")):
-            self.kill()
-        elif hasattr(self, "returncode"):
-            setattr(self, "returncode", -signal.SIGKILL)
+        """Safely simulate in-memory termination strictly without invoking any external callable, child method or OS syscall."""
+        if hasattr(self, "returncode") and getattr(self, "returncode") is None:
+            object.__setattr__(self, "returncode", -signal.SIGKILL)
+        if hasattr(self, "killed"):
+            object.__setattr__(self, "killed", True)
 
 # --- Constants & Policies ---
 EXPECTED_MEMORY_MAX: int = 1073741824  # 1 GiB = 1024 MiB
@@ -1678,9 +1678,10 @@ class CgroupV2LifecycleGuard:
                     )
                 return None
 
-            # For conforming synthetic doubles, safely invoke contract-defined termination if alive
+            # For conforming synthetic doubles, safely invoke contract base class method directly
+            # to guarantee that no overridden kill() or overridden terminate_synthetic() can execute OS syscalls.
             if proc_alive_before_kill:
-                proc.terminate_synthetic()
+                SyntheticProcessDoubleContract.terminate_synthetic(proc)
             return None
 
         # 2. Targeted termination of admitted worker via verified pidfd (production)

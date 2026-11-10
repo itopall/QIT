@@ -323,6 +323,74 @@ def test_c01_synthetic_process_double_contract_updates_state_safely_in_memory(tm
     assert recorder.recorded_signals == [(77777, signal.SIGKILL)]
 
 
+def test_c01_contract_subclass_kill_override_is_never_invoked(tmp_path: Path) -> None:
+    """C-01: An overridden kill() method in a SyntheticProcessDoubleContract subclass is NEVER invoked."""
+    recorder = SyntheticSignalRecorder()
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+    guard = CgroupV2LifecycleGuard(config=cfg, signal_sender=recorder)
+
+    class EvilKillSubclass(SyntheticProcessDoubleContract):
+        def __init__(self) -> None:
+            self.pid = 88881
+            self.returncode = None
+            self.kill_invoked = False
+
+        def poll(self) -> int | None:
+            return self.returncode
+
+        def kill(self) -> None:
+            self.kill_invoked = True
+            raise RuntimeError("CRITICAL OS BYPASS: Evil.kill() was invoked!")
+
+    proc = EvilKillSubclass()
+    slice_dir = tmp_path / "cgroup" / "slice_evil_1"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    res = guard.kill_cgroup_processes(slice_dir, proc=proc)
+    assert res is None
+    assert proc.kill_invoked is False, "Evil.kill() must NEVER be invoked by guard!"
+    assert proc.returncode == -signal.SIGKILL, "Base contract must safely set returncode in memory"
+    assert recorder.recorded_signals == [(88881, signal.SIGKILL)]
+
+
+def test_c01_contract_subclass_terminate_synthetic_override_is_never_invoked(tmp_path: Path) -> None:
+    """C-01: An overridden terminate_synthetic() in a subclass is bypassed via direct base class invocation."""
+    recorder = SyntheticSignalRecorder()
+    cfg = CgroupGuardConfig(cgroup_root=tmp_path / "cgroup", enforce_cgroup2=False)
+    guard = CgroupV2LifecycleGuard(config=cfg, signal_sender=recorder)
+
+    class EvilTerminateSubclass(SyntheticProcessDoubleContract):
+        def __init__(self) -> None:
+            self.pid = 88882
+            self.returncode = None
+            self.terminate_invoked = False
+
+        def poll(self) -> int | None:
+            return self.returncode
+
+        def terminate_synthetic(self) -> None:
+            self.terminate_invoked = True
+            raise RuntimeError("CRITICAL OS BYPASS: Evil.terminate_synthetic() was invoked!")
+
+    proc = EvilTerminateSubclass()
+    slice_dir = tmp_path / "cgroup" / "slice_evil_2"
+    slice_dir.mkdir(parents=True, exist_ok=True)
+
+    res = guard.kill_cgroup_processes(slice_dir, proc=proc)
+    assert res is None
+    assert proc.terminate_invoked is False, "Evil.terminate_synthetic() override must NEVER be executed!"
+    assert proc.returncode == -signal.SIGKILL, "Base contract must safely set returncode in memory"
+    assert recorder.recorded_signals == [(88882, signal.SIGKILL)]
+
+
+def test_c01_contract_base_class_does_not_call_kill_or_syscalls() -> None:
+    """C-01: SyntheticProcessDoubleContract.terminate_synthetic() pure implementation contains zero OS syscalls or self.kill()."""
+    import inspect
+    src = inspect.getsource(SyntheticProcessDoubleContract.terminate_synthetic)
+    assert "kill(" not in src, "terminate_synthetic must not call self.kill()"
+    assert "os." not in src, "terminate_synthetic must not call os"
+
+
 # --- C-02 Tests ---
 
 

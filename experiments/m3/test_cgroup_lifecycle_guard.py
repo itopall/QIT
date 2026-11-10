@@ -121,6 +121,8 @@ class FakeProcess(SyntheticProcessDoubleContract):
             self.on_terminate_callback()
 
     def poll(self) -> int | None:
+        if self.killed or self.returncode is not None:
+            self._trigger_termination()
         return self.returncode
 
     def wait(self, timeout: float | None = None) -> int:

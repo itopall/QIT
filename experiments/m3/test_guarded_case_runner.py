@@ -1169,9 +1169,12 @@ def test_real_guard_synthetic_fs_watchdog_expiry_keeps_unknown_termination(tmp_p
             self.stdin = io.StringIO()
 
         def poll(self) -> int | None:
+            if self.returncode is not None or getattr(self, "killed", False):
+                slice_d = cgroup_root / "case_wd_e2e"
+                if slice_d.exists():
+                    (slice_d / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+                    (slice_d / "cgroup.procs").write_text("", encoding="utf-8")
             return self.returncode
-
-        def kill(self) -> None:
             self.returncode = -signal.SIGKILL
             slice_d = cgroup_root / "case_wd_e2e"
             (slice_d / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
@@ -1523,13 +1526,12 @@ def test_task04a_s07_real_guard_synthetic_fs_passive_stall_and_watchdog(tmp_path
             self.stdin = io.StringIO()
 
         def poll(self) -> int | None:
+            if self.returncode is not None or getattr(self, "killed", False):
+                slice_d = cgroup_root / "case_s07_e2e"
+                if slice_d.exists():
+                    (slice_d / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+                    (slice_d / "cgroup.procs").write_text("", encoding="utf-8")
             return self.returncode
-
-        def kill(self) -> None:
-            self.returncode = -signal.SIGKILL
-            slice_d = cgroup_root / "case_s07_e2e"
-            (slice_d / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
-            (slice_d / "cgroup.procs").write_text("", encoding="utf-8")
 
         def wait(self, timeout: float | None = None) -> int:
             if self.returncode is None:
@@ -1774,13 +1776,12 @@ def test_task04c_runner_s05_unproven_rss_causality_is_blocked(tmp_path: Path) ->
             self.stdin = io.StringIO()
 
         def poll(self) -> int | None:
+            if self.returncode is not None or getattr(self, "killed", False):
+                slice_d = cgroup_root / "case_s05_e2e"
+                if slice_d.exists():
+                    (slice_d / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
+                    (slice_d / "cgroup.procs").write_text("", encoding="utf-8")
             return self.returncode
-
-        def kill(self) -> None:
-            self.returncode = -signal.SIGKILL
-            slice_d = cgroup_root / "case_s05_e2e"
-            (slice_d / "cgroup.events").write_text("populated 0\n", encoding="utf-8")
-            (slice_d / "cgroup.procs").write_text("", encoding="utf-8")
 
         def wait(self, timeout: float | None = None) -> int:
             if self.returncode is None:
