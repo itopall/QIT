@@ -86,6 +86,17 @@ LEGACY_LAUNCH_SECURITY_LABEL: str = LaunchSecurityLabel.VULNERABLE_NON_ATOMIC_PO
 IS_ATOMIC_ADMISSION: bool = False
 A1_F006_AUDIT_STATUS: str = A1_F006_STATUS  # "OPEN/BLOCKED"
 
+
+def is_real_cgroup_fs(path: Path | str | None) -> bool:
+    """Return True if path points to or is inside the host cgroup v2 filesystem (/sys/fs/cgroup)."""
+    if path is None:
+        return False
+    try:
+        resolved = Path(path).resolve()
+        return resolved == Path("/sys/fs/cgroup") or Path("/sys/fs/cgroup") in resolved.parents
+    except Exception:
+        return False
+
 # --- Constants & Policies ---
 EXPECTED_MEMORY_MAX: int = 1073741824  # 1 GiB = 1024 MiB
 EXPECTED_MEMORY_SWAP_MAX: int = 0
@@ -301,11 +312,11 @@ class PhysicalCleanupEvidence:
     termination_mechanism: str
     termination_signal: int | None
     termination_accepted: bool | None
-    reap_observed: bool
+    reap_observed: bool | None
     reap_exit_code: int | None
-    populated_zero_observed: bool
-    procs_empty_observed: bool
-    directory_removed: bool
+    populated_zero_observed: bool | None
+    procs_empty_observed: bool | None
+    directory_removed: bool | None
     cleanup_timestamp_utc: str
     trust_classification: str = "UNTRUSTED_IN_PROCESS_OBSERVATION"
 
@@ -449,6 +460,20 @@ class CgroupV2LifecycleGuard:
         return self._require_secure_launch
 
     @property
+    def is_protected_live_run(self) -> bool:
+        """Whether current configuration requires live protected execution under NORM-02/F-006/F-007.
+
+        NOTE (C-02): Injected test seams (e.g. delegation_verifier) MUST NOT disable protected
+        execution if cgroup2 enforcement is requested, secure launch is required, or cgroup_root
+        points to the real host /sys/fs/cgroup filesystem.
+        """
+        return bool(
+            self._require_secure_launch
+            or self.config.enforce_cgroup2
+            or is_real_cgroup_fs(self.config.cgroup_root)
+        )
+
+    @property
     def is_atomic_admission(self) -> bool:
         """Whether this supervisor provides verified atomic cgroup admission from instruction 0.
 
@@ -492,7 +517,7 @@ class CgroupV2LifecycleGuard:
         eff_enforce = (
             enforce_cgroup2
             if enforce_cgroup2 is not None
-            else (self.config.enforce_cgroup2 and (self._delegation_verifier is None))
+            else (self.config.enforce_cgroup2 or is_real_cgroup_fs(slice_dir))
         )
         return acquire_kernel_cgroup_identity(
             slice_dir,
@@ -746,12 +771,13 @@ class CgroupV2LifecycleGuard:
             raise CgroupGuardError(f"Failed to create cgroup directory '{slice_dir}': {exc}") from exc
 
         # Initialize mock memory.events on simulated/test filesystems if not present
-        mem_events = slice_dir / "memory.events"
-        if not mem_events.exists():
-            try:
-                mem_events.write_text("oom 0\noom_kill 0\n", encoding="utf-8")
-            except OSError:
-                pass
+        if not is_real_cgroup_fs(slice_dir):
+            mem_events = slice_dir / "memory.events"
+            if not mem_events.exists():
+                try:
+                    mem_events.write_text("oom 0\noom_kill 0\n", encoding="utf-8")
+                except OSError:
+                    pass
 
         return slice_dir
 
@@ -845,8 +871,17 @@ class CgroupV2LifecycleGuard:
         **popen_kwargs: Any,
     ) -> Any:
         """Internal worker subprocess creation invoked strictly after durable intent verification."""
-        if not self.config.require_spawn_intent and "spawn_dormant_worker" in self.__dict__:
-            return self.__dict__["spawn_dormant_worker"](worker_args=worker_args, **popen_kwargs)
+        # F-006 / C-10: Strictly disallow dangerous kwargs that bypass process isolation
+        forbidden = {"preexec_fn", "start_new_session", "process_group"}.intersection(popen_kwargs)
+        if forbidden:
+            raise CgroupSecurityError(f"Prohibited popen_kwargs detected under F-006: {forbidden}")
+
+        # F-006 / C-10: Disallow __dict__ override of spawn_dormant_worker in live/protected runs
+        if "spawn_dormant_worker" in self.__dict__:
+            if self.is_protected_live_run:
+                raise CgroupSecurityError("spawn_dormant_worker override is prohibited in protected execution (F-006)")
+            if not self.config.require_spawn_intent:
+                return self.__dict__["spawn_dormant_worker"](worker_args=worker_args, **popen_kwargs)
 
         cmd = [sys.executable, "-m", "experiments.m3.worker"]
         if worker_args:
@@ -896,12 +931,13 @@ class CgroupV2LifecycleGuard:
             ) from exc
 
         # On simulated/mock filesystems, initialize mock cgroup.events if not present
-        events_file = slice_dir / "cgroup.events"
-        if not events_file.exists():
-            try:
-                events_file.write_text("populated 1\n", encoding="utf-8")
-            except OSError:
-                pass
+        if not is_real_cgroup_fs(slice_dir):
+            events_file = slice_dir / "cgroup.events"
+            if not events_file.exists():
+                try:
+                    events_file.write_text("populated 1\n", encoding="utf-8")
+                except OSError:
+                    pass
 
         try:
             attached = procs_file.read_text(encoding="utf-8").split()
@@ -1232,22 +1268,44 @@ class CgroupV2LifecycleGuard:
         return total_rss if sampled_any else None
 
     def _is_proc_in_slice(self, pid: int, slice_dir: Path) -> bool:
-        """Strictly verify if /proc/<pid>/cgroup leaf component exactly matches slice_dir name (F-01)."""
+        """Strictly verify if /proc/<pid>/cgroup component matches slice_dir full path (NORM-02, NORM-03)."""
         proc_cgroup = self._proc_root / str(pid) / "cgroup"
         if not proc_cgroup.exists():
             return False
         try:
             content = proc_cgroup.read_text(encoding="utf-8")
             expected_name = slice_dir.name
+
+            # If slice_dir is under /sys/fs/cgroup, require exact relative path match
+            expected_full_rel: str | None = None
+            try:
+                resolved_slice = slice_dir.resolve()
+                cgroup_root_resolved = Path("/sys/fs/cgroup").resolve()
+                if resolved_slice == cgroup_root_resolved or cgroup_root_resolved in resolved_slice.parents:
+                    expected_full_rel = str(resolved_slice.relative_to(cgroup_root_resolved)).strip("/")
+            except Exception:
+                expected_full_rel = None
+
             for line in content.splitlines():
                 line = line.strip()
                 if line.startswith("0::") or line.startswith("0:"):
                     parts = line.split(":", 2)
                     if len(parts) == 3:
                         cgroup_rel = parts[2].strip().strip("/")
-                        rel_parts = Path(cgroup_rel).parts
-                        if rel_parts and rel_parts[-1] == expected_name:
-                            return True
+                        if expected_full_rel is not None:
+                            if cgroup_rel == expected_full_rel:
+                                return True
+                        else:
+                            # Synthetic/mock environment relative matching
+                            rel_parts = Path(cgroup_rel).parts
+                            expected_parts = Path(expected_name).parts
+                            try:
+                                rel_from_cfg = slice_dir.relative_to(self.config.cgroup_root)
+                                expected_parts = rel_from_cfg.parts
+                            except Exception:
+                                pass
+                            if len(rel_parts) >= len(expected_parts) and rel_parts[-len(expected_parts):] == expected_parts:
+                                return True
             return False
         except Exception:
             return False
@@ -1513,15 +1571,20 @@ class CgroupV2LifecycleGuard:
 
         # For synthetic test doubles (e.g. FakeProcess in unit test suites)
         if proc is not None and not isinstance(proc, subprocess.Popen):
+            if self.is_protected_live_run:
+                raise CgroupSecurityError(
+                    "Unverified non-Popen process handle cannot bypass NORM-02 targeted termination in protected execution"
+                )
             if hasattr(proc, "kill"):
                 proc.kill()
-            if self._signal_sender is not None and self._signal_sender is not os.kill:
+            if self._signal_sender is not None:
+                sender_name = getattr(self._signal_sender, "__name__", "")
+                if self._signal_sender is os.kill or sender_name in ("kill", "killpg"):
+                    raise CgroupSecurityError("Raw signal sender prohibited under NORM-02")
                 try:
                     self._signal_sender(getattr(proc, "pid", 42424), signal.SIGKILL)
                 except Exception:
                     pass
-            if signal_accepted:
-                return True
             return None
 
         # 2. Targeted termination of admitted worker via verified pidfd (production)
@@ -1717,6 +1780,12 @@ class CgroupV2LifecycleGuard:
                         f"Cgroup inode mismatch before cleanup: expected {cgroup_identity.cgroup_ino}, "
                         f"observed {current_stat.st_ino} (cgroup directory was replaced)"
                     )
+                if hasattr(cgroup_identity, "cgroup_dev") and cgroup_identity.cgroup_dev is not None:
+                    if current_stat.st_dev != cgroup_identity.cgroup_dev:
+                        raise CleanupFailedError(
+                            f"Cgroup dev mismatch before cleanup: expected {cgroup_identity.cgroup_dev}, "
+                            f"observed {current_stat.st_dev} (cgroup directory device replaced)"
+                        )
             except OSError as exc:
                 raise CleanupFailedError(f"Cannot stat cgroup directory '{slice_dir}': {exc}") from exc
 
@@ -1749,7 +1818,7 @@ class CgroupV2LifecycleGuard:
                     f"Admitted worker PID {getattr(proc, 'pid', None)} failed to exit and be reaped"
                 )
         else:
-            reap_observed = True
+            reap_observed = None
             reap_exit_code = None
 
         # Step 2 & 3: cgroup.events populated=0 and cgroup.procs empty
@@ -1862,7 +1931,12 @@ class CgroupV2LifecycleGuard:
             trust_classification="UNTRUSTED_IN_PROCESS_OBSERVATION",
         )
 
-    def cleanup_slice(self, slice_dir: Path, proc: Any | None = None) -> PhysicalCleanupEvidence:
+    def cleanup_slice(
+        self,
+        slice_dir: Path,
+        proc: Any | None = None,
+        cgroup_identity: CgroupIdentity | None = None,
+    ) -> PhysicalCleanupEvidence:
         """Safely terminate processes, verify populated=0, and rmdir slice (TASK-07C.2-C3)."""
         if not slice_dir.exists():
             return PhysicalCleanupEvidence(
@@ -1877,11 +1951,11 @@ class CgroupV2LifecycleGuard:
                 termination_mechanism="NONE_ALREADY_REMOVED",
                 termination_signal=None,
                 termination_accepted=None,
-                reap_observed=True,
-                reap_exit_code=None,
-                populated_zero_observed=True,
-                procs_empty_observed=True,
-                directory_removed=True,
+                reap_observed=False if proc is not None else None,
+                reap_exit_code=getattr(proc, "returncode", None),
+                populated_zero_observed=None,
+                procs_empty_observed=None,
+                directory_removed=False,
                 cleanup_timestamp_utc=datetime.now(timezone.utc).isoformat(),
                 trust_classification="UNTRUSTED_IN_PROCESS_OBSERVATION",
             )
@@ -1893,6 +1967,7 @@ class CgroupV2LifecycleGuard:
             proc=proc,
             slice_name=slice_dir.name,
             termination_mechanism="PIDFD_SIGNAL",
+            cgroup_identity=cgroup_identity,
         )
 
     # --- High-Level Orchestrated Execution ---
@@ -2005,8 +2080,21 @@ class CgroupV2LifecycleGuard:
             return False
 
         try:
+            # C-02: Seam injection prohibited when targeting real host /sys/fs/cgroup
+            if is_real_cgroup_fs(self.config.cgroup_root):
+                if (
+                    (self._process_factory is not None and self._process_factory is not subprocess.Popen)
+                    or self._signal_sender is not None
+                    or self._pidfd_opener is not None
+                    or self._pidfd_sender is not None
+                ):
+                    raise CgroupSecurityError(
+                        "Test seam injection (process_factory, signal_sender, pidfd_opener, pidfd_sender) "
+                        "is strictly prohibited against host /sys/fs/cgroup under NORM-02/F-006"
+                    )
+
             # F-007: Protection-required live executions forbid unbudgeted PID configurations fail-closed
-            if self.config.enforce_cgroup2 and self._delegation_verifier is None:
+            if self.is_protected_live_run:
                 if self.config.expected_pids_max is None:
                     raise CgroupLimitError(
                         "Protection-required live execution requires explicit expected_pids_max budget under F-007"
@@ -2038,9 +2126,7 @@ class CgroupV2LifecycleGuard:
                     )
 
             # F-006: Protection-required live executions forbid legacy Popen escape fail-closed
-            is_protected_live_run = self._require_secure_launch or (
-                self.config.enforce_cgroup2 and self._delegation_verifier is None
-            )
+            is_protected_live_run = self.is_protected_live_run
             if is_protected_live_run and self._launcher_adapter is None:
                 raise SecureLaunchRequiredError(
                     "Protected execution requires a verified secure launcher adapter; "
@@ -2117,6 +2203,21 @@ class CgroupV2LifecycleGuard:
                 if opener is not None:
                     try:
                         self._active_worker_pidfd = opener(worker_pid, 0)
+                        # Re-verify starttime after opening pidfd to eliminate TOCTOU window
+                        if self._active_worker_starttime is not None:
+                            observed_start = self.get_process_starttime(worker_pid, proc=proc)
+                            if observed_start is not None and observed_start != self._active_worker_starttime:
+                                try:
+                                    os.close(self._active_worker_pidfd)
+                                except Exception:
+                                    pass
+                                self._active_worker_pidfd = None
+                                raise PidfdIdentityMismatchError(
+                                    f"Worker PID {worker_pid} starttime mismatch on pidfd retainment: "
+                                    f"expected {self._active_worker_starttime}, observed {observed_start}"
+                                )
+                    except PidfdIdentityMismatchError:
+                        raise
                     except Exception:
                         self._active_worker_pidfd = None
 
@@ -2172,6 +2273,21 @@ class CgroupV2LifecycleGuard:
                 if opener is not None:
                     try:
                         self._active_worker_pidfd = opener(worker_pid, 0)
+                        # Re-verify starttime after opening pidfd to eliminate TOCTOU window
+                        if self._active_worker_starttime is not None:
+                            observed_start = self.get_process_starttime(worker_pid, proc=proc)
+                            if observed_start is not None and observed_start != self._active_worker_starttime:
+                                try:
+                                    os.close(self._active_worker_pidfd)
+                                except Exception:
+                                    pass
+                                self._active_worker_pidfd = None
+                                raise PidfdIdentityMismatchError(
+                                    f"Worker PID {worker_pid} starttime mismatch on pidfd retainment: "
+                                    f"expected {self._active_worker_starttime}, observed {observed_start}"
+                                )
+                    except PidfdIdentityMismatchError:
+                        raise
                     except Exception:
                         self._active_worker_pidfd = None
 
@@ -2224,6 +2340,13 @@ class CgroupV2LifecycleGuard:
                                 f"path '{slice_dir}' has inode {path_stat.st_ino}, "
                                 f"but pinned descriptor has inode {cgroup_identity.cgroup_ino}"
                             )
+                        if hasattr(cgroup_identity, "cgroup_dev") and cgroup_identity.cgroup_dev is not None:
+                            if path_stat.st_dev != cgroup_identity.cgroup_dev:
+                                raise CgroupSecurityError(
+                                    f"Cgroup path device divergence detected (ABA replacement detected): "
+                                    f"path '{slice_dir}' has dev {path_stat.st_dev}, "
+                                    f"but pinned descriptor has dev {cgroup_identity.cgroup_dev}"
+                                )
                     except Exception as exc:
                         if isinstance(exc, CgroupSecurityError):
                             raise
