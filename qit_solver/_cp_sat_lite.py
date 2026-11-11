@@ -34,11 +34,15 @@ UNKNOWN = cmh.UNKNOWN
 MODEL_INVALID = cmh.MODEL_INVALID
 
 
-def _literal_index(literal: Any) -> int:
+def _literal_index(literal: Any, model: Any = None) -> int:
     if isinstance(literal, bool):
+        if model is not None:
+            return int(model._get_or_make_boolean_index(literal))
         raise TypeError(f"Expected CP-SAT literal, got raw bool {literal!r}")
     if isinstance(literal, (cmh.IntVar, cmh.NotBooleanVariable, cmh.Literal)):
         return int(literal.index)
+    if isinstance(literal, int) and model is not None and literal in (0, 1):
+        return int(model._get_or_make_boolean_index(bool(literal)))
     raise TypeError(f"Expected CP-SAT literal, got {type(literal).__name__!r}")
 
 
@@ -61,9 +65,10 @@ def _fill_linear_expr_proto(target_proto: Any, expr: Any) -> None:
 class Constraint:
     """Lightweight handle to a constraint inside ``CpModelProto``."""
 
-    def __init__(self, model_proto: Any, index: int) -> None:
+    def __init__(self, model_proto: Any, index: int, model: Any = None) -> None:
         self._model_proto = model_proto
         self._index = index
+        self._model = model
 
     @property
     def index(self) -> int:
@@ -83,7 +88,7 @@ class Constraint:
         items = boolvar if isinstance(boolvar, (list, tuple)) else (boolvar,)
         enf = self.proto.enforcement_literal
         for lit in items:
-            enf.append(_literal_index(lit))
+            enf.append(_literal_index(lit, self._model))
         return self
 
     only_enforce_if = OnlyEnforceIf
@@ -115,7 +120,16 @@ class CpModel:
     def _add_constraint(self) -> Tuple[Constraint, Any]:
         idx = len(self.model_proto.constraints)
         ct_proto = self.model_proto.constraints.add()
-        return Constraint(self.model_proto, idx), ct_proto
+        return Constraint(self.model_proto, idx, self), ct_proto
+
+    def _get_or_make_boolean_index(self, literal: Any) -> int:
+        if isinstance(literal, (cmh.IntVar, cmh.NotBooleanVariable, cmh.Literal)):
+            return int(literal.index)
+        if isinstance(literal, bool):
+            return int(self.NewConstant(1 if literal else 0).index)
+        if isinstance(literal, int) and literal in (0, 1):
+            return int(self.NewConstant(int(literal)).index)
+        raise TypeError(f"Expected CP-SAT literal, got {type(literal).__name__!r}")
 
     def NewBoolVar(self, name: str = "") -> cmh.IntVar:
         var = cmh.IntVar(self.model_proto).with_domain(Domain(0, 1))
@@ -189,7 +203,7 @@ class CpModel:
         wrap, ct_proto = self._add_constraint()
         if name:
             ct_proto.name = str(name)
-        ct_proto.enforcement_literal.append(_literal_index(is_present))
+        ct_proto.enforcement_literal.append(_literal_index(is_present, self))
         _fill_linear_expr_proto(ct_proto.interval.start, start)
         _fill_linear_expr_proto(ct_proto.interval.size, size)
         _fill_linear_expr_proto(ct_proto.interval.end, end)
@@ -206,13 +220,14 @@ class CpModel:
     add_no_overlap = AddNoOverlap
 
     def AddCircuit(self, arcs: Sequence[Tuple[int, int, Any]]) -> Constraint:
-        if not arcs:
+        arc_list = list(arcs)
+        if not arc_list:
             raise ValueError("AddCircuit expects a non-empty sequence of arcs")
         wrap, ct_proto = self._add_constraint()
-        for tail, head, lit in arcs:
+        for tail, head, lit in arc_list:
             ct_proto.circuit.tails.append(int(tail))
             ct_proto.circuit.heads.append(int(head))
-            ct_proto.circuit.literals.append(_literal_index(lit))
+            ct_proto.circuit.literals.append(_literal_index(lit, self))
         return wrap
 
     add_circuit = AddCircuit
@@ -221,7 +236,7 @@ class CpModel:
         wrap, ct_proto = self._add_constraint()
         target = getattr(ct_proto, attr).literals
         for lit in literals:
-            target.append(_literal_index(lit))
+            target.append(_literal_index(lit, self))
         return wrap
 
     def AddBoolOr(self, literals: Iterable[Any]) -> Constraint:
@@ -249,10 +264,15 @@ class CpModel:
 
     add_implication = AddImplication
 
-    def AddMaxEquality(self, target: Any, expressions: Iterable[Any]) -> Constraint:
+    def AddMaxEquality(self, target: Any, *expressions: Any) -> Constraint:
         wrap, ct_proto = self._add_constraint()
         _fill_linear_expr_proto(ct_proto.lin_max.target, target)
-        for expr in expressions:
+        items = (
+            expressions[0]
+            if (len(expressions) == 1 and isinstance(expressions[0], Iterable))
+            else expressions
+        )
+        for expr in items:
             item = ct_proto.lin_max.exprs.add()
             _fill_linear_expr_proto(item, expr)
         return wrap
@@ -262,22 +282,24 @@ class CpModel:
     def _set_objective(self, obj: Any, *, maximize: bool) -> None:
         self.model_proto.clear_objective()
         self.model_proto.clear_floating_point_objective()
-        sign = -1 if maximize else 1
         obj_proto = self.model_proto.objective
-        obj_proto.scaling_factor = float(sign)
         if isinstance(obj, bool):
-            obj_proto.offset = sign * (1 if obj else 0)
+            obj_proto.offset = float(1 if obj else 0)
+            obj_proto.scaling_factor = 1.0
             return
         if isinstance(obj, int):
-            obj_proto.offset = sign * int(obj)
+            obj_proto.offset = float(int(obj))
+            obj_proto.scaling_factor = 1.0
             return
+        sign = -1 if maximize else 1
+        obj_proto.scaling_factor = float(sign)
         flat = cmh.FlatIntExpr(obj)
         if not flat.ok:
             raise TypeError(f"Unsupported CP-SAT objective expression: {obj!r}")
         for var in flat.vars:
             obj_proto.vars.append(var.index)
         obj_proto.coeffs.extend(sign * int(c) for c in flat.coeffs)
-        obj_proto.offset = sign * int(flat.offset)
+        obj_proto.offset = float(sign * int(flat.offset))
 
     def Minimize(self, obj: Any) -> None:
         self._set_objective(obj, maximize=False)
@@ -288,6 +310,30 @@ class CpModel:
         self._set_objective(obj, maximize=True)
 
     maximize = Maximize
+
+    def has_objective(self) -> bool:
+        return bool(
+            self.model_proto.has_objective()
+            or self.model_proto.has_floating_point_objective()
+        )
+
+    HasObjective = has_objective
+
+    def clear_objective(self) -> None:
+        self.model_proto.clear_objective()
+        self.model_proto.clear_floating_point_objective()
+
+    ClearObjective = clear_objective
+
+    def validate(self) -> str:
+        return str(cmh.CpSatHelper.validate_model(self.model_proto))
+
+    Validate = validate
+
+    def model_stats(self) -> str:
+        return str(cmh.CpSatHelper.model_stats(self.model_proto))
+
+    ModelStats = model_stats
 
 
 class CpSolver:

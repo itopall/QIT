@@ -257,10 +257,12 @@
     {
       "uat": "UAT-14",
       "status": "AUTOMATED_PASS",
-      "command": "python3 -m pytest -q tests/test_http_worker_reliability.py -k 128mib",
+      "command": "python3 -m pytest -q tests/test_http_worker_reliability.py tests/test_task20_execution.py",
       "observed": {
         "gate": "SUNUCU KAPISI OK [QIT_HTTP_SOLVER_MEMORY_MB=128]",
-        "meta": "HTTP 507 solver_resource_limit (<5s, never 504)"
+        "meta_128mib_survival": "HTTP 200 VALID (CP-SAT makespan 260 OPTIMAL & quantum_local 21.0 VALID in ~0.12s, 0 hangs)",
+        "meta_real_memory_pressure_507": "HTTP 507 solver_resource_limit (details.status=RESOURCE_LIMIT, <5s, never 504)",
+        "historical_pre_pr156_sha_01c51e1": "HTTP 507 solver_resource_limit (<5s, never 504)"
       },
       "missing_human_evidence": [
         "uat_14_507.json ve qit_server_gate cikti kaydi (uat_14_server.log mevcut)"

@@ -104,6 +104,8 @@ def quantum_candidate(problem: ResourceAllocationProblem, config: dict[str, Any]
         try:
             sample = pipeline_fn(problem, encoding=encoding, shots=shots, seed=seed, gamma=gamma, beta=beta)
             total_sim_time += (time.perf_counter() - t0)
+        except MemoryError:
+            raise
         except Exception as exc:
             total_sim_time += (time.perf_counter() - t0)
             failed_configurations += 1

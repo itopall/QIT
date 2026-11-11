@@ -91,10 +91,6 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
         raise ExecutionFailure("busy")
     proc = None
     try:
-        if solver == "quantum_local" and config.memory_mb < 512:
-            # Experimental quantum_local loads Qiskit/SciPy/NumPy (OpenBLAS), which
-            # cannot safely initialize under low RLIMIT_AS ceilings (<512 MiB).
-            raise ExecutionFailure("resource_limit")
         env = os.environ.copy()
         worktree_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         current_pp = env.get("PYTHONPATH", "")

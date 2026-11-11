@@ -843,6 +843,7 @@ def test_cp_sat_and_classical_workers_never_load_numpy_pandas_or_openblas():
         ("alloc_auto", {"kind": "solve", "problem": alloc_problem, "solver": "auto"}),
         ("alloc_exact", {"kind": "solve", "problem": alloc_problem, "solver": "exact_reference"}),
         ("alloc_heuristic", {"kind": "solve", "problem": alloc_problem, "solver": "classical_heuristic"}),
+        ("alloc_quantum_local", {"kind": "solve", "problem": alloc_problem, "solver": "quantum_local"}),
         ("sched_cp_sat", {"kind": "solve", "problem": sched_problem, "solver": "cp_sat"}),
     ):
         proc = subprocess.run(
@@ -862,7 +863,7 @@ def test_cp_sat_and_classical_workers_never_load_numpy_pandas_or_openblas():
 
 
 def test_direct_http_worker_low_rlimit_never_hangs_across_80_to_512_mib():
-    """Issue #155 root-cause guard: direct http_worker never hangs in 80-512 MiB RLIMIT_AS with T=1 or T=4."""
+    """Issue #155/#157 root-cause guard: direct http_worker never hangs in 80-512 MiB RLIMIT_AS with T=1 or T=4."""
     worktree_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     alloc_problem = sample_problem()
     with open(
@@ -871,9 +872,10 @@ def test_direct_http_worker_low_rlimit_never_hangs_across_80_to_512_mib():
     ) as stream:
         sched_problem = json.load(stream)
 
-    for case_name, payload in (
-        ("alloc_cp_sat", {"kind": "solve", "problem": alloc_problem, "solver": "auto"}),
-        ("sched_cp_sat", {"kind": "solve", "problem": sched_problem, "solver": "cp_sat"}),
+    for case_name, payload, min_ok_mb in (
+        ("alloc_cp_sat", {"kind": "solve", "problem": alloc_problem, "solver": "auto"}, 104),
+        ("sched_cp_sat", {"kind": "solve", "problem": sched_problem, "solver": "cp_sat"}, 104),
+        ("alloc_quantum_local", {"kind": "solve", "problem": alloc_problem, "solver": "quantum_local"}, 80),
     ):
         req = json.dumps(payload).encode("utf-8")
         for mb in (80, 96, 104, 128, 256, 512):
@@ -903,7 +905,7 @@ def test_direct_http_worker_low_rlimit_never_hangs_across_80_to_512_mib():
                     raise AssertionError(f"{case_name} hung at {mb} MiB (T={threads})")
                 elapsed = time.perf_counter() - t0
                 assert elapsed < 3.0, f"{case_name} slow at {mb} MiB (T={threads}): {elapsed:.2f}s"
-                if mb >= 104:
+                if mb >= min_ok_mb:
                     assert proc.returncode == 0, f"{case_name} {mb}MiB T={threads} failed: {stderr.decode(errors='replace')}"
                     out_payload = json.loads(stdout.decode("utf-8"))
                     assert out_payload["status"] == "ok"
@@ -920,26 +922,31 @@ def test_direct_http_worker_low_rlimit_never_hangs_across_80_to_512_mib():
                         ), f"{case_name} {mb}MiB T={threads} unexpected stderr: {stderr!r}"
 
 
-def test_quantum_local_below_512mib_fails_closed_507_without_spawn(monkeypatch):
-    """Issue #155 guard: experimental quantum_local (<512 MiB) fails closed 507 before spawning OpenBLAS under RLIMIT_AS."""
+def test_quantum_local_real_worker_128_256_512mib_succeeds_and_memory_exhaustion_returns_507(monkeypatch):
+    """Issue #157 guard: quantum_local executes in real worker at 128/256/512 MiB without OpenBLAS and maps MemoryError to 507."""
     problem = sample_problem()
-    called = False
-
-    async def fail_if_spawned(*_args, **_kwargs):
-        nonlocal called
-        called = True
-        raise AssertionError("quantum_local must not spawn when memory_mb < 512")
-
-    monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", fail_if_spawned)
-    for mb in ("128", "256"):
+    for mb in ("128", "256", "512"):
         monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", mb)
         with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
             resp = client.post("/v1/solve", json={"problem": problem, "solver": "quantum_local"})
-            assert resp.status_code == 507, resp.text
+            assert resp.status_code == 200, (mb, resp.text)
             body = resp.json()
-            assert body["error"]["code"] == "solver_resource_limit"
-            assert "bellek" in body["error"]["message"].lower()
-    assert called is False
+            assert body["solver_id"] == "quantum_local"
+            assert body["validation_status"] == "VALID"
+
+    # Real worker memory exhaustion in quantum_local must propagate as resource_limit -> HTTP 507
+    import qit_solver.http_worker as hw
+
+    assert hw.run({"kind": "solve", "problem": problem, "solver": "quantum_local"})["validation_status"] == "VALID"
+    with monkeypatch.context() as mp:
+        import qit_solver.quantum_search as qs
+
+        def raise_oom(*_args, **_kwargs):
+            raise MemoryError("simulated statevector allocation failure")
+
+        mp.setattr(qs, "execute_local_quantum_pipeline", raise_oom)
+        with pytest.raises(MemoryError):
+            hw.run({"kind": "solve", "problem": problem, "solver": "quantum_local"})
     assert capacity.active == 0
 
 
