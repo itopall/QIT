@@ -1,0 +1,247 @@
+{
+  "evidence_id": "P4_R4_FINAL_AUTOMATED_UAT_RUN",
+  "issue": 150,
+  "evidence_kind": "AUTOMATED_AGENT_VERIFICATION",
+  "human_uat_status": "PARTIAL_WITH_UNVERIFIED_GAPS",
+  "statement": "Gercek start_local.py ve headless Chromium ile otomatik tekrarlanan P4/R4-FINAL UAT kaniti. Insan UAT ve gorsel onay yerine gecmez.",
+  "timestamp_utc": "2026-11-11T11:00:19.515600+00:00",
+  "git_sha": "3addcacf97dea96583ad84860b2ca6b1db6fd878",
+  "results": [
+    {
+      "uat": "UAT-01",
+      "status": "AUTOMATED_PASS",
+      "checks": [
+        "health_200",
+        "cli_version_0.1.0",
+        "single_loopback_listener"
+      ],
+      "observed": {
+        "health": {
+          "status": "ok",
+          "service": "qit-solver"
+        },
+        "version": "QIT Solver 0.1.0",
+        "listener_line_count": 1,
+        "bind": "127.0.0.1:42439"
+      }
+    },
+    {
+      "uat": "UAT-02",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "http": 200,
+        "elapsed_s": 0.651,
+        "validation_status": "VALID",
+        "objective_name": "makespan",
+        "objective_value": 260,
+        "solver_status": "OPTIMAL",
+        "proven_optimality_status": "PROVEN_OPTIMAL"
+      }
+    },
+    {
+      "uat": "UAT-03",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "B": {
+          "http": 200,
+          "elapsed_s": 0.539,
+          "objective_name": "makespan",
+          "objective_value": 170.0,
+          "solver_status": "OPTIMAL",
+          "proven_optimality_status": "PROVEN_OPTIMAL"
+        },
+        "C": {
+          "http": 200,
+          "elapsed_s": 0.509,
+          "objective_name": "makespan",
+          "objective_value": 105.0,
+          "solver_status": "OPTIMAL",
+          "proven_optimality_status": "PROVEN_OPTIMAL"
+        },
+        "D_weighted": {
+          "http": 200,
+          "elapsed_s": 0.564,
+          "objective_name": "min_weighted_tardiness",
+          "objective_value": 30.0,
+          "solver_status": "OPTIMAL",
+          "proven_optimality_status": "PROVEN_OPTIMAL"
+        },
+        "D_default_observation": {
+          "http": 200,
+          "elapsed_s": 0.583,
+          "objective_name": "makespan",
+          "objective_value": 115.0,
+          "solver_status": "OPTIMAL",
+          "proven_optimality_status": "PROVEN_OPTIMAL"
+        }
+      }
+    },
+    {
+      "uat": "UAT-04",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "preview": "3 machines, 3 jobs",
+        "approve_enabled": true,
+        "targets": "CNC-1,CNC-2,Lazer-1"
+      },
+      "human_note": "Gorsel onizleme insan onayi HUMAN_REQUIRED"
+    },
+    {
+      "uat": "UAT-05",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "web_bad_header_disabled_approve": true,
+        "api_f": {
+          "http": 400,
+          "code": "INVALID_PROBLEM",
+          "message": "Precedence cycle detected: OP_1 -> OP_2 -> OP_3 -> OP_1"
+        },
+        "api_g": {
+          "http": 400,
+          "code": "INVALID_PROBLEM",
+          "message": "Missing setup time transition from 'FAMILY_B' to 'FAMILY_A'"
+        }
+      }
+    },
+    {
+      "uat": "UAT-06",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "web_valid_rendered": true,
+        "api_large_1s": {
+          "http": 200,
+          "elapsed_s": 1.667,
+          "validation_status": "VALID",
+          "solver_status": "FEASIBLE",
+          "proven_optimality_status": "FEASIBLE",
+          "optimality_gap": 3789.0,
+          "objective_value": 3819.0
+        }
+      }
+    },
+    {
+      "uat": "UAT-07",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "gantt_blocks": 3,
+        "keyboard_focusable": true,
+        "overlap_count": 0,
+        "util_table_clean": true
+      },
+      "human_note": "Gorsel duzen ve klavye deneyimi insan onayi HUMAN_REQUIRED"
+    },
+    {
+      "uat": "UAT-08",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "bom_efbbbf": true,
+        "headers": [
+          "machine_id",
+          "job_id",
+          "start_time",
+          "completion_time",
+          "duration",
+          "time_unit",
+          "status"
+        ],
+        "row_count": 3,
+        "sorted_deterministic": true,
+        "formula_injection_free": true,
+        "sha256": "b1aaaf2aea5f8a2200c6bf13564a75855d66b12a0cf111734045f6d2b3b78029"
+      },
+      "human_note": "Excel/LibreOffice'te elle acma insan kontrolu HUMAN_REQUIRED"
+    },
+    {
+      "uat": "UAT-09",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "web_scenario_effect_rendered": true,
+        "api_a_cnc02": {
+          "http": 200,
+          "elapsed_s": 0.576,
+          "objective_before": 260,
+          "objective_after": 630,
+          "delta": 370,
+          "direction": "worsened"
+        }
+      }
+    },
+    {
+      "uat": "UAT-10",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "scenario_csv_suffix": "-senaryo.csv",
+        "baseline_restored_status": true,
+        "restored_csv_byte_identical_to_uat08": true
+      }
+    },
+    {
+      "uat": "UAT-11",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "web_client_rejected_without_network": true,
+        "network_requests_sent": 0,
+        "api_e": {
+          "http": 422,
+          "code": "NO_FEASIBLE_SCHEDULE",
+          "message": "Tam arama uygulanabilir çizelge bulamadı."
+        }
+      }
+    },
+    {
+      "uat": "UAT-12",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "gate": "SUNUCU KAPISI OK [QIT_HTTP_SOLVER_MAX_ACTIVE=1]",
+        "second_meta": "HTTP 503  0.005794s\n{'error_code': 'solver_busy', 'error_message': 'Çözücü kapasitesi dolu. Lütfen tekrar deneyin.'}",
+        "first_meta": "HTTP 200  10.516805s\n{'validation_status': 'VALID', 'objective_name': 'makespan', 'objective_value': 1158.0, 'solver_status': 'FEASIBLE', 'proven_optimality_status': 'FEASIBLE', 'optimality_gap': 1128.0}",
+        "after_meta": "HTTP 200  0.599727s\n{'validation_status': 'VALID', 'objective_name': 'makespan', 'objective_value': 260, 'solver_status': 'OPTIMAL', 'proven_optimality_status': 'PROVEN_OPTIMAL', 'optimality_gap': 0.0}"
+      }
+    },
+    {
+      "uat": "UAT-13",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "gate": "SUNUCU KAPISI OK [QIT_HTTP_SOLVER_TIMEOUT_SECONDS=2]",
+        "meta": "HTTP 504  2.012278s\n{'error_code': 'solver_timeout', 'error_message': 'Çözüm için ayrılan süre doldu. Yeniden deneyin.'}",
+        "workers_after": 0
+      }
+    },
+    {
+      "uat": "UAT-14",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "gate": "SUNUCU KAPISI OK [QIT_HTTP_SOLVER_MEMORY_MB=128]",
+        "meta": "HTTP 507  0.277637s\n{'error_code': 'solver_resource_limit', 'error_message': 'Çözüm bellek sınırını aştı.'}"
+      }
+    },
+    {
+      "uat": "UAT-15",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "gate": "SUNUCU KAPISI OK [varsayilan]",
+        "curl_rc": 28,
+        "workers_after": 0,
+        "after_meta": "HTTP 200  0.528214s\n{'validation_status': 'VALID', 'objective_name': 'makespan', 'objective_value': 260, 'solver_status': 'OPTIMAL', 'proven_optimality_status': 'PROVEN_OPTIMAL', 'optimality_gap': 0.0}"
+      }
+    },
+    {
+      "uat": "UAT-16",
+      "status": "AUTOMATED_PASS",
+      "observed": {
+        "loopback_only_verified": true,
+        "json_responses_scanned": 16,
+        "trace_or_path_leaks": 0,
+        "redacted_log_checked": true
+      }
+    },
+    {
+      "uat": "UAT-17",
+      "status": "HUMAN_REQUIRED",
+      "observed": {
+        "automated_test_port_freed": true,
+        "human_workspace_rollback": "HUMAN_REQUIRED"
+      }
+    }
+  ]
+}

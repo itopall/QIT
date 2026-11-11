@@ -172,6 +172,20 @@ def test_agent_evidence_never_claims_human_pass():
     assert {r["status"] for r in evidence["results"]} <= allowed
 
 
+def test_p4_r4_final_evidence_preserves_human_separation_and_open_risk_gate():
+    r4_uat = _load(ROOT / "reports" / "p4_r4_pilot_uat_automated_evidence.json")
+    assert r4_uat["evidence_kind"] == "AUTOMATED_AGENT_VERIFICATION"
+    assert r4_uat["human_uat_status"] != "PASS"
+    allowed = {"AUTOMATED_PASS", "HUMAN_REQUIRED", "UNVERIFIED", "OBSERVATION"}
+    assert {r["status"] for r in r4_uat["results"]} <= allowed
+    assert [r["uat"] for r in r4_uat["results"]] == [f"UAT-{i:02d}" for i in range(1, 18)]
+
+    issue96 = _load(ROOT / "reports" / "p4_r4_issue96_risk_reevaluation.json")
+    assert issue96["other_dependency_versions_status"] == "NOT_TESTED"
+    assert issue96["risk_acceptance_status"] == "AWAITING_HUMAN_APPROVAL"
+    assert issue96["issue_96_status"] == "OPEN"
+
+
 # --- UAT-12 -> 13 -> 14 -> 15 server transitions (ChatGPT REWORK on PR #98) ---
 #
 # Each of these steps restarts the server with a different QIT_HTTP_SOLVER_*
