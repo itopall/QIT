@@ -18,12 +18,12 @@ cp_model: Any = None
 
 
 def _get_cp_model() -> Any:
-    """Lazily import ortools.sat.python.cp_model on first CP-SAT use."""
+    """Lazily load the zero-NumPy CP-SAT adapter on first CP-SAT use."""
     global cp_model
     if not HAS_ORTOOLS:
         return None
     if cp_model is None:
-        from ortools.sat.python import cp_model as _cp_model
+        from qit_solver import _cp_sat_lite as _cp_model
         cp_model = _cp_model
     return cp_model
 

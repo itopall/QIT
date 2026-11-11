@@ -36,27 +36,25 @@ def sample_problem():
         return json.load(stream)
 
 
-def test_128mib_ceiling_fails_closed_without_corrupt_solution(monkeypatch):
-    """Under RLIMIT_AS 128 MiB the solve fails closed promptly with 507; 504 is reserved for deadlines."""
+def test_128mib_ceiling_succeeds_without_openblas_hang(monkeypatch):
+    """Under RLIMIT_AS 128 MiB the classical/CP-SAT solve completes 200 VALID cleanly (no OpenBLAS load)."""
     problem = sample_problem()
     monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "128")
     with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
         t0 = time.perf_counter()
         response = client.post("/v1/solve", json={"problem": problem, "solver": "auto"})
         elapsed = time.perf_counter() - t0
-        assert elapsed < 5.0, f"128 MiB fail-closed took too long: {elapsed:.2f}s"
-        # With lazy qiskit import the worker reaches main() with ~96 MiB headroom and reports
-        # an explicit MemoryError/ENOMEM, so the outcome is a deterministic 507 (never 504).
-        assert response.status_code == 507, response.text
+        assert elapsed < 5.0, f"128 MiB solve took too long: {elapsed:.2f}s"
+        assert response.status_code == 200, response.text
         body = response.json()
-        assert body["error"]["code"] == "solver_resource_limit"
-        assert "bellek" in body["error"]["message"].lower()
-        assert "result" not in body or body["result"] is None
+        assert body["validation_status"] == "VALID"
+        assert body["objective_integrity_status"] == "MATCH"
+        assert body["is_feasible"] is True
     assert capacity.active == 0
 
 
 def test_below_128mib_rlimit_rejected_before_subprocess_spawn(monkeypatch):
-    """Issue #96 guard: RLIMIT_AS values in the 80-104 MiB OpenBLAS hang band are rejected fail-closed at config level."""
+    """Issue #96/#155 guard: RLIMIT_AS values below 128 MiB are rejected fail-closed at config level."""
     problem = sample_problem()
     monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "96")
     called = False
@@ -76,7 +74,7 @@ def test_below_128mib_rlimit_rejected_before_subprocess_spawn(monkeypatch):
 
 
 def test_parent_openblas_threads_4_is_overridden_at_128mib_cpsat(monkeypatch):
-    """Issue #96 guard: parent OPENBLAS_NUM_THREADS=4 is forced to 1 so 128 MiB CP-SAT fails closed 507 (<5s), never hangs."""
+    """Issue #96/#155 root-cause guard: parent OPENBLAS_NUM_THREADS=4 never hangs and CP-SAT succeeds 200 VALID at 128 MiB."""
     with open("fixtures/manufacturing_scenarios/mfg_scenario_a_shift_maintenance.json", encoding="utf-8") as stream:
         scheduling_problem = json.load(stream)
     monkeypatch.setenv("OPENBLAS_NUM_THREADS", "4")
@@ -86,13 +84,15 @@ def test_parent_openblas_threads_4_is_overridden_at_128mib_cpsat(monkeypatch):
         response = client.post("/v1/solve", json={"problem": scheduling_problem, "solver": "cp_sat"})
         elapsed = time.perf_counter() - t0
         assert elapsed < 5.0, f"128 MiB CP-SAT with parent OPENBLAS_NUM_THREADS=4 took too long: {elapsed:.2f}s"
-        assert response.status_code == 507, response.text
-        assert response.json()["error"]["code"] == "solver_resource_limit"
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["validation_status"] == "VALID"
+        assert body["selected_solver"] == "cp_sat"
     assert capacity.active == 0
 
 
 def test_direct_http_worker_overrides_parent_openblas_threads_4_at_128mib():
-    """Issue #96/#154 guard: direct `python -m qit_solver.http_worker` forces BLAS/OMP threads=1 even when parent sets 4."""
+    """Issue #96/#154/#155 guard: direct `python -m qit_solver.http_worker` succeeds cleanly at 128 MiB even when parent sets 4 threads."""
     worktree_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     fixture_path = os.path.join(worktree_root, "fixtures/manufacturing_scenarios/mfg_scenario_a_shift_maintenance.json")
     with open(fixture_path, encoding="utf-8") as stream:
@@ -135,7 +135,9 @@ def test_direct_http_worker_overrides_parent_openblas_threads_4_at_128mib():
     assert elapsed < 5.0, f"Direct http_worker took too long: {elapsed:.2f}s"
     assert proc.returncode == 0, stderr.decode(errors="replace")
     payload = json.loads(stdout.decode("utf-8"))
-    assert payload == {"status": "error", "kind": "resource_limit"}
+    assert payload["status"] == "ok"
+    assert payload["result"]["validation_status"] == "VALID"
+    assert payload["result"]["selected_solver"] == "cp_sat"
 
 
 def test_512mib_control_group_succeeds_with_valid_solution(monkeypatch):
@@ -811,3 +813,148 @@ def test_health_check_endpoint():
         res = client.get("/health")
         assert res.status_code == 200
         assert res.json()["status"] == "ok"
+
+
+def test_cp_sat_and_classical_workers_never_load_numpy_pandas_or_openblas():
+    """Issue #155 root-cause guard: production workers (exact/heuristic/cp_sat) never import numpy/pandas/scipy or map OpenBLAS."""
+    worktree_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    alloc_problem = sample_problem()
+    with open(
+        os.path.join(worktree_root, "fixtures/manufacturing_scenarios/mfg_scenario_a_shift_maintenance.json"),
+        encoding="utf-8",
+    ) as stream:
+        sched_problem = json.load(stream)
+
+    probe_code = (
+        "import json, sys; "
+        "import qit_solver.http_worker as hw; "
+        "req = json.load(sys.stdin); "
+        "res = hw.run(req); "
+        "bad_mods = sorted(m for m in sys.modules if m.split('.')[0] in ('numpy', 'pandas', 'scipy', 'qiskit')); "
+        "maps_txt = open('/proc/self/maps', encoding='utf-8', errors='replace').read().lower(); "
+        "bad_maps = sorted({line.split()[-1] for line in maps_txt.splitlines() if any(k in line for k in ('openblas', 'libgfortran', 'numpy', 'pandas', 'scipy'))}); "
+        "print(json.dumps({'validation_status': res['validation_status'], 'bad_mods': bad_mods, 'bad_maps': bad_maps}))"
+    )
+    env = os.environ.copy()
+    current_pp = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = f"{worktree_root}:{current_pp}" if current_pp else worktree_root
+
+    for case_name, req in (
+        ("alloc_auto", {"kind": "solve", "problem": alloc_problem, "solver": "auto"}),
+        ("alloc_exact", {"kind": "solve", "problem": alloc_problem, "solver": "exact_reference"}),
+        ("alloc_heuristic", {"kind": "solve", "problem": alloc_problem, "solver": "classical_heuristic"}),
+        ("sched_cp_sat", {"kind": "solve", "problem": sched_problem, "solver": "cp_sat"}),
+    ):
+        proc = subprocess.run(
+            [sys.executable, "-c", probe_code],
+            input=json.dumps(req).encode("utf-8"),
+            capture_output=True,
+            cwd=worktree_root,
+            env=env,
+            timeout=10.0,
+            check=False,
+        )
+        assert proc.returncode == 0, f"{case_name} failed: {proc.stderr.decode(errors='replace')}"
+        info = json.loads(proc.stdout.decode("utf-8"))
+        assert info["validation_status"] == "VALID", (case_name, info)
+        assert info["bad_mods"] == [], f"{case_name} unexpectedly loaded modules: {info['bad_mods']}"
+        assert info["bad_maps"] == [], f"{case_name} unexpectedly mapped native libs: {info['bad_maps']}"
+
+
+def test_direct_http_worker_low_rlimit_never_hangs_across_80_to_512_mib():
+    """Issue #155 root-cause guard: direct http_worker never hangs in 80-512 MiB RLIMIT_AS with T=1 or T=4."""
+    worktree_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    alloc_problem = sample_problem()
+    with open(
+        os.path.join(worktree_root, "fixtures/manufacturing_scenarios/mfg_scenario_a_shift_maintenance.json"),
+        encoding="utf-8",
+    ) as stream:
+        sched_problem = json.load(stream)
+
+    for case_name, payload in (
+        ("alloc_cp_sat", {"kind": "solve", "problem": alloc_problem, "solver": "auto"}),
+        ("sched_cp_sat", {"kind": "solve", "problem": sched_problem, "solver": "cp_sat"}),
+    ):
+        req = json.dumps(payload).encode("utf-8")
+        for mb in (80, 96, 104, 128, 256, 512):
+            lim = mb * 1024 * 1024
+            for threads in ("1", "4"):
+                env = os.environ.copy()
+                current_pp = env.get("PYTHONPATH", "")
+                env["PYTHONPATH"] = f"{worktree_root}:{current_pp}" if current_pp else worktree_root
+                env["OPENBLAS_NUM_THREADS"] = threads
+                env["OMP_NUM_THREADS"] = threads
+                proc = subprocess.Popen(
+                    [sys.executable, "-m", "qit_solver.http_worker"],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    cwd=worktree_root,
+                    env=env,
+                    start_new_session=True,
+                    preexec_fn=lambda l=lim: resource.setrlimit(resource.RLIMIT_AS, (l, l)),
+                )
+                t0 = time.perf_counter()
+                try:
+                    stdout, stderr = proc.communicate(input=req, timeout=3.0)
+                except subprocess.TimeoutExpired:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                    proc.wait()
+                    raise AssertionError(f"{case_name} hung at {mb} MiB (T={threads})")
+                elapsed = time.perf_counter() - t0
+                assert elapsed < 3.0, f"{case_name} slow at {mb} MiB (T={threads}): {elapsed:.2f}s"
+                if mb >= 104:
+                    assert proc.returncode == 0, f"{case_name} {mb}MiB T={threads} failed: {stderr.decode(errors='replace')}"
+                    out_payload = json.loads(stdout.decode("utf-8"))
+                    assert out_payload["status"] == "ok"
+                    assert out_payload["result"]["validation_status"] == "VALID"
+                else:
+                    if proc.returncode == 0:
+                        out_payload = json.loads(stdout.decode("utf-8"))
+                        assert out_payload == {"status": "error", "kind": "resource_limit"}
+                    else:
+                        err_lower = stderr.lower()
+                        assert any(
+                            marker in err_lower
+                            for marker in (b"memoryerror", b"failed to map segment", b"cannot allocate memory", b"std::bad_alloc")
+                        ), f"{case_name} {mb}MiB T={threads} unexpected stderr: {stderr!r}"
+
+
+def test_quantum_local_below_512mib_fails_closed_507_without_spawn(monkeypatch):
+    """Issue #155 guard: experimental quantum_local (<512 MiB) fails closed 507 before spawning OpenBLAS under RLIMIT_AS."""
+    problem = sample_problem()
+    called = False
+
+    async def fail_if_spawned(*_args, **_kwargs):
+        nonlocal called
+        called = True
+        raise AssertionError("quantum_local must not spawn when memory_mb < 512")
+
+    monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", fail_if_spawned)
+    for mb in ("128", "256"):
+        monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", mb)
+        with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+            resp = client.post("/v1/solve", json={"problem": problem, "solver": "quantum_local"})
+            assert resp.status_code == 507, resp.text
+            body = resp.json()
+            assert body["error"]["code"] == "solver_resource_limit"
+            assert "bellek" in body["error"]["message"].lower()
+    assert called is False
+    assert capacity.active == 0
+
+
+def test_glibc_tls_enomem_marker_maps_to_507_resource_limit(monkeypatch):
+    """Issue #155 guard: lowercase glibc ld.so ENOMEM abort ('cannot allocate memory...') maps to 507, not 500."""
+    problem = sample_problem()
+    original_exec = asyncio.create_subprocess_exec
+
+    async def mock_tls_enomem(*_args, **kwargs):
+        code = "import sys; sys.stderr.write('cannot allocate memory for thread-local data: ABORT\\n'); sys.exit(127)"
+        return await original_exec(sys.executable, "-c", code, **kwargs)
+
+    monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", mock_tls_enomem)
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+        resp = client.post("/v1/solve", json={"problem": problem, "solver": "auto"})
+        assert resp.status_code == 507, resp.text
+        assert resp.json()["error"]["code"] == "solver_resource_limit"
+    assert capacity.active == 0

@@ -91,6 +91,10 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
         raise ExecutionFailure("busy")
     proc = None
     try:
+        if solver == "quantum_local" and config.memory_mb < 512:
+            # Experimental quantum_local loads Qiskit/SciPy/NumPy (OpenBLAS), which
+            # cannot safely initialize under low RLIMIT_AS ceilings (<512 MiB).
+            raise ExecutionFailure("resource_limit")
         env = os.environ.copy()
         worktree_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         current_pp = env.get("PYTHONPATH", "")
@@ -125,12 +129,13 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
             # SIGKILL/SIGSEGV alone cannot identify the cause. Explicit Python,
             # dynamic-linker, C++, or OS ENOMEM allocation failure is observable
             # resource-exhaustion evidence.
+            stderr_lower = stderr.lower()
             memory_failure = any(
-                marker in stderr
+                marker in stderr_lower
                 for marker in (
-                    b"MemoryError",
+                    b"memoryerror",
                     b"failed to map segment",
-                    b"Cannot allocate memory",
+                    b"cannot allocate memory",
                     b"std::bad_alloc",
                 )
             )

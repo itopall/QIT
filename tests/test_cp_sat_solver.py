@@ -21,8 +21,6 @@ import math
 from unittest.mock import MagicMock, patch
 import pytest
 
-from ortools.sat.python import cp_model
-
 from qit_solver.adapter import CPSATSolverAdapter, ExactReferenceAdapter
 from qit_solver.constants import (
     AUTO_SOLVER_ID,
@@ -31,10 +29,13 @@ from qit_solver.constants import (
     EXACT_REFERENCE_SOLVER_ID,
 )
 from qit_solver.cp_sat import (
+    _get_cp_model,
     build_cp_sat_model,
     compute_exact_integer_scaling,
     solve_cp_sat,
 )
+
+cp_model = _get_cp_model()
 from qit_solver.exact_reference import solve_exact_reference
 from qit_solver.exceptions import (
     InfeasibleAllocationError,
@@ -236,10 +237,10 @@ def test_feasible_versus_optimal_status():
     prob = make_sample_problem("test_feasible_mock")
 
     # Mock CP-SAT solver returning FEASIBLE
-    with patch("ortools.sat.python.cp_model.CpSolver.Solve", return_value=cp_model.FEASIBLE), \
-         patch("ortools.sat.python.cp_model.CpSolver.ObjectiveValue", return_value=14.0), \
-         patch("ortools.sat.python.cp_model.CpSolver.BestObjectiveBound", return_value=10.0), \
-         patch("ortools.sat.python.cp_model.CpSolver.BooleanValue") as mock_bool:
+    with patch.object(cp_model.CpSolver, "Solve", return_value=cp_model.FEASIBLE), \
+         patch.object(cp_model.CpSolver, "ObjectiveValue", return_value=14.0), \
+         patch.object(cp_model.CpSolver, "BestObjectiveBound", return_value=10.0), \
+         patch.object(cp_model.CpSolver, "BooleanValue") as mock_bool:
         
         # Give a valid feasible assignment: T0->R1, T1->R2, T2->DROP (cost 3 + 1 + 10 = 14)
         mock_bool.side_effect = lambda var: any(
@@ -275,10 +276,10 @@ def test_independent_validation_and_falsification_rejection():
     prob = make_sample_problem("test_validation_rejection")
 
     # If solver were to return an objective that does not match recalculated cost:
-    with patch("ortools.sat.python.cp_model.CpSolver.Solve", return_value=cp_model.OPTIMAL), \
-         patch("ortools.sat.python.cp_model.CpSolver.ObjectiveValue", return_value=999.0), \
-         patch("ortools.sat.python.cp_model.CpSolver.BestObjectiveBound", return_value=999.0), \
-         patch("ortools.sat.python.cp_model.CpSolver.BooleanValue") as mock_bool:
+    with patch.object(cp_model.CpSolver, "Solve", return_value=cp_model.OPTIMAL), \
+         patch.object(cp_model.CpSolver, "ObjectiveValue", return_value=999.0), \
+         patch.object(cp_model.CpSolver, "BestObjectiveBound", return_value=999.0), \
+         patch.object(cp_model.CpSolver, "BooleanValue") as mock_bool:
         
         mock_bool.side_effect = lambda var: any(
             var.Name() == f"x_{t}_{o}" for t, o in [("T0", "R1"), ("T1", "R2"), ("T2", "DROP")]

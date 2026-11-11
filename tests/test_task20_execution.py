@@ -36,17 +36,17 @@ def test_http_success_paths_and_turkish_resource_error(monkeypatch):
                                "operation": {"type": "capacity", "resource": raw["resources"][0], "capacity": 1}})
         assert response.status_code == 200, response.text
         monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "128")
-        response = client.post("/v1/solve", json={"problem": raw})
-        # Under low virtual address ceiling (RLIMIT_AS 128 MB), a subprocess may
-        # either produce proven memory exhaustion (507 solver_resource_limit) or
-        # experience a bare dynamic-linker / runtime abort before emitting error text,
-        # which fails closed as 500 solver_execution_failed per the API contract.
-        assert response.status_code in (500, 507)
-        if response.status_code == 507:
-            assert response.json()["error"]["code"] == "solver_resource_limit"
-            assert "bellek" in response.json()["error"]["message"]
-        else:
-            assert response.json()["error"]["code"] == "solver_execution_failed"
+        # Classical/CP-SAT solves now run without OpenBLAS/NumPy/Pandas (~99 MiB virtual
+        # address footprint), so 128 MiB RLIMIT_AS completes cleanly with 200 VALID.
+        response_128 = client.post("/v1/solve", json={"problem": raw})
+        assert response_128.status_code == 200, response_128.text
+        assert response_128.json()["validation_status"] == "VALID"
+        # Experimental quantum_local still requires Qiskit/SciPy/OpenBLAS (>128 MiB) and
+        # therefore fails closed deterministically with HTTP 507 solver_resource_limit.
+        response = client.post("/v1/solve", json={"problem": raw, "solver": "quantum_local"})
+        assert response.status_code == 507, response.text
+        assert response.json()["error"]["code"] == "solver_resource_limit"
+        assert "bellek" in response.json()["error"]["message"]
         monkeypatch.delenv("QIT_HTTP_SOLVER_MEMORY_MB")
         assert client.post("/v1/solve", json={"problem": raw}).status_code == 200
 
