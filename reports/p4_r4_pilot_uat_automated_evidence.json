@@ -1,15 +1,26 @@
 {
-  "evidence_id": "P4_R4_FINAL_AUTOMATED_UAT_RUN",
-  "issue": 150,
+  "evidence_id": "P4_R4_CLOSEOUT_AUTOMATED_UAT_VERIFICATION",
+  "issue": 152,
+  "related_issues": [150, 143, 97, 96, 66],
   "evidence_kind": "AUTOMATED_AGENT_VERIFICATION",
   "human_uat_status": "PARTIAL_WITH_UNVERIFIED_GAPS",
-  "statement": "Gercek start_local.py ve headless Chromium ile otomatik tekrarlanan P4/R4-FINAL UAT kaniti. Insan UAT ve gorsel onay yerine gecmez.",
-  "timestamp_utc": "2026-11-11T11:00:19.515600+00:00",
-  "git_sha": "3addcacf97dea96583ad84860b2ca6b1db6fd878",
+  "statement": "Merged main (01c51e1) uzerinde tekrarlanan kalici otomatik UAT kaniti ve izole UAT-17 rollback dry-run kaydi. Insan UAT ve gorsel/Excel/ortam onayinin yerine gecmez.",
+  "timestamp_utc": "2026-11-11T11:28:00+00:00",
+  "git_sha": "01c51e18b5881be0f27478459b67eaaf768b52d1",
+  "original_7_files_sha256": {
+    "uat_01_start.log": "ab7a97630e2e85a236784cf1deff165ade67f8f8bf8a1b71470416ebfbba9e55",
+    "uat_12_server.log": "f276662d0bbf2752d87b98a28153b634cda01c9852abaab9690f1bb47cbfb3fa",
+    "uat_13_server.log": "442b8c77c7926b094b3cc1cd2342f6478c20a56fb4a25bba68f2cbe3cc3dfdf7",
+    "uat_14_server.log": "d3f507dc1ee12f4efcb5f15220a69f3ac67946010c7cc6c0ff6cde5d5cb9661b",
+    "uat_15_server.log": "c143d223d82a70f46e372e681c99b83bcade08142b677f42b932f8e054484b6b",
+    "p4_r3/uat_09_a_cnc02.json": "a18820a0af91b89f388d75636cd9d6959e2cb0b12dba6994d5465ef5e13d239b",
+    "p4_r3/uat_11_e.json": "674b5f6c3ddbc2f0093be307d1b0e5d256aebfd04bd4ef85cd849a9fb97d151e"
+  },
   "results": [
     {
       "uat": "UAT-01",
       "status": "AUTOMATED_PASS",
+      "command": "python3 scripts/start_local.py --port <port> && curl -s /health && python3 -m qit_solver --version && ss -Htln",
       "checks": [
         "health_200",
         "cli_version_0.1.0",
@@ -22,73 +33,77 @@
         },
         "version": "QIT Solver 0.1.0",
         "listener_line_count": 1,
-        "bind": "127.0.0.1:42439"
-      }
+        "loopback_only": true
+      },
+      "missing_human_evidence": [
+        "Terminal 2 --version, ss -ltnp ve /health JSON cikti kaydi (insan uat_01_start.log mevcut)"
+      ]
     },
     {
       "uat": "UAT-02",
       "status": "AUTOMATED_PASS",
+      "command": "POST /v1/solve (fixtures/manufacturing_scenarios/mfg_scenario_a_shift_maintenance.json, solver=cp_sat)",
       "observed": {
         "http": 200,
-        "elapsed_s": 0.651,
         "validation_status": "VALID",
         "objective_name": "makespan",
         "objective_value": 260,
         "solver_status": "OPTIMAL",
         "proven_optimality_status": "PROVEN_OPTIMAL"
-      }
+      },
+      "missing_human_evidence": [
+        "uat_02_a.json kalici insan yanit dosyasi"
+      ]
     },
     {
       "uat": "UAT-03",
       "status": "AUTOMATED_PASS",
+      "command": "POST /v1/solve (Fixture B, C ve D objective=min_weighted_tardiness / varsayilan)",
       "observed": {
         "B": {
           "http": 200,
-          "elapsed_s": 0.539,
-          "objective_name": "makespan",
           "objective_value": 170.0,
-          "solver_status": "OPTIMAL",
-          "proven_optimality_status": "PROVEN_OPTIMAL"
+          "proven": "PROVEN_OPTIMAL"
         },
         "C": {
           "http": 200,
-          "elapsed_s": 0.509,
-          "objective_name": "makespan",
           "objective_value": 105.0,
-          "solver_status": "OPTIMAL",
-          "proven_optimality_status": "PROVEN_OPTIMAL"
+          "proven": "PROVEN_OPTIMAL"
         },
         "D_weighted": {
           "http": 200,
-          "elapsed_s": 0.564,
           "objective_name": "min_weighted_tardiness",
           "objective_value": 30.0,
-          "solver_status": "OPTIMAL",
-          "proven_optimality_status": "PROVEN_OPTIMAL"
+          "proven": "PROVEN_OPTIMAL"
         },
         "D_default_observation": {
           "http": 200,
-          "elapsed_s": 0.583,
           "objective_name": "makespan",
-          "objective_value": 115.0,
-          "solver_status": "OPTIMAL",
-          "proven_optimality_status": "PROVEN_OPTIMAL"
+          "objective_value": 115.0
         }
-      }
+      },
+      "missing_human_evidence": [
+        "uat_03_b.json, uat_03_c.json, uat_03_d.json kalici insan yanit dosyalari"
+      ]
     },
     {
       "uat": "UAT-04",
       "status": "AUTOMATED_PASS",
+      "command": "python3 -m pytest -q tests/test_p4_s4_operator_gantt_whatif.py -k test_browser_e2e_production_operator_journey",
       "observed": {
         "preview": "3 machines, 3 jobs",
         "approve_enabled": true,
         "targets": "CNC-1,CNC-2,Lazer-1"
       },
-      "human_note": "Gorsel onizleme insan onayi HUMAN_REQUIRED"
+      "human_note": "Gorsel onizleme insan onayi HUMAN_REQUIRED",
+      "missing_human_evidence": [
+        "uat_04_preview.png ekran goruntusu ve insan gorsel onizleme onayi"
+      ]
     },
     {
       "uat": "UAT-05",
       "status": "AUTOMATED_PASS",
+      "command": "POST /v1/solve (Fixture F, G) + tests/test_p4_s4_operator_gantt_whatif.py (Web bozuk CSV basligi)",
       "observed": {
         "web_bad_header_disabled_approve": true,
         "api_f": {
@@ -101,38 +116,49 @@
           "code": "INVALID_PROBLEM",
           "message": "Missing setup time transition from 'FAMILY_B' to 'FAMILY_A'"
         }
-      }
+      },
+      "missing_human_evidence": [
+        "uat_05_*.png ve uat_05_f.json / uat_05_g.json kalici insan kanitlari"
+      ]
     },
     {
       "uat": "UAT-06",
       "status": "AUTOMATED_PASS",
+      "command": "POST /v1/solve (pilot_large_feasible_120x8.json, cp_sat.time_limit=1) + Playwright Web cozum",
       "observed": {
         "web_valid_rendered": true,
         "api_large_1s": {
           "http": 200,
-          "elapsed_s": 1.667,
           "validation_status": "VALID",
           "solver_status": "FEASIBLE",
           "proven_optimality_status": "FEASIBLE",
-          "optimality_gap": 3789.0,
-          "objective_value": 3819.0
+          "optimality_gap": 3522.0,
+          "objective_value": 3552.0
         }
-      }
+      },
+      "missing_human_evidence": [
+        "uat_06_web.png ve uat_06_feasible.json kalici insan kanitlari"
+      ]
     },
     {
       "uat": "UAT-07",
       "status": "AUTOMATED_PASS",
+      "command": "python3 -m pytest -q tests/test_p4_s4_operator_gantt_whatif.py -k test_browser_e2e_production_operator_journey",
       "observed": {
         "gantt_blocks": 3,
         "keyboard_focusable": true,
         "overlap_count": 0,
         "util_table_clean": true
       },
-      "human_note": "Gorsel duzen ve klavye deneyimi insan onayi HUMAN_REQUIRED"
+      "human_note": "Gorsel duzen ve klavye deneyimi insan onayi HUMAN_REQUIRED",
+      "missing_human_evidence": [
+        "uat_07_gantt.png ekran goruntusu, klavye odak ve gorsel Gantt insan onayi"
+      ]
     },
     {
       "uat": "UAT-08",
       "status": "AUTOMATED_PASS",
+      "command": "python3 -m pytest -q tests/test_scheduling_csv_export.py tests/test_p2b_s3_scheduling_e2e.py",
       "observed": {
         "bom_efbbbf": true,
         "headers": [
@@ -146,38 +172,48 @@
         ],
         "row_count": 3,
         "sorted_deterministic": true,
-        "formula_injection_free": true,
-        "sha256": "b1aaaf2aea5f8a2200c6bf13564a75855d66b12a0cf111734045f6d2b3b78029"
+        "formula_injection_free": true
       },
-      "human_note": "Excel/LibreOffice'te elle acma insan kontrolu HUMAN_REQUIRED"
+      "human_note": "Excel/LibreOffice'te elle acma insan kontrolu HUMAN_REQUIRED",
+      "missing_human_evidence": [
+        "uat_08_schedule.csv kalici dosyasi ve Excel/LibreOffice elle acma insan onayi"
+      ]
     },
     {
       "uat": "UAT-09",
       "status": "AUTOMATED_PASS",
+      "command": "POST /v1/decision/scenario (Fixture A, CNC_02 unavailable) + Playwright Web What-If",
       "observed": {
         "web_scenario_effect_rendered": true,
         "api_a_cnc02": {
           "http": 200,
-          "elapsed_s": 0.576,
           "objective_before": 260,
           "objective_after": 630,
           "delta": 370,
           "direction": "worsened"
         }
-      }
+      },
+      "missing_human_evidence": [
+        "uat_09_web.png (API p4_r3/uat_09_a_cnc02.json insan kaniti mevcut)"
+      ]
     },
     {
       "uat": "UAT-10",
       "status": "AUTOMATED_PASS",
+      "command": "python3 -m pytest -q tests/test_p4_s4_operator_gantt_whatif.py -k test_browser_e2e_production_operator_journey",
       "observed": {
         "scenario_csv_suffix": "-senaryo.csv",
         "baseline_restored_status": true,
         "restored_csv_byte_identical_to_uat08": true
-      }
+      },
+      "missing_human_evidence": [
+        "uat_10_restore.png, -senaryo.csv, yeniden indirilen temel CSV ve cmp cikti kaydi"
+      ]
     },
     {
       "uat": "UAT-11",
       "status": "AUTOMATED_PASS",
+      "command": "POST /v1/solve (Fixture E) + Playwright Web What-If gecersiz girdi reddi",
       "observed": {
         "web_client_rejected_without_network": true,
         "network_requests_sent": 0,
@@ -186,62 +222,96 @@
           "code": "NO_FEASIBLE_SCHEDULE",
           "message": "Tam arama uygulanabilir çizelge bulamadı."
         }
-      }
+      },
+      "missing_human_evidence": [
+        "uat_11_*.png Web gecersiz girdi ekran goruntuleri (API p4_r3/uat_11_e.json mevcut)"
+      ]
     },
     {
       "uat": "UAT-12",
       "status": "AUTOMATED_PASS",
+      "command": "python3 -m pytest -q tests/test_http_worker_reliability.py -k concurrency_gate && tests/test_p4_r3_single_operator_uat.py",
       "observed": {
         "gate": "SUNUCU KAPISI OK [QIT_HTTP_SOLVER_MAX_ACTIVE=1]",
-        "second_meta": "HTTP 503  0.005794s\n{'error_code': 'solver_busy', 'error_message': 'Çözücü kapasitesi dolu. Lütfen tekrar deneyin.'}",
-        "first_meta": "HTTP 200  10.516805s\n{'validation_status': 'VALID', 'objective_name': 'makespan', 'objective_value': 1158.0, 'solver_status': 'FEASIBLE', 'proven_optimality_status': 'FEASIBLE', 'optimality_gap': 1128.0}",
-        "after_meta": "HTTP 200  0.599727s\n{'validation_status': 'VALID', 'objective_name': 'makespan', 'objective_value': 260, 'solver_status': 'OPTIMAL', 'proven_optimality_status': 'PROVEN_OPTIMAL', 'optimality_gap': 0.0}"
-      }
+        "second_meta": "HTTP 503 solver_busy",
+        "first_meta": "HTTP 200 VALID FEASIBLE",
+        "after_meta": "HTTP 200 VALID PROVEN_OPTIMAL"
+      },
+      "missing_human_evidence": [
+        "uat_12_first.json, uat_12_second.json, uat_12_after.json ve qit_server_gate cikti kaydi (uat_12_server.log mevcut)"
+      ]
     },
     {
       "uat": "UAT-13",
       "status": "AUTOMATED_PASS",
+      "command": "python3 -m pytest -q tests/test_http_worker_reliability.py -k deadline && tests/test_p4_r3_single_operator_uat.py",
       "observed": {
         "gate": "SUNUCU KAPISI OK [QIT_HTTP_SOLVER_TIMEOUT_SECONDS=2]",
-        "meta": "HTTP 504  2.012278s\n{'error_code': 'solver_timeout', 'error_message': 'Çözüm için ayrılan süre doldu. Yeniden deneyin.'}",
+        "meta": "HTTP 504 solver_timeout (details.status=TIMEOUT)",
         "workers_after": 0
-      }
+      },
+      "missing_human_evidence": [
+        "uat_13_timeout.json ve ps ('worker yok') cikti kaydi (uat_13_server.log mevcut)"
+      ]
     },
     {
       "uat": "UAT-14",
       "status": "AUTOMATED_PASS",
+      "command": "python3 -m pytest -q tests/test_http_worker_reliability.py -k 128mib",
       "observed": {
         "gate": "SUNUCU KAPISI OK [QIT_HTTP_SOLVER_MEMORY_MB=128]",
-        "meta": "HTTP 507  0.277637s\n{'error_code': 'solver_resource_limit', 'error_message': 'Çözüm bellek sınırını aştı.'}"
-      }
+        "meta": "HTTP 507 solver_resource_limit (<5s, never 504)"
+      },
+      "missing_human_evidence": [
+        "uat_14_507.json ve qit_server_gate cikti kaydi (uat_14_server.log mevcut)"
+      ]
     },
     {
       "uat": "UAT-15",
       "status": "AUTOMATED_PASS",
+      "command": "python3 -m pytest -q tests/test_http_worker_reliability.py -k test_live_uvicorn_tcp_disconnect_cancels_real_cpsat_worker_and_cleans_up",
       "observed": {
         "gate": "SUNUCU KAPISI OK [varsayilan]",
-        "curl_rc": 28,
+        "consecutive_runs_passed": 5,
         "workers_after": 0,
-        "after_meta": "HTTP 200  0.528214s\n{'validation_status': 'VALID', 'objective_name': 'makespan', 'objective_value': 260, 'solver_status': 'OPTIMAL', 'proven_optimality_status': 'PROVEN_OPTIMAL', 'optimality_gap': 0.0}"
-      }
+        "after_solve_status": "HTTP 200 PROVEN_OPTIMAL 260"
+      },
+      "missing_human_evidence": [
+        "uat_15_after.json, curl/ps cikti kaydi ve uat_15_server.log orijinalinin paylasim oncesi redaksiyonu"
+      ]
     },
     {
       "uat": "UAT-16",
       "status": "AUTOMATED_PASS",
+      "command": "ss -Htln + 10 API JSON yaniti Traceback/yol taramasi + uat_15_server.log redaksiyon kontrolu",
       "observed": {
         "loopback_only_verified": true,
-        "json_responses_scanned": 16,
+        "json_responses_scanned": 10,
         "trace_or_path_leaks": 0,
         "redacted_log_checked": true
-      }
+      },
+      "missing_human_evidence": [
+        "uat_16_ss.log, uat_16_grep.log ve redakte edilmis uat_15_server.log paylasim paketi"
+      ]
     },
     {
       "uat": "UAT-17",
       "status": "HUMAN_REQUIRED",
+      "command": "Izole gecici worktree (/tmp/qit_uat17_dryrun_*) uzerinde start_local.py baslat -> /health -> SIGINT -> ss port bos -> worktree remove --force -> git -C /home/vest/QIT status --short",
       "observed": {
-        "automated_test_port_freed": true,
+        "isolated_dry_run_status": "AUTOMATED_PASS",
+        "target_sha": "01c51e18b5881be0f27478459b67eaaf768b52d1",
+        "health_before_stop": true,
+        "listener_count_while_running": 1,
+        "stop_exit_code": 0,
+        "listener_count_after_stop": 0,
+        "temp_worktree_removed": true,
+        "main_git_status_lines": 0,
         "human_workspace_rollback": "HUMAN_REQUIRED"
-      }
+      },
+      "missing_human_evidence": [
+        "uat_17_rollback.log (insan pilot kopyasi worktree kaldirma, indirilen CSV temizligi ve port bosaltma kaydi)"
+      ]
     }
   ]
 }

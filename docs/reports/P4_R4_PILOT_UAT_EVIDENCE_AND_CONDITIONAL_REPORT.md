@@ -115,3 +115,22 @@ Issue #97'de operatör tarafından yürütülen testler üç grupta değerlendir
 - [ ] Eksik insan UAT kalıcı kanıtlarını (`uat_02..08`, `uat_09_web.png`, `uat_10`, `uat_11_web`, `uat_12..15` JSON/kapı/`ps`, `uat_16`, `uat_17_rollback.log`) tamamlamak veya bilinçli kapsam dışı istisnası kaydetmek.
 - [ ] Issue #96 risk kabul koşullarını (`512 MiB` zorunluluğu + bağımlılık sürüm sabitleme + yükseltmede UAT-14 kapısı) onaylamak veya ek önlem istemek.
 - [ ] Taslak PR'ı inceleyip merge kararını vermek ve ardından Issue #66 hakkında ayrı insan `READY` / `CONDITIONAL` kararını vermek.
+
+---
+
+## 6. [P4/R4-CLOSEOUT] PR #151 Merge, OpenBLAS #96 Karar Notu ve UAT-17 İzole Deneme (Issue #152)
+
+- **PR #151 Durumu:** Draft'tan çıkarıldı ve `main`'e merge edildi — Merge Commit SHA: `01c51e18b5881be0f27478459b67eaaf768b52d1` (PR HEAD `341c4ab6d8faa31ec3bd9147565df1f835e3e548`, beklenen 6 dosya kapsamı doğrulandı).
+- **Gerçek CP-SAT TCP Disconnect Kararlılığı:** `test_live_uvicorn_tcp_disconnect_cancels_real_cpsat_worker_and_cleans_up` 5/5 ardışık koşuda (`1.24–1.26 s`) pass verdi (`0` flake, worker grubu `Z`/`gone`, `capacity.active == 0`).
+
+### 6.1 OpenBLAS #96 Teknik Değerlendirme ve Karar Notu
+- **`80–104 MiB` `RLIMIT_AS` Hang:** Üçüncü taraf `libscipy_openblas64_-56d6093b.so` ELF constructor'ı (`gotoblas_init → blas_memory_alloc`) `dlopen()` sırasında Python kontrolü geri almadan C içinde döngüye girmektedir. Üretim HTTP yolunda `ExecutionConfig.from_environment()` (`qit_solver/http_execution.py:27`) `memory_mb < 128` değerlerini alt-süreç başlatmadan fail-closed (`503`) reddeder; bu sınır yeni regresyon testiyle (`test_below_128mib_rlimit_rejected_before_subprocess_spawn`) kilitlenmiştir.
+- **`128 MiB / 4 Thread` Hang:** Üretim HTTP yürütücüsü `qit_solver/http_execution.py:98` her worker alt-sürecinde `OPENBLAS_NUM_THREADS=1` (ve `OMP/MKL/NUMEXPR/RAYON=1`, `MALLOC_ARENA_MAX=2`) zorlar. Ek derinlik savunması olarak `qit_solver/http_worker.py` başlangıcında ebeveyn ortamından gelebilecek `OPENBLAS_NUM_THREADS=4` gibi değerler de dahil olmak üzere `os.environ[_env_key] = "1"` ile zorlanır (doğrudan `http_worker` çağrılarında dahi hang engellenir). Regresyon testleri (`test_parent_openblas_threads_4_is_overridden_at_128mib_cpsat` ve `test_direct_http_worker_overrides_parent_openblas_threads_4_at_128mib`) ebeveyn ortamında `OPENBLAS_NUM_THREADS=4` varken dahi `128 MiB` CP-SAT isteğinin `< 5 s` içinde fail-closed (`HTTP 507` / `resource_limit`) döndüğünü doğrular.
+- **Karar Notu (İnsan Onayı Bekler — Issue #96 OPEN kalır):**
+  1. **Önerilen Pilot Operasyonel Minimumu:** `512 MiB` (`QIT_HTTP_SOLVER_MEMORY_MB=512`); `128 MiB` yalnızca UAT-14 erken uyarı testi içindir.
+  2. **Thread ve Sürüm Sabitleme:** Worker alt-süreçlerinde `OPENBLAS_NUM_THREADS=1` korunur; doğrulanmış bağımlılık sürümleri (`CPython 3.10.12`, `numpy 2.2.6`, `ortools 9.15.6755`, `scipy 1.15.3`, `libscipy_openblas64_-56d6093b.so`) sabitlenir (diğer sürümler `NOT_TESTED` / `HYPOTHESIS`).
+  3. **Yükseltme Regresyon Kapısı:** Her bağımlılık yükseltmesinde `tests/test_http_worker_reliability.py` ve UAT-14 (`128 MiB → <5 s HTTP 507`, `504` yok) zorunlu kapı olarak koşulur.
+
+### 6.2 UAT-17 İzole Rollback Dry-Run ve Kısa İnsan Yönergesi
+- **İzole Otomatik Deneme (`AUTOMATED_PASS`):** Merged `01c51e1` üzerinde geçici `/tmp/qit_uat17_dryrun_*` worktree'sinde `scripts/start_local.py` başlatıldı, `/health` 200 ve tek `127.0.0.1` dinleyici doğrulandı, `SIGINT` ile kapatılıp portun boşaldığı (`ss` 0 satır) ve geçici worktree'nin kaldırıldığı doğrulandı; ana ağaç `/home/vest/QIT` (`git status --short | wc -l == 0`) ve `/home/vest/qit_p4_r3_uat_evidence` 7 orijinal dosyası (SHA-256 doğrulandı) dokunulmadan korundu.
+- **İnsan UAT-17 Durumu:** `HUMAN_REQUIRED` / `UNVERIFIED` — Gerçek pilot kopyanızda (`pilot-uat-run`) sunucuyu `Ctrl+C` ile durdurup `ss -ltnp | grep 8000` ile portun boşaldığını doğrulayın, sentetik kanıtları dışarı yedekledikten sonra yalnız pilot worktree'nizi kaldırın (`git -C /home/vest/QIT worktree remove --force ...`), indirme klasörünüzdeki test CSV'lerini temizleyin ve çıktıyı `uat_17_rollback.log` olarak kaydedin.
