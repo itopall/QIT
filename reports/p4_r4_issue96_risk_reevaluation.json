@@ -1,0 +1,269 @@
+{
+  "issue": 96,
+  "related_issue": 150,
+  "git_sha": "3addcacf97dea96583ad84860b2ca6b1db6fd878",
+  "timestamp_utc": "2026-11-11T11:02:07.092160+00:00",
+  "environment": {
+    "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "ortools": "9.15.6755",
+    "scipy": "1.15.3",
+    "qiskit": "2.5.2",
+    "fastapi": "0.141.1",
+    "uvicorn": "0.52.1",
+    "openblas_libs": [
+      "libscipy_openblas64_-56d6093b.so"
+    ]
+  },
+  "worker_import_footprint": {
+    "baseline_vmsize_kb": 23156,
+    "baseline_vmrss_kb": 9400,
+    "post_import_vmsize_kb": 32732,
+    "post_import_vmrss_kb": 18640
+  },
+  "rlimit_sweep_openblas_threads_1": [
+    {
+      "limit_mib": 64,
+      "blas_threads": "1",
+      "outcome": "EXITED",
+      "rc": 0,
+      "wall_s": 0.1,
+      "worker_kind": "solver_error",
+      "stderr_last": [],
+      "hung_snapshot": null
+    },
+    {
+      "limit_mib": 76,
+      "blas_threads": "1",
+      "outcome": "EXITED",
+      "rc": 0,
+      "wall_s": 0.16,
+      "worker_kind": "solver_error",
+      "stderr_last": [],
+      "hung_snapshot": null
+    },
+    {
+      "limit_mib": 80,
+      "blas_threads": "1",
+      "outcome": "HUNG_KILLED",
+      "rc": -9,
+      "wall_s": 2.01,
+      "worker_kind": null,
+      "stderr_last": [],
+      "hung_snapshot": {
+        "state": "R",
+        "threads": 1,
+        "vm_size_kb": 77480,
+        "vm_rss_kb": 23352,
+        "cpu_s": 1.99
+      }
+    },
+    {
+      "limit_mib": 88,
+      "blas_threads": "1",
+      "outcome": "HUNG_KILLED",
+      "rc": -9,
+      "wall_s": 2.01,
+      "worker_kind": null,
+      "stderr_last": [],
+      "hung_snapshot": {
+        "state": "R",
+        "threads": 1,
+        "vm_size_kb": 77480,
+        "vm_rss_kb": 23352,
+        "cpu_s": 1.98
+      }
+    },
+    {
+      "limit_mib": 96,
+      "blas_threads": "1",
+      "outcome": "HUNG_KILLED",
+      "rc": -9,
+      "wall_s": 2.01,
+      "worker_kind": null,
+      "stderr_last": [],
+      "hung_snapshot": {
+        "state": "R",
+        "threads": 1,
+        "vm_size_kb": 77480,
+        "vm_rss_kb": 23316,
+        "cpu_s": 1.99
+      }
+    },
+    {
+      "limit_mib": 104,
+      "blas_threads": "1",
+      "outcome": "HUNG_KILLED",
+      "rc": -9,
+      "wall_s": 2.01,
+      "worker_kind": null,
+      "stderr_last": [],
+      "hung_snapshot": {
+        "state": "R",
+        "threads": 1,
+        "vm_size_kb": 77480,
+        "vm_rss_kb": 23424,
+        "cpu_s": 1.98
+      }
+    },
+    {
+      "limit_mib": 108,
+      "blas_threads": "1",
+      "outcome": "EXITED",
+      "rc": -11,
+      "wall_s": 1.26,
+      "worker_kind": null,
+      "stderr_last": [],
+      "hung_snapshot": null
+    },
+    {
+      "limit_mib": 112,
+      "blas_threads": "1",
+      "outcome": "EXITED",
+      "rc": 0,
+      "wall_s": 0.21,
+      "worker_kind": "resource_limit",
+      "stderr_last": [],
+      "hung_snapshot": null
+    },
+    {
+      "limit_mib": 120,
+      "blas_threads": "1",
+      "outcome": "EXITED",
+      "rc": 0,
+      "wall_s": 0.26,
+      "worker_kind": "resource_limit",
+      "stderr_last": [],
+      "hung_snapshot": null
+    },
+    {
+      "limit_mib": 128,
+      "blas_threads": "1",
+      "outcome": "EXITED",
+      "rc": 0,
+      "wall_s": 0.25,
+      "worker_kind": "resource_limit",
+      "stderr_last": [],
+      "hung_snapshot": null
+    },
+    {
+      "limit_mib": 160,
+      "blas_threads": "1",
+      "outcome": "EXITED",
+      "rc": 0,
+      "wall_s": 0.46,
+      "worker_kind": "resource_limit",
+      "stderr_last": [],
+      "hung_snapshot": null
+    },
+    {
+      "limit_mib": 200,
+      "blas_threads": "1",
+      "outcome": "EXITED",
+      "rc": 0,
+      "wall_s": 0.51,
+      "worker_kind": "resource_limit",
+      "stderr_last": [],
+      "hung_snapshot": null
+    },
+    {
+      "limit_mib": 256,
+      "blas_threads": "1",
+      "outcome": "EXITED",
+      "rc": 0,
+      "wall_s": 0.61,
+      "worker_kind": "ok",
+      "stderr_last": [],
+      "hung_snapshot": null
+    },
+    {
+      "limit_mib": 384,
+      "blas_threads": "1",
+      "outcome": "EXITED",
+      "rc": 0,
+      "wall_s": 0.61,
+      "worker_kind": "ok",
+      "stderr_last": [],
+      "hung_snapshot": null
+    },
+    {
+      "limit_mib": 512,
+      "blas_threads": "1",
+      "outcome": "EXITED",
+      "rc": 0,
+      "wall_s": 0.61,
+      "worker_kind": "ok",
+      "stderr_last": [],
+      "hung_snapshot": null
+    }
+  ],
+  "rlimit_128mib_openblas_threads_4": [
+    {
+      "limit_mib": 128,
+      "blas_threads": "4",
+      "outcome": "HUNG_KILLED",
+      "rc": -9,
+      "wall_s": 2.01,
+      "worker_kind": null,
+      "stderr_last": [],
+      "hung_snapshot": {
+        "state": "R",
+        "threads": 1,
+        "vm_size_kb": 110248,
+        "vm_rss_kb": 23304,
+        "cpu_s": 1.99
+      }
+    }
+  ],
+  "http_testclient_128mib_3reps": [
+    {
+      "http_status": 507,
+      "elapsed_seconds": 0.235,
+      "error_code": "solver_resource_limit",
+      "validation_status": null,
+      "active_slots_after": 0
+    },
+    {
+      "http_status": 507,
+      "elapsed_seconds": 0.2961,
+      "error_code": "solver_resource_limit",
+      "validation_status": null,
+      "active_slots_after": 0
+    },
+    {
+      "http_status": 507,
+      "elapsed_seconds": 0.2538,
+      "error_code": "solver_resource_limit",
+      "validation_status": null,
+      "active_slots_after": 0
+    }
+  ],
+  "http_testclient_512mib_3reps": [
+    {
+      "http_status": 200,
+      "elapsed_seconds": 0.5294,
+      "error_code": null,
+      "validation_status": "VALID",
+      "active_slots_after": 0
+    },
+    {
+      "http_status": 200,
+      "elapsed_seconds": 0.5,
+      "error_code": null,
+      "validation_status": "VALID",
+      "active_slots_after": 0
+    },
+    {
+      "http_status": 200,
+      "elapsed_seconds": 0.5622,
+      "error_code": null,
+      "validation_status": "VALID",
+      "active_slots_after": 0
+    }
+  ],
+  "other_dependency_versions_status": "NOT_TESTED",
+  "other_dependency_versions_note": "Alternatif numpy/OpenBLAS/OR-Tools/CPython surumleri bu tek ortamda test edilmedi (HYPOTHESIS).",
+  "risk_acceptance_status": "AWAITING_HUMAN_APPROVAL",
+  "issue_96_status": "OPEN"
+}

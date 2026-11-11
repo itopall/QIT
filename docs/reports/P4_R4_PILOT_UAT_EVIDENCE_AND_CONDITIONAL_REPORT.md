@@ -77,6 +77,41 @@ Issue #97'de operatör tarafından yürütülen testler üç grupta değerlendir
 
 ### `READY` Öncesi Açık Kalan Koşullar
 1. `UNVERIFIED` bırakılan adımlar ve alt kontroller için redakte edilmiş kalıcı kanıtların (API JSON yanıtları, Web ekran görüntüleri, `uat_08_schedule.csv`, `uat_10` karşılaştırma/CSV, `uat_16` `ss`/`grep` çıktısı, `uat_17_rollback.log`) tamamlanması veya insan operatörce bilinçli kapsam dışı istisnası verilmesi.
-2. `uat_15_server.log` içindeki yerel dosya yollarının paylaşım öncesi `<REDACTED>` ile maskelenmesi.
+2. `uat_15_server.log` içindeki yerel dosya yollarının paylaşım öncesi `<REDACTED>` ile maskelenmesi *(redakte kopya oluşturuldu; orijinal yedek dosya korundu)*.
 3. Bölüm 3'teki **Issue #96 risk kabul önerisinin** insan operatör tarafından onaylanması (veya ek teknik önlem talep edilmesi).
 4. ChatGPT incelemesi ve insan operatörün açık onayı olmadan Issue #66 kapatılamaz ve pilot `READY` ilan edilemez.
+
+---
+
+## 5. [P4/R4-FINAL] Toplu Teknik Doğrulama, Issue #96 Yeniden Ölçümü ve Gerçek CP-SAT Disconnect (Issue #150)
+
+- **Güncel Taban SHA:** `3addcacf97dea96583ad84860b2ca6b1db6fd878` (`origin/main`, PR #146 merge sonrası)
+- **Otomatik Doğrulama Kanıtı:** [`reports/p4_r4_pilot_uat_automated_evidence.json`](../../reports/p4_r4_pilot_uat_automated_evidence.json) (`AUTOMATED_AGENT_VERIFICATION`; **insan UAT yerine geçmez**)
+- **Issue #96 Yeniden Ölçüm Kanıtı:** [`reports/p4_r4_issue96_risk_reevaluation.json`](../../reports/p4_r4_issue96_risk_reevaluation.json)
+
+### 5.1 Orijinal 7 Dosya Koruması ve Redaksiyon
+- `/home/vest/qit_p4_r3_uat_evidence` altındaki 7 orijinal dosya değiştirilmeden ve silinmeden korunmuştur (`uat_01_start.log`, `uat_12..15_server.log`, `p4_r3/uat_09_a_cnc02.json`, `p4_r3/uat_11_e.json`).
+- `uat_15_server.log` için yerel yolları `<REDACTED_WORKTREE>` / `<REDACTED_HOME>` ile maskeleyen harici redakte kopya hazırlanmıştır; ham `.log` ve `.png` çıktıları Git'e eklenmemiştir.
+
+### 5.2 Otomatik Tekrarlanan UAT-01…17 ve İnsan Gereksinimi Ayrımı
+- **UAT-01…16 (`AUTOMATED_PASS`):** Gerçek `scripts/start_local.py` süreçleri, rehberdeki `qit_port_free`/`qit_server_gate` kapıları ve UAT-04…11 için gerçek headless Google Chrome Playwright oturumu çalıştırılarak doğrulanmıştır (`0` traceback / yerel yol sızıntısı; UAT-08/UAT-10 CSV bayt eşleşmesi).
+- **İnsan Gerektiren Kontroller (`HUMAN_REQUIRED` / `UNVERIFIED`):**
+  - İnsan operatörün görsel arayüz, klavye erişimi ve Excel/LibreOffice manuel açılış onayı (UAT-04, UAT-07, UAT-08),
+  - Kalıcı insan UAT kanıt dosyaları eksik adımlar/alt kontroller (UAT-01 `--version`/`ss`, UAT-02…08, UAT-09 Web, UAT-10, UAT-11 Web, UAT-12…15 istemci JSON/kapı/`ps`, UAT-16 `ss`/`grep`, UAT-17 çalışma alanı geri alma).
+- Geçmiş insan `PASS` kaydı üretilmemiştir; tüm insan sütunu boşlukları `UNVERIFIED` olarak korunur.
+
+### 5.3 Issue #96 OpenBLAS `RLIMIT_AS` Yeniden Değerlendirmesi
+- **Ölçülen Ortam (`3addcac`):** `Linux-6.8.0-138-generic-x86_64`, CPython `3.10.12`, `numpy 2.2.6`, `ortools 9.15.6755`, `scipy 1.15.3`, `libscipy_openblas64_-56d6093b.so`.
+- **`http_worker` import ayak izi:** `VmSize 23,156 → 32,732 kB`, `VmRSS 9,400 → 18,640 kB` (`qiskit` yüklenmez).
+- **`OPENBLAS_NUM_THREADS=1` (üretim worker ayarı):** `80–104 MiB` aralığı `HUNG_KILLED` (`State: R`, CPU %100 döngü); `108 MiB` `SIGSEGV`; `112–200 MiB` (`128 MiB` dahil) fail-closed `resource_limit` (`HTTP 507`, 3/3 deneme `0.24–0.30 s`); `256–512 MiB` `ok` (`HTTP 200 VALID`, 3/3 deneme `0.50–0.56 s`).
+- **`OPENBLAS_NUM_THREADS=4` (iş parçacığı baskılaması olmadan `128 MiB`):** `HUNG_KILLED` (`State: R`, `VmSize 110,248 kB`, `cpu_s 1.99 s`). Bu ölçüm, `http_execution.py` içindeki `OPENBLAS_NUM_THREADS=1` ayarının kritikliğini teyit eder.
+- **Farklı Bağımlılık Sürümleri:** `NOT_TESTED` (`HYPOTHESIS` — bu sabit ortamda alternatif `numpy`/OpenBLAS/`ortools`/CPython sürümleri denenememiştir).
+- **Risk Kabul Durumu:** `AWAITING_HUMAN_APPROVAL` — Issue #96 **OPEN** kalır; insan adına risk kabulü yapılmaz.
+
+### 5.4 Gerçek CP-SAT HTTP Disconnect Regresyonu (G3b)
+- `tests/test_http_worker_reliability.py::test_live_uvicorn_tcp_disconnect_cancels_real_cpsat_worker_and_cleans_up` eklendi: gerçek `uvicorn.Server` + gerçek `qit_solver.http_worker` (`fixtures/pilot_uat/pilot_large_feasible_120x8.json`, `time_limit=15`) üzerinde çalışan CP-SAT çözümü sırasında istemci TCP soketi kapatılır; gerçek worker sürecinin sonlandığı, `capacity.active == 0` olduğu, `/health` ve sonraki gerçek `POST /v1/solve` (`260 PROVEN_OPTIMAL`) isteğinin başarıyla tamamlandığı otomatik testle kanıtlandı.
+
+### 5.5 Kalan İnsan Eylemleri Kontrol Listesi
+- [ ] Eksik insan UAT kalıcı kanıtlarını (`uat_02..08`, `uat_09_web.png`, `uat_10`, `uat_11_web`, `uat_12..15` JSON/kapı/`ps`, `uat_16`, `uat_17_rollback.log`) tamamlamak veya bilinçli kapsam dışı istisnası kaydetmek.
+- [ ] Issue #96 risk kabul koşullarını (`512 MiB` zorunluluğu + bağımlılık sürüm sabitleme + yükseltmede UAT-14 kapısı) onaylamak veya ek önlem istemek.
+- [ ] Taslak PR'ı inceleyip merge kararını vermek ve ardından Issue #66 hakkında ayrı insan `READY` / `CONDITIONAL` kararını vermek.

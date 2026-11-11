@@ -526,6 +526,143 @@ def test_live_uvicorn_tcp_disconnect_cancels_mock_worker_tree_and_kills_process_
     assert state in ("Z", "gone"), f"Child process {child} still runnable after TCP disconnect: state={state}"
 
 
+def _find_real_http_worker_pids(parent_pid: int) -> list[int]:
+    """Return child PIDs of parent_pid running qit_solver.http_worker."""
+    pids: list[int] = []
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        pid = int(entry)
+        try:
+            with open(f"/proc/{pid}/stat", encoding="utf-8") as sf:
+                ppid = int(sf.read().rsplit(")", 1)[1].split()[1])
+            if ppid != parent_pid:
+                continue
+            with open(f"/proc/{pid}/cmdline", "rb") as cf:
+                cmdline = cf.read().replace(b"\x00", b" ").decode(errors="replace")
+            if "qit_solver.http_worker" in cmdline:
+                pids.append(pid)
+        except OSError:
+            continue
+    return pids
+
+
+@pytest.mark.skipif(not os.path.isdir("/proc"), reason="/proc required to observe real worker PIDs")
+def test_live_uvicorn_tcp_disconnect_cancels_real_cpsat_worker_and_cleans_up():
+    """G3b Real-Worker TCP Disconnect Gate: Real uvicorn + real CP-SAT http_worker + TCP close.
+
+    Unlike the mock-tree G3b tests above, this launches an unmocked qit_solver.http_worker
+    solving fixtures/pilot_uat/pilot_large_feasible_120x8.json (time_limit=15s), verifies the
+    real worker process enters OR-Tools solving, closes the client TCP socket abruptly, and
+    proves the worker exits, capacity.active returns to 0, /health stays 200, and a subsequent
+    real CP-SAT solve succeeds.
+    """
+    with open("fixtures/pilot_uat/pilot_large_feasible_120x8.json", encoding="utf-8") as stream:
+        large_problem = json.load(stream)
+    with open("fixtures/manufacturing_scenarios/mfg_scenario_a_shift_maintenance.json", encoding="utf-8") as stream:
+        scenario_a = json.load(stream)
+
+    worker_pids: list[int] = []
+
+    async def run_real_cpsat_disconnect():
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="critical")
+        server = uvicorn.Server(config)
+        server_task = asyncio.create_task(server.serve(sockets=[sock]))
+        try:
+            for _ in range(200):
+                if server.started:
+                    break
+                await asyncio.sleep(0.01)
+            assert server.started
+
+            body = json.dumps({"problem": large_problem, "solver": "cp_sat", "cp_sat": {"time_limit": 15}}).encode("utf-8")
+            raw_http = (
+                f"POST /v1/solve HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{port}\r\n"
+                f"Content-Type: application/json\r\n"
+                f"Content-Length: {len(body)}\r\n"
+                f"Connection: close\r\n\r\n"
+            ).encode("utf-8") + body
+
+            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            writer.write(raw_http)
+            await writer.drain()
+
+            for _ in range(300):
+                found = _find_real_http_worker_pids(os.getpid())
+                if capacity.active == 1 and found:
+                    worker_pids[:] = found
+                    break
+                await asyncio.sleep(0.01)
+            assert capacity.active == 1 and worker_pids
+
+            # Wait briefly until the worker has mapped solver libraries and entered solving
+            for _ in range(100):
+                try:
+                    with open(f"/proc/{worker_pids[0]}/status", encoding="utf-8") as sf:
+                        status_txt = sf.read()
+                    vmsize_line = next((ln for ln in status_txt.splitlines() if ln.startswith("VmSize:")), "VmSize: 0")
+                    if int(vmsize_line.split()[1]) > 50_000:
+                        break
+                except OSError:
+                    break
+                await asyncio.sleep(0.02)
+            await asyncio.sleep(0.2)
+            os.kill(worker_pids[0], 0)  # confirm still alive before client disconnect
+
+            writer.close()
+            await writer.wait_closed()
+
+            for _ in range(500):
+                if capacity.active == 0:
+                    break
+                await asyncio.sleep(0.01)
+            assert capacity.active == 0
+
+            # Verify /health and a subsequent real CP-SAT solve succeed cleanly
+            r2, w2 = await asyncio.open_connection("127.0.0.1", port)
+            w2.write(f"GET /health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n".encode("ascii"))
+            await w2.drain()
+            health_resp = await asyncio.wait_for(r2.read(4096), timeout=3.0)
+            w2.close()
+            await w2.wait_closed()
+            assert b"200 OK" in health_resp
+
+            body2 = json.dumps({"problem": scenario_a, "solver": "cp_sat"}).encode("utf-8")
+            raw2 = (
+                f"POST /v1/solve HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{port}\r\n"
+                f"Content-Type: application/json\r\n"
+                f"Content-Length: {len(body2)}\r\n"
+                f"Connection: close\r\n\r\n"
+            ).encode("utf-8") + body2
+            r3, w3 = await asyncio.open_connection("127.0.0.1", port)
+            w3.write(raw2)
+            await w3.drain()
+            solve_resp = await asyncio.wait_for(r3.read(), timeout=15.0)
+            w3.close()
+            await w3.wait_closed()
+            assert b"200 OK" in solve_resp
+            assert b"PROVEN_OPTIMAL" in solve_resp
+            assert b"260" in solve_resp
+        finally:
+            server.should_exit = True
+            await asyncio.wait_for(server_task, timeout=5.0)
+            sock.close()
+
+    asyncio.run(run_real_cpsat_disconnect())
+
+    for pid in worker_pids:
+        try:
+            state = open(f"/proc/{pid}/stat", encoding="utf-8").read().rsplit(")", 1)[1].split()[0]
+        except FileNotFoundError:
+            state = "gone"
+        assert state in ("Z", "gone"), f"Real CP-SAT worker {pid} still runnable after TCP disconnect: state={state}"
+
+
 def test_error_response_sanitization_no_internal_traceback_leak(monkeypatch):
     """G8 Gate: Worker stderr details, traceback, and host paths are never leaked to client."""
     problem = sample_problem()
