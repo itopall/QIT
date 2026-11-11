@@ -7,10 +7,9 @@ import os
 import sys
 import time
 
-# Defense-in-depth for direct worker invocations: keep BLAS/OMP single-threaded
-# before any numerical or solver library is imported (Issue #96). Callers such
-# as probe_issue25_rlimit.py that intentionally set OPENBLAS_NUM_THREADS=4 keep
-# their explicit value.
+# Defense-in-depth for direct worker invocations: force BLAS/OMP single-threaded
+# before any numerical or solver library is imported (Issue #96), overriding any
+# inherited parent values such as OPENBLAS_NUM_THREADS=4.
 for _env_key in (
     "OPENBLAS_NUM_THREADS",
     "OMP_NUM_THREADS",
@@ -18,7 +17,7 @@ for _env_key in (
     "NUMEXPR_NUM_THREADS",
     "RAYON_NUM_THREADS",
 ):
-    os.environ.setdefault(_env_key, "1")
+    os.environ[_env_key] = "1"
 
 from qit_solver.benchmark import evidence_class
 from qit_solver.constants import CP_SAT_SOLVER_ID, EXACT_REFERENCE_SOLVER_ID, QUANTUM_LOCAL_SOLVER_ID

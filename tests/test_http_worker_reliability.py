@@ -14,6 +14,7 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+import resource
 import signal
 import socket
 import subprocess
@@ -88,6 +89,53 @@ def test_parent_openblas_threads_4_is_overridden_at_128mib_cpsat(monkeypatch):
         assert response.status_code == 507, response.text
         assert response.json()["error"]["code"] == "solver_resource_limit"
     assert capacity.active == 0
+
+
+def test_direct_http_worker_overrides_parent_openblas_threads_4_at_128mib():
+    """Issue #96/#154 guard: direct `python -m qit_solver.http_worker` forces BLAS/OMP threads=1 even when parent sets 4."""
+    worktree_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    fixture_path = os.path.join(worktree_root, "fixtures/manufacturing_scenarios/mfg_scenario_a_shift_maintenance.json")
+    with open(fixture_path, encoding="utf-8") as stream:
+        scheduling_problem = json.load(stream)
+    req = json.dumps({"kind": "solve", "problem": scheduling_problem, "solver": "cp_sat"}).encode("utf-8")
+    env = os.environ.copy()
+    current_pp = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = f"{worktree_root}:{current_pp}" if current_pp else worktree_root
+    for key in (
+        "OPENBLAS_NUM_THREADS",
+        "OMP_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+        "RAYON_NUM_THREADS",
+    ):
+        env[key] = "4"
+    lim = 128 * 1024 * 1024
+
+    def _limit():
+        resource.setrlimit(resource.RLIMIT_AS, (lim, lim))
+
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "qit_solver.http_worker"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        cwd=worktree_root,
+        env=env,
+        start_new_session=True,
+        preexec_fn=_limit,
+    )
+    t0 = time.perf_counter()
+    try:
+        stdout, stderr = proc.communicate(input=req, timeout=5.0)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
+        raise AssertionError("Direct http_worker hung at 128 MiB with parent OPENBLAS_NUM_THREADS=4")
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 5.0, f"Direct http_worker took too long: {elapsed:.2f}s"
+    assert proc.returncode == 0, stderr.decode(errors="replace")
+    payload = json.loads(stdout.decode("utf-8"))
+    assert payload == {"status": "error", "kind": "resource_limit"}
 
 
 def test_512mib_control_group_succeeds_with_valid_solution(monkeypatch):
