@@ -54,6 +54,42 @@ def test_128mib_ceiling_fails_closed_without_corrupt_solution(monkeypatch):
     assert capacity.active == 0
 
 
+def test_below_128mib_rlimit_rejected_before_subprocess_spawn(monkeypatch):
+    """Issue #96 guard: RLIMIT_AS values in the 80-104 MiB OpenBLAS hang band are rejected fail-closed at config level."""
+    problem = sample_problem()
+    monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "96")
+    called = False
+
+    async def fail_if_spawned(*_args, **_kwargs):
+        nonlocal called
+        called = True
+        raise AssertionError("Subprocess must not spawn when memory_mb < 128")
+
+    monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", fail_if_spawned)
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+        response = client.post("/v1/solve", json={"problem": problem, "solver": "auto"})
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "solver_execution_failed"
+    assert called is False
+    assert capacity.active == 0
+
+
+def test_parent_openblas_threads_4_is_overridden_at_128mib_cpsat(monkeypatch):
+    """Issue #96 guard: parent OPENBLAS_NUM_THREADS=4 is forced to 1 so 128 MiB CP-SAT fails closed 507 (<5s), never hangs."""
+    with open("fixtures/manufacturing_scenarios/mfg_scenario_a_shift_maintenance.json", encoding="utf-8") as stream:
+        scheduling_problem = json.load(stream)
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "4")
+    monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "128")
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+        t0 = time.perf_counter()
+        response = client.post("/v1/solve", json={"problem": scheduling_problem, "solver": "cp_sat"})
+        elapsed = time.perf_counter() - t0
+        assert elapsed < 5.0, f"128 MiB CP-SAT with parent OPENBLAS_NUM_THREADS=4 took too long: {elapsed:.2f}s"
+        assert response.status_code == 507, response.text
+        assert response.json()["error"]["code"] == "solver_resource_limit"
+    assert capacity.active == 0
+
+
 def test_512mib_control_group_succeeds_with_valid_solution(monkeypatch):
     """Control group verification: under default 512 MiB RLIMIT_AS, real CP-SAT/auto solve returns 200 VALID."""
     problem = sample_problem()
