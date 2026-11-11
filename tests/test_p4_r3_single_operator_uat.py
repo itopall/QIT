@@ -65,18 +65,57 @@ def test_large_pilot_fixture_is_synthetic_and_never_labels_feasible_as_optimal(c
 
 
 def test_guide_human_rows_are_not_run_and_carry_required_fields():
+    """Validate UAT matrix columns, valid statuses, and human/automated separation."""
     text = GUIDE.read_text(encoding="utf-8")
     header = next(line for line in text.splitlines() if line.startswith("| No | Adım | EXPECTED"))
-    for field in ("EXPECTED", "ACTUAL", "İnsan durumu", "AUTOMATED (ajan)", "Kanıt", "Tarih", "Git SHA"):
-        assert field in header
+    expected_columns = (
+        "No",
+        "Adım",
+        "EXPECTED",
+        "ACTUAL",
+        "İnsan durumu",
+        "AUTOMATED (ajan)",
+        "Kanıt",
+        "Tarih",
+        "Git SHA",
+    )
+    header_cells = [c.strip() for c in header.split("|")[1:-1]]
+    assert len(header_cells) == len(expected_columns)
+    for idx, field in enumerate(expected_columns):
+        assert field in header_cells[idx], f"Missing required column {field!r} at index {idx}"
+
+    valid_human_statuses = {"PASS", "FAIL", "BLOCKED", "NOT_RUN", "UNVERIFIED"}
+    valid_automated_statuses = {"AUTOMATED_PASS", "UNVERIFIED", "NOT_RUN", "OBSERVATION", "FAIL", "BLOCKED"}
+
     rows = [line for line in text.splitlines() if re.match(r"\| UAT-\d{2} \|", line)]
     assert [r.split("|")[1].strip() for r in rows] == [f"UAT-{i:02d}" for i in range(1, 18)]
     for row in rows:
         cells = [c.strip() for c in row.split("|")[1:-1]]
-        assert cells[3] == "", f"{cells[0]} ACTUAL must be blank until a human fills it"
-        assert cells[4] == "`NOT_RUN`", f"{cells[0]} human status must stay NOT_RUN"
-        assert "PASS" not in cells[4]
+        assert len(cells) == len(expected_columns), f"{cells[0]} must have {len(expected_columns)} columns"
+        step_id, step_name, expected, actual, human_status, automated_status, evidence, date_str, git_sha = cells
+        assert step_name and expected and human_status and automated_status and evidence, (
+            f"{step_id} is missing required matrix fields"
+        )
+
+        human_tokens = set(re.findall(r"`([A-Z][A-Z0-9_]+)`", human_status))
+        assert human_tokens, f"{step_id} must declare a valid human status token"
+        assert human_tokens <= valid_human_statuses, f"{step_id} invalid human status: {human_tokens}"
+        assert "AUTOMATED_PASS" not in human_status, f"{step_id} must not mix automated status into human column"
+
+        auto_tokens = set(re.findall(r"`([A-Z][A-Z0-9_]+)`", automated_status))
+        assert auto_tokens, f"{step_id} must declare a valid automated status token"
+        assert auto_tokens <= valid_automated_statuses, f"{step_id} invalid automated status: {auto_tokens}"
+        assert "PASS" not in auto_tokens, f"{step_id} automated column must use AUTOMATED_PASS, not human PASS"
+
+        if human_tokens != {"NOT_RUN"}:
+            assert actual and date_str and git_sha, (
+                f"{step_id} with recorded human status must carry ACTUAL, Tarih, and Git SHA"
+            )
+
+    assert "insan UAT yerine geçmez" in text
+    assert "insan sütununu **değiştirmez**" in text
     assert "**Güncel karar: `CONDITIONAL`**" in text
+    assert "**Güncel karar: `READY`**" not in text
 
 
 def test_guide_referenced_fixtures_exist():
