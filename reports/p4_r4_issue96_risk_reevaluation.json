@@ -264,6 +264,21 @@
   ],
   "other_dependency_versions_status": "NOT_TESTED",
   "other_dependency_versions_note": "Alternatif numpy/OpenBLAS/OR-Tools/CPython surumleri bu tek ortamda test edilmedi (HYPOTHESIS).",
+  "post_fix_issue157_verification": {
+    "cp_sat_lite_vmsize_kb": 99968,
+    "cp_sat_lite_vmrss_kb": 51444,
+    "quantum_local_vmsize_kb": 33160,
+    "quantum_local_vmrss_kb": 19496,
+    "loaded_blas_or_numpy_in_worker": false,
+    "rlimit_matrix_80_to_512_mib_cells_tested": 36,
+    "rlimit_matrix_hung_killed_count": 0,
+    "quantum_local_80_to_512_mib_status": "ALL_12_CELLS_OK_VALID",
+    "cp_sat_104_to_512_mib_status": "ALL_16_CELLS_OK_VALID",
+    "cp_sat_80_to_96_mib_status": "ALL_8_CELLS_FAST_FAIL_CLOSED_507",
+    "ortools_tested_version": "9.15.6755",
+    "other_ortools_versions_status": "NOT_TESTED",
+    "technical_resolution_recommendation": "RESOLVED_READY_TO_CLOSE_ISSUE_96"
+  },
   "risk_acceptance_status": "AWAITING_HUMAN_APPROVAL",
   "issue_96_status": "OPEN"
 }

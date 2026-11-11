@@ -125,12 +125,13 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
             # SIGKILL/SIGSEGV alone cannot identify the cause. Explicit Python,
             # dynamic-linker, C++, or OS ENOMEM allocation failure is observable
             # resource-exhaustion evidence.
+            stderr_lower = stderr.lower()
             memory_failure = any(
-                marker in stderr
+                marker in stderr_lower
                 for marker in (
-                    b"MemoryError",
+                    b"memoryerror",
                     b"failed to map segment",
-                    b"Cannot allocate memory",
+                    b"cannot allocate memory",
                     b"std::bad_alloc",
                 )
             )
