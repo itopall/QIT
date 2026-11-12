@@ -28,7 +28,7 @@
 | **UAT-11** | Hatalı giriş reddi (Web What-If + API Fixture E `422`) | `AUTOMATED_PASS` (Web + API) | API `PASS` (`uat_11_e.json`); Web `UNVERIFIED` | **`HUMAN_REQUIRED`** (Web kısmı) — Web geçersiz girdi reddi + `uat_11_web_error.png` |
 | **UAT-12** | `MAX_ACTIVE=1` eşzamanlı `503 solver_busy` ve slot iadesi | `AUTOMATED_PASS` (`d611a28`) | Sunucu logu `PASS` (`uat_12_server.log`) | **Tekrar gerekmez** (sunucu logu + `d611a28` canlı `503/200/200` kanıtı mevcut) |
 | **UAT-13** | `TIMEOUT_SECONDS=2` → `504 solver_timeout` ve temizlik | `AUTOMATED_PASS` (`d611a28`) | Sunucu logu `PASS` (`uat_13_server.log`) | **Tekrar gerekmez** (sunucu logu + `d611a28` canlı `504` ve `0 worker` kanıtı mevcut) |
-| **UAT-14** | **Yeni davranış (PR #156):** `128 MiB` → CP-SAT & `quantum_local` **`HTTP 200 VALID`**; düşük sınırda (`96 MiB` / bellek tükenmesi) **`HTTP 507`** | `AUTOMATED_PASS` (`d611a28`: CP-SAT `260`, QL `21.0`, `96 MiB` → `507`) | Tarihsel `2a95a30` (`uat_14_server.log`: eski `128 MiB=507`) | **Tekrar gerekmez** (yeni davranış `d611a28`'de kanıtlandı; eski `128 MiB=507` beklentisi geçersizdir) |
+| **UAT-14** | **Yeni davranış (PR #156):** `128 MiB` → CP-SAT & `quantum_local` **`HTTP 200 VALID`** (gerçek HTTP sunucusu); düşük sınırda (`96 MiB` / bellek tükenmesi) **`507` eşlemesi** *(gerçek HTTP yanıtı değildir; `ExecutionConfig` en az `128 MiB` kabul ettiğinden `scripts/generate_p4_r4_uat_evidence.py` doğrudan `qit_solver.http_worker` alt sürecini `RLIMIT_AS=96 MiB` ile çalıştırıp `mapped_http: 507` olarak betik içinde eşler)* | `AUTOMATED_PASS` (`d611a28`: gerçek HTTP `128 MiB` → CP-SAT `260`, QL `21.0`; doğrudan `http_worker` `96 MiB` + betik `mapped_http: 507`) | Tarihsel `2a95a30` (`uat_14_server.log`: eski `128 MiB=507`) | **Tekrar gerekmez** (yeni davranış `d611a28`'de kanıtlandı; eski `128 MiB=507` beklentisi geçersizdir) |
 | **UAT-15** | İstemci kesmesi (`disconnect`), `0` artık worker, sonraki `200` | `AUTOMATED_PASS` (`d611a28`) | Sunucu logu `PASS` (`uat_15_server.log` redaksiyonsuz) | **Yalnız redaksiyon** — Paylaşım öncesi `uat_15_server.log` kopyasında `<REDACTED>` kontrolü |
 | **UAT-16** | Yalnız `127.0.0.1` dinleme ve yanıtlarda stack trace/yol yok | `AUTOMATED_PASS` (`15` yanıt, `0` sızıntı) | `UNVERIFIED` (`uat_15_server.log` yerel yol içerir) | **`HUMAN_REQUIRED`** — `ss` doğrulaması + redakte edilmiş paylaşım paketi |
 | **UAT-17** | Gerçek kullanıcı çalışma alanı geri alma (rollback) ve port boşaltma | `UNVERIFIED` (yalnız izole dry-run) | `UNVERIFIED` (`uat_17_rollback.log` yok) | **`HUMAN_REQUIRED`** — Gerçek pilot kopyasını kaldırma + `uat_17_rollback.log` |
@@ -115,14 +115,16 @@ sed "s|$HOME|<REDACTED_HOME>|g" /home/vest/qit_p4_r3_uat_evidence/uat_15_server.
 grep -n "/home/" ~/qit_p4_r4_human_uat/uat_15_server_redacted.log || echo "REDAKSIYON TEMIZ"
 ```
 
-2. Sunucuyu `Ctrl+C` ile durdurun, portu ve izole worktree temizliğini doğrulayıp `uat_17_rollback.log` kaydedin:
+2. Sunucuyu `Ctrl+C` ile durdurun, portu ve izole worktree temizliğini `git status --short` ile doğruladıktan sonra (`--force` kullanmadan) worktree'yi kaldırıp `uat_17_rollback.log` kaydedin (eğer `status --short` boş değilse önce commit edilmemiş/izlenmeyen dosyaları inceleyip yedekleyin veya temizleyin):
 
 ```bash
 {
   echo "=== PORT ==="
   ss -ltnp | grep 8000 || echo "port bos"
+  echo "=== WORKTREE TEMIZLIK DOGRULAMASI ==="
+  git -C /home/vest/QIT-worktrees/pilot-final-uat status --short
   echo "=== WORKTREE REMOVE ==="
-  git -C /home/vest/QIT worktree remove --force /home/vest/QIT-worktrees/pilot-final-uat
+  git -C /home/vest/QIT worktree remove /home/vest/QIT-worktrees/pilot-final-uat
   echo "=== ANA AGAC STATUS SAYISI ==="
   git -C /home/vest/QIT status --short | wc -l
 } | tee ~/qit_p4_r4_human_uat/uat_17_rollback.log

@@ -95,3 +95,72 @@ def test_production_import_browser(tmp_path):
             browser.close()
     finally:
         server.terminate();server.wait(timeout=5)
+
+
+def test_manual_matrix_edits_preserved_when_job_and_machine_counts_change():
+    playwright = pytest.importorskip("playwright.sync_api")
+    chrome = Path("/usr/bin/google-chrome")
+    if not chrome.exists():
+        pytest.skip("local Chrome unavailable")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "QIT_RUN_OPENAI_LIVE")}
+    server = subprocess.Popen(
+        [sys.executable, "-m", "qit_solver", "web", "--port", str(port)],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        for _ in range(80):
+            try:
+                httpx.get(f"http://127.0.0.1:{port}/", timeout=0.5).raise_for_status()
+                break
+            except (httpx.ConnectError, httpx.ReadTimeout):
+                time.sleep(0.05)
+        else:
+            pytest.fail("local server did not start")
+        with playwright.sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=str(chrome), headless=True, args=["--no-sandbox"])
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(f"http://127.0.0.1:{port}/")
+            page.locator("[data-workflow=production]").click()
+            page.locator("#production-entry-manual").click()
+            assert page.locator("#manual-editor").is_visible()
+
+            page.locator("#entities").fill("Parça-A,Parça-B")
+            page.locator("#targets").fill("CNC-1,CNC-2")
+            cell_a_1 = page.locator('[data-cost="parallel_machine_scheduling|Parça-A|CNC-1"]')
+            cell_b_2 = page.locator('[data-cost="parallel_machine_scheduling|Parça-B|CNC-2"]')
+            cell_a_1.fill("42")
+            cell_b_2.fill("17")
+
+            # İş sayısını artır
+            page.locator("#entities").fill("Parça-A,Parça-B,Parça-C")
+            assert page.locator("#matrix tbody tr").count() == 3
+            assert cell_a_1.input_value() == "42"
+            assert cell_b_2.input_value() == "17"
+
+            # Makine sayısını artır
+            page.locator("#targets").fill("CNC-1,CNC-2,Lazer-1")
+            assert page.locator("#matrix thead th").count() == 4
+            assert cell_a_1.input_value() == "42"
+            assert cell_b_2.input_value() == "17"
+
+            # İş ve makine sayısını azalt
+            page.locator("#entities").fill("Parça-A,Parça-B")
+            page.locator("#targets").fill("CNC-1,CNC-2")
+            assert page.locator("#matrix tbody tr").count() == 2
+            assert page.locator("#matrix thead th").count() == 3
+            assert cell_a_1.input_value() == "42"
+            assert cell_b_2.input_value() == "17"
+
+            assert not errors
+            browser.close()
+    finally:
+        server.terminate()
+        server.wait(timeout=5)
