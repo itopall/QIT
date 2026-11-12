@@ -159,7 +159,7 @@ def main():
         output = {"status": "error", "kind": "no_feasible_allocation"}
     except SolverExecutionError as exc:
         msg = str(exc)
-        if "failed to map segment" in msg or "Cannot allocate memory" in msg or "Out of memory" in msg or "std::bad_alloc" in msg:
+        if "failed to map segment" in msg or "cannot allocate memory" in msg.lower() or "out of memory" in msg.lower() or "std::bad_alloc" in msg:
             kind = "resource_limit"
         elif msg.startswith('NO_FEASIBLE_SCHEDULE'):
             kind = 'no_feasible_schedule'

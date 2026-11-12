@@ -132,6 +132,7 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
                     b"memoryerror",
                     b"failed to map segment",
                     b"cannot allocate memory",
+                    b"out of memory",
                     b"std::bad_alloc",
                 )
             )
