@@ -2,12 +2,14 @@
 
 - **İlgili Kayıtlar:** [Issue #162](https://github.com/itopall/QIT/issues/162) (UAT uzlaştırma), [Issue #66](https://github.com/itopall/QIT/issues/66) (pilot kapısı — **OPEN / `CONDITIONAL`**), [Issue #158](https://github.com/itopall/QIT/issues/158) (son UAT karar paketi), [Issue #160](https://github.com/itopall/QIT/issues/160) (UAT-04 Excel/CSV aktarım hatası)
 - **İncelenen PR'lar:**
-  - [PR #159](https://github.com/itopall/QIT/pull/159) (`task/158-p4-r4-operator-uat`, `74cbe6f`, base `main` `d611a28` — **Draft / Merge Edilmedi**)
-  - [PR #161](https://github.com/itopall/QIT/pull/161) (`task/160-excel-preview-transfer`, `d74e31d`, base `main` `d611a28` — **Draft / Merge Edilmedi**)
+  - [PR #159](https://github.com/itopall/QIT/pull/159) (`task/158-p4-r4-operator-uat`, `74cbe6f`, base `main` `d611a28` — **`main`'e merge edildi: `691c026`**)
+  - [PR #161](https://github.com/itopall/QIT/pull/161) (`task/160-excel-preview-transfer`, `d74e31d`, base `main` `d611a28` — **`main`'e merge edildi: `9f1d4e6`**)
 - **Taban `origin/main` SHA:** `d611a281e3a12d1d3571d24a2e48917cf44dd937`
 - **Genel Pilot Durumu:** **`CONDITIONAL`** *(İnsan onayı olmadan `READY` ilan edilmez; Issue #66 `OPEN` kalır)*
 
 > [!IMPORTANT]
+> **Güncelleme (12 Kasım 2026, main senkronizasyonu):** PR #161 (`9f1d4e6`) ve PR #159 (`691c026`) `main`'e merge edilmiştir; bu dal güncel `origin/main` `691c026` ile birleştirilmiştir. Aşağıdaki `d611a28` referansları otomatik kanıtın üretildiği tarihsel tabanı gösterir. Issue #66 **OPEN / `CONDITIONAL`** kalır.
+
 > **Sürüm Farkı Notu:** Kullanıcının 12 Kasım 2026 UAT oturumunda UAT-04..11 için test ettiği düzeltme **PR #161 (`d74e31d`)** üzerindedir. `origin/main` (`d611a28`) henüz PR #159 ve PR #161'i **içermemektedir**. Ekran görüntüsü, CSV veya log dosyası GitHub'a yüklenmediyse ajan tarafından varmış gibi üretilmemiştir; sohbet kaydındaki insan gözlemleri ayrı olarak **`OPERATOR_REPORTED`** etiketiyle tutulmuştur.
 
 ---
@@ -78,8 +80,8 @@ Yalnızca henüz teyit edilmemiş insan adımları:
 Pilot durumu ancak aşağıdaki **tüm** kapılar insan operatör tarafından onaylandığında `CONDITIONAL` → `READY` (yalnız kontrollü yerel pilot: `127.0.0.1`, tek Uvicorn worker, `512 MiB` `RLIMIT_AS`, 30s/120s zaman sınırı) yapılabilir:
 
 ### Teknik Kapılar
-1. **PR #159** (`task/158-p4-r4-operator-uat`) insan onayıyla `main`'e merge edilmelidir.
-2. **PR #161** (`task/160-excel-preview-transfer`) insan onayıyla `main`'e merge edilmelidir.
+1. ~~**PR #159** (`task/158-p4-r4-operator-uat`) insan onayıyla `main`'e merge edilmelidir.~~ **Tamamlandı** (`691c026`).
+2. ~~**PR #161** (`task/160-excel-preview-transfer`) insan onayıyla `main`'e merge edilmelidir.~~ **Tamamlandı** (`9f1d4e6`).
 3. Bu uzlaştırma **Draft PR**'ı (Issue #162) insan onayıyla `main`'e merge edilmelidir (veya Issue #66 karar kaydına referanslanmalıdır).
 4. Merge sonrası `origin/main` üzerinde hedefli regresyon testlerinin (`pytest` + `start_local.py` sağlık kontrolü) temiz geçtiği doğrulanmalıdır.
 

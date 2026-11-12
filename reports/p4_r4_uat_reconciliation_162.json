@@ -7,14 +7,16 @@
       "branch": "task/158-p4-r4-operator-uat",
       "head_sha": "74cbe6ff5c8f76906ce91d19cdc2fcadfedf434f",
       "base": "main",
-      "merged": false,
+      "merged": true,
+      "merge_commit": "691c0263fac998e363e284649222516577f79f7f",
       "automated_check": "45 passed, 1 warning in 18.70s"
     },
     "pr_161": {
       "branch": "task/160-excel-preview-transfer",
       "head_sha": "d74e31d0767b74c1c5d0f6c9eecb4ebfe8fec637",
       "base": "main",
-      "merged": false,
+      "merged": true,
+      "merge_commit": "9f1d4e663702559767a98d24991d681c68e78745",
       "automated_check": "38 passed, 1 warning in 18.78s; node --check PASS"
     }
   },
