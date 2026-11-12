@@ -109,7 +109,7 @@ async function approveProduction(){
   $('targets').value=data.machines.map(x=>x.name).join(',');
   $('entities').value=data.jobs.map(x=>x.name).join(',');
   for(const job of data.jobs)for(const [machine,duration] of Object.entries(job.processing_times))matrixValues[SCHED+'|'+job.name+'|'+machine]=String(duration);
-  productionEntryMode='manual';clearProductionPreview();drawGrid();syncProductionEntry();
+  productionEntryMode='manual';clearProductionPreview();drawGrid(false);syncProductionEntry();invalidateDraft();
   status('work-status','Dosya verileri düzenlenebilir forma aktarıldı. Problemi Doğrula düğmesine basın.');
 }
 $('production-entry-manual').addEventListener('click',()=>productionEntry('manual'));
