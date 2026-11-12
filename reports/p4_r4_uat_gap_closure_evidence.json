@@ -1,0 +1,150 @@
+{
+  "evidence_id": "P4_R4_UAT_GAP_CLOSURE_ON_PR156",
+  "issue": 158,
+  "related_issues": [
+    66,
+    96,
+    155,
+    157
+  ],
+  "evidence_kind": "AUTOMATED_AGENT_VERIFICATION",
+  "human_uat_status": "PARTIAL_WITH_HUMAN_REQUIRED_STEPS",
+  "git_sha": "d611a281e3a12d1d3571d24a2e48917cf44dd937",
+  "timestamp_utc": "2026-11-12T10:31:35.442328+00:00",
+  "results": {
+    "UAT-01": {
+      "status": "AUTOMATED_PASS",
+      "version": "QIT Solver 0.1.0",
+      "health_http": 200,
+      "health_body": {
+        "status": "ok",
+        "service": "qit-solver"
+      },
+      "listener_lines": 1,
+      "loopback_only": true
+    },
+    "UAT-02": {
+      "status": "AUTOMATED_PASS",
+      "http": 200,
+      "elapsed_s": 0.124,
+      "validation_status": "VALID",
+      "objective_name": "makespan",
+      "objective_value": 260,
+      "solver_status": "OPTIMAL",
+      "proven_optimality_status": "PROVEN_OPTIMAL"
+    },
+    "UAT-03": {
+      "status": "AUTOMATED_PASS",
+      "B": {
+        "http": 200,
+        "objective_value": 170.0,
+        "solver_status": "OPTIMAL"
+      },
+      "C": {
+        "http": 200,
+        "objective_value": 105.0,
+        "solver_status": "OPTIMAL"
+      },
+      "D": {
+        "http": 200,
+        "objective_name": "min_weighted_tardiness",
+        "objective_value": 30.0,
+        "solver_status": "OPTIMAL"
+      }
+    },
+    "UAT-05_API": {
+      "status": "AUTOMATED_PASS",
+      "F": {
+        "http": 400,
+        "code": "INVALID_PROBLEM",
+        "message": "Precedence cycle detected: OP_1 -> OP_2 -> OP_3 -> OP_1"
+      },
+      "G": {
+        "http": 400,
+        "code": "INVALID_PROBLEM",
+        "message": "Missing setup time transition from 'FAMILY_B' to 'FAMILY_A'"
+      }
+    },
+    "UAT-06_API": {
+      "status": "AUTOMATED_PASS",
+      "http": 200,
+      "elapsed_s": 1.17,
+      "validation_status": "VALID",
+      "solver_status": "FEASIBLE",
+      "proven_optimality_status": "FEASIBLE",
+      "optimality_gap": 3522.0,
+      "objective_value": 3552.0
+    },
+    "UAT-09_API": {
+      "status": "AUTOMATED_PASS",
+      "http": 200,
+      "objective_before": 260,
+      "objective_after": 630,
+      "direction": "worsened"
+    },
+    "UAT-11_API": {
+      "status": "AUTOMATED_PASS",
+      "http": 422,
+      "code": "NO_FEASIBLE_SCHEDULE",
+      "message": "Tam arama uygulanabilir çizelge bulamadı."
+    },
+    "UAT-15": {
+      "status": "AUTOMATED_PASS",
+      "workers_after_disconnect": 0,
+      "after_http": 200,
+      "after_objective_value": 260
+    },
+    "UAT-12": {
+      "status": "AUTOMATED_PASS",
+      "first": {
+        "http": 200,
+        "elapsed_s": 4.187,
+        "status": "FEASIBLE"
+      },
+      "second": {
+        "http": 503,
+        "code": "solver_busy"
+      },
+      "after": {
+        "http": 200,
+        "objective_value": 260
+      }
+    },
+    "UAT-13": {
+      "status": "AUTOMATED_PASS",
+      "http": 504,
+      "elapsed_s": 2.011,
+      "code": "solver_timeout",
+      "details": {
+        "status": "TIMEOUT"
+      },
+      "workers_after": 0
+    },
+    "UAT-14": {
+      "status": "AUTOMATED_PASS",
+      "cp_sat_128mib": {
+        "http": 200,
+        "elapsed_s": 0.134,
+        "validation_status": "VALID",
+        "objective_value": 260
+      },
+      "quantum_local_128mib": {
+        "http": 200,
+        "elapsed_s": 0.109,
+        "validation_status": "VALID",
+        "objective_value": 21.0
+      },
+      "cp_sat_96mib_memory_limit": {
+        "returncode": 127,
+        "kind": null,
+        "memory_marker_in_stderr": true,
+        "mapped_http": 507
+      }
+    },
+    "UAT-16": {
+      "status": "AUTOMATED_PASS",
+      "responses_scanned": 15,
+      "leaks_found": {}
+    }
+  }
+}
