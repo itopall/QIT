@@ -5,7 +5,7 @@
   "reviewed_prs": {
     "pr_159": {
       "branch": "task/158-p4-r4-operator-uat",
-      "head_sha": "8fc0a7823e2d4eae1974c0c832b3e7469de80365",
+      "head_sha": "74cbe6ff5c8f76906ce91d19cdc2fcadfedf434f",
       "base": "main",
       "merged": false,
       "automated_check": "45 passed, 1 warning in 18.70s"
@@ -36,9 +36,9 @@
     "UAT-11": {"automated": "AUTOMATED_PASS", "human": "OPERATOR_REPORTED", "evidence": "Web -5 rejected + 2a95a30 API JSON"},
     "UAT-12": {"automated": "AUTOMATED_PASS", "human": "PASS_ARCHIVED_LOG", "evidence": "2a95a30 uat_12_server.log + d611a28"},
     "UAT-13": {"automated": "AUTOMATED_PASS", "human": "PASS_ARCHIVED_LOG", "evidence": "2a95a30 uat_13_server.log + d611a28"},
-    "UAT-14": {"automated": "AUTOMATED_PASS", "human": "SUPERSEDED_BY_PR156", "evidence": "d611a28 128 MiB -> 200 VALID, 96 MiB -> 507"},
+    "UAT-14": {"automated": "AUTOMATED_PASS", "human": "SUPERSEDED_BY_PR156", "evidence": "d611a28 live HTTP 128 MiB -> 200 VALID; direct qit_solver.http_worker subprocess 96 MiB + script mapped_http: 507 (not a live HTTP response)"},
     "UAT-15": {"automated": "AUTOMATED_PASS", "human": "PASS_UNREDACTED_LOG", "remaining": "Verify redacted log copy"},
     "UAT-16": {"automated": "AUTOMATED_PASS", "human": "HUMAN_REQUIRED", "remaining": "Verify redacted log and loopback listener"},
-    "UAT-17": {"automated": "UNVERIFIED", "human": "OPERATOR_REPORTED", "remaining": "Permanent uat_17_rollback.log file not archived"}
+    "UAT-17": {"automated": "UNVERIFIED", "human": "OPERATOR_REPORTED", "remaining": "Permanent uat_17_rollback.log file not archived; PR #159 (74cbe6f) updated UAT-17 guide to verify git status --short before non-force git worktree remove"}
   }
 }

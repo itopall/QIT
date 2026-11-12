@@ -2,7 +2,7 @@
 
 - **İlgili Kayıtlar:** [Issue #162](https://github.com/itopall/QIT/issues/162) (UAT uzlaştırma), [Issue #66](https://github.com/itopall/QIT/issues/66) (pilot kapısı — **OPEN / `CONDITIONAL`**), [Issue #158](https://github.com/itopall/QIT/issues/158) (son UAT karar paketi), [Issue #160](https://github.com/itopall/QIT/issues/160) (UAT-04 Excel/CSV aktarım hatası)
 - **İncelenen PR'lar:**
-  - [PR #159](https://github.com/itopall/QIT/pull/159) (`task/158-p4-r4-operator-uat`, `8fc0a78`, base `main` `d611a28` — **Draft / Merge Edilmedi**)
+  - [PR #159](https://github.com/itopall/QIT/pull/159) (`task/158-p4-r4-operator-uat`, `74cbe6f`, base `main` `d611a28` — **Draft / Merge Edilmedi**)
   - [PR #161](https://github.com/itopall/QIT/pull/161) (`task/160-excel-preview-transfer`, `d74e31d`, base `main` `d611a28` — **Draft / Merge Edilmedi**)
 - **Taban `origin/main` SHA:** `d611a281e3a12d1d3571d24a2e48917cf44dd937`
 - **Genel Pilot Durumu:** **`CONDITIONAL`** *(İnsan onayı olmadan `READY` ilan edilmez; Issue #66 `OPEN` kalır)*
@@ -14,7 +14,7 @@
 
 ## 1. PR #159 ve PR #161 Teknik İnceleme Özeti
 
-### PR #159 (`8fc0a78` — `task/158-p4-r4-operator-uat`)
+### PR #159 (`74cbe6f` — `task/158-p4-r4-operator-uat`)
 - **Değişen Dosyalar:** `docs/PILOT_FINAL_HUMAN_UAT_CHECKLIST_TR.md`, `docs/PILOT_SINGLE_OPERATOR_UAT_TR.md`, `reports/p4_r4_uat_gap_closure_evidence.json`, `scripts/generate_p4_r4_uat_evidence.py`.
 - **Doğrulama:** `python3 -m pytest -q tests/test_p4_r3_single_operator_uat.py tests/test_http_worker_reliability.py tests/test_p4_s4_operator_gantt_whatif.py -p no:cacheprovider` → **45 passed, 1 warning in 18.70s**.
 - **Kanıt Üretimi Güvenilirliği:** `scripts/generate_p4_r4_uat_evidence.py` gerçek `scripts/start_local.py` Uvicorn sunucusunu geçici portlar üzerinde izole ortam değişkenleriyle başlatıp UAT-01, 02, 03, 05_API, 06_API, 09_API, 11_API, 12 (`MAX_ACTIVE=1` → 503), 13 (`TIMEOUT_SECONDS=2` → 504), 14 (`128 MiB` CP-SAT & `quantum_local` → `200 VALID`), 15 (gerçek soket kesmesi → `0` artık worker + sonraki `200`) ve 16 (`15` yanıtta `0` traceback/`/home/` sızıntısı) adımlarını çalıştırmaktadır. `UAT-14` alt sınır (`96 MiB`) `507` kontrolü, `ExecutionConfig` en az `128 MiB` zorunluluğu nedeniyle doğrudan `qit_solver.http_worker` alt-süreciyle doğrulanmıştır (`mapped_http: 507`).
@@ -27,7 +27,7 @@
   - `chooseWorkflow()` ve `#family` change (`app.js`): `matrixValues` ve `capacityValues` sıfırlandıktan sonra `drawGrid(false)` çağrılır; iş akışı veya problem ailesi değişiminde eski DOM sızıntısı önlenir.
   - `example()` (`app.js`): Çağrı öncesi `#capacities` ve `#matrix` DOM'unu zaten temizlediği için mevcut davranış korunur.
   - `#entities`, `#targets` (`input`) ve `#drop` (`change`) (`app.js`): Varsayılan `drawGrid(true)` ile `saveGrid()` çalışmaya devam eder; kullanıcının elle girdiği hücre değerleri satır/sütun eklerken korunur.
-- **Entegrasyon ve Çakışma:** PR #159 ve PR #161 tamamen ayrık dosyalara dokunmaktadır (`base: main` `d611a28`, `mergeable_state: clean`).
+- **Entegrasyon ve Çakışma:** Her üç PR da `origin/main` (`d611a28`) tabanına karşı tekil olarak `mergeable_state: clean` durumundadır. Ancak PR #159 (`74cbe6f`) içine `tests/test_production_import_web.py` manuel matris Playwright testi eklendiği için, PR #159 ve PR #161'in her ikisi de `tests/test_production_import_web.py` dosyasının sonuna test eklemektedir; biri merge edildikten sonra diğeri için bu test dosyasında basit bir birleştirme gerekir. PR #163 diğer iki PR ile ayrık dosyalara dokunmaktadır.
 
 ---
 
@@ -48,10 +48,10 @@
 | **UAT-11** | `AUTOMATED_PASS` (Web + API E `422`) | `OPERATOR_REPORTED` (Web) + `PASS` (API `uat_11_e.json`) | Negatif işlem süresi `-5` Türkçe hata mesajıyla reddedildi |
 | **UAT-12** | `AUTOMATED_PASS` (`d611a28`, `503` + kurtarma) | `PASS` (`2a95a30` `uat_12_server.log`) | Sunucu logu + `d611a28` otomatik kanıtı mevcut |
 | **UAT-13** | `AUTOMATED_PASS` (`d611a28`, `504` + `0` worker) | `PASS` (`2a95a30` `uat_13_server.log`) | Sunucu logu + `d611a28` otomatik kanıtı mevcut |
-| **UAT-14** | `AUTOMATED_PASS` (`d611a28`, `128 MiB -> 200`, `96 MiB -> 507`) | Tarihsel `2a95a30` (`uat_14_server.log`) | PR #156 ile yeni `128 MiB -> 200 VALID` davranışı otomatik doğrulandı |
+| **UAT-14** | `AUTOMATED_PASS` (gerçek HTTP `128 MiB -> 200 VALID`; doğrudan `http_worker` alt süreci `96 MiB` + betik eşlemesi `mapped_http: 507`) | Tarihsel `2a95a30` (`uat_14_server.log`) | PR #156 ile yeni `128 MiB -> 200 VALID` davranışı gerçek HTTP sunucusunda doğrulandı; `96 MiB -> 507` gerçek HTTP yanıtı değil `http_worker` alt süreci ve betik eşlemesidir (`ExecutionConfig >= 128 MiB`) |
 | **UAT-15** | `AUTOMATED_PASS` (`d611a28`, `0` worker + `200`) | `PASS_UNREDACTED` (`uat_15_server.log`) | **Redakte edilmiş log kopyası henüz kullanıcı tarafından doğrulanmadı** |
 | **UAT-16** | `AUTOMATED_PASS` (`15` yanıt, `0` sızıntı) | `HUMAN_REQUIRED` | Redakte edilmiş paylaşım logu ve `ss` kontrolü kullanıcı tarafından henüz teyit edilmedi |
-| **UAT-17** | `UNVERIFIED` (yalnız izole dry-run) | `OPERATOR_REPORTED` (kaldırma tamam) | Sunucu `Ctrl+C` ile durdu, port 8000 boş, `main` temiz, `uat-160-verification` worktree kaldırıldı; **kalıcı `uat_17_rollback.log` kanıt dosyası eksik** |
+| **UAT-17** | `UNVERIFIED` (yalnız izole dry-run) | `OPERATOR_REPORTED` (kaldırma tamam) | Sunucu `Ctrl+C` ile durdu, port 8000 boş, `main` temiz, `uat-160-verification` worktree kaldırıldı; PR #159 (`74cbe6f`) rehberinde `--force` kaldırılarak `git status --short` + `--force` olmadan `git worktree remove` talimatına geçildi; **kalıcı `uat_17_rollback.log` kanıt dosyası eksik** |
 
 ---
 
