@@ -1,0 +1,44 @@
+{
+  "reconciliation_id": "P4_R4_UAT_RECONCILIATION_ISSUE_162",
+  "issue": 162,
+  "related_issues": [66, 158, 160],
+  "reviewed_prs": {
+    "pr_159": {
+      "branch": "task/158-p4-r4-operator-uat",
+      "head_sha": "8fc0a7823e2d4eae1974c0c832b3e7469de80365",
+      "base": "main",
+      "merged": false,
+      "automated_check": "45 passed, 1 warning in 18.70s"
+    },
+    "pr_161": {
+      "branch": "task/160-excel-preview-transfer",
+      "head_sha": "d74e31d0767b74c1c5d0f6c9eecb4ebfe8fec637",
+      "base": "main",
+      "merged": false,
+      "automated_check": "38 passed, 1 warning in 18.78s; node --check PASS"
+    }
+  },
+  "origin_main_sha": "d611a281e3a12d1d3571d24a2e48917cf44dd937",
+  "pilot_gate_status": "CONDITIONAL",
+  "issue_66_state": "OPEN",
+  "operator_tested_ref": "PR #161 (d74e31d) — origin/main (d611a28) differs until merged",
+  "uat_matrix": {
+    "UAT-01": {"automated": "AUTOMATED_PASS", "human": "PASS_ARCHIVED_LOG", "evidence": "2a95a30 uat_01_start.log + d611a28"},
+    "UAT-02": {"automated": "AUTOMATED_PASS", "human": "UNVERIFIED", "evidence": "d611a28 API"},
+    "UAT-03": {"automated": "AUTOMATED_PASS", "human": "UNVERIFIED", "evidence": "d611a28 API"},
+    "UAT-04": {"automated": "AUTOMATED_PASS", "human": "OPERATOR_REPORTED", "evidence": "PR #161 d74e31d; no archived PNG"},
+    "UAT-05": {"automated": "AUTOMATED_PASS", "human": "OPERATOR_REPORTED", "evidence": "Web wrong_header observed; no archived PNG"},
+    "UAT-06": {"automated": "AUTOMATED_PASS", "human": "OPERATOR_REPORTED", "evidence": "Web VALID makespan=9 observed; no archived PNG"},
+    "UAT-07": {"automated": "AUTOMATED_PASS", "human": "PARTIAL_OPERATOR_REPORTED", "remaining": "Confirm visible focus highlight on Tab navigation"},
+    "UAT-08": {"automated": "AUTOMATED_PASS", "human": "OPERATOR_REPORTED", "evidence": "Opened in LibreOffice Calc; CSV not archived"},
+    "UAT-09": {"automated": "AUTOMATED_PASS", "human": "OPERATOR_REPORTED", "evidence": "Web CNC-1 disabled makespan=10 + 2a95a30 API JSON"},
+    "UAT-10": {"automated": "AUTOMATED_PASS", "human": "PARTIAL_OPERATOR_REPORTED", "remaining": "Byte-for-byte cmp of baseline vs restored CSV"},
+    "UAT-11": {"automated": "AUTOMATED_PASS", "human": "OPERATOR_REPORTED", "evidence": "Web -5 rejected + 2a95a30 API JSON"},
+    "UAT-12": {"automated": "AUTOMATED_PASS", "human": "PASS_ARCHIVED_LOG", "evidence": "2a95a30 uat_12_server.log + d611a28"},
+    "UAT-13": {"automated": "AUTOMATED_PASS", "human": "PASS_ARCHIVED_LOG", "evidence": "2a95a30 uat_13_server.log + d611a28"},
+    "UAT-14": {"automated": "AUTOMATED_PASS", "human": "SUPERSEDED_BY_PR156", "evidence": "d611a28 128 MiB -> 200 VALID, 96 MiB -> 507"},
+    "UAT-15": {"automated": "AUTOMATED_PASS", "human": "PASS_UNREDACTED_LOG", "remaining": "Verify redacted log copy"},
+    "UAT-16": {"automated": "AUTOMATED_PASS", "human": "HUMAN_REQUIRED", "remaining": "Verify redacted log and loopback listener"},
+    "UAT-17": {"automated": "UNVERIFIED", "human": "OPERATOR_REPORTED", "remaining": "Permanent uat_17_rollback.log file not archived"}
+  }
+}
