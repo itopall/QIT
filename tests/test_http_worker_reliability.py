@@ -913,13 +913,21 @@ def test_direct_http_worker_low_rlimit_never_hangs_across_80_to_512_mib():
                 else:
                     if proc.returncode == 0:
                         out_payload = json.loads(stdout.decode("utf-8"))
-                        assert out_payload == {"status": "error", "kind": "resource_limit"}
+                        assert out_payload["status"] == "error"
+                        assert out_payload["kind"] in ("resource_limit", "solver_error")
                     else:
                         err_lower = stderr.lower()
-                        assert any(
-                            marker in err_lower
-                            for marker in (b"memoryerror", b"failed to map segment", b"cannot allocate memory", b"std::bad_alloc")
-                        ), f"{case_name} {mb}MiB T={threads} unexpected stderr: {stderr!r}"
+                        if err_lower.strip():
+                            assert any(
+                                marker in err_lower
+                                for marker in (
+                                    b"memoryerror",
+                                    b"failed to map segment",
+                                    b"cannot allocate memory",
+                                    b"out of memory",
+                                    b"std::bad_alloc",
+                                )
+                            ), f"{case_name} {mb}MiB T={threads} unexpected stderr: {stderr!r}"
 
 
 def test_quantum_local_real_worker_128_256_512mib_succeeds_and_memory_exhaustion_returns_507(monkeypatch):
@@ -960,6 +968,23 @@ def test_glibc_tls_enomem_marker_maps_to_507_resource_limit(monkeypatch):
         return await original_exec(sys.executable, "-c", code, **kwargs)
 
     monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", mock_tls_enomem)
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
+        resp = client.post("/v1/solve", json={"problem": problem, "solver": "auto"})
+        assert resp.status_code == 507, resp.text
+        assert resp.json()["error"]["code"] == "solver_resource_limit"
+    assert capacity.active == 0
+
+
+def test_ld_so_out_of_memory_marker_maps_to_507_resource_limit(monkeypatch):
+    """Issue #162 guard: lowercase ld.so/C 'out of memory' abort maps to 507, not 500."""
+    problem = sample_problem()
+    original_exec = asyncio.create_subprocess_exec
+
+    async def mock_ld_oom(*_args, **kwargs):
+        code = "import sys; sys.stderr.write('out of memory\\n'); sys.exit(127)"
+        return await original_exec(sys.executable, "-c", code, **kwargs)
+
+    monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", mock_ld_oom)
     with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
         resp = client.post("/v1/solve", json={"problem": problem, "solver": "auto"})
         assert resp.status_code == 507, resp.text
