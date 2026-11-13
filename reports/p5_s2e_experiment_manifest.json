@@ -1,0 +1,1693 @@
+{
+  "arms": [
+    {
+      "cell_list": [
+        {
+          "band": "LOW",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_low_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_low_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "classical_heuristic",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_low_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "adaptive_lns",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_low_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_low_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_low_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "classical_heuristic",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_low_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "adaptive_lns",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_low_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_low_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_low_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "classical_heuristic",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_low_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "adaptive_lns",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_low_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "core_low"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_med_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_med_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "classical_heuristic",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_med_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "adaptive_lns",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_med_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_med_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_med_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "classical_heuristic",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_med_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "adaptive_lns",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_med_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_med_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_med_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "classical_heuristic",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_med_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "adaptive_lns",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_med_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "core_med"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_high_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_high_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "classical_heuristic",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_high_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "adaptive_lns",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_high_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_high_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_high_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "classical_heuristic",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_high_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "adaptive_lns",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_high_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_high_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_high_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "classical_heuristic",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_high_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "adaptive_lns",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_high_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "core_high"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_large_med_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_med_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "classical_heuristic",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_med_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "adaptive_lns",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_large_med_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_large_med_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_med_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "classical_heuristic",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_med_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "adaptive_lns",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_large_med_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_large_med_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_med_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "classical_heuristic",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_med_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "adaptive_lns",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_large_med_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "large_med"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_large_high_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_high_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "classical_heuristic",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_high_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "adaptive_lns",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_large_high_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_large_high_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_high_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "classical_heuristic",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_high_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "adaptive_lns",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_large_high_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_large_high_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_high_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "classical_heuristic",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_high_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "adaptive_lns",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_large_high_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "large_high"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_xl_med_s42",
+          "n_tasks": 20,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_xl_med_s42",
+          "n_tasks": 20,
+          "seed": 42,
+          "solver": "classical_heuristic",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_xl_med_s42",
+          "n_tasks": 20,
+          "seed": 42,
+          "solver": "adaptive_lns",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_xl_med_s42",
+          "n_tasks": 20,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_xl_med_s101",
+          "n_tasks": 20,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_xl_med_s101",
+          "n_tasks": 20,
+          "seed": 101,
+          "solver": "classical_heuristic",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_xl_med_s101",
+          "n_tasks": 20,
+          "seed": 101,
+          "solver": "adaptive_lns",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_xl_med_s101",
+          "n_tasks": 20,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_xl_med_s20261104",
+          "n_tasks": 20,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_xl_med_s20261104",
+          "n_tasks": 20,
+          "seed": 20261104,
+          "solver": "classical_heuristic",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_xl_med_s20261104",
+          "n_tasks": 20,
+          "seed": 20261104,
+          "solver": "adaptive_lns",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_xl_med_s20261104",
+          "n_tasks": 20,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "xl_med"
+        }
+      ],
+      "cells": 72,
+      "name": "A_core",
+      "paired_reference": "cp_sat",
+      "purpose": "CP-SAT / klasik sezgisel / adaptive_lns / lns_qaoa — S2-d varsayılan bütçeleriyle",
+      "runs": 360,
+      "solvers": [
+        "cp_sat",
+        "classical_heuristic",
+        "adaptive_lns",
+        "lns_qaoa"
+      ],
+      "status": "PLANNED_HEAVY",
+      "tiers": [
+        "core_low",
+        "core_med",
+        "core_high",
+        "large_med",
+        "large_high",
+        "xl_med"
+      ]
+    },
+    {
+      "cell_list": [
+        {
+          "band": "LOW",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_low_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_low_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "adaptive_lns_matched",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_low_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_low_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_low_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "adaptive_lns_matched",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_low_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_low_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_low_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "adaptive_lns_matched",
+          "tier": "core_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_low_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "core_low"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_med_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_med_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "adaptive_lns_matched",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_med_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_med_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_med_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "adaptive_lns_matched",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_med_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_med_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_med_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "adaptive_lns_matched",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_med_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "core_med"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_high_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_high_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "adaptive_lns_matched",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_high_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_high_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_high_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "adaptive_lns_matched",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_high_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_high_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_high_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "adaptive_lns_matched",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_high_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "core_high"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_large_med_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_med_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "adaptive_lns_matched",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_large_med_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_large_med_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_med_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "adaptive_lns_matched",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_large_med_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_large_med_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_med_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "adaptive_lns_matched",
+          "tier": "large_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_large_med_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "large_med"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_large_high_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_high_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "adaptive_lns_matched",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_large_high_s42",
+          "n_tasks": 14,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_large_high_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_high_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "adaptive_lns_matched",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_large_high_s101",
+          "n_tasks": 14,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_large_high_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_large_high_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "adaptive_lns_matched",
+          "tier": "large_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_large_high_s20261104",
+          "n_tasks": 14,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "large_high"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_xl_med_s42",
+          "n_tasks": 20,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_xl_med_s42",
+          "n_tasks": 20,
+          "seed": 42,
+          "solver": "adaptive_lns_matched",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_xl_med_s42",
+          "n_tasks": 20,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_xl_med_s101",
+          "n_tasks": 20,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_xl_med_s101",
+          "n_tasks": 20,
+          "seed": 101,
+          "solver": "adaptive_lns_matched",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_xl_med_s101",
+          "n_tasks": 20,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_xl_med_s20261104",
+          "n_tasks": 20,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_xl_med_s20261104",
+          "n_tasks": 20,
+          "seed": 20261104,
+          "solver": "adaptive_lns_matched",
+          "tier": "xl_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_xl_med_s20261104",
+          "n_tasks": 20,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "xl_med"
+        }
+      ],
+      "cells": 54,
+      "name": "A2_matched_lns",
+      "paired_reference": "cp_sat",
+      "purpose": "lns_qaoa vs adaptive_lns_matched: AYNI başlangıç, politika, k ve adım; fark yalnız alt-çözücü",
+      "runs": 270,
+      "solvers": [
+        "cp_sat",
+        "adaptive_lns_matched",
+        "lns_qaoa"
+      ],
+      "status": "PLANNED_HEAVY",
+      "tiers": [
+        "core_low",
+        "core_med",
+        "core_high",
+        "large_med",
+        "large_high",
+        "xl_med"
+      ]
+    },
+    {
+      "cell_list": [
+        {
+          "band": "LOW",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_small_low_s42",
+          "n_tasks": 4,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "small_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_small_low_s42",
+          "n_tasks": 4,
+          "seed": 42,
+          "solver": "classical_heuristic",
+          "tier": "small_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "shots",
+          "instance_id": "ra_s2e_small_low_s42",
+          "n_tasks": 4,
+          "seed": 42,
+          "solver": "quantum_local",
+          "tier": "small_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_small_low_s101",
+          "n_tasks": 4,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "small_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_small_low_s101",
+          "n_tasks": 4,
+          "seed": 101,
+          "solver": "classical_heuristic",
+          "tier": "small_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "shots",
+          "instance_id": "ra_s2e_small_low_s101",
+          "n_tasks": 4,
+          "seed": 101,
+          "solver": "quantum_local",
+          "tier": "small_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_small_low_s20261104",
+          "n_tasks": 4,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "small_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_small_low_s20261104",
+          "n_tasks": 4,
+          "seed": 20261104,
+          "solver": "classical_heuristic",
+          "tier": "small_low"
+        },
+        {
+          "band": "LOW",
+          "budget_kind": "shots",
+          "instance_id": "ra_s2e_small_low_s20261104",
+          "n_tasks": 4,
+          "seed": 20261104,
+          "solver": "quantum_local",
+          "tier": "small_low"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_small_high_s42",
+          "n_tasks": 4,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "small_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_small_high_s42",
+          "n_tasks": 4,
+          "seed": 42,
+          "solver": "classical_heuristic",
+          "tier": "small_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "shots",
+          "instance_id": "ra_s2e_small_high_s42",
+          "n_tasks": 4,
+          "seed": 42,
+          "solver": "quantum_local",
+          "tier": "small_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_small_high_s101",
+          "n_tasks": 4,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "small_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_small_high_s101",
+          "n_tasks": 4,
+          "seed": 101,
+          "solver": "classical_heuristic",
+          "tier": "small_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "shots",
+          "instance_id": "ra_s2e_small_high_s101",
+          "n_tasks": 4,
+          "seed": 101,
+          "solver": "quantum_local",
+          "tier": "small_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_small_high_s20261104",
+          "n_tasks": 4,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "small_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_small_high_s20261104",
+          "n_tasks": 4,
+          "seed": 20261104,
+          "solver": "classical_heuristic",
+          "tier": "small_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "shots",
+          "instance_id": "ra_s2e_small_high_s20261104",
+          "n_tasks": 4,
+          "seed": 20261104,
+          "solver": "quantum_local",
+          "tier": "small_high"
+        }
+      ],
+      "cells": 18,
+      "name": "B_quantum_small",
+      "paired_reference": "cp_sat",
+      "purpose": "quantum_local ≤16 qubit küçük-problem kolu (n=4); aynı örneklerde CP-SAT ve klasik",
+      "runs": 90,
+      "solvers": [
+        "cp_sat",
+        "classical_heuristic",
+        "quantum_local"
+      ],
+      "status": "PLANNED_SMALL",
+      "tiers": [
+        "small_low",
+        "small_high"
+      ]
+    },
+    {
+      "cell_list": [
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_med_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_med_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "adaptive_lns",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_med_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_med_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_med_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "adaptive_lns",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_med_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_med_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_med_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "adaptive_lns",
+          "tier": "core_med"
+        },
+        {
+          "band": "MED",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_med_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "core_med"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_high_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "cp_sat",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_high_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "adaptive_lns",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_high_s42",
+          "n_tasks": 10,
+          "seed": 42,
+          "solver": "lns_qaoa",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_high_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "cp_sat",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_high_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "adaptive_lns",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_high_s101",
+          "n_tasks": 10,
+          "seed": 101,
+          "solver": "lns_qaoa",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "seconds",
+          "instance_id": "ra_s2e_core_high_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "cp_sat",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps",
+          "instance_id": "ra_s2e_core_high_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "adaptive_lns",
+          "tier": "core_high"
+        },
+        {
+          "band": "HIGH",
+          "budget_kind": "steps+shots",
+          "instance_id": "ra_s2e_core_high_s20261104",
+          "n_tasks": 10,
+          "seed": 20261104,
+          "solver": "lns_qaoa",
+          "tier": "core_high"
+        }
+      ],
+      "cells": 18,
+      "name": "C_walltime",
+      "paired_reference": "cp_sat",
+      "purpose": "Duvar-saati eşit kol (örn. her çözücüye 10 s). Adım/shot bütçesiyle EŞDEĞER DEĞİLDİR; ayrı rapor",
+      "runs": 90,
+      "solvers": [
+        "cp_sat",
+        "adaptive_lns",
+        "lns_qaoa"
+      ],
+      "status": "PROPOSED_NOT_RUN",
+      "tiers": [
+        "core_med",
+        "core_high"
+      ]
+    }
+  ],
+  "design": {
+    "budget_equivalence": "YOK — saniye/adım/shot birbirine çevrilmez",
+    "budgets": {
+      "adaptive_lns": {
+        "k": 4,
+        "kind": "steps",
+        "note": "S2-d varsayılanı (geriye uyumlu)",
+        "policy": "cross_resource_diverse",
+        "subsolver": "cp_sat(1 s, 1 worker)",
+        "value": 20
+      },
+      "adaptive_lns_matched": {
+        "k": 4,
+        "kind": "steps",
+        "note": "lns_qaoa ile aynı politika/adım; yalnız alt-çözücü farklı",
+        "policy": "high_cost_priority",
+        "subsolver": "cp_sat(1 s, 1 worker)",
+        "value": 8
+      },
+      "classical_heuristic": {
+        "kind": "steps",
+        "note": "max_restarts=5 × max_iterations=500 (RA kolu ile aynı)",
+        "value": 2500
+      },
+      "cp_sat": {
+        "kind": "seconds",
+        "note": "time_limit; kanıtlı OPTIMAL ise erken biter",
+        "num_workers": 1,
+        "value": 2.0
+      },
+      "lns_qaoa": {
+        "k": 4,
+        "kind": "steps+shots",
+        "policy": "high_cost_priority",
+        "shots": 1024,
+        "subsolver": "qaoa_p1 yerel simülatör",
+        "value": 8
+      },
+      "quantum_local": {
+        "kind": "shots",
+        "max_qubits": 16,
+        "note": "tek atış fixed strateji, onarımsız",
+        "value": 1024
+      }
+    },
+    "limits": [
+      "quantum_local ≤16 qubit, ≤1024 shot",
+      "lns_qaoa alt-problem ≤4 görev, ≤16 qubit",
+      "adaptive_lns n>k=4",
+      "RLIMIT_AS 512 MiB fail-closed (uygulanamazsa çözücü BAŞLATILMAZ)"
+    ],
+    "memory": {
+      "fail_closed": true,
+      "rlimit_as_mb": 512,
+      "thread_env": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1"
+      },
+      "timeout_max": 120.0,
+      "timeout_seconds": 30.0
+    },
+    "no_claims": "Kuantum avantajı, üretim hazırlığı veya ölçek iddiası yoktur; H4.2 hükmü üretilmez.",
+    "order_seed": 20261113,
+    "pairing": "instance_id (tier × seed) tüm kollarda aynı; deterministik çözücülerde tekrarlar örnek içinde medyanlanır, eşleştirilmiş fark örnek başına hesaplanır",
+    "repetitions": 5,
+    "run_order": "SEEDED_SHUFFLE, her koşu ayrı alt-süreç",
+    "seeds": [
+      42,
+      101,
+      20261104
+    ],
+    "statistics": [
+      "median",
+      "iqr",
+      "p95",
+      "paired_cost_diff_vs_cp_sat",
+      "success_rate",
+      "match_rate_vs_cp_sat",
+      "sign_test_p",
+      "bootstrap_ci_median_diff"
+    ],
+    "success_definition": "status ∈ {OPTIMAL, FEASIBLE} ∧ validation=VALID; zaman aşımı/OOM/hata başarısızdır",
+    "tiers": [
+      {
+        "band": "LOW",
+        "heavy": false,
+        "n": 4,
+        "name": "small_low"
+      },
+      {
+        "band": "HIGH",
+        "heavy": false,
+        "n": 4,
+        "name": "small_high"
+      },
+      {
+        "band": "LOW",
+        "heavy": false,
+        "n": 10,
+        "name": "core_low"
+      },
+      {
+        "band": "MED",
+        "heavy": false,
+        "n": 10,
+        "name": "core_med"
+      },
+      {
+        "band": "HIGH",
+        "heavy": false,
+        "n": 10,
+        "name": "core_high"
+      },
+      {
+        "band": "MED",
+        "heavy": true,
+        "n": 14,
+        "name": "large_med"
+      },
+      {
+        "band": "HIGH",
+        "heavy": true,
+        "n": 14,
+        "name": "large_high"
+      },
+      {
+        "band": "MED",
+        "heavy": true,
+        "n": 20,
+        "name": "xl_med"
+      }
+    ]
+  },
+  "issue": 166,
+  "manifest_sha256": "f4d0b9d1e83c61b9a19180752cc339ded9da6e7beaec70f41e4e6743a103c0c3",
+  "resource_estimate": {
+    "basis": "tahmindir; ölçülmemiş ağır katmanlar için ×2 katsayı varsayılmıştır",
+    "cpu": "1 çekirdek/koşu; N çekirdekte paralel koşu süreyi ≈N'e böler (ancak wall-time ölçümü bozulur → ayrı çalıştır)",
+    "disk": "< 5 MiB JSON/CSV/MD",
+    "peak_vmpeak_mb_per_run": "≈331 (lns_qaoa, S2-d ölçümü); RLIMIT_AS 512 MiB altında",
+    "sequential_hours": 0.94,
+    "sequential_seconds": 3390
+  },
+  "schema_version": "p5_s2e.v1",
+  "stage": "P5/S2-e",
+  "total_planned_runs_excluding_proposed": 720
+}
