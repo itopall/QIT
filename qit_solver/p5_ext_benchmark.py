@@ -22,6 +22,7 @@ değerlendirme adedi), ``budget_shots`` (kuantum shot). Ebeveyn tarafındaki ``t
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import sys
 import time
@@ -42,8 +43,13 @@ from qit_solver.p5_support import (
 )
 
 SOLVER_CP_SAT = pb.SOLVER_CP_SAT
+SOLVER_HEURISTIC = pb.SOLVER_HEURISTIC          # "classical_heuristic" (P5/S2-f: işçiye eklendi)
+SOLVER_LNS_MATCHED = "adaptive_lns_matched"     # P5/S2-f: lns_qaoa ile AYNI başlangıç/k/politika/adım; alt-çözücü CP-SAT
 OBJECTIVE_NAME = ra.OBJECTIVE_NAME
-EXT_SOLVERS: Tuple[str, ...] = (SOLVER_QUANTUM_LOCAL, SOLVER_LNS, SOLVER_LNS_QAOA)
+EXT_SOLVERS: Tuple[str, ...] = (SOLVER_QUANTUM_LOCAL, SOLVER_LNS, SOLVER_LNS_QAOA)  # S2-d kümesi (geriye uyumlu, değişmedi)
+S2F_SOLVERS: Tuple[str, ...] = (SOLVER_HEURISTIC, SOLVER_LNS_MATCHED)
+WORKER_SOLVERS: Tuple[str, ...] = (SOLVER_CP_SAT,) + EXT_SOLVERS + S2F_SOLVERS
+LNS_FAMILY: Tuple[str, ...] = (SOLVER_LNS, SOLVER_LNS_MATCHED, SOLVER_LNS_QAOA)
 
 GROUP_QUANTUM = "quantum_n4"
 GROUP_LNS = "lns_n10"
@@ -58,6 +64,9 @@ LNS_QAOA_STEP_BUDGET = 8      # lns_qaoa: QAOA komşuluğu ≈0.5 s → ≤8 ad�
 QUANTUM_SHOTS = 1024          # quantum_local ve lns_qaoa alt-problem başına toplam shot (≤ MAX_SHOTS)
 LNS_SUBSOLVER_TIME_LIMIT = 1.0
 LNS_QAOA_POLICY = "high_cost_priority"
+LNS_MATCHED_POLICY = LNS_QAOA_POLICY   # eşleştirilmiş LNS: lns_qaoa ile aynı komşuluk seçim politikası
+HEURISTIC_MAX_RESTARTS = ra.HEURISTIC_MAX_RESTARTS
+HEURISTIC_MAX_ITERATIONS = ra.HEURISTIC_MAX_ITERATIONS
 THREAD_ENV = {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
 SMOKE_REPETITIONS = 2
 
@@ -116,6 +125,15 @@ def preflight(solver: str, problem: Any, shots: int = QUANTUM_SHOTS) -> Tuple[st
     """(karar, gerekçe, qubit). CP-SAT için her zaman SUPPORTED; diğerleri ``check_extended_support`` ile."""
     if solver == SOLVER_CP_SAT:
         return SUPPORTED, "cp_sat referansı", NOT_APPLICABLE
+    if solver == SOLVER_HEURISTIC:
+        fam = getattr(problem, "problem_type", None)
+        if fam != PROBLEM_FAMILY_RESOURCE_ALLOCATION:
+            return NOT_SUPPORTED, f"classical_heuristic: problem türü {fam!r} kaynak atama değil.", NOT_APPLICABLE
+        return SUPPORTED, "classical_heuristic: kaynak atama; uygun (çalıştırılmadı).", NOT_APPLICABLE
+    if solver == SOLVER_LNS_MATCHED:
+        # Uygunluk kuralı adaptive_lns ile aynıdır (n > k=4); yalnız gerekçedeki ad değişir.
+        dec = check_extended_support(SOLVER_LNS, problem, neighborhood_size=LNS_NEIGHBORHOOD_SIZE)
+        return dec.decision, dec.reason.replace(SOLVER_LNS, SOLVER_LNS_MATCHED, 1), dec.qubits
     if solver == SOLVER_LNS_QAOA:
         names = worst_case_neighborhood(problem)
         dec = check_extended_support(
@@ -134,6 +152,16 @@ def budget_fields(solver: str, budget_seconds: float, shots: int = QUANTUM_SHOTS
     if solver == SOLVER_CP_SAT:
         return dict(budget_kind=BUDGET_KIND_SECONDS, budget_seconds=budget_seconds, budget_steps=NOT_APPLICABLE,
                     budget_shots=NOT_APPLICABLE, budget_detail=NOT_APPLICABLE)
+    if solver == SOLVER_HEURISTIC:
+        return dict(budget_kind=BUDGET_KIND_STEPS, budget_seconds=NOT_APPLICABLE,
+                    budget_steps=HEURISTIC_MAX_RESTARTS * HEURISTIC_MAX_ITERATIONS, budget_shots=NOT_APPLICABLE,
+                    budget_detail=ra.step_budget_detail(SOLVER_HEURISTIC))
+    if solver == SOLVER_LNS_MATCHED:
+        n = LNS_QAOA_STEP_BUDGET if steps is None else steps
+        return dict(budget_kind=BUDGET_KIND_STEPS, budget_seconds=NOT_APPLICABLE, budget_steps=n, budget_shots=NOT_APPLICABLE,
+                    budget_detail={"max_neighborhood_evaluations": n, "mode": "fixed_k4", "k": LNS_NEIGHBORHOOD_SIZE,
+                                   "policy": LNS_MATCHED_POLICY, "subsolver": "cp_sat",
+                                   "subsolver_time_limit_s": LNS_SUBSOLVER_TIME_LIMIT, "matched_to": SOLVER_LNS_QAOA})
     if solver == SOLVER_QUANTUM_LOCAL:
         return dict(budget_kind=BUDGET_KIND_NONE, budget_seconds=NOT_APPLICABLE, budget_steps=NOT_APPLICABLE,
                     budget_shots=shots, budget_detail={"quantum_strategy": "fixed", "p": 1, "shots": shots})
@@ -212,8 +240,20 @@ def _worker_main() -> int:
     return 0
 
 
+def _sha(obj: Any) -> str:
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def _alignment(initial_assignment: Dict[str, str], res: Any) -> Dict[str, Any]:
+    """LNS kolları için denetim izi: başlangıç çözümü, k ve seçilen komşuluk dizisi (eşleştirme kanıtı)."""
+    trace = [list(s.selected_tasks) for s in res.steps]
+    return {"initial_assignment_sha256": _sha(dict(initial_assignment)), "initial_objective": res.initial_objective,
+            "k_per_step": [s.neighborhood_size for s in res.steps], "neighborhood_trace": trace,
+            "neighborhood_trace_sha256": _sha(trace), "steps_executed": len(res.steps)}
+
+
 def _solve(spec: Dict[str, Any], out: Dict[str, Any]) -> None:
-    from qit_solver.adapter import CPSATSolverAdapter, QuantumLocalAdapter
+    from qit_solver.adapter import ClassicalHeuristicAdapter, CPSATSolverAdapter, QuantumLocalAdapter
     from qit_solver.classical_heuristic import solve_classical_heuristic
     from qit_solver.decomposition import run_adaptive_decomposition_harness, run_decomposition_harness
     from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolverExecutionError
@@ -244,21 +284,26 @@ def _solve(spec: Dict[str, Any], out: Dict[str, Any]) -> None:
     try:
         if solver == SOLVER_CP_SAT:
             cand = CPSATSolverAdapter().solve(problem, {"time_limit": budget, "random_seed": cfg.seed, "num_workers": 1})
+        elif solver == SOLVER_HEURISTIC:
+            cand = ClassicalHeuristicAdapter().solve(problem, {
+                "max_restarts": HEURISTIC_MAX_RESTARTS, "max_iterations_per_restart": HEURISTIC_MAX_ITERATIONS})
         elif solver == SOLVER_QUANTUM_LOCAL:
             cand = QuantumLocalAdapter().solve(problem, {
                 "seed": cfg.seed, "shots": shots, "quantum_strategy": "fixed", "enable_classical_repair": False})
         else:
             n_steps = int(steps if steps is not None else (LNS_STEP_BUDGET if solver == SOLVER_LNS else LNS_QAOA_STEP_BUDGET))
-            init = solve_classical_heuristic(problem)  # deterministik başlangıç çözümü
-            if solver == SOLVER_LNS:
+            init = solve_classical_heuristic(problem)  # deterministik başlangıç çözümü (üç LNS kolunda özdeş)
+            if solver in (SOLVER_LNS, SOLVER_LNS_MATCHED):
+                kw = {"base_policy": LNS_MATCHED_POLICY} if solver == SOLVER_LNS_MATCHED else {}  # adaptive_lns: S2-d varsayılanı
                 res = run_adaptive_decomposition_harness(
                     problem, dict(init.assignment), mode="fixed_k4", budget=n_steps, seed=cfg.seed, solver_type="cp_sat",
-                    solver_config={"time_limit": LNS_SUBSOLVER_TIME_LIMIT, "num_workers": 1, "seed": cfg.seed})
+                    solver_config={"time_limit": LNS_SUBSOLVER_TIME_LIMIT, "num_workers": 1, "seed": cfg.seed}, **kw)
             else:
                 res = run_decomposition_harness(
                     problem, dict(init.assignment), solver_type="qaoa", policy=LNS_QAOA_POLICY, budget=n_steps,
                     seed=cfg.seed, solver_config={"seed": cfg.seed})
-            out["steps_executed"] = res.neighborhoods_evaluated
+            out["steps_executed"] = len(res.steps)  # gerçekte değerlendirilen komşuluk (bütçeyi aşamaz)
+            out["alignment"] = _alignment(init.assignment, res)
             out["initial_objective"] = res.initial_objective
             out["moves_accepted"] = res.moves_accepted
             cand = CandidateAssignment(
@@ -297,7 +342,7 @@ def _solve(spec: Dict[str, Any], out: Dict[str, Any]) -> None:
         status = cstatus
         out["optimality_evidence"] = "PROVEN_MODEL_OPTIMUM" if status == "OPTIMAL" else "NOT_PROVEN"
     else:
-        status = "FEASIBLE"  # kuantum/LNS optimalite iddia etmez
+        status = "FEASIBLE"  # sezgisel/kuantum/LNS optimalite iddia etmez
         out["optimality_evidence"] = "NOT_PROVEN"
     out["status"] = status
     out["error_class"] = ERROR_NONE
@@ -341,6 +386,9 @@ def build_ext_record(cfg: Any, solver: str, repetition: int, budget_seconds: flo
     s1 = pb.build_record(cfg, solver, repetition, budget_seconds, raw)
     bf = budget_fields(solver, budget_seconds, shots, steps)
     steps_exec = payload.get("steps_executed", NOT_APPLICABLE if solver in (SOLVER_CP_SAT, SOLVER_QUANTUM_LOCAL) else NOT_MEASURED)
+    detail = bf["budget_detail"]
+    if isinstance(detail, dict) and isinstance(payload.get("alignment"), dict):
+        detail = {**detail, "alignment": payload["alignment"]}  # yalnız JSON; CSV sütunları değişmez
     notes = [n for n in (s1.notes, note, f"seed={cfg.seed}") if n]
     if payload.get("rlimit_error"):
         notes.append(f"RLIMIT_AS UYGULANAMADI: {payload['rlimit_error']}")
@@ -349,7 +397,7 @@ def build_ext_record(cfg: Any, solver: str, repetition: int, budget_seconds: flo
     s2 = pb.to_s2_record(
         s1, problem_family=PROBLEM_FAMILY_RESOURCE_ALLOCATION, budget_kind=bf["budget_kind"],
         budget_seconds=bf["budget_seconds"], peak_vm_mb=payload.get("peak_vm_mb_vmpeak", NOT_MEASURED) if payload.get("peak_vm_mb_vmpeak") is not None else NOT_MEASURED,
-        qubits=qubits, objective_name=OBJECTIVE_NAME, budget_detail=bf["budget_detail"], notes=" | ".join(notes))
+        qubits=qubits, objective_name=OBJECTIVE_NAME, budget_detail=detail, notes=" | ".join(notes))
     applied = payload.get("rlimit_applied_mb", NOT_MEASURED)
     return _to_d(s2, group=cfg.scale_tier, budget_steps=bf["budget_steps"], budget_shots=bf["budget_shots"],
                  steps_executed=steps_exec, rlimit_as_mb=applied if applied is not None else "NOT_APPLIED",
@@ -452,6 +500,8 @@ def run_ext_benchmark(
                 "cp_sat_seconds": budget_seconds,
                 "adaptive_lns_steps": steps.get(SOLVER_LNS, LNS_STEP_BUDGET),
                 "lns_qaoa_steps": steps.get(SOLVER_LNS_QAOA, LNS_QAOA_STEP_BUDGET),
+                "adaptive_lns_matched_steps": steps.get(SOLVER_LNS_MATCHED, LNS_QAOA_STEP_BUDGET),
+                "classical_heuristic_steps": HEURISTIC_MAX_RESTARTS * HEURISTIC_MAX_ITERATIONS,
                 "quantum_shots": shots,
                 "max_shots": MAX_SHOTS,
             },
