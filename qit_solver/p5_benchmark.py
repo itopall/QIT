@@ -18,6 +18,7 @@ import json
 import math
 import os
 import platform
+import random
 import signal
 import statistics
 import subprocess
@@ -41,6 +42,7 @@ SMOKE_TIERS: Tuple[str, ...] = ("small", "medium")
 SMOKE_SEEDS: Tuple[int, ...] = (42, 101, 20261104)
 SMOKE_REPETITIONS = 2
 SMOKE_BUDGET_SECONDS = 0.5  # "tight" bütçe
+DEFAULT_ORDER_SEED = 20261113  # koşu sırasını karıştıran sabit tohum (tekrarlanabilir)
 # Alt-süreç başlatma + içe aktarma payı; çözücü bütçesinin üstüne eklenir.
 DEFAULT_GRACE_SECONDS = 10.0
 SMALL_SAMPLE_THRESHOLD = 100  # n < 100 ise p95 kararlı bir kuyruk tahmini değildir (n < 20 ise p95 = maksimum)
@@ -57,7 +59,7 @@ CSV_COLUMNS: Tuple[str, ...] = (
     "schema_version", "run_id", "instance_id", "scale_tier", "seed", "solver", "repetition",
     "budget_seconds", "objective_name", "status", "objective", "best_bound", "optimality_gap",
     "optimality_evidence", "validation_status", "wall_seconds", "solve_seconds",
-    "cpu_user_seconds", "cpu_system_seconds", "peak_rss_mb", "memory_scope",
+    "cpu_user_seconds", "cpu_system_seconds", "peak_rss_mb", "memory_scope", "execution_order",
     "error_class", "error_message", "exit_code", "notes",
 )
 
@@ -90,6 +92,7 @@ class RunRecord:
     error_message: Optional[str]
     exit_code: Any
     notes: str = ""
+    execution_order: int = 0     # 1-tabanlı gerçek yürütme sırası (karıştırılmış plan)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -248,7 +251,7 @@ def run_isolated(
     """Tek koşuyu ayrı alt-süreçte çalıştırır.
 
     Döner: ``{"wall", "cpu_user", "cpu_system", "max_rss_mb", "exit_code", "signal", "timed_out",
-    "payload", "stderr_tail"}``. Kaynak ölçümü ``os.wait4`` ile yalnız bu çocuğa aittir.
+    "payload", "stderr_tail", "returncode"}``. Kaynak ölçümü ``os.wait4`` ile yalnız bu çocuğa aittir.
     """
     cmd = list(worker_cmd) if worker_cmd is not None else _default_worker_cmd()
     env = dict(os.environ)
@@ -272,7 +275,9 @@ def run_isolated(
                 break
             time.sleep(0.005)
         wall = time.perf_counter() - t0
-        proc.returncode = 0  # wait4 ile toplandı; Popen yeniden beklemesin
+        # wait4 ile toplandı; Popen yeniden beklemesin ama gerçek çıkış durumunu taşısın
+        # (>=0: çıkış kodu, <0: -sinyal numarası; Popen sözleşmesiyle aynı).
+        proc.returncode = os.waitstatus_to_exitcode(status)
         fout.seek(0)
         ferr.seek(0)
         stdout = fout.read().decode(errors="replace")
@@ -293,6 +298,7 @@ def run_isolated(
         "cpu_system": usage.ru_stime if usage else None,
         "max_rss_mb": (usage.ru_maxrss / 1024.0) if usage else None,  # Linux: KiB
         "exit_code": code,
+        "returncode": proc.returncode,
         "signal": sig,
         "timed_out": timed_out,
         "payload": payload,
@@ -395,6 +401,15 @@ def build_smoke_matrix(
     return [c for c in build_default_benchmark_matrix(seeds) if c.scale_tier in tiers]
 
 
+def build_execution_plan(
+    cfgs: Sequence[Any], solvers: Sequence[str], repetitions: int, order_seed: int,
+) -> List[Tuple[int, Any, str]]:
+    """(tekrar, cfg, çözücü) üçlülerinin sabit tohumla karıştırılmış, tekrarlanabilir sırası."""
+    plan = [(rep, cfg, solver) for rep in range(1, repetitions + 1) for cfg in cfgs for solver in solvers]
+    random.Random(order_seed).shuffle(plan)
+    return plan
+
+
 def run_p5_benchmark(
     matrix: Optional[Sequence[Any]] = None,
     solvers: Sequence[str] = DEFAULT_SOLVERS,
@@ -402,36 +417,34 @@ def run_p5_benchmark(
     budget_seconds: float = SMOKE_BUDGET_SECONDS,
     grace_seconds: float = DEFAULT_GRACE_SECONDS,
     worker_cmd: Optional[Sequence[str]] = None,
+    order_seed: int = DEFAULT_ORDER_SEED,
 ) -> Dict[str, Any]:
-    """Matrisi koşar. Tekrar sırası: önce tüm örnekler repetition=1, sonra repetition=2 (ardışık değil)."""
+    """Matrisi koşar. Tüm (tekrar, örnek, çözücü) üçlüleri sabit ``order_seed`` ile karıştırılır."""
     from qit_solver.model import parse_problem_dict
     from qit_solver.exceptions import ProblemValidationError
     from qit_solver.scale_benchmark import generate_scale_problem_dict
 
     cfgs = list(matrix) if matrix is not None else build_smoke_matrix()
+    problems: Dict[str, Any] = {}
+    for cfg in cfgs:
+        try:
+            problems[cfg.instance_id] = parse_problem_dict(generate_scale_problem_dict(cfg))
+        except ProblemValidationError:
+            problems[cfg.instance_id] = None  # girdi reddi worker'da INPUT_REJECTED olarak kaydedilir
+    plan = build_execution_plan(cfgs, solvers, repetitions, order_seed)
     records: List[RunRecord] = []
-    support_cache: Dict[Tuple[str, str], Optional[str]] = {}
     t_suite = time.perf_counter()
-    for rep in range(1, repetitions + 1):
-        for cfg in cfgs:
-            problem = None
-            try:
-                problem = parse_problem_dict(generate_scale_problem_dict(cfg))
-            except ProblemValidationError:
-                problem = None  # girdi reddi worker'da INPUT_REJECTED olarak kaydedilir
-            for solver in solvers:
-                key = (cfg.instance_id, solver)
-                if key not in support_cache:
-                    support_cache[key] = (
-                        check_solver_support(solver, problem, cfg.objective) if problem is not None else None
-                    )
-                reason = support_cache[key]
-                if reason is not None:
-                    records.append(build_unsupported_record(cfg, solver, rep, budget_seconds, reason))
-                    continue
-                spec = {"config": asdict(cfg), "solver": solver, "budget_seconds": budget_seconds}
-                raw = run_isolated(spec, budget_seconds + grace_seconds, worker_cmd=worker_cmd)
-                records.append(build_record(cfg, solver, rep, budget_seconds, raw))
+    for order, (rep, cfg, solver) in enumerate(plan, start=1):
+        problem = problems[cfg.instance_id]
+        reason = check_solver_support(solver, problem, cfg.objective) if problem is not None else None
+        if reason is not None:
+            rec = build_unsupported_record(cfg, solver, rep, budget_seconds, reason)
+        else:
+            spec = {"config": asdict(cfg), "solver": solver, "budget_seconds": budget_seconds}
+            raw = run_isolated(spec, budget_seconds + grace_seconds, worker_cmd=worker_cmd)
+            rec = build_record(cfg, solver, rep, budget_seconds, raw)
+        rec.execution_order = order
+        records.append(rec)
     suite_wall = time.perf_counter() - t_suite
     return {
         "metadata": {
@@ -442,6 +455,8 @@ def run_p5_benchmark(
             "solvers": list(solvers),
             "repetitions": repetitions,
             "budget_seconds": budget_seconds,
+            "order_seed": order_seed,
+            "run_order": "SEEDED_SHUFFLE",
             "seeds": sorted({c.seed for c in cfgs}),
             "tiers": sorted({c.scale_tier for c in cfgs}),
             "environment": environment_fingerprint(),
@@ -583,6 +598,7 @@ def generate_markdown_report(results: Dict[str, Any]) -> str:
         f"- Şema: `{meta['schema_version']}` · Issue #{meta['issue']}",
         f"- Matris: katmanlar {meta['tiers']}, seed {meta['seeds']}, {meta['repetitions']} tekrar, "
         f"{meta['budget_seconds']} s bütçe, çözücüler {meta['solvers']}",
+        f"- Koşu sırası: sabit tohumla (`order_seed={meta['order_seed']}`) karıştırılmış; gerçek sıra `execution_order` sütunundadır",
         f"- Toplam koşu kaydı: {summ['total_runs']} · süre: {meta['suite_wall_seconds']} s",
         f"- Ortam: {env['os']} {env['platform_release']} · Python {env['python_version']} · "
         f"OR-Tools {env['ortools_version']} · {env['cpu_count_logical']} mantıksal CPU", "",

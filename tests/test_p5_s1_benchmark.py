@@ -68,7 +68,8 @@ def test_child_rss_is_not_parent_cumulative():
 
 def test_exact_labeled_separately_and_heuristic_never_optimal():
     res = pb.run_p5_benchmark(matrix=[_cfg()], solvers=[pb.SOLVER_EXACT, pb.SOLVER_HEURISTIC], repetitions=1)
-    ex, he = res["results"]
+    by = {r["solver"]: r for r in res["results"]}  # sıra karıştırıldığı için çözücüye göre
+    ex, he = by[pb.SOLVER_EXACT], by[pb.SOLVER_HEURISTIC]
     assert ex["optimality_evidence"] == "EXHAUSTIVE_REFERENCE_OPTIMUM"
     assert he["status"] == "FEASIBLE" and he["optimality_evidence"] == "NOT_PROVEN"
     assert he["best_bound"] == pb.NOT_MEASURED
@@ -162,3 +163,38 @@ def test_fallback_rss_scope_labeled_when_child_cannot_report():
     raw = pb.run_isolated({}, 10.0, [sys.executable, "-c", "import os; os._exit(3)"])
     rec = pb.build_record(_cfg(), pb.SOLVER_CP_SAT, 1, 0.5, raw)
     assert rec.memory_scope == "CHILD_RU_MAXRSS_UPPER_BOUND_MAY_INCLUDE_PARENT"
+
+
+def test_returncode_matches_wait4_status():
+    raw = pb.run_isolated({}, 10.0, [sys.executable, "-c", "import os; os._exit(3)"])
+    assert raw["returncode"] == 3 and raw["exit_code"] == 3 and raw["signal"] is None
+    raw = pb.run_isolated({}, 10.0, [sys.executable, "-c", "pass"])
+    assert raw["returncode"] == 0
+    raw = pb.run_isolated({}, 10.0, [sys.executable, "-c", "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"])
+    assert raw["returncode"] == -9 and raw["signal"] == 9
+    raw = pb.run_isolated({}, 0.5, [sys.executable, "-c", "import time; time.sleep(30)"])
+    assert raw["timed_out"] and raw["returncode"] == -9
+
+
+def test_execution_plan_seeded_shuffle_reproducible():
+    cfgs = pb.build_smoke_matrix()
+    ids = lambda plan: [(r, c.instance_id, s) for r, c, s in plan]
+    a = pb.build_execution_plan(cfgs, pb.DEFAULT_SOLVERS, 2, 123)
+    b = pb.build_execution_plan(cfgs, pb.DEFAULT_SOLVERS, 2, 123)
+    c = pb.build_execution_plan(cfgs, pb.DEFAULT_SOLVERS, 2, 124)
+    assert ids(a) == ids(b)            # aynı tohum → aynı sıra
+    assert ids(a) != ids(c)            # farklı tohum → farklı sıra
+    assert sorted(ids(a)) == sorted(ids(c)) and len(a) == len(cfgs) * 3 * 2  # aynı küme, tam kapsama
+    natural = [(r, c.instance_id, s) for r in (1, 2) for c in cfgs for s in pb.DEFAULT_SOLVERS]
+    assert ids(a) != natural           # gerçekten karıştırılmış
+
+
+def test_run_records_execution_order_and_seed():
+    cfgs = [_cfg(instance_id="a"), _cfg(instance_id="b", seed=101)]
+    kw = dict(matrix=cfgs, solvers=[pb.SOLVER_EXACT], repetitions=2, order_seed=7)
+    r1 = pb.run_p5_benchmark(**kw)
+    r2 = pb.run_p5_benchmark(**kw)
+    key = lambda res: [(r["run_id"], r["execution_order"]) for r in res["results"]]
+    assert key(r1) == key(r2)
+    assert [r["execution_order"] for r in r1["results"]] == [1, 2, 3, 4]
+    assert r1["metadata"]["order_seed"] == 7 and r1["metadata"]["run_order"] == "SEEDED_SHUFFLE"
