@@ -1,6 +1,6 @@
 # QIT Solver MVP — Issue #162 UAT Uzlaştırma ve Issue #66 Karar Kapısı Paketi
 
-- **İlgili Kayıtlar:** [Issue #162](https://github.com/itopall/QIT/issues/162) (UAT uzlaştırma), [Issue #66](https://github.com/itopall/QIT/issues/66) (pilot kapısı — **OPEN / `CONDITIONAL`**), [Issue #158](https://github.com/itopall/QIT/issues/158) (son UAT karar paketi), [Issue #160](https://github.com/itopall/QIT/issues/160) (UAT-04 Excel/CSV aktarım hatası)
+- **İlgili Kayıtlar:** [Issue #162](https://github.com/itopall/QIT/issues/162) (UAT uzlaştırma), [Issue #66](https://github.com/itopall/QIT/issues/66) (pilot kapısı — **OPEN**; güncel karar `READY`, eski `CONDITIONAL` tarihseldir), [Issue #158](https://github.com/itopall/QIT/issues/158) (son UAT karar paketi), [Issue #160](https://github.com/itopall/QIT/issues/160) (UAT-04 Excel/CSV aktarım hatası)
 - **İncelenen PR'lar:**
   - [PR #159](https://github.com/itopall/QIT/pull/159) (`task/158-p4-r4-operator-uat`, `74cbe6f`, base `main` `d611a28` — **`main`'e merge edildi: `691c026`**)
   - [PR #161](https://github.com/itopall/QIT/pull/161) (`task/160-excel-preview-transfer`, `d74e31d`, base `main` `d611a28` — **`main`'e merge edildi: `9f1d4e6`**)
