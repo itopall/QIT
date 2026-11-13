@@ -7,6 +7,10 @@
 - **Tahmini Süre:** **20–25 dakika** (tek oturum, tek operatör).
 
 > [!IMPORTANT]
+> **Güncel durum (13 Kasım 2026):** Kontrollü yerel pilot **`READY`** (insan kabul kararı: [Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QIT/issues/66#issuecomment-6849523822)); **üretim hazırlığı onaylanmadı**; Issue #66 **OPEN**. UAT-17 için 12 Kasım geçmiş rollback kanıt istisnası açıkça verilmiş, UAT-07 `HUMAN_PASS / OPERATOR_REPORTED`'dir; son main (`111ad67`) doğrulaması 1435 passed / 1 skipped / 0 failed. Bu belgedeki `CONDITIONAL` ifadeleri **tarihsel kanıttır**; güncel durum için `PROJECT_STATE.md` «Güncel Pilot Kararı».
+
+
+> [!IMPORTANT]
 > Bu belge ajan tarafından `READY` ilanı değildir. Pilot kapısı ([Issue #66](https://github.com/itopall/QIT/issues/66)) insan operatör bu listedeki gözlemleri doğrulayıp onay verene kadar **`CONDITIONAL`** olarak kalır.
 
 ---

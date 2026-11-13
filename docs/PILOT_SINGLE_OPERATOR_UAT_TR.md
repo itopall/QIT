@@ -7,7 +7,11 @@
 - **P4/R4 kanıt denetimi ve kabul raporu taslağı:** [`docs/reports/P4_R4_PILOT_UAT_EVIDENCE_AND_CONDITIONAL_REPORT.md`](reports/P4_R4_PILOT_UAT_EVIDENCE_AND_CONDITIONAL_REPORT.md)
 
 > [!IMPORTANT]
-> **Durum beyanı (P4/R4 güncellemesi — Issue #143):** Issue #97'de tek operatör insan UAT oturumu SHA `2a95a30` üzerinde yürütülmüş ve sonuçları §2 matrisine aktarılmıştır. Yerel kalıcı kanıt yedek dizini salt okunur denetlenmiş ve **7 dosya** doğrulanmıştır (`uat_01_start.log`, `p4_r3/uat_09_a_cnc02.json`, `p4_r3/uat_11_e.json`, `uat_12_server.log`–`uat_15_server.log`). Kalıcı kanıt dosyası bulunmayan adımlar ve alt kontroller `UNVERIFIED` bırakılmıştır. `reports/p4_r3_pilot_uat_smoke_evidence.json` sonuçları ayrı `AUTOMATED (ajan)` sütununda tutulur ve **insan UAT yerine geçmez**. Karar **`CONDITIONAL`** olarak kalır; Issue #66 ve Issue #96 açıktır ve `READY` ilanı yapılmaz.
+> **Güncel durum (13 Kasım 2026):** Kontrollü yerel pilot **`READY`** (insan kabul kararı: [Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QIT/issues/66#issuecomment-6849523822)); **üretim hazırlığı onaylanmadı**; Issue #66 **OPEN**. UAT-17 için 12 Kasım geçmiş rollback kanıt istisnası açıkça verilmiş, UAT-07 `HUMAN_PASS / OPERATOR_REPORTED`'dir; son main (`111ad67`) doğrulaması 1435 passed / 1 skipped / 0 failed. Bu belgedeki `CONDITIONAL` ifadeleri **tarihsel kanıttır**; güncel durum için `PROJECT_STATE.md` «Güncel Pilot Kararı».
+
+
+> [!IMPORTANT]
+> **Tarihsel durum beyanı (P4/R4 güncellemesi — Issue #143):** Issue #97'de tek operatör insan UAT oturumu SHA `2a95a30` üzerinde yürütülmüş ve sonuçları §2 matrisine aktarılmıştır. Yerel kalıcı kanıt yedek dizini salt okunur denetlenmiş ve **7 dosya** doğrulanmıştır (`uat_01_start.log`, `p4_r3/uat_09_a_cnc02.json`, `p4_r3/uat_11_e.json`, `uat_12_server.log`–`uat_15_server.log`). Kalıcı kanıt dosyası bulunmayan adımlar ve alt kontroller `UNVERIFIED` bırakılmıştır. `reports/p4_r3_pilot_uat_smoke_evidence.json` sonuçları ayrı `AUTOMATED (ajan)` sütununda tutulur ve **insan UAT yerine geçmez**. Karar **`CONDITIONAL`** olarak kalır; Issue #66 ve Issue #96 açıktır ve `READY` ilanı yapılmaz.
 
 Durum sabitleri: `PASS` · `FAIL` · `BLOCKED` (ön koşul sağlanamadı) · `NOT_RUN` (henüz yürütülmedi) · `AUTOMATED_PASS` (yalnızca ajan otomasyonu) · `UNVERIFIED` (kanıt yok).
 
@@ -380,7 +384,9 @@ Karar yalnızca **kontrollü yerel tek-operatör pilotu** içindir; üretim kara
 | `CONDITIONAL` | Herhangi bir satır `NOT_RUN` veya `UNVERIFIED`, veya yalnız düşük etkili kozmetik `FAIL` (ör. metin/hizalama) var ve geçici çözümü yazılı |
 | `BLOCKED` | UAT-02, 03, 06, 11, 12, 13, 14, 15 veya 16'dan biri `FAIL`; veya yanlış/bozuk çözüm `VALID` gösterildi; veya `FEASIBLE` sonuç optimal olarak sunuldu; veya sunucu `127.0.0.1` dışına açıldı |
 
-**Güncel karar: `CONDITIONAL`** — gerekçe: Issue #97 insan UAT oturumu yürütülmüş olsa da kalıcı kanıt yedek paketinde UAT-02…08, UAT-10, UAT-16, UAT-17 ile UAT-01/09/11–15 alt kanıtları eksiktir (`UNVERIFIED`), `uat_15_server.log` orijinalinde redaksiyonsuz yol bulunur ve Issue #96 OPEN durumdadır. Ajan otomasyonu (`reports/p4_r3_pilot_uat_smoke_evidence.json` ve `reports/p4_r4_pilot_uat_automated_evidence.json`) insan kanıtı yerine geçmez. Detaylı kanıt denetimi, Issue #96 risk kabul önerisi ve Issue #66 kabul raporu taslağı için bkz. [`docs/reports/P4_R4_PILOT_UAT_EVIDENCE_AND_CONDITIONAL_REPORT.md`](reports/P4_R4_PILOT_UAT_EVIDENCE_AND_CONDITIONAL_REPORT.md).
+**Güncel karar (13 Kasım 2026): `READY` (yalnız kontrollü yerel pilot)** — [Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QIT/issues/66#issuecomment-6849523822); UAT-17 geçmiş rollback kanıt istisnası ve UAT-07 `HUMAN_PASS` kayıtlıdır; üretim hazırlığı onaylanmadı.
+
+**Önceki karar (tarihsel kanıt): `CONDITIONAL`** — gerekçe: Issue #97 insan UAT oturumu yürütülmüş olsa da kalıcı kanıt yedek paketinde UAT-02…08, UAT-10, UAT-16, UAT-17 ile UAT-01/09/11–15 alt kanıtları eksiktir (`UNVERIFIED`), `uat_15_server.log` orijinalinde redaksiyonsuz yol bulunur ve Issue #96 OPEN durumdadır. Ajan otomasyonu (`reports/p4_r3_pilot_uat_smoke_evidence.json` ve `reports/p4_r4_pilot_uat_automated_evidence.json`) insan kanıtı yerine geçmez. Detaylı kanıt denetimi, Issue #96 risk kabul önerisi ve Issue #66 kabul raporu taslağı için bkz. [`docs/reports/P4_R4_PILOT_UAT_EVIDENCE_AND_CONDITIONAL_REPORT.md`](reports/P4_R4_PILOT_UAT_EVIDENCE_AND_CONDITIONAL_REPORT.md).
 
 ### Pilot sınırları (değiştirilmez)
 

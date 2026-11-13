@@ -1,9 +1,26 @@
 # QIT — Kanonik Proje Durumu (PROJECT_STATE)
 
-- **Durum:** QIT Solver MVP v0.1.0 (Yerel Pilot Sürüm Adayı — CONDITIONAL Pilot Hazırlığı; Issue #66) ve Hibrit Optimizasyon Platformu
-- **Kanonik Tarih:** 2026-11-04
+- **Durum:** QIT Solver MVP v0.1.0 (Kontrollü Yerel Pilot — **READY**, yalnız kontrollü yerel pilot kapsamı; **üretim hazırlığı onaylanmadı**; Issue #66 OPEN) ve Hibrit Optimizasyon Platformu
+- **Kanonik Tarih:** 2026-11-13
 - **Otorite:** Tek kanonik çapraz-workstream gerçek durumu.
-- **origin/main HEAD SHA:** `15b30fcb2b429e767d84dd3eeb54bc8c260712fc` (PR #91 merge commit'i sonrası güncel HEAD)
+- **origin/main HEAD SHA (bu senkronizasyonun tabanı):** `111ad67` (PR #164 merge commit'i). Önceki kayıtlardaki SHA'lar tarihsel kanıttır.
+
+### Güncel Pilot Kararı (13 Kasım 2026 — kanonik)
+
+Kanonik karar: [Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QIT/issues/66#issuecomment-6849523822) (insan kabul kararı).
+
+- **PILOT_READINESS = `READY` — yalnızca kontrollü yerel pilot.** Üretim hazırlığı, çok kullanıcılı/uzak dağıtım ve kuantum avantajı iddiası **onaylanmamıştır**. Bu karar otomatik testlerin tek başına verdiği bir karar değildir.
+- **UAT-17 kanıt istisnası:** Proje sahibi, 12 Kasım tarihli geçmiş rollback işleminin kayıt dosyasının eksikliği için açık kanıt istisnası vermiştir. `~/qit_p4_r4_human_uat/uat_17_rollback.log` mevcuttur (8000 portu kapalı, Git çalışma ağacı temiz, 51 worktree korunuyor) ancak **geçmiş rollback kanıtı değildir**; geçmiş işlem geriye dönük kanıtlanmış sayılmaz.
+- **UAT-07:** Gantt bloklarında mavi klavye odak çerçevesi doğrudan görüldü — `HUMAN_PASS / OPERATOR_REPORTED`.
+- **Test kanıtı (`111ad67`, [Issue #162 raporu](https://github.com/itopall/QIT/issues/162#issuecomment-6828383799)):** **1435 passed / 1 skipped / 0 failed**, 7/7 JS kontrolü, 12/12 otomatik UAT. Kalan teknik kontroller: [otomasyon raporu](https://github.com/itopall/QIT/issues/162#issuecomment-6849285856); son uzlaştırma: [kabul denetimi](https://github.com/itopall/QIT/issues/162#issuecomment-6849431070).
+- **Bilinen sınırlar / kabul edilen artık riskler:**
+  - Yalnız yerel Linux, `127.0.0.1`, tek worker; varsayılan `512 MiB` `RLIMIT_AS` / 30 s (120 s üst sınır); en fazla 2 aktif çözüm alt-süreci. Dış ağ, çoklu worker ve üretim dağıtımı onaylanmamıştır.
+  - UAT-10 birebir CSV kanıtı ajan oturumuna aittir; kullanıcının ayrı baseline/restored dosya çifti arşivlenmemiştir.
+  - UAT-14 düşük bellek `96 MiB → 507` kanıtı gerçek HTTP yanıtı değil worker eşlemesi düzeyindedir; 128 MiB (Issue #25) kapsamı genişletilmemiştir.
+  - Bazı insan oturumlarına ait PNG/log artefaktları yoktur; ilgili sonuçlar `OPERATOR_REPORTED` kabul edilmiştir, bağımsız kanıt gibi sunulmaz.
+  - Canlı API/QPU, üretim güvenliği, yük/ölçek ve kuantum hızlanması iddiası yoktur.
+- **Issue #66 OPEN** bırakılmıştır (izlenebilirlik); kapatma ayrı insan işlemidir. Aşağıdaki `CONDITIONAL` ifadeleri **tarihsel kanıttır** ve bu karar tarafından geçersiz kılınmıştır.
+- H4.2 protokolü, kaynak limitleri, kod ve testler bu karar kapsamında değiştirilmemiştir.
 
 ---
 
@@ -145,7 +162,7 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
   1. *Dilim 1 (P2-B/S1):* Pilot Operasyon Bütünlüğü & Arayüz Sadeleştirme (İş gücü yönlendirme, Türkçe kılavuz/pilot checklist uyumu, kanonik handoff). [Merge edildi — Issue #21 / PR #22, Merge Commit `7938da8b9876362af78f0b89d3e60adfb3e1c89f`].
   2. *Dilim 2 (P2-B/S2):* İnteraktif Tabular Düzenleme ve P2-A What-If Senaryo Motoru (UI üzerinde doğrudan hücre düzenleme, senaryo çözümü ve temel çözümle yan yana karşılaştırma). [Merge edildi — Issue #23 / PR #24, Merge Commit `c640fec7e8b64f6b9f13da69894d06a80e761247`].
   3. *Dilim 3 (P2-B/S3):* Çizelgeleme Yoluna P2-A Seviyesinde Operasyonel Dışa Aktarım (Paralel makine çizelgeleme çözümlerinin formül korumalı operasyonel CSV ve Gantt kullanım tablosu olarak indirilebilmesi). [Merge edildi — Issue #26 / PR #27, Merge Commit `0e3f655453e75d33224401931c74fbc63f123d92`].
-- **Issue #66 Uçtan Uca Pilot Hazırlık Denetimi (2026-11-02):** Salt-okunur denetim sonucunda pilot hazırlık durumu **`CONDITIONAL` (Koşullu Hazır)** olarak tescil edilmiştir:
+- **Issue #66 Uçtan Uca Pilot Hazırlık Denetimi (2026-11-02) — tarihsel kayıt; güncel karar için bkz. «Güncel Pilot Kararı (13 Kasım 2026)»:** Salt-okunur denetim sonucunda pilot hazırlık durumu o tarihte **`CONDITIONAL` (Koşullu Hazır)** olarak tescil edilmiştir:
   - S1, S2 ve S3 geliştirme dilimlerinin tamamı `origin/main`e merge edilmiş ve kullanıcı yolculuğu adımlarının tümü `PASS_EVIDENCED` olarak doğrulanmıştır.
   - Pilot dağıtım hazırlığı koşulludur: Yalnızca yerel Linux ortamında (`127.0.0.1`), tek Uvicorn worker ile ve kanonik limitler (`RLIMIT_AS` 512 MiB sanal adres alanı, 30 saniye süre sınırı, 2 eşzamanlı alt-süreç) altında geçerlidir; küresel veya canlı üretime hazır değildir.
   - [Issue #25](https://github.com/itopall/QIT/issues/25) (128 MiB HTTP worker 504 timeout / kaynak hatası sözleşmesi) açık risk olarak izlenmektedir (pilot etkisi `LOW`).
@@ -369,5 +386,5 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 5. **Açık Kusurlar ve Pilot Kısıtları:**
    - [Issue #25](https://github.com/itopall/QIT/issues/25): 128 MiB HTTP worker 504 timeout kusuru (**CLOSED** — [PR #95](https://github.com/itopall/QIT/pull/95), Commit `d32ea9520240f83f0d42c64c174acd7afc0c790a`; kök neden PROVEN, 128 MiB → 507; G3b INTEGRATION_PASS (gerçek TCP, mock worker süreç ağacı); kanıt: [`docs/reports/P4_R1_ISSUE25_ROOT_CAUSE_AND_DISCONNECT_CLOSURE.md`](docs/reports/P4_R1_ISSUE25_ROOT_CAUSE_AND_DISCONNECT_CLOSURE.md)).
    - [Issue #96](https://github.com/itopall/QIT/issues/96): OpenBLAS düşük `RLIMIT_AS` ENOMEM döngüsü artık riski (**OPEN**; bu ortamda uçurum 80–104 MiB; sürüm etkisi HYPOTHESIS).
-   - [Issue #97](https://github.com/itopall/QIT/issues/97) (P4/R3): Tek operatör pilot UAT rehberi [`docs/PILOT_SINGLE_OPERATOR_UAT_TR.md`](docs/PILOT_SINGLE_OPERATOR_UAT_TR.md) ve ajan smoke kanıtı [`reports/p4_r3_pilot_uat_smoke_evidence.json`](reports/p4_r3_pilot_uat_smoke_evidence.json) Draft PR'da; insan UAT (G11) **NOT_RUN**.
-   - [Issue #66](https://github.com/itopall/QIT/issues/66): Solver MVP pilot dağıtım hazırlığı koşullu (**CONDITIONAL**; yalnızca yerel Linux, tek Uvicorn worker, 512 MiB RLIMIT_AS, 2 alt-süreç, 30s/120s limitlerinde).
+   - [Issue #97](https://github.com/itopall/QIT/issues/97) (P4/R3, tarihsel — o tarihte insan UAT `NOT_RUN`; sonraki insan UAT ve kabul kararı için bkz. «Güncel Pilot Kararı»): Tek operatör pilot UAT rehberi [`docs/PILOT_SINGLE_OPERATOR_UAT_TR.md`](docs/PILOT_SINGLE_OPERATOR_UAT_TR.md) ve ajan smoke kanıtı [`reports/p4_r3_pilot_uat_smoke_evidence.json`](reports/p4_r3_pilot_uat_smoke_evidence.json) Draft PR'da; insan UAT (G11) **NOT_RUN**.
+   - [Issue #66](https://github.com/itopall/QIT/issues/66): Kontrollü yerel pilot **READY** ([Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QIT/issues/66#issuecomment-6849523822); **Issue OPEN**; yalnızca yerel Linux, tek Uvicorn worker, 512 MiB RLIMIT_AS, 2 alt-süreç, 30s/120s limitlerinde; **üretim hazırlığı onaylanmadı**). Eski `CONDITIONAL` kayıtları tarihsel kanıttır.

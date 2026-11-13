@@ -5,7 +5,11 @@
   - [PR #159](https://github.com/itopall/QIT/pull/159) (`task/158-p4-r4-operator-uat`, `74cbe6f`, base `main` `d611a28` — **`main`'e merge edildi: `691c026`**)
   - [PR #161](https://github.com/itopall/QIT/pull/161) (`task/160-excel-preview-transfer`, `d74e31d`, base `main` `d611a28` — **`main`'e merge edildi: `9f1d4e6`**)
 - **Taban `origin/main` SHA:** `d611a281e3a12d1d3571d24a2e48917cf44dd937`
-- **Genel Pilot Durumu:** **`CONDITIONAL`** *(İnsan onayı olmadan `READY` ilan edilmez; Issue #66 `OPEN` kalır)*
+- **Genel Pilot Durumu (13 Kasım 2026):** **`READY` (yalnız kontrollü yerel pilot)** — [Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QIT/issues/66#issuecomment-6849523822); Issue #66 `OPEN` kalır. *(Bu belgenin yazıldığı andaki durum `CONDITIONAL` idi; tarihsel kanıt.)*
+
+> [!IMPORTANT]
+> **Güncel durum (13 Kasım 2026):** Kontrollü yerel pilot **`READY`** (insan kabul kararı: [Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QIT/issues/66#issuecomment-6849523822)); **üretim hazırlığı onaylanmadı**; Issue #66 **OPEN**. UAT-17 için 12 Kasım geçmiş rollback kanıt istisnası açıkça verilmiş, UAT-07 `HUMAN_PASS / OPERATOR_REPORTED`'dir; son main (`111ad67`) doğrulaması 1435 passed / 1 skipped / 0 failed. Bu belgedeki `CONDITIONAL` ifadeleri **tarihsel kanıttır**; güncel durum için `PROJECT_STATE.md` «Güncel Pilot Kararı».
+
 
 > [!IMPORTANT]
 > **Güncelleme (12 Kasım 2026, main senkronizasyonu):** PR #161 (`9f1d4e6`) ve PR #159 (`691c026`) `main`'e merge edilmiştir; bu dal güncel `origin/main` `691c026` ile birleştirilmiştir. Aşağıdaki `d611a28` referansları otomatik kanıtın üretildiği tarihsel tabanı gösterir. Issue #66 **OPEN / `CONDITIONAL`** kalır.

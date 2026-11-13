@@ -7,6 +7,10 @@
 - **Ayrı Tutulan Otomatik Kanıt:** [`reports/p4_r3_pilot_uat_smoke_evidence.json`](../../reports/p4_r3_pilot_uat_smoke_evidence.json) (`AUTOMATED_AGENT_SMOKE`, baz SHA `d32ea95`, `2026-11-05`, `human_uat_status: NOT_RUN`)
 - **Yönetişim Sınırı:** Bu belge yalnızca dokümantasyondur; kod/test/sunucu çalıştırılmamıştır. Issue #66 ve Issue #96 kapatılmaz; otomatik `READY` ilanı yapılmaz.
 
+> [!IMPORTANT]
+> **Güncel durum (13 Kasım 2026):** Kontrollü yerel pilot **`READY`** (insan kabul kararı: [Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QIT/issues/66#issuecomment-6849523822)); **üretim hazırlığı onaylanmadı**; Issue #66 **OPEN**. UAT-17 için 12 Kasım geçmiş rollback kanıt istisnası açıkça verilmiş, UAT-07 `HUMAN_PASS / OPERATOR_REPORTED`'dir; son main (`111ad67`) doğrulaması 1435 passed / 1 skipped / 0 failed. Bu belgedeki `CONDITIONAL` ifadeleri **tarihsel kanıttır**; güncel durum için `PROJECT_STATE.md` «Güncel Pilot Kararı».
+
+
 ---
 
 ## 1. Yerel Kalıcı Kanıt Paketinin Salt Okunur Denetimi (7 Dosya)
