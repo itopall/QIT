@@ -125,6 +125,9 @@ class RunRecordS2(RunRecord):
     budget_kind: str = BUDGET_KIND_SECONDS
     peak_vm_mb: Any = NOT_MEASURED
     qubits: Any = NOT_APPLICABLE
+    # P5/S2-c: yapılandırılmış bütçe ayrıntısı (yalnız JSON; CSV_COLUMNS_S2'ye EKLENMEZ → CSV/S1 uyumu korunur).
+    # steps için {"max_restarts", "max_iterations_per_restart", "max_total_steps"}; aksi NOT_APPLICABLE.
+    budget_detail: Any = NOT_APPLICABLE
 
     def __post_init__(self) -> None:
         if self.problem_family not in PROBLEM_FAMILIES:
