@@ -1,13 +1,17 @@
 # QIT Solver MVP — Tek Oturumluk Son İnsan UAT Kontrol Listesi (Issue #158)
 
-- **İlgili Kayıtlar:** [Issue #158](https://github.com/itopall/QIT/issues/158) (son UAT karar paketi), [Issue #66](https://github.com/itopall/QIT/issues/66) (pilot kapısı — **OPEN / `CONDITIONAL`**), [Issue #96](https://github.com/itopall/QIT/issues/96) (**CLOSED** — PR #156 `d611a28` ile CP-SAT ve `quantum_local` OpenBLAS kilitlenmesi giderildi)
+- **İlgili Kayıtlar:** [Issue #158](https://github.com/itopall/QIT/issues/158) (son UAT karar paketi), [Issue #66](https://github.com/itopall/QIT/issues/66) (pilot kapısı — **OPEN**; güncel karar `READY`, eski `CONDITIONAL` tarihseldir), [Issue #96](https://github.com/itopall/QIT/issues/96) (**CLOSED** — PR #156 `d611a28` ile CP-SAT ve `quantum_local` OpenBLAS kilitlenmesi giderildi)
 - **Hedef Taban SHA:** `d611a281e3a12d1d3571d24a2e48917cf44dd937` (`origin/main`)
 - **Otomatik Kanıt Paketi (`d611a28`):** [`reports/p4_r4_uat_gap_closure_evidence.json`](../reports/p4_r4_uat_gap_closure_evidence.json) *(yalnızca ajan otomasyonudur; insan gözlemi ve tarayıcı/Excel/rollback yerine geçmez)*
 - **Mevcut Korunan İnsan Kanıtları (`2a95a30`):** `/home/vest/qit_p4_r3_uat_evidence` içindeki 7 dosya (`uat_01_start.log`, `uat_12_server.log`–`uat_15_server.log`, `p4_r3/uat_09_a_cnc02.json`, `p4_r3/uat_11_e.json`). **Bu dosyalar tekrar toplanmaz ve silinmez.**
 - **Tahmini Süre:** **20–25 dakika** (tek oturum, tek operatör).
 
 > [!IMPORTANT]
-> Bu belge ajan tarafından `READY` ilanı değildir. Pilot kapısı ([Issue #66](https://github.com/itopall/QIT/issues/66)) insan operatör bu listedeki gözlemleri doğrulayıp onay verene kadar **`CONDITIONAL`** olarak kalır.
+> **Güncel durum (13 Kasım 2026):** Kontrollü yerel pilot **`READY`** (insan kabul kararı: [Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QIT/issues/66#issuecomment-6849523822)); **üretim hazırlığı onaylanmadı**; Issue #66 **OPEN**. UAT-17 için 12 Kasım geçmiş rollback kanıt istisnası açıkça verilmiş, UAT-07 `HUMAN_PASS / OPERATOR_REPORTED`'dir; son main (`111ad67`) doğrulaması 1435 passed / 1 skipped / 0 failed. Bu belgedeki `CONDITIONAL` ifadeleri **tarihsel kanıttır**; güncel durum için `PROJECT_STATE.md` «Güncel Pilot Kararı».
+
+
+> [!NOTE]
+> **TARİHSEL (13 Kasım 2026 öncesi; güncel değil):** Aşağıdaki talimat, insan kabul kararından önceki durumu yansıtır: «Bu belge ajan tarafından `READY` ilanı değildir. Pilot kapısı ([Issue #66](https://github.com/itopall/QIT/issues/66)) insan operatör bu listedeki gözlemleri doğrulayıp onay verene kadar **`CONDITIONAL`** olarak kalır.» Güncel karar yukarıdaki «Güncel durum» bloğundadır: kontrollü yerel pilot **`READY`** (Issue #66 kabul yorumu 6849523822); bu not kararı değiştirmez.
 
 ---
 
