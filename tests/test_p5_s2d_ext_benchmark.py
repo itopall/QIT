@@ -203,6 +203,85 @@ def test_rlimit_failure_is_reported(monkeypatch):
     assert ext._apply_rlimit(None) is None
     for bad in (-5, 0, True, "512"):
         assert ext._apply_rlimit(bad) is not None  # geçersiz limit uygulanmaz → hata metni
+    for bad in (float("nan"), float("inf")):
+        assert ext.validate_rlimit_request(bad) is not None
+
+
+def _poison_solvers(monkeypatch):
+    from qit_solver import adapter as ad
+    monkeypatch.setattr(ad.QuantumLocalAdapter, "solve", lambda *a, **k: pytest.fail("çözücü başlatılmamalıydı"))
+    monkeypatch.setattr(ext, "_solve", lambda *a, **k: pytest.fail("çözücü başlatılmamalıydı"))
+
+
+@pytest.mark.parametrize("failure", ["oserror", "valueerror", "mismatch"])
+def test_worker_fail_closed_when_rlimit_cannot_be_applied(monkeypatch, capsys, failure):
+    import resource
+    _poison_solvers(monkeypatch)
+    if failure == "oserror":
+        monkeypatch.setattr(resource, "setrlimit", lambda *a: (_ for _ in ()).throw(OSError("izin yok")))
+    elif failure == "valueerror":
+        monkeypatch.setattr(resource, "setrlimit", lambda *a: (_ for _ in ()).throw(ValueError("hard limit aşıldı")))
+    else:  # setrlimit sessizce başarılı ama getrlimit farklı → doğrulama başarısız
+        monkeypatch.setattr(resource, "setrlimit", lambda *a: None)
+        monkeypatch.setattr(resource, "getrlimit", lambda *a: (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
+    cfg = _cfg("q", 4, "LOW", 42)
+    spec = {"config": asdict(cfg), "solver": "quantum_local", "budget_seconds": 0.5, "rlimit_as_mb": 512}
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(spec)))
+    assert ext._worker_main() == 0
+    out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert out["status"] == "ERROR" and out["error_class"] == "RLIMIT_UNAPPLIED"
+    assert out["rlimit_applied_mb"] is None and out["rlimit_error"]
+    assert "objective" not in out and "steps_executed" not in out
+    raw = {"payload": out, "timed_out": False, "wall": 0.01, "cpu_user": 0.0, "cpu_system": 0.0, "max_rss_mb": None,
+           "exit_code": 0, "signal": None, "stderr_tail": ""}
+    rec = ext.build_ext_record(cfg, "quantum_local", 1, 0.5, raw, rlimit_as_mb=512)
+    assert rec.status == "ERROR" and rec.error_class == "RLIMIT_UNAPPLIED"
+    assert rec.objective == pb.NOT_MEASURED and rec.rlimit_as_mb == "NOT_APPLIED"
+    assert "RLIMIT_AS UYGULANAMADI" in rec.notes
+
+
+@pytest.mark.parametrize("bad", [-1, 0, True, "512", float("nan"), float("inf")])
+def test_runner_does_not_spawn_when_rlimit_request_invalid(monkeypatch, bad):
+    monkeypatch.setattr(pb, "run_isolated", lambda *a, **k: pytest.fail("alt-süreç başlatılmamalıydı"))
+    groups = {"gq": {"instances": [_cfg("gq", 4, "LOW", 42)], "solvers": ("quantum_local",)}}
+    res = ext.run_ext_benchmark(groups, repetitions=1, rlimit_as_mb=bad)
+    recs = res["results"]
+    assert len(recs) == 1 and recs[0]["status"] == "ERROR" and recs[0]["error_class"] == "RLIMIT_UNAPPLIED"
+    assert recs[0]["objective"] == pb.NOT_MEASURED and recs[0]["rlimit_as_mb"] == "NOT_APPLIED"
+    assert "RLIMIT_AS UYGULANAMADI" in recs[0]["notes"]
+
+
+def test_rlimit_success_applied_and_verified_in_real_child():
+    code = ("import json,resource; from qit_solver import p5_ext_benchmark as e; "
+            "err=e._apply_rlimit(300); s,h=resource.getrlimit(resource.RLIMIT_AS); "
+            "print(json.dumps({'status':'ERROR','err':err,'soft':s,'hard':h}))")
+    raw = pb.run_isolated({}, 30, worker_cmd=[sys.executable, "-c", code], env_overrides=ext.THREAD_ENV)
+    assert raw["payload"]["err"] is None
+    assert raw["payload"]["soft"] == raw["payload"]["hard"] == 300 * 1024 * 1024
+
+
+def test_rlimit_success_recorded_in_real_run():
+    raw, rec = _run("quantum_local", _cfg("q", 4, "LOW", 42), rlimit=512)
+    assert raw["payload"]["rlimit_applied_mb"] == 512 and "rlimit_error" not in raw["payload"]
+    assert rec.rlimit_as_mb == 512 and rec.status in ("FEASIBLE", "OPTIMAL") and rec.error_class == "NONE"
+
+
+def test_skip_records_reporting_not_in_stats(monkeypatch):
+    groups = {"gq": {"instances": [_cfg("gq", n=10, band="MED")], "solvers": ("quantum_local",)},
+              "gl": {"instances": [_cfg("gl", n=4, band="LOW")], "solvers": ("adaptive_lns",)}}
+    monkeypatch.setattr(pb, "run_isolated", lambda *a, **k: pytest.fail("alt-süreç başlatılmamalıydı"))
+    res = ext.run_ext_benchmark(groups, repetitions=2)
+    assert len(res["results"]) == 4
+    for r in res["results"]:
+        assert r["status"] in ("NOT_SUPPORTED", "NOT_APPLICABLE") and r["support_decision"] == r["status"]
+        assert r["wall_seconds"] == pb.NOT_MEASURED and r["peak_rss_mb"] == pb.NOT_MEASURED
+        assert r["exit_code"] == pb.NOT_MEASURED and r["rlimit_as_mb"] == pb.NOT_APPLICABLE
+    assert all(g["executed_runs"] == 0 for g in res["summary"]["groups"])
+    assert res["repeatability"]["pairs_compared"] == 0
+    md = ext.generate_markdown_report(res)
+    assert "| gq | quantum_local | 0 | 2 | 0 |" in md       # koşu=0, NOT_SUPPORTED=2, NOT_APPLICABLE=0
+    assert "| gl | adaptive_lns | 0 | 0 | 2 |" in md       # koşu=0, NOT_SUPPORTED=0, NOT_APPLICABLE=2
+    assert "| NOT_SUPPORTED | NOT_SUPPORTED |" in md and "| NOT_APPLICABLE | NOT_APPLICABLE |" in md
 
 
 # ---- özet / referans / rapor ----------------------------------------------------------

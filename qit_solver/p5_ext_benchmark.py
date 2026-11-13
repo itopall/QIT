@@ -152,16 +152,32 @@ def budget_fields(solver: str, budget_seconds: float, shots: int = QUANTUM_SHOTS
 # Alt-süreç (worker)
 # --------------------------------------------------------------------------------------
 
-def _apply_rlimit(mb: Optional[float]) -> Optional[str]:
-    """RLIMIT_AS'i uygular (içe aktarmalardan ÖNCE). Uygulanamazsa hata metni döner."""
+ERROR_RLIMIT_UNAPPLIED = "RLIMIT_UNAPPLIED"   # istenen RLIMIT_AS uygulanamadı/doğrulanamadı → çözücü BAŞLATILMAZ (fail-closed)
+
+
+def validate_rlimit_request(mb: Any) -> Optional[str]:
+    """İstenen RLIMIT_AS (MiB) geçerli mi? None = limit istenmedi (geçerli). Geçersizse hata metni."""
     if mb is None:
         return None
-    if isinstance(mb, bool) or not isinstance(mb, (int, float)) or mb <= 0:
-        return f"ValueError: rlimit_as_mb pozitif sayı olmalı: {mb!r}"
+    if isinstance(mb, bool) or not isinstance(mb, (int, float)) or not (0 < mb < float("inf")):
+        return f"ValueError: rlimit_as_mb pozitif sonlu sayı olmalı: {mb!r}"
+    return None
+
+
+def _apply_rlimit(mb: Optional[float]) -> Optional[str]:
+    """RLIMIT_AS'i uygular (içe aktarmalardan ÖNCE) ve getrlimit ile DOĞRULAR. Başarısızsa hata metni döner."""
+    if mb is None:
+        return None
+    err = validate_rlimit_request(mb)
+    if err:
+        return err
     try:
         import resource
         limit = int(mb * 1024 * 1024)
         resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+        soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+        if soft != limit or hard != limit:
+            return f"RuntimeError: RLIMIT_AS doğrulanamadı: istenen={limit} okunan=({soft}, {hard})"
     except (ImportError, ValueError, OSError) as exc:
         return f"{type(exc).__name__}: {exc}"
     return None
@@ -177,7 +193,12 @@ def _worker_main() -> int:
     rl_err = _apply_rlimit(spec.get("rlimit_as_mb"))
     out["rlimit_applied_mb"] = spec.get("rlimit_as_mb") if rl_err is None else None
     if rl_err:
+        # Fail-closed: istenen bellek sınırı uygulanamadıysa çözücü KESİNLİKLE çalıştırılmaz.
         out["rlimit_error"] = rl_err
+        out.update(status="ERROR", error_class=ERROR_RLIMIT_UNAPPLIED,
+                   error_message=f"RLIMIT_AS uygulanamadı; çözücü başlatılmadı: {rl_err}"[:500])
+        ra._emit(out)
+        return 0
     try:
         _solve(spec, out)
     except MemoryError as exc:
@@ -402,7 +423,15 @@ def run_ext_benchmark(
         else:
             spec = {"config": asdict(cfg), "solver": solver, "budget_seconds": budget_seconds, "shots": shots,
                     "steps": n_steps, "rlimit_as_mb": rlimit_as_mb}
-            raw = pb.run_isolated(spec, timeout, worker_cmd=worker_cmd or _worker_cmd(), env_overrides=THREAD_ENV)
+            rl_bad = validate_rlimit_request(rlimit_as_mb)
+            if rl_bad:  # ebeveyn tarafı fail-closed: alt-süreç hiç başlatılmaz
+                raw = {"wall": None, "cpu_user": None, "cpu_system": None, "max_rss_mb": None, "exit_code": None,
+                       "signal": None, "timed_out": False, "stderr_tail": "", "returncode": None,
+                       "payload": {"status": "ERROR", "error_class": ERROR_RLIMIT_UNAPPLIED, "rlimit_error": rl_bad,
+                                   "rlimit_applied_mb": None,
+                                   "error_message": f"RLIMIT_AS isteği geçersiz; çözücü başlatılmadı: {rl_bad}"}}
+            else:
+                raw = pb.run_isolated(spec, timeout, worker_cmd=worker_cmd or _worker_cmd(), env_overrides=THREAD_ENV)
             rec = build_ext_record(cfg, solver, rep, budget_seconds, raw, shots=shots, steps=n_steps,
                                    rlimit_as_mb=rlimit_as_mb, qubits=qubits)
         rec.execution_order = order
