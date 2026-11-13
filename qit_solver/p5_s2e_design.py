@@ -56,6 +56,75 @@ MEMORY = {"rlimit_as_mb": ext.DEFAULT_RLIMIT_AS_MB, "fail_closed": True, "thread
           "timeout_seconds": ext.DEFAULT_TIMEOUT_SECONDS, "timeout_max": ext.MAX_TIMEOUT_SECONDS}
 
 
+# P5/S3-b: (katman, mantıksal seed) → gerçek seed. n=4 HIGH üreteçte seed 101 kalibre edilemez (kapasite tabanı 1/1/1'de
+# φ=0.3125 > 0.30 ve kapasite 1'in altına inemez → 50 adımda RuntimeError). Yalnız bu hücre değişir; diğer örnekler aynıdır.
+# Seçim ``select_replacement_seed`` ile sabit sırayla yapıldı ve izi manifestte saklanır.
+SEED_REPLACEMENTS: Dict[Tuple[str, int], int] = {("small_high", 101): 8020}
+REPLACEMENT_CANDIDATE_STEP = 7919   # asal adım: aday_k = engellenen_seed + 7919·k, k=1,2,… (sabit sıra)
+REPLACEMENT_MAX_CANDIDATES = 20
+MAX_QUBITS = 16
+
+
+def actual_seed(tier: str, slot_seed: int) -> int:
+    """Mantıksal seed yuvasının (42/101/20261104) bu katmandaki gerçek seed'i."""
+    return SEED_REPLACEMENTS.get((tier, slot_seed), slot_seed)
+
+
+def _content_signature(problem_dict: Dict[str, Any]) -> str:
+    return json.dumps({k: v for k, v in problem_dict.items() if k not in ("problem_id", "sha256", "seed")}, sort_keys=True)
+
+
+def select_replacement_seed(tier: str, blocked_seed: int, taken: Sequence[int],
+                            candidates: Optional[Sequence[int]] = None) -> Dict[str, Any]:
+    """Üretilemeyen örnek için sabit sırayla ilk uygun seed'i seçer ve denenen adayların izini döndürür.
+
+    Kabul ölçütleri: (1) aynı (n, band) için üretici hatasız çalışır ve gerçek bant hedef banttır; (2) ≤16 mantıksal değişken
+    (qubit); (3) ``quantum_local`` ön kontrolü SUPPORTED; (4) seed diğer seed'lerle çakışmaz; (5) aynı katmandaki mevcut
+    örneklerle içerik (maliyet/uygunluk) özdeş değildir.
+    """
+    from qit_solver.model import parse_problem_dict
+    from qit_solver.scaling_generator import generate_scaling_instance
+    n, band, _ = _tier_info(tier)
+    existing = set()
+    for s in SEEDS:
+        if s == blocked_seed:
+            continue
+        try:
+            existing.add(_content_signature(generate_scaling_instance(n, band, s, "sig")))
+        except (ValueError, RuntimeError):
+            pass
+    cands = list(candidates) if candidates is not None else [blocked_seed + REPLACEMENT_CANDIDATE_STEP * k
+                                                             for k in range(1, REPLACEMENT_MAX_CANDIDATES + 1)]
+    trace: List[Dict[str, Any]] = []
+    selected: Optional[int] = None
+    for c in cands:
+        row: Dict[str, Any] = {"seed": c}
+        if c in taken or c == blocked_seed:
+            row.update(accepted=False, reason="seed çakışması")
+        else:
+            try:
+                d = generate_scaling_instance(n, band, c, instance_id(tier, c))
+                prob = parse_problem_dict(d)
+                dec, _, q = ext.preflight(SOLVER_QUANTUM_LOCAL, prob)
+                if d["pressure_band"] != band:
+                    row.update(accepted=False, reason=f"gerçek bant {d['pressure_band']} != {band}")
+                elif d["num_variables"] > MAX_QUBITS or dec != SUPPORTED:
+                    row.update(accepted=False, reason=f"qubit/destek: {d['num_variables']} / {dec}")
+                elif _content_signature(d) in existing:
+                    row.update(accepted=False, reason="içerik mevcut örnekle özdeş")
+                else:
+                    row.update(accepted=True, reason="tüm ölçütler sağlandı", num_variables=d["num_variables"], qubits=q,
+                               exact_feasible_fraction=d["exact_feasible_fraction"], capacities=d["capacities"])
+            except (ValueError, RuntimeError) as exc:
+                row.update(accepted=False, reason=f"üretilemedi: {str(exc)[:70]}")
+        trace.append(row)
+        if row["accepted"]:
+            selected = c
+            break
+    return {"tier": tier, "blocked_seed": blocked_seed, "rule": f"aday_k = {blocked_seed} + {REPLACEMENT_CANDIDATE_STEP}·k (k=1..)",
+            "selected": selected, "trace": trace}
+
+
 @dataclass(frozen=True)
 class Arm:
     name: str
@@ -109,9 +178,10 @@ def build_manifest(repetitions: int = MIN_REPETITIONS, seeds: Sequence[int] = SE
         for tier in arm.tiers:
             n, band, heavy = _tier_info(tier)
             for s in seeds:
+                a_s = actual_seed(tier, s)
                 for sv in arm.solvers:
-                    cells.append({"instance_id": instance_id(tier, s), "tier": tier, "n_tasks": n, "band": band, "seed": s,
-                                  "solver": sv, "budget_kind": BUDGETS[sv]["kind"]})
+                    cells.append({"instance_id": instance_id(tier, a_s), "tier": tier, "n_tasks": n, "band": band, "seed": a_s,
+                                  "seed_slot": s, "solver": sv, "budget_kind": BUDGETS[sv]["kind"]})
         runs = len(cells) * repetitions
         if arm.status != "PROPOSED_NOT_RUN":
             total_runs += runs
@@ -119,7 +189,10 @@ def build_manifest(repetitions: int = MIN_REPETITIONS, seeds: Sequence[int] = SE
     manifest = {
         "schema_version": SCHEMA_VERSION, "issue": 166, "stage": "P5/S2-e",
         "design": {
-            "repetitions": repetitions, "seeds": list(seeds), "tiers": [dict(zip(("name", "n", "band", "heavy"), t)) for t in TIERS],
+            "repetitions": repetitions, "seeds": list(seeds),
+            "seed_replacements": [{"tier": t, "slot_seed": sl, "actual_seed": a, "reason": "n=4 HIGH üreteçte kalibre edilemez",
+                                   "selection": select_replacement_seed(t, sl, list(seeds) + [v for v in SEED_REPLACEMENTS.values() if v != a])}
+                                  for (t, sl), a in sorted(SEED_REPLACEMENTS.items()) if sl in seeds], "tiers": [dict(zip(("name", "n", "band", "heavy"), t)) for t in TIERS],
             "pairing": "instance_id (tier × seed) tüm kollarda aynı; deterministik çözücülerde tekrarlar örnek içinde medyanlanır, "
                        "eşleştirilmiş fark örnek başına hesaplanır",
             "run_order": "SEEDED_SHUFFLE, her koşu ayrı alt-süreç", "order_seed": ext.pb.DEFAULT_ORDER_SEED,

@@ -89,6 +89,7 @@ def expand_matrix(manifest: Dict[str, Any], exclude_instances: Iterable[str] = (
             for rep in range(1, reps + 1):
                 rows.append({"arm": arm["name"], "tier": c["tier"], "n_tasks": c["n_tasks"], "band": c["band"], "seed": c["seed"],
                              "instance_id": c["instance_id"], "solver": c["solver"], "repetition": rep,
+                             "seed_slot": c.get("seed_slot", c["seed"]),
                              "budget_kind": c["budget_kind"],
                              "run_key": f"{arm['name']}|{c['instance_id']}|{c['solver']}|r{rep}"})
     return rows
@@ -110,7 +111,12 @@ def audit_matrix(manifest: Dict[str, Any], rows: Sequence[Dict[str, Any]], expec
     problems: List[str] = []
     design = manifest["design"]
     tiers = {t["name"]: t for t in design["tiers"]}
-    seeds, reps = set(design["seeds"]), int(design["repetitions"])
+    slots, reps = set(design["seeds"]), int(design["repetitions"])
+    repl = {(x["tier"], x["slot_seed"]): x for x in design.get("seed_replacements", [])}
+    seeds = slots | {x["actual_seed"] for x in repl.values()}
+    for (t, sl), x in repl.items():
+        if x["selection"]["selected"] != x["actual_seed"] or sl not in slots or x["actual_seed"] in slots:
+            problems.append(f"seed değişimi {t}/{sl}: seçim izi/yuva tutarsız")
     if len(rows) != expected_runs:
         problems.append(f"koşu sayısı {len(rows)} != {expected_runs}")
     keys = [r["run_key"] for r in rows]
@@ -127,6 +133,9 @@ def audit_matrix(manifest: Dict[str, Any], rows: Sequence[Dict[str, Any]], expec
             problems.append(f"{r['run_key']}: instance_id seed/katmanla uyuşmuyor")
         if r["seed"] not in seeds:
             problems.append(f"{r['run_key']}: seed manifestte yok")
+        exp_seed = repl[(r["tier"], r["seed_slot"])]["actual_seed"] if (r["tier"], r["seed_slot"]) in repl else r["seed_slot"]
+        if r["seed"] != exp_seed or r["seed_slot"] not in slots:
+            problems.append(f"{r['run_key']}: seed/seed_slot değişim tablosuyla uyuşmuyor")
         if not 1 <= r["repetition"] <= reps:
             problems.append(f"{r['run_key']}: tekrar aralık dışı")
         if r["solver"] not in d.BUDGETS or r["budget_kind"] != d.BUDGETS[r["solver"]]["kind"]:
@@ -160,7 +169,8 @@ def audit_matrix(manifest: Dict[str, Any], rows: Sequence[Dict[str, Any]], expec
     by = lambda k: dict(sorted(Counter(r[k] for r in rows).items()))  # noqa: E731
     return {"ok": not problems, "problems": problems, "total": len(rows), "unique_instances": len(spec),
             "by_arm": by("arm"), "by_solver": by("solver"), "by_tier": by("tier"),
-            "by_seed": {str(k): v for k, v in by("seed").items()}, "by_repetition": {str(k): v for k, v in by("repetition").items()},
+            "by_seed": {str(k): v for k, v in by("seed").items()}, "by_seed_slot": {str(k): v for k, v in by("seed_slot").items()},
+            "seed_replacements": [{"tier": t, "slot": sl, "actual": x["actual_seed"]} for (t, sl), x in sorted(repl.items())], "by_repetition": {str(k): v for k, v in by("repetition").items()},
             "by_budget_kind": by("budget_kind"), "problem_family": "constrained_resource_allocation",
             "objective": ext.OBJECTIVE_NAME}
 
@@ -182,6 +192,7 @@ def audit_support(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     """Her hücre için örnek üretilebilirliği + ``ext.preflight`` kararı + bağımsız sınır denetimi; negatif problar."""
     cache: Dict[str, Tuple[Optional[Any], Optional[str]]] = {}
     ungeneratable: Dict[str, str] = {}
+    instance_info: Dict[str, Dict[str, Any]] = {}
     cells: Dict[Tuple[str, str], Dict[str, Any]] = {}
     violations: List[str] = []
     for r in rows:
@@ -191,6 +202,16 @@ def audit_support(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
             if cache[iid][0] is None:
                 ungeneratable[iid] = cache[iid][1] or "?"
         problem, err = cache[iid]
+        if problem is not None and iid not in instance_info:
+            from qit_solver.scaling_generator import generate_scaling_instance
+            gd = generate_scaling_instance(r["n_tasks"], r["band"], r["seed"], iid)
+            instance_info[iid] = {"sha256": gd["sha256"], "num_variables": gd["num_variables"], "pressure_band": gd["pressure_band"],
+                                  "problem_type": gd["problem_type"], "num_tasks": gd["num_tasks"]}
+            i = instance_info[iid]
+            if i["pressure_band"] != r["band"] or i["num_tasks"] != r["n_tasks"] or i["problem_type"] != "constrained_resource_allocation":
+                violations.append(f"{iid}: üretilen bant/n/aile hedefle uyuşmuyor ({i['pressure_band']}, n={i['num_tasks']})")
+            if r["n_tasks"] <= 4 and i["num_variables"] > 16:
+                violations.append(f"{iid}: {i['num_variables']} değişken > 16 qubit")
         cell = cells.setdefault((iid, r["solver"]), {"instance_id": iid, "solver": r["solver"], "runs": 0})
         cell["runs"] += 1
         lim = SUPPORT_LIMITS[r["solver"]]
@@ -215,6 +236,7 @@ def audit_support(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
             "executable_runs": len(rows) - gen_failed_runs - sum(c["runs"] for c in unsupported),
             "cell_decisions": dict(dec_counts), "run_decisions": dict(runs_by_dec),
             "unsupported_cells": unsupported, "limit_violations": violations,
+            "instances": instance_info, "generated_instances": len(instance_info),
             "max_qubits_observed": max((c["qubits"] or 0 for c in cells.values()), default=0),
             "negative_probes": negative_probes(), "limits": SUPPORT_LIMITS}
 

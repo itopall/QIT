@@ -14,7 +14,9 @@ from qit_solver import p5_s3b_readiness as r
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "reports" / "p5_s2e_experiment_manifest.json"
 PILOT = ROOT / "reports" / "p5_s3a_pilot.json"
-UNGEN = "ra_s2e_small_high_s101"
+OLD_SHA = "f4d0b9d1e83c61b9a19180752cc339ded9da6e7beaec70f41e4e6743a103c0c3"
+OLD_UNGEN = "ra_s2e_small_high_s101"
+NEW_SEED = 8020
 
 
 @pytest.fixture(scope="module")
@@ -47,7 +49,8 @@ def test_matrix_is_720_unique_consistent(manifest, rows):
     a = r.audit_matrix(manifest, rows)
     assert len(rows) == 720 and a["ok"], a["problems"]
     assert a["by_arm"] == {"A2_matched_lns": 270, "A_core": 360, "B_quantum_small": 90}
-    assert a["by_seed"] == {"42": 240, "101": 240, "20261104": 240} and a["unique_instances"] == 24
+    assert a["by_seed_slot"] == {"42": 240, "101": 240, "20261104": 240} and a["unique_instances"] == 24
+    assert a["by_seed"] == {"42": 240, "101": 225, "20261104": 240, str(NEW_SEED): 15}
     assert all(x["budget_kind"] == d.BUDGETS[x["solver"]]["kind"] for x in rows)
     assert not any(x["arm"] == "C_walltime" for x in rows)
 
@@ -66,11 +69,38 @@ def test_execution_order_deterministic_and_complete(rows):
 
 
 # ---- destek / uygunluk ----------------------------------------------------------------
-def test_support_audit_finds_ungeneratable_small_high_s101(rows):
+def test_all_720_runs_generatable_and_supported(rows):
     s = r.audit_support(rows)
-    assert set(s["ungeneratable_instances"]) == {UNGEN} and s["ungeneratable_runs"] == 15
-    assert s["executable_runs"] == 705 and not s["unsupported_cells"] and not s["limit_violations"]
+    assert s["ok"], (s["ungeneratable_instances"], s["unsupported_cells"], s["limit_violations"])
+    assert s["ungeneratable_runs"] == 0 and s["executable_runs"] == 720 and s["generated_instances"] == 24
     assert s["max_qubits_observed"] <= 16
+    assert all(i["problem_type"] == "constrained_resource_allocation" for i in s["instances"].values())
+    assert s["instances"]["ra_s2e_small_high_s%d" % NEW_SEED]["pressure_band"] == "HIGH"
+    assert s["instances"]["ra_s2e_small_high_s%d" % NEW_SEED]["num_variables"] <= 16
+
+
+def test_old_seed_still_fails_and_new_seed_selection_is_deterministic(manifest):
+    from qit_solver.scaling_generator import generate_scaling_instance
+    with pytest.raises(RuntimeError):
+        generate_scaling_instance(4, "HIGH", 101, "x")
+    sel = d.select_replacement_seed("small_high", 101, [42, 101, 20261104])
+    assert sel == manifest["design"]["seed_replacements"][0]["selection"] and sel["selected"] == NEW_SEED
+    assert sel["trace"][0]["accepted"] and len(sel["trace"]) == 1
+
+
+def test_only_small_high_slot101_changed(manifest, rows):
+    changed = {(x["tier"], x["seed_slot"], x["seed"]) for x in rows if x["seed"] != x["seed_slot"]}
+    assert changed == {("small_high", 101, NEW_SEED)}
+    assert sum(1 for x in rows if x["seed"] != x["seed_slot"]) == 15      # 3 çözücü × 5 tekrar
+    assert not any(x["instance_id"] == OLD_UNGEN for x in rows)
+    # Aynı örnekte tüm çözücüler (eşleşen kayıtlar) birlikte güncellendi.
+    assert {x["solver"] for x in rows if x["instance_id"] == "ra_s2e_small_high_s%d" % NEW_SEED} == \
+        {"cp_sat", "classical_heuristic", "quantum_local"}
+
+
+def test_audit_detects_seed_slot_inconsistency(manifest, rows):
+    bad = [dict(x, seed=101) if x["seed"] == NEW_SEED and x["solver"] == "cp_sat" else x for x in rows]
+    assert not r.audit_matrix(manifest, bad)["ok"]
 
 
 def test_support_limits_reject_out_of_scope():
@@ -78,12 +108,6 @@ def test_support_limits_reject_out_of_scope():
     assert n["all_rejected"]
     assert n["quantum_local@n10"] == "NOT_SUPPORTED" and n["adaptive_lns@n4"] == "NOT_APPLICABLE"
     assert n["lns_qaoa@shots_over_max"] == "NOT_SUPPORTED"
-
-
-def test_excluding_ungeneratable_gives_clean_705(manifest):
-    alt = r.expand_matrix(manifest, exclude_instances=[UNGEN])
-    a = r.audit_matrix(manifest, alt, expected_runs=705)
-    assert a["ok"] and r.audit_support(alt)["ok"]
 
 
 # ---- kaynak tahmini -------------------------------------------------------------------
@@ -187,14 +211,33 @@ def test_run_one_rejects_bad_rlimit_without_starting_worker(rows):
     assert rec["error_class"] == "RLIMIT_UNAPPLIED" and rec["run_key"] == row["run_key"]
 
 
-def test_decide_blocked_on_ungeneratable_and_ready_when_clean(manifest, rows):
+def test_checkpoint_rejects_old_manifest_and_resumes_with_new(tmp_path, manifest, rows):
+    assert manifest["manifest_sha256"] != OLD_SHA
+    old_rows = [dict(x) for x in rows[:6]]
+    p = tmp_path / "c.jsonl"
+    with r.CheckpointStore(p, OLD_SHA, r.matrix_digest(old_rows)) as s:      # eski manifestle yazılmış checkpoint
+        s.add(old_rows[0]["run_key"], fake_runner(old_rows[0]))
+    new = manifest["manifest_sha256"]
+    with pytest.raises(r.CheckpointError, match="manifest"):
+        r.CheckpointStore(p, new, r.matrix_digest(rows)).open()
+    q = tmp_path / "new.jsonl"
+    sub = rows[:30]
+    with r.CheckpointStore(q, new, r.matrix_digest(sub)) as s:
+        assert r.run_resumable(sub, s, 3, max_runs=10, runner=fake_runner)["executed"] == 10
+    with r.CheckpointStore(q, new, r.matrix_digest(sub)) as s:
+        rep = r.run_resumable(sub, s, 3, runner=fake_runner)
+        assert rep["executed"] == 20 and rep["remaining"] == 0
+    with r.CheckpointStore(q, new, r.matrix_digest(sub)) as s:
+        assert r.run_resumable(sub, s, 3, runner=fake_runner)["executed"] == 0
+
+
+def test_decide_ready_only_when_all_checks_pass(manifest, rows):
     pilot = json.loads(PILOT.read_text())["results"]
     est = r.estimate_resources(rows, pilot)
-    a = r.audit_matrix(manifest, rows)
-    sup = r.audit_support(rows)
-    v = r.decide(manifest_ok=True, matrix_audit=a, support=sup, estimate=est, rlimit_ok=True, resume_ok=True)
-    assert v["decision"] == "BLOCKED" and any(UNGEN in b for b in v["blockers"])
-    alt = r.expand_matrix(manifest, exclude_instances=[UNGEN])
-    v2 = r.decide(manifest_ok=True, matrix_audit=r.audit_matrix(manifest, alt, expected_runs=705), support=r.audit_support(alt),
-                  estimate=r.estimate_resources(alt, pilot), rlimit_ok=True, resume_ok=True)
-    assert v2["decision"] == "READY", v2["blockers"]
+    a, sup = r.audit_matrix(manifest, rows), r.audit_support(rows)
+    ok = dict(manifest_ok=True, matrix_audit=a, support=sup, estimate=est, rlimit_ok=True, resume_ok=True)
+    assert r.decide(**ok)["decision"] == "READY"
+    assert r.decide(**{**ok, "resume_ok": False})["decision"] == "BLOCKED"
+    assert r.decide(**{**ok, "rlimit_ok": False})["decision"] == "BLOCKED"
+    bad_sup = {**sup, "ungeneratable_instances": {"x": "e"}, "ungeneratable_runs": 1}
+    assert r.decide(**{**ok, "support": bad_sup})["decision"] == "BLOCKED"

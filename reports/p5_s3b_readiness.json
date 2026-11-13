@@ -1,47 +1,45 @@
 {
-  "blockers": [
-    "1 örnek üretilemiyor (15 koşu çalıştırılamaz): ra_s2e_small_high_s101"
-  ],
-  "decision": "BLOCKED",
+  "blockers": [],
+  "decision": "READY",
   "estimate": {
     "basis_runs": {
       "pilot": 80,
-      "probe": 16
+      "probe": 19
     },
     "checkpoint_mb_estimate": 0.98,
     "cpu_cores_in_use": 1,
     "cpu_note": "tek worker ve thread=1: aynı anda en çok 1 çekirdek; toplam CPU ≈ toplam wall (alt-süreç başlatma dahil).",
-    "cpu_seconds_typical": 450.3,
+    "cpu_seconds_typical": 442.8,
     "disk_mb_estimate": 3.91,
     "extrapolated_cells": [
       "adaptive_lns_matched@core_high",
       "adaptive_lns_matched@core_low"
     ],
     "memory": {
-      "headroom_mb": 180.5,
+      "headroom_mb": 180.3,
       "rlimit_as_mb": 512,
-      "vm_peak_max_observed_mb": 331.546875
+      "vm_peak_max_observed_mb": 331.671875
     },
     "per_solver_baseline": {
       "adaptive_lns": {
         "cpu": {
-          "max": 0.190952,
-          "median": 0.17997399999999997,
-          "min": 0.178877,
+          "max": 0.18453799999999998,
+          "median": 0.181475,
+          "min": 0.17437,
           "n": 3
         },
         "n": 3,
         "source": "PROBE_ONLY",
         "vm_peak": {
           "max": 98.87890625,
-          "median": 97.7578125,
+          "median": 98.7578125,
           "min": 97.7578125,
           "n": 3
         },
         "wall": {
-          "max": 0.1955395650002174,
-          "median": 0.18374757099809358,
-          "min": 0.18058693900093203,
+          "max": 0.18601933100580936,
+          "median": 0.18358698700467357,
+          "min": 0.17942148700240068,
           "n": 3
         }
       },
@@ -70,45 +68,45 @@
       "classical_heuristic": {
         "cpu": {
           "max": 0.124635,
-          "median": 0.10706149999999999,
+          "median": 0.10701899999999999,
           "min": 0.103268,
-          "n": 24
-        },
-        "n": 24,
-        "source": "PILOT",
-        "vm_peak": {
-          "max": 35.12890625,
-          "median": 35.12890625,
-          "min": 35.12890625,
-          "n": 24
-        },
-        "wall": {
-          "max": 0.12602376400172943,
-          "median": 0.10842654449879774,
-          "min": 0.10785570399457356,
-          "n": 24
-        }
-      },
-      "cp_sat": {
-        "cpu": {
-          "max": 0.17831999999999998,
-          "median": 0.156279,
-          "min": 0.15162799999999999,
           "n": 25
         },
         "n": 25,
         "source": "PILOT",
         "vm_peak": {
-          "max": 97.90625,
-          "median": 97.75,
-          "min": 97.75,
+          "max": 35.32421875,
+          "median": 35.12890625,
+          "min": 35.12890625,
           "n": 25
         },
         "wall": {
-          "max": 0.17954194199410267,
-          "median": 0.1596308259977377,
-          "min": 0.15390575800120132,
+          "max": 0.12602376400172943,
+          "median": 0.10839863799628802,
+          "min": 0.10742474700236926,
           "n": 25
+        }
+      },
+      "cp_sat": {
+        "cpu": {
+          "max": 0.17831999999999998,
+          "median": 0.15587049999999997,
+          "min": 0.15162799999999999,
+          "n": 26
+        },
+        "n": 26,
+        "source": "PILOT",
+        "vm_peak": {
+          "max": 97.90625,
+          "median": 97.75,
+          "min": 97.75,
+          "n": 26
+        },
+        "wall": {
+          "max": 0.17954194199410267,
+          "median": 0.15941863099942566,
+          "min": 0.15390575800120132,
+          "n": 26
         }
       },
       "lns_qaoa": {
@@ -136,51 +134,51 @@
       "quantum_local": {
         "cpu": {
           "max": 0.262795,
-          "median": 0.249781,
+          "median": 0.24904199999999999,
           "min": 0.24427699999999997,
-          "n": 17
+          "n": 18
         },
-        "n": 17,
+        "n": 18,
         "source": "PILOT",
         "vm_peak": {
           "max": 39.9921875,
           "median": 39.921875,
           "min": 39.921875,
-          "n": 17
+          "n": 18
         },
         "wall": {
           "max": 0.26626249800028745,
-          "median": 0.25304176899953745,
+          "median": 0.2526990215010301,
           "min": 0.24580120800237637,
-          "n": 17
+          "n": 18
         }
       }
     },
     "per_tier": {
       "core_high": {
-        "conservative": 98.8,
+        "conservative": 98.4,
         "runs": 105,
         "typical": 55.8
       },
       "core_low": {
-        "conservative": 98.8,
+        "conservative": 98.4,
         "runs": 105,
         "typical": 55.8
       },
       "core_med": {
-        "conservative": 128.8,
+        "conservative": 128.4,
         "runs": 105,
         "typical": 76.7
       },
       "large_high": {
-        "conservative": 136.7,
+        "conservative": 131.3,
         "runs": 105,
-        "typical": 81.5
+        "typical": 78.5
       },
       "large_med": {
-        "conservative": 136.7,
+        "conservative": 131.3,
         "runs": 105,
-        "typical": 81.5
+        "typical": 78.5
       },
       "small_high": {
         "conservative": 12.9,
@@ -193,9 +191,9 @@
         "typical": 7.8
       },
       "xl_med": {
-        "conservative": 143.8,
+        "conservative": 141.2,
         "runs": 105,
-        "typical": 86.0
+        "typical": 84.6
       }
     },
     "probe_only_solvers": [
@@ -250,12 +248,12 @@
     "wall_hours": {
       "conservative": 0.21,
       "structural_worst_all_timeouts": 6.0,
-      "typical": 0.13
+      "typical": 0.12
     },
     "wall_seconds": {
-      "conservative": 769.6,
+      "conservative": 754.9,
       "structural_worst_all_timeouts": 21600.0,
-      "typical": 453.0
+      "typical": 445.4
     }
   },
   "excluded_alternative": {
@@ -264,7 +262,7 @@
     "by_arm": {
       "A2_matched_lns": 270,
       "A_core": 360,
-      "B_quantum_small": 75
+      "B_quantum_small": 90
     },
     "by_tier": {
       "core_high": 105,
@@ -272,14 +270,12 @@
       "core_med": 105,
       "large_high": 105,
       "large_med": 105,
-      "small_high": 30,
+      "small_high": 45,
       "small_low": 45,
       "xl_med": 105
     },
-    "excluded_instances": [
-      "ra_s2e_small_high_s101"
-    ],
-    "runs": 705
+    "excluded_instances": [],
+    "runs": 720
   },
   "issue": 166,
   "limits": {
@@ -289,7 +285,7 @@
     "timeout_max": 120,
     "workers": 1
   },
-  "manifest_sha256": "f4d0b9d1e83c61b9a19180752cc339ded9da6e7beaec70f41e4e6743a103c0c3",
+  "manifest_sha256": "ae74d83f34ea11b082f1fd0025f758f94a4226d8e0ab5aba77757ab6681d8c9d",
   "matrix_audit": {
     "by_arm": {
       "A2_matched_lns": 270,
@@ -310,6 +306,12 @@
       "5": 144
     },
     "by_seed": {
+      "101": 225,
+      "20261104": 240,
+      "42": 240,
+      "8020": 15
+    },
+    "by_seed_slot": {
       "101": 240,
       "20261104": 240,
       "42": 240
@@ -336,35 +338,46 @@
     "ok": true,
     "problem_family": "constrained_resource_allocation",
     "problems": [],
+    "seed_replacements": [
+      {
+        "actual": 8020,
+        "slot": 101,
+        "tier": "small_high"
+      }
+    ],
     "total": 720,
     "unique_instances": 24
   },
-  "matrix_sha256": "42ccc5b305a6b9ee5bf0765577ddce65a44d0f5f1ffe1d74f14a67c7257f99c4",
+  "matrix_sha256": "e43d923b9ce42b903afaba72dbb03408e25515bacdc5a5b97cd4477476363a2f",
   "planned_runs": 720,
   "preflight": {
+    "expected_solver_outcomes": [
+      "B_quantum_small|ra_s2e_small_high_s8020|quantum_local|r1: NO_FEASIBLE_SAMPLE"
+    ],
     "probe_errors": [],
-    "probe_runs": 16,
+    "probe_runs": 19,
     "probe_status": {
-      "FEASIBLE": 12,
-      "OPTIMAL": 4
+      "ERROR": 1,
+      "FEASIBLE": 13,
+      "OPTIMAL": 5
     },
-    "probe_wall_seconds": 8.6,
+    "probe_wall_seconds": 9.0,
     "resume_test": {
       "duplicate_add_accepted": false,
       "ok": true,
       "records_after_s1": 6,
-      "records_after_s2": 16,
+      "records_after_s2": 19,
       "session1": {
         "duplicates_ignored": 0,
-        "elapsed_seconds": 3.089,
+        "elapsed_seconds": 3.256,
         "executed": 6,
-        "remaining": 10,
+        "remaining": 13,
         "stopped": "MAX_RUNS"
       },
       "session2": {
         "duplicates_ignored": 0,
-        "elapsed_seconds": 5.405,
-        "executed": 10,
+        "elapsed_seconds": 5.578,
+        "executed": 13,
         "remaining": 0,
         "stopped": "COMPLETED"
       },
@@ -376,7 +389,7 @@
         "stopped": "COMPLETED"
       },
       "verify": {
-        "done": 16,
+        "done": 19,
         "duplicates_ignored": 1,
         "ok": true,
         "outside_matrix": [],
@@ -386,135 +399,248 @@
   },
   "probe_records": [
     {
-      "arm": "A_core",
-      "best_bound": 73.0,
+      "arm": "B_quantum_small",
+      "best_bound": "NOT_MEASURED",
+      "budget_detail": {
+        "p": 1,
+        "quantum_strategy": "fixed",
+        "shots": 1024
+      },
+      "budget_kind": "none",
+      "budget_seconds": "NOT_APPLICABLE",
+      "budget_shots": 1024,
+      "budget_steps": "NOT_APPLICABLE",
+      "cpu_system_seconds": 0.012027,
+      "cpu_user_seconds": 0.23453,
+      "error_class": "NONE",
+      "error_message": null,
+      "execution_order": 0,
+      "exit_code": 0,
+      "group": "small_low",
+      "instance_id": "ra_s2e_small_low_s42",
+      "memory_scope": "CHILD_PROCESS_VMHWM",
+      "notes": "seed=42",
+      "objective": 12.0,
+      "objective_name": "total_cost",
+      "optimality_evidence": "NOT_PROVEN",
+      "optimality_gap": "NOT_MEASURED",
+      "peak_rss_mb": 26.58984375,
+      "peak_vm_mb": 39.9921875,
+      "problem_family": "constrained_resource_allocation",
+      "qubits": 16,
+      "repetition": 1,
+      "rlimit_as_mb": 512,
+      "run_id": "ra_s2e_small_low_s42|quantum_local|r1",
+      "run_key": "B_quantum_small|ra_s2e_small_low_s42|quantum_local|r1",
+      "scale_tier": "small_low",
+      "schema_version": "p5_s2.v1",
+      "seed": 42,
+      "solve_seconds": 0.14062782500695903,
+      "solver": "quantum_local",
+      "status": "FEASIBLE",
+      "steps_executed": "NOT_APPLICABLE",
+      "support_decision": "SUPPORTED",
+      "validation_status": "VALID",
+      "wall_seconds": 0.24997433699900284
+    },
+    {
+      "arm": "B_quantum_small",
+      "best_bound": 21.0,
       "budget_detail": "NOT_APPLICABLE",
       "budget_kind": "seconds",
       "budget_seconds": 2.0,
       "budget_shots": "NOT_APPLICABLE",
       "budget_steps": "NOT_APPLICABLE",
-      "cpu_system_seconds": 0.016958,
-      "cpu_user_seconds": 0.138661,
+      "cpu_system_seconds": 0.01294,
+      "cpu_user_seconds": 0.142349,
       "error_class": "NONE",
       "error_message": null,
       "execution_order": 0,
       "exit_code": 0,
-      "group": "xl_med",
-      "instance_id": "ra_s2e_xl_med_s42",
+      "group": "small_high",
+      "instance_id": "ra_s2e_small_high_s8020",
       "memory_scope": "CHILD_PROCESS_VMHWM",
-      "notes": "seed=42",
-      "objective": 73.0,
+      "notes": "seed=8020",
+      "objective": 21.0,
       "objective_name": "total_cost",
       "optimality_evidence": "PROVEN_MODEL_OPTIMUM",
       "optimality_gap": 0.0,
-      "peak_rss_mb": 50.1953125,
-      "peak_vm_mb": 97.95703125,
+      "peak_rss_mb": 49.6875,
+      "peak_vm_mb": 97.87109375,
       "problem_family": "constrained_resource_allocation",
       "qubits": "NOT_APPLICABLE",
       "repetition": 1,
       "rlimit_as_mb": 512,
-      "run_id": "ra_s2e_xl_med_s42|cp_sat|r1",
-      "run_key": "A_core|ra_s2e_xl_med_s42|cp_sat|r1",
-      "scale_tier": "xl_med",
+      "run_id": "ra_s2e_small_high_s8020|cp_sat|r1",
+      "run_key": "B_quantum_small|ra_s2e_small_high_s8020|cp_sat|r1",
+      "scale_tier": "small_high",
       "schema_version": "p5_s2.v1",
-      "seed": 42,
-      "solve_seconds": 0.04527340100321453,
+      "seed": 8020,
+      "solve_seconds": 0.04389119300321909,
       "solver": "cp_sat",
       "status": "OPTIMAL",
       "steps_executed": "NOT_APPLICABLE",
       "support_decision": "SUPPORTED",
       "validation_status": "VALID",
-      "wall_seconds": 0.1599289419973502
+      "wall_seconds": 0.15788811999664176
     },
     {
       "arm": "A_core",
       "best_bound": "NOT_MEASURED",
       "budget_detail": {
-        "max_iterations_per_restart": 500,
-        "max_restarts": 5,
-        "max_total_steps": 2500
+        "alignment": {
+          "initial_assignment_sha256": "96ac876d7303b85ef1d95547881ac4ba32aa64d1ccfaa033c9f456df57bd4e22",
+          "initial_objective": 84.0,
+          "k_per_step": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "neighborhood_trace": [
+            [
+              "T05",
+              "T09",
+              "T10",
+              "T14"
+            ],
+            [
+              "T05",
+              "T09",
+              "T11",
+              "T14"
+            ],
+            [
+              "T04",
+              "T05",
+              "T09",
+              "T14"
+            ],
+            [
+              "T01",
+              "T05",
+              "T09",
+              "T14"
+            ],
+            [
+              "T05",
+              "T06",
+              "T09",
+              "T14"
+            ],
+            [
+              "T05",
+              "T07",
+              "T09",
+              "T14"
+            ],
+            [
+              "T02",
+              "T05",
+              "T09",
+              "T14"
+            ],
+            [
+              "T03",
+              "T05",
+              "T09",
+              "T14"
+            ]
+          ],
+          "neighborhood_trace_sha256": "70e8886e6aa3bb8c2875032c6fd1de3562474f74ffbe35b3ecfee241a8846c6b",
+          "steps_executed": 8
+        },
+        "k": 4,
+        "max_neighborhood_evaluations": 8,
+        "policy": "high_cost_priority",
+        "shots_per_subproblem": 1024,
+        "subsolver": "qaoa_p1"
       },
       "budget_kind": "steps",
       "budget_seconds": "NOT_APPLICABLE",
-      "budget_shots": "NOT_APPLICABLE",
-      "budget_steps": 2500,
-      "cpu_system_seconds": 0.015983999999999998,
-      "cpu_user_seconds": 0.09290899999999999,
+      "budget_shots": 1024,
+      "budget_steps": 8,
+      "cpu_system_seconds": 0.024999999999999998,
+      "cpu_user_seconds": 2.203053,
       "error_class": "NONE",
       "error_message": null,
       "execution_order": 0,
       "exit_code": 0,
-      "group": "core_high",
-      "instance_id": "ra_s2e_core_high_s42",
+      "group": "large_high",
+      "instance_id": "ra_s2e_large_high_s42",
       "memory_scope": "CHILD_PROCESS_VMHWM",
-      "notes": "seed=42",
-      "objective": 57.0,
+      "notes": "seed=42 | başlangıç(heuristic)=84.0; kabul edilen hamle=0",
+      "objective": 84.0,
       "objective_name": "total_cost",
       "optimality_evidence": "NOT_PROVEN",
       "optimality_gap": "NOT_MEASURED",
-      "peak_rss_mb": 21.36328125,
-      "peak_vm_mb": 35.32421875,
+      "peak_rss_mb": 84.71875,
+      "peak_vm_mb": 330.328125,
       "problem_family": "constrained_resource_allocation",
-      "qubits": "NOT_APPLICABLE",
+      "qubits": 16,
       "repetition": 1,
       "rlimit_as_mb": 512,
-      "run_id": "ra_s2e_core_high_s42|classical_heuristic|r1",
-      "run_key": "A_core|ra_s2e_core_high_s42|classical_heuristic|r1",
-      "scale_tier": "core_high",
+      "run_id": "ra_s2e_large_high_s42|lns_qaoa|r1",
+      "run_key": "A_core|ra_s2e_large_high_s42|lns_qaoa|r1",
+      "scale_tier": "large_high",
       "schema_version": "p5_s2.v1",
       "seed": 42,
-      "solve_seconds": 0.0014852820022497326,
-      "solver": "classical_heuristic",
+      "solve_seconds": 2.0857532340014586,
+      "solver": "lns_qaoa",
       "status": "FEASIBLE",
-      "steps_executed": "NOT_MEASURED",
+      "steps_executed": 8,
       "support_decision": "SUPPORTED",
       "validation_status": "VALID",
-      "wall_seconds": 0.11282226200273726
+      "wall_seconds": 2.2298131689967704
     },
     {
-      "arm": "A_core",
+      "arm": "B_quantum_small",
       "best_bound": "NOT_MEASURED",
       "budget_detail": {
-        "max_iterations_per_restart": 500,
-        "max_restarts": 5,
-        "max_total_steps": 2500
+        "p": 1,
+        "quantum_strategy": "fixed",
+        "shots": 1024
       },
-      "budget_kind": "steps",
+      "budget_kind": "none",
       "budget_seconds": "NOT_APPLICABLE",
-      "budget_shots": "NOT_APPLICABLE",
-      "budget_steps": 2500,
-      "cpu_system_seconds": 0.006038,
-      "cpu_user_seconds": 0.11069799999999999,
-      "error_class": "NONE",
-      "error_message": null,
+      "budget_shots": 1024,
+      "budget_steps": "NOT_APPLICABLE",
+      "cpu_system_seconds": 0.007989999999999999,
+      "cpu_user_seconds": 0.244723,
+      "error_class": "SOLVER_ERROR",
+      "error_message": "NO_FEASIBLE_SAMPLE",
       "execution_order": 0,
       "exit_code": 0,
-      "group": "xl_med",
-      "instance_id": "ra_s2e_xl_med_s42",
+      "group": "small_high",
+      "instance_id": "ra_s2e_small_high_s8020",
       "memory_scope": "CHILD_PROCESS_VMHWM",
-      "notes": "seed=42",
-      "objective": 73.0,
+      "notes": "seed=8020",
+      "objective": "NOT_MEASURED",
       "objective_name": "total_cost",
       "optimality_evidence": "NOT_PROVEN",
       "optimality_gap": "NOT_MEASURED",
-      "peak_rss_mb": 21.2734375,
-      "peak_vm_mb": 35.32421875,
+      "peak_rss_mb": 26.54296875,
+      "peak_vm_mb": 39.9921875,
       "problem_family": "constrained_resource_allocation",
-      "qubits": "NOT_APPLICABLE",
+      "qubits": 16,
       "repetition": 1,
       "rlimit_as_mb": 512,
-      "run_id": "ra_s2e_xl_med_s42|classical_heuristic|r1",
-      "run_key": "A_core|ra_s2e_xl_med_s42|classical_heuristic|r1",
-      "scale_tier": "xl_med",
+      "run_id": "ra_s2e_small_high_s8020|quantum_local|r1",
+      "run_key": "B_quantum_small|ra_s2e_small_high_s8020|quantum_local|r1",
+      "scale_tier": "small_high",
       "schema_version": "p5_s2.v1",
-      "seed": 42,
-      "solve_seconds": 0.00559644299937645,
-      "solver": "classical_heuristic",
-      "status": "FEASIBLE",
-      "steps_executed": "NOT_MEASURED",
+      "seed": 8020,
+      "solve_seconds": 0.14644456800306216,
+      "solver": "quantum_local",
+      "status": "ERROR",
+      "steps_executed": "NOT_APPLICABLE",
       "support_decision": "SUPPORTED",
-      "validation_status": "VALID",
-      "wall_seconds": 0.11748358500335598
+      "validation_status": "NOT_MEASURED",
+      "wall_seconds": 0.2578211130021373
     },
     {
       "arm": "A_core",
@@ -680,8 +806,8 @@
       "budget_seconds": "NOT_APPLICABLE",
       "budget_shots": "NOT_APPLICABLE",
       "budget_steps": 20,
-      "cpu_system_seconds": 0.013989999999999999,
-      "cpu_user_seconds": 0.164887,
+      "cpu_system_seconds": 0.01995,
+      "cpu_user_seconds": 0.16458799999999998,
       "error_class": "NONE",
       "error_message": null,
       "execution_order": 0,
@@ -694,7 +820,7 @@
       "objective_name": "total_cost",
       "optimality_evidence": "NOT_PROVEN",
       "optimality_gap": "NOT_MEASURED",
-      "peak_rss_mb": 49.796875,
+      "peak_rss_mb": 49.7578125,
       "peak_vm_mb": 97.7578125,
       "problem_family": "constrained_resource_allocation",
       "qubits": "NOT_APPLICABLE",
@@ -705,178 +831,28 @@
       "scale_tier": "large_high",
       "schema_version": "p5_s2.v1",
       "seed": 42,
-      "solve_seconds": 0.0698985119961435,
+      "solve_seconds": 0.06943555400357582,
       "solver": "adaptive_lns",
       "status": "FEASIBLE",
       "steps_executed": 20,
       "support_decision": "SUPPORTED",
       "validation_status": "VALID",
-      "wall_seconds": 0.18374757099809358
+      "wall_seconds": 0.18601933100580936
     },
     {
       "arm": "A_core",
       "best_bound": "NOT_MEASURED",
       "budget_detail": {
-        "alignment": {
-          "initial_assignment_sha256": "96ac876d7303b85ef1d95547881ac4ba32aa64d1ccfaa033c9f456df57bd4e22",
-          "initial_objective": 84.0,
-          "k_per_step": [
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4
-          ],
-          "neighborhood_trace": [
-            [
-              "T05",
-              "T09",
-              "T10",
-              "T14"
-            ],
-            [
-              "T05",
-              "T09",
-              "T11",
-              "T14"
-            ],
-            [
-              "T04",
-              "T05",
-              "T09",
-              "T14"
-            ],
-            [
-              "T01",
-              "T05",
-              "T09",
-              "T14"
-            ],
-            [
-              "T05",
-              "T06",
-              "T09",
-              "T14"
-            ],
-            [
-              "T05",
-              "T07",
-              "T09",
-              "T14"
-            ],
-            [
-              "T02",
-              "T05",
-              "T09",
-              "T14"
-            ],
-            [
-              "T03",
-              "T05",
-              "T09",
-              "T14"
-            ]
-          ],
-          "neighborhood_trace_sha256": "70e8886e6aa3bb8c2875032c6fd1de3562474f74ffbe35b3ecfee241a8846c6b",
-          "steps_executed": 8
-        },
-        "k": 4,
-        "max_neighborhood_evaluations": 8,
-        "policy": "high_cost_priority",
-        "shots_per_subproblem": 1024,
-        "subsolver": "qaoa_p1"
+        "max_iterations_per_restart": 500,
+        "max_restarts": 5,
+        "max_total_steps": 2500
       },
       "budget_kind": "steps",
       "budget_seconds": "NOT_APPLICABLE",
-      "budget_shots": 1024,
-      "budget_steps": 8,
-      "cpu_system_seconds": 0.031986,
-      "cpu_user_seconds": 2.290056,
-      "error_class": "NONE",
-      "error_message": null,
-      "execution_order": 0,
-      "exit_code": 0,
-      "group": "large_high",
-      "instance_id": "ra_s2e_large_high_s42",
-      "memory_scope": "CHILD_PROCESS_VMHWM",
-      "notes": "seed=42 | başlangıç(heuristic)=84.0; kabul edilen hamle=0",
-      "objective": 84.0,
-      "objective_name": "total_cost",
-      "optimality_evidence": "NOT_PROVEN",
-      "optimality_gap": "NOT_MEASURED",
-      "peak_rss_mb": 84.78515625,
-      "peak_vm_mb": 330.328125,
-      "problem_family": "constrained_resource_allocation",
-      "qubits": 16,
-      "repetition": 1,
-      "rlimit_as_mb": 512,
-      "run_id": "ra_s2e_large_high_s42|lns_qaoa|r1",
-      "run_key": "A_core|ra_s2e_large_high_s42|lns_qaoa|r1",
-      "scale_tier": "large_high",
-      "schema_version": "p5_s2.v1",
-      "seed": 42,
-      "solve_seconds": 2.175320089001616,
-      "solver": "lns_qaoa",
-      "status": "FEASIBLE",
-      "steps_executed": 8,
-      "support_decision": "SUPPORTED",
-      "validation_status": "VALID",
-      "wall_seconds": 2.3282933330046944
-    },
-    {
-      "arm": "A_core",
-      "best_bound": 84.0,
-      "budget_detail": "NOT_APPLICABLE",
-      "budget_kind": "seconds",
-      "budget_seconds": 2.0,
       "budget_shots": "NOT_APPLICABLE",
-      "budget_steps": "NOT_APPLICABLE",
-      "cpu_system_seconds": 0.014001,
-      "cpu_user_seconds": 0.140013,
-      "error_class": "NONE",
-      "error_message": null,
-      "execution_order": 0,
-      "exit_code": 0,
-      "group": "large_high",
-      "instance_id": "ra_s2e_large_high_s42",
-      "memory_scope": "CHILD_PROCESS_VMHWM",
-      "notes": "seed=42",
-      "objective": 84.0,
-      "objective_name": "total_cost",
-      "optimality_evidence": "PROVEN_MODEL_OPTIMUM",
-      "optimality_gap": 0.0,
-      "peak_rss_mb": 50.0,
-      "peak_vm_mb": 97.93359375,
-      "problem_family": "constrained_resource_allocation",
-      "qubits": "NOT_APPLICABLE",
-      "repetition": 1,
-      "rlimit_as_mb": 512,
-      "run_id": "ra_s2e_large_high_s42|cp_sat|r1",
-      "run_key": "A_core|ra_s2e_large_high_s42|cp_sat|r1",
-      "scale_tier": "large_high",
-      "schema_version": "p5_s2.v1",
-      "seed": 42,
-      "solve_seconds": 0.04428902499785181,
-      "solver": "cp_sat",
-      "status": "OPTIMAL",
-      "steps_executed": "NOT_APPLICABLE",
-      "support_decision": "SUPPORTED",
-      "validation_status": "VALID",
-      "wall_seconds": 0.15895379499852424
-    },
-    {
-      "arm": "A_core",
-      "best_bound": 57.0,
-      "budget_detail": "NOT_APPLICABLE",
-      "budget_kind": "seconds",
-      "budget_seconds": 2.0,
-      "budget_shots": "NOT_APPLICABLE",
-      "budget_steps": "NOT_APPLICABLE",
-      "cpu_system_seconds": 0.010986,
-      "cpu_user_seconds": 0.137836,
+      "budget_steps": 2500,
+      "cpu_system_seconds": 0.008047,
+      "cpu_user_seconds": 0.11367,
       "error_class": "NONE",
       "error_message": null,
       "execution_order": 0,
@@ -887,29 +863,70 @@
       "notes": "seed=42",
       "objective": 57.0,
       "objective_name": "total_cost",
-      "optimality_evidence": "PROVEN_MODEL_OPTIMUM",
-      "optimality_gap": 0.0,
-      "peak_rss_mb": 50.0078125,
-      "peak_vm_mb": 97.90234375,
+      "optimality_evidence": "NOT_PROVEN",
+      "optimality_gap": "NOT_MEASURED",
+      "peak_rss_mb": 21.28515625,
+      "peak_vm_mb": 35.32421875,
       "problem_family": "constrained_resource_allocation",
       "qubits": "NOT_APPLICABLE",
       "repetition": 1,
       "rlimit_as_mb": 512,
-      "run_id": "ra_s2e_core_high_s42|cp_sat|r1",
-      "run_key": "A_core|ra_s2e_core_high_s42|cp_sat|r1",
+      "run_id": "ra_s2e_core_high_s42|classical_heuristic|r1",
+      "run_key": "A_core|ra_s2e_core_high_s42|classical_heuristic|r1",
       "scale_tier": "core_high",
       "schema_version": "p5_s2.v1",
       "seed": 42,
-      "solve_seconds": 0.04388613600167446,
+      "solve_seconds": 0.001460078994568903,
+      "solver": "classical_heuristic",
+      "status": "FEASIBLE",
+      "steps_executed": "NOT_MEASURED",
+      "support_decision": "SUPPORTED",
+      "validation_status": "VALID",
+      "wall_seconds": 0.12367160199937643
+    },
+    {
+      "arm": "A_core",
+      "best_bound": 73.0,
+      "budget_detail": "NOT_APPLICABLE",
+      "budget_kind": "seconds",
+      "budget_seconds": 2.0,
+      "budget_shots": "NOT_APPLICABLE",
+      "budget_steps": "NOT_APPLICABLE",
+      "cpu_system_seconds": 0.017026,
+      "cpu_user_seconds": 0.15023599999999998,
+      "error_class": "NONE",
+      "error_message": null,
+      "execution_order": 0,
+      "exit_code": 0,
+      "group": "xl_med",
+      "instance_id": "ra_s2e_xl_med_s42",
+      "memory_scope": "CHILD_PROCESS_VMHWM",
+      "notes": "seed=42",
+      "objective": 73.0,
+      "objective_name": "total_cost",
+      "optimality_evidence": "PROVEN_MODEL_OPTIMUM",
+      "optimality_gap": 0.0,
+      "peak_rss_mb": 50.03515625,
+      "peak_vm_mb": 97.95703125,
+      "problem_family": "constrained_resource_allocation",
+      "qubits": "NOT_APPLICABLE",
+      "repetition": 1,
+      "rlimit_as_mb": 512,
+      "run_id": "ra_s2e_xl_med_s42|cp_sat|r1",
+      "run_key": "A_core|ra_s2e_xl_med_s42|cp_sat|r1",
+      "scale_tier": "xl_med",
+      "schema_version": "p5_s2.v1",
+      "seed": 42,
+      "solve_seconds": 0.04622631699749036,
       "solver": "cp_sat",
       "status": "OPTIMAL",
       "steps_executed": "NOT_APPLICABLE",
       "support_decision": "SUPPORTED",
       "validation_status": "VALID",
-      "wall_seconds": 0.1537351730003138
+      "wall_seconds": 0.17030527599854395
     },
     {
-      "arm": "A2_matched_lns",
+      "arm": "A_core",
       "best_bound": "NOT_MEASURED",
       "budget_detail": {
         "alignment": {
@@ -979,377 +996,47 @@
           "steps_executed": 8
         },
         "k": 4,
-        "matched_to": "lns_qaoa",
         "max_neighborhood_evaluations": 8,
-        "mode": "fixed_k4",
         "policy": "high_cost_priority",
-        "subsolver": "cp_sat",
-        "subsolver_time_limit_s": 1.0
+        "shots_per_subproblem": 1024,
+        "subsolver": "qaoa_p1"
       },
       "budget_kind": "steps",
-      "budget_seconds": "NOT_APPLICABLE",
-      "budget_shots": "NOT_APPLICABLE",
-      "budget_steps": 8,
-      "cpu_system_seconds": 0.015993999999999998,
-      "cpu_user_seconds": 0.185933,
-      "error_class": "NONE",
-      "error_message": null,
-      "execution_order": 0,
-      "exit_code": 0,
-      "group": "xl_med",
-      "instance_id": "ra_s2e_xl_med_s42",
-      "memory_scope": "CHILD_PROCESS_VMHWM",
-      "notes": "seed=42 | başlangıç(heuristic)=73.0; kabul edilen hamle=0",
-      "objective": 73.0,
-      "objective_name": "total_cost",
-      "optimality_evidence": "NOT_PROVEN",
-      "optimality_gap": "NOT_MEASURED",
-      "peak_rss_mb": 50.125,
-      "peak_vm_mb": 97.87890625,
-      "problem_family": "constrained_resource_allocation",
-      "qubits": "NOT_APPLICABLE",
-      "repetition": 1,
-      "rlimit_as_mb": 512,
-      "run_id": "ra_s2e_xl_med_s42|adaptive_lns_matched|r1",
-      "run_key": "A2_matched_lns|ra_s2e_xl_med_s42|adaptive_lns_matched|r1",
-      "scale_tier": "xl_med",
-      "schema_version": "p5_s2.v1",
-      "seed": 42,
-      "solve_seconds": 0.05753550500230631,
-      "solver": "adaptive_lns_matched",
-      "status": "FEASIBLE",
-      "steps_executed": 8,
-      "support_decision": "SUPPORTED",
-      "validation_status": "VALID",
-      "wall_seconds": 0.2057974240015028
-    },
-    {
-      "arm": "A_core",
-      "best_bound": "NOT_MEASURED",
-      "budget_detail": {
-        "max_iterations_per_restart": 500,
-        "max_restarts": 5,
-        "max_total_steps": 2500
-      },
-      "budget_kind": "steps",
-      "budget_seconds": "NOT_APPLICABLE",
-      "budget_shots": "NOT_APPLICABLE",
-      "budget_steps": 2500,
-      "cpu_system_seconds": 0.0069759999999999996,
-      "cpu_user_seconds": 0.102657,
-      "error_class": "NONE",
-      "error_message": null,
-      "execution_order": 0,
-      "exit_code": 0,
-      "group": "large_high",
-      "instance_id": "ra_s2e_large_high_s42",
-      "memory_scope": "CHILD_PROCESS_VMHWM",
-      "notes": "seed=42",
-      "objective": 84.0,
-      "objective_name": "total_cost",
-      "optimality_evidence": "NOT_PROVEN",
-      "optimality_gap": "NOT_MEASURED",
-      "peak_rss_mb": 21.3046875,
-      "peak_vm_mb": 35.32421875,
-      "problem_family": "constrained_resource_allocation",
-      "qubits": "NOT_APPLICABLE",
-      "repetition": 1,
-      "rlimit_as_mb": 512,
-      "run_id": "ra_s2e_large_high_s42|classical_heuristic|r1",
-      "run_key": "A_core|ra_s2e_large_high_s42|classical_heuristic|r1",
-      "scale_tier": "large_high",
-      "schema_version": "p5_s2.v1",
-      "seed": 42,
-      "solve_seconds": 0.0024334590052603744,
-      "solver": "classical_heuristic",
-      "status": "FEASIBLE",
-      "steps_executed": "NOT_MEASURED",
-      "support_decision": "SUPPORTED",
-      "validation_status": "VALID",
-      "wall_seconds": 0.1132365649973508
-    },
-    {
-      "arm": "B_quantum_small",
-      "best_bound": 6.0,
-      "budget_detail": "NOT_APPLICABLE",
-      "budget_kind": "seconds",
-      "budget_seconds": 2.0,
-      "budget_shots": "NOT_APPLICABLE",
-      "budget_steps": "NOT_APPLICABLE",
-      "cpu_system_seconds": 0.016952,
-      "cpu_user_seconds": 0.14060899999999998,
-      "error_class": "NONE",
-      "error_message": null,
-      "execution_order": 0,
-      "exit_code": 0,
-      "group": "small_low",
-      "instance_id": "ra_s2e_small_low_s42",
-      "memory_scope": "CHILD_PROCESS_VMHWM",
-      "notes": "seed=42",
-      "objective": 6.0,
-      "objective_name": "total_cost",
-      "optimality_evidence": "PROVEN_MODEL_OPTIMUM",
-      "optimality_gap": 0.0,
-      "peak_rss_mb": 49.6171875,
-      "peak_vm_mb": 97.875,
-      "problem_family": "constrained_resource_allocation",
-      "qubits": "NOT_APPLICABLE",
-      "repetition": 1,
-      "rlimit_as_mb": 512,
-      "run_id": "ra_s2e_small_low_s42|cp_sat|r1",
-      "run_key": "B_quantum_small|ra_s2e_small_low_s42|cp_sat|r1",
-      "scale_tier": "small_low",
-      "schema_version": "p5_s2.v1",
-      "seed": 42,
-      "solve_seconds": 0.04408353100006934,
-      "solver": "cp_sat",
-      "status": "OPTIMAL",
-      "steps_executed": "NOT_APPLICABLE",
-      "support_decision": "SUPPORTED",
-      "validation_status": "VALID",
-      "wall_seconds": 0.15964161699957913
-    },
-    {
-      "arm": "A_core",
-      "best_bound": "NOT_MEASURED",
-      "budget_detail": {
-        "alignment": {
-          "initial_assignment_sha256": "0d4f6271790014752f1c3a0559f1197edf74de07ba9a34087eb246ff71ae88e1",
-          "initial_objective": 73.0,
-          "k_per_step": [
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4
-          ],
-          "neighborhood_trace": [
-            [
-              "T01",
-              "T02",
-              "T04",
-              "T05"
-            ],
-            [
-              "T01",
-              "T04",
-              "T05",
-              "T15"
-            ],
-            [
-              "T01",
-              "T04",
-              "T05",
-              "T16"
-            ],
-            [
-              "T01",
-              "T04",
-              "T05",
-              "T17"
-            ],
-            [
-              "T01",
-              "T04",
-              "T05",
-              "T18"
-            ],
-            [
-              "T01",
-              "T04",
-              "T05",
-              "T20"
-            ],
-            [
-              "T02",
-              "T03",
-              "T04",
-              "T05"
-            ],
-            [
-              "T03",
-              "T04",
-              "T05",
-              "T15"
-            ],
-            [
-              "T03",
-              "T04",
-              "T05",
-              "T16"
-            ],
-            [
-              "T03",
-              "T04",
-              "T05",
-              "T17"
-            ],
-            [
-              "T03",
-              "T04",
-              "T05",
-              "T18"
-            ],
-            [
-              "T03",
-              "T04",
-              "T05",
-              "T20"
-            ],
-            [
-              "T02",
-              "T04",
-              "T05",
-              "T06"
-            ],
-            [
-              "T04",
-              "T05",
-              "T06",
-              "T15"
-            ],
-            [
-              "T04",
-              "T05",
-              "T06",
-              "T16"
-            ],
-            [
-              "T04",
-              "T05",
-              "T06",
-              "T17"
-            ],
-            [
-              "T04",
-              "T05",
-              "T06",
-              "T18"
-            ],
-            [
-              "T04",
-              "T05",
-              "T06",
-              "T20"
-            ],
-            [
-              "T02",
-              "T04",
-              "T05",
-              "T13"
-            ],
-            [
-              "T04",
-              "T05",
-              "T13",
-              "T15"
-            ]
-          ],
-          "neighborhood_trace_sha256": "d19d503e5ea52cc8e7bd096dde3ff41f90780d5727209a2d89d511612eb4614d",
-          "steps_executed": 20
-        },
-        "k": 4,
-        "max_neighborhood_evaluations": 20,
-        "mode": "fixed_k4",
-        "subsolver": "cp_sat",
-        "subsolver_time_limit_s": 1.0
-      },
-      "budget_kind": "steps",
-      "budget_seconds": "NOT_APPLICABLE",
-      "budget_shots": "NOT_APPLICABLE",
-      "budget_steps": 20,
-      "cpu_system_seconds": 0.019996999999999997,
-      "cpu_user_seconds": 0.15997699999999998,
-      "error_class": "NONE",
-      "error_message": null,
-      "execution_order": 0,
-      "exit_code": 0,
-      "group": "xl_med",
-      "instance_id": "ra_s2e_xl_med_s42",
-      "memory_scope": "CHILD_PROCESS_VMHWM",
-      "notes": "seed=42 | başlangıç(heuristic)=73.0; kabul edilen hamle=0",
-      "objective": 73.0,
-      "objective_name": "total_cost",
-      "optimality_evidence": "NOT_PROVEN",
-      "optimality_gap": "NOT_MEASURED",
-      "peak_rss_mb": 49.60546875,
-      "peak_vm_mb": 97.7578125,
-      "problem_family": "constrained_resource_allocation",
-      "qubits": "NOT_APPLICABLE",
-      "repetition": 1,
-      "rlimit_as_mb": 512,
-      "run_id": "ra_s2e_xl_med_s42|adaptive_lns|r1",
-      "run_key": "A_core|ra_s2e_xl_med_s42|adaptive_lns|r1",
-      "scale_tier": "xl_med",
-      "schema_version": "p5_s2.v1",
-      "seed": 42,
-      "solve_seconds": 0.0700116860025446,
-      "solver": "adaptive_lns",
-      "status": "FEASIBLE",
-      "steps_executed": 20,
-      "support_decision": "SUPPORTED",
-      "validation_status": "VALID",
-      "wall_seconds": 0.18058693900093203
-    },
-    {
-      "arm": "B_quantum_small",
-      "best_bound": "NOT_MEASURED",
-      "budget_detail": {
-        "p": 1,
-        "quantum_strategy": "fixed",
-        "shots": 1024
-      },
-      "budget_kind": "none",
       "budget_seconds": "NOT_APPLICABLE",
       "budget_shots": 1024,
-      "budget_steps": "NOT_APPLICABLE",
-      "cpu_system_seconds": 0.010014,
-      "cpu_user_seconds": 0.24434799999999998,
+      "budget_steps": 8,
+      "cpu_system_seconds": 0.030993999999999997,
+      "cpu_user_seconds": 2.378574,
       "error_class": "NONE",
       "error_message": null,
       "execution_order": 0,
       "exit_code": 0,
-      "group": "small_low",
-      "instance_id": "ra_s2e_small_low_s42",
+      "group": "xl_med",
+      "instance_id": "ra_s2e_xl_med_s42",
       "memory_scope": "CHILD_PROCESS_VMHWM",
-      "notes": "seed=42",
-      "objective": 12.0,
+      "notes": "seed=42 | başlangıç(heuristic)=73.0; kabul edilen hamle=0",
+      "objective": 73.0,
       "objective_name": "total_cost",
       "optimality_evidence": "NOT_PROVEN",
       "optimality_gap": "NOT_MEASURED",
-      "peak_rss_mb": 26.70703125,
-      "peak_vm_mb": 39.9921875,
+      "peak_rss_mb": 84.39453125,
+      "peak_vm_mb": 331.546875,
       "problem_family": "constrained_resource_allocation",
       "qubits": 16,
       "repetition": 1,
       "rlimit_as_mb": 512,
-      "run_id": "ra_s2e_small_low_s42|quantum_local|r1",
-      "run_key": "B_quantum_small|ra_s2e_small_low_s42|quantum_local|r1",
-      "scale_tier": "small_low",
+      "run_id": "ra_s2e_xl_med_s42|lns_qaoa|r1",
+      "run_key": "A_core|ra_s2e_xl_med_s42|lns_qaoa|r1",
+      "scale_tier": "xl_med",
       "schema_version": "p5_s2.v1",
       "seed": 42,
-      "solve_seconds": 0.14860297599807382,
-      "solver": "quantum_local",
+      "solve_seconds": 2.2637944000016432,
+      "solver": "lns_qaoa",
       "status": "FEASIBLE",
-      "steps_executed": "NOT_APPLICABLE",
+      "steps_executed": 8,
       "support_decision": "SUPPORTED",
       "validation_status": "VALID",
-      "wall_seconds": 0.2573905820026994
+      "wall_seconds": 2.4109571060034796
     },
     {
       "arm": "A_core",
@@ -1515,8 +1202,8 @@
       "budget_seconds": "NOT_APPLICABLE",
       "budget_shots": "NOT_APPLICABLE",
       "budget_steps": 20,
-      "cpu_system_seconds": 0.022994,
-      "cpu_user_seconds": 0.167958,
+      "cpu_system_seconds": 0.018038,
+      "cpu_user_seconds": 0.156332,
       "error_class": "NONE",
       "error_message": null,
       "execution_order": 0,
@@ -1529,7 +1216,7 @@
       "objective_name": "total_cost",
       "optimality_evidence": "NOT_PROVEN",
       "optimality_gap": "NOT_MEASURED",
-      "peak_rss_mb": 49.72265625,
+      "peak_rss_mb": 49.7265625,
       "peak_vm_mb": 98.87890625,
       "problem_family": "constrained_resource_allocation",
       "qubits": "NOT_APPLICABLE",
@@ -1540,16 +1227,57 @@
       "scale_tier": "core_high",
       "schema_version": "p5_s2.v1",
       "seed": 42,
-      "solve_seconds": 0.07336756499717012,
+      "solve_seconds": 0.06611022399738431,
       "solver": "adaptive_lns",
       "status": "FEASIBLE",
       "steps_executed": 20,
       "support_decision": "SUPPORTED",
       "validation_status": "VALID",
-      "wall_seconds": 0.1955395650002174
+      "wall_seconds": 0.17942148700240068
     },
     {
       "arm": "A_core",
+      "best_bound": 84.0,
+      "budget_detail": "NOT_APPLICABLE",
+      "budget_kind": "seconds",
+      "budget_seconds": 2.0,
+      "budget_shots": "NOT_APPLICABLE",
+      "budget_steps": "NOT_APPLICABLE",
+      "cpu_system_seconds": 0.013045,
+      "cpu_user_seconds": 0.140491,
+      "error_class": "NONE",
+      "error_message": null,
+      "execution_order": 0,
+      "exit_code": 0,
+      "group": "large_high",
+      "instance_id": "ra_s2e_large_high_s42",
+      "memory_scope": "CHILD_PROCESS_VMHWM",
+      "notes": "seed=42",
+      "objective": 84.0,
+      "objective_name": "total_cost",
+      "optimality_evidence": "PROVEN_MODEL_OPTIMUM",
+      "optimality_gap": 0.0,
+      "peak_rss_mb": 49.9765625,
+      "peak_vm_mb": 97.93359375,
+      "problem_family": "constrained_resource_allocation",
+      "qubits": "NOT_APPLICABLE",
+      "repetition": 1,
+      "rlimit_as_mb": 512,
+      "run_id": "ra_s2e_large_high_s42|cp_sat|r1",
+      "run_key": "A_core|ra_s2e_large_high_s42|cp_sat|r1",
+      "scale_tier": "large_high",
+      "schema_version": "p5_s2.v1",
+      "seed": 42,
+      "solve_seconds": 0.04486238800018327,
+      "solver": "cp_sat",
+      "status": "OPTIMAL",
+      "steps_executed": "NOT_APPLICABLE",
+      "support_decision": "SUPPORTED",
+      "validation_status": "VALID",
+      "wall_seconds": 0.1587678270007018
+    },
+    {
+      "arm": "A2_matched_lns",
       "best_bound": "NOT_MEASURED",
       "budget_detail": {
         "alignment": {
@@ -1619,17 +1347,19 @@
           "steps_executed": 8
         },
         "k": 4,
+        "matched_to": "lns_qaoa",
         "max_neighborhood_evaluations": 8,
+        "mode": "fixed_k4",
         "policy": "high_cost_priority",
-        "shots_per_subproblem": 1024,
-        "subsolver": "qaoa_p1"
+        "subsolver": "cp_sat",
+        "subsolver_time_limit_s": 1.0
       },
       "budget_kind": "steps",
       "budget_seconds": "NOT_APPLICABLE",
-      "budget_shots": 1024,
+      "budget_shots": "NOT_APPLICABLE",
       "budget_steps": 8,
-      "cpu_system_seconds": 0.031994,
-      "cpu_user_seconds": 2.417599,
+      "cpu_system_seconds": 0.018968,
+      "cpu_user_seconds": 0.14875,
       "error_class": "NONE",
       "error_message": null,
       "execution_order": 0,
@@ -1642,24 +1372,438 @@
       "objective_name": "total_cost",
       "optimality_evidence": "NOT_PROVEN",
       "optimality_gap": "NOT_MEASURED",
-      "peak_rss_mb": 83.76953125,
-      "peak_vm_mb": 331.546875,
+      "peak_rss_mb": 50.0625,
+      "peak_vm_mb": 97.87890625,
       "problem_family": "constrained_resource_allocation",
-      "qubits": 16,
+      "qubits": "NOT_APPLICABLE",
       "repetition": 1,
       "rlimit_as_mb": 512,
-      "run_id": "ra_s2e_xl_med_s42|lns_qaoa|r1",
-      "run_key": "A_core|ra_s2e_xl_med_s42|lns_qaoa|r1",
+      "run_id": "ra_s2e_xl_med_s42|adaptive_lns_matched|r1",
+      "run_key": "A2_matched_lns|ra_s2e_xl_med_s42|adaptive_lns_matched|r1",
       "scale_tier": "xl_med",
       "schema_version": "p5_s2.v1",
       "seed": 42,
-      "solve_seconds": 2.2977790180011652,
-      "solver": "lns_qaoa",
+      "solve_seconds": 0.057002893001481425,
+      "solver": "adaptive_lns_matched",
       "status": "FEASIBLE",
       "steps_executed": 8,
       "support_decision": "SUPPORTED",
       "validation_status": "VALID",
-      "wall_seconds": 2.4519908170041163
+      "wall_seconds": 0.1734984840004472
+    },
+    {
+      "arm": "A_core",
+      "best_bound": "NOT_MEASURED",
+      "budget_detail": {
+        "max_iterations_per_restart": 500,
+        "max_restarts": 5,
+        "max_total_steps": 2500
+      },
+      "budget_kind": "steps",
+      "budget_seconds": "NOT_APPLICABLE",
+      "budget_shots": "NOT_APPLICABLE",
+      "budget_steps": 2500,
+      "cpu_system_seconds": 0.00597,
+      "cpu_user_seconds": 0.100503,
+      "error_class": "NONE",
+      "error_message": null,
+      "execution_order": 0,
+      "exit_code": 0,
+      "group": "large_high",
+      "instance_id": "ra_s2e_large_high_s42",
+      "memory_scope": "CHILD_PROCESS_VMHWM",
+      "notes": "seed=42",
+      "objective": 84.0,
+      "objective_name": "total_cost",
+      "optimality_evidence": "NOT_PROVEN",
+      "optimality_gap": "NOT_MEASURED",
+      "peak_rss_mb": 21.35546875,
+      "peak_vm_mb": 35.32421875,
+      "problem_family": "constrained_resource_allocation",
+      "qubits": "NOT_APPLICABLE",
+      "repetition": 1,
+      "rlimit_as_mb": 512,
+      "run_id": "ra_s2e_large_high_s42|classical_heuristic|r1",
+      "run_key": "A_core|ra_s2e_large_high_s42|classical_heuristic|r1",
+      "scale_tier": "large_high",
+      "schema_version": "p5_s2.v1",
+      "seed": 42,
+      "solve_seconds": 0.002448587998514995,
+      "solver": "classical_heuristic",
+      "status": "FEASIBLE",
+      "steps_executed": "NOT_MEASURED",
+      "support_decision": "SUPPORTED",
+      "validation_status": "VALID",
+      "wall_seconds": 0.10772917199938092
+    },
+    {
+      "arm": "B_quantum_small",
+      "best_bound": 6.0,
+      "budget_detail": "NOT_APPLICABLE",
+      "budget_kind": "seconds",
+      "budget_seconds": 2.0,
+      "budget_shots": "NOT_APPLICABLE",
+      "budget_steps": "NOT_APPLICABLE",
+      "cpu_system_seconds": 0.015997,
+      "cpu_user_seconds": 0.136979,
+      "error_class": "NONE",
+      "error_message": null,
+      "execution_order": 0,
+      "exit_code": 0,
+      "group": "small_low",
+      "instance_id": "ra_s2e_small_low_s42",
+      "memory_scope": "CHILD_PROCESS_VMHWM",
+      "notes": "seed=42",
+      "objective": 6.0,
+      "objective_name": "total_cost",
+      "optimality_evidence": "PROVEN_MODEL_OPTIMUM",
+      "optimality_gap": 0.0,
+      "peak_rss_mb": 49.69140625,
+      "peak_vm_mb": 97.875,
+      "problem_family": "constrained_resource_allocation",
+      "qubits": "NOT_APPLICABLE",
+      "repetition": 1,
+      "rlimit_as_mb": 512,
+      "run_id": "ra_s2e_small_low_s42|cp_sat|r1",
+      "run_key": "B_quantum_small|ra_s2e_small_low_s42|cp_sat|r1",
+      "scale_tier": "small_low",
+      "schema_version": "p5_s2.v1",
+      "seed": 42,
+      "solve_seconds": 0.04415265999705298,
+      "solver": "cp_sat",
+      "status": "OPTIMAL",
+      "steps_executed": "NOT_APPLICABLE",
+      "support_decision": "SUPPORTED",
+      "validation_status": "VALID",
+      "wall_seconds": 0.1585685009995359
+    },
+    {
+      "arm": "A_core",
+      "best_bound": "NOT_MEASURED",
+      "budget_detail": {
+        "alignment": {
+          "initial_assignment_sha256": "0d4f6271790014752f1c3a0559f1197edf74de07ba9a34087eb246ff71ae88e1",
+          "initial_objective": 73.0,
+          "k_per_step": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "neighborhood_trace": [
+            [
+              "T01",
+              "T02",
+              "T04",
+              "T05"
+            ],
+            [
+              "T01",
+              "T04",
+              "T05",
+              "T15"
+            ],
+            [
+              "T01",
+              "T04",
+              "T05",
+              "T16"
+            ],
+            [
+              "T01",
+              "T04",
+              "T05",
+              "T17"
+            ],
+            [
+              "T01",
+              "T04",
+              "T05",
+              "T18"
+            ],
+            [
+              "T01",
+              "T04",
+              "T05",
+              "T20"
+            ],
+            [
+              "T02",
+              "T03",
+              "T04",
+              "T05"
+            ],
+            [
+              "T03",
+              "T04",
+              "T05",
+              "T15"
+            ],
+            [
+              "T03",
+              "T04",
+              "T05",
+              "T16"
+            ],
+            [
+              "T03",
+              "T04",
+              "T05",
+              "T17"
+            ],
+            [
+              "T03",
+              "T04",
+              "T05",
+              "T18"
+            ],
+            [
+              "T03",
+              "T04",
+              "T05",
+              "T20"
+            ],
+            [
+              "T02",
+              "T04",
+              "T05",
+              "T06"
+            ],
+            [
+              "T04",
+              "T05",
+              "T06",
+              "T15"
+            ],
+            [
+              "T04",
+              "T05",
+              "T06",
+              "T16"
+            ],
+            [
+              "T04",
+              "T05",
+              "T06",
+              "T17"
+            ],
+            [
+              "T04",
+              "T05",
+              "T06",
+              "T18"
+            ],
+            [
+              "T04",
+              "T05",
+              "T06",
+              "T20"
+            ],
+            [
+              "T02",
+              "T04",
+              "T05",
+              "T13"
+            ],
+            [
+              "T04",
+              "T05",
+              "T13",
+              "T15"
+            ]
+          ],
+          "neighborhood_trace_sha256": "d19d503e5ea52cc8e7bd096dde3ff41f90780d5727209a2d89d511612eb4614d",
+          "steps_executed": 20
+        },
+        "k": 4,
+        "max_neighborhood_evaluations": 20,
+        "mode": "fixed_k4",
+        "subsolver": "cp_sat",
+        "subsolver_time_limit_s": 1.0
+      },
+      "budget_kind": "steps",
+      "budget_seconds": "NOT_APPLICABLE",
+      "budget_shots": "NOT_APPLICABLE",
+      "budget_steps": 20,
+      "cpu_system_seconds": 0.017044,
+      "cpu_user_seconds": 0.164431,
+      "error_class": "NONE",
+      "error_message": null,
+      "execution_order": 0,
+      "exit_code": 0,
+      "group": "xl_med",
+      "instance_id": "ra_s2e_xl_med_s42",
+      "memory_scope": "CHILD_PROCESS_VMHWM",
+      "notes": "seed=42 | başlangıç(heuristic)=73.0; kabul edilen hamle=0",
+      "objective": 73.0,
+      "objective_name": "total_cost",
+      "optimality_evidence": "NOT_PROVEN",
+      "optimality_gap": "NOT_MEASURED",
+      "peak_rss_mb": 49.6015625,
+      "peak_vm_mb": 98.7578125,
+      "problem_family": "constrained_resource_allocation",
+      "qubits": "NOT_APPLICABLE",
+      "repetition": 1,
+      "rlimit_as_mb": 512,
+      "run_id": "ra_s2e_xl_med_s42|adaptive_lns|r1",
+      "run_key": "A_core|ra_s2e_xl_med_s42|adaptive_lns|r1",
+      "scale_tier": "xl_med",
+      "schema_version": "p5_s2.v1",
+      "seed": 42,
+      "solve_seconds": 0.07118138399528107,
+      "solver": "adaptive_lns",
+      "status": "FEASIBLE",
+      "steps_executed": 20,
+      "support_decision": "SUPPORTED",
+      "validation_status": "VALID",
+      "wall_seconds": 0.18358698700467357
+    },
+    {
+      "arm": "B_quantum_small",
+      "best_bound": "NOT_MEASURED",
+      "budget_detail": {
+        "max_iterations_per_restart": 500,
+        "max_restarts": 5,
+        "max_total_steps": 2500
+      },
+      "budget_kind": "steps",
+      "budget_seconds": "NOT_APPLICABLE",
+      "budget_shots": "NOT_APPLICABLE",
+      "budget_steps": 2500,
+      "cpu_system_seconds": 0.009047999999999999,
+      "cpu_user_seconds": 0.095511,
+      "error_class": "NONE",
+      "error_message": null,
+      "execution_order": 0,
+      "exit_code": 0,
+      "group": "small_high",
+      "instance_id": "ra_s2e_small_high_s8020",
+      "memory_scope": "CHILD_PROCESS_VMHWM",
+      "notes": "seed=8020",
+      "objective": 21.0,
+      "objective_name": "total_cost",
+      "optimality_evidence": "NOT_PROVEN",
+      "optimality_gap": "NOT_MEASURED",
+      "peak_rss_mb": 21.26171875,
+      "peak_vm_mb": 35.32421875,
+      "problem_family": "constrained_resource_allocation",
+      "qubits": "NOT_APPLICABLE",
+      "repetition": 1,
+      "rlimit_as_mb": 512,
+      "run_id": "ra_s2e_small_high_s8020|classical_heuristic|r1",
+      "run_key": "B_quantum_small|ra_s2e_small_high_s8020|classical_heuristic|r1",
+      "scale_tier": "small_high",
+      "schema_version": "p5_s2.v1",
+      "seed": 8020,
+      "solve_seconds": 0.0004371900067781098,
+      "solver": "classical_heuristic",
+      "status": "FEASIBLE",
+      "steps_executed": "NOT_MEASURED",
+      "support_decision": "SUPPORTED",
+      "validation_status": "VALID",
+      "wall_seconds": 0.10742474700236926
+    },
+    {
+      "arm": "A_core",
+      "best_bound": "NOT_MEASURED",
+      "budget_detail": {
+        "max_iterations_per_restart": 500,
+        "max_restarts": 5,
+        "max_total_steps": 2500
+      },
+      "budget_kind": "steps",
+      "budget_seconds": "NOT_APPLICABLE",
+      "budget_shots": "NOT_APPLICABLE",
+      "budget_steps": 2500,
+      "cpu_system_seconds": 0.005998,
+      "cpu_user_seconds": 0.108966,
+      "error_class": "NONE",
+      "error_message": null,
+      "execution_order": 0,
+      "exit_code": 0,
+      "group": "xl_med",
+      "instance_id": "ra_s2e_xl_med_s42",
+      "memory_scope": "CHILD_PROCESS_VMHWM",
+      "notes": "seed=42",
+      "objective": 73.0,
+      "objective_name": "total_cost",
+      "optimality_evidence": "NOT_PROVEN",
+      "optimality_gap": "NOT_MEASURED",
+      "peak_rss_mb": 21.33203125,
+      "peak_vm_mb": 35.32421875,
+      "problem_family": "constrained_resource_allocation",
+      "qubits": "NOT_APPLICABLE",
+      "repetition": 1,
+      "rlimit_as_mb": 512,
+      "run_id": "ra_s2e_xl_med_s42|classical_heuristic|r1",
+      "run_key": "A_core|ra_s2e_xl_med_s42|classical_heuristic|r1",
+      "scale_tier": "xl_med",
+      "schema_version": "p5_s2.v1",
+      "seed": 42,
+      "solve_seconds": 0.005700020999938715,
+      "solver": "classical_heuristic",
+      "status": "FEASIBLE",
+      "steps_executed": "NOT_MEASURED",
+      "support_decision": "SUPPORTED",
+      "validation_status": "VALID",
+      "wall_seconds": 0.11753118599881418
+    },
+    {
+      "arm": "A_core",
+      "best_bound": 57.0,
+      "budget_detail": "NOT_APPLICABLE",
+      "budget_kind": "seconds",
+      "budget_seconds": 2.0,
+      "budget_shots": "NOT_APPLICABLE",
+      "budget_steps": "NOT_APPLICABLE",
+      "cpu_system_seconds": 0.014027999999999999,
+      "cpu_user_seconds": 0.141286,
+      "error_class": "NONE",
+      "error_message": null,
+      "execution_order": 0,
+      "exit_code": 0,
+      "group": "core_high",
+      "instance_id": "ra_s2e_core_high_s42",
+      "memory_scope": "CHILD_PROCESS_VMHWM",
+      "notes": "seed=42",
+      "objective": 57.0,
+      "objective_name": "total_cost",
+      "optimality_evidence": "PROVEN_MODEL_OPTIMUM",
+      "optimality_gap": 0.0,
+      "peak_rss_mb": 49.93359375,
+      "peak_vm_mb": 97.90234375,
+      "problem_family": "constrained_resource_allocation",
+      "qubits": "NOT_APPLICABLE",
+      "repetition": 1,
+      "rlimit_as_mb": 512,
+      "run_id": "ra_s2e_core_high_s42|cp_sat|r1",
+      "run_key": "A_core|ra_s2e_core_high_s42|cp_sat|r1",
+      "scale_tier": "core_high",
+      "schema_version": "p5_s2.v1",
+      "seed": 42,
+      "solve_seconds": 0.04451757600327255,
+      "solver": "cp_sat",
+      "status": "OPTIMAL",
+      "steps_executed": "NOT_APPLICABLE",
+      "support_decision": "SUPPORTED",
+      "validation_status": "VALID",
+      "wall_seconds": 0.15827119500318076
     },
     {
       "arm": "A2_matched_lns",
@@ -1743,8 +1887,8 @@
       "budget_seconds": "NOT_APPLICABLE",
       "budget_shots": "NOT_APPLICABLE",
       "budget_steps": 8,
-      "cpu_system_seconds": 0.016994,
-      "cpu_user_seconds": 0.144954,
+      "cpu_system_seconds": 0.011035,
+      "cpu_user_seconds": 0.146475,
       "error_class": "NONE",
       "error_message": null,
       "execution_order": 0,
@@ -1757,8 +1901,8 @@
       "objective_name": "total_cost",
       "optimality_evidence": "NOT_PROVEN",
       "optimality_gap": "NOT_MEASURED",
-      "peak_rss_mb": 48.69140625,
-      "peak_vm_mb": 98.8828125,
+      "peak_rss_mb": 48.796875,
+      "peak_vm_mb": 97.8828125,
       "problem_family": "constrained_resource_allocation",
       "qubits": "NOT_APPLICABLE",
       "repetition": 1,
@@ -1768,13 +1912,13 @@
       "scale_tier": "large_high",
       "schema_version": "p5_s2.v1",
       "seed": 42,
-      "solve_seconds": 0.05258486200182233,
+      "solve_seconds": 0.0511984519980615,
       "solver": "adaptive_lns_matched",
       "status": "FEASIBLE",
       "steps_executed": 8,
       "support_decision": "SUPPORTED",
       "validation_status": "VALID",
-      "wall_seconds": 0.16488843600382097
+      "wall_seconds": 0.16304722299537389
     },
     {
       "arm": "A_core",
@@ -1856,8 +2000,8 @@
       "budget_seconds": "NOT_APPLICABLE",
       "budget_shots": 1024,
       "budget_steps": 8,
-      "cpu_system_seconds": 0.030011999999999997,
-      "cpu_user_seconds": 1.4406219999999998,
+      "cpu_system_seconds": 0.033999999999999996,
+      "cpu_user_seconds": 1.427016,
       "error_class": "NONE",
       "error_message": null,
       "execution_order": 0,
@@ -1870,8 +2014,8 @@
       "objective_name": "total_cost",
       "optimality_evidence": "NOT_PROVEN",
       "optimality_gap": "NOT_MEASURED",
-      "peak_rss_mb": 84.93359375,
-      "peak_vm_mb": 330.6796875,
+      "peak_rss_mb": 85.9140625,
+      "peak_vm_mb": 331.671875,
       "problem_family": "constrained_resource_allocation",
       "qubits": 16,
       "repetition": 1,
@@ -1881,13 +2025,13 @@
       "scale_tier": "core_high",
       "schema_version": "p5_s2.v1",
       "seed": 42,
-      "solve_seconds": 1.320504246999917,
+      "solve_seconds": 1.3156228139996529,
       "solver": "lns_qaoa",
       "status": "FEASIBLE",
       "steps_executed": 8,
       "support_decision": "SUPPORTED",
       "validation_status": "VALID",
-      "wall_seconds": 1.473601685000176
+      "wall_seconds": 1.4638039159981417
     }
   ],
   "rlimit_probe": {
@@ -1898,10 +2042,180 @@
   "stage": "P5/S3-b",
   "support_audit": {
     "cell_decisions": {
-      "GENERATION_FAILED": 3,
-      "SUPPORTED": 105
+      "SUPPORTED": 108
     },
-    "executable_runs": 705,
+    "executable_runs": 720,
+    "generated_instances": 24,
+    "instances": {
+      "ra_s2e_core_high_s101": {
+        "num_tasks": 10,
+        "num_variables": 37,
+        "pressure_band": "HIGH",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "a0d47b6c3d1f627ba7012b4770a855fdf9dbf5e5f09547033f62525dd2da7103"
+      },
+      "ra_s2e_core_high_s20261104": {
+        "num_tasks": 10,
+        "num_variables": 38,
+        "pressure_band": "HIGH",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "08517aa3d45f1c3000af6d55b64aa087ac01f5c805db20377ba3e03bba64e39e"
+      },
+      "ra_s2e_core_high_s42": {
+        "num_tasks": 10,
+        "num_variables": 38,
+        "pressure_band": "HIGH",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "cb5faa2313588f82f5e310e6a97b3e43ab1eeabd0364848a53ee7603aadfdc23"
+      },
+      "ra_s2e_core_low_s101": {
+        "num_tasks": 10,
+        "num_variables": 37,
+        "pressure_band": "LOW",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "912d7f4abd8c18fd1c0887485b69aff48e4fcc390f84a99344805736ebddf8f0"
+      },
+      "ra_s2e_core_low_s20261104": {
+        "num_tasks": 10,
+        "num_variables": 38,
+        "pressure_band": "LOW",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "da4198c45f33cdd7776eae3d82d1cc75c88e93b62117992b15f16897cc921038"
+      },
+      "ra_s2e_core_low_s42": {
+        "num_tasks": 10,
+        "num_variables": 38,
+        "pressure_band": "LOW",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "0123d469f291e60085399fdb8f00f280cc508809ee63394366777e4e52340e0f"
+      },
+      "ra_s2e_core_med_s101": {
+        "num_tasks": 10,
+        "num_variables": 37,
+        "pressure_band": "MED",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "8f735e6d154870a01e4b6a3b079676e533e968363743fa32c645ee4b9db7aea0"
+      },
+      "ra_s2e_core_med_s20261104": {
+        "num_tasks": 10,
+        "num_variables": 38,
+        "pressure_band": "MED",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "a11590880cd1f1d645574cec608baa0e3c642619320ad81f4bfc3ead3c676348"
+      },
+      "ra_s2e_core_med_s42": {
+        "num_tasks": 10,
+        "num_variables": 38,
+        "pressure_band": "MED",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "bad95affcfb92a479b208aca9d09f6e8fc4ff3bdc25106f1df85b5d430ad71ae"
+      },
+      "ra_s2e_large_high_s101": {
+        "num_tasks": 14,
+        "num_variables": 53,
+        "pressure_band": "HIGH",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "f4b888478fc079af8eebb140b11d40a27a63219fe809cdc1c90458faa2a3640a"
+      },
+      "ra_s2e_large_high_s20261104": {
+        "num_tasks": 14,
+        "num_variables": 53,
+        "pressure_band": "HIGH",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "2268fd1296b690a592225a2c1524e35baaf3cc56a09c5143b6bba23882888017"
+      },
+      "ra_s2e_large_high_s42": {
+        "num_tasks": 14,
+        "num_variables": 54,
+        "pressure_band": "HIGH",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "ac519cff43682a7b6b9da6f7ac992fd283fa9258ec730d1c72a8ab57f419a1a8"
+      },
+      "ra_s2e_large_med_s101": {
+        "num_tasks": 14,
+        "num_variables": 53,
+        "pressure_band": "MED",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "7b8fff21c9b2014faa4f9965e95fdb28631329984854299a97d284b644df29ad"
+      },
+      "ra_s2e_large_med_s20261104": {
+        "num_tasks": 14,
+        "num_variables": 53,
+        "pressure_band": "MED",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "6938b61c0a3f710da3d9cdfe3956a29df42332faafefb3373cd93053247aada6"
+      },
+      "ra_s2e_large_med_s42": {
+        "num_tasks": 14,
+        "num_variables": 54,
+        "pressure_band": "MED",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "899ef0cd9946d936fc18ab13ea193d64c55b504e951df2c24371b5219a9968fd"
+      },
+      "ra_s2e_small_high_s20261104": {
+        "num_tasks": 4,
+        "num_variables": 16,
+        "pressure_band": "HIGH",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "f81e01916c0e326df9e51ac0f7c468b27d4674a6df4daea613592c944011b296"
+      },
+      "ra_s2e_small_high_s42": {
+        "num_tasks": 4,
+        "num_variables": 16,
+        "pressure_band": "HIGH",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "89e510530fabd519fe9fb3b0df54ce5be135ab7d303c06b3c17ab594ebae24fa"
+      },
+      "ra_s2e_small_high_s8020": {
+        "num_tasks": 4,
+        "num_variables": 16,
+        "pressure_band": "HIGH",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "5f7e3063c063ce65e825ff702a859144655cc3e8c7ad94f489a73cfd8ed27c06"
+      },
+      "ra_s2e_small_low_s101": {
+        "num_tasks": 4,
+        "num_variables": 15,
+        "pressure_band": "LOW",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "b18bf32aba651dd0946d046a5fcf6a6572d14e201aa4e7dd2e621a66685ae1ab"
+      },
+      "ra_s2e_small_low_s20261104": {
+        "num_tasks": 4,
+        "num_variables": 16,
+        "pressure_band": "LOW",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "bdfece5ad4cc550ab82fc092c02f0185869a16700c280b19ebc9c6dbc7f65e45"
+      },
+      "ra_s2e_small_low_s42": {
+        "num_tasks": 4,
+        "num_variables": 16,
+        "pressure_band": "LOW",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "52516b49cfedea8fdc63f2dc2f3256541a3a3abc2d0419d0a92ef022107f91fb"
+      },
+      "ra_s2e_xl_med_s101": {
+        "num_tasks": 20,
+        "num_variables": 74,
+        "pressure_band": "MED",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "45f55a8293601ba70502d9ad1f834915e4b2bd7511ab4140dfb6c3717aced703"
+      },
+      "ra_s2e_xl_med_s20261104": {
+        "num_tasks": 20,
+        "num_variables": 74,
+        "pressure_band": "MED",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "cb90accfd1852a8154518b5ed3d030ab36aa0dba6ae0ba535b5e8cb2cd373370"
+      },
+      "ra_s2e_xl_med_s42": {
+        "num_tasks": 20,
+        "num_variables": 78,
+        "pressure_band": "MED",
+        "problem_type": "constrained_resource_allocation",
+        "sha256": "a27798c6c84bad8d96e2767fdc68296a0206640344fe4f60d53924e091a05a29"
+      }
+    },
     "limit_violations": [],
     "limits": {
       "adaptive_lns": {
@@ -1958,15 +2272,12 @@
       "quantum_local@shots_over_max": "SUPPORTED",
       "quantum_local_shot_cap_gap": true
     },
-    "ok": false,
+    "ok": true,
     "run_decisions": {
-      "GENERATION_FAILED": 15,
-      "SUPPORTED": 705
+      "SUPPORTED": 720
     },
-    "ungeneratable_instances": {
-      "ra_s2e_small_high_s101": "RuntimeError: Failed to calibrate capacities for N=4, target_band=HIGH within 50 steps."
-    },
-    "ungeneratable_runs": 15,
+    "ungeneratable_instances": {},
+    "ungeneratable_runs": 0,
     "unsupported_cells": []
   }
 }

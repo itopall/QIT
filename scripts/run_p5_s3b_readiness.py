@@ -35,6 +35,7 @@ def probe_rows(rows):
                  and x["solver"] == d.SOLVER_LNS_MATCHED and x["repetition"] == 1]
     pick += [x for x in rows if x["arm"] == "B_quantum_small" and x["tier"] == "small_low" and x["seed"] == 42
              and x["solver"] in (d.SOLVER_QUANTUM_LOCAL, d.SOLVER_CP_SAT) and x["repetition"] == 1]
+    pick += [x for x in rows if x["instance_id"] == "ra_s2e_small_high_s8020" and x["repetition"] == 1]   # yeni seed: 3 çözücü
     return pick
 
 
@@ -79,8 +80,13 @@ def main() -> int:
                   "duplicate_add_accepted": dup_added, "verify": verify,
                   "ok": rep1["executed"] == 6 and before == 6 and rep2["remaining"] == 0 and rep3["executed"] == 0
                         and not dup_added and verify["ok"] and verify["pending"] == 0 and n3 == len(sub)}
+    expected_solver_outcomes = []
     for x in probe_records:
-        if x.get("error_class") not in ("NONE", None) or x["status"] not in ("OPTIMAL", "FEASIBLE"):
+        if x["solver"] == "quantum_local" and x.get("error_class") == "SOLVER_ERROR" and x.get("error_message") == "NO_FEASIBLE_SAMPLE":
+            # Meşru çözücü sonucu (altyapı hatası değil): onarımsız tek atış 1024 shot'ta uygun örnek bulamadı; başarı oranına
+            # BAŞARISIZ olarak girer. Seed seçimi çözücü sonucuna göre yapılmadı (sabit sıra); risk olarak raporlanır.
+            expected_solver_outcomes.append(f"{x['run_key']}: NO_FEASIBLE_SAMPLE")
+        elif x.get("error_class") not in ("NONE", None) or x["status"] not in ("OPTIMAL", "FEASIBLE"):
             probe_errors.append(f"{x['run_key']}: {x['status']}/{x.get('error_class')}")
     pilot = json.loads(PILOT.read_text())["results"]
     est = r.estimate_resources(rows, pilot, probe_records)
@@ -93,7 +99,7 @@ def main() -> int:
                "excluded_instances": sorted(support["ungeneratable_instances"]), "runs": len(alt_rows), "audit_ok": alt_audit["ok"],
                "audit_problems": alt_audit["problems"], "by_arm": alt_audit["by_arm"], "by_tier": alt_audit["by_tier"]},
            "rlimit_probe": {"ok": ok_rl, "detail": rl_msg}, "preflight": {"probe_runs": len(sub), "probe_wall_seconds": round(time.perf_counter() - t0, 1),
-           "resume_test": resume, "probe_errors": probe_errors, "probe_status": dict(Counter(x["status"] for x in probe_records))},
+           "resume_test": resume, "probe_errors": probe_errors, "expected_solver_outcomes": expected_solver_outcomes, "probe_status": dict(Counter(x["status"] for x in probe_records))},
            "estimate": est, "probe_records": probe_records,
            "limits": {"workers": 1, "threads": 1, "rlimit_as_mb": r.RLIMIT_AS_MB, "timeout_default": 30, "timeout_max": 120}}
     od = Path(a.out_dir)
