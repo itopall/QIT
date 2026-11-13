@@ -8,6 +8,7 @@
           "instance_id": "ra_s2e_core_low_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "core_low"
         },
@@ -17,6 +18,7 @@
           "instance_id": "ra_s2e_core_low_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "classical_heuristic",
           "tier": "core_low"
         },
@@ -26,6 +28,7 @@
           "instance_id": "ra_s2e_core_low_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns",
           "tier": "core_low"
         },
@@ -35,6 +38,7 @@
           "instance_id": "ra_s2e_core_low_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "core_low"
         },
@@ -44,6 +48,7 @@
           "instance_id": "ra_s2e_core_low_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "core_low"
         },
@@ -53,6 +58,7 @@
           "instance_id": "ra_s2e_core_low_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "classical_heuristic",
           "tier": "core_low"
         },
@@ -62,6 +68,7 @@
           "instance_id": "ra_s2e_core_low_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns",
           "tier": "core_low"
         },
@@ -71,6 +78,7 @@
           "instance_id": "ra_s2e_core_low_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "core_low"
         },
@@ -80,6 +88,7 @@
           "instance_id": "ra_s2e_core_low_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "core_low"
         },
@@ -89,6 +98,7 @@
           "instance_id": "ra_s2e_core_low_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "classical_heuristic",
           "tier": "core_low"
         },
@@ -98,6 +108,7 @@
           "instance_id": "ra_s2e_core_low_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns",
           "tier": "core_low"
         },
@@ -107,6 +118,7 @@
           "instance_id": "ra_s2e_core_low_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "core_low"
         },
@@ -116,6 +128,7 @@
           "instance_id": "ra_s2e_core_med_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "core_med"
         },
@@ -125,6 +138,7 @@
           "instance_id": "ra_s2e_core_med_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "classical_heuristic",
           "tier": "core_med"
         },
@@ -134,6 +148,7 @@
           "instance_id": "ra_s2e_core_med_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns",
           "tier": "core_med"
         },
@@ -143,6 +158,7 @@
           "instance_id": "ra_s2e_core_med_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "core_med"
         },
@@ -152,6 +168,7 @@
           "instance_id": "ra_s2e_core_med_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "core_med"
         },
@@ -161,6 +178,7 @@
           "instance_id": "ra_s2e_core_med_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "classical_heuristic",
           "tier": "core_med"
         },
@@ -170,6 +188,7 @@
           "instance_id": "ra_s2e_core_med_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns",
           "tier": "core_med"
         },
@@ -179,6 +198,7 @@
           "instance_id": "ra_s2e_core_med_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "core_med"
         },
@@ -188,6 +208,7 @@
           "instance_id": "ra_s2e_core_med_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "core_med"
         },
@@ -197,6 +218,7 @@
           "instance_id": "ra_s2e_core_med_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "classical_heuristic",
           "tier": "core_med"
         },
@@ -206,6 +228,7 @@
           "instance_id": "ra_s2e_core_med_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns",
           "tier": "core_med"
         },
@@ -215,6 +238,7 @@
           "instance_id": "ra_s2e_core_med_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "core_med"
         },
@@ -224,6 +248,7 @@
           "instance_id": "ra_s2e_core_high_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "core_high"
         },
@@ -233,6 +258,7 @@
           "instance_id": "ra_s2e_core_high_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "classical_heuristic",
           "tier": "core_high"
         },
@@ -242,6 +268,7 @@
           "instance_id": "ra_s2e_core_high_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns",
           "tier": "core_high"
         },
@@ -251,6 +278,7 @@
           "instance_id": "ra_s2e_core_high_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "core_high"
         },
@@ -260,6 +288,7 @@
           "instance_id": "ra_s2e_core_high_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "core_high"
         },
@@ -269,6 +298,7 @@
           "instance_id": "ra_s2e_core_high_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "classical_heuristic",
           "tier": "core_high"
         },
@@ -278,6 +308,7 @@
           "instance_id": "ra_s2e_core_high_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns",
           "tier": "core_high"
         },
@@ -287,6 +318,7 @@
           "instance_id": "ra_s2e_core_high_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "core_high"
         },
@@ -296,6 +328,7 @@
           "instance_id": "ra_s2e_core_high_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "core_high"
         },
@@ -305,6 +338,7 @@
           "instance_id": "ra_s2e_core_high_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "classical_heuristic",
           "tier": "core_high"
         },
@@ -314,6 +348,7 @@
           "instance_id": "ra_s2e_core_high_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns",
           "tier": "core_high"
         },
@@ -323,6 +358,7 @@
           "instance_id": "ra_s2e_core_high_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "core_high"
         },
@@ -332,6 +368,7 @@
           "instance_id": "ra_s2e_large_med_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "large_med"
         },
@@ -341,6 +378,7 @@
           "instance_id": "ra_s2e_large_med_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "classical_heuristic",
           "tier": "large_med"
         },
@@ -350,6 +388,7 @@
           "instance_id": "ra_s2e_large_med_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns",
           "tier": "large_med"
         },
@@ -359,6 +398,7 @@
           "instance_id": "ra_s2e_large_med_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "large_med"
         },
@@ -368,6 +408,7 @@
           "instance_id": "ra_s2e_large_med_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "large_med"
         },
@@ -377,6 +418,7 @@
           "instance_id": "ra_s2e_large_med_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "classical_heuristic",
           "tier": "large_med"
         },
@@ -386,6 +428,7 @@
           "instance_id": "ra_s2e_large_med_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns",
           "tier": "large_med"
         },
@@ -395,6 +438,7 @@
           "instance_id": "ra_s2e_large_med_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "large_med"
         },
@@ -404,6 +448,7 @@
           "instance_id": "ra_s2e_large_med_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "large_med"
         },
@@ -413,6 +458,7 @@
           "instance_id": "ra_s2e_large_med_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "classical_heuristic",
           "tier": "large_med"
         },
@@ -422,6 +468,7 @@
           "instance_id": "ra_s2e_large_med_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns",
           "tier": "large_med"
         },
@@ -431,6 +478,7 @@
           "instance_id": "ra_s2e_large_med_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "large_med"
         },
@@ -440,6 +488,7 @@
           "instance_id": "ra_s2e_large_high_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "large_high"
         },
@@ -449,6 +498,7 @@
           "instance_id": "ra_s2e_large_high_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "classical_heuristic",
           "tier": "large_high"
         },
@@ -458,6 +508,7 @@
           "instance_id": "ra_s2e_large_high_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns",
           "tier": "large_high"
         },
@@ -467,6 +518,7 @@
           "instance_id": "ra_s2e_large_high_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "large_high"
         },
@@ -476,6 +528,7 @@
           "instance_id": "ra_s2e_large_high_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "large_high"
         },
@@ -485,6 +538,7 @@
           "instance_id": "ra_s2e_large_high_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "classical_heuristic",
           "tier": "large_high"
         },
@@ -494,6 +548,7 @@
           "instance_id": "ra_s2e_large_high_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns",
           "tier": "large_high"
         },
@@ -503,6 +558,7 @@
           "instance_id": "ra_s2e_large_high_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "large_high"
         },
@@ -512,6 +568,7 @@
           "instance_id": "ra_s2e_large_high_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "large_high"
         },
@@ -521,6 +578,7 @@
           "instance_id": "ra_s2e_large_high_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "classical_heuristic",
           "tier": "large_high"
         },
@@ -530,6 +588,7 @@
           "instance_id": "ra_s2e_large_high_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns",
           "tier": "large_high"
         },
@@ -539,6 +598,7 @@
           "instance_id": "ra_s2e_large_high_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "large_high"
         },
@@ -548,6 +608,7 @@
           "instance_id": "ra_s2e_xl_med_s42",
           "n_tasks": 20,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "xl_med"
         },
@@ -557,6 +618,7 @@
           "instance_id": "ra_s2e_xl_med_s42",
           "n_tasks": 20,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "classical_heuristic",
           "tier": "xl_med"
         },
@@ -566,6 +628,7 @@
           "instance_id": "ra_s2e_xl_med_s42",
           "n_tasks": 20,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns",
           "tier": "xl_med"
         },
@@ -575,6 +638,7 @@
           "instance_id": "ra_s2e_xl_med_s42",
           "n_tasks": 20,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "xl_med"
         },
@@ -584,6 +648,7 @@
           "instance_id": "ra_s2e_xl_med_s101",
           "n_tasks": 20,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "xl_med"
         },
@@ -593,6 +658,7 @@
           "instance_id": "ra_s2e_xl_med_s101",
           "n_tasks": 20,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "classical_heuristic",
           "tier": "xl_med"
         },
@@ -602,6 +668,7 @@
           "instance_id": "ra_s2e_xl_med_s101",
           "n_tasks": 20,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns",
           "tier": "xl_med"
         },
@@ -611,6 +678,7 @@
           "instance_id": "ra_s2e_xl_med_s101",
           "n_tasks": 20,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "xl_med"
         },
@@ -620,6 +688,7 @@
           "instance_id": "ra_s2e_xl_med_s20261104",
           "n_tasks": 20,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "xl_med"
         },
@@ -629,6 +698,7 @@
           "instance_id": "ra_s2e_xl_med_s20261104",
           "n_tasks": 20,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "classical_heuristic",
           "tier": "xl_med"
         },
@@ -638,6 +708,7 @@
           "instance_id": "ra_s2e_xl_med_s20261104",
           "n_tasks": 20,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns",
           "tier": "xl_med"
         },
@@ -647,6 +718,7 @@
           "instance_id": "ra_s2e_xl_med_s20261104",
           "n_tasks": 20,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "xl_med"
         }
@@ -680,6 +752,7 @@
           "instance_id": "ra_s2e_core_low_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "core_low"
         },
@@ -689,6 +762,7 @@
           "instance_id": "ra_s2e_core_low_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns_matched",
           "tier": "core_low"
         },
@@ -698,6 +772,7 @@
           "instance_id": "ra_s2e_core_low_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "core_low"
         },
@@ -707,6 +782,7 @@
           "instance_id": "ra_s2e_core_low_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "core_low"
         },
@@ -716,6 +792,7 @@
           "instance_id": "ra_s2e_core_low_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns_matched",
           "tier": "core_low"
         },
@@ -725,6 +802,7 @@
           "instance_id": "ra_s2e_core_low_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "core_low"
         },
@@ -734,6 +812,7 @@
           "instance_id": "ra_s2e_core_low_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "core_low"
         },
@@ -743,6 +822,7 @@
           "instance_id": "ra_s2e_core_low_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns_matched",
           "tier": "core_low"
         },
@@ -752,6 +832,7 @@
           "instance_id": "ra_s2e_core_low_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "core_low"
         },
@@ -761,6 +842,7 @@
           "instance_id": "ra_s2e_core_med_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "core_med"
         },
@@ -770,6 +852,7 @@
           "instance_id": "ra_s2e_core_med_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns_matched",
           "tier": "core_med"
         },
@@ -779,6 +862,7 @@
           "instance_id": "ra_s2e_core_med_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "core_med"
         },
@@ -788,6 +872,7 @@
           "instance_id": "ra_s2e_core_med_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "core_med"
         },
@@ -797,6 +882,7 @@
           "instance_id": "ra_s2e_core_med_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns_matched",
           "tier": "core_med"
         },
@@ -806,6 +892,7 @@
           "instance_id": "ra_s2e_core_med_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "core_med"
         },
@@ -815,6 +902,7 @@
           "instance_id": "ra_s2e_core_med_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "core_med"
         },
@@ -824,6 +912,7 @@
           "instance_id": "ra_s2e_core_med_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns_matched",
           "tier": "core_med"
         },
@@ -833,6 +922,7 @@
           "instance_id": "ra_s2e_core_med_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "core_med"
         },
@@ -842,6 +932,7 @@
           "instance_id": "ra_s2e_core_high_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "core_high"
         },
@@ -851,6 +942,7 @@
           "instance_id": "ra_s2e_core_high_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns_matched",
           "tier": "core_high"
         },
@@ -860,6 +952,7 @@
           "instance_id": "ra_s2e_core_high_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "core_high"
         },
@@ -869,6 +962,7 @@
           "instance_id": "ra_s2e_core_high_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "core_high"
         },
@@ -878,6 +972,7 @@
           "instance_id": "ra_s2e_core_high_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns_matched",
           "tier": "core_high"
         },
@@ -887,6 +982,7 @@
           "instance_id": "ra_s2e_core_high_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "core_high"
         },
@@ -896,6 +992,7 @@
           "instance_id": "ra_s2e_core_high_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "core_high"
         },
@@ -905,6 +1002,7 @@
           "instance_id": "ra_s2e_core_high_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns_matched",
           "tier": "core_high"
         },
@@ -914,6 +1012,7 @@
           "instance_id": "ra_s2e_core_high_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "core_high"
         },
@@ -923,6 +1022,7 @@
           "instance_id": "ra_s2e_large_med_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "large_med"
         },
@@ -932,6 +1032,7 @@
           "instance_id": "ra_s2e_large_med_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns_matched",
           "tier": "large_med"
         },
@@ -941,6 +1042,7 @@
           "instance_id": "ra_s2e_large_med_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "large_med"
         },
@@ -950,6 +1052,7 @@
           "instance_id": "ra_s2e_large_med_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "large_med"
         },
@@ -959,6 +1062,7 @@
           "instance_id": "ra_s2e_large_med_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns_matched",
           "tier": "large_med"
         },
@@ -968,6 +1072,7 @@
           "instance_id": "ra_s2e_large_med_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "large_med"
         },
@@ -977,6 +1082,7 @@
           "instance_id": "ra_s2e_large_med_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "large_med"
         },
@@ -986,6 +1092,7 @@
           "instance_id": "ra_s2e_large_med_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns_matched",
           "tier": "large_med"
         },
@@ -995,6 +1102,7 @@
           "instance_id": "ra_s2e_large_med_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "large_med"
         },
@@ -1004,6 +1112,7 @@
           "instance_id": "ra_s2e_large_high_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "large_high"
         },
@@ -1013,6 +1122,7 @@
           "instance_id": "ra_s2e_large_high_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns_matched",
           "tier": "large_high"
         },
@@ -1022,6 +1132,7 @@
           "instance_id": "ra_s2e_large_high_s42",
           "n_tasks": 14,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "large_high"
         },
@@ -1031,6 +1142,7 @@
           "instance_id": "ra_s2e_large_high_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "large_high"
         },
@@ -1040,6 +1152,7 @@
           "instance_id": "ra_s2e_large_high_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns_matched",
           "tier": "large_high"
         },
@@ -1049,6 +1162,7 @@
           "instance_id": "ra_s2e_large_high_s101",
           "n_tasks": 14,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "large_high"
         },
@@ -1058,6 +1172,7 @@
           "instance_id": "ra_s2e_large_high_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "large_high"
         },
@@ -1067,6 +1182,7 @@
           "instance_id": "ra_s2e_large_high_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns_matched",
           "tier": "large_high"
         },
@@ -1076,6 +1192,7 @@
           "instance_id": "ra_s2e_large_high_s20261104",
           "n_tasks": 14,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "large_high"
         },
@@ -1085,6 +1202,7 @@
           "instance_id": "ra_s2e_xl_med_s42",
           "n_tasks": 20,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "xl_med"
         },
@@ -1094,6 +1212,7 @@
           "instance_id": "ra_s2e_xl_med_s42",
           "n_tasks": 20,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns_matched",
           "tier": "xl_med"
         },
@@ -1103,6 +1222,7 @@
           "instance_id": "ra_s2e_xl_med_s42",
           "n_tasks": 20,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "xl_med"
         },
@@ -1112,6 +1232,7 @@
           "instance_id": "ra_s2e_xl_med_s101",
           "n_tasks": 20,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "xl_med"
         },
@@ -1121,6 +1242,7 @@
           "instance_id": "ra_s2e_xl_med_s101",
           "n_tasks": 20,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns_matched",
           "tier": "xl_med"
         },
@@ -1130,6 +1252,7 @@
           "instance_id": "ra_s2e_xl_med_s101",
           "n_tasks": 20,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "xl_med"
         },
@@ -1139,6 +1262,7 @@
           "instance_id": "ra_s2e_xl_med_s20261104",
           "n_tasks": 20,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "xl_med"
         },
@@ -1148,6 +1272,7 @@
           "instance_id": "ra_s2e_xl_med_s20261104",
           "n_tasks": 20,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns_matched",
           "tier": "xl_med"
         },
@@ -1157,6 +1282,7 @@
           "instance_id": "ra_s2e_xl_med_s20261104",
           "n_tasks": 20,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "xl_med"
         }
@@ -1189,6 +1315,7 @@
           "instance_id": "ra_s2e_small_low_s42",
           "n_tasks": 4,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "small_low"
         },
@@ -1198,6 +1325,7 @@
           "instance_id": "ra_s2e_small_low_s42",
           "n_tasks": 4,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "classical_heuristic",
           "tier": "small_low"
         },
@@ -1207,6 +1335,7 @@
           "instance_id": "ra_s2e_small_low_s42",
           "n_tasks": 4,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "quantum_local",
           "tier": "small_low"
         },
@@ -1216,6 +1345,7 @@
           "instance_id": "ra_s2e_small_low_s101",
           "n_tasks": 4,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "small_low"
         },
@@ -1225,6 +1355,7 @@
           "instance_id": "ra_s2e_small_low_s101",
           "n_tasks": 4,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "classical_heuristic",
           "tier": "small_low"
         },
@@ -1234,6 +1365,7 @@
           "instance_id": "ra_s2e_small_low_s101",
           "n_tasks": 4,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "quantum_local",
           "tier": "small_low"
         },
@@ -1243,6 +1375,7 @@
           "instance_id": "ra_s2e_small_low_s20261104",
           "n_tasks": 4,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "small_low"
         },
@@ -1252,6 +1385,7 @@
           "instance_id": "ra_s2e_small_low_s20261104",
           "n_tasks": 4,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "classical_heuristic",
           "tier": "small_low"
         },
@@ -1261,6 +1395,7 @@
           "instance_id": "ra_s2e_small_low_s20261104",
           "n_tasks": 4,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "quantum_local",
           "tier": "small_low"
         },
@@ -1270,6 +1405,7 @@
           "instance_id": "ra_s2e_small_high_s42",
           "n_tasks": 4,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "small_high"
         },
@@ -1279,6 +1415,7 @@
           "instance_id": "ra_s2e_small_high_s42",
           "n_tasks": 4,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "classical_heuristic",
           "tier": "small_high"
         },
@@ -1288,33 +1425,37 @@
           "instance_id": "ra_s2e_small_high_s42",
           "n_tasks": 4,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "quantum_local",
           "tier": "small_high"
         },
         {
           "band": "HIGH",
           "budget_kind": "seconds",
-          "instance_id": "ra_s2e_small_high_s101",
+          "instance_id": "ra_s2e_small_high_s8020",
           "n_tasks": 4,
-          "seed": 101,
+          "seed": 8020,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "small_high"
         },
         {
           "band": "HIGH",
           "budget_kind": "steps",
-          "instance_id": "ra_s2e_small_high_s101",
+          "instance_id": "ra_s2e_small_high_s8020",
           "n_tasks": 4,
-          "seed": 101,
+          "seed": 8020,
+          "seed_slot": 101,
           "solver": "classical_heuristic",
           "tier": "small_high"
         },
         {
           "band": "HIGH",
           "budget_kind": "shots",
-          "instance_id": "ra_s2e_small_high_s101",
+          "instance_id": "ra_s2e_small_high_s8020",
           "n_tasks": 4,
-          "seed": 101,
+          "seed": 8020,
+          "seed_slot": 101,
           "solver": "quantum_local",
           "tier": "small_high"
         },
@@ -1324,6 +1465,7 @@
           "instance_id": "ra_s2e_small_high_s20261104",
           "n_tasks": 4,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "small_high"
         },
@@ -1333,6 +1475,7 @@
           "instance_id": "ra_s2e_small_high_s20261104",
           "n_tasks": 4,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "classical_heuristic",
           "tier": "small_high"
         },
@@ -1342,6 +1485,7 @@
           "instance_id": "ra_s2e_small_high_s20261104",
           "n_tasks": 4,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "quantum_local",
           "tier": "small_high"
         }
@@ -1370,6 +1514,7 @@
           "instance_id": "ra_s2e_core_med_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "core_med"
         },
@@ -1379,6 +1524,7 @@
           "instance_id": "ra_s2e_core_med_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns",
           "tier": "core_med"
         },
@@ -1388,6 +1534,7 @@
           "instance_id": "ra_s2e_core_med_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "core_med"
         },
@@ -1397,6 +1544,7 @@
           "instance_id": "ra_s2e_core_med_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "core_med"
         },
@@ -1406,6 +1554,7 @@
           "instance_id": "ra_s2e_core_med_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns",
           "tier": "core_med"
         },
@@ -1415,6 +1564,7 @@
           "instance_id": "ra_s2e_core_med_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "core_med"
         },
@@ -1424,6 +1574,7 @@
           "instance_id": "ra_s2e_core_med_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "core_med"
         },
@@ -1433,6 +1584,7 @@
           "instance_id": "ra_s2e_core_med_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns",
           "tier": "core_med"
         },
@@ -1442,6 +1594,7 @@
           "instance_id": "ra_s2e_core_med_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "core_med"
         },
@@ -1451,6 +1604,7 @@
           "instance_id": "ra_s2e_core_high_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "cp_sat",
           "tier": "core_high"
         },
@@ -1460,6 +1614,7 @@
           "instance_id": "ra_s2e_core_high_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "adaptive_lns",
           "tier": "core_high"
         },
@@ -1469,6 +1624,7 @@
           "instance_id": "ra_s2e_core_high_s42",
           "n_tasks": 10,
           "seed": 42,
+          "seed_slot": 42,
           "solver": "lns_qaoa",
           "tier": "core_high"
         },
@@ -1478,6 +1634,7 @@
           "instance_id": "ra_s2e_core_high_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "cp_sat",
           "tier": "core_high"
         },
@@ -1487,6 +1644,7 @@
           "instance_id": "ra_s2e_core_high_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "adaptive_lns",
           "tier": "core_high"
         },
@@ -1496,6 +1654,7 @@
           "instance_id": "ra_s2e_core_high_s101",
           "n_tasks": 10,
           "seed": 101,
+          "seed_slot": 101,
           "solver": "lns_qaoa",
           "tier": "core_high"
         },
@@ -1505,6 +1664,7 @@
           "instance_id": "ra_s2e_core_high_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "cp_sat",
           "tier": "core_high"
         },
@@ -1514,6 +1674,7 @@
           "instance_id": "ra_s2e_core_high_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "adaptive_lns",
           "tier": "core_high"
         },
@@ -1523,6 +1684,7 @@
           "instance_id": "ra_s2e_core_high_s20261104",
           "n_tasks": 10,
           "seed": 20261104,
+          "seed_slot": 20261104,
           "solver": "lns_qaoa",
           "tier": "core_high"
         }
@@ -1610,6 +1772,35 @@
     "pairing": "instance_id (tier × seed) tüm kollarda aynı; deterministik çözücülerde tekrarlar örnek içinde medyanlanır, eşleştirilmiş fark örnek başına hesaplanır",
     "repetitions": 5,
     "run_order": "SEEDED_SHUFFLE, her koşu ayrı alt-süreç",
+    "seed_replacements": [
+      {
+        "actual_seed": 8020,
+        "reason": "n=4 HIGH üreteçte kalibre edilemez",
+        "selection": {
+          "blocked_seed": 101,
+          "rule": "aday_k = 101 + 7919·k (k=1..)",
+          "selected": 8020,
+          "tier": "small_high",
+          "trace": [
+            {
+              "accepted": true,
+              "capacities": {
+                "R1": 1,
+                "R2": 1,
+                "R3": 1
+              },
+              "exact_feasible_fraction": 0.28515625,
+              "num_variables": 16,
+              "qubits": 16,
+              "reason": "tüm ölçütler sağlandı",
+              "seed": 8020
+            }
+          ]
+        },
+        "slot_seed": 101,
+        "tier": "small_high"
+      }
+    ],
     "seeds": [
       42,
       101,
@@ -1678,7 +1869,7 @@
     ]
   },
   "issue": 166,
-  "manifest_sha256": "f4d0b9d1e83c61b9a19180752cc339ded9da6e7beaec70f41e4e6743a103c0c3",
+  "manifest_sha256": "ae74d83f34ea11b082f1fd0025f758f94a4226d8e0ab5aba77757ab6681d8c9d",
   "resource_estimate": {
     "basis": "tahmindir; ölçülmemiş ağır katmanlar için ×2 katsayı varsayılmıştır",
     "cpu": "1 çekirdek/koşu; N çekirdekte paralel koşu süreyi ≈N'e böler (ancak wall-time ölçümü bozulur → ayrı çalıştır)",
