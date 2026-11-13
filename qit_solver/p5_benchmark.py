@@ -293,14 +293,20 @@ def run_isolated(
     spec: Dict[str, Any],
     deadline_seconds: float,
     worker_cmd: Optional[Sequence[str]] = None,
+    env_overrides: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     """Tek koşuyu ayrı alt-süreçte çalıştırır.
+
+    ``env_overrides`` (P5/S2-d): çocuğa ek ortam değişkenleri (örn. ``OPENBLAS_NUM_THREADS=1``); varsayılan ``None`` →
+    S1/S2-b davranışı aynen korunur.
 
     Döner: ``{"wall", "cpu_user", "cpu_system", "max_rss_mb", "exit_code", "signal", "timed_out",
     "payload", "stderr_tail", "returncode"}``. Kaynak ölçümü ``os.wait4`` ile yalnız bu çocuğa aittir.
     """
     cmd = list(worker_cmd) if worker_cmd is not None else _default_worker_cmd()
     env = dict(os.environ)
+    if env_overrides:
+        env.update(env_overrides)
     env["PYTHONPATH"] = str(_repo_root()) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     with tempfile.TemporaryFile() as fin, tempfile.TemporaryFile() as fout, tempfile.TemporaryFile() as ferr:
         fin.write(json.dumps(spec).encode())
