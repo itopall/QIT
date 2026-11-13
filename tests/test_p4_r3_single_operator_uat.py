@@ -152,8 +152,14 @@ def test_guide_human_rows_are_not_run_and_carry_required_fields():
 
     assert "insan UAT yerine geçmez" in text
     assert "insan sütununu **değiştirmez**" in text
-    assert "**Güncel karar: `CONDITIONAL`**" in text
-    assert "**Güncel karar: `READY`**" not in text
+    # Güncel karar (Issue #66 insan kabulü, 13 Kasım 2026): yalnız kontrollü yerel pilot READY.
+    assert "**Güncel karar (13 Kasım 2026): `READY` (yalnız kontrollü yerel pilot)**" in text
+    assert "issuecomment-6849523822" in text
+    assert "üretim hazırlığı" in text.lower()
+    # Eski CONDITIONAL kaydı silinmemeli; yalnız tarihsel kanıt olarak etiketli kalmalı.
+    assert "**Önceki karar (tarihsel kanıt): `CONDITIONAL`**" in text
+    assert "**Güncel karar: `CONDITIONAL`**" not in text
+    assert "**Güncel karar: `READY`**" not in text  # ajan tarafından sade READY ilanı yok
 
 
 def test_guide_referenced_fixtures_exist():
@@ -167,6 +173,7 @@ def test_guide_referenced_fixtures_exist():
 def test_agent_evidence_never_claims_human_pass():
     evidence = _load(EVIDENCE)
     assert evidence["human_uat_status"] == "NOT_RUN"
+    # Bu JSON 12 Kasım tarihli geçmiş ajan kanıtıdır; CONDITIONAL tarihsel kayıttır, güncel karar değildir.
     assert evidence["pilot_decision"] == "CONDITIONAL"
     allowed = {"AUTOMATED_PASS", "UNVERIFIED", "OBSERVATION"}
     assert {r["status"] for r in evidence["results"]} <= allowed
