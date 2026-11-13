@@ -102,6 +102,14 @@ def budget_descriptor(solver: str, budget_seconds: float) -> Tuple[Any, str, str
     return NOT_APPLICABLE, BUDGET_KIND_NONE, "kapsamlı enumerasyon; bütçe yok"
 
 
+def step_budget_detail(solver: str) -> Any:
+    """Klasik sezgiselin gerçek adım bütçesi (üst sınır); diğer çözücüler için NOT_APPLICABLE."""
+    if solver != SOLVER_HEURISTIC:
+        return NOT_APPLICABLE
+    return {"max_restarts": HEURISTIC_MAX_RESTARTS, "max_iterations_per_restart": HEURISTIC_MAX_ITERATIONS,
+            "max_total_steps": HEURISTIC_MAX_RESTARTS * HEURISTIC_MAX_ITERATIONS}
+
+
 # --------------------------------------------------------------------------------------
 # Alt-süreç (worker)
 # --------------------------------------------------------------------------------------
@@ -237,7 +245,7 @@ def build_ra_record(cfg: Any, solver: str, repetition: int, budget_seconds: floa
     return to_s2_record(
         s1, problem_family=PROBLEM_FAMILY_RESOURCE_ALLOCATION, budget_kind=b_kind, budget_seconds=b_seconds,
         peak_vm_mb=vm if vm is not None else NOT_MEASURED, qubits=NOT_APPLICABLE, objective_name=OBJECTIVE_NAME,
-        notes=" | ".join(notes),
+        budget_detail=step_budget_detail(solver), notes=" | ".join(notes),
     )
 
 
@@ -245,7 +253,8 @@ def build_ra_unsupported_record(cfg: Any, solver: str, repetition: int, budget_s
     s1 = pb.build_unsupported_record(cfg, solver, repetition, budget_seconds, reason)
     b_seconds, b_kind, _ = budget_descriptor(solver, budget_seconds)
     return to_s2_record(s1, problem_family=PROBLEM_FAMILY_RESOURCE_ALLOCATION, budget_kind=b_kind,
-                        budget_seconds=b_seconds, objective_name=OBJECTIVE_NAME, qubits=NOT_APPLICABLE)
+                        budget_seconds=b_seconds, objective_name=OBJECTIVE_NAME, qubits=NOT_APPLICABLE,
+                        budget_detail=step_budget_detail(solver))
 
 
 def run_ra_benchmark(
