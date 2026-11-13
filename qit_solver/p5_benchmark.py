@@ -30,8 +30,17 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 SCHEMA_VERSION = "p5_s1.v1"
+SCHEMA_VERSION_S2 = "p5_s2.v1"  # P5/S2-a: S1 şemasına ek alanlar (S1 çıktıları p5_s1.v1 olarak değişmez)
 NOT_MEASURED = "NOT_MEASURED"
 NOT_SUPPORTED = "NOT_SUPPORTED"
+NOT_APPLICABLE = "NOT_APPLICABLE"
+
+PROBLEM_FAMILY_SCHEDULING = "parallel_machine_scheduling"
+PROBLEM_FAMILY_RESOURCE_ALLOCATION = "constrained_resource_allocation"
+PROBLEM_FAMILIES: Tuple[str, ...] = (PROBLEM_FAMILY_SCHEDULING, PROBLEM_FAMILY_RESOURCE_ALLOCATION)
+BUDGET_KIND_SECONDS = "seconds"  # çözücü zaman sınırı (CP-SAT time_limit)
+BUDGET_KIND_STEPS = "steps"      # LNS komşuluk değerlendirme adedi (saniye değildir)
+BUDGET_KINDS: Tuple[str, ...] = (BUDGET_KIND_SECONDS, BUDGET_KIND_STEPS)
 
 SOLVER_CP_SAT = "cp_sat"
 SOLVER_EXACT = "exact_reference"
@@ -96,6 +105,39 @@ class RunRecord:
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
+
+
+# S2 ek sütunları (S1 CSV_COLUMNS'un sonuna eklenir; S1 sütun düzeni değişmez).
+S2_EXTRA_COLUMNS: Tuple[str, ...] = ("problem_family", "budget_kind", "peak_vm_mb", "qubits")
+CSV_COLUMNS_S2: Tuple[str, ...] = CSV_COLUMNS + S2_EXTRA_COLUMNS
+
+
+@dataclass
+class RunRecordS2(RunRecord):
+    """P5/S2 koşu kaydı: S1 alanları + problem ailesi, bütçe türü, sanal bellek ve qubit sayısı.
+
+    Varsayılanlar S1 davranışını yansıtır (çizelgeleme, saniye bütçesi, ölçülmemiş VM, qubit uygulanamaz).
+    ``peak_vm_mb``: çocuğun VmPeak değeri (RLIMIT_AS sanal adresi sınırladığı için ayrı kanal).
+    ``qubits``: mantıksal qubit sayısı; kuantum olmayan çözücülerde ``NOT_APPLICABLE``.
+    """
+    problem_family: str = PROBLEM_FAMILY_SCHEDULING
+    budget_kind: str = BUDGET_KIND_SECONDS
+    peak_vm_mb: Any = NOT_MEASURED
+    qubits: Any = NOT_APPLICABLE
+
+    def __post_init__(self) -> None:
+        if self.problem_family not in PROBLEM_FAMILIES:
+            raise ValueError(f"Bilinmeyen problem ailesi: {self.problem_family!r}")
+        if self.budget_kind not in BUDGET_KINDS:
+            raise ValueError(f"Bilinmeyen bütçe türü: {self.budget_kind!r}")
+
+
+def to_s2_record(record: RunRecord, **extra: Any) -> RunRecordS2:
+    """S1 kaydını S2 kaydına yükseltir (``schema_version`` = ``p5_s2.v1``); S1 alanları aynen taşınır."""
+    data = record.to_dict()
+    data["schema_version"] = SCHEMA_VERSION_S2
+    data.update(extra)
+    return RunRecordS2(**data)
 
 
 # --------------------------------------------------------------------------------------
