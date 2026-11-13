@@ -54,12 +54,29 @@ def test_lns_n4_k4_not_applicable():
 
 def test_lns_n_gt_k_supported_and_neighborhood_param():
     assert sup.check_extended_support("adaptive_lns", _P(5, 2)).decision == OK
-    assert sup.check_extended_support("adaptive_lns", _P(5, 2), neighborhood_size=5).decision == NA
+    assert sup.check_extended_support("adaptive_lns", _P(3, 2), neighborhood_size=3).decision == NA
+    assert sup.check_extended_support("adaptive_lns", _P(5, 2), neighborhood_size=3).decision == OK
+
+
+@pytest.mark.parametrize("solver", ("adaptive_lns", "lns_qaoa"))
+@pytest.mark.parametrize("k", [0, -1, 5, 1000, True, False, 2.0, "4", None])
+def test_neighborhood_size_invalid_rejected(solver, k):
+    d = sup.check_extended_support(solver, _P(8, 2), neighborhood_size=k, **_Q_OK)
+    assert d.decision == NS and "neighborhood_size" in d.reason
+
+
+@pytest.mark.parametrize("k", [1, 2, 3, 4])
+def test_neighborhood_size_valid_bounds(k):
+    assert sup.check_extended_support("adaptive_lns", _P(8, 2), neighborhood_size=k).decision == OK
 
 
 # ---- lns_qaoa sınırları ---------------------------------------------------------------
+_NAMES = ("t0", "t1", "t2", "t3")
+_Q_OK = dict(subproblem_tasks=4, subproblem_qubits=8, shots=1024, subproblem_task_names=_NAMES)
+
+
 def _q(**kw):
-    base = dict(subproblem_tasks=4, subproblem_qubits=16, shots=1024)
+    base = dict(subproblem_tasks=4, subproblem_qubits=16, shots=1024, subproblem_task_names=_NAMES)
     base.update(kw)
     return sup.check_extended_support("lns_qaoa", _P(8, 4), **base)
 
@@ -75,6 +92,38 @@ def test_lns_qaoa_at_limits_supported():
 def test_lns_qaoa_over_limit(kw, frag):
     d = _q(**kw)
     assert d.decision == NS and frag in d.reason
+
+
+@pytest.mark.parametrize("kw,frag", [
+    ({"subproblem_task_names": None}, "bilinmiyor"),
+    ({"subproblem_task_names": ()}, "bilinmiyor"),
+    ({"subproblem_task_names": "t0"}, "bilinmiyor"),
+    ({"subproblem_task_names": ("t0", "t0", "t1", "t2")}, "tekrarlı"),
+    ({"subproblem_task_names": ("t0", "t1", "t2", "yok")}, "problemde yok"),
+    ({"subproblem_qubits": 12}, "uyuşmuyor"),   # sahte (düşük) qubit beyanı: gerçek 16
+    ({"subproblem_qubits": 4}, "uyuşmuyor"),
+    ({"subproblem_tasks": 3}, "uyuşmuyor"),
+    ({"subproblem_task_names": ("t0", "t1", "t2", "t3", "t4"), "subproblem_tasks": 4}, "görev"),
+])
+def test_lns_qaoa_fake_or_unknown_subproblem_not_supported(kw, frag):
+    d = _q(**kw)
+    assert d.decision == NS and frag in d.reason
+
+
+def test_lns_qaoa_real_qubits_over_limit_despite_declared_ok():
+    # 8 görev x 5 seçenek: gerçek 4 görevlik alt-problem 20 qubit; beyan 16 olsa da reddedilir
+    d = sup.check_extended_support("lns_qaoa", _P(8, 5), subproblem_tasks=4, subproblem_qubits=16, shots=1024,
+                                   subproblem_task_names=_NAMES)
+    assert d.decision == NS and "gerçek" in d.reason and d.qubits == 20
+
+
+def test_lns_qaoa_real_data_supported_with_real_instance():
+    p = _ra(6, "LOW")
+    names = tuple(list(p.tasks)[:4])
+    q = sup.count_options(p, names)
+    d = sup.check_extended_support("lns_qaoa", p, subproblem_tasks=4, subproblem_qubits=q, shots=512,
+                                   subproblem_task_names=names)
+    assert d.decision == (OK if q <= 16 else NS) and d.qubits == q
 
 
 def test_lns_qaoa_adaptive_rejected():

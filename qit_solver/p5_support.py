@@ -64,11 +64,15 @@ def check_extended_support(
     shots: Optional[int] = None,
     adaptive: bool = False,
     neighborhood_size: int = LNS_NEIGHBORHOOD_SIZE,
+    subproblem_task_names: Optional[Tuple[str, ...]] = None,
 ) -> SupportDecision:
     """LNS / quantum_local / lns_qaoa için destek kararı (çözücü çalıştırılmaz).
 
-    ``lns_qaoa`` için ``subproblem_tasks``, ``subproblem_qubits`` ve ``shots`` açıkça verilmelidir
-    (eksik bilgi tahmin edilmez → NOT_SUPPORTED).
+    ``lns_qaoa`` için ``subproblem_tasks``, ``subproblem_qubits``, ``shots`` ve gerçek alt-problem görev adları
+    (``subproblem_task_names``) verilmelidir. Görev/qubit sayıları bu adlardan problem verisiyle yeniden
+    hesaplanır ve verilen değerlerle karşılaştırılır; uyuşmazlık veya bilinmeyen alt-problem → NOT_SUPPORTED
+    (eksik bilgi tahmin edilmez, SUPPORTED kararı verilmez).
+    ``neighborhood_size`` (LNS yolları) pozitif tamsayı ve ≤ ``MAX_SUBPROBLEM_TASKS`` olmalıdır.
     """
     if solver not in EXTENDED_SOLVERS:
         return SupportDecision(NOT_SUPPORTED, f"Bilinmeyen çözücü: {solver!r}")
@@ -79,6 +83,12 @@ def check_extended_support(
         return SupportDecision(NOT_SUPPORTED, f"{solver}: problem türü {fam!r} kaynak atama değil.")
 
     n_tasks = len(problem.tasks)
+    if solver != SOLVER_QUANTUM_LOCAL:
+        k = neighborhood_size
+        if isinstance(k, bool) or not isinstance(k, int) or k < 1:
+            return SupportDecision(NOT_SUPPORTED, f"{solver}: neighborhood_size={k!r} geçersiz (pozitif tamsayı olmalı).")
+        if k > MAX_SUBPROBLEM_TASKS:
+            return SupportDecision(NOT_SUPPORTED, f"{solver}: neighborhood_size={k} > desteklenen en fazla {MAX_SUBPROBLEM_TASKS}.")
     if solver == SOLVER_QUANTUM_LOCAL:
         q = count_options(problem)
         if q > MAX_QUBITS:
@@ -106,9 +116,30 @@ def check_extended_support(
         return SupportDecision(NOT_SUPPORTED, f"lns_qaoa: alt-problem {subproblem_qubits} qubit > {MAX_QUBITS}.", subproblem_qubits)
     if shots > MAX_SHOTS:
         return SupportDecision(NOT_SUPPORTED, f"lns_qaoa: {shots} shot > {MAX_SHOTS}.", subproblem_qubits)
+    # Gerçek alt-problem verisinden doğrulama: bilinmiyorsa SUPPORTED verilmez.
+    names = subproblem_task_names
+    if (not isinstance(names, (tuple, list)) or not names
+            or not all(isinstance(t, str) for t in names)):
+        return SupportDecision(
+            NOT_SUPPORTED, "lns_qaoa: gerçek alt-problem görevleri (subproblem_task_names) bilinmiyor; qubit doğrulanamaz.")
+    known = set(problem.tasks)
+    if len(set(names)) != len(names) or any(t not in known for t in names):
+        return SupportDecision(NOT_SUPPORTED, "lns_qaoa: alt-problem görev adları tekrarlı veya problemde yok.")
+    real_tasks = len(names)
+    real_qubits = count_options(problem, tuple(names))
+    if real_tasks > neighborhood_size or real_tasks > MAX_SUBPROBLEM_TASKS:
+        return SupportDecision(
+            NOT_SUPPORTED, f"lns_qaoa: gerçek alt-problem {real_tasks} görev > k={neighborhood_size}/{MAX_SUBPROBLEM_TASKS}.", real_qubits)
+    if real_qubits > MAX_QUBITS:
+        return SupportDecision(NOT_SUPPORTED, f"lns_qaoa: gerçek alt-problem {real_qubits} qubit > {MAX_QUBITS}.", real_qubits)
+    if real_tasks != subproblem_tasks or real_qubits != subproblem_qubits:
+        return SupportDecision(
+            NOT_SUPPORTED,
+            f"lns_qaoa: verilen (görev={subproblem_tasks}, qubit={subproblem_qubits}) gerçek (görev={real_tasks}, qubit={real_qubits}) ile uyuşmuyor.",
+            real_qubits)
     return SupportDecision(
-        SUPPORTED, f"lns_qaoa: ≤{MAX_SUBPROBLEM_TASKS} görev, {subproblem_qubits} ≤ {MAX_QUBITS} qubit, {shots} ≤ {MAX_SHOTS} shot (çalıştırılmadı).",
-        subproblem_qubits)
+        SUPPORTED, f"lns_qaoa: ≤{MAX_SUBPROBLEM_TASKS} görev, {subproblem_qubits} ≤ {MAX_QUBITS} qubit, {shots} ≤ {MAX_SHOTS} shot; gerçek alt-problemle doğrulandı (çalıştırılmadı).",
+        real_qubits)
 
 
 # Destek tablosu (belge/test için; kararların kaynağı yukarıdaki fonksiyondur).
