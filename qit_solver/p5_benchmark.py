@@ -40,7 +40,8 @@ PROBLEM_FAMILY_RESOURCE_ALLOCATION = "constrained_resource_allocation"
 PROBLEM_FAMILIES: Tuple[str, ...] = (PROBLEM_FAMILY_SCHEDULING, PROBLEM_FAMILY_RESOURCE_ALLOCATION)
 BUDGET_KIND_SECONDS = "seconds"  # çözücü zaman sınırı (CP-SAT time_limit)
 BUDGET_KIND_STEPS = "steps"      # LNS komşuluk değerlendirme adedi (saniye değildir)
-BUDGET_KINDS: Tuple[str, ...] = (BUDGET_KIND_SECONDS, BUDGET_KIND_STEPS)
+BUDGET_KIND_NONE = "none"        # çözücünün kendi bütçesi yok (örn. kapsamlı enumerasyon)
+BUDGET_KINDS: Tuple[str, ...] = (BUDGET_KIND_SECONDS, BUDGET_KIND_STEPS, BUDGET_KIND_NONE)
 
 SOLVER_CP_SAT = "cp_sat"
 SOLVER_EXACT = "exact_reference"
