@@ -1,0 +1,160 @@
+{
+  "counts": {
+    "holm_family_size": 9,
+    "instances": 120,
+    "primary_runs": 720,
+    "runs_per_budget": 360,
+    "timing_replicates": "ilk 6 seed × 3 katman × 3 yöntem × standard bütçe × 2 ek tekrar (yalnız süre gürültüsü)"
+  },
+  "design_sha256": "f07963d42bc8224205b543fc6c03a240e6bd09888e986d1ef1de0aa07699042f",
+  "failure_handling": {
+    "never": "başarısızlık gizlenmez/yeniden denenmez; dağılım ve nedenler raporlanır",
+    "primary_imputation": "başarısız koşunun maliyeti = ortak başlangıç çözümü (classical_heuristic) maliyeti (ITT; hiçbir yöntem bundan kötü sonuçla ödüllendirilmez)",
+    "sensitivity": [
+      "tam-vaka (başarısız çiftler düşer; hayatta kalma yanlılığı uyarısı)",
+      "en kötü durum (örnekteki en yüksek maliyet)"
+    ],
+    "success": "status ∈ {OPTIMAL, FEASIBLE} ∧ bağımsız doğrulama VALID ∧ W içinde sonuç"
+  },
+  "issue": 166,
+  "matching": {
+    "alignment_controls": [
+      "initial_assignment_sha256 üç/iki LNS kolunda eşit",
+      "ilk komşuluk eşit; önek uyum oranı raporlanır",
+      "adım başına k",
+      "neighborhood_trace_sha256 kaydı"
+    ],
+    "caveat": "wall-clock eşleşmesi adil kaynak eşleşmesi DEĞİLDİR: QAOA simülasyonu CPU'da state-vector hesabıdır; QPU süresi değil",
+    "cp_sat": "time_limit=W, num_workers=1, random_seed=örnek seed'i; OPTIMAL ile erken biterse gerçek süre raporlanır",
+    "lns": "adaptive_lns_matched ve lns_qaoa AYNI classical_heuristic başlangıcı, k=4, high_cost_priority politikası, seed; adım kapağı S_max ile bir kez koşulur; maliyet W anındaki kayıt noktasından okunur (anytime izi: kümülatif adım süresi ≤ W)",
+    "prefix_property": "S_max'ın seçimi sonucu değiştirmemelidir (budget=4 koşusu budget=8'in önekidir) — preflight'ta doğrulanır",
+    "resources": {
+      "fail_closed": true,
+      "isolation": "her koşu ayrı alt-süreç",
+      "process_timeout": "min(3·W, 120 s)",
+      "rlimit_as_mb": 512,
+      "run_order": "SEEDED_SHUFFLE",
+      "sequential": true,
+      "threads": 1,
+      "worker": 1
+    },
+    "wall_clock": "her yöntem AYNI W saniye duvar bütçesi alır (başlangıç sezgiseli + çözüm dahil; örnek üretimi/doğrulama hariç)",
+    "wall_tolerance": {
+      "flag_outside": [
+        0.5,
+        1.25
+      ],
+      "note": "LNS adım kuantizasyonu nedeniyle gerçek süre W'yi aşabilir; anytime okuması ≤W ile sınırlıdır",
+      "reported": "wall_i / W"
+    }
+  },
+  "no_claims": "lns_qaoa yerel simülatörde çalışır (QPU yok); duvar süresi simülasyon maliyetidir. Bu protokol kuantum avantajı, üstünlüğü veya üretime hazırlık hükmü üretmez.",
+  "power": {
+    "mde_d_holm_worst": 0.572,
+    "mde_d_unadjusted": 0.443,
+    "min_two_sided_exact_sign_p": 1.8189894035458565e-12,
+    "n_pairs_per_test": 40,
+    "note": "yaklaşık (normal kuramı); Holm en kötü durum α/m. d = ortalama Δ / Δ'nın SS'si. d<MDE olan etkiler güvenle saptanamaz",
+    "power": 0.8
+  },
+  "schema_version": "p5_s4a.v1",
+  "seeds": {
+    "first": [
+      20261200,
+      20269119,
+      20277038
+    ],
+    "independent_unit": "problem örneği (tier × seed). Aynı örnekteki üç yöntem EŞLEŞİKTİR; tekrarlar bağımsız sayılmaz",
+    "last": 20570041,
+    "per_tier": 40,
+    "replacement": "üretici hata verirse S3-b kuralı: aday_k = seed + 7919·k, çözücü sonucundan bağımsız; yedekler manifestte",
+    "rule": "seed_i = 20261200 + 7919·i"
+  },
+  "solvers": [
+    "cp_sat",
+    "adaptive_lns_matched",
+    "lns_qaoa"
+  ],
+  "stage": "P5/S4-a",
+  "statistics": {
+    "contrasts": [
+      [
+        "lns_qaoa",
+        "cp_sat"
+      ],
+      [
+        "adaptive_lns_matched",
+        "cp_sat"
+      ],
+      [
+        "lns_qaoa",
+        "adaptive_lns_matched"
+      ]
+    ],
+    "descriptive": [
+      "başarı oranı (Wilson %95 GA)",
+      "maliyet farkı: medyan / IQR / p95",
+      "süre: medyan / IQR / p95"
+    ],
+    "forbidden_verdicts": [
+      "quantum advantage",
+      "quantum supremacy",
+      "production ready"
+    ],
+    "inference": {
+      "ci": "yüzdelik bootstrap medyan farkı %95 GA (10000 yeniden örnekleme, seed 20261201); örnek birimi",
+      "equivalence": "'kötü değil' ancak Holm-düzeltmeli GA üst sınırı < +1% ise; aksi INCONCLUSIVE",
+      "multiplicity": "birincil aile = 3 karşıtlık × 3 katman = 9 test (budget=standard); Holm-Bonferroni FWER α=0.05. tight bütçe ve ikincil uç noktalar: Benjamini–Hochberg FDR 0.05, KEŞİFSEL",
+      "success_rate_pairs": "McNemar tam testi (eşleşik başarı)",
+      "test": "Wilcoxon işaretli sıra (eşleşik, sıfırlar atılır; n≤25 tam, aksi normal+süreklilik/bağ düzeltmesi) + tam işaret testi duyarlılık"
+    },
+    "primary_contrast_for_quantum": "lns_qaoa vs adaptive_lns_matched (yalnız alt-çözücü farkını izole eder; CP-SAT karşılaştırması bağlam)",
+    "primary_endpoint": "göreli maliyet farkı Δ = (cost_yöntem − cost_ref)/cost_ref, örnek başına eşleşik (ref: paired contrast ikinci elemanı)",
+    "tie_rule": {
+      "max_informative_tie_rate": 0.8,
+      "preflight_evidence": "greedy+yerel arama başlangıcı 4'lü komşuluklara göre zaten yerel-optimal görünür (300 adımda iyileşme 0) → LNS-LNS beraberliği bekleniyor",
+      "rule": "bir (katman, karşıtlık) hücresinde Δ=0 oranı > %80 ise hücre BİLGİ TAŞIMAZ: verdict INCONCLUSIVE (NOT_WORSE verilmez); beraberlik oranı ayrıca raporlanır. Wilcoxon/işaret testleri sıfırları attığından n_etkin raporlanır"
+    },
+    "verdicts": [
+      "NOT_WORSE",
+      "WORSE",
+      "INCONCLUSIVE"
+    ]
+  },
+  "stopping_rules": {
+    "abort": "RLIMIT_UNAPPLIED veya OOM oranı >%5 → dur, BLOCKED raporla (kısmi sonuç yayınlanmaz)",
+    "experiment": "sabit örneklem; ara bakış/erken durdurma YOK (sonuca bakarak seed eklenmez/çıkarılmaz)",
+    "per_run": "süreç timeout'u kesin; zaman aşımı/OOM/hata nihai sonuçtur, YENİDEN DENENMEZ",
+    "resume": "checkpoint + manifest/matris SHA denetimi (S3-b altyapısı)"
+  },
+  "tiers": [
+    {
+      "band": "LOW",
+      "n": 60,
+      "name": "ctl_n60_low",
+      "role": "kontrol (CP-SAT kanıtlı OPTIMAL beklenir; beraberlik doğrulaması)"
+    },
+    {
+      "band": "LOW",
+      "n": 100,
+      "name": "mid_n100_low",
+      "role": "orta (CP-SAT sınırda: ≈1–2 s)"
+    },
+    {
+      "band": "LOW",
+      "n": 120,
+      "name": "hard_n120_low",
+      "role": "zor (CP-SAT 3 s'de FEASIBLE, büyük boşluk)"
+    }
+  ],
+  "wall_budgets": [
+    {
+      "name": "tight",
+      "seconds": 3.0
+    },
+    {
+      "name": "standard",
+      "seconds": 10.0
+    }
+  ]
+}
