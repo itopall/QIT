@@ -1,0 +1,10 @@
+{
+ "gates": {
+  "ok": true,
+  "blockers": [],
+  "manifest_sha256_ok": true,
+  "audit_ok": true,
+  "rlimit_probe": "OK",
+  "support_ok": true
+ }
+}

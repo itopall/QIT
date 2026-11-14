@@ -1,0 +1,1 @@
+{"sessions": 2, "elapsed_seconds": 387.843, "note": "1. oturum 116/720 koşuda SIGKILL ile bilerek kesildi (gerçek kesinti testi; checkpoint'te 116 sağlam kayıt, kesinti süresi oturum toplamına dahil değil). 2. oturum aynı manifest/matris SHA ile devam etti: 604 koşu yürüttü (720−116), tamamlananların hiçbiri tekrarlanmadı, yinelenen kayıt yok."}

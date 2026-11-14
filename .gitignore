@@ -46,3 +46,4 @@ budget.sqlite3
 
 # Jupyter checkpoints
 .ipynb_checkpoints/
+reports/*.lock
