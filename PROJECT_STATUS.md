@@ -30,7 +30,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yol haritası
 
-- [ ] P5 Hibrit Karşılaştırma Hattı: P5/S1–S4-e tamamlandı ve merge edildi (PR #177, #178, #179, #180, #181); P5/S4-f süre yönetimi ve adil karşılaştırma düzeltmesi uygulandı (WARN-01 ve WARN-02 düzeltildi, 20 koşuluk pilot doğrulandı; 0 timeout, 0 erken duruş; PR #182 incelemede; tam 828 koşuluk deney insan operatör onayında; Issue #166 açık).
+- [ ] P5 Hibrit Karşılaştırma Hattı: P5/S1–S4-f tamamlandı ve merge edildi (PR #177–#182); P5/S4-g adil süre yönetimi 828 koşuluk yürütücüye bağlandı, 120 problem ve eski seed eşleşmelerini koruyan yeni manifest/tasarım donduruldu, 9 preflight kapısı ve smoke test PASS verdi (Karar: PASS; tam 828 koşuluk deney insan operatör onayı bekliyor; Issue #166 açık).
 - [ ] P4 Yol Haritası: Üretim Çizelgeleme Kapsamlı Doğrulama ve Pilot Olgunlaştırma (P4/S0–S4; Issue #84, Issue #86)
 - [ ] Solver MVP Pilot Dağıtım Hazırlığı ve Saha Denetimi (P2-B — S1, S2, S3 tamamlandı ve merge edildi; kontrollü yerel pilot READY; üretim hazırlığı onaylanmadı / Issue #66 OPEN)
 - [ ] M3 İleri Araştırma Hattı: Kurumsal Güvenlik Denetimi ve G-M3-4B Karar Kapısı (M3)

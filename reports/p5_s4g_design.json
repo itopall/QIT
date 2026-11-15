@@ -1,0 +1,123 @@
+{
+  "schema_version": "p5_s4g.v1",
+  "stage": "P5/S4-g",
+  "issue": 166,
+  "no_claims": "lns_qaoa yerel simülatörde çalışır (QPU yok); duvar süresi simülasyon maliyetidir. Bu hazırlık, manifest ve altyapı kuantum avantajı, üstünlüğü veya üretime hazırlık hükmü üretmez.",
+  "manifest_sha256": "0a797ca986a7844f61aa2776737efdc3753ccb37d81447e2e38e601b821dd1c5",
+  "matrix_sha256": "9ee06c1cbb15ce2c6dfceeae853c6ba9a1ca943ac307bc120ffe39d04d668ad1",
+  "solvers": [
+    "cp_sat",
+    "adaptive_lns_matched",
+    "lns_qaoa"
+  ],
+  "tiers": [
+    {
+      "name": "ctl_n60_low",
+      "n": 60,
+      "band": "LOW",
+      "role": "kontrol (CP-SAT kanıtlı OPTIMAL beklenir; beraberlik doğrulaması)"
+    },
+    {
+      "name": "mid_n100_low",
+      "n": 100,
+      "band": "LOW",
+      "role": "orta (CP-SAT sınırda: ≈1–2 s)"
+    },
+    {
+      "name": "hard_n120_low",
+      "n": 120,
+      "band": "LOW",
+      "role": "zor (CP-SAT 3 s'de FEASIBLE, büyük boşluk)"
+    }
+  ],
+  "wall_budgets": [
+    {
+      "name": "tight",
+      "seconds": 3.0
+    },
+    {
+      "name": "standard",
+      "seconds": 10.0
+    }
+  ],
+  "counts": {
+    "instances": 120,
+    "primary_runs": 720,
+    "timing_replicates": 108,
+    "total_runs": 828,
+    "runs_per_solver": {
+      "cp_sat": 276,
+      "adaptive_lns_matched": 276,
+      "lns_qaoa": 276
+    },
+    "note": "828 koşuluk ana deney bu aşamada ÇALIŞTIRILMAZ; manifest ve yürütme altyapısı dondurulur."
+  },
+  "step_caps": {
+    "rule": "Monotonic perf_counter wall_budget ile aktif durdurma; S_max erken duruşu engelleyecek güvenli yüksek tavanlardır.",
+    "values": {
+      "adaptive_lns_matched": 50000,
+      "lns_qaoa_3s": 500,
+      "lns_qaoa_10s": 1000,
+      "cp_sat": null
+    },
+    "note": "Eski 16/40 QAOA erken duruş sınırı ve budama kaynaklı LNS süre aşımı kaldırılmıştır."
+  },
+  "weak_initial_solution": {
+    "strategy": "all_drop",
+    "properties": [
+      "100% deterministik ve sonuçlardan bağımsız",
+      "bağımsız validatör ile VALID",
+      "iki LNS koluna aynı atama ve başlangıç maliyeti",
+      "ortak komşuluk öneki (high_cost_priority)"
+    ]
+  },
+  "matching_and_resources": {
+    "wall_budgets": [
+      3.0,
+      10.0
+    ],
+    "timing_protocol": "Aktif duvar süresi kontrolü (perf_counter) + cost_at_wall telemetrisi",
+    "single_worker": 1,
+    "thread_limit": 1,
+    "rlimit_as_mb": 512,
+    "fail_closed": true,
+    "process_timeout": "min(3·W, 120 s)",
+    "execution_order": "SEEDED_SHUFFLE",
+    "order_seed": 20261202
+  },
+  "statistics": {
+    "contrasts": [
+      [
+        "lns_qaoa",
+        "cp_sat"
+      ],
+      [
+        "adaptive_lns_matched",
+        "cp_sat"
+      ],
+      [
+        "lns_qaoa",
+        "adaptive_lns_matched"
+      ]
+    ],
+    "primary_contrast_for_quantum": "lns_qaoa vs adaptive_lns_matched",
+    "primary_endpoint": "göreli maliyet farkı Δ = (cost_yöntem − cost_ref)/cost_ref",
+    "multiplicity": "birincil aile = 3 karşıtlık × 3 katman = 9 test; Holm-Bonferroni FWER α=0.05",
+    "verdicts": [
+      "NOT_WORSE",
+      "WORSE",
+      "INCONCLUSIVE"
+    ],
+    "forbidden_verdicts": [
+      "quantum advantage",
+      "quantum supremacy",
+      "production ready"
+    ]
+  },
+  "stopping_rules": {
+    "preflight_wall_cap": 110.0,
+    "main_experiment_authorization": "828 koşuluk ana deney KESİNLİKLE ayrı insan onayı gerektirir.",
+    "abort_condition": "RLIMIT_UNAPPLIED veya OOM oranı > %5 -> BLOCKED"
+  },
+  "design_sha256": "c0bf1aabf4c976fd045c88cb431426aa9f1ca30195610eaa1f09cc928eb4a712"
+}
