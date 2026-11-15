@@ -1,0 +1,240 @@
+{
+  "schema_version": "p5_s4e_audit.v1",
+  "stage": "P5/S4-e Independent Audit",
+  "issue": 166,
+  "pr_audited": 180,
+  "head_sha_audited": "58086396cd3e177c6ec04af885868a4d0568f8e4",
+  "verdicts": {
+    "manifest_integrity": "PASS",
+    "raw_vs_csv_consistency": "PASS",
+    "timeout_and_sensitivity": "PASS",
+    "statistical_recalculation": "PASS",
+    "timing_and_budget_fairness": "WARN",
+    "algorithmic_decomposition": "PASS",
+    "security_and_validator": "PASS"
+  },
+  "evidence": {
+    "manifest_integrity": {
+      "calc_manifest_sha": "99b447798e65b440b010bb59f79b8fd8df361e9318863d0533db8a08c0407878",
+      "frozen_manifest_sha": "99b447798e65b440b010bb59f79b8fd8df361e9318863d0533db8a08c0407878",
+      "manifest_sha_matches": true,
+      "calc_matrix_sha": "9ee06c1cbb15ce2c6dfceeae853c6ba9a1ca943ac307bc120ffe39d04d668ad1",
+      "frozen_matrix_sha": "9ee06c1cbb15ce2c6dfceeae853c6ba9a1ca943ac307bc120ffe39d04d668ad1",
+      "matrix_sha_matches": true,
+      "calc_design_sha": "b1c68cce1bd72261921d6619a424e15427530b35b40462ff96b00fda4a7afef6",
+      "frozen_design_sha": "b1c68cce1bd72261921d6619a424e15427530b35b40462ff96b00fda4a7afef6",
+      "design_sha_matches": true,
+      "track4_protocol_sha": "a0dc9e8c2d772b5113ecce5b040764c60d2699cc3f38f584f386309bbb42c81d",
+      "track4_protocol_preserved": true,
+      "total_manifest_runs": 828,
+      "pass": true
+    },
+    "raw_vs_csv_consistency": {
+      "raw_lines": 828,
+      "csv_rows": 828,
+      "duplicate_raw_keys": 0,
+      "order_matches_manifest": true,
+      "csv_matches_raw": true,
+      "reported_total_analyzed": 828,
+      "reported_primary_analyzed": 720,
+      "reported_timing_analyzed": 108,
+      "pass": true
+    },
+    "timeout_and_sensitivity": {
+      "success_count": 822,
+      "timeout_count": 6,
+      "other_error_count": 0,
+      "timeouts_by_solver": {
+        "adaptive_lns_matched": 5,
+        "lns_qaoa": 1
+      },
+      "primary_timeouts": 5,
+      "timing_timeouts": 1,
+      "details": [
+        {
+          "run_key": "ctl_n60_low_s20435418__adaptive_lns_matched__tight__r0",
+          "solver": "adaptive_lns_matched",
+          "scale_tier": "ctl_n60_low",
+          "instance_id": "ctl_n60_low_s20435418",
+          "seed": 20435418,
+          "budget_name": "tight",
+          "wall_budget": 3.0,
+          "is_timing_replicate": false,
+          "replicate_index": 0,
+          "proc_wall": 9.014463748000708,
+          "timed_out": true,
+          "status": "UNKNOWN"
+        },
+        {
+          "run_key": "mid_n100_low_s20308714__adaptive_lns_matched__tight__r0",
+          "solver": "adaptive_lns_matched",
+          "scale_tier": "mid_n100_low",
+          "instance_id": "mid_n100_low_s20308714",
+          "seed": 20308714,
+          "budget_name": "tight",
+          "wall_budget": 3.0,
+          "is_timing_replicate": false,
+          "replicate_index": 0,
+          "proc_wall": 9.003027029000805,
+          "timed_out": true,
+          "status": "UNKNOWN"
+        },
+        {
+          "run_key": "hard_n120_low_s20443337__lns_qaoa__standard__r0",
+          "solver": "lns_qaoa",
+          "scale_tier": "hard_n120_low",
+          "instance_id": "hard_n120_low_s20443337",
+          "seed": 20443337,
+          "budget_name": "standard",
+          "wall_budget": 10.0,
+          "is_timing_replicate": false,
+          "replicate_index": 0,
+          "proc_wall": 30.010266949999277,
+          "timed_out": true,
+          "status": "UNKNOWN"
+        },
+        {
+          "run_key": "ctl_n60_low_s20300795__adaptive_lns_matched__standard__r0",
+          "solver": "adaptive_lns_matched",
+          "scale_tier": "ctl_n60_low",
+          "instance_id": "ctl_n60_low_s20300795",
+          "seed": 20300795,
+          "budget_name": "standard",
+          "wall_budget": 10.0,
+          "is_timing_replicate": false,
+          "replicate_index": 0,
+          "proc_wall": 30.009527311000056,
+          "timed_out": true,
+          "status": "UNKNOWN"
+        },
+        {
+          "run_key": "hard_n120_low_s20514608__adaptive_lns_matched__standard__r0",
+          "solver": "adaptive_lns_matched",
+          "scale_tier": "hard_n120_low",
+          "instance_id": "hard_n120_low_s20514608",
+          "seed": 20514608,
+          "budget_name": "standard",
+          "wall_budget": 10.0,
+          "is_timing_replicate": false,
+          "replicate_index": 0,
+          "proc_wall": 30.00754502699965,
+          "timed_out": true,
+          "status": "UNKNOWN"
+        },
+        {
+          "run_key": "mid_n100_low_s20269119__adaptive_lns_matched__standard__r1",
+          "solver": "adaptive_lns_matched",
+          "scale_tier": "mid_n100_low",
+          "instance_id": "mid_n100_low_s20269119",
+          "seed": 20269119,
+          "budget_name": "standard",
+          "wall_budget": 10.0,
+          "is_timing_replicate": true,
+          "replicate_index": 1,
+          "proc_wall": 30.00800163099848,
+          "timed_out": true,
+          "status": "UNKNOWN"
+        }
+      ],
+      "all_sensitivity_robust": true,
+      "sensitivity_comparisons_count": 18,
+      "pass": true
+    },
+    "statistical_recalculation": {
+      "cells_match": true,
+      "wilson_match": true,
+      "timing_match": true,
+      "mismatches": [],
+      "pass": true
+    },
+    "timing_and_budget_fairness": {
+      "budget_fairness_summary": {
+        "cp_sat": {
+          "mean_proc_wall": 4.369,
+          "max_proc_wall": 12.466,
+          "mean_used_time": 3.681,
+          "max_used_time": 10.098,
+          "mean_overhead": 0.688
+        },
+        "adaptive_lns_matched": {
+          "mean_proc_wall": 14.358,
+          "max_proc_wall": 25.366,
+          "mean_used_time": 6.952,
+          "max_used_time": 10.0,
+          "mean_overhead": 7.406
+        },
+        "lns_qaoa": {
+          "mean_proc_wall": 9.536,
+          "max_proc_wall": 29.232,
+          "mean_used_time": 6.186,
+          "max_used_time": 9.997,
+          "mean_overhead": 3.35
+        }
+      },
+      "adaptive_capped_by_smax": 0,
+      "qaoa_stopped_by_smax_tight_count": 23,
+      "qaoa_stopped_by_smax_standard_count": 65,
+      "qaoa_stopped_by_smax_tight_rate": 0.1917,
+      "qaoa_stopped_by_smax_standard_rate": 0.4194,
+      "cost_at_wall_never_exceeds_budget": true,
+      "pass": true
+    },
+    "algorithmic_decomposition": {
+      "both_success_pairs": 235,
+      "initial_sha_matched_pairs": 235,
+      "initial_obj_matched_pairs": 235,
+      "same_initial_ratio_on_success_pairs": 1.0,
+      "mean_steps_adaptive_lns": 15468.6,
+      "mean_steps_lns_qaoa": 29.5,
+      "step_ratio_adaptive_to_qaoa": 523.9,
+      "subsolver_cost_analysis": "QAOA yerel CPU simülasyonu (1024 shot, durum-vektörü) adım başına yaklaşık 200-300 ms harcamaktadır. Bu nedenle 10 saniyede azami 40 adım atabilmektedir. Buna karşın klasik CP-SAT alt-çözücülü adaptive_lns_matched adım başına 0.5-0.7 ms harcayarak 10 saniyede ~15.000 adıma ulaşabilmekte; bu arama derinliği farkı (516x) kalite üstünlüğünü doğrudan açıklamaktadır.",
+      "pass": true
+    },
+    "security_and_validator": {
+      "preflight_all_passed": true,
+      "preflight_gates": {
+        "frozen_artifacts_verified": true,
+        "disk_space_sufficient": true,
+        "rlimit_512_applied": true,
+        "single_worker_single_thread": true,
+        "checkpoint_resume_verified": true,
+        "independent_validator_verified": true,
+        "weak_initial_solution_matched": true,
+        "s_max_cap_verified": true
+      },
+      "rlimit_512_applied": true,
+      "single_worker_single_thread": true,
+      "checkpoint_resume_verified": true,
+      "independent_validator_verified": true,
+      "raw_runs_validated_valid": 822,
+      "raw_runs_validated_invalid": 0,
+      "raw_runs_timeout_unknown_validation": 6,
+      "pass": true
+    }
+  },
+  "warnings": [
+    "adaptive_lns_matched çözücüsünde alt-süreç döngüsü aktif duvar saati kontrolüyle kesilmek yerine S_max adımlarının tamamını çalıştırıp sonradan cost_at_wall ile budanmıştır. Bu sebeple proc_wall ortalama 14.5s (10s bütçede ~20s) sürmüş ve 3*W process kill sınırına yaklaşarak 5 timeout oluşmasına zemin hazırlamıştır.",
+    "lns_qaoa çözücüsünde S_max tavanı (16 ve 40 adım), hızlı çalışan örneklerde duvar süresi (3s/10s) dolmadan adımların tükenmesine yol açmıştır (3s bütçede %19.2, 10s bütçede %41.9 oranında). Bu durum QAOA'nın bütçesini tam tüketmesini engellemiştir; ancak aradaki devasa maliyet farkı göz önüne alındığında nihai karşılaştırma kararlarını değiştirmemiştir."
+  ],
+  "recommendations": [
+    {
+      "id": "REC-01",
+      "topic": "LNS Çalışma Döngüsünde Aktif Duvar Saati Kesintisi",
+      "description": "run_adaptive_decomposition_harness içinde her adım başında time.perf_counter() - t0 >= wall_budget kontrolü eklenerek döngü içeriden kırılmalıdır. Böylece alt-süreç gereksiz S_max adımlarını koşturmaz, proc_wall bütçeyi aşmaz ve 3*W process kill riski sıfırlanır."
+    },
+    {
+      "id": "REC-02",
+      "topic": "QAOA Simülasyonu için Dinamik Adım Tavanı",
+      "description": "lns_qaoa için sabit S_max=16/40 yerine, adımların erken bitmesini engelleyecek şekilde yeterince büyük bir adım tavanı (örn. 60-80) verilmeli ve zaman kontrolüyle durdurulmalıdır."
+    },
+    {
+      "id": "REC-03",
+      "topic": "Timeout Durumunda Hata ve Doğrulama Durumu Sınıflandırması",
+      "description": "Alt-süreç process timeout ile öldürüldüğünde status ve validation_status alanlarına 'UNKNOWN' yerine 'TIMEOUT' ve 'NOT_VALIDATED' yazılarak şema anlamı daha netleştirilmelidir."
+    }
+  ],
+  "final_verdict": "PASS_WITH_WARNINGS",
+  "no_quantum_advantage_confirmed": true,
+  "no_production_readiness_confirmed": true,
+  "lns_qaoa_is_cpu_simulator": true
+}
