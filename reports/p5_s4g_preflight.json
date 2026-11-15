@@ -1,0 +1,181 @@
+{
+  "schema_version": "p5_s4g.v1",
+  "stage": "P5/S4-g",
+  "decision": "PASS",
+  "all_passed": true,
+  "gates": {
+    "frozen_artifacts_verified": true,
+    "disk_space_sufficient": true,
+    "rlimit_512_applied": true,
+    "single_worker_single_thread": true,
+    "checkpoint_resume_verified": true,
+    "independent_validator_verified": true,
+    "weak_initial_solution_matched": true,
+    "fair_timing_wiring_verified": true,
+    "deterministic_reproducibility": true
+  },
+  "details": {
+    "artifacts": {
+      "manifest_sha_matches_frozen": true,
+      "matrix_sha_matches_frozen": true,
+      "design_sha_matches_frozen": true,
+      "design_references_correct_manifest": true,
+      "design_references_correct_matrix": true,
+      "total_runs_count": true,
+      "unique_run_keys": true,
+      "primary_runs_count": true,
+      "timing_replicates_count": true,
+      "fair_s_max_all_runs": true,
+      "no_old_16_40_caps": true,
+      "no_old_7000_22000_caps": true
+    },
+    "disk_space": {
+      "free_bytes": 11304132608,
+      "free_gib": 10.53,
+      "required_bytes": 1073741824,
+      "passed": true
+    },
+    "rlimit": {
+      "rlimit_applied_mb": 512,
+      "expected_mb": 512,
+      "status": "OPTIMAL",
+      "vm": {
+        "VmHWM": 51.37890625,
+        "VmPeak": 99.80859375
+      }
+    },
+    "thread_env": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1"
+    },
+    "checkpoint_test": {
+      "loaded_completed": true,
+      "pending_count": 1,
+      "record_sha256": "cee68f7f8e91b96ebd56038372a6ca275366c4cd0bf32bb4480d9f1b50e3219a",
+      "passed": true
+    },
+    "validator": {
+      "valid_candidate_status": "VALID",
+      "invalid_candidate_status": "INVALID",
+      "passed": true
+    },
+    "initial_solution": {
+      "matched_sha": "161a5ada95720805abbd4298b4a5a672d52939c68cdc3c47ec93255119091c18",
+      "qaoa_sha": "161a5ada95720805abbd4298b4a5a672d52939c68cdc3c47ec93255119091c18",
+      "matched_cost": 810.0,
+      "qaoa_cost": 810.0,
+      "passed": true
+    },
+    "fair_timing": {
+      "matched_stopped_by_wall": true,
+      "matched_solve_seconds": 0.5005989410019538,
+      "matched_steps_executed": 617,
+      "matched_budget_overshoot": 0.0005743180008721538,
+      "qaoa_s_max_configured": 500,
+      "qaoa_early_stopping_by_step_cap": false,
+      "qaoa_solve_seconds": 0.670307865999348,
+      "passed": true
+    },
+    "determinism": {
+      "obj1": 173.0,
+      "obj2": 173.0,
+      "passed": true
+    }
+  },
+  "resource_estimation": {
+    "total_runs": 828,
+    "estimated_proc_wall_seconds": 5672.0,
+    "estimated_proc_wall_minutes": 94.5,
+    "estimated_proc_wall_hours": 1.58,
+    "s4d_baseline_proc_wall_hours": 2.42,
+    "estimated_time_savings_pct": 34.8,
+    "cpu_requirement": "Tek çekirdek / tek thread (single worker, single thread; OMP/OPENBLAS=1)",
+    "memory_requirement_per_process": "RLIMIT_AS 512 MiB (peak RSS ~90 MiB; 422 MiB güvenlik payı)",
+    "disk_requirement_mb": "< 5 MB (JSONL raw ~1.5 MB, CSV ~200 KB, JSON ~500 KB)",
+    "min_disk_free_required_gib": 1.0,
+    "breakdown": {
+      "adaptive_lns_matched__standard": {
+        "count": 156,
+        "mean_proc_wall_seconds": 10.72,
+        "subtotal_seconds": 1672.3,
+        "subtotal_minutes": 27.9
+      },
+      "adaptive_lns_matched__tight": {
+        "count": 120,
+        "mean_proc_wall_seconds": 3.66,
+        "subtotal_seconds": 439.2,
+        "subtotal_minutes": 7.3
+      },
+      "cp_sat__standard": {
+        "count": 156,
+        "mean_proc_wall_seconds": 6.78,
+        "subtotal_seconds": 1057.7,
+        "subtotal_minutes": 17.6
+      },
+      "cp_sat__tight": {
+        "count": 120,
+        "mean_proc_wall_seconds": 2.76,
+        "subtotal_seconds": 331.2,
+        "subtotal_minutes": 5.5
+      },
+      "lns_qaoa__standard": {
+        "count": 156,
+        "mean_proc_wall_seconds": 10.99,
+        "subtotal_seconds": 1714.4,
+        "subtotal_minutes": 28.6
+      },
+      "lns_qaoa__tight": {
+        "count": 120,
+        "mean_proc_wall_seconds": 3.81,
+        "subtotal_seconds": 457.2,
+        "subtotal_minutes": 7.6
+      }
+    }
+  },
+  "preflight_duration_seconds": 3.55,
+  "no_claims": "lns_qaoa yerel simülatörde çalışır (QPU yok); duvar süresi simülasyon maliyetidir. Bu hazırlık, manifest ve altyapı kuantum avantajı, üstünlüğü veya üretime hazırlık hükmü üretmez.",
+  "smoke_test": {
+    "status": "PASS",
+    "smoke_runs_count": 3,
+    "all_valid": true,
+    "elapsed_seconds": 2.17,
+    "results": [
+      {
+        "run_key": "smoke_60_LOW_20261200__cp_sat__tight__r0",
+        "solver": "cp_sat",
+        "is_success": true,
+        "status": "OPTIMAL",
+        "validation_status": "VALID",
+        "objective": 173.0,
+        "solve_seconds": 0.46971495999969193,
+        "proc_wall": 0.6293135560008523,
+        "startup_overhead_seconds": 0.15959859600116033,
+        "budget_overshoot_seconds": 0.0
+      },
+      {
+        "run_key": "smoke_60_LOW_20261200__adaptive_lns_matched__tight__r0",
+        "solver": "adaptive_lns_matched",
+        "is_success": true,
+        "status": "FEASIBLE",
+        "validation_status": "VALID",
+        "objective": 175.0,
+        "solve_seconds": 0.5008843340001476,
+        "proc_wall": 0.6588835500006098,
+        "startup_overhead_seconds": 0.15799921600046218,
+        "budget_overshoot_seconds": 0.00084819800031255
+      },
+      {
+        "run_key": "smoke_60_LOW_20261200__lns_qaoa__tight__r0",
+        "solver": "lns_qaoa",
+        "is_success": true,
+        "status": "FEASIBLE",
+        "validation_status": "VALID",
+        "objective": 810.0,
+        "solve_seconds": 0.669838167999842,
+        "proc_wall": 0.873339424997539,
+        "startup_overhead_seconds": 0.20350125699769706,
+        "budget_overshoot_seconds": 0.16981240400127717
+      }
+    ]
+  }
+}
