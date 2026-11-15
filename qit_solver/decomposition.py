@@ -147,6 +147,10 @@ class DecompositionCampaignResult:
     total_wall_clock_seconds: float
     final_assignment: Dict[str, str]
     steps: List[DecompositionStepRecord] = field(default_factory=list)
+    stopped_by_wall_budget: bool = False
+    wall_budget_seconds: Optional[float] = None
+    step_budget_exhausted: bool = False
+    budget_overshoot_seconds: float = 0.0
 
 
 def extract_neighborhood(
@@ -773,6 +777,7 @@ def run_adaptive_decomposition_harness(
     solver_type: str = "cp_sat",
     certified_global_optimum: Optional[float] = None,
     solver_config: Optional[Dict[str, Any]] = None,
+    wall_budget: Optional[float] = None,
 ) -> DecompositionCampaignResult:
     """Run classical large-neighborhood search with fixed or adaptive neighborhood size (k in {4, 6}).
 
@@ -851,8 +856,17 @@ def run_adaptive_decomposition_harness(
     reintegration_time_total = 0.0
 
     steps: List[DecompositionStepRecord] = []
+    stopped_by_wall_budget = False
+    step_budget_exhausted = False
+    budget_overshoot_seconds = 0.0
 
     for step_idx in range(1, budget + 1):
+        # Monotonic active wall budget check before starting step
+        t_now = time.perf_counter()
+        if wall_budget is not None and (t_now - t_wall_start) >= wall_budget:
+            stopped_by_wall_budget = True
+            break
+
         # 1. Determine neighborhood size k for this step
         if mode == "fixed_k4":
             k = 4
@@ -937,6 +951,13 @@ def run_adaptive_decomposition_harness(
             moves_rejected += 1
             consecutive_non_improving += 1
 
+        t_step_end = time.perf_counter()
+        elapsed_step = t_step_end - t_wall_start
+        if wall_budget is not None and elapsed_step > wall_budget:
+            budget_overshoot_seconds = max(budget_overshoot_seconds, elapsed_step - wall_budget)
+    else:
+        step_budget_exhausted = True
+
     total_wall_clock = time.perf_counter() - t_wall_start
     total_improvement = initial_objective - current_objective
 
@@ -954,7 +975,7 @@ def run_adaptive_decomposition_harness(
         certified_global_optimum=certified_global_optimum,
         initial_optimality_gap_percent=initial_gap,
         final_optimality_gap_percent=final_gap,
-        neighborhoods_evaluated=budget,
+        neighborhoods_evaluated=len(steps),
         moves_accepted=moves_accepted,
         moves_rejected=moves_rejected,
         selection_time_seconds=selection_time_total,
@@ -964,6 +985,10 @@ def run_adaptive_decomposition_harness(
         total_wall_clock_seconds=total_wall_clock,
         final_assignment=current_assignment,
         steps=steps,
+        stopped_by_wall_budget=stopped_by_wall_budget,
+        wall_budget_seconds=wall_budget,
+        step_budget_exhausted=step_budget_exhausted,
+        budget_overshoot_seconds=budget_overshoot_seconds,
     )
 
 
@@ -976,6 +1001,7 @@ def run_decomposition_harness(
     seed: Optional[int] = 20261501,
     certified_global_optimum: Optional[float] = None,
     solver_config: Optional[Dict[str, Any]] = None,
+    wall_budget: Optional[float] = None,
 ) -> DecompositionCampaignResult:
     """Run deterministic 4-task decomposition optimization loop with complete telemetry."""
     if solver_type not in SUPPORTED_SUBPROBLEM_SOLVERS:
@@ -1008,6 +1034,9 @@ def run_decomposition_harness(
     moves_rejected = 0
 
     steps: List[DecompositionStepRecord] = []
+    stopped_by_wall_budget = False
+    step_budget_exhausted = False
+    budget_overshoot_seconds = 0.0
 
     # Neighborhood Selection
     t_sel_0 = time.perf_counter()
@@ -1020,7 +1049,43 @@ def run_decomposition_harness(
     )
     selection_time_total += (time.perf_counter() - t_sel_0)
 
-    for step_idx, sel_tasks in enumerate(neighborhood_tuples, start=1):
+    if not neighborhood_tuples:
+        total_wall_clock = time.perf_counter() - t_wall_start
+        return DecompositionCampaignResult(
+            problem_id=problem.problem_id,
+            initial_objective=initial_objective,
+            final_objective=current_objective,
+            total_improvement=0.0,
+            certified_global_optimum=certified_global_optimum,
+            initial_optimality_gap_percent=None,
+            final_optimality_gap_percent=None,
+            neighborhoods_evaluated=0,
+            moves_accepted=0,
+            moves_rejected=0,
+            selection_time_seconds=selection_time_total,
+            construction_time_seconds=0.0,
+            solve_time_seconds=0.0,
+            reintegration_time_seconds=0.0,
+            total_wall_clock_seconds=total_wall_clock,
+            final_assignment=current_assignment,
+            steps=[],
+            stopped_by_wall_budget=False,
+            wall_budget_seconds=wall_budget,
+            step_budget_exhausted=True,
+            budget_overshoot_seconds=0.0,
+        )
+
+    max_steps = budget if wall_budget is not None else min(budget, len(neighborhood_tuples))
+
+    for step_idx in range(1, max_steps + 1):
+        # Monotonic active wall budget check before starting step
+        t_now = time.perf_counter()
+        if wall_budget is not None and (t_now - t_wall_start) >= wall_budget:
+            stopped_by_wall_budget = True
+            break
+
+        sel_tasks = neighborhood_tuples[(step_idx - 1) % len(neighborhood_tuples)]
+
         # 1. Extraction
         t_const_0 = time.perf_counter()
         neighborhood = extract_neighborhood(
@@ -1080,6 +1145,13 @@ def run_decomposition_harness(
         else:
             moves_rejected += 1
 
+        t_step_end = time.perf_counter()
+        elapsed_step = t_step_end - t_wall_start
+        if wall_budget is not None and elapsed_step > wall_budget:
+            budget_overshoot_seconds = max(budget_overshoot_seconds, elapsed_step - wall_budget)
+    else:
+        step_budget_exhausted = True
+
     total_wall_clock = time.perf_counter() - t_wall_start
     total_improvement = initial_objective - current_objective
 
@@ -1097,7 +1169,7 @@ def run_decomposition_harness(
         certified_global_optimum=certified_global_optimum,
         initial_optimality_gap_percent=initial_gap,
         final_optimality_gap_percent=final_gap,
-        neighborhoods_evaluated=len(neighborhood_tuples),
+        neighborhoods_evaluated=len(steps),
         moves_accepted=moves_accepted,
         moves_rejected=moves_rejected,
         selection_time_seconds=selection_time_total,
@@ -1107,4 +1179,8 @@ def run_decomposition_harness(
         total_wall_clock_seconds=total_wall_clock,
         final_assignment=current_assignment,
         steps=steps,
+        stopped_by_wall_budget=stopped_by_wall_budget,
+        wall_budget_seconds=wall_budget,
+        step_budget_exhausted=step_budget_exhausted,
+        budget_overshoot_seconds=budget_overshoot_seconds,
     )
