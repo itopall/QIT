@@ -1,0 +1,20 @@
+{
+  "blockers": [],
+  "decision": "READY",
+  "gates": {
+    "both_lns_improved_pilot": true,
+    "both_lns_improved_preflight": true,
+    "no_advantage_verdicts": true,
+    "pilot_instances_evaluated": true,
+    "pilot_lns_alignment_holds": true,
+    "pilot_within_5min": true,
+    "prefix_property_holds": true,
+    "preflight_memory_headroom": true,
+    "preflight_no_errors": true,
+    "preflight_within_2min": true,
+    "rlimit_512_verified": true,
+    "weak_init_same_all_tiers": true
+  },
+  "no_advantage_confirmed": true,
+  "no_production_readiness_confirmed": true
+}

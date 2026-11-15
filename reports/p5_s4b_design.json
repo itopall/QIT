@@ -1,0 +1,112 @@
+{
+  "counts": {
+    "full_experiment_runs": 828,
+    "instances": 6,
+    "note": "828 koşuluk ana deney bu aşamada ÇALIŞTIRILMAZ; yalnız sınırlı pilot yürütülür.",
+    "pilot_seeds_per_tier": 2
+  },
+  "design_sha256": "e6dccace2ad5369788ec2b3153e608147af43032b336057dae413d64abff95e8",
+  "issue": 166,
+  "matching": {
+    "cost_at_wall": "kümülatif süresi <= W olan son adımın incumbent'ı; aşan adım dahil edilmez",
+    "resources": {
+      "fail_closed": true,
+      "isolation": "her koşu ayrı alt-süreç",
+      "process_timeout": "min(3·W, 120 s)",
+      "rlimit_as_mb": 512,
+      "sequential": true,
+      "threads": 1,
+      "worker": 1
+    },
+    "wall_clock": "her yöntem 3s ve 10s duvar bütçesi alır"
+  },
+  "no_claims": "lns_qaoa yerel simülatörde çalışır (QPU yok); duvar süresi simülasyon maliyetidir. Bu protokol kuantum avantajı, üstünlüğü veya üretime hazırlık hükmü üretmez.",
+  "schema_version": "p5_s4b.v1",
+  "seeds": {
+    "independent_unit": "problem örneği (tier × seed)",
+    "per_tier": 2,
+    "rule": "seed_i = 20261200 + 7919·i",
+    "values": [
+      20261200,
+      20269119
+    ]
+  },
+  "solvers": [
+    "cp_sat",
+    "adaptive_lns_matched",
+    "lns_qaoa"
+  ],
+  "stage": "P5/S4-b",
+  "statistics": {
+    "contrasts": [
+      [
+        "lns_qaoa",
+        "cp_sat"
+      ],
+      [
+        "adaptive_lns_matched",
+        "cp_sat"
+      ],
+      [
+        "lns_qaoa",
+        "adaptive_lns_matched"
+      ]
+    ],
+    "forbidden_verdicts": [
+      "quantum advantage",
+      "quantum supremacy",
+      "production ready"
+    ],
+    "verdicts": [
+      "NOT_WORSE",
+      "WORSE",
+      "INCONCLUSIVE"
+    ]
+  },
+  "stopping_rules": {
+    "abort_condition": "RLIMIT_UNAPPLIED veya OOM oranı > %5 veya iyileşme yokluğu → BLOCKED",
+    "pilot_cap_seconds": 270.0,
+    "preflight_cap_seconds": 110.0
+  },
+  "tiers": [
+    {
+      "band": "LOW",
+      "n": 60,
+      "name": "ctl_n60_low",
+      "role": "kontrol (CP-SAT kanıtlı OPTIMAL beklenir; beraberlik doğrulaması)"
+    },
+    {
+      "band": "LOW",
+      "n": 100,
+      "name": "mid_n100_low",
+      "role": "orta (CP-SAT sınırda: ≈1–2 s)"
+    },
+    {
+      "band": "LOW",
+      "n": 120,
+      "name": "hard_n120_low",
+      "role": "zor (CP-SAT 3 s'de FEASIBLE, büyük boşluk)"
+    }
+  ],
+  "wall_budgets": [
+    {
+      "name": "tight",
+      "seconds": 3.0
+    },
+    {
+      "name": "standard",
+      "seconds": 10.0
+    }
+  ],
+  "weak_initial_solution": {
+    "properties": [
+      "100% deterministik",
+      "sonuçlardan bağımsız (results-independent)",
+      "bağımsız validatör ile VALID",
+      "tarafsız (çözücü yanlılığı yok)",
+      "her iki LNS koluna aynı atama ve maliyet",
+      "hem CP-SAT hem QAOA alt-çözücüleri için kanıtlanmış iyileştirme alanı"
+    ],
+    "strategy": "all_drop"
+  }
+}
