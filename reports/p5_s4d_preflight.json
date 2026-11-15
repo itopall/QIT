@@ -1,0 +1,77 @@
+{
+  "schema_version": "p5_s4d.v1",
+  "stage": "P5/S4-d Preflight",
+  "decision": "PASS",
+  "all_passed": true,
+  "gates": {
+    "frozen_artifacts_verified": true,
+    "disk_space_sufficient": true,
+    "rlimit_512_applied": true,
+    "single_worker_single_thread": true,
+    "checkpoint_resume_verified": true,
+    "independent_validator_verified": true,
+    "weak_initial_solution_matched": true,
+    "s_max_cap_verified": true
+  },
+  "details": {
+    "artifacts": {
+      "manifest_sha_matches_frozen": true,
+      "manifest_sha_matches_file": true,
+      "matrix_sha_matches_frozen": true,
+      "matrix_sha_matches_file": true,
+      "design_sha_matches_frozen": true,
+      "design_sha_matches_file": true,
+      "total_runs_count": true,
+      "primary_runs_count": true,
+      "timing_replicates_count": true,
+      "unique_instances_count": true
+    },
+    "disk_space": {
+      "free_bytes": 13324881920,
+      "free_gib": 12.41,
+      "required_bytes": 1073741824,
+      "passed": true
+    },
+    "rlimit": {
+      "rlimit_applied_mb": 512,
+      "expected_mb": 512,
+      "status": "OPTIMAL",
+      "vm": {
+        "VmHWM": 51.2890625,
+        "VmPeak": 99.8046875
+      }
+    },
+    "thread_env": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1"
+    },
+    "checkpoint_test": {
+      "status": "PASS",
+      "checkpoint_file": "reports/test_s4c_checkpoint.jsonl",
+      "records_written": 4,
+      "resume_successful": true
+    },
+    "validator": {
+      "valid_candidate_status": "VALID",
+      "invalid_candidate_status": "INVALID",
+      "passed": true
+    },
+    "initial_solution": {
+      "matched_sha": "161a5ada95720805abbd4298b4a5a672d52939c68cdc3c47ec93255119091c18",
+      "qaoa_sha": "161a5ada95720805abbd4298b4a5a672d52939c68cdc3c47ec93255119091c18",
+      "matched_cost": 810.0,
+      "qaoa_cost": 810.0
+    },
+    "step_cap": {
+      "total_step_time": 1.8854771930418792,
+      "wall_budget": 1.5,
+      "steps_executed": 2500,
+      "steps_within_budget": 2003,
+      "overshoot_excluded_steps": 497,
+      "used_time": 1.4994850040402525,
+      "stopped_by_wall_clock": true
+    }
+  },
+  "preflight_duration_seconds": 6.04,
+  "no_claims": "lns_qaoa yerel simülatörde çalışır (QPU yok); duvar süresi simülasyon maliyetidir. Bu hazırlık, manifest ve altyapı kuantum avantajı, üstünlüğü veya üretime hazırlık hükmü üretmez."
+}
