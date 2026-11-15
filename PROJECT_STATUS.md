@@ -30,7 +30,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yol haritası
 
-- [ ] P5 Hibrit Karşılaştırma Hattı: P5/S1–S4-b tamamlandı ve merge edildi (PR #177, #178); P5/S4-c (828 koşuluk deterministik manifest, S4-b WARN çözümü, 200 adım sınırının kaldırılması, gerçek duvar saati eşleştirmesi ve yürütme altyapısı) hazırlandı ve doğrulandı (Issue #166; PR açık; 828 koşuluk ana deney başlatılmadı).
+- [ ] P5 Hibrit Karşılaştırma Hattı: P5/S1–S4-c tamamlandı ve merge edildi (PR #177, #178, #179); P5/S4-d 828 koşuluk ana deneyi başarıyla tamamlandı, istatistiksel analiz ve bilimsel sonuç raporu hazırlandı (Issue #166; PR açık).
 - [ ] P4 Yol Haritası: Üretim Çizelgeleme Kapsamlı Doğrulama ve Pilot Olgunlaştırma (P4/S0–S4; Issue #84, Issue #86)
 - [ ] Solver MVP Pilot Dağıtım Hazırlığı ve Saha Denetimi (P2-B — S1, S2, S3 tamamlandı ve merge edildi; kontrollü yerel pilot READY; üretim hazırlığı onaylanmadı / Issue #66 OPEN)
 - [ ] M3 İleri Araştırma Hattı: Kurumsal Güvenlik Denetimi ve G-M3-4B Karar Kapısı (M3)
