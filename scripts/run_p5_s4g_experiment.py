@@ -72,7 +72,27 @@ def main() -> int:
     # 2. Tam 828 Koşunun Yürütülmesi
     print("\n[AŞAMA 2] 828 Koşuluk Ana Deney Başlatılıyor...")
     max_wall_seconds = args.max_hours * 3600.0
-    run_summary = s4g.run_main_experiment(args.manifest, args.checkpoint, max_wall_seconds=max_wall_seconds)
+
+    def _progress(rec: dict, idx: int, total: int) -> None:
+        if idx % 10 == 0 or idx == total or not rec.get("is_success"):
+            st = rec.get("status")
+            val = rec.get("validation_status")
+            obj = rec.get("objective")
+            pw = rec.get("proc_wall")
+            sw = rec.get("solve_seconds")
+            pw_str = f"{pw:.2f}s" if isinstance(pw, (int, float)) else "-"
+            sw_str = f"{sw:.2f}s" if isinstance(sw, (int, float)) else "-"
+            print(
+                f"[{idx}/{total}] {rec['run_key']} | {rec['solver']} | st={st} val={val} obj={obj} pw={pw_str} sw={sw_str}",
+                flush=True,
+            )
+
+    run_summary = s4g.run_main_experiment(
+        args.manifest,
+        args.checkpoint,
+        max_wall_seconds=max_wall_seconds,
+        progress_callback=_progress,
+    )
 
     records = run_summary["records"]
     print(f"\n[AŞAMA 3] Deney Tamamlandı! Toplam Kayıt: {len(records)}.")

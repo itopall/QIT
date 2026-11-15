@@ -733,10 +733,10 @@ def run_main_experiment(
 
 def compute_experiment_statistics(
     records: Sequence[Dict[str, Any]],
-    manifest: Dict[str, Any],
+    manifest: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """S4-d istatistik analiz motorunu çalıştırır (Wilcoxon, Bootstrap CI, Holm-Bonferroni)."""
-    return s4d.compute_experiment_statistics(records, manifest)
+    return s4d.compute_experiment_statistics(records)
 
 
 def export_results_to_csv(
