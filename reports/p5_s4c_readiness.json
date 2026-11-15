@@ -1,0 +1,72 @@
+{
+  "schema_version": "p5_s4c.v1",
+  "stage": "P5/S4-c",
+  "issue": 166,
+  "verdict": "READY",
+  "manifest_sha256": "99b447798e65b440b010bb59f79b8fd8df361e9318863d0533db8a08c0407878",
+  "matrix_sha256": "9ee06c1cbb15ce2c6dfceeae853c6ba9a1ca943ac307bc120ffe39d04d668ad1",
+  "design_sha256": "b1c68cce1bd72261921d6619a424e15427530b35b40462ff96b00fda4a7afef6",
+  "counts": {
+    "instances": 120,
+    "primary_runs": 720,
+    "timing_replicates": 108,
+    "total_runs": 828,
+    "runs_per_solver": {
+      "cp_sat": 276,
+      "adaptive_lns_matched": 276,
+      "lns_qaoa": 276
+    },
+    "note": "828 koşuluk ana deney bu aşamada ÇALIŞTIRILMAZ; manifest ve yürütme altyapısı dondurulur."
+  },
+  "preflight": {
+    "elapsed_seconds": 7.85,
+    "decision": "READY",
+    "gates": {
+      "rlimit_512_applied": true,
+      "all_drop_valid_all_tiers": true,
+      "same_initial_solution_both_lns": true,
+      "prefix_agreement_first_equal": true,
+      "step_cap_not_stopping_early": true,
+      "lns_qaoa_executed_without_error": true,
+      "memory_headroom_sufficient": true,
+      "preflight_within_cap": true
+    }
+  },
+  "step_cap_resolution": {
+    "s4b_warn_resolved": true,
+    "classical_matched_200_cap_removed": true,
+    "sufficient_s_max_applied": true,
+    "adaptive_lns_matched_3s_steps": 7000,
+    "adaptive_lns_matched_10s_steps": 22000,
+    "stopped_by_wall_clock_verified": true
+  },
+  "weak_initial_solution": {
+    "strategy": "all_drop",
+    "same_initial_solution_verified": true,
+    "prefix_property_verified": true
+  },
+  "interruption_resume_test": {
+    "status": "PASS",
+    "checkpoint_file": "/tmp/tmpgis94pvf/test_s4c_checkpoint.jsonl",
+    "records_written": 4,
+    "resume_successful": true
+  },
+  "runtime_estimate": {
+    "cp_sat_seconds": 294.0,
+    "adaptive_lns_matched_seconds": 2724.0,
+    "lns_qaoa_seconds": 2352.0,
+    "total_estimated_seconds": 5370.0,
+    "total_estimated_hours": 1.49,
+    "max_allowable_hours": 24.0,
+    "within_limit": true
+  },
+  "memory_estimate": {
+    "rlimit_as_mb": 512,
+    "expected_peak_vmpeak_mib": 334.359375,
+    "expected_headroom_mib": 177.640625,
+    "expected_peak_rss_mib": 65.0,
+    "safe_margin": true
+  },
+  "main_experiment_status": "NOT_LAUNCHED (Ana deney çalıştırılmadı; hazırlık tamamlandı).",
+  "no_claims": "lns_qaoa yerel simülatörde çalışır (QPU yok); duvar süresi simülasyon maliyetidir. Bu hazırlık, manifest ve altyapı kuantum avantajı, üstünlüğü veya üretime hazırlık hükmü üretmez."
+}

@@ -30,7 +30,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yol haritası
 
-- [ ] P5 Pilot kararlılık/performans ölçümü: P5/S1 (alt-süreç duman benchmark, CP-SAT + klasik; `qit_solver/p5_benchmark.py`; Issue #166) PR incelemesinde; P5/S2 (kuantum/LNS kolları, 5 tekrar, 5 s bütçe, 512 MiB RLIMIT_AS kolu) ayrı onay bekler
+- [ ] P5 Hibrit Karşılaştırma Hattı: P5/S1–S4-b tamamlandı ve merge edildi (PR #177, #178); P5/S4-c (828 koşuluk deterministik manifest, S4-b WARN çözümü, 200 adım sınırının kaldırılması, gerçek duvar saati eşleştirmesi ve yürütme altyapısı) hazırlandı ve doğrulandı (Issue #166; PR açık; 828 koşuluk ana deney başlatılmadı).
 - [ ] P4 Yol Haritası: Üretim Çizelgeleme Kapsamlı Doğrulama ve Pilot Olgunlaştırma (P4/S0–S4; Issue #84, Issue #86)
 - [ ] Solver MVP Pilot Dağıtım Hazırlığı ve Saha Denetimi (P2-B — S1, S2, S3 tamamlandı ve merge edildi; kontrollü yerel pilot READY; üretim hazırlığı onaylanmadı / Issue #66 OPEN)
 - [ ] M3 İleri Araştırma Hattı: Kurumsal Güvenlik Denetimi ve G-M3-4B Karar Kapısı (M3)

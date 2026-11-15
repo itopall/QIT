@@ -1,0 +1,67 @@
+{
+  "stage": "P5/S4-c",
+  "preflight_seconds": 7.85,
+  "wall_cap_seconds": 110.0,
+  "within_cap": true,
+  "gates": {
+    "rlimit_512_applied": true,
+    "all_drop_valid_all_tiers": true,
+    "same_initial_solution_both_lns": true,
+    "prefix_agreement_first_equal": true,
+    "step_cap_not_stopping_early": true,
+    "lns_qaoa_executed_without_error": true,
+    "memory_headroom_sufficient": true,
+    "preflight_within_cap": true
+  },
+  "decision": "READY",
+  "weak_inits": {
+    "ctl_n60_low": {
+      "validation_status": "VALID",
+      "is_feasible": true,
+      "cost": 810.0,
+      "sha": "161a5ada95720805abbd4298b4a5a672d52939c68cdc3c47ec93255119091c18"
+    },
+    "mid_n100_low": {
+      "validation_status": "VALID",
+      "is_feasible": true,
+      "cost": 1376.0,
+      "sha": "45fae717a494f36738b313d48c6c2e3a86a861a2220c983bb2b6a1d0ed9d7d5e"
+    },
+    "hard_n120_low": {
+      "validation_status": "VALID",
+      "is_feasible": true,
+      "cost": 1658.0,
+      "sha": "65dd96fe80b28ecf53fa81151be3025097b5fa385314985c9d00f20ba408b85a"
+    }
+  },
+  "same_initial_solution": true,
+  "prefix_agreement": {
+    "compared_steps": 6,
+    "first_equal": true,
+    "common_prefix": 6,
+    "step_equal_rate": 1.0
+  },
+  "matched_step_cap_check": {
+    "total_step_time": 1.8956647179456922,
+    "wall_budget": 1.5,
+    "steps_executed": 2500,
+    "steps_within_budget": 1990,
+    "overshoot_excluded_steps": 510,
+    "used_time": 1.499896793957305,
+    "stopped_by_wall_clock": true
+  },
+  "max_vmpeak_mib": 334.359375,
+  "headroom_mib": 177.640625,
+  "probes": [
+    {
+      "name": "rlimit_probe",
+      "rlimit_applied_mb": 512,
+      "status": "OPTIMAL",
+      "vm": {
+        "VmHWM": 51.33203125,
+        "VmPeak": 99.8046875
+      }
+    }
+  ],
+  "no_claims": "lns_qaoa yerel simülatörde çalışır (QPU yok); duvar süresi simülasyon maliyetidir. Bu hazırlık, manifest ve altyapı kuantum avantajı, üstünlüğü veya üretime hazırlık hükmü üretmez."
+}
