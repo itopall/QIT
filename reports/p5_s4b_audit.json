@@ -1,0 +1,25 @@
+{
+  "blockers": [],
+  "decision": "READY",
+  "gates": {
+    "both_lns_improved_pilot": true,
+    "both_lns_improved_preflight": true,
+    "no_advantage_verdicts": true,
+    "pilot_instances_evaluated": true,
+    "pilot_lns_alignment_holds": true,
+    "pilot_within_5min": true,
+    "prefix_property_holds": true,
+    "preflight_memory_headroom": true,
+    "preflight_no_errors": true,
+    "preflight_within_2min": true,
+    "rlimit_512_verified": true,
+    "weak_init_same_all_tiers": true
+  },
+  "no_advantage_confirmed": true,
+  "no_production_readiness_confirmed": true,
+  "verdict": "WARN",
+  "warnings": [
+    "STEP_BUDGET_ASYMMETRY: adaptive_lns_matched kolu pilotta S_max=200 adım ile sınırlandığından duvar bütçesinin yalnız ~0.16s'sini kullanabilmiş, 3s ve 10s bütçesinin %95-98'i atıl kalmıştır. 1000 adımda maliyet 1496'dan 391'e indiğinden, ana deneyde gerçek duvar saati eşleştirmesi için S_max >= 5000 önerilir.",
+    "PILOT_SAMPLE_UNDERPOWERED: Pilot örneklem büyüklüğü (n=6) fizibilite doğrulaması içindir; çıkarımsal hipotez testleri ve Holm/BH düzeltmeleri için yeterli istatistiksel güce sahip değildir."
+  ]
+}

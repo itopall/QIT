@@ -1,0 +1,564 @@
+{
+  "both_lns_improved_all_tiers": true,
+  "elapsed_seconds": 26.216287432999934,
+  "matched_long_run": {
+    "distinct_neighborhoods": 100,
+    "final_objective": 1496.0,
+    "improved_steps": 9,
+    "initial_objective": 1658.0,
+    "solve_seconds": 0.12491510799986827,
+    "step_wall_median": 0.0005697545001339677,
+    "steps": 100
+  },
+  "prefix_property_holds": true,
+  "probe_errors": [],
+  "probes": [
+    {
+      "best_bound": 173.0,
+      "exit_code": 0,
+      "generation_seconds": 0.07404822299986336,
+      "init_wall": 7.900099990365561e-05,
+      "initial_assignment_sha256": "161a5ada95720805abbd4298b4a5a672d52939c68cdc3c47ec93255119091c18",
+      "initial_objective": 810.0,
+      "max_rss_mb": 51.2734375,
+      "objective": 173.0,
+      "optimality_gap": 0.0,
+      "peak_rss_mb_vmhwm": 51.08203125,
+      "peak_vm_mb_vmpeak": 99.7578125,
+      "probe": "ctl_n60_low|cp_sat",
+      "proc_wall": 0.6234659770000235,
+      "rlimit_applied_mb": 512,
+      "solve_seconds": 0.47768659899998056,
+      "status": "OPTIMAL",
+      "timed_out": false,
+      "validation_status": "VALID",
+      "vm": {
+        "VmHWM": 51.08203125,
+        "VmPeak": 99.7578125
+      }
+    },
+    {
+      "cost_at_wall_10s": {
+        "cost": 698.0,
+        "steps": 6,
+        "used_time": 0.04921213700004046
+      },
+      "cost_at_wall_3s": {
+        "cost": 698.0,
+        "steps": 6,
+        "used_time": 0.04921213700004046
+      },
+      "exit_code": 0,
+      "generation_seconds": 0.07454667800016068,
+      "improved_steps": 6,
+      "init_wall": 7.742000002508576e-05,
+      "initial_assignment_sha256": "161a5ada95720805abbd4298b4a5a672d52939c68cdc3c47ec93255119091c18",
+      "initial_objective": 810.0,
+      "max_rss_mb": 49.234375,
+      "neighborhood_trace_sha256": "e4cf534b932cccd325e8642098e2b3dc618d18e6c4a2cd2b40cd9243e32060d0",
+      "objective": 698.0,
+      "peak_rss_mb_vmhwm": 48.8203125,
+      "peak_vm_mb_vmpeak": 98.890625,
+      "probe": "ctl_n60_low|adaptive_lns_matched",
+      "proc_wall": 0.19966520299999502,
+      "rlimit_applied_mb": 512,
+      "solve_seconds": 0.05004189300007056,
+      "status": "FEASIBLE",
+      "steps_executed": 6,
+      "timed_out": false,
+      "validation_status": "VALID",
+      "vm": {
+        "VmHWM": 48.8203125,
+        "VmPeak": 98.890625
+      }
+    },
+    {
+      "cost_at_wall_10s": {
+        "cost": 702.0,
+        "steps": 6,
+        "used_time": 2.7107060769999407
+      },
+      "cost_at_wall_3s": {
+        "cost": 702.0,
+        "steps": 6,
+        "used_time": 2.7107060769999407
+      },
+      "exit_code": 0,
+      "generation_seconds": 0.07412587399994663,
+      "improved_steps": 6,
+      "init_wall": 7.71180000356253e-05,
+      "initial_assignment_sha256": "161a5ada95720805abbd4298b4a5a672d52939c68cdc3c47ec93255119091c18",
+      "initial_objective": 810.0,
+      "max_rss_mb": 88.234375,
+      "neighborhood_trace_sha256": "e4cf534b932cccd325e8642098e2b3dc618d18e6c4a2cd2b40cd9243e32060d0",
+      "objective": 702.0,
+      "peak_rss_mb_vmhwm": 88.234375,
+      "peak_vm_mb_vmpeak": 334.30078125,
+      "probe": "ctl_n60_low|lns_qaoa",
+      "proc_wall": 2.902350386999842,
+      "rlimit_applied_mb": 512,
+      "solve_seconds": 2.7156564889999117,
+      "status": "FEASIBLE",
+      "steps_executed": 6,
+      "timed_out": false,
+      "validation_status": "VALID",
+      "vm": {
+        "VmHWM": 88.234375,
+        "VmPeak": 334.30078125
+      }
+    },
+    {
+      "best_bound": 258.0,
+      "exit_code": 0,
+      "generation_seconds": 0.602309650999814,
+      "init_wall": 0.00012430299989318883,
+      "initial_assignment_sha256": "45fae717a494f36738b313d48c6c2e3a86a861a2220c983bb2b6a1d0ed9d7d5e",
+      "initial_objective": 1376.0,
+      "max_rss_mb": 55.421875,
+      "objective": 327.0,
+      "optimality_gap": 69.0,
+      "peak_rss_mb_vmhwm": 55.15234375,
+      "peak_vm_mb_vmpeak": 104.1328125,
+      "probe": "mid_n100_low|cp_sat",
+      "proc_wall": 3.7247069309999006,
+      "rlimit_applied_mb": 512,
+      "solve_seconds": 3.0480099970000083,
+      "status": "FEASIBLE",
+      "timed_out": false,
+      "validation_status": "VALID",
+      "vm": {
+        "VmHWM": 55.15234375,
+        "VmPeak": 104.1328125
+      }
+    },
+    {
+      "cost_at_wall_10s": {
+        "cost": 1254.0,
+        "steps": 6,
+        "used_time": 0.04855844799976694
+      },
+      "cost_at_wall_3s": {
+        "cost": 1254.0,
+        "steps": 6,
+        "used_time": 0.04855844799976694
+      },
+      "exit_code": 0,
+      "generation_seconds": 0.5625103259999378,
+      "improved_steps": 6,
+      "init_wall": 0.0001117049998811126,
+      "initial_assignment_sha256": "45fae717a494f36738b313d48c6c2e3a86a861a2220c983bb2b6a1d0ed9d7d5e",
+      "initial_objective": 1376.0,
+      "max_rss_mb": 52.140625,
+      "neighborhood_trace_sha256": "d1f8000d03d3111f3bc18583af179cf9244ef905b10b1b84b786adc5c9794aad",
+      "objective": 1254.0,
+      "peak_rss_mb_vmhwm": 51.5625,
+      "peak_vm_mb_vmpeak": 101.921875,
+      "probe": "mid_n100_low|adaptive_lns_matched",
+      "proc_wall": 0.6857804630001283,
+      "rlimit_applied_mb": 512,
+      "solve_seconds": 0.04961241799992422,
+      "status": "FEASIBLE",
+      "steps_executed": 6,
+      "timed_out": false,
+      "validation_status": "VALID",
+      "vm": {
+        "VmHWM": 51.5625,
+        "VmPeak": 101.921875
+      }
+    },
+    {
+      "cost_at_wall_10s": {
+        "cost": 1256.0,
+        "steps": 6,
+        "used_time": 2.751781929000117
+      },
+      "cost_at_wall_3s": {
+        "cost": 1256.0,
+        "steps": 6,
+        "used_time": 2.751781929000117
+      },
+      "exit_code": 0,
+      "generation_seconds": 0.5627898769998865,
+      "improved_steps": 6,
+      "init_wall": 0.00011387099993953598,
+      "initial_assignment_sha256": "45fae717a494f36738b313d48c6c2e3a86a861a2220c983bb2b6a1d0ed9d7d5e",
+      "initial_objective": 1376.0,
+      "max_rss_mb": 88.046875,
+      "neighborhood_trace_sha256": "d1f8000d03d3111f3bc18583af179cf9244ef905b10b1b84b786adc5c9794aad",
+      "objective": 1256.0,
+      "peak_rss_mb_vmhwm": 88.046875,
+      "peak_vm_mb_vmpeak": 334.33984375,
+      "probe": "mid_n100_low|lns_qaoa",
+      "proc_wall": 3.4305012850002186,
+      "rlimit_applied_mb": 512,
+      "solve_seconds": 2.7541871429998537,
+      "status": "FEASIBLE",
+      "steps_executed": 6,
+      "timed_out": false,
+      "validation_status": "VALID",
+      "vm": {
+        "VmHWM": 88.046875,
+        "VmPeak": 334.33984375
+      }
+    },
+    {
+      "best_bound": 305.0,
+      "exit_code": 0,
+      "generation_seconds": 1.2259323339999355,
+      "init_wall": 0.00013687900013792387,
+      "initial_assignment_sha256": "65dd96fe80b28ecf53fa81151be3025097b5fa385314985c9d00f20ba408b85a",
+      "initial_objective": 1658.0,
+      "max_rss_mb": 56.6015625,
+      "objective": 385.0,
+      "optimality_gap": 80.0,
+      "peak_rss_mb_vmhwm": 57.36328125,
+      "peak_vm_mb_vmpeak": 105.34375,
+      "probe": "hard_n120_low|cp_sat",
+      "proc_wall": 4.348858695999979,
+      "rlimit_applied_mb": 512,
+      "solve_seconds": 3.0489300829999593,
+      "status": "FEASIBLE",
+      "timed_out": false,
+      "validation_status": "VALID",
+      "vm": {
+        "VmHWM": 57.36328125,
+        "VmPeak": 105.34375
+      }
+    },
+    {
+      "cost_at_wall_10s": {
+        "cost": 1533.0,
+        "steps": 6,
+        "used_time": 0.050458612000056746
+      },
+      "cost_at_wall_3s": {
+        "cost": 1533.0,
+        "steps": 6,
+        "used_time": 0.050458612000056746
+      },
+      "exit_code": 0,
+      "generation_seconds": 1.2540544810001393,
+      "improved_steps": 6,
+      "init_wall": 0.0001352709998627688,
+      "initial_assignment_sha256": "65dd96fe80b28ecf53fa81151be3025097b5fa385314985c9d00f20ba408b85a",
+      "initial_objective": 1658.0,
+      "max_rss_mb": 52.48046875,
+      "neighborhood_trace_sha256": "a2ab8d749c1ffeb344099502590df42b70ae8a10d4544243dd2c122778d2d10a",
+      "objective": 1533.0,
+      "peak_rss_mb_vmhwm": 53.5625,
+      "peak_vm_mb_vmpeak": 102.92578125,
+      "probe": "hard_n120_low|adaptive_lns_matched",
+      "proc_wall": 1.3898950210000294,
+      "rlimit_applied_mb": 512,
+      "solve_seconds": 0.05165670000019418,
+      "status": "FEASIBLE",
+      "steps_executed": 6,
+      "timed_out": false,
+      "validation_status": "VALID",
+      "vm": {
+        "VmHWM": 53.5625,
+        "VmPeak": 102.92578125
+      }
+    },
+    {
+      "cost_at_wall_10s": {
+        "cost": 1545.0,
+        "steps": 6,
+        "used_time": 3.1320683199996893
+      },
+      "cost_at_wall_3s": {
+        "cost": 1558.0,
+        "steps": 5,
+        "used_time": 2.6417281189997084
+      },
+      "exit_code": 0,
+      "generation_seconds": 1.237842836000027,
+      "improved_steps": 6,
+      "init_wall": 0.00013017599985687411,
+      "initial_assignment_sha256": "65dd96fe80b28ecf53fa81151be3025097b5fa385314985c9d00f20ba408b85a",
+      "initial_objective": 1658.0,
+      "max_rss_mb": 88.23046875,
+      "neighborhood_trace_sha256": "a2ab8d749c1ffeb344099502590df42b70ae8a10d4544243dd2c122778d2d10a",
+      "objective": 1545.0,
+      "peak_rss_mb_vmhwm": 88.23046875,
+      "peak_vm_mb_vmpeak": 334.328125,
+      "probe": "hard_n120_low|lns_qaoa",
+      "proc_wall": 4.495651146,
+      "rlimit_applied_mb": 512,
+      "solve_seconds": 3.134617826000067,
+      "status": "FEASIBLE",
+      "steps_executed": 6,
+      "timed_out": false,
+      "validation_status": "VALID",
+      "vm": {
+        "VmHWM": 88.23046875,
+        "VmPeak": 334.328125
+      }
+    },
+    {
+      "cost_at_wall_10s": {
+        "cost": 1588.0,
+        "steps": 3,
+        "used_time": 1.6226846159997876
+      },
+      "cost_at_wall_3s": {
+        "cost": 1588.0,
+        "steps": 3,
+        "used_time": 1.6226846159997876
+      },
+      "exit_code": 0,
+      "generation_seconds": 1.2713970830000108,
+      "improved_steps": 3,
+      "init_wall": 0.00013945999990028213,
+      "initial_assignment_sha256": "65dd96fe80b28ecf53fa81151be3025097b5fa385314985c9d00f20ba408b85a",
+      "initial_objective": 1658.0,
+      "max_rss_mb": 87.0546875,
+      "neighborhood_trace_sha256": "f98bc0c932061f4f73de0afaa3c9ab7521994c77e997a798786771914fca28bb",
+      "objective": 1588.0,
+      "peak_rss_mb_vmhwm": 87.0546875,
+      "peak_vm_mb_vmpeak": 334.328125,
+      "probe": "prefix|lns_qaoa_S3",
+      "proc_wall": 3.013281531999837,
+      "rlimit_applied_mb": 512,
+      "solve_seconds": 1.6245561910000106,
+      "status": "FEASIBLE",
+      "steps_executed": 3,
+      "timed_out": false,
+      "validation_status": "VALID",
+      "vm": {
+        "VmHWM": 87.0546875,
+        "VmPeak": 334.328125
+      }
+    },
+    {
+      "cost_at_wall_10s": {
+        "cost": 1496.0,
+        "steps": 100,
+        "used_time": 0.10492248700302298
+      },
+      "cost_at_wall_3s": {
+        "cost": 1496.0,
+        "steps": 100,
+        "used_time": 0.10492248700302298
+      },
+      "exit_code": 0,
+      "generation_seconds": 1.2002274139999827,
+      "improved_steps": 9,
+      "init_wall": 0.00013558399996327353,
+      "initial_assignment_sha256": "65dd96fe80b28ecf53fa81151be3025097b5fa385314985c9d00f20ba408b85a",
+      "initial_objective": 1658.0,
+      "max_rss_mb": 51.97265625,
+      "neighborhood_trace_sha256": "a0774ae8491aa7b76376949ee29bd6797df6ab1ed697b319ce4dd64289da7c5f",
+      "objective": 1496.0,
+      "peak_rss_mb_vmhwm": 52.59765625,
+      "peak_vm_mb_vmpeak": 101.9296875,
+      "probe": "long|lns_matched_S100",
+      "proc_wall": 1.3962346900000284,
+      "rlimit_applied_mb": 512,
+      "solve_seconds": 0.12491510799986827,
+      "status": "FEASIBLE",
+      "steps_executed": 100,
+      "timed_out": false,
+      "validation_status": "VALID",
+      "vm": {
+        "VmHWM": 52.59765625,
+        "VmPeak": 101.9296875
+      }
+    }
+  ],
+  "probes_run": 11,
+  "probes_skipped_for_wall_cap": [],
+  "rlimit_as_mb": 512,
+  "rlimit_verified_all_probes": true,
+  "same_initial_solution_all_tiers": true,
+  "schema_version": "p5_s4b.v1",
+  "tiers": [
+    {
+      "alignment": {
+        "common_prefix": 6,
+        "compared_steps": 6,
+        "first_equal": true,
+        "initial_sha_matched": "161a5ada95720805abbd4298b4a5a672d52939c68cdc3c47ec93255119091c18",
+        "initial_sha_qaoa": "161a5ada95720805abbd4298b4a5a672d52939c68cdc3c47ec93255119091c18",
+        "same_initial_solution": true,
+        "step_equal_rate": 1.0
+      },
+      "band": "LOW",
+      "cp_sat": {
+        "generation_seconds": 0.07404822299986336,
+        "objective": 173.0,
+        "optimality_gap": 0.0,
+        "solve_seconds": 0.47768659899998056,
+        "status": "OPTIMAL"
+      },
+      "lns_matched": {
+        "cost_at_wall_10s": {
+          "cost": 698.0,
+          "steps": 6,
+          "used_time": 0.04921213700004046
+        },
+        "cost_at_wall_3s": {
+          "cost": 698.0,
+          "steps": 6,
+          "used_time": 0.04921213700004046
+        },
+        "cost_improvement": 112.0,
+        "improved_steps": 6,
+        "init_wall": 7.742000002508576e-05,
+        "initial_objective": 810.0,
+        "objective": 698.0,
+        "solve_seconds": 0.05004189300007056,
+        "step_wall_median": 0.0006621399999175992,
+        "steps": 6
+      },
+      "lns_qaoa": {
+        "cost_at_wall_10s": {
+          "cost": 702.0,
+          "steps": 6,
+          "used_time": 2.7107060769999407
+        },
+        "cost_at_wall_3s": {
+          "cost": 702.0,
+          "steps": 6,
+          "used_time": 2.7107060769999407
+        },
+        "cost_improvement": 108.0,
+        "improved_steps": 6,
+        "init_wall": 7.71180000356253e-05,
+        "initial_objective": 810.0,
+        "objective": 702.0,
+        "solve_seconds": 2.7156564889999117,
+        "step_wall_median": 0.4572988944998997,
+        "steps": 6
+      },
+      "n": 60,
+      "tier": "ctl_n60_low"
+    },
+    {
+      "alignment": {
+        "common_prefix": 6,
+        "compared_steps": 6,
+        "first_equal": true,
+        "initial_sha_matched": "45fae717a494f36738b313d48c6c2e3a86a861a2220c983bb2b6a1d0ed9d7d5e",
+        "initial_sha_qaoa": "45fae717a494f36738b313d48c6c2e3a86a861a2220c983bb2b6a1d0ed9d7d5e",
+        "same_initial_solution": true,
+        "step_equal_rate": 1.0
+      },
+      "band": "LOW",
+      "cp_sat": {
+        "generation_seconds": 0.602309650999814,
+        "objective": 327.0,
+        "optimality_gap": 69.0,
+        "solve_seconds": 3.0480099970000083,
+        "status": "FEASIBLE"
+      },
+      "lns_matched": {
+        "cost_at_wall_10s": {
+          "cost": 1254.0,
+          "steps": 6,
+          "used_time": 0.04855844799976694
+        },
+        "cost_at_wall_3s": {
+          "cost": 1254.0,
+          "steps": 6,
+          "used_time": 0.04855844799976694
+        },
+        "cost_improvement": 122.0,
+        "improved_steps": 6,
+        "init_wall": 0.0001117049998811126,
+        "initial_objective": 1376.0,
+        "objective": 1254.0,
+        "solve_seconds": 0.04961241799992422,
+        "step_wall_median": 0.0006582540000863446,
+        "steps": 6
+      },
+      "lns_qaoa": {
+        "cost_at_wall_10s": {
+          "cost": 1256.0,
+          "steps": 6,
+          "used_time": 2.751781929000117
+        },
+        "cost_at_wall_3s": {
+          "cost": 1256.0,
+          "steps": 6,
+          "used_time": 2.751781929000117
+        },
+        "cost_improvement": 120.0,
+        "improved_steps": 6,
+        "init_wall": 0.00011387099993953598,
+        "initial_objective": 1376.0,
+        "objective": 1256.0,
+        "solve_seconds": 2.7541871429998537,
+        "step_wall_median": 0.4622890999999072,
+        "steps": 6
+      },
+      "n": 100,
+      "tier": "mid_n100_low"
+    },
+    {
+      "alignment": {
+        "common_prefix": 6,
+        "compared_steps": 6,
+        "first_equal": true,
+        "initial_sha_matched": "65dd96fe80b28ecf53fa81151be3025097b5fa385314985c9d00f20ba408b85a",
+        "initial_sha_qaoa": "65dd96fe80b28ecf53fa81151be3025097b5fa385314985c9d00f20ba408b85a",
+        "same_initial_solution": true,
+        "step_equal_rate": 1.0
+      },
+      "band": "LOW",
+      "cp_sat": {
+        "generation_seconds": 1.2259323339999355,
+        "objective": 385.0,
+        "optimality_gap": 80.0,
+        "solve_seconds": 3.0489300829999593,
+        "status": "FEASIBLE"
+      },
+      "lns_matched": {
+        "cost_at_wall_10s": {
+          "cost": 1533.0,
+          "steps": 6,
+          "used_time": 0.050458612000056746
+        },
+        "cost_at_wall_3s": {
+          "cost": 1533.0,
+          "steps": 6,
+          "used_time": 0.050458612000056746
+        },
+        "cost_improvement": 125.0,
+        "improved_steps": 6,
+        "init_wall": 0.0001352709998627688,
+        "initial_objective": 1658.0,
+        "objective": 1533.0,
+        "solve_seconds": 0.05165670000019418,
+        "step_wall_median": 0.00073575700002948,
+        "steps": 6
+      },
+      "lns_qaoa": {
+        "cost_at_wall_10s": {
+          "cost": 1545.0,
+          "steps": 6,
+          "used_time": 3.1320683199996893
+        },
+        "cost_at_wall_3s": {
+          "cost": 1558.0,
+          "steps": 5,
+          "used_time": 2.6417281189997084
+        },
+        "cost_improvement": 113.0,
+        "improved_steps": 6,
+        "init_wall": 0.00013017599985687411,
+        "initial_objective": 1658.0,
+        "objective": 1545.0,
+        "solve_seconds": 3.134617826000067,
+        "step_wall_median": 0.4916513649999388,
+        "steps": 6
+      },
+      "n": 120,
+      "tier": "hard_n120_low"
+    }
+  ],
+  "vmpeak_headroom_mib": 177.66015625,
+  "vmpeak_max_mib": 334.33984375,
+  "wall_cap_seconds": 110.0,
+  "within_cap": true
+}
