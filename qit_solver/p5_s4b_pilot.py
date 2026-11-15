@@ -176,6 +176,23 @@ def build_pilot_design(seeds_per_tier: int = PILOT_SEEDS_PER_TIER) -> Dict[str, 
         "matching": {
             "wall_clock": "her yöntem 3s ve 10s duvar bütçesi alır",
             "cost_at_wall": "kümülatif süresi <= W olan son adımın incumbent'ı; aşan adım dahil edilmez",
+            "cost_at_wall_accounting": {
+                "initial_preparation": "init_wall (başlangıç atama süresi) kümülatif süreye t=init_wall olarak eklenir.",
+                "step_durations": "step_wall = solve_time + reintegration_time + selection_time her adımda kümülatif süreye eklenir.",
+                "process_startup": "Süreç başlatma (fork/exec, Python import, stdin okuma) t'ye dahil edilmez (CP-SAT time_limit ile eşdeğer).",
+                "validation": "Nihai validatör denetimi t'ye dahil edilmez (CP-SAT validation ile eşdeğer).",
+                "budget_overshoot": "t + step_wall > budget olduğu anda döngü break ile kesilir; aşan adımın maliyeti ve adımı KESİNLİKLE dahil edilmez."
+            },
+            "step_caps": {
+                "pilot_step_caps": {"lns_qaoa": S_MAX_QAOA, "adaptive_lns_matched": S_MAX_MATCHED},
+                "full_experiment_recommended_caps": {"lns_qaoa": S_MAX_QAOA, "adaptive_lns_matched": 5000},
+                "audit_finding_step_budget": (
+                    "Teknik denetim bulgusu: 200 adımlık pilot kapağı matched LNS kolunun adım süresi (≈0.0006s) nedeniyle "
+                    "bütçenin yalnız ~0.16s'sini kullanmasına yol açmış; 3s ve 10s duvar bütçesinin %95-98'i atıl kalmıştır. "
+                    "1000 adımda matched LNS maliyeti 1496'dan 391'e inmektedir. Ana deneyde gerçek duvar saati eşleştirmesi "
+                    "için S_max >= 5000 veya gerçek zamanlı duvar saati kesintisi kullanılmalıdır."
+                ),
+            },
             "resources": {
                 "worker": 1,
                 "threads": 1,
@@ -185,6 +202,11 @@ def build_pilot_design(seeds_per_tier: int = PILOT_SEEDS_PER_TIER) -> Dict[str, 
                 "isolation": "her koşu ayrı alt-süreç",
                 "process_timeout": "min(3·W, 120 s)",
             },
+        },
+        "statistical_limitations": {
+            "sample_size": "Pilot n=6 örnek (3 katman x 2 seed) bir fizibilite çalışmasıdır; hipotez testi için istatistiksel güce sahip değildir.",
+            "power": "n=2/katman ile asgari saptanabilir standartlaştırılmış etki d > 1.2'dir (yetersiz güç).",
+            "confirmatory_rule": "Çıkarımsal testler ve Holm/BH çoklu test düzeltmeleri ancak tam 120 örnekli ana deneyde (katman başına n=40) geçerlidir.",
         },
         "stopping_rules": {
             "preflight_cap_seconds": PREFLIGHT_WALL_CAP_SECONDS,
@@ -804,6 +826,62 @@ def decide_pilot(
         "decision": decision,
         "gates": gates,
         "blockers": blockers,
+        "no_advantage_confirmed": True,
+        "no_production_readiness_confirmed": True,
+    }
+
+
+def audit_pilot(
+    *,
+    preflight: Dict[str, Any],
+    pilot: Dict[str, Any],
+    design: Dict[str, Any],
+) -> Dict[str, Any]:
+    """S4-b teknik denetim kararı: PASS / WARN / BLOCKED.
+
+    - BLOCKED: Başlangıç yöntemi geçersiz/yanlı ise veya algoritmalar iyileşme yapamadıysa veya kaynak sınırları aşıldıysa.
+    - WARN: Güvenlik ve geçerlilik kapıları tam geçti; ancak ana deney öncesi giderilmesi gereken asimetri veya kısıtlar var.
+    - PASS: Kusursuz doğrulama ve ana deney için tam eşitlik sağlandı.
+    """
+    dec = decide_pilot(preflight=preflight, pilot=pilot, design=design)
+    if dec["decision"] == "BLOCKED":
+        return {
+            "verdict": "BLOCKED",
+            "decision": "BLOCKED",
+            "blockers": dec["blockers"],
+            "warnings": [],
+            "gates": dec["gates"],
+            "no_advantage_confirmed": True,
+            "no_production_readiness_confirmed": True,
+        }
+
+    warnings: List[str] = []
+
+    # 1. Klasik yöntem adım kapağı asimetrisi uyarısı
+    matched_caps = design.get("matching", {}).get("step_caps", {}).get("pilot_step_caps", {})
+    if matched_caps.get("adaptive_lns_matched", 0) <= 500:
+        warnings.append(
+            "STEP_BUDGET_ASYMMETRY: adaptive_lns_matched kolu pilotta S_max=200 adım ile sınırlandığından duvar bütçesinin "
+            "yalnız ~0.16s'sini kullanabilmiş, 3s ve 10s bütçesinin %95-98'i atıl kalmıştır. 1000 adımda maliyet 1496'dan "
+            "391'e indiğinden, ana deneyde gerçek duvar saati eşleştirmesi için S_max >= 5000 önerilir."
+        )
+
+    # 2. Pilot örneklem büyüklüğü istatistiksel güç uyarısı
+    inst_cnt = pilot.get("instances_evaluated", 0)
+    if inst_cnt < 40:
+        warnings.append(
+            f"PILOT_SAMPLE_UNDERPOWERED: Pilot örneklem büyüklüğü (n={inst_cnt}) fizibilite doğrulaması içindir; "
+            "çıkarımsal hipotez testleri ve Holm/BH düzeltmeleri için yeterli istatistiksel güce sahip değildir."
+        )
+
+    verdict = "WARN" if warnings else "PASS"
+
+    return {
+        "verdict": verdict,
+        "decision": "READY",
+        "blockers": [],
+        "warnings": warnings,
+        "gates": dec["gates"],
         "no_advantage_confirmed": True,
         "no_production_readiness_confirmed": True,
     }

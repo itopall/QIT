@@ -72,8 +72,17 @@ def main() -> int:
         encoding="utf-8",
     )
 
+    print(">>> 5. Teknik Denetim (Audit) Kararı Üretiliyor (PASS/WARN/BLOCKED)...")
+    audit_res = p.audit_pilot(preflight=preflight, pilot=pilot, design=design)
+    (out_dir / "p5_s4b_audit.json").write_text(
+        json.dumps(audit_res, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
     print(json.dumps({
+        "verdict": audit_res["verdict"],
         "decision": verdict["decision"],
+        "warnings": audit_res["warnings"],
         "blockers": verdict["blockers"],
         "preflight_elapsed": round(preflight["elapsed_seconds"], 1),
         "pilot_elapsed": round(pilot["elapsed_seconds"], 1),

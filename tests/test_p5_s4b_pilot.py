@@ -180,6 +180,7 @@ def test_generated_reports_and_verdict_ready():
     assert (rep_dir / "p5_s4b_preflight.json").exists()
     assert (rep_dir / "p5_s4b_pilot.json").exists()
     assert (rep_dir / "p5_s4b_verdict.json").exists()
+    assert (rep_dir / "p5_s4b_audit.json").exists()
 
     verdict = json.loads((rep_dir / "p5_s4b_verdict.json").read_text(encoding="utf-8"))
     assert verdict["decision"] == "READY"
@@ -187,11 +188,82 @@ def test_generated_reports_and_verdict_ready():
     assert verdict["no_advantage_confirmed"] is True
     assert verdict["no_production_readiness_confirmed"] is True
 
+    audit = json.loads((rep_dir / "p5_s4b_audit.json").read_text(encoding="utf-8"))
+    assert audit["verdict"] == "WARN"
+    assert any("STEP_BUDGET_ASYMMETRY" in w for w in audit["warnings"])
+    assert any("PILOT_SAMPLE_UNDERPOWERED" in w for w in audit["warnings"])
+
     pilot = json.loads((rep_dir / "p5_s4b_pilot.json").read_text(encoding="utf-8"))
     assert pilot["instances_evaluated"] == 6
     assert pilot["alignment_summary"]["all_aligned"] is True
     assert pilot["cost_improvements"]["adaptive_lns_matched"]["median"] > 0
     assert pilot["cost_improvements"]["lns_qaoa"]["median"] > 0
+
+
+def test_cost_at_wall_pilot_invariants():
+    """Pilot JSON verisindeki tüm 3s ve 10s cost_at_wall used_time değerlerinin bütçeyi kesinlikle aşmadığı denetlenir."""
+    pilot = json.loads((ROOT / "reports" / "p5_s4b_pilot.json").read_text(encoding="utf-8"))
+    for inst in pilot["instance_summaries"]:
+        for solv in ("lns_matched", "lns_qaoa"):
+            res = inst[solv]
+            c3 = res["cost_at_wall_3s"]
+            c10 = res["cost_at_wall_10s"]
+            assert c3["used_time"] <= 3.0, f"3s bütçesi aşıldı: {inst['instance_id']} {solv} {c3['used_time']}"
+            assert c10["used_time"] <= 10.0, f"10s bütçesi aşıldı: {inst['instance_id']} {solv} {c10['used_time']}"
+            assert c3["cost"] >= c10["cost"], "Daha uzun bütçe daha kötü maliyet veremez"
+
+
+def test_matched_step_budget_investigation():
+    """200 adımın matched LNS'i <0.25s'de sonlandırdığı ve 500 adımda daha iyi maliyete ulaştığı doğrulanır."""
+    from qit_solver.decomposition import run_adaptive_decomposition_harness
+    p_dict = generate_scaling_instance(60, "LOW", p.SEED_BASE, "test_budget")
+    prob = parse_problem_dict(p_dict)
+    init = p.construct_weak_initial_solution(prob, strategy="all_drop")
+
+    # 200 adım
+    m200 = run_adaptive_decomposition_harness(
+        prob, dict(init.assignment), mode="fixed_k4", base_policy="high_cost_priority",
+        budget=200, seed=p.SEED_BASE, solver_type="cp_sat",
+        solver_config={"time_limit": 0.5, "num_workers": 1, "seed": p.SEED_BASE}
+    )
+    t_200 = sum(s.solve_time_seconds + s.reintegration_time_seconds + s.selection_time_seconds for s in m200.steps)
+    assert t_200 < 0.35, f"200 adım çok uzun sürdü: {t_200}"
+
+    # 500 adım
+    m500 = run_adaptive_decomposition_harness(
+        prob, dict(init.assignment), mode="fixed_k4", base_policy="high_cost_priority",
+        budget=500, seed=p.SEED_BASE, solver_type="cp_sat",
+        solver_config={"time_limit": 0.5, "num_workers": 1, "seed": p.SEED_BASE}
+    )
+    t_500 = sum(s.solve_time_seconds + s.reintegration_time_seconds + s.selection_time_seconds for s in m500.steps)
+    assert t_500 < 1.0, f"500 adım çok uzun sürdü: {t_500}"
+    assert m500.final_objective <= m200.final_objective
+
+
+def test_audit_pilot_verdict_warn():
+    pre = {
+        "rlimit_verified_all_probes": True,
+        "within_cap": True,
+        "probe_errors": [],
+        "vmpeak_headroom_mib": 180.0,
+        "same_initial_solution_all_tiers": True,
+        "both_lns_improved_all_tiers": True,
+        "prefix_property_holds": True,
+    }
+    pilot = {
+        "within_cap": True,
+        "instances_evaluated": 6,
+        "alignment_summary": {"all_aligned": True},
+        "cost_improvements": {
+            p.SOLVER_LNS_MATCHED: {"median": 0.15},
+            p.SOLVER_LNS_QAOA: {"median": 0.12},
+        },
+    }
+    des = p.build_pilot_design()
+    aud = p.audit_pilot(preflight=pre, pilot=pilot, design=des)
+    assert aud["verdict"] == "WARN"
+    assert aud["decision"] == "READY"
+    assert len(aud["warnings"]) == 2
 
 
 def test_protected_artifacts_untouched():

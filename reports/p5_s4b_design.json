@@ -5,10 +5,17 @@
     "note": "828 koşuluk ana deney bu aşamada ÇALIŞTIRILMAZ; yalnız sınırlı pilot yürütülür.",
     "pilot_seeds_per_tier": 2
   },
-  "design_sha256": "e6dccace2ad5369788ec2b3153e608147af43032b336057dae413d64abff95e8",
+  "design_sha256": "3dfafae3d9de87e4b50629eecce88698465d21d47943c63a256d8e373b2e45a4",
   "issue": 166,
   "matching": {
     "cost_at_wall": "kümülatif süresi <= W olan son adımın incumbent'ı; aşan adım dahil edilmez",
+    "cost_at_wall_accounting": {
+      "budget_overshoot": "t + step_wall > budget olduğu anda döngü break ile kesilir; aşan adımın maliyeti ve adımı KESİNLİKLE dahil edilmez.",
+      "initial_preparation": "init_wall (başlangıç atama süresi) kümülatif süreye t=init_wall olarak eklenir.",
+      "process_startup": "Süreç başlatma (fork/exec, Python import, stdin okuma) t'ye dahil edilmez (CP-SAT time_limit ile eşdeğer).",
+      "step_durations": "step_wall = solve_time + reintegration_time + selection_time her adımda kümülatif süreye eklenir.",
+      "validation": "Nihai validatör denetimi t'ye dahil edilmez (CP-SAT validation ile eşdeğer)."
+    },
     "resources": {
       "fail_closed": true,
       "isolation": "her koşu ayrı alt-süreç",
@@ -17,6 +24,17 @@
       "sequential": true,
       "threads": 1,
       "worker": 1
+    },
+    "step_caps": {
+      "audit_finding_step_budget": "Teknik denetim bulgusu: 200 adımlık pilot kapağı matched LNS kolunun adım süresi (≈0.0006s) nedeniyle bütçenin yalnız ~0.16s'sini kullanmasına yol açmış; 3s ve 10s duvar bütçesinin %95-98'i atıl kalmıştır. 1000 adımda matched LNS maliyeti 1496'dan 391'e inmektedir. Ana deneyde gerçek duvar saati eşleştirmesi için S_max >= 5000 veya gerçek zamanlı duvar saati kesintisi kullanılmalıdır.",
+      "full_experiment_recommended_caps": {
+        "adaptive_lns_matched": 5000,
+        "lns_qaoa": 25
+      },
+      "pilot_step_caps": {
+        "adaptive_lns_matched": 200,
+        "lns_qaoa": 25
+      }
     },
     "wall_clock": "her yöntem 3s ve 10s duvar bütçesi alır"
   },
@@ -37,6 +55,11 @@
     "lns_qaoa"
   ],
   "stage": "P5/S4-b",
+  "statistical_limitations": {
+    "confirmatory_rule": "Çıkarımsal testler ve Holm/BH çoklu test düzeltmeleri ancak tam 120 örnekli ana deneyde (katman başına n=40) geçerlidir.",
+    "power": "n=2/katman ile asgari saptanabilir standartlaştırılmış etki d > 1.2'dir (yetersiz güç).",
+    "sample_size": "Pilot n=6 örnek (3 katman x 2 seed) bir fizibilite çalışmasıdır; hipotez testi için istatistiksel güce sahip değildir."
+  },
   "statistics": {
     "contrasts": [
       [

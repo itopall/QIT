@@ -123,11 +123,44 @@ Sınırlı pilot matrisi: 3 katman (`ctl_n60_low`, `mid_n100_low`, `hard_n120_lo
 | `both_lns_improved_pilot` | İki kol da pilotta pozitif medyan iyileşme sağladı | GEÇTİ (%12,08 / %11,82) |
 | `no_advantage_verdicts` | Kuantum avantajı / üretim hazırlığı iddiası yok | GEÇTİ |
 
-**Genel Karar: READY**
+**Pilot Kararı: READY**
 
 ---
 
-## 7. Sonraki Adım ve Sınırlar
+## 7. Bağımsız Teknik Denetim Bulguları (Audit) ve Karar
+
+PR #178 kapsamında gerçekleştirilen bağımsız teknik denetim sonuçları aşağıdadır:
+
+### 7.1. `cost_at_wall` Bağımsız Doğrulaması
+1. **Başlangıç Hazırlığı (`init_wall`):** Zayıf başlangıç çözümü oluşturma süresi kümülatif süreye doğrudan $t = \text{init\_wall}$ olarak eklenir. `all_drop` için bu süre ihmal edilebilir düzeydedir ($<0,001\text{ s}$).
+2. **Adım Süreleri (`step_wall`):** Her komşuluk adımı için $\text{step\_wall} = \text{solve\_time} + \text{reintegration\_time} + \text{selection\_time}$ kümülatif süreye eklenir.
+3. **Süreç Başlatma ve Doğrulama Ayrımı:** İşletim sistemi süreç başlatma yükü (`proc_wall - solve_seconds`) ve çözüm sonrası bağımsız validatör denetimi $t$'ye dahil edilmez. Bu ayrım, CP-SAT motorunun `time_limit=W` bütçesinin yalnızca çözücüye verilmesi ve üretim/doğrulama sürelerini içermemesi kuralıyla %100 simetriktir.
+4. **Bütçe Aşımı Dışlaması (Overshoot Exclusion):** $t + \text{step\_wall} > W$ olduğu anda döngü `break` ile derhal sonlandırılır; aşan adımın maliyeti veya adım sayısı **kesinlikle dahil edilmez**.
+   - Pilot ölçümlerinde 3s bütçesinde QAOA adımları maksimum **2,988 s**'de durdurulmuş, 3 saniyeyi aşan adımlar elenmiştir.
+   - 10s bütçesinde QAOA adımları maksimum **9,996 s**'de durdurulmuş, 10 saniyeyi aşan adımlar elenmiştir.
+   - $W=3\text{ s}$ ve $W=10\text{ s}$ süre sınırını aşan hiçbir sonucun analize dahil edilmediği bağımsız olarak kanıtlanmıştır.
+
+### 7.2. 200 Adımlık `adaptive_lns_matched` Sınırı İncelemesi
+- **Bulgu:** `adaptive_lns_matched` adım süresi ortalama $\approx 0,0006\text{–}0,001\text{ s}$ olduğundan, 200 adımın tamamlanması yalnızca **$\approx 0,16\text{ s}$** sürmektedir.
+- **Yapay Kısıt Kanıtı:** 200 adımlık kapağın altında matched LNS, kendisine tanınan 3 saniyelik bütçenin **%95'ini**, 10 saniyelik bütçenin ise **%98'ini** kullanamadan durmuştur.
+- **Daha Yüksek Adım Sayısı Denemesi ($n=120$):**
+  - 200 adım (0,16 s): Maliyet = **1496,0**
+  - 500 adım (0,29 s): Maliyet = **1414,0**
+  - 1.000 adım (0,65 s): Maliyet = **391,0** (CP-SAT optimumu 385,0 seviyesine yaklaşmıştır).
+  - 4.000 adım (2,81 s $\le 3\text{ s}$): Maliyet = **391,0**
+- **Düzeltme ve Hüküm:** Pilot aşamasında 200 adım, QAOA'nın adım sayısı seviyesinde (~25 adım) ad-hoc bir eşleştirme sağlamış ancak **gerçek duvar saati eşleştirmesini yapay olarak kısıtlamıştır**. Ham pilot ölçümleri tarihsel kanıt olarak korunmuş; ancak deney tasarımı ([`p5_s4b_pilot.py`](file:///home/vest/QIT-worktrees/p5-s4b-pilot/qit_solver/p5_s4b_pilot.py)) ve manifesti ana deneyde $S_{\max} \ge 5.000$ (veya gerçek zamanlı duvar saati kesintisi) kullanılacak şekilde güncellenmiştir.
+
+### 7.3. 6 Örnekli Pilotun İstatistiksel Sınırlamaları
+- 6 örnekli pilot (3 katman $\times$ 2 seed) bir **fizibilite pilotudur**; çıkarımsal hipotez testi için istatistiksel güce sahip değildir.
+- Katman başına $n=2$ örnekle asgari saptanabilir standartlaştırılmış etki $d > 1,2$'dir (yüksek tip II hata riski).
+- Wilcoxon işaretli sıra, bootstrap güven aralıkları ve Holm–Bonferroni / Benjamini–Hochberg düzeltmeleri ancak katman başına $n=40$ (toplam 120 bağımsız örnek) içeren ana deneyde geçerli olacaktır.
+
+### 7.4. Denetim Kararı: **WARN**
+- **Gerekçe:** Güvenlik sınırları, fail-closed mekanizmaları, bellek izolasyonu, zayıf başlangıç geçerliliği ve her iki kolda iyileşme doğrulanmıştır (READY). Ancak klasik LNS kolunun 200 adımla yapay biçimde sınırlandırılması bütçe asimetrisi yarattığından ve örneklem büyüklüğü pilot ölçeğinde olduğundan denetim kararı **WARN** olarak tescil edilmiştir.
+
+---
+
+## 8. Sonraki Adım ve Sınırlar
 
 1. Bu çalışma P5/S4-b pilot doğrulamasını başarıyla tamamlamıştır.
 2. 828 koşuluk ana deney (720 birincil + 108 süre gürültüsü tekrarı) bu aşamada **çalıştırılmamıştır**.
