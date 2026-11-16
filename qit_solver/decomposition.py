@@ -151,6 +151,8 @@ class DecompositionCampaignResult:
     wall_budget_seconds: Optional[float] = None
     step_budget_exhausted: bool = False
     budget_overshoot_seconds: float = 0.0
+    stopped_by_conservative_guard: bool = False
+    last_step_estimate_seconds: float = 0.0
 
 
 def extract_neighborhood(
@@ -778,6 +780,9 @@ def run_adaptive_decomposition_harness(
     certified_global_optimum: Optional[float] = None,
     solver_config: Optional[Dict[str, Any]] = None,
     wall_budget: Optional[float] = None,
+    conservative_step_guard: bool = True,
+    safety_margin: float = 1.15,
+    initial_step_estimate: Optional[float] = None,
 ) -> DecompositionCampaignResult:
     """Run classical large-neighborhood search with fixed or adaptive neighborhood size (k in {4, 6}).
 
@@ -856,16 +861,38 @@ def run_adaptive_decomposition_harness(
     reintegration_time_total = 0.0
 
     steps: List[DecompositionStepRecord] = []
+    step_durations: List[float] = []
     stopped_by_wall_budget = False
+    stopped_by_conservative_guard = False
+    last_step_estimate_seconds = 0.0
     step_budget_exhausted = False
     budget_overshoot_seconds = 0.0
 
     for step_idx in range(1, budget + 1):
         # Monotonic active wall budget check before starting step
         t_now = time.perf_counter()
-        if wall_budget is not None and (t_now - t_wall_start) >= wall_budget:
-            stopped_by_wall_budget = True
-            break
+        if wall_budget is not None:
+            elapsed_now = t_now - t_wall_start
+            if elapsed_now >= wall_budget:
+                stopped_by_wall_budget = True
+                break
+            remaining_budget = wall_budget - elapsed_now
+            if conservative_step_guard:
+                if step_durations:
+                    est_next = max(step_durations) * max(1.0, safety_margin)
+                    last_step_estimate_seconds = est_next
+                    if remaining_budget < est_next:
+                        stopped_by_wall_budget = True
+                        stopped_by_conservative_guard = True
+                        break
+                elif initial_step_estimate is not None and initial_step_estimate > 0:
+                    last_step_estimate_seconds = initial_step_estimate
+                    if remaining_budget < initial_step_estimate:
+                        stopped_by_wall_budget = True
+                        stopped_by_conservative_guard = True
+                        break
+
+        t_step_start = time.perf_counter()
 
         # 1. Determine neighborhood size k for this step
         if mode == "fixed_k4":
@@ -952,6 +979,7 @@ def run_adaptive_decomposition_harness(
             consecutive_non_improving += 1
 
         t_step_end = time.perf_counter()
+        step_durations.append(t_step_end - t_step_start)
         elapsed_step = t_step_end - t_wall_start
         if wall_budget is not None and elapsed_step > wall_budget:
             budget_overshoot_seconds = max(budget_overshoot_seconds, elapsed_step - wall_budget)
@@ -989,6 +1017,8 @@ def run_adaptive_decomposition_harness(
         wall_budget_seconds=wall_budget,
         step_budget_exhausted=step_budget_exhausted,
         budget_overshoot_seconds=budget_overshoot_seconds,
+        stopped_by_conservative_guard=stopped_by_conservative_guard,
+        last_step_estimate_seconds=last_step_estimate_seconds,
     )
 
 
@@ -1002,6 +1032,9 @@ def run_decomposition_harness(
     certified_global_optimum: Optional[float] = None,
     solver_config: Optional[Dict[str, Any]] = None,
     wall_budget: Optional[float] = None,
+    conservative_step_guard: bool = True,
+    safety_margin: float = 1.15,
+    initial_step_estimate: Optional[float] = None,
 ) -> DecompositionCampaignResult:
     """Run deterministic 4-task decomposition optimization loop with complete telemetry."""
     if solver_type not in SUPPORTED_SUBPROBLEM_SOLVERS:
@@ -1034,7 +1067,10 @@ def run_decomposition_harness(
     moves_rejected = 0
 
     steps: List[DecompositionStepRecord] = []
+    step_durations: List[float] = []
     stopped_by_wall_budget = False
+    stopped_by_conservative_guard = False
+    last_step_estimate_seconds = 0.0
     step_budget_exhausted = False
     budget_overshoot_seconds = 0.0
 
@@ -1073,6 +1109,8 @@ def run_decomposition_harness(
             wall_budget_seconds=wall_budget,
             step_budget_exhausted=True,
             budget_overshoot_seconds=0.0,
+            stopped_by_conservative_guard=False,
+            last_step_estimate_seconds=0.0,
         )
 
     max_steps = budget if wall_budget is not None else min(budget, len(neighborhood_tuples))
@@ -1080,11 +1118,30 @@ def run_decomposition_harness(
     for step_idx in range(1, max_steps + 1):
         # Monotonic active wall budget check before starting step
         t_now = time.perf_counter()
-        if wall_budget is not None and (t_now - t_wall_start) >= wall_budget:
-            stopped_by_wall_budget = True
-            break
+        if wall_budget is not None:
+            elapsed_now = t_now - t_wall_start
+            if elapsed_now >= wall_budget:
+                stopped_by_wall_budget = True
+                break
+            remaining_budget = wall_budget - elapsed_now
+            if conservative_step_guard:
+                if step_durations:
+                    est_next = max(step_durations) * max(1.0, safety_margin)
+                    last_step_estimate_seconds = est_next
+                    if remaining_budget < est_next:
+                        stopped_by_wall_budget = True
+                        stopped_by_conservative_guard = True
+                        break
+                elif initial_step_estimate is not None and initial_step_estimate > 0:
+                    last_step_estimate_seconds = initial_step_estimate
+                    if remaining_budget < initial_step_estimate:
+                        stopped_by_wall_budget = True
+                        stopped_by_conservative_guard = True
+                        break
 
         sel_tasks = neighborhood_tuples[(step_idx - 1) % len(neighborhood_tuples)]
+
+        t_step_start = time.perf_counter()
 
         # 1. Extraction
         t_const_0 = time.perf_counter()
@@ -1146,6 +1203,7 @@ def run_decomposition_harness(
             moves_rejected += 1
 
         t_step_end = time.perf_counter()
+        step_durations.append(t_step_end - t_step_start)
         elapsed_step = t_step_end - t_wall_start
         if wall_budget is not None and elapsed_step > wall_budget:
             budget_overshoot_seconds = max(budget_overshoot_seconds, elapsed_step - wall_budget)
@@ -1183,4 +1241,6 @@ def run_decomposition_harness(
         wall_budget_seconds=wall_budget,
         step_budget_exhausted=step_budget_exhausted,
         budget_overshoot_seconds=budget_overshoot_seconds,
+        stopped_by_conservative_guard=stopped_by_conservative_guard,
+        last_step_estimate_seconds=last_step_estimate_seconds,
     )
