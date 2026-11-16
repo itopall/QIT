@@ -57,6 +57,19 @@ from qit_solver.p6_s5_generator import (
     make_cra_two_axis_problem,
 )
 
+# S2-01: Kanonik Gerçek vs Sentetik Mock Dosya Adları ve Kanıt Sınıfı Sabitleri
+CANONICAL_REAL_JSON = "p6_s5_s2_108_benchmark.json"
+CANONICAL_REAL_CSV = "p6_s5_s2_108_benchmark.csv"
+CANONICAL_REAL_MD = "p6_s5_s2_108_benchmark.md"
+CANONICAL_REAL_FILENAMES = (CANONICAL_REAL_JSON, CANONICAL_REAL_CSV, CANONICAL_REAL_MD)
+
+CANONICAL_MOCK_JSON = "p6_s5_s2_108_benchmark_mock.json"
+CANONICAL_MOCK_CSV = "p6_s5_s2_108_benchmark_mock.csv"
+CANONICAL_MOCK_MD = "p6_s5_s2_108_benchmark_mock.md"
+CANONICAL_MOCK_FILENAMES = (CANONICAL_MOCK_JSON, CANONICAL_MOCK_CSV, CANONICAL_MOCK_MD)
+
+SYNTHETIC_MOCK_EVIDENCE_CLASS = "SYNTHETIC_MOCK / NO_REAL_NETWORK_EVIDENCE"
+
 
 class ExperimentAuthorizationError(PermissionError):
     """108 koşuluk deney açık insan onayı olmadan çalıştırılamaz."""
@@ -153,7 +166,7 @@ def generate_mock_run_result(
             "validation_status": "TIMEOUT",
             "solver_status": "TIMEOUT",
             "proof_status": "NONE",
-            "evidence_class": "NONE",
+            "evidence_class": SYNTHETIC_MOCK_EVIDENCE_CLASS,
             "cost": None,
             "solver_wall_seconds": time_limit,
             "http_latency_ms": (time_limit + 0.5) * 1000.0,
@@ -162,10 +175,10 @@ def generate_mock_run_result(
             "timed_out": True,
             "error_code": "SOLVER_TIMEOUT",
             "memory_usage": "NOT_MEASURED",
-            "primary_measurement_client": "MOCK (synthetic failure injection)",
-            "http_latency_source": "mock",
-            "solver_time_source": "mock",
-            "memory_source": "mock",
+            "primary_measurement_client": "MOCK (synthetic failure injection; no real solver run)",
+            "http_latency_source": "synthetic mock dispatch",
+            "solver_time_source": "synthetic mock wall-clock",
+            "memory_source": "RLIMIT_AS 512 MiB enforced; marked NOT_MEASURED in mock mode",
         }
 
     if fail_injection == "500":
@@ -183,7 +196,7 @@ def generate_mock_run_result(
             "validation_status": "ERROR",
             "solver_status": "FAILED",
             "proof_status": "NONE",
-            "evidence_class": "NONE",
+            "evidence_class": SYNTHETIC_MOCK_EVIDENCE_CLASS,
             "cost": None,
             "solver_wall_seconds": None,
             "http_latency_ms": 10.0,
@@ -192,10 +205,10 @@ def generate_mock_run_result(
             "timed_out": False,
             "error_code": "HTTP_500",
             "memory_usage": "NOT_MEASURED",
-            "primary_measurement_client": "MOCK (synthetic failure injection)",
-            "http_latency_source": "mock",
-            "solver_time_source": "mock",
-            "memory_source": "mock",
+            "primary_measurement_client": "MOCK (synthetic failure injection; no real solver run)",
+            "http_latency_source": "synthetic mock dispatch",
+            "solver_time_source": "synthetic mock wall-clock",
+            "memory_source": "RLIMIT_AS 512 MiB enforced; marked NOT_MEASURED in mock mode",
         }
 
     # Sentetik gerçekçi maliyet ve süre üretimi
@@ -209,14 +222,12 @@ def generate_mock_run_result(
         cost = round(base_cost, 2)
         solver_status = "OPTIMAL"
         proof_status = "PROVEN_OPTIMAL"
-        evidence_class = "EXACT_MODEL_OPTIMAL"
         wall_sec = round(0.01 + (n_tasks / 100.0) * 0.05, 4)
     else:
         # LNS: Sezgisel çözüm (optimumdan biraz daha yüksek maliyet, PROVEN_OPTIMAL ASLA olamaz)
         cost = round(base_cost * 1.03 + (s_seed % 5), 2)
         solver_status = "FEASIBLE"
         proof_status = "NONE"
-        evidence_class = "HEURISTIC_FEASIBLE"
         wall_sec = round(0.02 + (n_tasks / 100.0) * 0.08, 4)
 
     return {
@@ -233,7 +244,7 @@ def generate_mock_run_result(
         "validation_status": "VALID",
         "solver_status": solver_status,
         "proof_status": proof_status,
-        "evidence_class": evidence_class,
+        "evidence_class": SYNTHETIC_MOCK_EVIDENCE_CLASS,
         "cost": cost,
         "solver_wall_seconds": wall_sec,
         "http_latency_ms": round(wall_sec * 1000.0 + 5.0, 2),
@@ -308,6 +319,7 @@ def run_108_benchmark(
             "experiment_id": "P6_S5_S2_CPSAT_ADAPTIVE_LNS_108_RUNS",
             "protocol": "P6/S5/S2 Controlled Scale Benchmark",
             "status": "MOCK_VERIFIED" if mock else "COMPLETED",
+            "evidence_class": SYNTHETIC_MOCK_EVIDENCE_CLASS if mock else "REAL_NETWORK_EVIDENCE",
             "scales": list(P6_S5_S2_SCALES),
             "difficulty_profiles": list(P6_S5_S2_PROFILES),
             "instance_seeds": list(P6_S5_S2_INSTANCE_SEEDS),
@@ -333,60 +345,246 @@ def run_108_benchmark(
     }
 
 
-def validate_108_matrix_integrity(benchmark_result: Dict[str, Any]) -> Dict[str, Any]:
-    """108 koşuluk deney sonuçlarının eksiksizlik, determinizm ve anti-elevation güvencelerini denetler."""
+def validate_108_matrix_integrity(
+    benchmark_result: Dict[str, Any],
+    require_execution_success: bool = True,
+) -> Dict[str, Any]:
+    """
+    108 koşuluk deney sonuçlarının eksiksizlik, determinizm, anti-elevation ve
+    yürütme başarısı güvencelerini denetler (S2-02).
+
+    İskelet Bütünlüğü (MOCK_VERIFIED):
+    - 108 koşunun tamamının mevcudiyeti.
+    - 27 tekil problem örneğinin metaveride bulunması.
+    - Beklenen 108 tekil (n, profil, instance_seed, solver_seed, solver) kombinasyonunun
+      eksiksiz ve tekrarsız olması.
+    - Her kaydın instance SHA-256 özetinin metadata ile ve kanonik üreteçle birebir eşleşmesi.
+    - Anti-elevation kontrolü (Adaptive LNS asla PROVEN_OPTIMAL olamaz).
+
+    Yürütme Başarısı (GERÇEK_DENEY_BAŞARI):
+    - status_code == 200, is_feasible is True, validation_status == "VALID",
+      timed_out is False, solver_status in ("OPTIMAL", "FEASIBLE").
+    - Hata enjeksiyonları veya başarısız koşular açıkça FAIL/NOT_RUN olarak sınıflandırılır.
+    """
     records = benchmark_result.get("records", [])
     metadata = benchmark_result.get("metadata", {})
+    is_mock = metadata.get("is_mock", False)
 
-    errors: List[str] = []
+    structural_errors: List[str] = []
+    execution_errors: List[str] = []
+    failed_runs: List[Dict[str, Any]] = []
 
+    # 1. Koşu sayısı denetimi
     if len(records) != 108:
-        errors.append(f"Beklenen 108 koşu, bulunan: {len(records)}")
+        structural_errors.append(f"Beklenen 108 koşu, bulunan: {len(records)}")
 
+    # 2. Tekil örnek sayısı denetimi
     instances = metadata.get("instances", {})
     if len(instances) != 27:
-        errors.append(f"Beklenen 27 tekil problem örneği, bulunan: {len(instances)}")
+        structural_errors.append(f"Beklenen 27 tekil problem örneği, bulunan: {len(instances)}")
 
-    # Eşleşen örnek doğrulaması: Her problem örneğinde 2 çözücü de aynı instance SHA-256'yı görmeli
+    # 3. 108 benzersiz kombinasyonun eksiksizliği ve tekrarsızlığı
+    expected_combinations = set()
+    for n in P6_S5_S2_SCALES:
+        for prof in P6_S5_S2_PROFILES:
+            for s_inst in P6_S5_S2_INSTANCE_SEEDS:
+                for s_solver in P6_S5_S2_SOLVER_SEEDS:
+                    for s_id, _ in P6_S5_S2_SOLVERS:
+                        expected_combinations.add((n, prof, s_inst, s_solver, s_id))
+
+    seen_combinations = set()
+    duplicate_combinations = set()
+
+    for r in records:
+        combo = (
+            r.get("n_tasks"),
+            r.get("difficulty_profile"),
+            r.get("instance_seed"),
+            r.get("solver_seed"),
+            r.get("solver"),
+        )
+        if combo in seen_combinations:
+            duplicate_combinations.add(combo)
+        seen_combinations.add(combo)
+
+    if duplicate_combinations:
+        structural_errors.append(
+            f"Tekrarlanan koşu kombinasyonu tespit edildi ({len(duplicate_combinations)} adet): {list(duplicate_combinations)[:3]}"
+        )
+
+    missing_combos = expected_combinations - seen_combinations
+    if missing_combos:
+        structural_errors.append(
+            f"Eksik koşu kombinasyonları ({len(missing_combos)} adet): {list(missing_combos)[:3]}"
+        )
+
+    unexpected_combos = seen_combinations - expected_combinations
+    if unexpected_combos:
+        structural_errors.append(
+            f"Beklenmeyen koşu kombinasyonları ({len(unexpected_combos)} adet): {list(unexpected_combos)[:3]}"
+        )
+
+    # 4. Metaveri ve Kanonik SHA-256 Eşitliği
+    for pid, inst_meta in instances.items():
+        n = inst_meta.get("n_tasks")
+        prof = inst_meta.get("profile")
+        s_inst = inst_meta.get("instance_seed")
+        meta_sha = inst_meta.get("sha256")
+        try:
+            canon_prob = make_cra_two_axis_problem(num_tasks=n, profile=prof, instance_seed=s_inst)
+            if canon_prob["sha256"] != meta_sha:
+                structural_errors.append(
+                    f"Metadata SHA uyumsuzluğu! {pid}: metadata={meta_sha} != kanonik={canon_prob['sha256']}"
+                )
+        except Exception as ex:
+            structural_errors.append(f"Kanonik problem doğrulama hatası {pid}: {ex}")
+
+    # 5. Koşu düzeyinde SHA ve Anti-elevation kontrolleri
     sha_by_instance: Dict[str, str] = {}
     runs_by_instance: Dict[str, List[Dict[str, Any]]] = {}
 
     for r in records:
-        pid = r["problem_id"]
-        sha = r["instance_sha256"]
+        pid = r.get("problem_id")
+        sha = r.get("instance_sha256")
+        run_idx = r.get("run_index")
+
+        if pid not in instances:
+            structural_errors.append(f"Koşu {run_idx}: Problem {pid} metadata içinde bulunamadı.")
+        elif instances[pid].get("sha256") != sha:
+            structural_errors.append(
+                f"Koşu {run_idx}: Record SHA-256 ile metadata SHA-256 eşleşmiyor ({pid}): {sha} != {instances[pid].get('sha256')}"
+            )
+
         if pid not in sha_by_instance:
             sha_by_instance[pid] = sha
         elif sha_by_instance[pid] != sha:
-            errors.append(f"Problem {pid} için SHA-256 uyumsuzluğu: {sha} != {sha_by_instance[pid]}")
+            structural_errors.append(f"Problem {pid} için koşular arası SHA-256 uyumsuzluğu: {sha} != {sha_by_instance[pid]}")
 
         runs_by_instance.setdefault(pid, []).append(r)
 
-        # Anti-elevation kontrolü
-        if "lns" in r["solver"] and r.get("proof_status") == "PROVEN_OPTIMAL":
-            errors.append(f"Anti-elevation ihlali! Koşu {r.get('run_index')}: {r['solver_label']} PROVEN_OPTIMAL olamaz.")
+        # Anti-elevation kontrolü: LNS asla PROVEN_OPTIMAL olamaz
+        if "lns" in str(r.get("solver")) and r.get("proof_status") == "PROVEN_OPTIMAL":
+            structural_errors.append(
+                f"Anti-elevation ihlali! Koşu {run_idx}: {r.get('solver_label')} PROVEN_OPTIMAL olamaz."
+            )
+
+        # 6. Yürütme Başarısı ve Hata Sınıflandırması
+        is_fail = False
+        fail_reasons: List[str] = []
+
+        if r.get("status_code") != 200:
+            is_fail = True
+            fail_reasons.append(f"status_code={r.get('status_code')}")
+        if r.get("timed_out") is True:
+            is_fail = True
+            fail_reasons.append("timed_out=True")
+        if r.get("is_feasible") is not True:
+            is_fail = True
+            fail_reasons.append(f"is_feasible={r.get('is_feasible')}")
+        if r.get("validation_status") != "VALID":
+            is_fail = True
+            fail_reasons.append(f"validation_status={r.get('validation_status')}")
+        if r.get("solver_status") not in ("OPTIMAL", "FEASIBLE"):
+            is_fail = True
+            fail_reasons.append(f"solver_status={r.get('solver_status')}")
+
+        if is_fail:
+            failed_runs.append({
+                "run_index": run_idx,
+                "problem_id": pid,
+                "solver": r.get("solver"),
+                "solver_seed": r.get("solver_seed"),
+                "status_code": r.get("status_code"),
+                "validation_status": r.get("validation_status"),
+                "solver_status": r.get("solver_status"),
+                "error_code": r.get("error_code") or "EXECUTION_FAILURE",
+                "timed_out": r.get("timed_out", False),
+                "classification": "FAIL/NOT_RUN",
+                "reasons": fail_reasons,
+            })
+            execution_errors.append(
+                f"Koşu {run_idx} ({pid}, {r.get('solver')}): {', '.join(fail_reasons)}"
+            )
 
     for pid, p_runs in runs_by_instance.items():
         if len(p_runs) != 4:
-            errors.append(f"Problem {pid} için beklenen 4 koşu (2 tohum x 2 çözücü), bulunan: {len(p_runs)}")
+            structural_errors.append(f"Problem {pid} için beklenen 4 koşu (2 tohum x 2 çözücü), bulunan: {len(p_runs)}")
+
+    # Genel Hatalar ve Statü Belirleme
+    if require_execution_success:
+        all_errors = structural_errors + execution_errors
+    else:
+        all_errors = structural_errors
+
+    structural_valid = len(structural_errors) == 0
+    execution_valid = len(failed_runs) == 0
+    overall_valid = len(all_errors) == 0
+
+    if not structural_valid:
+        verdict_status = "INVALID_STRUCTURE"
+    elif not execution_valid:
+        verdict_status = "FAIL"
+    else:
+        verdict_status = "MOCK_VERIFIED" if is_mock else "COMPLETED"
 
     return {
-        "valid": len(errors) == 0,
+        "valid": overall_valid,
+        "structural_valid": structural_valid,
+        "execution_valid": execution_valid,
+        "status": verdict_status,
+        "evidence_classification": SYNTHETIC_MOCK_EVIDENCE_CLASS if is_mock else "REAL_NETWORK_EVIDENCE",
         "total_runs": len(records),
         "total_instances": len(instances),
-        "errors": errors,
+        "success_count": len(records) - len(failed_runs),
+        "failed_count": len(failed_runs),
+        "failed_runs": failed_runs,
+        "errors": all_errors,
+        "structural_errors": structural_errors,
+        "execution_errors": execution_errors,
     }
 
 
 def save_108_reports(
     benchmark_result: Dict[str, Any],
     output_dir: Path,
+    allow_mock_overwrite_real: bool = False,
 ) -> Tuple[Path, Path, Path]:
-    """Sonuçları JSON, CSV ve Markdown formatlarında kaydeder."""
-    output_dir.mkdir(parents=True, exist_ok=True)
+    """
+    Sonuçları JSON, CSV ve Markdown formatlarında kaydeder.
 
-    json_path = output_dir / "p6_s5_s2_108_benchmark.json"
-    csv_path = output_dir / "p6_s5_s2_108_benchmark.csv"
-    md_path = output_dir / "p6_s5_s2_108_benchmark.md"
+    Güvenlik ve Ayrım Kuralı (S2-01):
+    - Sentetik mock verileri (*is_mock=True*) daima *_mock.{json,csv,md} adları altında kaydedilir.
+    - Hiçbir mock çağrısı gerçek kanonik deney dosyalarını (p6_s5_s2_108_benchmark.{json,csv,md}) ezemez!
+    - Kanonik dosyaların bulunduğu bir dizine mock kaydı yapılmaya çalışılırsa fail-closed ValueError fırlatılır.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    metadata = benchmark_result.get("metadata", {})
+    is_mock = metadata.get("is_mock", False)
+
+    if is_mock:
+        json_name = CANONICAL_MOCK_JSON
+        csv_name = CANONICAL_MOCK_CSV
+        md_name = CANONICAL_MOCK_MD
+
+        # Kanonik gerçek dosya koruması
+        canonical_conflicts = [
+            output_dir / f for f in CANONICAL_REAL_FILENAMES if (output_dir / f).exists()
+        ]
+        if canonical_conflicts and not allow_mock_overwrite_real:
+            raise ValueError(
+                f"Güvenlik İhlali (S2-01): Sentetik mock verileri kanonik gerçek deney dosyalarının "
+                f"bulunduğu dizine yazılarak gerçek kanıtları ezemez!\n"
+                f"Çakışan gerçek kanıtlar: {[c.name for c in canonical_conflicts]}\n"
+                f"Mock verilerini ayrı bir dizinde (örn. reports/mock/) saklayın."
+            )
+    else:
+        json_name = CANONICAL_REAL_JSON
+        csv_name = CANONICAL_REAL_CSV
+        md_name = CANONICAL_REAL_MD
+
+    json_path = output_dir / json_name
+    csv_path = output_dir / csv_name
+    md_path = output_dir / md_name
 
     # 1. JSON
     with open(json_path, "w", encoding="utf-8") as f:
@@ -403,10 +601,18 @@ def save_108_reports(
                 writer.writerow(r)
 
     # 3. MD
-    metadata = benchmark_result.get("metadata", {})
     with open(md_path, "w", encoding="utf-8") as f:
-        f.write("# QIT P6/S5/S2 — 108 Koşuluk Karşılaştırma Raporu\n\n")
+        if is_mock:
+            f.write("# QIT P6/S5/S2 — 108 Koşuluk Sentetik Mock Simülasyon Raporu\n\n")
+            f.write("> [!WARNING] SENTETİK MOCK RAPORU — NO REAL NETWORK EVIDENCE\n")
+            f.write("> Bu dosyadaki tüm sonuçlar deterministik sentetik mock üreteci tarafından simüle edilmiştir.\n")
+            f.write("> Gerçek çözücü, gerçek HTTP çağrısı veya ağ benchmark'ı ÇALIŞTIRILMAMIŞTIR.\n")
+            f.write("> Bu dosya kanonik gerçek deney sonucu yerine geçemez.\n\n")
+        else:
+            f.write("# QIT P6/S5/S2 — 108 Koşuluk Karşılaştırma Raporu\n\n")
+
         f.write(f"- **Durum:** {metadata.get('status')}\n")
+        f.write(f"- **Kanıt Sınıfı:** {metadata.get('evidence_class', 'UNKNOWN')}\n")
         f.write(f"- **Toplam Koşu:** {len(records)}\n")
         f.write(f"- **Tekil Örnek Sayısı:** {metadata.get('total_instances')}\n")
         f.write(f"- **Ölçekler:** {metadata.get('scales')}\n")
@@ -427,7 +633,7 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="Yalnız matris ve örnekleri listele, çözme")
     parser.add_argument("--mock", action="store_true", help="Sentetik mock çözücü sonuçlarıyla 108 koşuyu simüle et")
     parser.add_argument("--authorize-run", action="store_true", help="Gerçek deney çalıştırma izni (yalnız insan onayı)")
-    parser.add_argument("--output-dir", type=str, default=str(REPO_ROOT / "reports"), help="Rapor çıktı dizini")
+    parser.add_argument("--output-dir", type=str, default=None, help="Rapor çıktı dizini (mock için varsayılan reports/mock, gerçek için reports)")
     parser.add_argument("--time-limit", type=float, default=5.0, help="Çözücü süre limiti (saniye)")
 
     args = parser.parse_args()
@@ -460,7 +666,7 @@ def main() -> int:
             print(f"[HATA] Matris doğrulama başarısız: {gate['errors']}", file=sys.stderr)
             return 1
 
-        out_dir = Path(args.output_dir)
+        out_dir = Path(args.output_dir) if args.output_dir else (REPO_ROOT / "reports" / "mock")
         save_108_reports(result, out_dir)
         print(f"[OK] 108 koşu mock simülasyonu başarıyla tamamlandı ve raporlar kaydedildi: {out_dir}")
         return 0

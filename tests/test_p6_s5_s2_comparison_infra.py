@@ -64,6 +64,13 @@ from qit_solver.p6_s5_generator import (
     make_negative_small_cra_problem,
 )
 from scripts.run_p6_s5_cpsat_lns_108 import (
+    CANONICAL_MOCK_CSV,
+    CANONICAL_MOCK_JSON,
+    CANONICAL_MOCK_MD,
+    CANONICAL_REAL_CSV,
+    CANONICAL_REAL_JSON,
+    CANONICAL_REAL_MD,
+    SYNTHETIC_MOCK_EVIDENCE_CLASS,
     ExperimentAuthorizationError,
     build_108_experiment_plan,
     generate_mock_run_result,
@@ -293,31 +300,38 @@ def test_cli_blocks_execution_without_flags():
 
 
 # ============================================================================
-# 7. Mock Simülasyonu, Deterministik 108 Koşu ve Rapor Bütünlüğü
+# 7. Mock Simülasyonu, Deterministik 108 Koşu ve Rapor Bütünlüğü (S2-01 & S2-02)
 # ============================================================================
 
 def test_mock_run_108_benchmark_all_records_valid(tmp_path: Path):
     """
     Mock modunda 108 koşunun tamamı sentetik verilerle yürütülmeli;
     hiçbir gerçek çözücü çalıştırılmamalıdır.
+    Tüm kayıtlar açıkça SYNTHETIC_MOCK / NO_REAL_NETWORK_EVIDENCE sınıfına bağlanmalıdır.
     """
     res = run_108_benchmark(mock=True, time_limit=5.0)
     records = res["records"]
     assert len(records) == 108
 
-    # Matris bütünlüğü doğrulaması
+    # Matris bütünlüğü ve yürütme doğrulaması
     gate = validate_108_matrix_integrity(res)
     assert gate["valid"] is True, f"Doğrulama kapısı başarısız: {gate['errors']}"
+    assert gate["structural_valid"] is True
+    assert gate["execution_valid"] is True
+    assert gate["status"] == "MOCK_VERIFIED"
+    assert gate["evidence_classification"] == SYNTHETIC_MOCK_EVIDENCE_CLASS
     assert gate["total_runs"] == 108
     assert gate["total_instances"] == 27
+    assert gate["failed_count"] == 0
 
-    # Anti-elevation kontrolü: Adaptive LNS ASLA PROVEN_OPTIMAL olamaz
+    # Anti-elevation kontrolü ve kanıt sınıfı kontrolü
     for r in records:
         assert r["status_code"] == 200
         assert r["is_feasible"] is True
         assert r["validation_status"] == "VALID"
         assert r["cost"] is not None and r["cost"] > 0
         assert r["timed_out"] is False
+        assert r["evidence_class"] == SYNTHETIC_MOCK_EVIDENCE_CLASS
 
         if r["solver"] == CP_SAT_SOLVER_ID:
             assert r["solver_status"] == "OPTIMAL"
@@ -327,8 +341,11 @@ def test_mock_run_108_benchmark_all_records_valid(tmp_path: Path):
             assert r["proof_status"] == "NONE"
             assert r["proof_status"] != "PROVEN_OPTIMAL"
 
-    # Rapor kaydetme testi
+    # Rapor kaydetme testi: Mock verileri *_mock adları altında kaydedilmeli
     json_path, csv_path, md_path = save_108_reports(res, tmp_path)
+    assert json_path.name == CANONICAL_MOCK_JSON
+    assert csv_path.name == CANONICAL_MOCK_CSV
+    assert md_path.name == CANONICAL_MOCK_MD
     assert json_path.exists()
     assert csv_path.exists()
     assert md_path.exists()
@@ -337,12 +354,25 @@ def test_mock_run_108_benchmark_all_records_valid(tmp_path: Path):
     with open(csv_path, encoding="utf-8") as f:
         csv_lines = list(csv.reader(f))
         assert len(csv_lines) == 109
+        # CSV içinde evidence_class sütununu doğrula
+        header = csv_lines[0]
+        ev_idx = header.index("evidence_class")
+        for row in csv_lines[1:]:
+            assert row[ev_idx] == SYNTHETIC_MOCK_EVIDENCE_CLASS
 
     # JSON yapısı kontrolü
     with open(json_path, encoding="utf-8") as f:
         data = json.load(f)
         assert len(data["records"]) == 108
         assert data["metadata"]["total_instances"] == 27
+        assert data["metadata"]["is_mock"] is True
+        assert data["metadata"]["evidence_class"] == SYNTHETIC_MOCK_EVIDENCE_CLASS
+
+    # MD uyarısı kontrolü
+    with open(md_path, encoding="utf-8") as f:
+        md_text = f.read()
+        assert "SENTETİK MOCK RAPORU — NO REAL NETWORK EVIDENCE" in md_text
+        assert SYNTHETIC_MOCK_EVIDENCE_CLASS in md_text
 
 
 def test_anti_elevation_violation_caught_by_integrity_gate():
@@ -356,11 +386,12 @@ def test_anti_elevation_violation_caught_by_integrity_gate():
 
     gate = validate_108_matrix_integrity(res)
     assert gate["valid"] is False
+    assert gate["structural_valid"] is False
     assert any("Anti-elevation ihlali" in err for err in gate["errors"])
 
 
 def test_mock_failure_injection_handling():
-    """Hata durumları (timeout, HTTP 500) düzgün yakalanmalı ve sınıflandırılmalıdır."""
+    """Hata durumları (timeout, HTTP 500) düzgün yakalanmalı, FAIL/NOT_RUN olarak sınıflandırılmalı ve kapıdan geçmemelidir."""
     # Koşu 1: timeout, Koşu 2: 500
     res = run_108_benchmark(mock=True, fail_injection_map={1: "timeout", 2: "500"})
     r1 = res["records"][0]
@@ -370,8 +401,161 @@ def test_mock_failure_injection_handling():
     assert r1["timed_out"] is True
     assert r1["is_feasible"] is False
     assert r1["error_code"] == "SOLVER_TIMEOUT"
+    assert r1["evidence_class"] == SYNTHETIC_MOCK_EVIDENCE_CLASS
 
     assert r2["status_code"] == 500
     assert r2["timed_out"] is False
     assert r2["is_feasible"] is False
     assert r2["error_code"] == "HTTP_500"
+    assert r2["evidence_class"] == SYNTHETIC_MOCK_EVIDENCE_CLASS
+
+    # S2-02 Güvencesi: Hata enjeksiyonlu sonuçlar kapıdan GEÇMEMELİDİR
+    gate = validate_108_matrix_integrity(res)
+    assert gate["valid"] is False
+    assert gate["structural_valid"] is True  # Matris iskeleti 108 koşu olarak tam
+    assert gate["execution_valid"] is False  # Koşular başarısız
+    assert gate["status"] == "FAIL"
+    assert gate["failed_count"] == 2
+    assert gate["success_count"] == 106
+    assert len(gate["failed_runs"]) == 2
+    assert gate["failed_runs"][0]["classification"] == "FAIL/NOT_RUN"
+    assert gate["failed_runs"][1]["classification"] == "FAIL/NOT_RUN"
+    assert gate["failed_runs"][0]["run_index"] == 1
+    assert gate["failed_runs"][1]["run_index"] == 2
+
+
+# ============================================================================
+# 8. S2-01 ve S2-02 Hedefli Sentetik Mutasyon ve Deterministik Koruma Testleri
+# ============================================================================
+
+def test_integrity_gate_rejects_duplicate_combination_mutation():
+    """S2-02: Tekrarlanan solver veya solver_seed koşuları kapı tarafından tespit edilip reddedilmelidir."""
+    res = run_108_benchmark(mock=True)
+    # Mutasyon: İkinci kaydı birinci kaydın çözücü/tohum kombinasyonuna dönüştür (çiftleme)
+    res["records"][1]["solver"] = res["records"][0]["solver"]
+    res["records"][1]["solver_seed"] = res["records"][0]["solver_seed"]
+
+    gate = validate_108_matrix_integrity(res)
+    assert gate["valid"] is False
+    assert gate["structural_valid"] is False
+    assert any("Tekrarlanan koşu kombinasyonu" in err for err in gate["structural_errors"])
+    assert any("Eksik koşu kombinasyonları" in err for err in gate["structural_errors"])
+
+
+def test_integrity_gate_rejects_missing_combination_mutation():
+    """S2-02: Eksik veya geçersiz bir kombinasyon kapı tarafından tespit edilip reddedilmelidir."""
+    res = run_108_benchmark(mock=True)
+    # Mutasyon: Geçersiz tohum (beklenmeyen kombinasyon, eksik kalan kombinasyon)
+    res["records"][0]["solver_seed"] = 9999
+
+    gate = validate_108_matrix_integrity(res)
+    assert gate["valid"] is False
+    assert gate["structural_valid"] is False
+    assert any("Beklenmeyen koşu kombinasyonları" in err for err in gate["structural_errors"])
+    assert any("Eksik koşu kombinasyonları" in err for err in gate["structural_errors"])
+
+
+def test_integrity_gate_rejects_record_sha_mismatch_mutation():
+    """S2-02: Kayıttaki instance SHA-256 metadata ile uyuşmazsa kapı reddetmelidir."""
+    res = run_108_benchmark(mock=True)
+    # Mutasyon: Kaydın instance_sha256 değerini tahrif et
+    res["records"][0]["instance_sha256"] = "deadbeef" * 8
+
+    gate = validate_108_matrix_integrity(res)
+    assert gate["valid"] is False
+    assert gate["structural_valid"] is False
+    assert any("Record SHA-256 ile metadata SHA-256 eşleşmiyor" in err for err in gate["structural_errors"])
+
+
+def test_integrity_gate_rejects_metadata_sha_tampering_mutation():
+    """S2-02: Metaverideki instance SHA-256 kanonik problem ile uyuşmazsa kapı reddetmelidir."""
+    res = run_108_benchmark(mock=True)
+    first_pid = list(res["metadata"]["instances"].keys())[0]
+    res["metadata"]["instances"][first_pid]["sha256"] = "badhash" * 9
+
+    gate = validate_108_matrix_integrity(res)
+    assert gate["valid"] is False
+    assert gate["structural_valid"] is False
+    assert any("Metadata SHA uyumsuzluğu" in err for err in gate["structural_errors"])
+
+
+def test_save_108_reports_protects_canonical_real_evidence_files(tmp_path: Path):
+    """
+    S2-01: Mock verilerinin kanonik gerçek deney dosyalarını (p6_s5_s2_108_benchmark.*)
+    ezmesi katı şekilde engellenmelidir.
+    """
+    res = run_108_benchmark(mock=True)
+
+    # Hedef dizinde sahte gerçek kanıt dosyası oluştur
+    real_file = tmp_path / CANONICAL_REAL_JSON
+    real_file.write_text('{"real_canonical_evidence": true}', encoding="utf-8")
+
+    # Mock kaydı yapılmak istendiğinde fail-closed ValueError fırlatılmalıdır
+    with pytest.raises(ValueError, match="Güvenlik İhlali \\(S2-01\\)"):
+        save_108_reports(res, tmp_path)
+
+    # Gerçek dosya içeriğinin bozulmadığını doğrula
+    assert json.loads(real_file.read_text(encoding="utf-8")) == {"real_canonical_evidence": True}
+
+
+def test_cli_mock_uses_mock_dir_and_mock_filenames(tmp_path: Path):
+    """S2-01: CLI --mock çağrıldığında *_mock.* dosyaları oluşturulmalı, kanonik gerçek dosya adları kullanılmamalıdır."""
+    mock_out = tmp_path / "mock_test_dir"
+    cmd = [
+        sys.executable,
+        "scripts/run_p6_s5_cpsat_lns_108.py",
+        "--mock",
+        "--output-dir",
+        str(mock_out),
+    ]
+    res = subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=str(Path(__file__).resolve().parent.parent),
+    )
+    assert res.returncode == 0
+    assert (mock_out / CANONICAL_MOCK_JSON).exists()
+    assert (mock_out / CANONICAL_MOCK_CSV).exists()
+    assert (mock_out / CANONICAL_MOCK_MD).exists()
+    # Gerçek kanonik dosyaların oluşmadığını doğrula
+    assert not (mock_out / CANONICAL_REAL_JSON).exists()
+    assert not (mock_out / CANONICAL_REAL_CSV).exists()
+    assert not (mock_out / CANONICAL_REAL_MD).exists()
+
+
+def test_all_mock_records_have_synthetic_mock_evidence_class():
+    """S2-01: Mock simülasyonundaki 108 kaydın tamamı SYNTHETIC_MOCK_EVIDENCE_CLASS etiketine sahip olmalıdır."""
+    res = run_108_benchmark(mock=True)
+    assert res["metadata"]["evidence_class"] == SYNTHETIC_MOCK_EVIDENCE_CLASS
+    for idx, r in enumerate(res["records"], start=1):
+        assert r["evidence_class"] == SYNTHETIC_MOCK_EVIDENCE_CLASS, f"Koşu {idx} kanıt sınıfı hatalı: {r.get('evidence_class')}"
+
+
+def test_save_108_reports_real_run_names_preserved(tmp_path: Path):
+    """S2-01: Gerçek (mock olmayan) koşu sonuçları kanonik dosya adlarıyla kaydedilir."""
+    plan = build_108_experiment_plan()
+    dummy_real_result = {
+        "metadata": {
+            "status": "COMPLETED",
+            "is_mock": False,
+            "evidence_class": "REAL_NETWORK_EVIDENCE",
+            "total_instances": plan["total_instances"],
+            "instances": plan["instances"],
+        },
+        "records": [
+            {
+                "run_index": 1,
+                "problem_id": "test",
+                "evidence_class": "REAL_NETWORK_EVIDENCE",
+            }
+        ],
+    }
+    j, c, m = save_108_reports(dummy_real_result, tmp_path)
+    assert j.name == CANONICAL_REAL_JSON
+    assert c.name == CANONICAL_REAL_CSV
+    assert m.name == CANONICAL_REAL_MD
+    assert j.exists()
+    assert c.exists()
+    assert m.exists()

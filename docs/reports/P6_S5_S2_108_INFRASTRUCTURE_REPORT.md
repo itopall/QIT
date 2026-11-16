@@ -112,27 +112,33 @@ Aşağıdaki 27 tekil problem örneği `qit_solver.p6_s5_generator.compute_probl
 
 ---
 
-## 5. Güvenlik Kapısı ve Yetkilendirme Mekanizması
+## 5. Güvenlik Kapısı, Kanıt İzolasyonu ve Yetkilendirme Mekanizması
 
-`scripts/run_p6_s5_cpsat_lns_108.py` yürütücüsü katı bir güvenlik kilidi içerir:
+`scripts/run_p6_s5_cpsat_lns_108.py` yürütücüsü ve doğrulama kapısı aşağıdaki katı güvenlik kontrollerini içerir:
 
 1. **Açık İnsan Onayı Kilidi:**
    - Script doğrudan veya `mock=False` ile çağrıldığında, `--authorize-run` parametresi verilmemişse `ExperimentAuthorizationError` fırlatır ve kod 2 ile sonlanır.
    - Ajanlar insan onayı olmadan deneyi başlatamaz.
 2. **Kuru Çalışma Modu (`--dry-run`):**
    - Hiçbir çözücü çalıştırmadan 108 matris planını ve 27 örneğin SHA-256 özetlerini doğrular ve listeler.
-3. **Sentetik Mock Modu (`--mock`):**
-   - 108 koşunun tamamını sentetik deterministik mock sonuçlarıyla icra eder (<0.1 saniye).
-   - Rapor formatlarını (JSON, CSV, MD), satır sayılarını (109 CSV satırı) ve kapı doğrulamalarını test eder.
+3. **Sentetik Mock Modu ve Kanıt İzolasyonu (S2-01 Güvencesi):**
+   - Mock sonuçları varsayılan olarak ayrı dizine (`reports/mock/`) ve belirgin adlar altında (`p6_s5_s2_108_benchmark_mock.{json,csv,md}`) kaydedilir.
+   - Tüm JSON/CSV/MD kayıtları açıkça `SYNTHETIC_MOCK / NO_REAL_NETWORK_EVIDENCE` sınıfına bağlanır.
+   - `save_108_reports` fonksiyonu, hedef dizinde gerçek kanonik deney dosyaları (`p6_s5_s2_108_benchmark.{json,csv,md}`) mevcutsa mock verilerinin bu dosyaları ezmesini fail-closed `ValueError` ile engeller.
+4. **108 Matris Bütünlük ve Yürütme Kapısı (S2-02 Güvencesi):**
+   - `validate_108_matrix_integrity` kapısı iki kademeli denetim yürütür:
+     * **İskelet Bütünlüğü (`structural_valid`):** 108 tekil (ölçek, profil, problem tohumu, çözücü tohumu, çözücü) kombinasyonunun eksiksizliği, hiçbir kombinasyonun çiftlenmemesi veya eksik kalmaması, her koşudaki `instance_sha256` ile metadata'daki SHA'nın ve kanonik problem özetinin tam eşitliği, Adaptive LNS anti-elevation kontrolü.
+     * **Yürütme Başarısı (`execution_valid`):** Tüm 108 koşunun `status_code == 200`, `validation_status == "VALID"`, `is_feasible == True`, `timed_out == False` olması.
+     * Hata enjeksiyonları (500, timeout) açıkça `FAIL/NOT_RUN` olarak sınıflandırılır ve başarılı kanıt muamelesi görmez; kapı `valid: False` ve `status: "FAIL"` üretir.
 
 ---
 
 ## 6. Otomatik Test Paketi ve Regresyon Kanıtları
 
-Yapılan değişiklikler iki kademeli test paketiyle tam olarak doğrulanmıştır:
+Yapılan değişiklikler hedefli deterministik mutasyon testleri ve regresyon paketleriyle tam olarak doğrulanmıştır:
 
-### A. Yeni P6/S5/S2 Altyapı Test Paketi (`tests/test_p6_s5_s2_comparison_infra.py`):
-**17 passed (17/17 PASS)**
+### A. Yeni P6/S5/S2 Altyapı ve İnceleme Test Paketi (`tests/test_p6_s5_s2_comparison_infra.py`):
+**25 passed (25/25 PASS)**
 - `test_108_matrix_dimensions_and_completeness`: 108 koşu, 3 ölçek, 3 profil, 3 tohum, 2 çözücü tohumu, 2 çözücü (PASS).
 - `test_27_unique_problem_instances_generated`: 27 tekil problem_id ve 27 tekil SHA-256 (PASS).
 - `test_heterogeneous_bottleneck_determinism`: Yeni profilde aynı tohumda deterministik SHA-256 (PASS).
@@ -147,14 +153,22 @@ Yapılan değişiklikler iki kademeli test paketiyle tam olarak doğrulanmışt�
 - `test_experiment_safety_guard_blocks_unauthorized_execution`: İnsan onayı olmadan çalıştırmanın engellenmesi (PASS).
 - `test_cli_dry_run_flag_exits_cleanly`: `--dry-run` başarılı çıkış (PASS).
 - `test_cli_blocks_execution_without_flags`: Bayraksız çalıştırmanın kod 2 ile engellenmesi (PASS).
-- `test_mock_run_108_benchmark_all_records_valid`: 108 koşu mock yürütmesi ve rapor kaydı (PASS).
+- `test_mock_run_108_benchmark_all_records_valid`: 108 koşu mock yürütmesi, rapor kaydı ve kanıt sınıfı kontrolü (PASS).
 - `test_anti_elevation_violation_caught_by_integrity_gate`: LNS PROVEN_OPTIMAL ihlalinin yakalanması (PASS).
-- `test_mock_failure_injection_handling`: Sentetik timeout/500 hata eşleme ve izolasyonu (PASS).
+- `test_mock_failure_injection_handling`: Sentetik timeout/500 hatanın FAIL/NOT_RUN sınıflandırılması ve kapı reddi (PASS).
+- `test_integrity_gate_rejects_duplicate_combination_mutation`: Tekrarlanan solver/solver_seed mutasyonunun reddi [S2-02] (PASS).
+- `test_integrity_gate_rejects_missing_combination_mutation`: Eksik/geçersiz kombinasyon mutasyonunun reddi [S2-02] (PASS).
+- `test_integrity_gate_rejects_record_sha_mismatch_mutation`: Koşu SHA uyumsuzluk mutasyonunun reddi [S2-02] (PASS).
+- `test_integrity_gate_rejects_metadata_sha_tampering_mutation`: Metadata SHA tahrifat mutasyonunun reddi [S2-02] (PASS).
+- `test_save_108_reports_protects_canonical_real_evidence_files`: Gerçek kanıt dosyalarının mock ile ezilmesinin engellenmesi [S2-01] (PASS).
+- `test_cli_mock_uses_mock_dir_and_mock_filenames`: CLI mock çalıştırmasının `*_mock.*` dosyaları üretmesi [S2-01] (PASS).
+- `test_all_mock_records_have_synthetic_mock_evidence_class`: 108 mock kaydının tamamında kanıt sınıfı [S2-01] (PASS).
+- `test_save_108_reports_real_run_names_preserved`: Gerçek deney kayıtlarının kanonik adlarla korunması (PASS).
 
 ### B. Birleşik P6 Regresyon Paketi:
 - `tests/test_p6_s5_generator_smoke.py`: **27/27 PASS**
-- `tests/test_p6_s5_s2_comparison_infra.py`: **17/17 PASS**
-- **Tüm P6 Testleri (S1–S5):** **103 passed (103/103 PASS)**
+- `tests/test_p6_s5_s2_comparison_infra.py`: **25/25 PASS**
+- **Tüm P6 Testleri (S1–S5):** **111 passed (111/111 PASS)**
 
 ---
 
