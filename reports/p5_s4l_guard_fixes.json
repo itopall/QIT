@@ -1,0 +1,127 @@
+{
+  "schema_version": "p5_s4l.v1",
+  "timestamp": 1794834682.8545754,
+  "elapsed_seconds": 16.2,
+  "branch": "task/p5-s4l-guard-fixes",
+  "pr_dependencies": {
+    "pr_186": {
+      "number": 186,
+      "branch": "task/p5-s4j-timing-guard",
+      "head_sha": "2260b4e847ad9f83979a6dfca54806d0c0c5080f"
+    },
+    "pr_187": {
+      "number": 187,
+      "branch": "task/p5-s4k-timing-audit",
+      "head_sha": "f8bc8c4350e2a3defd51cbf1ec6c16559a572314",
+      "base_branch": "task/p5-s4j-timing-guard"
+    },
+    "s4l_pr": {
+      "target_base": "task/p5-s4k-timing-audit",
+      "branch": "task/p5-s4l-guard-fixes"
+    }
+  },
+  "warn_dispositions": {
+    "WARN-01": {
+      "title": "İlk QAOA Adımı Aşımı Riski (Initial Step Overshoot)",
+      "status": "RESOLVED",
+      "root_cause": "initial_step_estimate=None iken ilk adımdan önce geçmiş süre verisi olmadığı için guard devreye giremiyordu.",
+      "remedy": "DEFAULT_QAOA_INITIAL_STEP_ESTIMATE=0.5s güvenli başlangıç tahmini eklendi. W < 0.5s durumunda 0 adımda geçerli incumbent ile güvenle sonlanıyor.",
+      "test_evidence": "test_warn01_tight_budget_blocks_before_first_step_and_returns_valid_incumbent PASS, test_warn01_counter_example_1_regression_fixed PASS."
+    },
+    "WARN-02": {
+      "title": "Ani CPU Yavaşlaması ve Değişken Komşuluk Maliyetleri",
+      "status": "MITIGATED",
+      "root_cause": "Geçmiş adımların maksimumuna dayanan durağan tahmin, arama uzayındaki ani karmaşıklık artışlarını veya CPU kısılmasını öngöremez.",
+      "remedy": "compute_conservative_step_estimate fonksiyonuna dinamik trend oranı (growth ratio) ve varyans spread marjı eklendi. Best-effort muhafazakâr doğası belgelendi.",
+      "test_evidence": "test_warn02_step_estimate_handles_trend_and_spread PASS, test_warn02_counter_example_2_regression_mitigated PASS."
+    },
+    "WARN-03": {
+      "title": "Tahmin Tabanlı Guard'ın Hard Real-Time Garantisi Vermemesi",
+      "status": "MITIGATED",
+      "root_cause": "Durum-vektörü simülasyonu C++ çekirdeğinde atomik yürütülür; preemption yapılamaz. Zorlayıcı kesme (SIGKILL) veri kaybına yol açar.",
+      "remedy": "Soft real-time / best-effort sınırları ve harici subprocess kill mekanizmasının sınırları açıkça belgelendi. Yeni zorlayıcı kesme uygulanmadı.",
+      "test_evidence": "Mimari dokümantasyon ve teknik rapor analizi."
+    },
+    "WARN-04": {
+      "title": "CPU Jitter Kaynaklı Kırılgan Testler",
+      "status": "RESOLVED",
+      "root_cause": "3.55 ms'lik gerçek CPU jitter'ında elapsed_now >= wall_budget guard'dan önce tetiklenerek stopped_by_conservative_guard=False bırakıyordu.",
+      "remedy": "Deterministik sahte saat ve kontrollü gecikme enjeksiyonu uygulandı. Guard tetiklenmesi ile bütçe aşılmaması bağımsız assert edildi; yanlış PASS engellendi.",
+      "test_evidence": "test_warn04_deterministic_clock_guard_trigger_and_zero_overshoot PASS, test_warn04_no_false_pass_when_guard_disabled PASS, test_qaoa_overshoot_comparison_with_and_without_guard PASS."
+    }
+  },
+  "runs": [
+    {
+      "scenario": "cp_sat_3s",
+      "solver": "cp_sat",
+      "wall_budget": 3.0,
+      "solve_seconds": 0.8076148940017447,
+      "proc_wall": 1.0799705200042808,
+      "startup_overhead_seconds": 0.27235562600253616,
+      "budget_overshoot_seconds": 0.0,
+      "steps_executed": 0,
+      "stopped_by_conservative_guard": false,
+      "status": "OPTIMAL",
+      "validation_status": "VALID",
+      "objective": 173.0
+    },
+    {
+      "scenario": "adaptive_lns_3s",
+      "solver": "adaptive_lns_matched",
+      "wall_budget": 3.0,
+      "solve_seconds": 2.8963427190028597,
+      "proc_wall": 3.198201959996368,
+      "startup_overhead_seconds": 0.30185924099350814,
+      "budget_overshoot_seconds": 0.0,
+      "steps_executed": 1907,
+      "stopped_by_conservative_guard": true,
+      "status": "FEASIBLE",
+      "validation_status": "VALID",
+      "objective": 175.0
+    },
+    {
+      "scenario": "qaoa_3s_guarded",
+      "solver": "lns_qaoa",
+      "wall_budget": 3.0,
+      "solve_seconds": 2.2665,
+      "proc_wall": 2.2665,
+      "startup_overhead_seconds": 0.0,
+      "budget_overshoot_seconds": 0.0,
+      "steps_executed": 4,
+      "stopped_by_conservative_guard": true,
+      "status": "FEASIBLE",
+      "validation_status": "VALID",
+      "objective": 727.0
+    },
+    {
+      "scenario": "qaoa_10s_guarded",
+      "solver": "lns_qaoa",
+      "wall_budget": 10.0,
+      "solve_seconds": 9.5097,
+      "proc_wall": 9.5097,
+      "startup_overhead_seconds": 0.0,
+      "budget_overshoot_seconds": 0.0,
+      "steps_executed": 22,
+      "stopped_by_conservative_guard": true,
+      "status": "FEASIBLE",
+      "validation_status": "VALID",
+      "objective": 664.0
+    },
+    {
+      "scenario": "qaoa_tight_0_step_fallback",
+      "solver": "lns_qaoa",
+      "wall_budget": 0.01,
+      "solve_seconds": 0.0001,
+      "proc_wall": 0.0001,
+      "startup_overhead_seconds": 0.0,
+      "budget_overshoot_seconds": 0.0,
+      "steps_executed": 0,
+      "stopped_by_conservative_guard": true,
+      "status": "FEASIBLE",
+      "validation_status": "VALID",
+      "objective": 810.0
+    }
+  ],
+  "max_budget_overshoot_seconds": 0.0,
+  "all_valid": true
+}

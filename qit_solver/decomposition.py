@@ -768,6 +768,53 @@ def select_neighborhoods(
     return neighborhoods[:budget]
 
 
+DEFAULT_QAOA_INITIAL_STEP_ESTIMATE: float = 0.5
+
+
+def compute_conservative_step_estimate(
+    step_durations: Sequence[float],
+    safety_margin: float = 1.15,
+) -> float:
+    """Compute conservative estimate for the next step duration.
+
+    Considers:
+    1. Maximum observed step duration so far (worst-case empirical baseline).
+    2. Base safety multiplier (safety_margin >= 1.0 clamped).
+    3. Step duration dynamics / trend: When recent steps exhibit an increasing
+       trend (e.g. step_durations[-1] > step_durations[-2]), an adaptive scale factor
+       is applied to account for growing neighborhood complexity or CPU throttling.
+    4. Step duration variability: A fraction of the spread (max - min) is incorporated
+       to guard against non-stationary latency spikes.
+
+    NOTE ON SCIENTIFIC LIMITATION (WARN-02 / WARN-03):
+    This function provides an empirical, best-effort conservative prediction. It does
+    NOT guarantee hard real-time execution boundaries. Unseen neighborhood complexity
+    spikes or severe operating system CPU throttling / stalls cannot be mathematically
+    preempted prior to step execution without interrupting running atomic C++ kernels.
+    """
+    if not step_durations:
+        return 0.0
+
+    max_d = max(step_durations)
+    base_margin = max(1.0, safety_margin)
+    est = max_d * base_margin
+
+    if len(step_durations) >= 2:
+        prev_d = step_durations[-2]
+        curr_d = step_durations[-1]
+        if prev_d > 0 and curr_d > prev_d:
+            # Positive trend: scale proportionally, capped at 1.5x
+            trend_ratio = min(1.5, curr_d / prev_d)
+            trend_est = curr_d * base_margin * trend_ratio
+            est = max(est, trend_est)
+
+        spread = max_d - min(step_durations)
+        if spread > 0:
+            est = max(est, curr_d * base_margin + 0.25 * spread)
+
+    return est
+
+
 def run_adaptive_decomposition_harness(
     problem: ResourceAllocationProblem,
     initial_incumbent: Mapping[str, str],
@@ -878,16 +925,20 @@ def run_adaptive_decomposition_harness(
                 break
             remaining_budget = wall_budget - elapsed_now
             if conservative_step_guard:
+                eff_initial_estimate = initial_step_estimate
+                if eff_initial_estimate is None and solver_type == "qaoa":
+                    eff_initial_estimate = DEFAULT_QAOA_INITIAL_STEP_ESTIMATE
+
                 if step_durations:
-                    est_next = max(step_durations) * max(1.0, safety_margin)
+                    est_next = compute_conservative_step_estimate(step_durations, safety_margin)
                     last_step_estimate_seconds = est_next
                     if remaining_budget < est_next:
                         stopped_by_wall_budget = True
                         stopped_by_conservative_guard = True
                         break
-                elif initial_step_estimate is not None and initial_step_estimate > 0:
-                    last_step_estimate_seconds = initial_step_estimate
-                    if remaining_budget < initial_step_estimate:
+                elif eff_initial_estimate is not None and eff_initial_estimate > 0:
+                    last_step_estimate_seconds = eff_initial_estimate
+                    if remaining_budget < eff_initial_estimate:
                         stopped_by_wall_budget = True
                         stopped_by_conservative_guard = True
                         break
@@ -1125,16 +1176,20 @@ def run_decomposition_harness(
                 break
             remaining_budget = wall_budget - elapsed_now
             if conservative_step_guard:
+                eff_initial_estimate = initial_step_estimate
+                if eff_initial_estimate is None and solver_type == "qaoa":
+                    eff_initial_estimate = DEFAULT_QAOA_INITIAL_STEP_ESTIMATE
+
                 if step_durations:
-                    est_next = max(step_durations) * max(1.0, safety_margin)
+                    est_next = compute_conservative_step_estimate(step_durations, safety_margin)
                     last_step_estimate_seconds = est_next
                     if remaining_budget < est_next:
                         stopped_by_wall_budget = True
                         stopped_by_conservative_guard = True
                         break
-                elif initial_step_estimate is not None and initial_step_estimate > 0:
-                    last_step_estimate_seconds = initial_step_estimate
-                    if remaining_budget < initial_step_estimate:
+                elif eff_initial_estimate is not None and eff_initial_estimate > 0:
+                    last_step_estimate_seconds = eff_initial_estimate
+                    if remaining_budget < eff_initial_estimate:
                         stopped_by_wall_budget = True
                         stopped_by_conservative_guard = True
                         break

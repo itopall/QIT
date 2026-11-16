@@ -214,6 +214,9 @@ def _execute_child_task_fair(spec: Dict[str, Any], out: Dict[str, Any]) -> None:
     initial_step_estimate = spec.get("initial_step_estimate")
     if initial_step_estimate is not None:
         initial_step_estimate = float(initial_step_estimate)
+    elif solver == SOLVER_LNS_QAOA:
+        from qit_solver.decomposition import DEFAULT_QAOA_INITIAL_STEP_ESTIMATE
+        initial_step_estimate = DEFAULT_QAOA_INITIAL_STEP_ESTIMATE
 
     t0 = time.perf_counter()
     if solver == SOLVER_LNS_MATCHED:
