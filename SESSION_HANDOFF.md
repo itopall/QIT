@@ -6,33 +6,22 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 1. Aktif Görev ve Kapsam
 
-- **Aktif Görev:** P6/S3 CP-SAT ile Adaptive LNS (Matched) Karşılaştırması ve **P6/S3-b Bağımsız Doğrulaması**.
-- **Taban:** `origin/main` `e938460503c683f1da5a873a7ec1b27476a33590` (PR #192 merge — P6/S2 entegrasyonu sonrası).
-- **Dal (Branch):** `task/p6-s3-cpsat-lns-comparison` (İzole worktree: `/home/vest/QIT-worktrees/task-p6-s3-cpsat-lns-comparison`).
+- **Aktif Görev:** P6/S4-b — CP-SAT ile Adaptive LNS (Matched) Yöntemlerinin n=20, 40, 60, 80 Ölçeklerinde Karşılaştırması ve Bağımsız İnceleme Düzeltmeleri (Review ID: `5925231177`).
+- **Taban:** `origin/main` `afeefc957c162dbacdb8427a0b599a66f44d7b25` (PR #193 merge — P6/S3 karşılaştırması sonrası).
+- **Dal (Branch):** `task/p6-s4-cpsat-lns-comparison` (İzole worktree: `/home/vest/QIT-worktrees/task-p6-s4-cpsat-lns-comparison`).
+- **PR:** #194 (`task/p6-s4-cpsat-lns-comparison`).
 - **İlişkili Kayıtlar:** [Issue #66](https://github.com/itopall/QIT/issues/66) — **OPEN** (Solver MVP pilot kapısı), [Issue #166](https://github.com/itopall/QIT/issues/166) — **OPEN** (P5 Hibrit Karşılaştırma ve Yöntem Seçimi).
-- **P6/S3-b Doğrulanan ve Uygulanan Esaslar:**
-  1. **TestClient ile Gerçek Uvicorn Ölçümlerinin Açık Ayrımı:**
-     - TestClient bellek-içi doğrudan ASGI simülasyonudur; işletim sistemi ağ soketi içermez ve **gerçek ağ HTTP kanıtı olarak sunulamaz**.
-     - Gerçek ağ HTTP kanıtı, yalnızca `127.0.0.1` üzerinde tek worker olarak izole alt-süreçte başlatılan Uvicorn sunucusuna `urllib.request` ile yapılan gerçek HTTP istekleri ile toplanmıştır.
-  2. **Metrik Kaynaklarının Açık Beyanı:**
-     - **HTTP Gecikmesi (`real_uvicorn_latency_ms`):** İstemci wall-clock TCP loopback soket RTT süresi (CP-SAT ort ~210ms, LNS ort ~815ms).
-     - **TestClient Gecikmesi (`testclient_latency_ms`):** Bellek-içi ASGI aktarım süresi (CP-SAT ort ~215ms, LNS ort ~825ms).
-     - **Çözücü Süresi (`solver_wall_seconds`):** İzole alt-süreçte çözücü motorunun saf çalışma süresi (`evidence.solver_wall_seconds`; CP-SAT ort ~0.088s, LNS ort ~0.70s).
-     - **Bellek Metriği:** Linux alt-süreç `RLIMIT_AS 512 MiB` tavanı ile kısıtlanmıştır; HTTP yanıt şemasında dinamik RSS yer almadığından `NOT_MEASURED` olarak açıkça işaretlenmiştir.
-  3. **Deterministik 24 Koşu Sınırı:**
-     - $n \in \{6, 8, 10, 12\}$ kısıtlı kaynak atama problemlerinde 3 tekrar (24 koşu, seed=42) sınırı korunmuş; 828 koşuluk deney yapılmamıştır.
-     - CP-SAT `PROVEN_OPTIMAL`, LNS ise anti-elevation kuralı gereği `NONE` / `VALIDATED_FEASIBLE_HEURISTIC` olarak mühürlenmiştir.
-  4. **Fail-Closed Retleri ve UI Sözleşmesi:**
-     - PMS ve $n \le 4$ için HTTP 422 `UNSUPPORTED_CAPABILITY` retleri hem gerçek Uvicorn hem TestClient üzerinde PASS vermiştir.
-     - `index.html`, `app.js`, `business_allocation.js` ve `json_solve.js` sözleşmesi doğrulanmıştır.
-  5. **Dokunulmazlık ve Güvenlik:**
-     - H4.2 karar kılavuzu, `experiments/m3` ve geçmiş deney verilerine dokunulmamıştır.
-     - Issue #66 ve Issue #166 açık (**OPEN**) bırakılmıştır.
+- **P6/S4-b Bağımsız İnceleme (Review ID 5925231177: R-01..R-04 ve Yorum 6925822617: R-05) Bulgularının Giderilmesi:**
+  1. **R-01 İzolasyon Düzeltmesi:** Gerçek HTTP isteğinin başarısız olması (HTTP != 200, timeout, crash) durumunda TestClient bellek-içi simülasyon gövdesinin birincil sonuca aktarılması/ödünç alınması kesin olarak engellendi (`active_body = real_body`; `val_status = ERROR`; `is_feasible = False`; maliyet ve proof temizlenir). Test 10 ve Test 11 ile hata enjeksiyonu doğrulandı.
+  2. **R-02 Sahte PASS Engeli:** Gerçek Uvicorn HTTP sunucusunun bulunmadığı durumlarda negatif testlerin sahte PASS üretmesi engellendi; açıkça `NOT_RUN (BLOCKED)` durumu raporlandı. Test 12 ile doğrulandı.
+  3. **R-03 Örnek Çeşitliliği ve Yürütme Ayrımı:** 32 birincil kaydın 32 bağımsız rassal instance olmadığı, 8 temel deterministik problem yapılandırması $\times$ 2 çözücü $\times$ 2 tohumdan oluştuğu açıklandı. 32 birincil gerçek ağ koşusu ile 32 ikincil TestClient simülasyonunun birbirinden bağımsız yürütüldüğü belgelendi. İki tekrarla genellenebilir ölçeklenme kanunu veya istatistiksel üstünlük kurulamayacağı teyit edildi. Test 13 ile doğrulandı.
+  4. **R-04 Deterministik Regresyon Testleri:** R-01/R-02/R-03 için hedefli testler eklendi.
+  5. **R-05 Uvicorn Başlatılamama Durumunda Fail-Closed ve Artefakt Koruması:** Gerçek Uvicorn sunucusu başlatılamadığında `main()` fail-closed durarak kontrollü hata (`exit code 1`) verir; `run_scale_comparison` çağrılmaz, `save_scale_reports` mevcut kanonik gerçek ağ raporlarının (`reports/p6_s4_cpsat_lns_scale_comparison.*`) üzerine yazmaz. Gerçek ağ kanıtı olmayan veriler kaydedilmek istendiğinde `save_scale_reports` `RuntimeError` fırlatır (`force_non_network=True` gerektirir) ve raporda açıkça `NO_REAL_NETWORK_EVIDENCE` işaretlenir. Test 14, 15 ve 16 ile doğrulandı (20/20 PASS).
 - **Kanıt ve Raporlar:**
-  - Rapor: `docs/reports/P6_S3_CPSAT_ADAPTIVE_LNS_COMPARISON_REPORT.md`
-  - Veri Artefaktları: `reports/p6_s3_cpsat_lns_comparison.json`, `reports/p6_s3_cpsat_lns_comparison.csv`, `reports/p6_s3_cpsat_lns_comparison.md`
-  - Betik: `scripts/run_p6_s3_cpsat_lns_comparison.py`
-  - Test Paketi: `tests/test_p6_s3_cpsat_lns_comparison.py` (12/12 PASS).
+  - Rapor: `docs/reports/P6_S4_CPSAT_ADAPTIVE_LNS_SCALE_COMPARISON_REPORT.md`
+  - Veri Artefaktları: `reports/p6_s4_cpsat_lns_scale_comparison.json`, `reports/p6_s4_cpsat_lns_scale_comparison.csv`, `reports/p6_s4_cpsat_lns_scale_comparison.md`
+  - Betik: `scripts/run_p6_s4_cpsat_lns_scale_comparison.py`
+  - Test Paketi: `tests/test_p6_s4_cpsat_lns_scale_comparison.py` (20/20 PASS), Tüm P6 testleri (59/59 PASS).
 
 ## 2. Güncel Pilot Durumu
 
@@ -44,6 +33,6 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 3. Sıradaki Somut Adım
 
-1. İnsan operatör P6/S3 PR #193'ü inceler ve merge eder (ajan doğrudan main'e push yapmaz, merge etmez).
+1. İnsan operatör P6/S4 PR'ını inceler ve merge eder (ajan doğrudan main'e push yapmaz, merge etmez).
 2. Issue #66 ve Issue #166 açık (**OPEN**) kalmaya devam eder; kapatılması ayrı insan işlemidir.
 3. Üretim hazırlığı veya uzak ağ dağıtımı için ayrı onay ve ayrı issue gerekir.
