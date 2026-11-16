@@ -1,0 +1,163 @@
+{
+  "schema_version": "p5_s5a.v1",
+  "report_title": "P5/S5-a QIT Bilimsel Karar ve Yöntem Seçimi Raporu",
+  "issue_tracked": 166,
+  "pilot_issue_tracked": 66,
+  "timestamp_iso": "2026-11-16T16:50:00Z",
+  "canonical_authority": "docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md",
+  "decisions": {
+    "operational_production_core": {
+      "cp_sat": {
+        "verdict": "GO",
+        "role": "Varsayılan ve tek yetkili kesin üretim motoru",
+        "justification": "276 koşunun %55.07'sinde küresel optimum kanıtı (PROVEN_OPTIMAL); 512 MiB RLIMIT_AS izolasyonuna tam uyum; ortalama 3.86s süre."
+      },
+      "adaptive_lns_matched": {
+        "verdict": "CONDITIONAL_GO",
+        "role": "Büyük ölçekli sezgisel alternatif ve What-If analiz motoru",
+        "justification": "CP-SAT'a %1.01-2.42 yakınlık; adım başına 0.5 ms hız; devasa ölçekte veya CP-SAT zaman aşımında koşullu fallback."
+      },
+      "lns_qaoa": {
+        "verdict": "NO_GO",
+        "role": "Üretim ortamına dahil edilmez",
+        "justification": "Maliyet klasik çözücülere göre %250+ daha kötü; durum-vektörü simülasyonu adım başına ~250-800 ms sürerek arama derinliğini 500 kat kısıtlıyor."
+      }
+    },
+    "controlled_local_pilot": {
+      "cp_sat": {
+        "verdict": "GO",
+        "role": "Pilot dağıtım birincil optimizasyon çözücüsü"
+      },
+      "adaptive_lns_matched": {
+        "verdict": "GO",
+        "role": "Pilot hızlı What-If karşılaştırma motoru"
+      },
+      "lns_qaoa": {
+        "verdict": "NO_GO",
+        "role": "Pilot dağıtım kapsamı dışı"
+      }
+    },
+    "controlled_local_rd_benchmarking": {
+      "cp_sat": {
+        "verdict": "GO",
+        "role": "Kesin referans zemin gerçeği (ground truth baseline)"
+      },
+      "adaptive_lns_matched": {
+        "verdict": "GO",
+        "role": "Klasik sezgisel referans modeli"
+      },
+      "lns_qaoa": {
+        "verdict": "CONDITIONAL_GO",
+        "role": "Yalnızca kontrollü yerel NISQ varyasyonel dekompozisyon araştırmaları",
+        "conditions": [
+          "RLIMIT_AS 512 MiB sanal bellek tavanı",
+          "conservative_step_guard = True ve DEFAULT_QAOA_INITIAL_STEP_ESTIMATE = 0.5s",
+          "Duvar bütçesi en az W >= 1.0s",
+          "Kuantum avantajı / hızlanması / QPU iddiası bulunmaması"
+        ]
+      }
+    }
+  },
+  "verified_numerical_findings": {
+    "total_runs": 828,
+    "primary_runs": 720,
+    "timing_replicate_runs": 108,
+    "valid_runs": 828,
+    "validation_rate": 1.0,
+    "timeout_runs": 0,
+    "timeout_rate": 0.0,
+    "status_distribution": {
+      "optimal": 152,
+      "feasible": 676
+    },
+    "cp_sat": {
+      "total_runs": 276,
+      "valid_runs": 276,
+      "proven_optimal_count": 152,
+      "proven_optimal_rate": 0.5507,
+      "mean_optimality_gap": 33.692,
+      "mean_solve_seconds": 3.864,
+      "mean_proc_wall": 4.725
+    },
+    "adaptive_lns_matched": {
+      "total_runs": 276,
+      "valid_runs": 276,
+      "mean_steps_executed": 6744.8,
+      "mean_improved_steps": 88.9,
+      "mean_solve_seconds": 6.957,
+      "mean_proc_wall": 7.834,
+      "median_diff_vs_cp_sat_pct_range": [1.01, 2.42]
+    },
+    "lns_qaoa": {
+      "total_runs": 276,
+      "valid_runs": 276,
+      "mean_steps_executed": 23.0,
+      "mean_improved_steps": 9.9,
+      "mean_solve_seconds": 7.173,
+      "mean_proc_wall": 8.09,
+      "median_diff_vs_cp_sat_pct_range": [253.93, 284.58],
+      "median_diff_vs_adaptive_lns_matched_pct_range": [237.24, 280.76]
+    },
+    "statistical_comparisons": {
+      "total_cells": 18,
+      "worse_count": 17,
+      "inconclusive_count": 1,
+      "better_count": 0,
+      "multiple_testing_adjustments": {
+        "standard_10s_budget": "Holm-Bonferroni (FWER alpha=0.05)",
+        "tight_3s_budget": "Benjamini-Hochberg (FDR q=0.05, exploratory)"
+      }
+    },
+    "timing_and_budget_savings": {
+      "s4d_proc_wall_total_s": 7857.14,
+      "s4h_proc_wall_total_s": 5698.97,
+      "net_proc_wall_savings_s": 2158.17,
+      "net_proc_wall_savings_pct": 27.47,
+      "s4h_estimated_session_wall_s": 5670.0,
+      "s4h_actual_session_wall_s": 5716.0,
+      "session_wall_deviation_pct": 0.80,
+      "mean_startup_overhead_s_range": [0.85, 0.92]
+    },
+    "qubit_scaling_benchmarks_s": {
+      "4_qubits": 0.0042,
+      "6_qubits": 0.0058,
+      "8_qubits": 0.0111,
+      "12_qubits": 0.0381,
+      "16_qubits_avg": 0.4615,
+      "16_qubits_warmup_max": 0.6844
+    },
+    "counter_examples_overshoot_s": {
+      "slowdown_10x": 0.2435,
+      "complexity_spike": 0.0531
+    }
+  },
+  "warnings_evaluation": {
+    "WARN-01": {
+      "title": "İlk QAOA Adımı Aşımı Riski (Initial Step Overshoot)",
+      "status": "RESOLVED",
+      "note": "DEFAULT_QAOA_INITIAL_STEP_ESTIMATE = 0.5s eklendi; W <= 0.5s bütçelerde 0 adımda fallback ile aşım +0.0000s oldu. 16 qubit warmup (0.68s) sınırı belgelendi."
+    },
+    "WARN-02": {
+      "title": "Ani CPU Yavaşlaması ve Değişken Komşuluk Maliyetleri",
+      "status": "MITIGATED",
+      "note": "compute_conservative_step_estimate dinamik trend katsayısı entegre edildi. 5x-10x ani CPU yavaşlamasında veya karmaşıklık patlamasında aşım matematiksel olarak önlenemez."
+    },
+    "WARN-03": {
+      "title": "Tahmin Tabanlı Guard'ın Hard Real-Time Garantisi Vermemesi",
+      "status": "MITIGATED",
+      "note": "Atomik C++ durum-vektörü simülasyonu dışarıdan SIGKILL ile kesilemez (veri kaybı). Soft real-time en iyi çaba muhafazakâr süre tahminidir."
+    },
+    "WARN-04": {
+      "title": "CPU Jitter Kaynaklı Kırılgan Testler (Flaky Tests)",
+      "status": "RESOLVED",
+      "note": "Deterministik sahte saat ve gecikme enjeksiyonu ile test paketi 35/35 kararlı hale getirildi."
+    }
+  },
+  "unsupported_claims": [
+    "Kuantum avantajı / kuantum hızlanması (Fiziksel QPU kullanılmamıştır; yerel CPU simülatörü klasik yöntemlere göre %250+ daha kötü maliyet üretmiştir)",
+    "QAOA için üretim hazırlığı (Çözüm kalitesi yetersiz, işlem süresi yüksek, üretim SLA'larına uygun değildir)",
+    "Arama derinliği yegane nedendir (Performans farkı simülasyon yükü, arama derinliği asimetrisi ve p=1 yaklaşık ansatz kalitesinin birleşik sonucudur)",
+    "Kesin hard real-time süre garantisi (Soft real-time en iyi çaba tahminidir)"
+  ],
+  "scientific_disclaimer": "Bu çalışma kontrollü yerel bir algoritma kıyaslama karar raporudur. Kuantum avantajı, kuantum üstünlüğü veya fiziksel QPU kullanımı kesinlikle yoktur. İncelenen lns_qaoa yöntemi yerel CPU durum-vektörü simülatörüdür (1024 shot, p=1). H4.2 protokolü, experiments/m3 ve geçmiş ham veriler korunmuştur. Yeni 828 koşuluk deney çalıştırılmamıştır. Issue #166 ve Issue #66 açık (OPEN) bırakılmıştır."
+}
