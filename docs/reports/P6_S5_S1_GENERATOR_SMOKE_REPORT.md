@@ -89,7 +89,7 @@ Tüm koşular `127.0.0.1` üzerinde tek worker Uvicorn HTTP TCP loopback soketi 
 
 ## 6. Otomatik Test Paketi ve Regresyon Kanıtı
 
-- **Hedef Test Paketi (`tests/test_p6_s5_generator_smoke.py`):** **21 passed (21/21 PASS)**
+- **Hedef Test Paketi (`tests/test_p6_s5_generator_smoke.py`):** **27 passed (27/27 PASS)**
   - Determinizm ve aynı tohumda özdeş SHA-256 (PASS)
   - Takma ad fonksiyonu determinizmi (PASS)
   - Farklı tohumlarda farklı problem ve SHA-256 (PASS)
@@ -111,6 +111,12 @@ Tüm koşular `127.0.0.1` üzerinde tek worker Uvicorn HTTP TCP loopback soketi 
   - **S1-03:** Negatif test başarısızlığında kabul kapısının fail-closed reddi (PASS)
   - **S1-03:** LNS anti-elevation ihlalinde kabul kapısının fail-closed reddi (PASS)
   - **S1-03:** Kabul kapısı reddedildiğinde main() nonzero (1) çıkışı ve artefakt koruması (PASS)
+  - **S1-04:** Kanonik reports dizinine force_non_network ile dahi non-network yazımının engellenmesi (PASS)
+  - **S1-05:** Kabul kapısında 8 benzersiz (profil, tohum, çözücü) kombinasyonunun tam doğrulanması (PASS)
+  - **S1-05:** Negatif testlerde actual_code != 422 durumunda kabul kapısının fail-closed reddi (PASS)
+  - **S1-05:** Negatif testlerde error_code != UNSUPPORTED_CAPABILITY durumunda fail-closed reddi (PASS)
+  - **S1-05:** Mükerrer senaryo (ör. 2x PMS) veya eksik senaryoda kabul kapısının fail-closed reddi (PASS)
+  - **S1-05:** Negatif senaryo sayısı != 2 durumunda kabul kapısının fail-closed reddi (PASS)
 
 ---
 

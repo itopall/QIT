@@ -518,3 +518,119 @@ def test_runner_main_fail_closed_on_gate_rejection(monkeypatch):
     for p in canonical_files:
         assert hashes_before[p] == hashes_after[p], f"{p.name} dosyası başarısız koşuda korunmalıdır"
 
+
+# ============================================================================
+# 11. S1-04 ve S1-05 Regresyon Testleri
+# ============================================================================
+
+def test_save_smoke_reports_rejects_non_network_into_canonical_dir():
+    """
+    S1-04 Doğrulaması:
+    Kanonik reports dizinine force_non_network=True verilse dahi gerçek ağ kanıtı
+    içermeyen veriler yazılamamalı, fail-closed RuntimeError fırlatılmalıdır.
+    """
+    repo_root = Path(__file__).resolve().parent.parent
+    canonical_reports_dir = repo_root / "reports"
+
+    non_network_data = {
+        "metadata": {
+            "network_evidence_status": "NO_REAL_NETWORK_EVIDENCE",
+        },
+        "records": [],
+    }
+
+    with pytest.raises(RuntimeError, match="Kanonik 'reports' dizinine gerçek ağ kanıtı içermeyen"):
+        save_smoke_reports(non_network_data, canonical_reports_dir, force_non_network=True)
+
+
+def test_acceptance_gate_rejects_duplicate_or_missing_matrix_combinations():
+    """
+    S1-05 Doğrulaması:
+    8 koşunun her biri benzersiz (difficulty_profile, instance_seed, solver)
+    bileşimine sahip olmalıdır; mükerrer veya eksik kombinasyonda kabul kapısı ret vermelidir.
+    """
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports" / "p6_s5_s1_generator_smoke.json"
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    # İlk kaydı son kaydın yerine kopyalayarak mükerrerlik ve eksiklik oluştur
+    data["records"][-1] = dict(data["records"][0])
+
+    is_valid, errors = validate_smoke_acceptance_gate(data)
+    assert is_valid is False
+    assert any("Mükerrer matris koşusu" in e for e in errors)
+    assert any("Eksik matris kombinasyonları" in e for e in errors)
+
+
+def test_acceptance_gate_rejects_negative_test_wrong_actual_code():
+    """
+    S1-05 Doğrulaması:
+    Negatif test passed=True olarak işaretlense dahi actual_code 422 değilse kabul kapısı ret vermelidir.
+    """
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports" / "p6_s5_s1_generator_smoke.json"
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    # passed=True ancak actual_code=200
+    data["negative_tests"][0]["actual_code"] = 200
+    data["negative_tests"][0]["passed"] = True
+
+    is_valid, errors = validate_smoke_acceptance_gate(data)
+    assert is_valid is False
+    assert any("gerçekleşen HTTP kodu 422 olmalıdır" in e for e in errors)
+
+
+def test_acceptance_gate_rejects_negative_test_wrong_error_code():
+    """
+    S1-05 Doğrulaması:
+    Negatif test error_code UNSUPPORTED_CAPABILITY değilse kabul kapısı ret vermelidir.
+    """
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports" / "p6_s5_s1_generator_smoke.json"
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    data["negative_tests"][0]["error_code"] = "INTERNAL_SERVER_ERROR"
+
+    is_valid, errors = validate_smoke_acceptance_gate(data)
+    assert is_valid is False
+    assert any("UNSUPPORTED_CAPABILITY" in e for e in errors)
+
+
+def test_acceptance_gate_rejects_duplicate_or_missing_negative_scenarios():
+    """
+    S1-05 Doğrulaması:
+    Negatif testler tam 2 ayrı senaryo (PMS ve küçük CRA) içermelidir; senaryo kopyası kabul edilmez.
+    """
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports" / "p6_s5_s1_generator_smoke.json"
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    # İkinci senaryoyu da PMS yap (küçük CRA eksik)
+    data["negative_tests"][1]["scenario"] = "PMS Çizelgeleme Problemi Adaptive LNS Ret"
+
+    is_valid, errors = validate_smoke_acceptance_gate(data)
+    assert is_valid is False
+    assert any("Mükerrer PMS" in e or "küçük CRA ret negatif senaryosu eksik" in e for e in errors)
+
+
+def test_acceptance_gate_rejects_wrong_negative_scenario_count():
+    """
+    S1-05 Doğrulaması:
+    Negatif senaryo sayısı 2'den farklıysa kabul kapısı ret vermelidir.
+    """
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports" / "p6_s5_s1_generator_smoke.json"
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    data["negative_tests"] = data["negative_tests"][:1]
+
+    is_valid, errors = validate_smoke_acceptance_gate(data)
+    assert is_valid is False
+    assert any("Beklenen tam 2 negatif senaryo" in e for e in errors)
+
+

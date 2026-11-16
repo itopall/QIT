@@ -472,13 +472,29 @@ def save_smoke_reports(
 ) -> None:
     """
     Raporları JSON, CSV ve Markdown olarak diske yazar.
+
+    R-05 Artefakt Koruması ve Kanonik Dizin Güvencesi (S1-04):
+    1. Kanonik reports dizinine (REPO_ROOT / 'reports') gerçek ağ kanıtı içermeyen
+       (network_evidence_status != 'VERIFIED_REAL_NETWORK_EVIDENCE') verilerin yazılması,
+       force_non_network bayrağı verilmiş olsa dahi KESİNLİKLE YASAKTIR.
+    2. Kanonik olmayan dizinlerde (ör. geçici test dizini tmp_path), ağ kanıtı içermeyen
+       verilerin yazılabilmesi için açıkça force_non_network=True belirtilmelidir.
     """
     evidence_status = data.get("metadata", {}).get("network_evidence_status")
-    if evidence_status == "NO_REAL_NETWORK_EVIDENCE" and not force_non_network:
-        raise RuntimeError(
-            "Kanonik raporların üzerine yazılması engellendi: Veriler gerçek ağ kanıtı içermiyor "
-            "(NO_REAL_NETWORK_EVIDENCE). TestClient-only çıktısı almak için force_non_network=True kullanın."
-        )
+    canonical_reports_dir = (REPO_ROOT / "reports").resolve()
+    target_dir = output_dir.resolve()
+
+    if evidence_status != "VERIFIED_REAL_NETWORK_EVIDENCE":
+        if target_dir == canonical_reports_dir:
+            raise RuntimeError(
+                "Kanonik 'reports' dizinine gerçek ağ kanıtı içermeyen (NO_REAL_NETWORK_EVIDENCE) verilerin "
+                "yazılması engellendi: force_non_network bayrağı dahi kanonik artefaktları ezemez (R-05 / S1-04)."
+            )
+        if not force_non_network:
+            raise RuntimeError(
+                "Kanonik raporların üzerine yazılması engellendi: Veriler gerçek ağ kanıtı içermiyor "
+                "(NO_REAL_NETWORK_EVIDENCE). TestClient-only çıktısı almak için açıkça force_non_network=True belirtilmelidir."
+            )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     records = data.get("records", [])
@@ -554,16 +570,17 @@ def save_smoke_reports(
 
 def validate_smoke_acceptance_gate(data: Dict[str, Any]) -> Tuple[bool, List[str]]:
     """
-    P6/S5/S1 sonuçlarının kabul kapısını doğrular (S1-03).
+    P6/S5/S1 sonuçlarının kabul kapısını doğrular (S1-03, S1-05).
 
     Kabul Ölçütleri:
     1. Gerçek Ağ Kanıtı: network_evidence_status == "VERIFIED_REAL_NETWORK_EVIDENCE"
-    2. Tam Koşu Sayısı: 8 koşuluk matris eksiksiz (len(records) == 8)
+    2. Tam ve Benzersiz Koşu Matrisi (S1-05): 2 zorluk profili x 2 tohum x 2 çözücü = 8 benzersiz koşu
     3. 8/8 VALID ve Fizibilite: status_code == 200, validation_status == "VALID", is_feasible is True
     4. Sıfır Çökme / Hata: timed_out is False, error_code is None, cost is not None
     5. Anti-Elevation Güvencesi: LNS proof_status == "NONE" (asla PROVEN_OPTIMAL olamaz)
     6. CP-SAT Doğrulaması: solver_status == "OPTIMAL", proof_status == "PROVEN_OPTIMAL"
-    7. Negatif Senaryolar: 2/2 negatif kontrol HTTP 422 UNSUPPORTED_CAPABILITY ile PASS
+    7. Negatif Senaryolar (S1-05): Tam 2 ayrı senaryo (PMS ve küçük CRA), beklenen/gerçekleşen 422,
+       error_code=="UNSUPPORTED_CAPABILITY", status=="PASS", passed==True
     """
     errors: List[str] = []
     metadata = data.get("metadata", {})
@@ -575,9 +592,34 @@ def validate_smoke_acceptance_gate(data: Dict[str, Any]) -> Tuple[bool, List[str
     if net_status != "VERIFIED_REAL_NETWORK_EVIDENCE":
         errors.append(f"Ağ kanıtı eksik veya geçersiz: {net_status}")
 
-    # 2. Koşu Sayısı (8 koşu)
+    # 2. Koşu Sayısı ve Benzersiz Matris Kombinasyonları (S1-05)
+    expected_combinations = {
+        ("balanced", 101, CP_SAT_SOLVER_ID),
+        ("balanced", 101, ADAPTIVE_LNS_MATCHED_SOLVER_ID),
+        ("balanced", 102, CP_SAT_SOLVER_ID),
+        ("balanced", 102, ADAPTIVE_LNS_MATCHED_SOLVER_ID),
+        ("tight_constrained", 101, CP_SAT_SOLVER_ID),
+        ("tight_constrained", 101, ADAPTIVE_LNS_MATCHED_SOLVER_ID),
+        ("tight_constrained", 102, CP_SAT_SOLVER_ID),
+        ("tight_constrained", 102, ADAPTIVE_LNS_MATCHED_SOLVER_ID),
+    }
+
+    seen_combinations = set()
+    for r in records:
+        combo = (r.get("difficulty_profile"), r.get("instance_seed"), r.get("solver"))
+        if combo in seen_combinations:
+            errors.append(f"Mükerrer matris koşusu tespit edildi: {combo}")
+        seen_combinations.add(combo)
+
     if len(records) != 8:
         errors.append(f"Beklenen 8 koşu, gerçekleşen: {len(records)}")
+    if seen_combinations != expected_combinations:
+        missing = expected_combinations - seen_combinations
+        extra = seen_combinations - expected_combinations
+        if missing:
+            errors.append(f"Eksik matris kombinasyonları: {missing}")
+        if extra:
+            errors.append(f"Beklenmeyen matris kombinasyonları: {extra}")
 
     # 3. Koşu Ayrıntıları (8/8 VALID, 0 crash)
     for r in records:
@@ -610,13 +652,48 @@ def validate_smoke_acceptance_gate(data: Dict[str, Any]) -> Tuple[bool, List[str
             if r.get("proof_status") != "PROVEN_OPTIMAL":
                 errors.append(f"{prefix} CP-SAT proof_status != PROVEN_OPTIMAL: {r.get('proof_status')}")
 
-    # 4. Negatif Testler
-    if not negative_tests:
-        errors.append("Negatif test listesi boş")
+    # 4. Negatif Testler (S1-05: Tam 2 ayrı senaryo, 422 UNSUPPORTED_CAPABILITY ve PASS doğrulaması)
+    if len(negative_tests) != 2:
+        errors.append(f"Beklenen tam 2 negatif senaryo, bulunan: {len(negative_tests)}")
+
+    pms_found = False
+    small_cra_found = False
+
     for neg in negative_tests:
         scen = neg.get("scenario", "UNKNOWN")
-        if not neg.get("passed"):
-            errors.append(f"Negatif test başarısız: {scen} (actual_code: {neg.get('actual_code')}, error: {neg.get('error_code')})")
+        passed = neg.get("passed")
+        actual_code = neg.get("actual_code")
+        expected_code = neg.get("expected_code")
+        error_code = neg.get("error_code")
+        status = neg.get("status")
+
+        is_pms = "PMS" in scen
+        is_small = "Küçük CRA" in scen or "n=3" in scen or "small" in scen.lower()
+
+        if is_pms:
+            if pms_found:
+                errors.append(f"Mükerrer PMS negatif senaryosu: {scen}")
+            pms_found = True
+        elif is_small:
+            if small_cra_found:
+                errors.append(f"Mükerrer küçük CRA negatif senaryosu: {scen}")
+            small_cra_found = True
+        else:
+            errors.append(f"Bilinmeyen negatif senaryo: {scen}")
+
+        if not passed or status != "PASS":
+            errors.append(f"Negatif test başarısız: {scen} (passed={passed}, status={status})")
+        if expected_code != 422:
+            errors.append(f"{scen} beklenen HTTP kodu 422 olmalıdır, alınan: {expected_code}")
+        if actual_code != 422:
+            errors.append(f"{scen} gerçekleşen HTTP kodu 422 olmalıdır, alınan: {actual_code}")
+        if error_code != "UNSUPPORTED_CAPABILITY":
+            errors.append(f"{scen} hata kodu UNSUPPORTED_CAPABILITY olmalıdır, alınan: {error_code}")
+
+    if not pms_found:
+        errors.append("Zorunlu PMS ret negatif senaryosu eksik")
+    if not small_cra_found:
+        errors.append("Zorunlu küçük CRA ret negatif senaryosu eksik")
 
     return (len(errors) == 0, errors)
 

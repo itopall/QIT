@@ -30,12 +30,14 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
      - PMS problemi Adaptive LNS için 422 `UNSUPPORTED_CAPABILITY` (PASS).
      - Küçük CRA ($n=3 \le 4$) Adaptive LNS için 422 `UNSUPPORTED_CAPABILITY` (PASS).
   5. **Hedef ve Regresyon Testleri (`tests/test_p6_s5_generator_smoke.py`):**
-     - 21 deterministik hedefli test (21/21 PASS; S1-01 4/4 SHA eşitliği, S1-02 sunucu başlatılamama/R-05 fail-closed koruması, S1-03 kabul kapısı ve hata yolları).
-     - Tüm P6 test paketi: 80/80 PASS in 60.64s.
-  6. **ChatGPT İnceleme Bulguları Giderildi (S1-01, S1-02, S1-03):**
+     - 27 deterministik hedefli test (27/27 PASS; S1-01 4/4 SHA eşitliği, S1-02/S1-04 sunucu başlatılamama ve kanonik dizin R-05 koruması, S1-03/S1-05 kabul kapısı, benzersiz matris ve HTTP 422 negatif kanıt doğrulaması).
+     - Tüm P6 test paketi: 86/86 PASS.
+  6. **ChatGPT İnceleme Bulguları Giderildi (S1-01, S1-02, S1-03, S1-04, S1-05):**
      - S1-01: `P6_S5_S1_GENERATOR_SMOKE_REPORT.md` içindeki hardcoded SHA-256 değerleri kanonik üreteç/JSON/CSV özetleriyle senkronize edildi.
      - S1-02: `scripts/run_p6_s5_cpsat_lns_smoke.py` `main()` içine sunucu başlatılamama durumunda fail-closed nonzero (1) çıkışı ve R-05 artefakt koruması eklendi.
      - S1-03: `validate_smoke_acceptance_gate` fonksiyonu ile 8/8 VALID, 0 crash, %100 negatif test başarı kapısı fail-closed bağlandı.
+     - S1-04: `save_smoke_reports` kanonik `reports/` dizinine `force_non_network=True` dahil hiçbir non-network verinin yazılmasını kabul etmeyecek şekilde fail-closed kilitlendi (R-05).
+     - S1-05: Kabul kapısına 8 benzersiz (profil, tohum, çözücü) kombinasyon denetimi ile tam 2 ayrı PMS ve n<=4 küçük CRA için HTTP 422 `UNSUPPORTED_CAPABILITY` kanıt eşleşmesi eklendi.
 - **Kanıt ve Raporlar:**
   - Rapor Belgesi: `docs/reports/P6_S5_S1_GENERATOR_SMOKE_REPORT.md`
   - Veri Artefaktları: `reports/p6_s5_s1_generator_smoke.json`, `reports/p6_s5_s1_generator_smoke.csv`, `reports/p6_s5_s1_generator_smoke.md`
