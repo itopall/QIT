@@ -547,11 +547,24 @@ def run_scale_comparison(
     })
     print(f"  Negatif 2 (n<=4 Ret): {status_str} (HTTP {actual_code_val})")
 
+    network_evidence_status = "VERIFIED_REAL_NETWORK_EVIDENCE" if real_server_url else "NO_REAL_NETWORK_EVIDENCE"
+    primary_net_meas = (
+        "Real Uvicorn HTTP (127.0.0.1, single worker, TCP loopback socket)"
+        if real_server_url
+        else "NO_REAL_NETWORK_EVIDENCE (TestClient in-memory simulation only; real Uvicorn server NOT_RUN / BLOCKED)"
+    )
+    primary_runs_desc = (
+        f"{len(records)} gerçek 127.0.0.1 Uvicorn HTTP TCP loopback koşusu"
+        if real_server_url
+        else "0 gerçek Uvicorn HTTP koşusu (sunucu hazır olamadı: NOT_RUN)"
+    )
+
     return {
         "metadata": {
             "task": "P6/S4",
             "title": "CP-SAT ve Adaptive LNS (Matched) Ölçek ve Zorluk Profili Karşılaştırması",
             "generated_at": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
+            "network_evidence_status": network_evidence_status,
             "environment": {
                 "os": sys.platform,
                 "python": sys.version.split()[0],
@@ -571,7 +584,7 @@ def run_scale_comparison(
                 "production_deployment": "NO_GO",
             },
             "measurement_methodology": {
-                "primary_network_measurement": "Real Uvicorn HTTP (127.0.0.1, single worker, TCP loopback socket)",
+                "primary_network_measurement": primary_net_meas,
                 "testclient_status": "Direct ASGI in-memory simulation (NOT presented as real network evidence)",
                 "memory_telemetry": "NOT_MEASURED (enforced via Linux RLIMIT_AS 512 MiB, absent in response schema)",
             },
@@ -601,8 +614,8 @@ def run_scale_comparison(
                 "description": "8 temel problem yapılandırması (4 ölçek: n=20, 40, 60, 80 x 2 zorluk profili: balanced, tight_constrained). 32 birincil kayıt = 8 yapılandırma x 2 çözücü x 2 tohum; 32 bağımsız rassal instance değildir.",
             },
             "execution_separation": {
-                "primary_runs": "32 gerçek 127.0.0.1 Uvicorn HTTP TCP loopback koşusu",
-                "secondary_simulation_runs": "32 TestClient doğrudan ASGI bellek-içi simülasyon koşusu",
+                "primary_runs": primary_runs_desc,
+                "secondary_simulation_runs": f"{len(records)} TestClient doğrudan ASGI bellek-içi simülasyon koşusu",
                 "isolation_guarantee": "Gerçek HTTP başarısızlığında TestClient sonuçları asla ödünç alınmaz veya birincil kayda geçirilmez (R-01). Gerçek sunucu yoksa negatif testlere sahte PASS üretilmez (R-02).",
             },
             "statistical_limitation": "İki tekrar (repeat 1 ve repeat 2) küçük ölçekli kontrollü kıyaslama içindir; genellenebilir ölçeklenme kanunu veya istatistiksel üstünlük iddiası kurulamaz.",
@@ -615,8 +628,26 @@ def run_scale_comparison(
     }
 
 
-def save_scale_reports(data: Dict[str, Any], output_dir: Path) -> None:
-    """Raporları JSON, CSV ve Markdown olarak diske yazar."""
+def save_scale_reports(
+    data: Dict[str, Any],
+    output_dir: Path,
+    force_non_network: bool = False,
+) -> None:
+    """
+    Raporları JSON, CSV ve Markdown olarak diske yazar.
+
+    R-05 Artefakt Koruması:
+    Eğer verilerde gerçek ağ kanıtı yoksa (network_evidence_status == NO_REAL_NETWORK_EVIDENCE)
+    ve force_non_network=True açıkça belirtilmemişse, mevcut kanonik ağ kanıtı
+    artefaktlarının üzerine yazılmasını engellemek için RuntimeError fırlatır.
+    """
+    evidence_status = data.get("metadata", {}).get("network_evidence_status")
+    if evidence_status == "NO_REAL_NETWORK_EVIDENCE" and not force_non_network:
+        raise RuntimeError(
+            "Kanonik raporların üzerine yazılması engellendi: Veriler gerçek ağ kanıtı içermiyor "
+            "(NO_REAL_NETWORK_EVIDENCE). TestClient-only çıktısı almak için force_non_network=True kullanın."
+        )
+
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / "p6_s4_cpsat_lns_scale_comparison.json"
     csv_path = output_dir / "p6_s4_cpsat_lns_scale_comparison.csv"
@@ -664,12 +695,20 @@ def save_scale_reports(data: Dict[str, Any], output_dir: Path) -> None:
     print(f"[OK] CSV raporu kaydedildi: {csv_path}")
 
     # Kısa Markdown Raporu
+    if evidence_status == "NO_REAL_NETWORK_EVIDENCE":
+        net_evidence_desc = "- **Ağ Kanıtı Durumu:** NO_REAL_NETWORK_EVIDENCE — Gerçek Uvicorn sunucusu başlatılamadı (NOT_RUN). Yalnızca TestClient bellek-içi simülasyonu çalıştırıldı, gerçek ağ ölçümü iddiası YOKTUR."
+        real_net_line = "- **Gerçek Ağ Ölçümü:** NOT_RUN (Gerçek Uvicorn başlatılamadı, gerçek ağ ölçümü mevcut değildir)."
+    else:
+        net_evidence_desc = "- **Ağ Kanıtı Durumu:** VERIFIED_REAL_NETWORK_EVIDENCE — 127.0.0.1 tek Uvicorn worker üzerinden TCP loopback soketi ile doğrulanmış gerçek ağ ölçümü alınmıştır (`real_uvicorn_latency_ms`)."
+        real_net_line = "- **Gerçek Ağ Ölçümü:** 127.0.0.1 tek Uvicorn worker üzerinden TCP loopback soketi ile alınmıştır (`real_uvicorn_latency_ms`)."
+
     lines = [
         "# P6/S4 CP-SAT vs Adaptive LNS (Matched) Ölçek ve Zorluk Profili Karşılaştırma Raporu",
         "",
         "- **Görev:** P6/S4 — CP-SAT ve Adaptive LNS (Matched) Yöntemlerinin n=20, 40, 60, 80 Ölçeklerinde ve İki Zorluk Profilinde (Dengeli ve Sıkı/Kısıtlı) Karşılaştırılması",
         f"- **Oluşturulma Tarihi:** {data['metadata']['generated_at']}",
-        "- **Gerçek Ağ Ölçümü:** 127.0.0.1 tek Uvicorn worker üzerinden TCP loopback soketi ile alınmıştır (`real_uvicorn_latency_ms`).",
+        net_evidence_desc,
+        real_net_line,
         "- **TestClient Ayrımı:** TestClient bellek-içi simülasyondur; gerçek ağ kanıtı sayılmaz ve ayrı raporlanmıştır (`testclient_latency_ms`).",
         "- **Kaynak Limitleri:** 512 MiB RLIMIT_AS, 30s varsayılan / 120s maksimum süre, azami 2 eşzamanlı alt-süreç.",
         "- **Bilimsel Sınırlar:** CP-SAT varsayılan motor olarak korunmuştur. QAOA pilot dışındadır (`NO_GO`). Kuantum veya istatistiksel üstünlük iddiası yoktur.",
@@ -677,6 +716,7 @@ def save_scale_reports(data: Dict[str, Any], output_dir: Path) -> None:
         "- **Tohum Metodolojisi:** Temel tohum seed=42; Tekrar #1 için seed=52 (42 + 10*1), Tekrar #2 için seed=62 (42 + 10*2) kullanılmıştır. CP-SAT (random_seed) ve Adaptive LNS (seed) eşleşen her tekrarda birebir aynı tohumu almıştır.",
         "- **Çözücü Süre Sınırı Ayrımı:** n=80 sıkı profilde CP-SAT'ın 5.0s dahili çözücü süresi sınırına ulaşıp geçerli fizibil çözüm üretmesi (status_code=200, VALID, FEASIBLE, timed_out=False, error_code=None), HTTP 504 / network timeout veya çökmeden (500/507) kesin olarak ayrılmıştır.",
         "- **Eşleşen Problem Örnekleri (n=80 Sıkı):** n=80 sıkı profilde elde edilen 2223.0 (CP-SAT) ve 2605.0 (Adaptive LNS) maliyetleri, birebir aynı problem örneğinden (cra_n80_tight_constrained_s42) gelmektedir.",
+        "- **Kanıt Ayrımı ve İzolasyon Güvencesi (R-01, R-02, R-05):** Gerçek HTTP başarısız olduğunda TestClient verileri birincil sonuca aktarılmaz (R-01); sunucu yoksa sahte PASS üretilmez (R-02); Uvicorn başlatılamazsa fail-closed durulur ve mevcut gerçek ağ artefaktlarının üzerine yazılması engellenir (R-05).",
         "",
         "## 1. Zorluk Profillerinin Tanımı",
         "",
@@ -735,16 +775,22 @@ def save_scale_reports(data: Dict[str, Any], output_dir: Path) -> None:
     print(f"[OK] Markdown raporu kaydedildi: {md_path}")
 
 
-def main() -> None:
+def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
     client = TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False)
 
     with start_isolated_uvicorn_server(host="127.0.0.1", worktree_root=repo_root) as real_server_url:
+        if not real_server_url:
+            print("[HATA / FAIL_CLOSED] Gerçek Uvicorn HTTP sunucusu başlatılamadı.")
+            print("[KORUMA] Mevcut kanonik ağ kanıtlarının üzerine yazılması engellendi (NOT_RUN / R-05).")
+            return 1
+
         data = run_scale_comparison(test_client=client, real_server_url=real_server_url)
 
     reports_dir = repo_root / "reports"
     save_scale_reports(data, reports_dir)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

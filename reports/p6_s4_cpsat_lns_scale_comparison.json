@@ -3,6 +3,7 @@
     "task": "P6/S4",
     "title": "CP-SAT ve Adaptive LNS (Matched) Ölçek ve Zorluk Profili Karşılaştırması",
     "generated_at": "2026-11-16 16:44:03 UTC",
+    "network_evidence_status": "VERIFIED_REAL_NETWORK_EVIDENCE",
     "environment": {
       "os": "linux",
       "python": "3.10.12",

@@ -2,6 +2,7 @@
 
 - **Görev:** P6/S4 — CP-SAT ve Adaptive LNS (Matched) Yöntemlerinin n=20, 40, 60, 80 Ölçeklerinde ve İki Zorluk Profilinde (Dengeli ve Sıkı/Kısıtlı) Karşılaştırılması
 - **Oluşturulma Tarihi:** 2026-11-16 16:44:03 UTC
+- **Ağ Kanıtı Durumu (Network Evidence Status):** VERIFIED_REAL_NETWORK_EVIDENCE — 127.0.0.1 tek Uvicorn worker üzerinden TCP loopback soketi ile doğrulanmış gerçek ağ ölçümü alınmıştır (`real_uvicorn_latency_ms`).
 - **Gerçek Ağ Ölçümü:** 127.0.0.1 tek Uvicorn worker üzerinden TCP loopback soketi ile alınmıştır (`real_uvicorn_latency_ms`).
 - **TestClient Ayrımı:** TestClient bellek-içi simülasyondur; gerçek ağ kanıtı sayılmaz ve ayrı raporlanmıştır (`testclient_latency_ms`).
 - **Kaynak Limitleri:** 512 MiB RLIMIT_AS, 30s varsayılan / 120s maksimum süre, azami 2 eşzamanlı alt-süreç.
@@ -10,7 +11,7 @@
 - **Tohum Metodolojisi (Seed Methodology):** Temel tohum seed=42 olup, Tekrar #1 için `seed=52` (42 + 10*1), Tekrar #2 için `seed=62` (42 + 10*2) kullanılmıştır. CP-SAT (`random_seed`) ve Adaptive LNS (`seed`) eşleşen her tekrarda birebir aynı tohumu almıştır (#1 -> 52, #2 -> 62).
 - **Çözücü Süre Sınırı Ayrımı:** n=80 sıkı profilde CP-SAT'ın 5.0s dahili çözücü süresi sınırına ulaşıp geçerli fizibil çözüm üretmesi (`status_code: 200`, `validation_status: "VALID"`, `solver_status: "FEASIBLE"`, `timed_out: False`, `error_code: null`), HTTP 504 Gateway Timeout, ağ/soket kesintisi veya alt-süreç çökmesinden (500/507) kesin olarak ayrılmıştır.
 - **Eşleşen Problem Örnekleri (n=80 Sıkı):** n=80 sıkı profilde elde edilen 2223.0 (CP-SAT) ve 2605.0 (Adaptive LNS) maliyet sonuçları, birebir aynı deterministik problem örneğinden (`cra_n80_tight_constrained_s42`) gelmektedir.
-- **Kanıt Ayrımı ve İzolasyon Güvencesi (R-01, R-02):** Gerçek HTTP başarısız olduğunda TestClient'ın verileri asla birincil sonuca aktarılmaz (R-01); gerçek sunucu yoksa negatif testlere sahte PASS üretilmez (`NOT_RUN / BLOCKED`, R-02).
+- **Kanıt Ayrımı ve İzolasyon Güvencesi (R-01, R-02, R-05):** Gerçek HTTP başarısız olduğunda TestClient'ın verileri asla birincil sonuca aktarılmaz (R-01); gerçek sunucu yoksa negatif testlere sahte PASS üretilmez (`NOT_RUN / BLOCKED`, R-02); Uvicorn başlatılamazsa fail-closed durulur ve mevcut gerçek ağ artefaktlarının üzerine yazılması engellenir (R-05).
 - **Örnek Çeşitliliği ve Yürütme Ayrımı (R-03):** 32 birincil kayıt, 8 temel deterministik problem yapılandırması $\times$ 2 çözücü $\times$ 2 tohumdan oluşur (32 bağımsız rassal instance değildir). 32 gerçek ağ koşusuna ek olarak 32 ikincil TestClient simülasyonu çalıştırılmış olup sonuçlar ayrı tutulmuştur. İki tekrarla genellenebilir ölçeklenme veya istatistiksel üstünlük iddiası kurulamaz.
 
 ## 1. Zorluk Profillerinin Tanımı

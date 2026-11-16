@@ -25,7 +25,9 @@ Kapsam:
 
 from __future__ import annotations
 
+import contextlib
 import csv
+import hashlib
 import json
 import urllib.error
 import urllib.request
@@ -41,10 +43,12 @@ from qit_solver.constants import (
     CP_SAT_SOLVER_ID,
 )
 from scripts.run_p6_s4_cpsat_lns_scale_comparison import (
+    main,
     make_cra_scale_problem,
     make_negative_pms_problem,
     make_negative_small_cra_problem,
     run_scale_comparison,
+    save_scale_reports,
     start_isolated_uvicorn_server,
 )
 
@@ -437,3 +441,95 @@ def test_p6_s4_r03_instance_multiplicity_and_dual_execution_separation():
     assert meta["instance_structure"]["unique_configurations"] == 8
     assert "execution_separation" in meta
     assert "statistical_limitation" in meta
+
+
+def test_p6_s4_r05_main_server_failure_fail_closed_and_artifact_protection():
+    """Test 14 (R-05): Uvicorn sunucusu başlatılamadığında main()'in fail-closed durduğunu ve artefaktları koruduğunu doğrula."""
+    repo_root = Path(__file__).resolve().parent.parent
+    reports_dir = repo_root / "reports"
+    canonical_files = [
+        reports_dir / "p6_s4_cpsat_lns_scale_comparison.json",
+        reports_dir / "p6_s4_cpsat_lns_scale_comparison.csv",
+        reports_dir / "p6_s4_cpsat_lns_scale_comparison.md",
+    ]
+
+    # Çalıştırma öncesi dosya SHA256 özetlerini kaydet
+    hashes_before = {}
+    for fpath in canonical_files:
+        if fpath.exists():
+            hashes_before[str(fpath)] = hashlib.sha256(fpath.read_bytes()).hexdigest()
+
+    @contextlib.contextmanager
+    def mock_failed_server(*args, **kwargs):
+        yield None
+
+    with patch("scripts.run_p6_s4_cpsat_lns_scale_comparison.start_isolated_uvicorn_server", side_effect=mock_failed_server):
+        with patch("scripts.run_p6_s4_cpsat_lns_scale_comparison.run_scale_comparison") as mock_run:
+            exit_code = main()
+
+    # 1. Fail-closed: main() 1 ile çıkmalı, run_scale_comparison çağrılmamalıdır
+    assert exit_code == 1, f"Sunucu başlatılamadığında main() exit code 1 döndürmelidir, alınan: {exit_code}"
+    mock_run.assert_not_called()
+
+    # 2. Artefakt koruması: Kanonik rapor dosyaları kesinlikle değiştirilmemelidir
+    for fpath in canonical_files:
+        if str(fpath) in hashes_before:
+            assert fpath.exists(), f"Kanonik dosya silinmiş olamaz: {fpath}"
+            hash_after = hashlib.sha256(fpath.read_bytes()).hexdigest()
+            assert hash_after == hashes_before[str(fpath)], (
+                f"Kanonik dosya {fpath.name} başarısız sunucu koşusunda değiştirildi (R-05 ihlali)!"
+            )
+
+
+def test_p6_s4_r05_save_scale_reports_blocks_no_real_network_evidence(client: TestClient, tmp_path):
+    """Test 15 (R-05): save_scale_reports'un gerçek ağ kanıtı olmayan verileri kanonik rapora yazmayı engellediğini doğrula."""
+    data = run_scale_comparison(
+        test_client=client,
+        real_server_url=None,
+        scale_tiers=[20],
+    )
+
+    # 1. Metadata ve ağ durumu denetimi
+    assert data["metadata"]["network_evidence_status"] == "NO_REAL_NETWORK_EVIDENCE"
+    assert "NO_REAL_NETWORK_EVIDENCE" in data["metadata"]["measurement_methodology"]["primary_network_measurement"]
+    assert "0 gerçek Uvicorn HTTP koşusu" in data["metadata"]["execution_separation"]["primary_runs"]
+
+    # 2. force_non_network=False iken fail-closed engelleme
+    target_dir = tmp_path / "reports_test"
+    with pytest.raises(RuntimeError, match="Kanonik raporların üzerine yazılması engellendi"):
+        save_scale_reports(data, target_dir)
+
+    # Dosya oluşturulmamalıdır
+    assert not target_dir.exists() or len(list(target_dir.iterdir())) == 0
+
+    # 3. force_non_network=True ile kontrollü TestClient çıktısı
+    save_scale_reports(data, target_dir, force_non_network=True)
+    out_json = target_dir / "p6_s4_cpsat_lns_scale_comparison.json"
+    out_md = target_dir / "p6_s4_cpsat_lns_scale_comparison.md"
+    assert out_json.exists()
+    assert out_md.exists()
+
+    with open(out_json, "r", encoding="utf-8") as f:
+        saved_json = json.load(f)
+    assert saved_json["metadata"]["network_evidence_status"] == "NO_REAL_NETWORK_EVIDENCE"
+
+    saved_md = out_md.read_text(encoding="utf-8")
+    assert "NO_REAL_NETWORK_EVIDENCE" in saved_md
+    assert "gerçek ağ ölçümü iddiası YOKTUR" in saved_md
+
+
+def test_p6_s4_r05_canonical_artifacts_verified_network_evidence_metadata():
+    """Test 16 (R-05): Kanonik artefaktların VERIFIED_REAL_NETWORK_EVIDENCE statüsünü taşıdığını doğrula."""
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports/p6_s4_cpsat_lns_scale_comparison.json"
+    md_path = repo_root / "reports/p6_s4_cpsat_lns_scale_comparison.md"
+
+    if not json_path.exists() or not md_path.exists():
+        pytest.skip("Kanonik rapor artefaktları bulunamadı.")
+
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    assert data["metadata"].get("network_evidence_status") == "VERIFIED_REAL_NETWORK_EVIDENCE"
+    md_text = md_path.read_text(encoding="utf-8")
+    assert "VERIFIED_REAL_NETWORK_EVIDENCE" in md_text

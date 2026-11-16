@@ -21,6 +21,7 @@
 >    - **Bellek Metriği:** Linux alt-süreç `RLIMIT_AS 512 MiB` sanal adres tavanı ile sınırlandırılmıştır; HTTP yanıt şemasında dinamik RSS telemetrisi yer almadığından `NOT_MEASURED` olarak açıkça işaretlenmiştir.
 >    - **Kanıt Bütünlüğü ve İzolasyon (R-01):** Gerçek HTTP isteğinin başarısız olması (HTTP != 200, timeout, crash) durumunda TestClient'ın başarılı gövde sonuçları (VALID, maliyet, proof, süre) birincil sonuca ASLA aktarılmaz veya ödünç alınmaz.
 >    - **Sahte PASS Engeli (R-02):** Gerçek Uvicorn sunucusunun başlatılamadığı durumlarda negatif testlere sahte PASS üretilmez; testler açıkça `NOT_RUN / BLOCKED` olarak işaretlenir.
+>    - **Sunucu Başarısızlığında Fail-Closed ve Artefakt Koruması (R-05):** Gerçek Uvicorn sunucusu hazır hale gelemediğinde `main()` derhal fail-closed durur (`exit code 1`) ve mevcut kanonik ağ kanıtı artefaktlarının üzerine yazılması kesin olarak engellenir. Verilerde gerçek ağ kanıtı yoksa (`network_evidence_status == NO_REAL_NETWORK_EVIDENCE`), `save_scale_reports` istisna fırlatır ve asla gerçek ağ ölçümü yapılmış gibi rapor üretmez.
 > 3. **Tek Operatörlü Yerel Pilot Kapsamı:** Bu karşılaştırma, yalnızca tek operatörlü yerel ortamda (`127.0.0.1`), tek Uvicorn worker süreci, 512 MiB `RLIMIT_AS` sanal bellek tavanı, 30s varsayılan / 120s tavan zaman aşımı ve en fazla 2 eşzamanlı alt-süreç kısıtında çalışacak şekilde yürütülmüştür. Üretim dağıtımı (`production deployment`) onaylanmamıştır (`NO_GO`).
 > 4. **Kuantum ve İstatistiksel Ayrım:** Kuantum avantajı, kuantum üstünlüğü veya fiziksel QPU kullanımı kesinlikle yoktur. İstatistiksel üstünlük iddiasında bulunulmamıştır. CPU durum-vektörü QAOA (`lns_qaoa`), P5/S5-a bilimsel kararında belirlendiği üzere pilot kapsamı dışında bırakılmıştır (`NO_GO`).
 > 5. **CP-SAT Varsayılan Motor:** CP-SAT birincil ve varsayılan çözücü motoru olmaya devam etmektedir (`DEFAULT_SOLVER_ID = "cp_sat"`). Adaptive LNS (Matched), yalnızca $n > 4$ kısıtlı kaynak atama problemi için hızlı bir alternatif sezgiseldir.
@@ -158,12 +159,13 @@ Sistemin güvenlik ve mimari sınırları gerçek Uvicorn HTTP uç noktası üze
 ## 5. Doğrulama Kanıtları ve Testler
 
 - **Çalıştırma Betiği:** [`scripts/run_p6_s4_cpsat_lns_scale_comparison.py`](../../scripts/run_p6_s4_cpsat_lns_scale_comparison.py)
-- **Genişletilmiş Test Paketi:** [`tests/test_p6_s4_cpsat_lns_scale_comparison.py`](../../tests/test_p6_s4_cpsat_lns_scale_comparison.py)
-  - Temel profil ve duman testleri: 6 test
+- **Genişletilmiş Test Paketi:** [`tests/test_p6_s4_cpsat_lns_scale_comparison.py`](../../tests/test_p6_s4_cpsat_lns_scale_comparison.py) (20/20 PASS)
+  - Temel profil ve duman testleri: 6 test (Test 1-6)
   - Metodoloji ve eşleşen tohum doğrulamaları: 3 test (Test 7, 8, 9)
   - R-01 Gerçek HTTP hata enjeksiyonu ve izolasyon testleri: 2 test (Test 10, 11)
   - R-02 Sunucu yokluğunda sahte PASS engeli / NOT_RUN testi: 1 test (Test 12)
   - R-03 Örnek çeşitliliği ve çift yürütme ayrımı testi: 1 test (Test 13)
+  - R-05 Uvicorn başlatılamama fail-closed ve artefakt koruma testleri: 3 test (Test 14, 15, 16)
 - **Tüm P6 Regresyon Paketi:** `tests/test_p6_*.py`
 - **Ham Kanıt Dosyaları:**
   - JSON: [`reports/p6_s4_cpsat_lns_scale_comparison.json`](../../reports/p6_s4_cpsat_lns_scale_comparison.json)
