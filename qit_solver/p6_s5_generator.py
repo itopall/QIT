@@ -25,7 +25,12 @@ from __future__ import annotations
 import hashlib
 import json
 import random
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+
+from qit_solver.constants import (
+    ADAPTIVE_LNS_MATCHED_SOLVER_ID,
+    CP_SAT_SOLVER_ID,
+)
 
 
 def compute_problem_sha256(problem: Dict[str, Any]) -> str:
@@ -57,12 +62,27 @@ def make_cra_two_axis_problem(
       * Uygunluk: Her iş yalnızca 2 kaynağa atanabilir (kısıtlı seçenek).
       * Maliyet: Uygun kaynaklar rng.randint(10, 60), uygun olmayanlar rng.randint(60, 110),
         DROP = 500.0.
+    - "heterogeneous_bottleneck":
+      * Kaynak sayısı: n=20 -> 4, n=40 -> 8, n=60 -> 10, n=80 -> 12.
+      * Kapasite: R1 birincil darboğaz kaynağıdır (düşük kapasite, yüksek talep); diğer kaynaklar
+        artan ve heterojen kapasitelere sahiptir (toplam kapasite ~ %105-%110 n).
+      * Uygunluk: Tüm işler darboğaz kaynağı R1'e ve rastgele seçilen 1-2 ikincil kaynağa uygundur.
+      * Maliyet: R1 için düşük maliyet (5-20), ikincil uygun kaynaklar için orta maliyet (30-80),
+        uygun olmayanlar için yüksek maliyet (80-150), DROP = 450.0.
     """
     if not isinstance(num_tasks, int) or num_tasks < 1:
         raise ValueError(f"num_tasks pozitif bir tamsayı olmalıdır, alınan: {num_tasks}")
 
     if not isinstance(instance_seed, int):
         raise ValueError(f"instance_seed tamsayı olmalıdır, alınan: {instance_seed}")
+
+    profile_multipliers = {
+        "balanced": 17,
+        "tight_constrained": 37,
+        "heterogeneous_bottleneck": 59,
+    }
+    if profile not in profile_multipliers:
+        raise ValueError(f"Bilinmeyen zorluk profili: {profile}")
 
     if num_tasks == 20:
         num_resources = 4
@@ -81,7 +101,7 @@ def make_cra_two_axis_problem(
     # Deterministik PRNG tohumlama (çapraz platform uyumlu Mersenne Twister)
     seed_int = (
         instance_seed * 1000003
-        + (17 if profile == "balanced" else 37) * 1009
+        + profile_multipliers[profile] * 1009
         + num_tasks
     ) & 0xFFFFFFFF
     rng = random.Random(seed_int)
@@ -120,6 +140,47 @@ def make_cra_two_axis_problem(
             t_costs["DROP"] = drop_cost
             cost_matrix[t] = t_costs
             task_eligibility[t] = list(r_cands) + ["DROP"]
+
+    elif profile == "heterogeneous_bottleneck":
+        # R1 darboğaz kaynağı: en düşük kapasite (katı darboğaz)
+        bottleneck_cap = max(1, (num_tasks // num_resources) // 2)
+        other_count = num_resources - 1
+        target_total = num_tasks + max(1, num_tasks // 10)
+        rem_cap = target_total - bottleneck_cap
+
+        # Her ikincil kaynağa en az (bottleneck_cap + 1) taban kapasite verilir
+        base_other = bottleneck_cap + 1
+        variable_cap = max(0, rem_cap - base_other * other_count)
+
+        weights = [j for j in range(1, num_resources)]
+        total_w = sum(weights)
+        other_caps = []
+        for j in range(1, num_resources):
+            extra = int(round(variable_cap * (j / total_w)))
+            other_caps.append(base_other + extra)
+        other_caps[-1] += (rem_cap - sum(other_caps))
+
+        capacities = {"R1": bottleneck_cap}
+        for j, c in enumerate(other_caps, start=2):
+            capacities[f"R{j}"] = c
+
+        drop_cost = 450.0
+
+        for t in tasks:
+            # Darboğaz kaynağı R1 + rastgele seçilen 1-2 ikincil kaynak
+            secondary = sorted(rng.sample(resources[1:], k=min(2, num_resources - 1)))
+            task_eligibility[t] = ["R1"] + secondary + ["DROP"]
+
+            t_costs = {}
+            # R1 darboğaz kaynağı yüksek talep görmesi için en ucuz seçenektir
+            t_costs["R1"] = float(rng.randint(5, 20))
+            for r in resources[1:]:
+                if r in secondary:
+                    t_costs[r] = float(rng.randint(30, 80))
+                else:
+                    t_costs[r] = float(rng.randint(80, 150))
+            t_costs["DROP"] = drop_cost
+            cost_matrix[t] = t_costs
 
     else:
         raise ValueError(f"Bilinmeyen zorluk profili: {profile}")
@@ -194,3 +255,58 @@ def make_negative_small_cra_problem() -> Dict[str, Any]:
         "drop_option": "DROP",
         "instance_seed": 999,
     }
+
+
+# ============================================================================
+# P6/S5/S2 — 108 Koşuluk Deney Matrisi ve Yapılandırma Sabitleri
+# ============================================================================
+
+P6_S5_S2_SCALES: Tuple[int, ...] = (20, 40, 60)
+P6_S5_S2_PROFILES: Tuple[str, ...] = ("balanced", "tight_constrained", "heterogeneous_bottleneck")
+P6_S5_S2_INSTANCE_SEEDS: Tuple[int, ...] = (101, 102, 103)
+P6_S5_S2_SOLVER_SEEDS: Tuple[int, ...] = (42, 52)
+P6_S5_S2_SOLVERS: Tuple[Tuple[str, str], ...] = (
+    (CP_SAT_SOLVER_ID, "OR-Tools CP-SAT"),
+    (ADAPTIVE_LNS_MATCHED_SOLVER_ID, "Adaptive LNS (Matched)"),
+)
+
+
+def generate_108_problem_instances() -> Dict[str, Dict[str, Any]]:
+    """
+    P6/S5/S2 için planlanan 27 tekil problem örneğini (3 ölçek x 3 profil x 3 tohum) üretir.
+    Dönen sözlük problem_id -> problem sözlüğü biçimindedir.
+    """
+    instances: Dict[str, Dict[str, Any]] = {}
+    for n in P6_S5_S2_SCALES:
+        for prof in P6_S5_S2_PROFILES:
+            for s_inst in P6_S5_S2_INSTANCE_SEEDS:
+                prob = make_cra_two_axis_problem(num_tasks=n, profile=prof, instance_seed=s_inst)
+                instances[prob["problem_id"]] = prob
+    return instances
+
+
+def generate_108_experiment_matrix() -> List[Dict[str, Any]]:
+    """
+    P6/S5/S2 108 koşuluk deney matrisinin tüm konfigürasyon kayıtlarını döner.
+    Toplam 3 ölçek * 3 profil * 3 tohum * 2 çözücü tohumu * 2 çözücü = 108 koşu.
+    """
+    matrix: List[Dict[str, Any]] = []
+    run_idx = 1
+    for n in P6_S5_S2_SCALES:
+        for prof in P6_S5_S2_PROFILES:
+            for s_inst in P6_S5_S2_INSTANCE_SEEDS:
+                prob_id = f"cra_n{n:02d}_{prof}_inst{s_inst}"
+                for s_solver in P6_S5_S2_SOLVER_SEEDS:
+                    for s_id, s_lbl in P6_S5_S2_SOLVERS:
+                        matrix.append({
+                            "run_index": run_idx,
+                            "problem_id": prob_id,
+                            "n_tasks": n,
+                            "difficulty_profile": prof,
+                            "instance_seed": s_inst,
+                            "solver": s_id,
+                            "solver_label": s_lbl,
+                            "solver_seed": s_solver,
+                        })
+                        run_idx += 1
+    return matrix
