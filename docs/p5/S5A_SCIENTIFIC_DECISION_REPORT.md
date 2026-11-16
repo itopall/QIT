@@ -3,6 +3,7 @@
 > **BİLİMSEL FERAGAT VE KAPSAM SINIRI:**
 > Bu belge, QIT P5 (S1–S4-m) kıyaslama, süre yönetimi ve bağımsız denetim çalışma hattının tek kanonik bilimsel karar ve yöntem seçim raporudur. **KUANTUM AVANTAJI, KUANTUM ÜSTÜNLÜĞÜ, FİZİKSEL QPU KULLANIMI VEYA KUANTUM YÖNTEMLERİ İÇİN ÜRETİME HAZIRLIK İDDİASI KESİNLİKLE YOKTUR.**
 > Deneylerde incelenen `lns_qaoa` yöntemi fiziksel bir kuantum işlemcisi (QPU) üzerinde değil, yerel CPU üzerinde çalışan durum-vektörü simülatörüdür (`qaoa_statevector_cpu_1024shots`, 1024 shot, tek katman $p=1$ varyasyonel ansatz); ölçülen tüm süreler yerel klasik simülasyon hesaplama maliyetidir.
+> **ÇÖZÜCÜ SEÇİMİ VE ÜRETİM DAĞITIMI SINIRI:** OR-Tools CP-SAT için verilen `GO` kararı, kontrollü kıyaslama deneyleriyle desteklenen bir **mimari çözücü motoru seçimidir**; **genel sistem üretim dağıtım onayı (production deployment approval) DEĞİLDİR**. QIT genel sisteminin üretim hazırlığı henüz onaylanmamıştır (PILOT_READINESS = `READY` yalnızca kontrollü yerel pilot kapsamındadır; Issue #66 OPEN).
 > H4.2 protokolü, `experiments/m3`, S3-c, S4-a..m dondurulmuş kayıtları ve 828 koşuluk ana deney ham verileri (`reports/p5_s4g_raw.jsonl`, `reports/p5_s4g_results.csv`, `reports/p5_s4g_results.json`, `reports/p5_s4m_final_audit.json`) bit düzeyinde korunmuştur. Yeni bir benchmark veya 828 koşuluk deney çalıştırılmamıştır. [Issue #166](https://github.com/itopall/QIT/issues/166) ve [Issue #66](https://github.com/itopall/QIT/issues/66) açık (`OPEN`) bırakılmıştır.
 
 ---
@@ -17,12 +18,13 @@ P5 çalışma akışı (S1–S4-m), QIT platformunun kısıtlı kaynak atama (`c
 
 | Yöntem | Üretim Çizelgeleme Çekirdeği (Operational Core) | Kontrollü Yerel Pilot (Local Pilot) | Kontrollü Yerel Ar-Ge / Kıyaslama Platformu (R&D) |
 |---|---|---|---|
-| **OR-Tools CP-SAT** | **GO** (Varsayılan Üretim Çözücüsü) | **GO** (Birincil Motor) | **GO** (Zemin Gerçeği / Kesin Referans) |
+| **OR-Tools CP-SAT** | **GO** (Çözücü Seçimi — Dağıtım Onayı Değildir) | **GO** (Birincil Motor) | **GO** (Zemin Gerçeği / Kesin Referans) |
 | **Adaptive LNS (Matched)** | **CONDITIONAL_GO** (Büyük Ölçek / Fallback) | **GO** (Hızlı Sezgisel Alternatif) | **GO** (Sezgisel Referans Modeli) |
 | **CPU Statevector QAOA (`lns_qaoa`)** | **NO_GO** (Üretime Uygun Değil) | **NO_GO** (Pilota Dahil Edilmez) | **CONDITIONAL_GO** (Yalnızca Kontrollü Yerel Araştırma) |
 
 ### Karar Özeti ve Gerekçeler:
-1. **OR-Tools CP-SAT → `GO` (Üretim & Pilot):** 276 koşunun %55.07'sinde küresel model optimumunu kanıtlamış (`OPTIMAL`), ortalama 3.86 saniyede çözüme ulaşmış, 512 MiB bellek sınırına ve Linux alt-süreç izolasyonuna eksiksiz uymuştur. Matematiksel kesinlik, determinizm ve kanıtlanabilirlik (`PROVEN_OPTIMAL`) sağlayan yegane yöntemdir.
+1. **OR-Tools CP-SAT → `GO` (Çözücü Motoru Seçimi & Pilot):** 276 koşunun %55.07'sinde küresel model optimumunu kanıtlamış (`OPTIMAL`), ortalama 3.86 saniyede çözüme ulaşmış, 512 MiB bellek sınırına ve Linux alt-süreç izolasyonuna eksiksiz uymuştur. Matematiksel kesinlik, determinizm ve kanıtlanabilirlik (`PROVEN_OPTIMAL`) sağlayan yegane yöntemdir.
+   - **ÖNEMLİ BİLİMSEL VE OPERASYONEL SINIR:** Bu `GO` kararı, kontrollü kıyaslama deneyleriyle desteklenen bir **mimari çözücü seçimi** anlamına gelir (operasyonel çekirdek için belirlenen birincil/varsayılan kesin çözücü tercihi); **genel sistem üretim dağıtım onayı (production deployment approval) DEĞİLDİR**. QIT genel sisteminin üretim hazırlığı henüz onaylanmamıştır (PILOT_READINESS = `READY` yalnızca tek operatörlü kontrollü yerel pilot kapsamındadır; Issue #66 OPEN).
 2. **Adaptive LNS (Matched) → `CONDITIONAL_GO` (Üretim) / `GO` (Pilot & Ar-Ge):** CP-SAT'a kıyasla çözüm kalitesinde yalnızca +%1.01 ile +%2.42 aralığında ihmal edilebilir bir farkla yaklaşmış; ortalama 6,744.8 adım ve 88.9 başarılı iyileştirme kaydetmiştir. CP-SAT'ın zaman aşımına uğrayabileceği devasa ölçekli problemlerde veya anlık What-If senaryolarında hızlı yaklaşık çözüm motoru olarak kullanılabilir.
 3. **CPU Statevector QAOA (`lns_qaoa`) → `NO_GO` (Üretim & Pilot) / `CONDITIONAL_GO` (Yalnızca Ar-Ge):**
    - **Üretim / Pilot Açısından `NO_GO`:** Çözüm maliyeti CP-SAT'a kıyasla **+%253.93 ile +%284.58**, Adaptive LNS'e kıyasla **+%237.24 ile +%280.76** daha kötüdür ($p_{\text{adj}} < 10^{-6}$). Durum-vektörü simülasyonunun yerel CPU üzerindeki ağır hesaplama maliyeti (adım başına ~250–800 ms), 10 saniyelik bütçede algoritmanın yalnızca ortalama 23.0 adım atabilmesine izin vermekte; bu durum arama derinliğini klasik alternatife göre ~300–500 kat daraltmaktadır. Üretim ortamında kesinlikle kullanılamaz.
@@ -183,9 +185,11 @@ QIT bilimsel dürüstlük prensipleri doğrultusunda, literatürde veya erken hi
 
 P5 çalışma hattından miras kalan ve sonraki aşamalarda dikkatle izlenmesi gereken artık riskler:
 
-1. **İlk Adım Aşım Riski (Initial Step Overshoot — WARN-01):**
-   - `DEFAULT_QAOA_INITIAL_STEP_ESTIMATE = 0.5s` sayesinde $W \le 0.5s$ bütçelerinde algoritma 0 adımda güvenli fallback (`initial_incumbent`) ile sonlanmakta ve aşım +0.0000s olmaktadır.
-   - Ancak 16 qubitlik geniş durum uzayında ilk adım (özellikle matris kurulumu ve Qiskit durum-vektörü ilk yüklemesiyle) **0.6844 saniyeye** kadar çıkabilmektedir. Dolayısıyla $W \in (0.50s, 0.70s)$ gibi dar bütçelerde guard ilk adıma izin verecek, fakat ilk adım 0.68s sürerek bütçeyi ~80 ms aşabilecektir.
+1. **İlk Adım Aşım Riski (Initial Step Overshoot — WARN-01: `PARTIALLY_RESOLVED`):**
+   - **Kalan Risk ve Bilimsel Sınır:** `DEFAULT_QAOA_INITIAL_STEP_ESTIMATE = 0.5s` sayesinde $W \le 0.5s$ bütçelerinde algoritma 0 adımda güvenli fallback (`initial_incumbent`) ile sonlanmakta ve bütçe aşımı +0.0000s olmaktadır.
+   - Ancak 16 qubitlik geniş durum uzayında ilk adım (özellikle matris kurulumu ve Qiskit durum-vektörü ilk yüklemesi/warmup ile) **0.6844 saniyeye** kadar çıkabilmektedir (S4-m bulgusu: $W=0.6s$ koşusunda ilk adım 0.6844s sürmüş ve +0.0844s / ~84.4 ms bütçe aşımı gerçekleşmiştir).
+   - Dolayısıyla $W \in (0.50s, 0.70s)$ gibi dar bütçe pencerelerinde guard ilk adıma izin verecek, fakat ilk adım 0.68s sürerek bütçeyi ~84 ms aşabilecektir.
+   - **Sonuç:** 16-qubit ilk adım aşımı nedeniyle WARN-01 **tamamen çözülmüş (RESOLVED) sayılamaz**; $W \le 0.5s$ koşullarında giderilmiş olmakla birlikte, 16-qubit durum uzayında dar bütçe pencerelerinde ($0.5s < W < 0.7s$) ilk adım aşım riski (residual risk) devam etmektedir (`PARTIALLY_RESOLVED`).
 2. **Ani CPU Yavaşlaması ve Karmaşıklık Sıçraması (Spike & Slowdown — WARN-02):**
    - Çok kiracılı sanal makinelerde (vCPU steal) veya termal frekans kısılmasında (thermal throttling) CPU aniden 5x–10x yavaşlarsa, adım başlamadan önce geçmiş adımlardan hesaplanan tahmin yetersiz kalır. Deterministik karşı örneklerde 10x yavaşlamada **+0.2435 saniye**, karmaşıklık sıçramasında **+0.0531 saniye** bütçe aşımı kanıtlanmıştır.
 3. **Subprocess Fork ve Başlatma Ek Yükü (~0.85–0.92s):**
@@ -203,7 +207,7 @@ P5 bulguları ışığında QIT Solver MVP mimarisindeki yöntem rolleri kesinle
 flowchart TD
     Req["Gelen Çizelgeleme / Kaynak Atama İsteği"] --> Router{"Problem Boyutu & Kapsam"}
     
-    Router -->|"Standart & Karmaşık Üretim Vakaları<br/>(N <= 150 Görev)"| CPSAT["OR-Tools CP-SAT Motoru<br/>[VARSAYILAN ÜRETİM ÇÖZÜCÜSÜ]<br/>- Kesin Model Optimumu (%55+ PROVEN)<br/>- Sıkı Kısıt Sağlama<br/>- 512 MiB Güvenli İzolasyon"]
+    Router -->|"Standart & Karmaşık Üretim Vakaları<br/>(N <= 150 Görev)"| CPSAT["OR-Tools CP-SAT Motoru<br/>[BİRİNCİL ÇÖZÜCÜ SEÇİMİ — DAĞITIM ONAYI DEĞİLDİR]<br/>- Kesin Model Optimumu (%55+ PROVEN)<br/>- Sıkı Kısıt Sağlama<br/>- 512 MiB Güvenli İzolasyon"]
     
     Router -->|"Büyük Ölçekli / Acil What-If<br/>(N > 150 veya Zaman Dar)"| LNS["Adaptive LNS (Matched)<br/>[SEZGİSEL ALTERNATİF / FALLBACK]<br/>- CP-SAT'a %1-2 Yakınlık<br/>- Yüksek Hız (0.5 ms/adım)<br/>- Sıfır Bütçe Aşımı"]
     
@@ -212,8 +216,9 @@ flowchart TD
     end
 ```
 
-1. **OR-Tools CP-SAT (Operasyonel Çekirdek):**
-   - QIT Solver MVP'nin varsayılan, kanonik ve tek kesin üretim motorudur.
+1. **OR-Tools CP-SAT (Operasyonel Çekirdek Çözücü Seçimi):**
+   - QIT Solver MVP'nin deneysel verilerle desteklenen varsayılan, kanonik ve birincil kesin çözücü seçimidir.
+   - **Önemli Kapsam Sınırı:** Bu seçim deneysel kıyaslamalara dayalı mimari bir çözücü motoru seçimidir; **genel sistem üretim dağıtım onayı (production deployment approval) DEĞİLDİR**. QIT genel sisteminin üretim hazırlığı henüz onaylanmamıştır (PILOT_READINESS = `READY` yalnızca tek operatörlü kontrollü yerel pilot kapsamındadır; Issue #66 OPEN).
    - Tüm üretim çizelgeleme, iş-makine atama, takvimli bakım, hazırlık süreleri ve gecikme cezası optimizasyonlarında birincil olarak çalıştırılır.
 2. **Adaptive LNS Matched (Operasyonel Sezgisel Alternatif):**
    - CP-SAT'ın zaman aşımına uğrayabileceği çok büyük ölçekli problemlerde veya anlık operatör What-If simülasyonlarında ikincil/fallback motor olarak konumlandırılmıştır.
@@ -246,7 +251,7 @@ P5 aşamasının tamamlanmasıyla birlikte, gelecekteki Ar-Ge ve ürünleştirme
 Tüm deneysel veriler, istatistiksel testler ve bağımsız denetim raporları doğrultusunda P5/S5-a nihai kararları:
 
 ### 1. Üretim Çizelgeleme Çekirdeği (Operational Production Core):
-- **OR-Tools CP-SAT:** **`GO`** (Koşulsuz onaylı; varsayılan motor).
+- **OR-Tools CP-SAT:** **`GO`** (Deneysel olarak desteklenen birincil kesin çözücü seçimi; **genel üretim dağıtım onayı değildir**, Issue #66 OPEN).
 - **Adaptive LNS (Matched):** **`CONDITIONAL_GO`** (Büyük ölçekli problemler, What-If analizleri veya CP-SAT zaman aşımı fallback'i olarak koşullu onaylı).
 - **CPU Statevector QAOA (`lns_qaoa`):** **`NO_GO`** (Kesinlikle üretime dahil edilemez; çözüm kalitesi yetersiz, işlem maliyeti aşırı yüksek).
 

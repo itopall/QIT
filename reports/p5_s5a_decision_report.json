@@ -9,8 +9,8 @@
     "operational_production_core": {
       "cp_sat": {
         "verdict": "GO",
-        "role": "Varsayılan ve tek yetkili kesin üretim motoru",
-        "justification": "276 koşunun %55.07'sinde küresel optimum kanıtı (PROVEN_OPTIMAL); 512 MiB RLIMIT_AS izolasyonuna tam uyum; ortalama 3.86s süre."
+        "role": "Varsayılan ve tek yetkili kesin üretim çözücü motoru seçimi (üretim dağıtım onayı değildir; Issue #66 OPEN)",
+        "justification": "276 koşunun %55.07'sinde küresel optimum kanıtı (PROVEN_OPTIMAL); 512 MiB RLIMIT_AS izolasyonuna tam uyum; ortalama 3.86s süre. Bu GO kararı yalnızca deneysel verilerle desteklenen mimari çözücü seçimi anlamına gelir; genel üretim dağıtım onayı değildir. QIT üretim hazırlığı henüz onaylanmamıştır (Issue #66 OPEN)."
       },
       "adaptive_lns_matched": {
         "verdict": "CONDITIONAL_GO",
@@ -134,8 +134,8 @@
   "warnings_evaluation": {
     "WARN-01": {
       "title": "İlk QAOA Adımı Aşımı Riski (Initial Step Overshoot)",
-      "status": "RESOLVED",
-      "note": "DEFAULT_QAOA_INITIAL_STEP_ESTIMATE = 0.5s eklendi; W <= 0.5s bütçelerde 0 adımda fallback ile aşım +0.0000s oldu. 16 qubit warmup (0.68s) sınırı belgelendi."
+      "status": "PARTIALLY_RESOLVED",
+      "note": "DEFAULT_QAOA_INITIAL_STEP_ESTIMATE = 0.5s eklendi; W <= 0.5s bütçelerde 0 adımda fallback ile aşım +0.0000s oldu. Ancak 16 qubit warmup/matris yükünde ilk adım 0.6844 saniyeye kadar çıkabilmekte ve W in (0.50s, 0.70s) bütçelerinde ~84 ms bütçe aşım riski devam etmektedir. Bu nedenle tamamen RESOLVED sayılmamış, kalan risk (residual risk) belgelenmiştir."
     },
     "WARN-02": {
       "title": "Ani CPU Yavaşlaması ve Değişken Komşuluk Maliyetleri",

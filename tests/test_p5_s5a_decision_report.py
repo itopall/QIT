@@ -36,6 +36,12 @@ def test_s5a_artifacts_existence_and_structure():
     assert "unsupported_claims" in data
     assert "scientific_disclaimer" in data
 
+    # WARN-01 16-qubit ilk adım aşımı riski nedeniyle tamamen RESOLVED sayılmaz
+    warn_01 = data["warnings_evaluation"]["WARN-01"]
+    assert warn_01["status"] != "RESOLVED"
+    assert warn_01["status"] in ("PARTIALLY_RESOLVED", "MITIGATED")
+    assert "16" in warn_01["note"]
+
 
 def test_s5a_decision_matrix_and_roles():
     """Kullanım amaçlarına göre ayrıştırılmış karar matrisi doğrulanır."""
@@ -48,6 +54,8 @@ def test_s5a_decision_matrix_and_roles():
     # 1. Üretim Çizelgeleme Çekirdeği
     prod = decisions["operational_production_core"]
     assert prod["cp_sat"]["verdict"] == "GO"
+    # CP-SAT GO kararı deneysel çözücü seçimidir; genel üretim dağıtım onayı değildir
+    assert "dağıtım onayı değildir" in prod["cp_sat"]["role"] or "dağıtım onayı değildir" in prod["cp_sat"]["justification"]
     assert prod["adaptive_lns_matched"]["verdict"] == "CONDITIONAL_GO"
     assert prod["lns_qaoa"]["verdict"] == "NO_GO"
 
