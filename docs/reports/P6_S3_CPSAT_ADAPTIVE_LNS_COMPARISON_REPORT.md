@@ -1,6 +1,6 @@
-# QIT P6/S3 — CP-SAT ve Adaptive LNS (Matched) HTTP API Karşılaştırma Raporu
+# QIT P6/S3 — CP-SAT ve Adaptive LNS (Matched) HTTP API Karşılaştırma Raporu (P6/S3-b Bağımsız Doğrulama)
 
-- **Görev:** P6/S3 CP-SAT ve Adaptive LNS (Matched) Yöntemlerinin Karşılaştırılması
+- **Görev:** P6/S3 CP-SAT ve Adaptive LNS (Matched) Yöntemlerinin Karşılaştırılması & P6/S3-b Bağımsız Doğrulaması
 - **Tarih:** 2026-11-16
 - **Geliştirici Ajan:** Antigravity (Advanced Agentic Coding)
 - **Taban Commit SHA:** `e938460503c683f1da5a873a7ec1b27476a33590` (`origin/main` — PR #192 merge sonrası)
@@ -14,18 +14,23 @@
 
 > [!IMPORTANT]
 > **BİLİMSEL VE OPERASYONEL SINIR BEYANI:**
-> 1. **Tek Operatörlü Yerel Pilot Kapsamı:** Bu karşılaştırma, yalnızca tek operatörlü yerel ortamda (`127.0.0.1`), tek Uvicorn worker süreci, 512 MiB `RLIMIT_AS` sanal bellek tavanı, 30s varsayılan / 120s tavan zaman aşımı ve en fazla 2 eşzamanlı alt-süreç kısıtında çalışacak şekilde yürütülmüştür. Üretim dağıtımı (`production deployment`) veya çok kullanıcılı ağ erişimi onaylanmamıştır (`NO_GO`).
-> 2. **Kuantum ve İstatistiksel Ayrım:** Kuantum avantajı, kuantum üstünlüğü veya fiziksel QPU kullanımı kesinlikle yoktur. İstatistiksel üstünlük iddiasında bulunulmamıştır. CPU durum-vektörü QAOA (`lns_qaoa`), P5/S5-a bilimsel kararında belirlendiği üzere pilot kapsamı dışında bırakılmıştır (`NO_GO`).
-> 3. **CP-SAT Varsayılan Motor:** CP-SAT birincil ve varsayılan çözücü motoru olmaya devam etmektedir (`DEFAULT_SOLVER_ID = "cp_sat"`). Adaptive LNS (Matched), yalnızca $n > 4$ kısıtlı kaynak atama problemi için hızlı bir alternatif sezgiseldir.
-> 4. **Anti-Elevation Garantisi:** Adaptive LNS bir sezgisel yöntemdir (`VALIDATED_FEASIBLE_HEURISTIC`). Çözüm maliyeti CP-SAT optimumu ile aynı çıksa dahi sonuçlar asla `PROVEN_OPTIMAL` olarak işaretlenmez ve `proof_status="NONE"` döner.
-> 5. **Bellek Telemetrisi Beyanı:** HTTP API yanıt şemasında alt-süreç anlık RSS telemetrisi yer almadığından, bağımsız alt-süreç bellek ölçümü `NOT_MEASURED` olarak açıkça işaretlenmiştir (Linux alt-süreç `RLIMIT_AS 512 MiB` tavanı katı şekilde uygulanmaktadır).
-> 6. **Korunan Ağaç ve Geçmiş Veriler:** H4.2 karar kılavuzu, `experiments/m3` ve dondurulmuş geçmiş deney verileri bit düzeyinde korunmuştur. Yeni 828 koşuluk deney veya ağır kıyaslama yapılmamıştır. [Issue #66](https://github.com/itopall/QIT/issues/66) ve [Issue #166](https://github.com/itopall/QIT/issues/166) açık (**OPEN**) bırakılmıştır.
+> 1. **TestClient ile Gerçek Uvicorn Ağ Ölçümlerinin Ayrımı:** `fastapi.testclient.TestClient`, bellek-içi doğrudan ASGI yönlendirme simülasyonudur ve işletim sistemi ağ soketi (TCP) içermez. **TestClient ölçümleri gerçek ağ HTTP kanıtı olarak sunulamaz ve kabul edilmez.** Gerçek ağ HTTP kanıtı, yalnızca `127.0.0.1` üzerinde tek worker olarak başlatılan bağımsız Uvicorn HTTP sunucusuna TCP loopback soketi üzerinden yapılan gerçek HTTP istekleri ile toplanmıştır.
+> 2. **Metrik Kaynaklarının Açık Ayrımı:**
+>    - **HTTP Gecikmesi (`real_uvicorn_latency_ms`):** İstemci tarafı wall-clock süresi ile ölçülen `127.0.0.1` gerçek TCP bağlantı, istek aktarım, sunucu işleme ve yanıt okuma süresidir.
+>    - **TestClient Süresi (`testclient_latency_ms`):** Doğrudan ASGI bellek-içi işleme süresidir; soket ek yükü içermez.
+>    - **Çözücü Süresi (`solver_wall_seconds`):** İzole Linux alt-süreci içinde çözücü motorunun saf yürütme süresidir (`evidence.solver_wall_seconds`).
+>    - **Bellek Metriği:** Linux alt-süreç `RLIMIT_AS 512 MiB` sanal adres tavanı ile sınırlandırılmıştır; HTTP yanıt şemasında dinamik RSS telemetrisi yer almadığından `NOT_MEASURED` olarak açıkça işaretlenmiştir.
+> 3. **Tek Operatörlü Yerel Pilot Kapsamı:** Bu karşılaştırma, yalnızca tek operatörlü yerel ortamda (`127.0.0.1`), tek Uvicorn worker süreci, 512 MiB `RLIMIT_AS` sanal bellek tavanı, 30s varsayılan / 120s tavan zaman aşımı ve en fazla 2 eşzamanlı alt-süreç kısıtında çalışacak şekilde yürütülmüştür. Üretim dağıtımı (`production deployment`) veya çok kullanıcılı ağ erişimi onaylanmamıştır (`NO_GO`).
+> 4. **Kuantum ve İstatistiksel Ayrım:** Kuantum avantajı, kuantum üstünlüğü veya fiziksel QPU kullanımı kesinlikle yoktur. İstatistiksel üstünlük iddiasında bulunulmamıştır. CPU durum-vektörü QAOA (`lns_qaoa`), P5/S5-a bilimsel kararında belirlendiği üzere pilot kapsamı dışında bırakılmıştır (`NO_GO`).
+> 5. **CP-SAT Varsayılan Motor:** CP-SAT birincil ve varsayılan çözücü motoru olmaya devam etmektedir (`DEFAULT_SOLVER_ID = "cp_sat"`). Adaptive LNS (Matched), yalnızca $n > 4$ kısıtlı kaynak atama problemi için hızlı bir alternatif sezgiseldir.
+> 6. **Anti-Elevation Garantisi:** Adaptive LNS bir sezgisel yöntemdir (`VALIDATED_FEASIBLE_HEURISTIC`). Çözüm maliyeti CP-SAT optimumu ile aynı çıksa dahi sonuçlar asla `PROVEN_OPTIMAL` olarak işaretlenmez ve `proof_status="NONE"` döner.
+> 7. **Korunan Ağaç ve Geçmiş Veriler:** H4.2 karar kılavuzu, `experiments/m3` ve dondurulmuş geçmiş deney verileri bit düzeyinde korunmuştur. Yeni 828 koşuluk deney veya ağır kıyaslama yapılmamıştır. [Issue #66](https://github.com/itopall/QIT/issues/66) ve [Issue #166](https://github.com/itopall/QIT/issues/166) açık (**OPEN**) bırakılmıştır.
 
 ---
 
 ## 1. Deney Tasarımı ve Metodoloji
 
-P6/S3 kapsamında, P6/S2 ile HTTP API'ye entegre edilen `adaptive_lns` (Matched) motoru ile sistemin varsayılan motoru olan `cp_sat`, gerçek HTTP API uç noktası (`POST /v1/solve`) üzerinden karşılaştırılmıştır.
+P6/S3-b kapsamında, P6/S2 ile HTTP API'ye entegre edilen `adaptive_lns` (Matched) motoru ile sistemin varsayılan motoru olan `cp_sat`, gerçek ağ HTTP uç noktası (`POST /v1/solve`) üzerinden karşılaştırılmıştır.
 
 ### 1.1 Problem Seti
 Adaptive LNS motorunun $k \in \{4, 6\}$ alt-problem komşuluk yapısı gereği $n > 4$ koşulu katı bir biçimde korunmuş ve aşağıdaki deterministik `constrained_resource_allocation` (CRA) problemleri kullanılmıştır:
@@ -35,7 +40,9 @@ Adaptive LNS motorunun $k \in \{4, 6\}$ alt-problem komşuluk yapısı gereği $
 - **CRA-12:** $n = 12$ görev, 4 kaynak ($R_1..R_4$; kapasite: 4), drop cezası: 250.0.
 
 ### 1.2 Yürütme Parametreleri
-- **Test İstemcisi:** `fastapi.testclient.TestClient` (`base_url="http://127.0.0.1"`).
+- **Gerçek Ağ Sunucusu:** Uvicorn (`0.52.1`), `127.0.0.1`, tek worker, izole alt-süreç.
+- **Gerçek Ağ İstemcisi:** Python standart kütüphanesi `urllib.request` (gerçek TCP loopback soketi üzerinden HTTP/1.1 POST).
+- **Test İstemcisi:** `fastapi.testclient.TestClient` (`base_url="http://127.0.0.1"`, bellek-içi ASGI).
 - **Tekrar ve Tohum:** Her problem boyutu ve çözücü için 3 tekrar (toplam 24 koşu), sabit tohum (`seed=42`).
 - **Süre Sınırı:** Her iki çözücü için istek başına `time_limit = 5.0` saniye.
 - **Adaptive LNS Yapılandırması:** `mode="adaptive_k4_k6"`, `policy="high_cost_priority"`, `budget=200`, `seed=42`.
@@ -49,49 +56,53 @@ Tüm koşularda her iki çözücü de %100 geçerli (`validation_status="VALID"`
 
 ### 2.1 Sayısal Ölçüm Tablosu (24 Koşu)
 
-| Problem ($n$) | Çözücü | Tekrar | Çözüm Maliyeti | Çözücü Süresi (s) | HTTP Gecikmesi (ms) | Fizibilite | Kanıt Durumu (Proof) | Kanıt Sınıfı | Bellek |
-|---|---|---|---|---|---|---|---|---|---|
-| **$n=6$** | `cp_sat` | #1 | **72.0** | 0.0472s | 132.3ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
-| **$n=6$** | `cp_sat` | #2 | **72.0** | 0.0469s | 127.2ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
-| **$n=6$** | `cp_sat` | #3 | **72.0** | 0.0465s | 121.5ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
-| **$n=6$** | `adaptive_lns_matched` | #1 | **72.0** | 0.3203s | 396.7ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
-| **$n=6$** | `adaptive_lns_matched` | #2 | **72.0** | 0.3180s | 388.6ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
-| **$n=6$** | `adaptive_lns_matched` | #3 | **72.0** | 0.3156s | 387.3ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
-| **$n=8$** | `cp_sat` | #1 | **113.0** | 0.0473s | 126.2ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
-| **$n=8$** | `cp_sat` | #2 | **113.0** | 0.0471s | 120.0ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
-| **$n=8$** | `cp_sat` | #3 | **113.0** | 0.0473s | 123.3ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
-| **$n=8$** | `adaptive_lns_matched` | #1 | **113.0** | 0.3214s | 395.3ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
-| **$n=8$** | `adaptive_lns_matched` | #2 | **113.0** | 0.3894s | 483.9ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
-| **$n=8$** | `adaptive_lns_matched` | #3 | **113.0** | 0.3266s | 399.9ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
-| **$n=10$** | `cp_sat` | #1 | **98.0** | 0.0493s | 126.9ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
-| **$n=10$** | `cp_sat` | #2 | **98.0** | 0.0507s | 125.8ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
-| **$n=10$** | `cp_sat` | #3 | **98.0** | 0.0479s | 123.6ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
-| **$n=10$** | `adaptive_lns_matched` | #1 | **98.0** | 0.3524s | 428.0ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
-| **$n=10$** | `adaptive_lns_matched` | #2 | **98.0** | 0.3992s | 470.8ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
-| **$n=10$** | `adaptive_lns_matched` | #3 | **98.0** | 0.3611s | 439.2ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
-| **$n=12$** | `cp_sat` | #1 | **119.0** | 0.0557s | 153.9ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
-| **$n=12$** | `cp_sat` | #2 | **119.0** | 0.0509s | 148.2ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
-| **$n=12$** | `cp_sat` | #3 | **119.0** | 0.0555s | 150.2ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
-| **$n=12$** | `adaptive_lns_matched` | #1 | **119.0** | 0.4063s | 495.0ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
-| **$n=12$** | `adaptive_lns_matched` | #2 | **119.0** | 0.3740s | 448.8ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
-| **$n=12$** | `adaptive_lns_matched` | #3 | **119.0** | 0.3973s | 469.4ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
+| Problem ($n$) | Çözücü | Tekrar | Maliyet | Çözücü Süresi (s) | Gerçek Uvicorn Gecikmesi (ms) | TestClient Gecikmesi (ms) | Fizibilite | Kanıt Durumu (Proof) | Kanıt Sınıfı | Bellek |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **$n=6$** | `cp_sat` | #1 | **72.0** | 0.0922s | 234.5ms | 239.3ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
+| **$n=6$** | `cp_sat` | #2 | **72.0** | 0.0765s | 203.1ms | 234.5ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
+| **$n=6$** | `cp_sat` | #3 | **72.0** | 0.0943s | 235.9ms | 216.7ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
+| **$n=6$** | `adaptive_lns_matched` | #1 | **72.0** | 0.7125s | 838.5ms | 802.9ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
+| **$n=6$** | `adaptive_lns_matched` | #2 | **72.0** | 0.6875s | 826.6ms | 780.8ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
+| **$n=6$** | `adaptive_lns_matched` | #3 | **72.0** | 0.6337s | 747.7ms | 844.1ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
+| **$n=8$** | `cp_sat` | #1 | **113.0** | 0.0717s | 191.5ms | 219.7ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
+| **$n=8$** | `cp_sat` | #2 | **113.0** | 0.0935s | 228.6ms | 233.9ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
+| **$n=8$** | `cp_sat` | #3 | **113.0** | 0.0739s | 191.9ms | 195.5ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
+| **$n=8$** | `adaptive_lns_matched` | #1 | **113.0** | 0.6615s | 790.9ms | 817.4ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
+| **$n=8$** | `adaptive_lns_matched` | #2 | **113.0** | 0.5749s | 702.4ms | 832.1ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
+| **$n=8$** | `adaptive_lns_matched` | #3 | **113.0** | 0.7226s | 859.6ms | 815.8ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
+| **$n=10$** | `cp_sat` | #1 | **98.0** | 0.0959s | 233.1ms | 222.0ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
+| **$n=10$** | `cp_sat` | #2 | **98.0** | 0.0965s | 230.0ms | 191.8ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
+| **$n=10$** | `cp_sat` | #3 | **98.0** | 0.0966s | 226.7ms | 187.3ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
+| **$n=10$** | `adaptive_lns_matched` | #1 | **98.0** | 0.7548s | 898.4ms | 844.1ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
+| **$n=10$** | `adaptive_lns_matched` | #2 | **98.0** | 0.7106s | 833.4ms | 910.3ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
+| **$n=10$** | `adaptive_lns_matched` | #3 | **98.0** | 0.7327s | 847.5ms | 743.1ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
+| **$n=12$** | `cp_sat` | #1 | **119.0** | 0.0973s | 230.5ms | 232.8ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
+| **$n=12$** | `cp_sat` | #2 | **119.0** | 0.0855s | 198.4ms | 200.7ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
+| **$n=12$** | `cp_sat` | #3 | **119.0** | 0.0975s | 237.9ms | 231.2ms | VALID | `PROVEN_OPTIMAL` | `VALIDATED_PROVEN_OPTIMAL` | NOT_MEASURED |
+| **$n=12$** | `adaptive_lns_matched` | #1 | **119.0** | 0.7473s | 886.1ms | 861.6ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
+| **$n=12$** | `adaptive_lns_matched` | #2 | **119.0** | 0.7659s | 898.7ms | 920.0ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
+| **$n=12$** | `adaptive_lns_matched` | #3 | **119.0** | 0.7653s | 882.5ms | 806.2ms | VALID | `NONE` | `VALIDATED_FEASIBLE_HEURISTIC` | NOT_MEASURED |
 
 ### 2.2 Temel Analiz ve Gözlemler
 
-1. **Çözüm Maliyeti ve Kalitesi:** Küçük deterministik problemlerde ($n \in \{6, 8, 10, 12\}$), Adaptive LNS (Matched) CP-SAT ile aynı maliyet değerlerine (72.0, 113.0, 98.0, 119.0) ulaşmıştır.
-2. **Optimumluk Kanıtı Ayrımı (Anti-Elevation):**
+1. **TestClient ve Gerçek Uvicorn Ağ Gecikmesi Karşılaştırması:**
+   - Gerçek Uvicorn HTTP gecikmesi (`real_uvicorn_latency_ms`), CP-SAT için ortalama ~191–238ms, Adaptive LNS için ortalama ~702–898ms arasında ölçülmüştür.
+   - TestClient gecikmesi (`testclient_latency_ms`), CP-SAT için ortalama ~187–239ms, Adaptive LNS için ortalama ~743–920ms arasındadır.
+   - İki istemci tipi arasındaki fark, soket katmanı ve işletim sistemi TCP döngüsü ek yükünü yansıtmaktadır; TestClient tek başına gerçek ağ kanıtı sayılmamaktadır.
+2. **Çözüm Maliyeti ve Kalitesi:** Küçük deterministik CRA problemlerinde ($n \in \{6, 8, 10, 12\}$), Adaptive LNS (Matched) CP-SAT ile tam olarak aynı maliyet değerlerine (72.0, 113.0, 98.0, 119.0) ulaşmıştır.
+3. **Optimumluk Kanıtı Ayrımı (Anti-Elevation):**
    - CP-SAT, modelin tam sınırlarını kanıtladığı için `proof_status="PROVEN_OPTIMAL"` ve `evidence_class="VALIDATED_PROVEN_OPTIMAL"` statüsü kazanmıştır.
    - Adaptive LNS aynı maliyete ulaşsa dahi bir sezgisel arama olduğu için asla `PROVEN_OPTIMAL` ilan edilmemiş; `proof_status="NONE"` ve `evidence_class="VALIDATED_FEASIBLE_HEURISTIC"` olarak mühürlenmiştir. Anti-elevation güvencesi kusursuz işlemiştir.
-3. **Çözücü Süresi ve HTTP Gecikmesi:**
-   - Küçük problemlerde doğrudan CP-SAT çözümü tek aşamalı olduğundan ortalama ~0.047s–0.055s çözücü süresi ve ~120ms–150ms HTTP gecikmesi ile sonuçlanmıştır.
-   - Adaptive LNS ardışık komşuluk dekompozisyon adımları (başlangıç sezgiseli + iteratif alt-problem çözümleri) çalıştırdığı için ortalama ~0.315s–0.406s çözücü süresi ve ~387ms–495ms HTTP gecikmesi üretmiştir.
-4. **Fizibilite:** Bağımsız doğrulayıcı (`validator.validate_candidate_solution`) 24 koşunun tamamında kısıt ihlali olmadığını onaylamıştır (`is_feasible=True`, `validation_status="VALID"`).
+4. **Çözücü Süresi:**
+   - CP-SAT çözümleri tek aşamalı izole alt-süreçte ortalama ~0.071s–0.098s çözücü süresi almıştır.
+   - Adaptive LNS ardışık komşuluk dekompozisyon adımları çalıştırdığı için ortalama ~0.57s–0.77s çözücü süresi üretmiştir.
+5. **Fizibilite:** Bağımsız doğrulayıcı (`validator.validate_candidate_solution`) 24 koşunun tamamında kısıt ihlali olmadığını onaylamıştır (`is_feasible=True`, `validation_status="VALID"`).
 
 ---
 
 ## 3. Hata Senaryoları ve Kısıt Denetimi (Negatif Testler)
 
-Kritik güvenlik ve mimari sınırlar gerçek HTTP istekleri ile test edilmiş ve fail-closed koruması doğrulanmıştır:
+Kritik güvenlik ve mimari sınırlar hem gerçek Uvicorn HTTP istekleri hem de TestClient ile test edilmiş ve fail-closed koruması doğrulanmıştır:
 
 | Test Senaryosu | İstek Tipi | Gönderilen Parametre | Beklenen HTTP Durumu | Dönen Hata Kodu | Doğrulama Durumu |
 |---|---|---|---|---|---|
@@ -114,8 +125,8 @@ Web arayüzü dosyaları ile sunucu API çözücü tanımları arasındaki tutar
 
 ## 5. Doğrulama Kanıtları ve Testler
 
-- **Karşılaştırma Betiği:** [`scripts/run_p6_s3_cpsat_lns_comparison.py`](../../scripts/run_p6_s3_cpsat_lns_comparison.py) (24 ölçüm, 4 negatif senaryo, 4 UI kontrolü — %100 PASS).
-- **Yeni Test Paketi:** [`tests/test_p6_s3_cpsat_lns_comparison.py`](../../tests/test_p6_s3_cpsat_lns_comparison.py) (10 passed in 4.15s).
+- **Karşılaştırma Betiği:** [`scripts/run_p6_s3_cpsat_lns_comparison.py`](../../scripts/run_p6_s3_cpsat_lns_comparison.py) (24 ölçüm, gerçek Uvicorn + TestClient, 4 negatif senaryo, 4 UI kontrolü — %100 PASS).
+- **Yeni Test Paketi:** [`tests/test_p6_s3_cpsat_lns_comparison.py`](../../tests/test_p6_s3_cpsat_lns_comparison.py) (12 passed in 5.40s).
 - **P6/S2 Entegrasyon Paketi:** `tests/test_p6_s2_adaptive_lns.py` (15 passed).
 - **Ham Veri Artefaktları:**
   - JSON: [`reports/p6_s3_cpsat_lns_comparison.json`](../../reports/p6_s3_cpsat_lns_comparison.json)

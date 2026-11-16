@@ -13,12 +13,19 @@ Kapsam:
    - P2-A n <= 4 iş problemi reddi (HTTP 422 UNSUPPORTED_CAPABILITY)
 4. UI ve API çözücü haritalama sözleşmesi (app.js, business_allocation.js, json_solve.js, index.html).
 5. Ölçüm ve telemetri sözleşmesi: Bellek telemetrisi NOT_MEASURED beyanı.
+6. P6/S3-b Bağımsız Doğrulama Sözleşmesi:
+   - TestClient ile Gerçek Uvicorn HTTP sunucusu ölçümlerinin açık ayrımı.
+   - TestClient ölçümlerinin gerçek ağ HTTP kanıtı olarak sunulmaması güvencesi.
+   - HTTP gecikmesi, çözücü süresi ve bellek metrik kaynaklarının açık beyanı.
+   - Canlı 127.0.0.1 tek worker Uvicorn üzerinde gerçek HTTP testi doğrulaması.
 """
 
 from __future__ import annotations
 
 import csv
 import json
+import urllib.error
+import urllib.request
 from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
@@ -33,6 +40,7 @@ from scripts.run_p6_s3_cpsat_lns_comparison import (
     make_deterministic_cra_problem,
     make_pms_problem,
     make_small_negative_problem,
+    start_isolated_uvicorn_server,
 )
 
 
@@ -207,3 +215,90 @@ def test_p6_s3_evidence_and_memory_contract():
         assert row["memory_usage"] == "NOT_MEASURED"
         if "lns" in row["solver"]:
             assert row["proof_status"] != "PROVEN_OPTIMAL"
+
+
+def test_p6_s3b_testclient_vs_real_uvicorn_distinction_contract():
+    """Test 7 (P6/S3-b): TestClient ile Gerçek Uvicorn HTTP ayrımı ve metrik kaynakları sözleşmesi."""
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports/p6_s3_cpsat_lns_comparison.json"
+
+    assert json_path.exists(), "P6/S3 JSON raporu mevcut olmalıdır."
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    meta = data["metadata"]
+    # TestClient ayrımı beyanı
+    assert "testclient_distinction" in meta
+    assert "mock" in meta["testclient_distinction"].lower() or "asgi" in meta["testclient_distinction"].lower()
+    assert "real network" in meta["testclient_distinction"].lower() or "gerçek ağ" in meta["testclient_distinction"].lower()
+
+    # Metrik kaynakları
+    metric_sources = meta.get("metric_sources", {})
+    assert "http_latency_ms" in metric_sources
+    assert "testclient_latency_ms" in metric_sources
+    assert "solver_wall_seconds" in metric_sources
+    assert "memory_usage" in metric_sources
+
+    for rec in data["records"]:
+        assert "real_uvicorn_latency_ms" in rec
+        assert "testclient_latency_ms" in rec
+        assert "http_latency_source" in rec
+        assert "solver_time_source" in rec
+        assert "memory_source" in rec
+
+
+def test_p6_s3b_real_uvicorn_live_execution():
+    """Test 8 (P6/S3-b): 127.0.0.1 üzerinde tek worker Uvicorn sunucusuna gerçek TCP HTTP isteği doğrulaması."""
+    repo_root = Path(__file__).resolve().parent.parent
+
+    with start_isolated_uvicorn_server(host="127.0.0.1", worktree_root=repo_root) as base_url:
+        if base_url is None:
+            pytest.skip("Uvicorn sunucusu başlatılamadı (ortam kısıtı / NOT_RUN).")
+
+        # 1. CP-SAT Gerçek HTTP İsteği
+        prob = make_deterministic_cra_problem(num_tasks=6, seed=42)
+        cp_payload = json.dumps({
+            "problem": prob,
+            "solver": CP_SAT_SOLVER_ID,
+            "include_evidence": True,
+            "cp_sat": {"time_limit": 5.0, "random_seed": 42},
+        }).encode("utf-8")
+
+        req_cp = urllib.request.Request(
+            f"{base_url}/v1/solve",
+            data=cp_payload,
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_cp, timeout=10.0) as resp:
+            assert resp.status == 200
+            body_cp = json.loads(resp.read().decode("utf-8"))
+            assert body_cp["validation_status"] == "VALID"
+            assert body_cp["evidence"]["proof_status"] == "PROVEN_OPTIMAL"
+            assert body_cp["objective_value"] == 72.0
+
+        # 2. Adaptive LNS Gerçek HTTP İsteği
+        lns_payload = json.dumps({
+            "problem": prob,
+            "solver": ADAPTIVE_LNS_MATCHED_SOLVER_ID,
+            "include_evidence": True,
+            "adaptive_lns": {
+                "budget": 50,
+                "time_limit": 5.0,
+                "mode": "adaptive_k4_k6",
+                "policy": "high_cost_priority",
+                "seed": 42,
+            },
+        }).encode("utf-8")
+
+        req_lns = urllib.request.Request(
+            f"{base_url}/v1/solve",
+            data=lns_payload,
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_lns, timeout=10.0) as resp:
+            assert resp.status == 200
+            body_lns = json.loads(resp.read().decode("utf-8"))
+            assert body_lns["validation_status"] == "VALID"
+            assert body_lns["evidence"]["proof_status"] != "PROVEN_OPTIMAL"
+            assert body_lns["evidence"]["proof_status"] in ("NONE", "NO_PROOF")
+            assert body_lns["objective_value"] == 72.0
