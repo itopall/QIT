@@ -30,6 +30,23 @@
       "balanced": "Generous capacity (sum(cap) > 1.4*n), full task eligibility, smooth cost matrix, DROP=250.0",
       "tight_constrained": "Tight bottleneck capacity (sum(cap) == n), restricted task eligibility (2 resources per task), DROP=500.0"
     },
+    "seed_methodology": {
+      "base_seed": 42,
+      "repeat_1_seed": 52,
+      "repeat_2_seed": 62,
+      "formula": "seed + repeat * 10",
+      "matched_seeds_verified": true,
+      "description": "Temel seed=42; Tekrar #1 için seed=52 (42 + 10*1) ve Tekrar #2 için seed=62 (42 + 10*2) kullanılmıştır. CP-SAT (random_seed) ve Adaptive LNS (seed) eşleşen her tekrarda birebir aynı seed değerini almıştır."
+    },
+    "solver_time_limit_handling": {
+      "distinction": "Çözücünün kendi dahili süre sınırına (cp_sat.time_limit = 5.0s) ulaşıp mevcut en iyi geçerli çözümü (maliyet=2223.0) HTTP 200, VALID, FEASIBLE (timed_out=false, error_code=null) ile döndürmesi; HTTP 504 Gateway Timeout, ağ/soket kesintisi veya alt-süreç çökmesinden (500/507) kesin olarak ayrılmıştır.",
+      "verified": true
+    },
+    "matched_instances_n80_tight": {
+      "problem_id": "cra_n80_tight_constrained_s42",
+      "matched_verification": "n=80 sıkı profilde maliyet 2223.0 (CP-SAT) ve 2605.0 (Adaptive LNS) sonuçları birebir aynı deterministik problem örneğinden (cra_n80_tight_constrained_s42; 80 iş, 12 kaynak, toplam kapasite 80, iş başına 2 uygun kaynak, DROP=500.0) elde edilmiştir.",
+      "verified": true
+    },
     "total_runs": 32,
     "unrun_count": 0
   },

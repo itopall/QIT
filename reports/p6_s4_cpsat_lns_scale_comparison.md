@@ -7,6 +7,9 @@
 - **Kaynak Limitleri:** 512 MiB RLIMIT_AS, 30s varsayılan / 120s maksimum süre, azami 2 eşzamanlı alt-süreç.
 - **Bilimsel Sınırlar:** CP-SAT varsayılan motor olarak korunmuştur. QAOA pilot dışındadır (`NO_GO`). Kuantum veya istatistiksel üstünlük iddiası yoktur.
 - **Anti-Elevation:** Adaptive LNS sezgisel bir arama yöntemi olup asla `PROVEN_OPTIMAL` ilan edilmemiştir (`proof_status: NONE`).
+- **Tohum Metodolojisi (Seed Methodology):** Temel tohum seed=42 olup, Tekrar #1 için `seed=52` (42 + 10*1), Tekrar #2 için `seed=62` (42 + 10*2) kullanılmıştır. CP-SAT (`random_seed`) ve Adaptive LNS (`seed`) eşleşen her tekrarda birebir aynı tohumu almıştır (#1 -> 52, #2 -> 62).
+- **Çözücü Süre Sınırı Ayrımı:** n=80 sıkı profilde CP-SAT'ın 5.0s dahili çözücü süresi sınırına ulaşıp geçerli fizibil çözüm üretmesi (`status_code: 200`, `validation_status: "VALID"`, `solver_status: "FEASIBLE"`, `timed_out: False`, `error_code: null`), HTTP 504 Gateway Timeout, ağ/soket kesintisi veya alt-süreç çökmesinden (500/507) kesin olarak ayrılmıştır.
+- **Eşleşen Problem Örnekleri (n=80 Sıkı):** n=80 sıkı profilde elde edilen 2223.0 (CP-SAT) ve 2605.0 (Adaptive LNS) maliyet sonuçları, birebir aynı deterministik problem örneğinden (`cra_n80_tight_constrained_s42`) gelmektedir.
 
 ## 1. Zorluk Profillerinin Tanımı
 
