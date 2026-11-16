@@ -552,6 +552,75 @@ def save_smoke_reports(
     print(f"[KAYDEDİLDİ] Markdown Raporu: {md_path}")
 
 
+def validate_smoke_acceptance_gate(data: Dict[str, Any]) -> Tuple[bool, List[str]]:
+    """
+    P6/S5/S1 sonuçlarının kabul kapısını doğrular (S1-03).
+
+    Kabul Ölçütleri:
+    1. Gerçek Ağ Kanıtı: network_evidence_status == "VERIFIED_REAL_NETWORK_EVIDENCE"
+    2. Tam Koşu Sayısı: 8 koşuluk matris eksiksiz (len(records) == 8)
+    3. 8/8 VALID ve Fizibilite: status_code == 200, validation_status == "VALID", is_feasible is True
+    4. Sıfır Çökme / Hata: timed_out is False, error_code is None, cost is not None
+    5. Anti-Elevation Güvencesi: LNS proof_status == "NONE" (asla PROVEN_OPTIMAL olamaz)
+    6. CP-SAT Doğrulaması: solver_status == "OPTIMAL", proof_status == "PROVEN_OPTIMAL"
+    7. Negatif Senaryolar: 2/2 negatif kontrol HTTP 422 UNSUPPORTED_CAPABILITY ile PASS
+    """
+    errors: List[str] = []
+    metadata = data.get("metadata", {})
+    records = data.get("records", [])
+    negative_tests = data.get("negative_tests", [])
+
+    # 1. Gerçek Ağ Kanıtı (R-01, R-02, R-05)
+    net_status = metadata.get("network_evidence_status")
+    if net_status != "VERIFIED_REAL_NETWORK_EVIDENCE":
+        errors.append(f"Ağ kanıtı eksik veya geçersiz: {net_status}")
+
+    # 2. Koşu Sayısı (8 koşu)
+    if len(records) != 8:
+        errors.append(f"Beklenen 8 koşu, gerçekleşen: {len(records)}")
+
+    # 3. Koşu Ayrıntıları (8/8 VALID, 0 crash)
+    for r in records:
+        prob = r.get("problem_id", "UNKNOWN")
+        solv = r.get("solver_label", "UNKNOWN")
+        prefix = f"[{prob} | {solv}]"
+
+        if r.get("status_code") != 200:
+            errors.append(f"{prefix} HTTP status_code != 200: {r.get('status_code')}")
+        if r.get("validation_status") != "VALID":
+            errors.append(f"{prefix} validation_status != VALID: {r.get('validation_status')}")
+        if not r.get("is_feasible"):
+            errors.append(f"{prefix} is_feasible != True")
+        if r.get("cost") is None or not isinstance(r.get("cost"), (int, float)) or r.get("cost") <= 0:
+            errors.append(f"{prefix} maliyet geçersiz veya boş: {r.get('cost')}")
+        if r.get("timed_out"):
+            errors.append(f"{prefix} zaman aşımı oluştu (timed_out=True)")
+        if r.get("error_code") is not None:
+            errors.append(f"{prefix} hata kodu mevcut: {r.get('error_code')}")
+
+        s_id = r.get("solver", "")
+        if "lns" in s_id:
+            if r.get("proof_status") == "PROVEN_OPTIMAL":
+                errors.append(f"{prefix} Anti-elevation ihlali: LNS PROVEN_OPTIMAL olamaz")
+            if r.get("proof_status") != "NONE":
+                errors.append(f"{prefix} LNS proof_status NONE olmalıdır, alınan: {r.get('proof_status')}")
+        elif s_id == CP_SAT_SOLVER_ID:
+            if r.get("solver_status") != "OPTIMAL":
+                errors.append(f"{prefix} CP-SAT solver_status != OPTIMAL: {r.get('solver_status')}")
+            if r.get("proof_status") != "PROVEN_OPTIMAL":
+                errors.append(f"{prefix} CP-SAT proof_status != PROVEN_OPTIMAL: {r.get('proof_status')}")
+
+    # 4. Negatif Testler
+    if not negative_tests:
+        errors.append("Negatif test listesi boş")
+    for neg in negative_tests:
+        scen = neg.get("scenario", "UNKNOWN")
+        if not neg.get("passed"):
+            errors.append(f"Negatif test başarısız: {scen} (actual_code: {neg.get('actual_code')}, error: {neg.get('error_code')})")
+
+    return (len(errors) == 0, errors)
+
+
 def main() -> int:
     reports_dir = REPO_ROOT / "reports"
     print("=" * 80)
@@ -559,6 +628,11 @@ def main() -> int:
     print("=" * 80)
 
     with start_isolated_uvicorn_server() as server_url:
+        if not server_url:
+            print("[HATA / FAIL_CLOSED] Gerçek Uvicorn HTTP sunucusu başlatılamadı.")
+            print("[KORUMA] Mevcut kanonik ağ kanıtlarının üzerine yazılması engellendi (NOT_RUN / R-05).")
+            return 1
+
         data = run_generator_smoke(
             real_server_url=server_url,
             num_tasks=20,
@@ -567,9 +641,18 @@ def main() -> int:
             solver_seed=42,
             time_limit=5.0,
         )
-        save_smoke_reports(data, reports_dir, force_non_network=(server_url is None))
 
-    print("\n[TAMAMLANDI] P6/S5/S1 smoke ve başlangıç doğrulama koşusu başarıyla bitti.")
+        is_valid, validation_errors = validate_smoke_acceptance_gate(data)
+        if not is_valid:
+            print("\n[HATA / FAIL_CLOSED / NO_GO] P6/S5/S1 kabul kriterleri sağlanamadı:")
+            for err in validation_errors:
+                print(f"  - {err}")
+            print("[KORUMA] Başarısız koşu verileri kanonik rapor dosyalarına yazılmadı (R-05).")
+            return 1
+
+        save_smoke_reports(data, reports_dir, force_non_network=False)
+
+    print("\n[TAMAMLANDI] P6/S5/S1 smoke ve başlangıç doğrulama koşusu başarıyla bitti (8/8 VALID, PASS).")
     return 0
 
 

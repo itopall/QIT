@@ -14,8 +14,10 @@ Kapsam:
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 from pathlib import Path
+import re
 from typing import Any, Dict
 
 import pytest
@@ -34,8 +36,10 @@ from qit_solver.p6_s5_generator import (
     make_negative_small_cra_problem,
 )
 from scripts.run_p6_s5_cpsat_lns_smoke import (
+    main as smoke_main,
     run_generator_smoke,
     save_smoke_reports,
+    validate_smoke_acceptance_gate,
 )
 
 
@@ -276,3 +280,241 @@ def test_run_generator_smoke_8_runs(client: TestClient, tmp_path: Path):
     assert (tmp_path / "p6_s5_s1_generator_smoke.json").exists()
     assert (tmp_path / "p6_s5_s1_generator_smoke.csv").exists()
     assert (tmp_path / "p6_s5_s1_generator_smoke.md").exists()
+
+
+# ============================================================================
+# 8. S1-01 Regresyon Testi: 4/4 Doc-JSON-CSV-MD SHA-256 Provenans ve Bütünlüğü
+# ============================================================================
+
+def test_four_way_sha256_provenance_and_integrity():
+    """
+    S1-01 Doğrulaması:
+    compute_problem_sha256 ile üretilen problem özetleri;
+    1) reports/p6_s5_s1_generator_smoke.json
+    2) reports/p6_s5_s1_generator_smoke.csv
+    3) reports/p6_s5_s1_generator_smoke.md
+    4) docs/reports/P6_S5_S1_GENERATOR_SMOKE_REPORT.md
+    dosyalarındaki değerlerle 4/4 tam ve deterministik eşitlik sağlamalıdır.
+    """
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports" / "p6_s5_s1_generator_smoke.json"
+    csv_path = repo_root / "reports" / "p6_s5_s1_generator_smoke.csv"
+    md_path = repo_root / "reports" / "p6_s5_s1_generator_smoke.md"
+    doc_path = repo_root / "docs" / "reports" / "P6_S5_S1_GENERATOR_SMOKE_REPORT.md"
+
+    assert json_path.exists(), "JSON raporu mevcut olmalıdır"
+    assert csv_path.exists(), "CSV raporu mevcut olmalıdır"
+    assert md_path.exists(), "MD raporu mevcut olmalıdır"
+    assert doc_path.exists(), "Dokümantasyon raporu mevcut olmalıdır"
+
+    with open(json_path, "r", encoding="utf-8") as f:
+        json_data = json.load(f)
+
+    with open(csv_path, "r", encoding="utf-8") as f:
+        csv_rows = list(csv.DictReader(f))
+
+    with open(md_path, "r", encoding="utf-8") as f:
+        md_content = f.read()
+
+    with open(doc_path, "r", encoding="utf-8") as f:
+        doc_content = f.read()
+
+    expected_instances = [
+        ("cra_n20_balanced_inst101", "balanced", 101),
+        ("cra_n20_balanced_inst102", "balanced", 102),
+        ("cra_n20_tight_constrained_inst101", "tight_constrained", 101),
+        ("cra_n20_tight_constrained_inst102", "tight_constrained", 102),
+    ]
+
+    for prob_id, prof, seed in expected_instances:
+        # Kanonik üreteç çıktısı
+        prob = make_cra_two_axis_problem(num_tasks=20, profile=prof, instance_seed=seed)
+        computed_sha = compute_problem_sha256(prob)
+        assert prob["sha256"] == computed_sha
+        assert prob["problem_id"] == prob_id
+
+        # 1. JSON raporu kontrolü
+        json_inst_sha = json_data["metadata"]["instances"][prob_id]["sha256"]
+        assert json_inst_sha == computed_sha, f"JSON metadata SHA uyuşmazlığı ({prob_id})"
+
+        json_rec_shas = [r["instance_sha256"] for r in json_data["records"] if r["problem_id"] == prob_id]
+        assert len(json_rec_shas) == 2, f"Her problem için 2 çözücü kaydı olmalı ({prob_id})"
+        assert all(s == computed_sha for s in json_rec_shas), f"JSON record SHA uyuşmazlığı ({prob_id})"
+
+        # 2. CSV raporu kontrolü
+        csv_rec_shas = [r["instance_sha256"] for r in csv_rows if r["problem_id"] == prob_id]
+        assert len(csv_rec_shas) == 2
+        assert all(s == computed_sha for s in csv_rec_shas), f"CSV SHA uyuşmazlığı ({prob_id})"
+
+        # 3. reports/*.md raporu kontrolü
+        md_pattern = rf"\|\s*`{prob_id}`\s*\|\s*`{prof}`\s*\|\s*`{seed}`\s*\|\s*`([a-f0-9]{{64}})`\s*\|"
+        md_match = re.search(md_pattern, md_content)
+        assert md_match is not None, f"MD raporunda {prob_id} tablosu bulunamadı"
+        assert md_match.group(1) == computed_sha, f"MD SHA uyuşmazlığı ({prob_id})"
+
+        # 4. docs/reports/*.md raporu kontrolü
+        doc_pattern = rf"\|\s*`{prob_id}`\s*\|\s*{prof}\s*\|\s*{seed}\s*\|\s*`([a-f0-9]{{64}})`\s*\|"
+        doc_match = re.search(doc_pattern, doc_content)
+        assert doc_match is not None, f"Dokümantasyon raporunda {prob_id} tablosu bulunamadı"
+        assert doc_match.group(1) == computed_sha, f"Dokümantasyon SHA uyuşmazlığı ({prob_id})"
+
+
+# ============================================================================
+# 9. S1-02 Regresyon Testi: R-05 Fail-Closed Sunucu Başlatılamama ve Koruma
+# ============================================================================
+
+def test_runner_main_fail_closed_when_server_fails_to_start(monkeypatch):
+    """
+    S1-02 Doğrulaması:
+    Uvicorn sunucusu başlatılamadığında (server_url=None), main() fail-closed olarak
+    nonzero (1) dönmeli, deney çalıştırılmamalı ve mevcut kanonik dosyalar korunmalıdır.
+    """
+    repo_root = Path(__file__).resolve().parent.parent
+    reports_dir = repo_root / "reports"
+    canonical_files = [
+        reports_dir / "p6_s5_s1_generator_smoke.json",
+        reports_dir / "p6_s5_s1_generator_smoke.csv",
+        reports_dir / "p6_s5_s1_generator_smoke.md",
+    ]
+
+    def _file_hash(p: Path) -> str:
+        return hashlib.sha256(p.read_bytes()).hexdigest()
+
+    hashes_before = {p: _file_hash(p) for p in canonical_files}
+
+    import contextlib
+
+    @contextlib.contextmanager
+    def mock_server_fail(*args, **kwargs):
+        yield None
+
+    monkeypatch.setattr("scripts.run_p6_s5_cpsat_lns_smoke.start_isolated_uvicorn_server", mock_server_fail)
+
+    exit_code = smoke_main()
+    assert exit_code == 1, "Sunucu başlatılamadığında main() fail-closed nonzero (1) dönmelidir"
+
+    hashes_after = {p: _file_hash(p) for p in canonical_files}
+    for p in canonical_files:
+        assert hashes_before[p] == hashes_after[p], f"{p.name} kanonik dosyası korunmalı, değiştirilmemelidir (R-05)"
+
+
+def test_save_smoke_reports_fail_closed_without_force_flag(tmp_path: Path):
+    """
+    S1-02 Doğrulaması:
+    Ağ kanıtı içermeyen (NO_REAL_NETWORK_EVIDENCE) veriler force_non_network=True
+    olmaksızın save_smoke_reports'a verildiğinde RuntimeError fırlatılmalıdır.
+    """
+    data = {
+        "metadata": {
+            "network_evidence_status": "NO_REAL_NETWORK_EVIDENCE",
+        },
+        "records": [],
+    }
+    with pytest.raises(RuntimeError, match="Kanonik raporların üzerine yazılması engellendi"):
+        save_smoke_reports(data, tmp_path, force_non_network=False)
+
+
+# ============================================================================
+# 10. S1-03 Regresyon Testleri: Başarı Kapısı ve Hata Yolları
+# ============================================================================
+
+def test_acceptance_gate_validates_canonical_smoke_data():
+    """Kanonik smoke veri seti kabul kapısından hatasız geçmelidir."""
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports" / "p6_s5_s1_generator_smoke.json"
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    is_valid, errors = validate_smoke_acceptance_gate(data)
+    assert is_valid is True, f"Kanonik veriler kabul kapısını geçmelidir, hatalar: {errors}"
+    assert len(errors) == 0
+
+
+def test_acceptance_gate_fail_closed_on_http_error():
+    """HTTP 500 veya validation ERROR durumunda kabul kapısı fail-closed ret vermelidir."""
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports" / "p6_s5_s1_generator_smoke.json"
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    # 1 kaydı HTTP 500 / ERROR yap
+    data["records"][0]["status_code"] = 500
+    data["records"][0]["validation_status"] = "ERROR"
+    data["records"][0]["is_feasible"] = False
+
+    is_valid, errors = validate_smoke_acceptance_gate(data)
+    assert is_valid is False
+    assert any("HTTP status_code != 200" in e for e in errors)
+
+
+def test_acceptance_gate_fail_closed_on_negative_test_failure():
+    """Negatif testler FAIL olduğunda kabul kapısı fail-closed ret vermelidir."""
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports" / "p6_s5_s1_generator_smoke.json"
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    data["negative_tests"][0]["passed"] = False
+    data["negative_tests"][0]["status"] = "FAIL"
+
+    is_valid, errors = validate_smoke_acceptance_gate(data)
+    assert is_valid is False
+    assert any("Negatif test başarısız" in e for e in errors)
+
+
+def test_acceptance_gate_fail_closed_on_anti_elevation_violation():
+    """LNS PROVEN_OPTIMAL olarak yükseltilmeye çalışılırsa kabul kapısı fail-closed ret vermelidir."""
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports" / "p6_s5_s1_generator_smoke.json"
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    # Bir LNS kaydını PROVEN_OPTIMAL yap
+    for r in data["records"]:
+        if "lns" in r["solver"]:
+            r["proof_status"] = "PROVEN_OPTIMAL"
+            break
+
+    is_valid, errors = validate_smoke_acceptance_gate(data)
+    assert is_valid is False
+    assert any("Anti-elevation ihlali" in e for e in errors)
+
+
+def test_runner_main_fail_closed_on_gate_rejection(monkeypatch):
+    """Kabul kapısı başarısız olduğunda main() 1 dönmeli ve kanonik dosyalar korunmalıdır."""
+    repo_root = Path(__file__).resolve().parent.parent
+    reports_dir = repo_root / "reports"
+    canonical_files = [
+        reports_dir / "p6_s5_s1_generator_smoke.json",
+        reports_dir / "p6_s5_s1_generator_smoke.csv",
+        reports_dir / "p6_s5_s1_generator_smoke.md",
+    ]
+
+    def _file_hash(p: Path) -> str:
+        return hashlib.sha256(p.read_bytes()).hexdigest()
+
+    hashes_before = {p: _file_hash(p) for p in canonical_files}
+
+    import contextlib
+
+    @contextlib.contextmanager
+    def mock_server_ok(*args, **kwargs):
+        yield "http://127.0.0.1:9999"
+
+    def mock_run_corrupt(*args, **kwargs):
+        return {
+            "metadata": {"network_evidence_status": "VERIFIED_REAL_NETWORK_EVIDENCE"},
+            "records": [{"problem_id": "test", "status_code": 500, "validation_status": "ERROR"}],
+            "negative_tests": [],
+        }
+
+    monkeypatch.setattr("scripts.run_p6_s5_cpsat_lns_smoke.start_isolated_uvicorn_server", mock_server_ok)
+    monkeypatch.setattr("scripts.run_p6_s5_cpsat_lns_smoke.run_generator_smoke", mock_run_corrupt)
+
+    exit_code = smoke_main()
+    assert exit_code == 1, "Kabul kapısı başarısızlığında main() 1 dönmelidir"
+
+    hashes_after = {p: _file_hash(p) for p in canonical_files}
+    for p in canonical_files:
+        assert hashes_before[p] == hashes_after[p], f"{p.name} dosyası başarısız koşuda korunmalıdır"
+

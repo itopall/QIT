@@ -30,8 +30,12 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
      - PMS problemi Adaptive LNS için 422 `UNSUPPORTED_CAPABILITY` (PASS).
      - Küçük CRA ($n=3 \le 4$) Adaptive LNS için 422 `UNSUPPORTED_CAPABILITY` (PASS).
   5. **Hedef ve Regresyon Testleri (`tests/test_p6_s5_generator_smoke.py`):**
-     - 13 yeni deterministik test (13/13 PASS in 4.29s).
-     - Tüm P6 test paketi: 72/72 PASS in 60.02s.
+     - 21 deterministik hedefli test (21/21 PASS; S1-01 4/4 SHA eşitliği, S1-02 sunucu başlatılamama/R-05 fail-closed koruması, S1-03 kabul kapısı ve hata yolları).
+     - Tüm P6 test paketi: 80/80 PASS in 60.64s.
+  6. **ChatGPT İnceleme Bulguları Giderildi (S1-01, S1-02, S1-03):**
+     - S1-01: `P6_S5_S1_GENERATOR_SMOKE_REPORT.md` içindeki hardcoded SHA-256 değerleri kanonik üreteç/JSON/CSV özetleriyle senkronize edildi.
+     - S1-02: `scripts/run_p6_s5_cpsat_lns_smoke.py` `main()` içine sunucu başlatılamama durumunda fail-closed nonzero (1) çıkışı ve R-05 artefakt koruması eklendi.
+     - S1-03: `validate_smoke_acceptance_gate` fonksiyonu ile 8/8 VALID, 0 crash, %100 negatif test başarı kapısı fail-closed bağlandı.
 - **Kanıt ve Raporlar:**
   - Rapor Belgesi: `docs/reports/P6_S5_S1_GENERATOR_SMOKE_REPORT.md`
   - Veri Artefaktları: `reports/p6_s5_s1_generator_smoke.json`, `reports/p6_s5_s1_generator_smoke.csv`, `reports/p6_s5_s1_generator_smoke.md`

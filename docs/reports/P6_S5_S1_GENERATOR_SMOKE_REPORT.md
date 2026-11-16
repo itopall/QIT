@@ -46,10 +46,13 @@ Bu çalışma, P6/S4 deneylerindeki tekil tohumlama sınırını (problem parame
 
 | Problem ID | Zorluk Profili | $S_{\text{instance}}$ | Kanonik SHA-256 Özeti | Özellikler |
 |---|---|---|---|---|
-| `cra_n20_balanced_inst101` | balanced | 101 | `db9d68444ca2b02888c3a9d9e685f6ce8ea019a32c25605b4ee3c2b192809e7c` | 20 iş, 4 kaynak, toplam kapasite 32 (>1.4*n), tam uygunluk, DROP=250.0 |
-| `cra_n20_balanced_inst102` | balanced | 102 | `14b17b6c4299b9cf9c771342674251df83f434df872f23aa882c5780a1e0dc12` | 20 iş, 4 kaynak, toplam kapasite 32, tam uygunluk, DROP=250.0 |
-| `cra_n20_tight_constrained_inst101` | tight_constrained | 101 | `d8bdab565c60a2d216d10db9f1b95ff83f98290e294971c26bcf279f7ce1b5d1` | 20 iş, 4 kaynak, toplam kapasite 20 (darboğaz), iş başına 2 uygun kaynak, DROP=500.0 |
-| `cra_n20_tight_constrained_inst102` | tight_constrained | 102 | `698dd001884399b662363b965f8cfb2b73bc117bf77fb25beaa100063f25d978` | 20 iş, 4 kaynak, toplam kapasite 20, iş başına 2 uygun kaynak, DROP=500.0 |
+| `cra_n20_balanced_inst101` | balanced | 101 | `db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1` | 20 iş, 4 kaynak, toplam kapasite 32 (>1.4*n), tam uygunluk, DROP=250.0 |
+| `cra_n20_balanced_inst102` | balanced | 102 | `14b17b6c42999e3f5b2a42f4ab20e2d351654e92c31712829cca2ed5ae3b3f02` | 20 iş, 4 kaynak, toplam kapasite 32, tam uygunluk, DROP=250.0 |
+| `cra_n20_tight_constrained_inst101` | tight_constrained | 101 | `d8bdab565c6062a64e5d29edbbeb75f544bd2552f4cb38fc8eec0b9260980744` | 20 iş, 4 kaynak, toplam kapasite 20 (darboğaz), iş başına 2 uygun kaynak, DROP=500.0 |
+| `cra_n20_tight_constrained_inst102` | tight_constrained | 102 | `698dd0018843dff1673e2baef85749b9c39fc5c761324b99ecfaaf8fad997fd9` | 20 iş, 4 kaynak, toplam kapasite 20, iş başına 2 uygun kaynak, DROP=500.0 |
+
+> [!NOTE] SHA-256 Provenans ve Kaynak Doğrulaması (S1-01)
+> Yukarıdaki SHA-256 özetleri, `qit_solver.p6_s5_generator.compute_problem_sha256` kanonik fonksiyonu tarafından deterministik olarak üretilen problem sözlüklerinin (`make_cra_two_axis_problem`) `json.dumps(cleaned, sort_keys=True, ensure_ascii=False)` UTF-8 serileştirmesiyle birebir eşleşir. İlk taslak dokümanda yer alan ayrık özetler (dokümantasyon taslak sapması), kanonik JSON/CSV/MD dosyalarındaki gerçek üretim kanıtlarıyla tam olarak senkronize edilmiş ve 4/4 doc-JSON-CSV-MD eşitliği otomatik regresyon testi (`tests/test_p6_s5_generator_smoke.py::test_four_way_sha256_provenance_and_integrity`) ile kilitlenmiştir.
 
 ---
 
@@ -86,7 +89,7 @@ Tüm koşular `127.0.0.1` üzerinde tek worker Uvicorn HTTP TCP loopback soketi 
 
 ## 6. Otomatik Test Paketi ve Regresyon Kanıtı
 
-- **Hedef Test Paketi (`tests/test_p6_s5_generator_smoke.py`):** **13 passed in 4.29s (13/13 PASS)**
+- **Hedef Test Paketi (`tests/test_p6_s5_generator_smoke.py`):** **21 passed (21/21 PASS)**
   - Determinizm ve aynı tohumda özdeş SHA-256 (PASS)
   - Takma ad fonksiyonu determinizmi (PASS)
   - Farklı tohumlarda farklı problem ve SHA-256 (PASS)
@@ -100,6 +103,14 @@ Tüm koşular `127.0.0.1` üzerinde tek worker Uvicorn HTTP TCP loopback soketi 
   - Eşleşen örneklerde ortak SHA-256 denetimi (PASS)
   - Adaptive LNS anti-elevation denetimi (PASS)
   - 8 koşuluk smoke deneyi ve raporlama denetimi (PASS)
+  - **S1-01:** 4/4 Doc-JSON-CSV-MD SHA-256 provenans ve bütünlük doğrulaması (PASS)
+  - **S1-02:** Uvicorn sunucusu başlatılamadığında main() fail-closed nonzero (1) ve artefakt koruması (PASS)
+  - **S1-02:** Ağ kanıtı yokken force_non_network=False ile save_smoke_reports RuntimeError koruması (PASS)
+  - **S1-03:** Kanonik smoke veri setinin kabul kapısını hatasız geçmesi (PASS)
+  - **S1-03:** HTTP hata / validation ERROR durumunda kabul kapısının fail-closed reddi (PASS)
+  - **S1-03:** Negatif test başarısızlığında kabul kapısının fail-closed reddi (PASS)
+  - **S1-03:** LNS anti-elevation ihlalinde kabul kapısının fail-closed reddi (PASS)
+  - **S1-03:** Kabul kapısı reddedildiğinde main() nonzero (1) çıkışı ve artefakt koruması (PASS)
 
 ---
 
