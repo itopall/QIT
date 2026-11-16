@@ -1,0 +1,683 @@
+{
+  "schema_version": "p5_s4i_audit.v1",
+  "stage": "P5/S4-i Independent Scientific Audit",
+  "issue": 166,
+  "pr_audited": 184,
+  "head_sha_audited": "515edc0e11e9ce91e8d5161d151e44592a8a68eb",
+  "verdicts": {
+    "manifest_integrity": "PASS",
+    "raw_data_and_counts": "PASS",
+    "s4d_paired_and_timeout_recovery": "PASS",
+    "statistical_cells_recalculation": "PASS",
+    "timing_and_savings": "PASS",
+    "budget_and_resource_compliance": "WARN",
+    "scientific_claims": "WARN"
+  },
+  "evidence": {
+    "manifest_integrity": {
+      "audited_head_sha": "515edc0e11e9ce91e8d5161d151e44592a8a68eb",
+      "calc_manifest_sha": "0a797ca986a7844f61aa2776737efdc3753ccb37d81447e2e38e601b821dd1c5",
+      "frozen_manifest_sha": "0a797ca986a7844f61aa2776737efdc3753ccb37d81447e2e38e601b821dd1c5",
+      "manifest_sha_matches": true,
+      "calc_matrix_sha": "9ee06c1cbb15ce2c6dfceeae853c6ba9a1ca943ac307bc120ffe39d04d668ad1",
+      "frozen_matrix_sha": "9ee06c1cbb15ce2c6dfceeae853c6ba9a1ca943ac307bc120ffe39d04d668ad1",
+      "matrix_sha_matches": true,
+      "calc_design_sha": "c0bf1aabf4c976fd045c88cb431426aa9f1ca30195610eaa1f09cc928eb4a712",
+      "frozen_design_sha": "c0bf1aabf4c976fd045c88cb431426aa9f1ca30195610eaa1f09cc928eb4a712",
+      "design_sha_matches": true,
+      "track4_protocol_sha": "a0dc9e8c2d772b5113ecce5b040764c60d2699cc3f38f584f386309bbb42c81d",
+      "track4_protocol_preserved": true,
+      "total_manifest_runs": 828,
+      "pass": true
+    },
+    "raw_data_and_counts": {
+      "raw_lines": 828,
+      "csv_rows": 828,
+      "unique_keys": 828,
+      "duplicate_raw_keys": 0,
+      "order_matches_manifest": true,
+      "csv_matches_raw": true,
+      "primary_runs": 720,
+      "timing_replicate_runs": 108,
+      "solvers_count": {
+        "cp_sat": 276,
+        "adaptive_lns_matched": 276,
+        "lns_qaoa": 276
+      },
+      "valid_count": 828,
+      "invalid_count": 0,
+      "timeout_count": 0,
+      "success_count": 828,
+      "reported_total_analyzed": 828,
+      "reported_primary_analyzed": 720,
+      "reported_timing_analyzed": 108,
+      "pass": true
+    },
+    "s4d_paired_and_timeout_recovery": {
+      "s4d_total_runs": 828,
+      "s4d_timeout_count": 6,
+      "s4h_timeout_count": 0,
+      "all_6_recovered": true,
+      "recovered_details": [
+        {
+          "run_key": "ctl_n60_low_s20435418__adaptive_lns_matched__tight__r0",
+          "solver": "adaptive_lns_matched",
+          "scale_tier": "ctl_n60_low",
+          "budget_name": "tight",
+          "wall_budget": 3.0,
+          "s4d_timed_out": true,
+          "s4d_proc_wall": 9.014463748000708,
+          "s4g_status": "FEASIBLE",
+          "s4g_validation": "VALID",
+          "s4g_proc_wall": 3.162633169999026,
+          "s4g_solve_seconds": 3.001218115001393,
+          "s4g_objective": 223.0,
+          "recovered": true
+        },
+        {
+          "run_key": "mid_n100_low_s20308714__adaptive_lns_matched__tight__r0",
+          "solver": "adaptive_lns_matched",
+          "scale_tier": "mid_n100_low",
+          "budget_name": "tight",
+          "wall_budget": 3.0,
+          "s4d_timed_out": true,
+          "s4d_proc_wall": 9.003027029000805,
+          "s4g_status": "FEASIBLE",
+          "s4g_validation": "VALID",
+          "s4g_proc_wall": 3.6421251249994384,
+          "s4g_solve_seconds": 3.0002661800026544,
+          "s4g_objective": 326.0,
+          "recovered": true
+        },
+        {
+          "run_key": "hard_n120_low_s20443337__lns_qaoa__standard__r0",
+          "solver": "lns_qaoa",
+          "scale_tier": "hard_n120_low",
+          "budget_name": "standard",
+          "wall_budget": 10.0,
+          "s4d_timed_out": true,
+          "s4d_proc_wall": 30.010266949999277,
+          "s4g_status": "FEASIBLE",
+          "s4g_validation": "VALID",
+          "s4g_proc_wall": 11.707266966001043,
+          "s4g_solve_seconds": 10.392570127998624,
+          "s4g_objective": 1441.0,
+          "recovered": true
+        },
+        {
+          "run_key": "ctl_n60_low_s20300795__adaptive_lns_matched__standard__r0",
+          "solver": "adaptive_lns_matched",
+          "scale_tier": "ctl_n60_low",
+          "budget_name": "standard",
+          "wall_budget": 10.0,
+          "s4d_timed_out": true,
+          "s4d_proc_wall": 30.009527311000056,
+          "s4g_status": "FEASIBLE",
+          "s4g_validation": "VALID",
+          "s4g_proc_wall": 10.190152184000908,
+          "s4g_solve_seconds": 10.001390845998685,
+          "s4g_objective": 215.0,
+          "recovered": true
+        },
+        {
+          "run_key": "hard_n120_low_s20514608__adaptive_lns_matched__standard__r0",
+          "solver": "adaptive_lns_matched",
+          "scale_tier": "hard_n120_low",
+          "budget_name": "standard",
+          "wall_budget": 10.0,
+          "s4d_timed_out": true,
+          "s4d_proc_wall": 30.00754502699965,
+          "s4g_status": "FEASIBLE",
+          "s4g_validation": "VALID",
+          "s4g_proc_wall": 11.257328509997024,
+          "s4g_solve_seconds": 10.000235760999203,
+          "s4g_objective": 347.0,
+          "recovered": true
+        },
+        {
+          "run_key": "mid_n100_low_s20269119__adaptive_lns_matched__standard__r1",
+          "solver": "adaptive_lns_matched",
+          "scale_tier": "mid_n100_low",
+          "budget_name": "standard",
+          "wall_budget": 10.0,
+          "s4d_timed_out": true,
+          "s4d_proc_wall": 30.00800163099848,
+          "s4g_status": "FEASIBLE",
+          "s4g_validation": "VALID",
+          "s4g_proc_wall": 10.689239112001815,
+          "s4g_solve_seconds": 10.000816978998046,
+          "s4g_objective": 318.0,
+          "recovered": true
+        }
+      ],
+      "s4h_missing_data_count": 0,
+      "sensitivity_note": "S4-h veri setinde 828 koşunun 828'i de başarıyla sonuçlandığından (%100 tam veri), ITT (Intention-To-Treat), Complete-Case ve Worst-Case duyarlılık analizleri matematiksel olarak birebir özdeş sonuç üretmektedir. Eksik veri belirsizliği tamamen ortadan kalkmıştır.",
+      "pass": true
+    },
+    "statistical_cells_recalculation": {
+      "total_cells": 18,
+      "cells_bit_exact_match": true,
+      "mismatches": [],
+      "cells_details": [
+        {
+          "contrast": "lns_qaoa_vs_cp_sat",
+          "scale_tier": "ctl_n60_low",
+          "budget_name": "tight",
+          "n_instances": 40,
+          "median": 2.70604,
+          "iqr": 0.37578,
+          "p95": 3.29521,
+          "bootstrap_ci_95": [
+            2.53623,
+            2.75361
+          ],
+          "raw_p_value": 3.708246916797926e-08,
+          "reported_adj_p_value": 5.562370375196889e-08,
+          "adjustment_method": "Benjamini-Hochberg (FDR q=0.05, exploratory)",
+          "independent_holm_p": 3.3374222251181334e-07,
+          "independent_bh_p": 5.562370375196889e-08,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "adaptive_lns_matched_vs_cp_sat",
+          "scale_tier": "ctl_n60_low",
+          "budget_name": "tight",
+          "n_instances": 40,
+          "median": 0.02367,
+          "iqr": 0.04199,
+          "p95": 0.09794,
+          "bootstrap_ci_95": [
+            0.0154,
+            0.03897
+          ],
+          "raw_p_value": 1.825371456361214e-06,
+          "reported_adj_p_value": 2.3469061581787037e-06,
+          "adjustment_method": "Benjamini-Hochberg (FDR q=0.05, exploratory)",
+          "independent_holm_p": 5.476114369083642e-06,
+          "independent_bh_p": 2.3469061581787037e-06,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "lns_qaoa_vs_adaptive_lns_matched",
+          "scale_tier": "ctl_n60_low",
+          "budget_name": "tight",
+          "n_instances": 40,
+          "median": 2.56253,
+          "iqr": 0.41769,
+          "p95": 3.17881,
+          "bootstrap_ci_95": [
+            2.39251,
+            2.67666
+          ],
+          "raw_p_value": 3.708246916797926e-08,
+          "reported_adj_p_value": 5.562370375196889e-08,
+          "adjustment_method": "Benjamini-Hochberg (FDR q=0.05, exploratory)",
+          "independent_holm_p": 3.3374222251181334e-07,
+          "independent_bh_p": 5.562370375196889e-08,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "lns_qaoa_vs_cp_sat",
+          "scale_tier": "mid_n100_low",
+          "budget_name": "tight",
+          "n_instances": 40,
+          "median": 2.84579,
+          "iqr": 0.38168,
+          "p95": 3.20952,
+          "bootstrap_ci_95": [
+            2.73328,
+            2.93568
+          ],
+          "raw_p_value": 3.708246916797926e-08,
+          "reported_adj_p_value": 5.562370375196889e-08,
+          "adjustment_method": "Benjamini-Hochberg (FDR q=0.05, exploratory)",
+          "independent_holm_p": 3.3374222251181334e-07,
+          "independent_bh_p": 5.562370375196889e-08,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "adaptive_lns_matched_vs_cp_sat",
+          "scale_tier": "mid_n100_low",
+          "budget_name": "tight",
+          "n_instances": 40,
+          "median": 0.0103,
+          "iqr": 0.03961,
+          "p95": 0.0636,
+          "bootstrap_ci_95": [
+            0.0014,
+            0.02606
+          ],
+          "raw_p_value": 0.00027999060205777737,
+          "reported_adj_p_value": 0.0003149894273149995,
+          "adjustment_method": "Benjamini-Hochberg (FDR q=0.05, exploratory)",
+          "independent_holm_p": 0.0005599812041155547,
+          "independent_bh_p": 0.0003149894273149995,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "lns_qaoa_vs_adaptive_lns_matched",
+          "scale_tier": "mid_n100_low",
+          "budget_name": "tight",
+          "n_instances": 40,
+          "median": 2.73078,
+          "iqr": 0.35419,
+          "p95": 3.14356,
+          "bootstrap_ci_95": [
+            2.62396,
+            2.9
+          ],
+          "raw_p_value": 3.708246916797926e-08,
+          "reported_adj_p_value": 5.562370375196889e-08,
+          "adjustment_method": "Benjamini-Hochberg (FDR q=0.05, exploratory)",
+          "independent_holm_p": 3.3374222251181334e-07,
+          "independent_bh_p": 5.562370375196889e-08,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "lns_qaoa_vs_cp_sat",
+          "scale_tier": "hard_n120_low",
+          "budget_name": "tight",
+          "n_instances": 40,
+          "median": 2.82509,
+          "iqr": 0.3138,
+          "p95": 3.23296,
+          "bootstrap_ci_95": [
+            2.7416,
+            2.96492
+          ],
+          "raw_p_value": 3.708246916797926e-08,
+          "reported_adj_p_value": 5.562370375196889e-08,
+          "adjustment_method": "Benjamini-Hochberg (FDR q=0.05, exploratory)",
+          "independent_holm_p": 3.3374222251181334e-07,
+          "independent_bh_p": 5.562370375196889e-08,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "adaptive_lns_matched_vs_cp_sat",
+          "scale_tier": "hard_n120_low",
+          "budget_name": "tight",
+          "n_instances": 40,
+          "median": 0.00757,
+          "iqr": 0.03409,
+          "p95": 0.08904,
+          "bootstrap_ci_95": [
+            -0.00555,
+            0.01436
+          ],
+          "raw_p_value": 0.3426453263020316,
+          "reported_adj_p_value": 0.3426453263020316,
+          "adjustment_method": "Benjamini-Hochberg (FDR q=0.05, exploratory)",
+          "independent_holm_p": 0.3426453263020316,
+          "independent_bh_p": 0.3426453263020316,
+          "verdict": "INCONCLUSIVE",
+          "match": true
+        },
+        {
+          "contrast": "lns_qaoa_vs_adaptive_lns_matched",
+          "scale_tier": "hard_n120_low",
+          "budget_name": "tight",
+          "n_instances": 40,
+          "median": 2.8076,
+          "iqr": 0.38707,
+          "p95": 3.20229,
+          "bootstrap_ci_95": [
+            2.69596,
+            2.96595
+          ],
+          "raw_p_value": 3.708246916797926e-08,
+          "reported_adj_p_value": 5.562370375196889e-08,
+          "adjustment_method": "Benjamini-Hochberg (FDR q=0.05, exploratory)",
+          "independent_holm_p": 3.3374222251181334e-07,
+          "independent_bh_p": 5.562370375196889e-08,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "lns_qaoa_vs_cp_sat",
+          "scale_tier": "ctl_n60_low",
+          "budget_name": "standard",
+          "n_instances": 40,
+          "median": 2.53934,
+          "iqr": 0.44105,
+          "p95": 2.84803,
+          "bootstrap_ci_95": [
+            2.3079,
+            2.63112
+          ],
+          "raw_p_value": 3.708246916797926e-08,
+          "reported_adj_p_value": 3.3374222251181334e-07,
+          "adjustment_method": "Holm-Bonferroni (FWER alpha=0.05)",
+          "independent_holm_p": 3.3374222251181334e-07,
+          "independent_bh_p": 5.562370375196889e-08,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "adaptive_lns_matched_vs_cp_sat",
+          "scale_tier": "ctl_n60_low",
+          "budget_name": "standard",
+          "n_instances": 40,
+          "median": 0.02416,
+          "iqr": 0.03987,
+          "p95": 0.09794,
+          "bootstrap_ci_95": [
+            0.01724,
+            0.03897
+          ],
+          "raw_p_value": 1.825371456361214e-06,
+          "reported_adj_p_value": 5.476114369083642e-06,
+          "adjustment_method": "Holm-Bonferroni (FWER alpha=0.05)",
+          "independent_holm_p": 5.476114369083642e-06,
+          "independent_bh_p": 2.3469061581787037e-06,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "lns_qaoa_vs_adaptive_lns_matched",
+          "scale_tier": "ctl_n60_low",
+          "budget_name": "standard",
+          "n_instances": 40,
+          "median": 2.37236,
+          "iqr": 0.46943,
+          "p95": 2.80273,
+          "bootstrap_ci_95": [
+            2.24616,
+            2.53324
+          ],
+          "raw_p_value": 3.708246916797926e-08,
+          "reported_adj_p_value": 3.3374222251181334e-07,
+          "adjustment_method": "Holm-Bonferroni (FWER alpha=0.05)",
+          "independent_holm_p": 3.3374222251181334e-07,
+          "independent_bh_p": 5.562370375196889e-08,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "lns_qaoa_vs_cp_sat",
+          "scale_tier": "mid_n100_low",
+          "budget_name": "standard",
+          "n_instances": 40,
+          "median": 2.7932,
+          "iqr": 0.34781,
+          "p95": 3.05601,
+          "bootstrap_ci_95": [
+            2.66031,
+            2.85641
+          ],
+          "raw_p_value": 3.708246916797926e-08,
+          "reported_adj_p_value": 3.3374222251181334e-07,
+          "adjustment_method": "Holm-Bonferroni (FWER alpha=0.05)",
+          "independent_holm_p": 3.3374222251181334e-07,
+          "independent_bh_p": 5.562370375196889e-08,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "adaptive_lns_matched_vs_cp_sat",
+          "scale_tier": "mid_n100_low",
+          "budget_name": "standard",
+          "n_instances": 40,
+          "median": 0.01788,
+          "iqr": 0.03925,
+          "p95": 0.0636,
+          "bootstrap_ci_95": [
+            0.00444,
+            0.0336
+          ],
+          "raw_p_value": 8.623509562721108e-06,
+          "reported_adj_p_value": 1.7247019125442216e-05,
+          "adjustment_method": "Holm-Bonferroni (FWER alpha=0.05)",
+          "independent_holm_p": 1.7247019125442216e-05,
+          "independent_bh_p": 9.701448258061247e-06,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "lns_qaoa_vs_adaptive_lns_matched",
+          "scale_tier": "mid_n100_low",
+          "budget_name": "standard",
+          "n_instances": 40,
+          "median": 2.6561,
+          "iqr": 0.41616,
+          "p95": 3.00414,
+          "bootstrap_ci_95": [
+            2.54659,
+            2.81212
+          ],
+          "raw_p_value": 3.708246916797926e-08,
+          "reported_adj_p_value": 3.3374222251181334e-07,
+          "adjustment_method": "Holm-Bonferroni (FWER alpha=0.05)",
+          "independent_holm_p": 3.3374222251181334e-07,
+          "independent_bh_p": 5.562370375196889e-08,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "lns_qaoa_vs_cp_sat",
+          "scale_tier": "hard_n120_low",
+          "budget_name": "standard",
+          "n_instances": 40,
+          "median": 2.80301,
+          "iqr": 0.33495,
+          "p95": 3.08633,
+          "bootstrap_ci_95": [
+            2.7293,
+            2.91914
+          ],
+          "raw_p_value": 3.708246916797926e-08,
+          "reported_adj_p_value": 3.3374222251181334e-07,
+          "adjustment_method": "Holm-Bonferroni (FWER alpha=0.05)",
+          "independent_holm_p": 3.3374222251181334e-07,
+          "independent_bh_p": 5.562370375196889e-08,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "adaptive_lns_matched_vs_cp_sat",
+          "scale_tier": "hard_n120_low",
+          "budget_name": "standard",
+          "n_instances": 40,
+          "median": 0.01012,
+          "iqr": 0.03601,
+          "p95": 0.08932,
+          "bootstrap_ci_95": [
+            -0.00414,
+            0.01717
+          ],
+          "raw_p_value": 0.021698925451768776,
+          "reported_adj_p_value": 0.021698925451768776,
+          "adjustment_method": "Holm-Bonferroni (FWER alpha=0.05)",
+          "independent_holm_p": 0.021698925451768776,
+          "independent_bh_p": 0.021698925451768776,
+          "verdict": "WORSE",
+          "match": true
+        },
+        {
+          "contrast": "lns_qaoa_vs_adaptive_lns_matched",
+          "scale_tier": "hard_n120_low",
+          "budget_name": "standard",
+          "n_instances": 40,
+          "median": 2.75249,
+          "iqr": 0.40967,
+          "p95": 3.071,
+          "bootstrap_ci_95": [
+            2.63663,
+            2.84742
+          ],
+          "raw_p_value": 3.708246916797926e-08,
+          "reported_adj_p_value": 3.3374222251181334e-07,
+          "adjustment_method": "Holm-Bonferroni (FWER alpha=0.05)",
+          "independent_holm_p": 3.3374222251181334e-07,
+          "independent_bh_p": 5.562370375196889e-08,
+          "verdict": "WORSE",
+          "match": true
+        }
+      ],
+      "verdicts_summary": {
+        "WORSE": 17,
+        "INCONCLUSIVE": 1,
+        "BETTER": 0
+      },
+      "pass": true
+    },
+    "timing_and_savings": {
+      "session_wall_seconds": 5716.0,
+      "session_wall_minutes": 95.27,
+      "preflight_est_seconds": 5672.0,
+      "preflight_est_minutes": 94.5,
+      "session_deviation_pct": 0.78,
+      "reported_session_deviation": "+0.80%",
+      "new_proc_wall_sum": 5699.0,
+      "old_proc_wall_sum": 7857.1,
+      "proc_wall_difference_seconds": 2158.2,
+      "net_savings_pct": 27.47,
+      "reported_savings_pct": "%27.5",
+      "orchestrator_overhead_seconds": 17.0,
+      "pass": true
+    },
+    "budget_and_resource_compliance": {
+      "solver_timing_profiles": {
+        "cp_sat__3.0s": {
+          "solver": "cp_sat",
+          "wall_budget": 3.0,
+          "n_runs": 120,
+          "mean_solve_seconds": 2.048,
+          "max_solve_seconds": 3.193,
+          "mean_proc_wall": 2.918,
+          "max_proc_wall": 8.474,
+          "mean_startup_overhead": 0.87,
+          "max_startup_overhead": 5.281,
+          "exceeded_budget_count": 67,
+          "max_overshoot_seconds": 0.1927
+        },
+        "cp_sat__10.0s": {
+          "solver": "cp_sat",
+          "wall_budget": 10.0,
+          "n_runs": 156,
+          "mean_solve_seconds": 5.261,
+          "max_solve_seconds": 10.114,
+          "mean_proc_wall": 6.115,
+          "max_proc_wall": 12.891,
+          "mean_startup_overhead": 0.853,
+          "max_startup_overhead": 2.783,
+          "exceeded_budget_count": 57,
+          "max_overshoot_seconds": 0.114
+        },
+        "adaptive_lns_matched__3.0s": {
+          "solver": "adaptive_lns_matched",
+          "wall_budget": 3.0,
+          "n_runs": 120,
+          "mean_solve_seconds": 3.001,
+          "max_solve_seconds": 3.002,
+          "mean_proc_wall": 3.848,
+          "max_proc_wall": 5.489,
+          "mean_startup_overhead": 0.847,
+          "max_startup_overhead": 2.488,
+          "exceeded_budget_count": 120,
+          "max_overshoot_seconds": 0.0024
+        },
+        "adaptive_lns_matched__10.0s": {
+          "solver": "adaptive_lns_matched",
+          "wall_budget": 10.0,
+          "n_runs": 156,
+          "mean_solve_seconds": 10.001,
+          "max_solve_seconds": 10.005,
+          "mean_proc_wall": 10.9,
+          "max_proc_wall": 12.788,
+          "mean_startup_overhead": 0.9,
+          "max_startup_overhead": 2.787,
+          "exceeded_budget_count": 156,
+          "max_overshoot_seconds": 0.0053
+        },
+        "lns_qaoa__3.0s": {
+          "solver": "lns_qaoa",
+          "wall_budget": 3.0,
+          "n_runs": 120,
+          "mean_solve_seconds": 3.221,
+          "max_solve_seconds": 3.829,
+          "mean_proc_wall": 4.142,
+          "max_proc_wall": 6.206,
+          "mean_startup_overhead": 0.921,
+          "max_startup_overhead": 2.756,
+          "exceeded_budget_count": 120,
+          "max_overshoot_seconds": 0.8293
+        },
+        "lns_qaoa__10.0s": {
+          "solver": "lns_qaoa",
+          "wall_budget": 10.0,
+          "n_runs": 156,
+          "mean_solve_seconds": 10.212,
+          "max_solve_seconds": 10.893,
+          "mean_proc_wall": 11.127,
+          "max_proc_wall": 13.538,
+          "mean_startup_overhead": 0.914,
+          "max_startup_overhead": 2.645,
+          "exceeded_budget_count": 156,
+          "max_overshoot_seconds": 0.8929
+        }
+      },
+      "mean_startup_overhead_overall": 0.885,
+      "rlimit_applied_all_512": true,
+      "peak_rss_mb": 88.66,
+      "peak_vmpeak_mb": 334.86,
+      "headroom_512_mb": 177.14,
+      "max_qaoa_step_overshoot_seconds": 0.8929,
+      "adaptive_lns_max_overshoot_seconds": 0.0053,
+      "pass": true
+    },
+    "scientific_claims": {
+      "cp_sat_superiority": {
+        "claim": "CP-SAT paralel makine çizelgelemede LNS ve QAOA simülatörüne kıyasla belirgin şekilde üstündür.",
+        "evidence": "276 koşunun %55.07'sinde kesin OPTIMAL kanıtı; eşleşik fark medyanları CP-SAT lehine; p_adj < 10^-5.",
+        "verdict": "PASS"
+      },
+      "no_quantum_advantage": {
+        "claim": "Kuantum avantajı / hızlanması iddiası kesinlikle yoktur.",
+        "evidence": "lns_qaoa yerel CPU simülatöründe (1024 shot durum-vektörü) çalıştırılmış; QPU kullanılmamış; 18 hücrenin tamamında CP-SAT ve matched LNS gerisinde kalmıştır.",
+        "verdict": "PASS"
+      },
+      "computational_asymmetry_causality": {
+        "claim": "500 kat arama derinliği farkı performans farkının asıl ve yegane bilimsel nedenidir.",
+        "evidence": "Arama derinliği (6744 vs 23 adım) çok büyüktür; ancak adım başına alt-çözücü kalitesi izole edilmemiştir.",
+        "verdict": "WARN",
+        "justification": "Nedensellik kanıtlanmadan 'yegane neden' ifadesi bilimsel olarak aşırı kesindir."
+      },
+      "pass": true
+    }
+  },
+  "warnings": [
+    "S4H_EXPERIMENT_REPORT.md Tablo 5.1'de sütun başlığı 'Holm p-değeri' olarak adlandırılmış olmakla birlikte, tight bütçe (3s) satırlarında Benjamini-Hochberg FDR q-değerleri (5.56e-08 vb.) yer almaktadır. Her iki düzeltme yöntemi altında da istatistiksel anlamlılık (alpha=0.05) ve hükümler (17 WORSE, 1 INCONCLUSIVE) tamamen korunmakla birlikte, tablo başlığının birincil Holm / ikincil BH ayrımını açıkça yansıtması önerilir.",
+    "lns_qaoa çözücüsünde durum-vektörü simülasyonu adımlarının atomik hesaplama süresi (~250-800 ms) nedeniyle aktif duvar süresi bütçesi tek adım düzeyinde azami 0.893 saniye aşılmıştır. Bu aşım alt-süreç seviyesinde beklenen bir atomik adım granülaritesi etkisidir ve gizlenmemiştir; ancak bütçe kontrolünün adım öncesi zaman projeksiyonu ile güçlendirilmesi önerilir.",
+    "S4H_EXPERIMENT_REPORT.md Bölüm 6.3'te yer alan 'Bu 500 kattan fazla arama derinliği farkı, performans farkının asıl ve yegane bilimsel nedenidir' ifadesi nedensel kanıt düzeyi açısından aşırı kesindir (WARN). adaptive_lns_matched kolundaki alt-çözücü CP-SAT alt-problemleri kesin olarak çözerken, lns_qaoa kolu p=1 katmanlı yaklaşık varyasyonel kuantum örneklemesi yapmaktadır. Adım sayısı (arama derinliği) performansı belirleyen kritik bir bileşen olmakla birlikte, adım başına alt-çözücü kalitesi izole edilmeden arama derinliğinin 'yegane bilimsel neden' olduğu iddia edilemez."
+  ],
+  "recommendations": [
+    {
+      "id": "REC-01",
+      "topic": "S4-h Raporunda Tablo Başlığı Ayrımı",
+      "description": "S4H_EXPERIMENT_REPORT.md Tablo 5.1'deki sütun başlığı 'Holm / BH Düzeltilmiş p-değeri' olarak güncellenmeli veya bütçe bazında uygulanan aile düzeltmesi (10s için Holm FWER, 3s için BH FDR) açık bir dipnotla belirtilmelidir."
+    },
+    {
+      "id": "REC-02",
+      "topic": "Algoritmik Asimetri İfadesinin Bilimsel Yumuşatılması",
+      "description": "Bölüm 6.3'teki 'yegane bilimsel nedenidir' ifadesi yerine, 'arama derinliği farkının yanı sıra alt-çözücülerin doğasından (kesin CP-SAT vs yaklaşık varyasyonel kuantum örnekleme) kaynaklanan kalite bileşenlerinin de katkıda bulunduğu birincil belirleyici etkendir' ifadesi kullanılmalıdır."
+    },
+    {
+      "id": "REC-03",
+      "topic": "QAOA Tek Adım Süre Tahmini ile Önleyici Durdurma",
+      "description": "lns_qaoa döngüsünde adım başlatılmadan önce kalan bütçe (wall_budget - elapsed) önceki adımların p95 süresinden küçükse yeni adım başlatılmayarak tek adım bütçe aşımı (<0.89s) sıfırlanabilir."
+    }
+  ],
+  "final_verdict": "PASS_WITH_WARNINGS",
+  "no_quantum_advantage_confirmed": true,
+  "no_production_readiness_confirmed": true,
+  "lns_qaoa_is_cpu_simulator": true,
+  "data_integrity_verified": true,
+  "reproducibility_verified": true
+}

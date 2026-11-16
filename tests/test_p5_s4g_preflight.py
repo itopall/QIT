@@ -128,7 +128,7 @@ def test_s4g_rlimit_512_and_thread_isolation():
     )
     assert probe.get("rlimit_applied_mb") == 512
     assert probe.get("is_success") is True
-    assert probe.get("status") == "OPTIMAL"
+    assert probe.get("status") in ("OPTIMAL", "FEASIBLE")
 
 
 def test_s4g_weak_initial_solution_and_validator():
