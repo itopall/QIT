@@ -852,3 +852,317 @@ def test_previous_golden_evidence_files_not_modified():
     p6_s4_report = REPO_ROOT / "docs" / "reports" / "P6_S4_CPSAT_ADAPTIVE_LNS_SCALE_COMPARISON_REPORT.md"
     assert p6_s5_s1_report.exists()
     assert p6_s4_report.exists()
+
+
+# ============================================================================
+# 11. S2B-01, S2B-02, S2B-03, S2B-04 İnceleme Bulguları Düzeltme Testleri
+# ============================================================================
+
+def test_s2b_01_save_108_reports_rejects_bypass_and_preserves_canonical_hashes(tmp_path: Path):
+    """
+    S2B-01: validate_integrity=False geçilse dahi gerçek rapor yazımında bypass'a
+    izin verilmemeli (fail-closed), ve başarısız koşuda mevcut kanonik dosyaların
+    SHA-256 özetleri bit düzeyinde korunmalıdır.
+    """
+    out_dir = tmp_path / "reports"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Önceden var olan kanonik dosyaları oluştur
+    orig_json = out_dir / CANONICAL_REAL_JSON
+    orig_csv = out_dir / CANONICAL_REAL_CSV
+    orig_md = out_dir / CANONICAL_REAL_MD
+
+    orig_json.write_text('{"initial": "golden_canonical_state"}', encoding="utf-8")
+    orig_csv.write_text("run_index,status\n1,INITIAL_GOLDEN\n", encoding="utf-8")
+    orig_md.write_text("# Initial Golden Report\n", encoding="utf-8")
+
+    import hashlib
+    hash_json_before = hashlib.sha256(orig_json.read_bytes()).hexdigest()
+    hash_csv_before = hashlib.sha256(orig_csv.read_bytes()).hexdigest()
+    hash_md_before = hashlib.sha256(orig_md.read_bytes()).hexdigest()
+
+    # 2. Başarısız / eksik bir gerçek benchmark sonucu
+    bad_result = {
+        "metadata": {
+            "status": "FAIL",
+            "is_mock": False,
+            "evidence_class": REAL_NETWORK_FAILURE_CLASS,
+        },
+        "records": [
+            {"run_index": 1, "status_code": 500, "is_feasible": False, "validation_status": "ERROR"}
+        ],
+    }
+
+    # validate_integrity=False verilse bile bypass yasak, fail-closed ValueError fırlatılmalı
+    with pytest.raises(ValueError, match="Güvenlik İhlali"):
+        save_108_reports(bad_result, output_dir=out_dir, validate_integrity=False)
+
+    # 3. Var olan kanonik dosyaların hash'leri kesinlikle değişmemelidir
+    assert hashlib.sha256(orig_json.read_bytes()).hexdigest() == hash_json_before
+    assert hashlib.sha256(orig_csv.read_bytes()).hexdigest() == hash_csv_before
+    assert hashlib.sha256(orig_md.read_bytes()).hexdigest() == hash_md_before
+
+
+def test_s2b_01_main_aborts_without_saving_on_failed_gate(monkeypatch, tmp_path: Path):
+    """
+    S2B-01: main() gate['valid'] False olduğunda save_108_reports çağrılmadan
+    fail-closed olarak nonzero (1) dönmelidir.
+    """
+    import scripts.run_p6_s5_cpsat_lns_108 as runner_mod
+
+    # Sahte başarısız sonuç
+    failing_result = {
+        "metadata": {
+            "status": "FAIL",
+            "is_mock": False,
+            "evidence_class": REAL_NETWORK_FAILURE_CLASS,
+            "instances": {},
+        },
+        "records": [
+            {"run_index": 1, "status_code": 504, "is_feasible": False, "validation_status": "TIMEOUT"}
+        ],
+    }
+
+    monkeypatch.setattr(runner_mod, "run_108_benchmark", lambda *args, **kwargs: failing_result)
+    save_called = False
+
+    def fake_save(*args, **kwargs):
+        nonlocal save_called
+        save_called = True
+
+    monkeypatch.setattr(runner_mod, "save_108_reports", fake_save)
+    monkeypatch.setenv("QIT_ALLOW_REAL_EXPERIMENT_108", "EXPLICIT_HUMAN_OPERATOR_AUTHORIZED")
+
+    # CLI argümanlarını simüle et
+    test_args = ["run_p6_s5_cpsat_lns_108.py", "--authorize-run", "--confirm-real-run"]
+    monkeypatch.setattr(sys, "argv", test_args)
+
+    ret = runner_mod.main()
+    assert ret == 1
+    assert save_called is False  # save_108_reports ASLA çağrılmamalıdır!
+
+
+def test_s2b_02_atomic_promotion_rollback_on_failure_injection(tmp_path: Path, monkeypatch):
+    """
+    S2B-02: Taşıma sırasında bir dosyada hata enjekte edildiğinde (ör. CSV move hatası):
+    - Rollback devreye girmeli,
+    - Hedef dizindeki önceki kanonik dosyalar tam olarak geri yüklenmeli,
+    - Kısmen taşınmış hedef dosyalar temizlenmeli,
+    - RuntimeError yükseltilmelidir.
+    """
+    import hashlib
+    import shutil
+
+    out_dir = tmp_path / "reports_atomic"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Mevcut kanonik dosyalar ve hash'leri
+    p_json = out_dir / CANONICAL_REAL_JSON
+    p_csv = out_dir / CANONICAL_REAL_CSV
+    p_md = out_dir / CANONICAL_REAL_MD
+
+    p_json.write_text('{"v": "golden_1"}', encoding="utf-8")
+    p_csv.write_text("v\ngolden_1\n", encoding="utf-8")
+    p_md.write_text("# Golden 1\n", encoding="utf-8")
+
+    h_json = hashlib.sha256(p_json.read_bytes()).hexdigest()
+    h_csv = hashlib.sha256(p_csv.read_bytes()).hexdigest()
+    h_md = hashlib.sha256(p_md.read_bytes()).hexdigest()
+
+    # 2. Geçerli 108 koşuluk sentetik sonuç oluştur
+    res = run_108_benchmark(mock=True)
+    res["metadata"]["is_mock"] = False
+    res["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    res["metadata"]["status"] = "COMPLETED"
+    for r in res["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 30.0
+
+    # 3. shutil.move'a hata enjeksiyonu: 2. dosya (CSV) taşınırken hata fırlat
+    real_move = shutil.move
+    move_count = 0
+
+    def faulty_move(src, dst):
+        nonlocal move_count
+        move_count += 1
+        if move_count == 2:
+            raise OSError("Enjekte edilen disk I/O hatası (S2B-02 simülasyonu)")
+        return real_move(src, dst)
+
+    monkeypatch.setattr(shutil, "move", faulty_move)
+
+    with pytest.raises(RuntimeError, match="S2B-02 Atomik Terfi Hatası"):
+        save_108_reports(res, output_dir=out_dir, validate_integrity=True)
+
+    # 4. Rollback doğrulama: orijinal kanonik dosyalar eksiksiz ve özgün hash'leriyle durmalıdır
+    assert hashlib.sha256(p_json.read_bytes()).hexdigest() == h_json
+    assert hashlib.sha256(p_csv.read_bytes()).hexdigest() == h_csv
+    assert hashlib.sha256(p_md.read_bytes()).hexdigest() == h_md
+    assert p_json.read_text(encoding="utf-8") == '{"v": "golden_1"}'
+    assert p_csv.read_text(encoding="utf-8") == "v\ngolden_1\n"
+    assert p_md.read_text(encoding="utf-8") == "# Golden 1\n"
+
+
+def test_s2b_03_rlimit_fail_closed_on_exception(monkeypatch):
+    """
+    S2B-03: resource.setrlimit istisna fırlatırsa fail-open olunmamalı,
+    fail-closed RuntimeError yükseltilmelidir ve sunucu başlamamalıdır.
+    """
+    def faulty_set_rlimit():
+        raise OSError("POSIX RLIMIT_AS not supported in this environment")
+
+    # start_isolated_uvicorn_server faulty_set_rlimit ile çağrıldığında
+    # subprocess fail etmeli ve base_url None yield etmelidir.
+    with start_isolated_uvicorn_server(
+        host="127.0.0.1",
+        port=19991,
+        startup_timeout_sec=0.5,
+        rlimit_setter=faulty_set_rlimit,
+    ) as base_url:
+        assert base_url is None
+
+
+def test_s2b_03_http_rtt_measures_after_body_read(monkeypatch):
+    """
+    S2B-03: http_post_solve_request RTT süresini resp.read() sonrasında
+    ölçmelidir. resp.read() içindeki gecikme elapsed_ms'ye dahil edilmelidir.
+    """
+    import urllib.request
+    import time
+
+    class FakeResponse:
+        def __init__(self):
+            self.status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+        def read(self):
+            time.sleep(0.04)  # 40 ms yapay gecikme
+            return json.dumps({
+                "status": "COMPLETED",
+                "validation_status": "VALID",
+                "solver_status": "OPTIMAL",
+                "objective_value": 300.0,
+                "evidence": {"proof_status": "PROVEN_OPTIMAL", "solver_wall_seconds": 0.01},
+            }).encode("utf-8")
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: FakeResponse())
+
+    status, body, elapsed_ms, timed_out, err = http_post_solve_request(
+        server_url="http://127.0.0.1:8000",
+        payload={"dummy": "payload"},
+        timeout=5.0,
+    )
+
+    assert status == 200
+    assert timed_out is False
+    assert err is None
+    # 40ms yapay gecikme RTT'ye yansımış olmalıdır (>= 35 ms)
+    assert elapsed_ms >= 35.0
+
+
+def test_s2b_04_benchmark_metadata_status_and_evidence_class_failure_distinction(monkeypatch):
+    """
+    S2B-04: Uvicorn başlangıç hatasında veya ölçek bloklamasında metadata
+    status COMPLETED veya evidence_class REAL_NETWORK_EVIDENCE kalamaz;
+    NOT_RUN/FAIL ve REAL_NETWORK_FAILURE ayrımı yapılmalıdır.
+    """
+    # 1. Uvicorn startup failure durumu
+    @contextlib.contextmanager
+    def mock_uvicorn_fail(*args, **kwargs):
+        yield None
+
+    monkeypatch.setattr("scripts.run_p6_s5_cpsat_lns_108.start_isolated_uvicorn_server", mock_uvicorn_fail)
+
+    res_startup_fail = run_108_benchmark(
+        mock=False,
+        authorize_run=True,
+        confirm_real_run=True,
+    )
+    meta1 = res_startup_fail["metadata"]
+    assert meta1["status"] == "NOT_RUN"
+    assert meta1["evidence_class"] == REAL_NETWORK_FAILURE_CLASS
+
+    # 2. Kısmi hata (scale blocking) durumu
+    call_cnt = 0
+    def failing_http_post(url: str, payload: Dict[str, Any], timeout: float):
+        nonlocal call_cnt
+        call_cnt += 1
+        if call_cnt == 2:
+            return 500, {"error": {"code": "HTTP_500"}}, 10.0, False, "HTTP_500"
+        return 200, {
+            "validation_status": "VALID",
+            "solver_status": "OPTIMAL",
+            "objective_value": 400.0,
+            "evidence": {"proof_status": "PROVEN_OPTIMAL", "solver_wall_seconds": 0.01},
+        }, 15.0, False, None
+
+    res_partial_fail = run_108_benchmark(
+        mock=False,
+        authorize_run=True,
+        confirm_real_run=True,
+        server_url="http://127.0.0.1:8000",
+        http_post_fn=failing_http_post,
+    )
+    meta2 = res_partial_fail["metadata"]
+    assert meta2["status"] == "FAIL"
+    assert meta2["evidence_class"] == REAL_NETWORK_FAILURE_CLASS
+
+
+def test_s2b_04_inconsistent_200_response_marked_as_failure():
+    """
+    S2B-04: HTTP status 200 olsa dahi objective_value veya solver_wall_seconds
+    eksikse veya proof_status tutarsızsa başarılı kanıt sayılmamalıdır (FAIL/ERROR).
+    """
+    plan = {
+        "problem_id": "cra_n20_balanced_inst101",
+        "n_tasks": 20,
+        "difficulty_profile": "balanced",
+        "instance_seed": 101,
+        "solver": CP_SAT_SOLVER_ID,
+        "solver_label": "OR-Tools CP-SAT",
+        "solver_seed": 42,
+    }
+    prob = {"sha256": "db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1"}
+
+    # Durum 1: 200 OK ama objective_value None
+    body_missing_cost = {
+        "validation_status": "VALID",
+        "solver_status": "OPTIMAL",
+        "objective_value": None,
+        "evidence": {"proof_status": "PROVEN_OPTIMAL", "solver_wall_seconds": 0.05},
+    }
+    rec1 = parse_solve_response(200, body_missing_cost, plan, prob, 50.0, False, is_mock=False)
+    assert rec1["is_feasible"] is False
+    assert rec1["validation_status"] == "ERROR"
+    assert rec1["solver_status"] == "FAILED"
+    assert rec1["error_code"] == "MISSING_OR_INVALID_COST"
+    assert rec1["evidence_class"] == REAL_NETWORK_FAILURE_CLASS
+
+    # Durum 2: 200 OK ama solver_wall_seconds eksik
+    body_missing_wall = {
+        "validation_status": "VALID",
+        "solver_status": "OPTIMAL",
+        "objective_value": 500.0,
+        "evidence": {"proof_status": "PROVEN_OPTIMAL"},
+    }
+    rec2 = parse_solve_response(200, body_missing_wall, plan, prob, 50.0, False, is_mock=False)
+    assert rec2["is_feasible"] is False
+    assert rec2["validation_status"] == "ERROR"
+    assert rec2["error_code"] == "MISSING_OR_INVALID_SOLVER_WALL_SECONDS"
+    assert rec2["evidence_class"] == REAL_NETWORK_FAILURE_CLASS
+
+    # Durum 3: 200 OK CP-SAT ama proof_status PROVEN_OPTIMAL değil
+    body_bad_proof = {
+        "validation_status": "VALID",
+        "solver_status": "OPTIMAL",
+        "objective_value": 500.0,
+        "evidence": {"proof_status": "NONE", "solver_wall_seconds": 0.05},
+    }
+    rec3 = parse_solve_response(200, body_bad_proof, plan, prob, 50.0, False, is_mock=False)
+    assert rec3["is_feasible"] is False
+    assert rec3["validation_status"] == "ERROR"
+    assert rec3["error_code"] == "INVALID_PROOF_STATUS"
+    assert rec3["evidence_class"] == REAL_NETWORK_FAILURE_CLASS
+

@@ -81,19 +81,42 @@ Gerçek deney sırasında oluşabilecek arızaları izole etmek ve kanonik artef
 - **Sentetik vs Gerçek Kanıt Ayrımı:**
   * Mock verileri daima `reports/mock/*_mock.{json,csv,md}` adlarıyla kaydedilir; gerçek dosyaların bulunduğu dizine yazmaya çalışırsa `ValueError` fırlatır.
   * Mock kanıtları asla gerçek ağ kanıtı olarak yükseltilemez (`SYNTHETIC_MOCK / NO_REAL_NETWORK_EVIDENCE`).
-- **Staging ve Atomik Terfi (S2-05 Güvencesi):**
-  * Gerçek kanonik yazım (`validate_integrity=True`) yalnızca tüm 108 koşunun başarıyla tamamlanması ve kapıdan (`validate_108_matrix_integrity`) %100 geçmesi durumunda mümkündür.
-  * Dosyalar önce geçici bir staging alanına (`.staging_p6_s5_s2`) yazılır, ardından hedef dizine atomik olarak taşınır (`shutil.move`).
-  * Başarısız veya doğrulanmamış koşular kanonik dosyalara (`p6_s5_s2_108_benchmark.*`) kesinlikle yazılamaz.
+- **Staging ve Atomik Terfi (S2-05, S2B-01 & S2B-02 Güvencesi):**
+  * Gerçek kanonik yazım için bütünlük ve yürütme doğrulaması (`validate_108_matrix_integrity`) ZORUNLU kapıdır; `validate_integrity=False` geçilse dahi gerçek raporlarda bypass edilemez (fail-closed `ValueError`).
+  * Gerçek kanonik dosyalar yalnızca `status == "COMPLETED"` ve `evidence_class == REAL_NETWORK_EVIDENCE` durumunda yazılabilir.
+  * Dosyalar önce aynı dosya sistemindeki geçici staging alanına (`.staging_p6_s5_s2_*`) yazılır.
+  * Taşıma öncesi hedefteki mevcut kanonik dosyalar geçici yedek alanına (`.backup_p6_s5_s2_*`) kopyalanır.
+  * Taşıma sırasında herhangi bir hata enjekte edilirse **rollback** mekanizması devreye girer: taşınmış dosyalar silinir, eski kanonik dosyalar bit düzeyinde geri yüklenir ve `RuntimeError` yükseltilir.
 
 ---
 
-## 5. Otomatik Test Kanıtları
+## 5. ChatGPT İnceleme Bulgularının Giderilmesi (S2B-01, S2B-02, S2B-03, S2B-04)
+
+PR #200 bağımsız statik inceleme yorumunda (#6930258601) belirtilen bulgular aşağıdaki somut mimari geliştirmelerle giderilmiştir:
+
+1. **S2B-01 (HIGH — Kanonik Rapor Koruma ve Zorunlu Kapı):**
+   - `main()` fonksiyonunda `gate = validate_108_matrix_integrity(result)` sonrası `gate["valid"]` False ise `save_108_reports` kesinlikle çağrılmaz; nonzero (1) dönülerek kanonik dosyaların SHA-256 hash'leri korunur.
+   - `save_108_reports(..., validate_integrity=True)` varsayılan yapıldı; gerçek sonuçlar için doğrulama kapısı zorunlu kılındı (bypass parametresi geçersizdir, fail-closed).
+2. **S2B-02 (HIGH — Rollback Garantili Gerçek Atomik Terfi):**
+   - Taşıma adımı `try ... except` bloğuna alındı.
+   - Taşıma öncesinde hedefteki mevcut kanonik dosyaların yedeği alındı.
+   - Taşıma sırasında bir hata oluşursa (ör. disk hatası enjeksiyonu) hedefteki yeni dosyalar silinir, önceki kanonik dosyalar özgün hash'leriyle geri yüklenir ve `RuntimeError` fırlatılır.
+3. **S2B-03 (MEDIUM — Fail-Closed Kaynak Sınırı & Beden Okuma Sonrası RTT):**
+   - `_set_rlimit` fonksiyonundaki `except Exception: pass` kaldırıldı. `resource.setrlimit` başarısız olursa istisna yutulmaz, `RuntimeError` yükseltilerek alt-sürecin başlatılması fail-closed engellenir.
+   - `http_post_solve_request` fonksiyonunda RTT süresi `raw_bytes = resp.read()` çağrısından sonra hesaplanacak şekilde güncellendi; tüm HTTP gövde aktarımı ağ gecikmesine dahil edildi.
+4. **S2B-04 (MEDIUM — Kanıt Durumunun Gerçekçi Sınıflandırılması):**
+   - Uvicorn başlangıç hatasında metadata `status="NOT_RUN"`, `evidence_class=REAL_NETWORK_FAILURE_CLASS` olarak ayarlandı.
+   - Ölçek bloklaması veya kısmi hata durumunda metadata `status="FAIL"`, `evidence_class=REAL_NETWORK_FAILURE_CLASS` olarak güncellendi.
+   - `parse_solve_response` içinde HTTP 200 gelse dahi `cost` (None veya geçersiz), `solver_wall_seconds` (None veya geçersiz) veya `proof_status` uyumsuz ise kayıt `ERROR/FAILED` ve `REAL_NETWORK_FAILURE` olarak sınıflandırıldı.
+
+---
+
+## 6. Otomatik Test Kanıtları
 
 Yapılan tüm geliştirmeler hedefli mock ve deterministik regresyon testleriyle doğrulanmıştır:
 
 ### A. Yeni HTTP Yürütücü Test Paketi (`tests/test_p6_s5_s2_http_runner.py`):
-**27 passed (27/27 PASS)**
+**34 passed (34/34 PASS)**
 1. `test_build_solve_payload_cpsat`: CP-SAT istek yükü doğrulaması (PASS).
 2. `test_build_solve_payload_adaptive_lns`: Adaptive LNS istek yükü doğrulaması (PASS).
 3. `test_build_solve_payload_unsupported_solver_raises`: Desteklenmeyen çözücüde ValueError (PASS).
@@ -121,15 +144,23 @@ Yapılan tüm geliştirmeler hedefli mock ve deterministik regresyon testleriyle
 25. `test_cli_verify_negative_mock_flag`: `--verify-negative-mock` bayrağı (PASS).
 26. `test_p6_s5_s1_golden_hashes_remain_intact`: P6/S5/S1 4 altın özetinin korunumu (PASS).
 27. `test_previous_golden_evidence_files_not_modified`: Önceki rapor dosyalarının dokunulmazlığı (PASS).
+28. `test_s2b_01_save_108_reports_rejects_bypass_and_preserves_canonical_hashes`: S2B-01 bypass engeli ve kanonik hash koruması (PASS).
+29. `test_s2b_01_main_aborts_without_saving_on_failed_gate`: S2B-01 main() kapı reddinde save yapmama güvencesi (PASS).
+30. `test_s2b_02_atomic_promotion_rollback_on_failure_injection`: S2B-02 taşıma hatasında rollback güvencesi (PASS).
+31. `test_s2b_03_rlimit_fail_closed_on_exception`: S2B-03 setrlimit istisnasında fail-closed durdurma (PASS).
+32. `test_s2b_03_http_rtt_measures_after_body_read`: S2B-03 RTT ölçümünün body okumasından sonra bitmesi (PASS).
+33. `test_s2b_04_benchmark_metadata_status_and_evidence_class_failure_distinction`: S2B-04 FAIL/NOT_RUN kanıt ayrımı (PASS).
+34. `test_s2b_04_inconsistent_200_response_marked_as_failure`: S2B-04 tutarsız 200 OK yanıtında FAIL/ERROR sınıflandırması (PASS).
 
 ### B. Birleşik Test Paketleri:
 - `tests/test_p6_s5_s2_comparison_infra.py`: **25/25 PASS**
 - `tests/test_p6_s5_generator_smoke.py`: **27/27 PASS**
-- **Toplam Test Sonucu:** **79 passed, 0 failed, 1 warning (starlette deprecation) in 6.24s**
+- `tests/test_p6_s5_s2_http_runner.py`: **34/34 PASS**
+- **Toplam Test Sonucu:** **86 passed, 0 failed, 1 warning (starlette deprecation) in 6.31s**
 
 ---
 
-## 6. Yeniden Üretim ve Doğrulama Komutları
+## 7. Yeniden Üretim ve Doğrulama Komutları
 
 Aşağıdaki komutlar hiçbir çözücü çalıştırmadan altyapıyı doğrular:
 
@@ -143,13 +174,13 @@ python3 scripts/run_p6_s5_cpsat_lns_108.py --verify-negative-mock
 # 3. Sentetik Mock Simülasyonu (108 Koşu)
 python3 scripts/run_p6_s5_cpsat_lns_108.py --mock --output-dir reports/mock
 
-# 4. Deterministik ve Mock Test Paketleri
-python3 -m pytest tests/test_p6_s5_s2_http_runner.py tests/test_p6_s5_s2_comparison_infra.py
+# 4. Deterministik ve Mock Regresyon Test Paketi (86 Test)
+python3 -m pytest tests/test_p6_s5_generator_smoke.py tests/test_p6_s5_s2_comparison_infra.py tests/test_p6_s5_s2_http_runner.py
 ```
 
 ---
 
-## 7. Kalan Riskler ve Sonraki Adım
+## 8. Kalan Riskler ve Sonraki Adım
 
 1. **Deney İzni:** 108 koşuluk düşük bütçeli deneyin yürütülmesi için insanın **ayrı ve açık deney çalıştırma onayı** beklenmektedir. Kod hazırdır, ancak kapalıdır (`PREPARED_NOT_EXECUTED`).
 2. **RSS Telemetrisi Sınırı:** Linux `RLIMIT_AS 512 MiB` sınırı alt-süreçte uygulanmakla birlikte, API şeması bellek telemetrisi içermediği için RSS alanı `NOT_MEASURED` olarak kalmaya devam edecektir.
