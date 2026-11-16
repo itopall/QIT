@@ -31,6 +31,31 @@ async function solveOne(problem, solver) {
   return result;
 }
 function setRunning(value) { for (const id of ['json-solve','json-compare','json-load']) $(id).disabled = value; }
+function updateJsonLnsOption() {
+  const opt = $('json-solver')?.querySelector('[value=adaptive_lns]');
+  if (!opt) return;
+  let p = null;
+  try { p = JSON.parse($('json-problem').value); } catch (e) {}
+  if (!p || typeof p !== 'object') {
+    opt.disabled = false;
+    opt.textContent = 'Adaptive LNS (Kaynak Atama)';
+    return;
+  }
+  const isSched = p.problem_type === SCHED || Boolean(p.jobs);
+  const tasks = p.tasks || [];
+  if (isSched) {
+    opt.disabled = true;
+    opt.textContent = 'Adaptive LNS (Çizelgelemede Desteklenmez)';
+    if ($('json-solver').value === 'adaptive_lns') $('json-solver').value = 'auto';
+  } else if (Array.isArray(tasks) && tasks.length > 0 && tasks.length <= 4) {
+    opt.disabled = true;
+    opt.textContent = 'Adaptive LNS (Desteklenmez: n ≤ 4 görev)';
+    if ($('json-solver').value === 'adaptive_lns') $('json-solver').value = 'auto';
+  } else {
+    opt.disabled = false;
+    opt.textContent = 'Adaptive LNS (Kaynak Atama)';
+  }
+}
 function render(result) {
   const node = $('json-result'), ev = result.evidence, meta = result.metadata || {};
   node.replaceChildren();
@@ -65,6 +90,13 @@ async function solveJson() {
   $('json-result').replaceChildren();
   let problem;
   try { problem = readProblem(); } catch (e) { status('json-status', e.message, true); return; }
+  const solver = $('json-solver').value;
+  if ((solver === 'adaptive_lns' || solver === 'adaptive_lns_matched') && Array.isArray(problem.tasks) && problem.tasks.length <= 4) {
+    const msg = 'Adaptive LNS yalnızca n > 4 görevli kaynak atama problemlerinde desteklenir (k=4 ayrışımı). Girilen problemde ' + problem.tasks.length + ' görev var.';
+    status('json-status', msg, true);
+    $('json-result').replaceChildren(el('p', msg, 'message error'));
+    return;
+  }
   setRunning(true); status('json-status', 'Çözüm hesaplanıyor…');
   try {
     const result = await solveOne(problem, $('json-solver').value);
@@ -107,11 +139,19 @@ async function compareJson() {
   status('json-status', `Karşılaştırma tamamlandı: ${valid}/${rows.length} çözücü doğrulanmış sonuç verdi.`, valid === 0);
   setRunning(false);
 }
-function loadExample() { revision++; setRunning(false); $('json-problem').value = JSON.stringify(EXAMPLES[$('json-example').value], null, 2); $('json-result').replaceChildren(); status('json-status', 'Örnek yüklendi. Çözücü seçip Çöz düğmesine basın.'); }
+function loadExample() { revision++; setRunning(false); $('json-problem').value = JSON.stringify(EXAMPLES[$('json-example').value], null, 2); $('json-result').replaceChildren(); status('json-status', 'Örnek yüklendi. Çözücü seçip Çöz düğmesine basın.'); updateJsonLnsOption(); }
 document.addEventListener('DOMContentLoaded', () => {
   $('json-load').addEventListener('click', loadExample);
   $('json-solve').addEventListener('click', solveJson);
   $('json-compare').addEventListener('click', compareJson);
-  $('json-problem').addEventListener('input', () => { revision++; setRunning(false); $('json-result').replaceChildren(); status('json-status', 'Problem değişti. Yeniden çözün.'); });
+  $('json-problem').addEventListener('input', () => { revision++; setRunning(false); $('json-result').replaceChildren(); status('json-status', 'Problem değişti. Yeniden çözün.'); updateJsonLnsOption(); });
+  updateJsonLnsOption();
 });
+
+window.QITJsonSolveUI = {
+  updateJsonLnsOption,
+  solveJson,
+  compareJson,
+  loadExample,
+};
 })();

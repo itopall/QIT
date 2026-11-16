@@ -12,6 +12,8 @@ from qit_solver.competition import (
     select_best_valid_candidate,
 )
 from qit_solver.constants import (
+    ADAPTIVE_LNS_SOLVER_ID,
+    ADAPTIVE_LNS_MATCHED_SOLVER_ID,
     AUTO_SOLVER_ID,
     CLASSICAL_HEURISTIC_SOLVER_ID,
     COMPARE_MODE,
@@ -186,6 +188,7 @@ def solve_competition(
     include_quantum: bool = False,
     quantum_config: Optional[Dict[str, Any]] = None,
     cp_sat_config: Optional[Dict[str, Any]] = None,
+    adaptive_lns_config: Optional[Dict[str, Any]] = None,
     prefer_cp_sat: bool = True,
     **unused: Any,
 ) -> CompetitionResult:
@@ -281,6 +284,8 @@ def solve_competition(
             try:
                 if sid == CP_SAT_SOLVER_ID:
                     solver_cfg = cp_sat_config
+                elif sid in (ADAPTIVE_LNS_SOLVER_ID, ADAPTIVE_LNS_MATCHED_SOLVER_ID):
+                    solver_cfg = adaptive_lns_config or cp_sat_config
                 elif sid == QUANTUM_LOCAL_SOLVER_ID or sid in CONTROL_SOLVER_IDS:
                     solver_cfg = quantum_config
                 else:
@@ -371,6 +376,7 @@ def solve(
     include_quantum: bool = False,
     quantum_config: Optional[Dict[str, Any]] = None,
     cp_sat_config: Optional[Dict[str, Any]] = None,
+    adaptive_lns_config: Optional[Dict[str, Any]] = None,
     prefer_cp_sat: bool = True,
     **unused: Any,
 ) -> SolverResult:
@@ -569,6 +575,7 @@ def solve(
         registry=registry,
         quantum_config=quantum_config,
         cp_sat_config=cp_sat_config,
+        adaptive_lns_config=adaptive_lns_config,
         prefer_cp_sat=prefer_cp_sat,
     )
 

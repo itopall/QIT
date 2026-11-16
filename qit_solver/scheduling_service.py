@@ -80,10 +80,10 @@ def scheduling_competition(
     objective: Optional[str] = None,
     **unused: Any,
 ) -> SchedulingCompetitionResult:
-    if requested_mode not in ("auto", "compare", "exact_reference", "classical_heuristic", "cp_sat", "quantum_local"):
+    if requested_mode not in ("auto", "compare", "exact_reference", "classical_heuristic", "cp_sat", "quantum_local", "adaptive_lns", "adaptive_lns_matched"):
         raise SolverExecutionError(f"Unsupported solver mode {requested_mode!r}")
-    if requested_mode == "quantum_local":
-        raise SolverExecutionError("Unsupported capability: quantum_local cannot solve parallel_machine_scheduling")
+    if requested_mode in ("quantum_local", "adaptive_lns", "adaptive_lns_matched"):
+        raise SolverExecutionError(f"Unsupported capability: {requested_mode} cannot solve parallel_machine_scheduling")
     if registry is None:
         registry = create_default_registry()
     estimate = estimate_exact_complexity(problem)

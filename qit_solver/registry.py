@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional
 
 from qit_solver.adapter import (
+    AdaptiveLNSAdapter,
     ClassicalHeuristicAdapter,
     CPSATSolverAdapter,
     ExactReferenceAdapter,
@@ -14,6 +15,8 @@ from qit_solver.adapter import (
     SolverAdapter,
 )
 from qit_solver.constants import (
+    ADAPTIVE_LNS_SOLVER_ID,
+    ADAPTIVE_LNS_MATCHED_SOLVER_ID,
     CLASSICAL_HEURISTIC_SOLVER_ID,
     CP_SAT_SOLVER_ID,
     EXACT_REFERENCE_SOLVER_ID,
@@ -58,7 +61,7 @@ class SolverRegistry:
         return sorted(self._solvers.keys())
 
 
-def create_default_registry(include_controls: bool = False, include_cp_sat: bool = True) -> SolverRegistry:
+def create_default_registry(include_controls: bool = False, include_cp_sat: bool = True, include_adaptive_lns: bool = True) -> SolverRegistry:
     """Create registry with standard production solvers, optionally including control solvers or CP-SAT."""
     registry = SolverRegistry()
     registry.register(ExactReferenceAdapter())
@@ -66,9 +69,19 @@ def create_default_registry(include_controls: bool = False, include_cp_sat: bool
     registry.register(QuantumLocalAdapter())
     if include_cp_sat:
         register_cp_sat_solver(registry)
+    if include_adaptive_lns:
+        register_adaptive_lns_solver(registry)
     if include_controls:
         register_control_solvers(registry)
     return registry
+
+
+def register_adaptive_lns_solver(registry: SolverRegistry) -> None:
+    """Register Adaptive LNS (Matched) solver adapters into an existing registry."""
+    if not registry.has(ADAPTIVE_LNS_SOLVER_ID):
+        registry.register(AdaptiveLNSAdapter(solver_id=ADAPTIVE_LNS_SOLVER_ID))
+    if not registry.has(ADAPTIVE_LNS_MATCHED_SOLVER_ID):
+        registry.register(AdaptiveLNSAdapter(solver_id=ADAPTIVE_LNS_MATCHED_SOLVER_ID))
 
 
 def register_cp_sat_solver(registry: SolverRegistry) -> None:
