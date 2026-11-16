@@ -142,3 +142,16 @@ def test_final_audit_verdict_and_recommendations(audit_data):
     assert audit_data["reproducibility_verified"] is True
     assert len(audit_data["warnings"]) == 3
     assert len(audit_data["recommendations"]) == 3
+
+
+def test_warnings_resolution_in_report(audit_data):
+    """S4-h raporundaki WARN-01, WARN-02 ve WARN-03 düzeltmelerinin ve raporlamasının doğrulanması."""
+    res = audit_data.get("warnings_resolution", {})
+    assert res.get("all_resolved_or_reported") is True
+    assert res["warn_01"]["status"] == "RESOLVED"
+    assert res["warn_01"]["verified_in_report"] is True
+    assert res["warn_02"]["status"] == "REPORTED"
+    assert res["warn_02"]["verified_in_report"] is True
+    assert res["warn_03"]["status"] == "RESOLVED"
+    assert res["warn_03"]["verified_in_report"] is True
+

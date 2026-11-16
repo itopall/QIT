@@ -100,34 +100,56 @@ S4-d'de `adaptive_lns_matched` döngüsünün durmaksızın tüm adımları çal
 - **Sapma:** $\frac{5716 - 5670}{5670} \times 100 = \mathbf{+\%0.80}$.
 - **Açıklama:** S4-f pilotundan elde edilen ampirik birim süre modeli, 828 koşunun tamamında olağanüstü yüksek bir doğrulukla gerçekleşmiştir. Küçük 46 saniyelik fark, alt-süreç fork ve IPC başlatma gecikmelerindeki mikro dalgalanmalardan kaynaklanmaktadır.
 
+### 4.5. Aktif Çözücü Bütçe Riayeti, Tek Adım Aşımı ve Startup Overhead Detayı (WARN-02 Açıklığı)
+
+Süreç duvar süresi (`proc_wall`) ile çözücü duvar süresi (`solve_seconds`) arasındaki fark ve tek adım granülaritesinden kaynaklanan bütçe aşımları bağımsız denetim standartlarına uygun olarak şeffaf biçimde aşağıda belgelenmiştir:
+
+| Algoritma | Bütçe | Koşu | Ort. `solve_seconds` | Max `solve_seconds` | Max Bütçe Aşımı | Ort. `proc_wall` | Ort. Startup Overhead |
+|---|---|---|---|---|---|---|---|
+| `cp_sat` | tight (3.0s) | 120 | 2.048 s | 3.193 s | +0.1927 s | 2.918 s | 0.870 s (Python + import + init) |
+| `cp_sat` | standard (10.0s) | 156 | 5.261 s | 10.114 s | +0.1140 s | 6.115 s | 0.853 s (Python + import + init) |
+| `adaptive_lns_matched` | tight (3.0s) | 120 | 3.001 s | 3.002 s | +0.0024 s | 3.848 s | 0.847 s (Python + import + init) |
+| `adaptive_lns_matched` | standard (10.0s) | 156 | 10.001 s | 10.005 s | +0.0053 s | 10.900 s | 0.900 s (Python + import + init) |
+| `lns_qaoa` | tight (3.0s) | 120 | 3.221 s | 3.829 s | **+0.8293 s** | 4.142 s | 0.921 s (Python + import + init) |
+| `lns_qaoa` | standard (10.0s) | 156 | 10.212 s | 10.893 s | **+0.8929 s** | 11.127 s | 0.914 s (Python + import + init) |
+
+**Temel Bulgular ve Bütçe Aşımı Analizi:**
+1. **Startup Overhead:** Tüm çözücülerde `proc_wall`, `solve_seconds` değerinden ortalama ~0.85–0.92 saniye büyüktür. Bu fark; Linux alt-süreç çatallanması (fork), Python kütüphane içe aktarımı, tohumdan problem üretimi ve bağımsız çözüm doğrulama/serileştirme maliyetidir.
+2. **Adaptive LNS Bütçe Hassasiyeti:** S4-f adil süre yönetimi sayesinde `adaptive_lns_matched` döngüsü bütçe sınırına mikrosaniyelik duyarlılıkla uymuş; 3s bütçede azami +2.4 ms, 10s bütçede azami +5.3 ms sapmayla durmuştur (S4-d'deki post-hoc budama ve timeout riski tamamen sıfırlanmıştır).
+3. **QAOA Tek Adım Atomik Simülasyon Aşımı (+0.893s):** `lns_qaoa` kolunda yerel CPU durum-vektörü simülasyonu (1024 shot, 16 qubit) adım başına ~250–800 ms sürmektedir. Arama döngüsü bütçe kontrolünü adım sonrasında yaptığından (`elapsed >= wall_budget`), son adım tamamlandığında `solve_seconds` standard bütçede azami **+0.8929 saniye**, tight bütçede azami **+0.8293 saniye** bütçe tavanını aşmıştır. Bu aşım, simülasyonun kesintisiz atomik doğasından kaynaklanmakta olup sonuçlarda gizlenmemiştir. CP-SAT'ın dahili thread senkronizasyonunda da benzer şekilde +0.193s'ye kadar tek adım payı gözlenmiştir.
+
 ---
 
 ## 5. İstatistiksel ve Bilimsel Sonuçlar (18 Hücre Eşleştirmesi)
 
-120 bağımsız problem birincil analiz birimi kabul edilmiş; 720 birincil koşu üzerinden eşleştirilmiş Wilcoxon signed-rank testi ve Holm-Bonferroni çoklu hipotez düzeltmesi (FWER $\alpha=0.05$) ve Benjamini-Hochberg (FDR $q=0.05$) uygulanmıştır.
+120 bağımsız problem birincil analiz birimi kabul edilmiş; 720 birincil koşu üzerinden eşleştirilmiş Wilcoxon signed-rank testi ve iki ayrı çoklu hipotez düzeltme ailesi uygulanmıştır:
+- **Birincil Aile (Standard Bütçe, 10s):** 9 test üzerinde Holm-Bonferroni aile-bazı hata oranı (FWER $\alpha=0.05$) kontrolü.
+- **İkincil Aile (Tight Bütçe, 3s):** 9 test üzerinde Benjamini-Hochberg yanlış keşif oranı (FDR $q=0.05$, keşifsel) kontrolü.
 
-### 18 Hücre Karşılaştırma Matrisi:
+### 18 Hücre Karşılaştırma Matrisi (Holm FWER ve BH FDR Ayrımlı):
 
-| Katman | Bütçe | Karşılaştırma | Hüküm | Medyan Fark (%) | IQR (%) | p95 (%) | Bootstrap %95 GA (%) | Holm p-değeri |
-|---|---|---|---|---|---|---|---|---|
-| `ctl_n60_low` | 3s (tight) | `lns_qaoa_vs_cp_sat` | **WORSE** | +270.60% | 37.58% | +329.52% | [+253.62%, +275.36%] | 5.56e-08 |
-| `ctl_n60_low` | 3s (tight) | `adaptive_lns_matched_vs_cp_sat` | **WORSE** | +2.37% | 4.20% | +9.79% | [+1.54%, +3.90%] | 2.35e-06 |
-| `ctl_n60_low` | 3s (tight) | `lns_qaoa_vs_adaptive_lns_matched` | **WORSE** | +256.25% | 41.77% | +317.88% | [+239.25%, +267.67%] | 5.56e-08 |
-| `mid_n100_low` | 3s (tight) | `lns_qaoa_vs_cp_sat` | **WORSE** | +284.58% | 38.17% | +320.95% | [+273.33%, +293.57%] | 5.56e-08 |
-| `mid_n100_low` | 3s (tight) | `adaptive_lns_matched_vs_cp_sat` | **WORSE** | +1.03% | 3.96% | +6.36% | [+0.14%, +2.61%] | 3.15e-04 |
-| `mid_n100_low` | 3s (tight) | `lns_qaoa_vs_adaptive_lns_matched` | **WORSE** | +273.08% | 35.42% | +314.36% | [+262.40%, +290.00%] | 5.56e-08 |
-| `hard_n120_low` | 3s (tight) | `lns_qaoa_vs_cp_sat` | **WORSE** | +282.51% | 31.38% | +323.30% | [+274.16%, +296.49%] | 5.56e-08 |
-| `hard_n120_low` | 3s (tight) | `adaptive_lns_matched_vs_cp_sat` | **INCONCLUSIVE** | +0.76% | 3.41% | +8.90% | [-0.56%, +1.44%] | 3.43e-01 |
-| `hard_n120_low` | 3s (tight) | `lns_qaoa_vs_adaptive_lns_matched` | **WORSE** | +280.76% | 38.71% | +320.23% | [+269.60%, +296.59%] | 5.56e-08 |
-| `ctl_n60_low` | 10s (standard) | `lns_qaoa_vs_cp_sat` | **WORSE** | +253.93% | 44.10% | +284.80% | [+230.79%, +263.11%] | 3.34e-07 |
-| `ctl_n60_low` | 10s (standard) | `adaptive_lns_matched_vs_cp_sat` | **WORSE** | +2.42% | 3.99% | +9.79% | [+1.72%, +3.90%] | 5.48e-06 |
-| `ctl_n60_low` | 10s (standard) | `lns_qaoa_vs_adaptive_lns_matched` | **WORSE** | +237.24% | 46.94% | +280.27% | [+224.62%, +253.32%] | 3.34e-07 |
-| `mid_n100_low` | 10s (standard) | `lns_qaoa_vs_cp_sat` | **WORSE** | +279.32% | 34.78% | +305.60% | [+266.03%, +285.64%] | 3.34e-07 |
-| `mid_n100_low` | 10s (standard) | `adaptive_lns_matched_vs_cp_sat` | **WORSE** | +1.79% | 3.92% | +6.36% | [+0.44%, +3.36%] | 1.72e-05 |
-| `mid_n100_low` | 10s (standard) | `lns_qaoa_vs_adaptive_lns_matched` | **WORSE** | +265.61% | 41.62% | +300.41% | [+254.66%, +281.21%] | 3.34e-07 |
-| `hard_n120_low` | 10s (standard) | `lns_qaoa_vs_cp_sat` | **WORSE** | +280.30% | 33.50% | +308.63% | [+272.93%, +291.91%] | 3.34e-07 |
-| `hard_n120_low` | 10s (standard) | `adaptive_lns_matched_vs_cp_sat` | **WORSE** | +1.01% | 3.60% | +8.93% | [-0.41%, +1.72%] | 2.17e-02 |
-| `hard_n120_low` | 10s (standard) | `lns_qaoa_vs_adaptive_lns_matched` | **WORSE** | +275.25% | 40.97% | +307.10% | [+263.66%, +284.74%] | 3.34e-07 |
+| Katman | Bütçe | Karşılaştırma | Hüküm | Medyan Fark (%) | IQR (%) | p95 (%) | Bootstrap %95 GA (%) | Ham $p$ | Holm FWER $p$ | BH FDR $q$ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `ctl_n60_low` | 3s (tight) | `lns_qaoa_vs_cp_sat` | **WORSE** | +270.60% | 37.58% | +329.52% | [+253.62%, +275.36%] | 3.71e-08 | 3.34e-07 | 5.56e-08 |
+| `ctl_n60_low` | 3s (tight) | `adaptive_lns_matched_vs_cp_sat` | **WORSE** | +2.37% | 4.20% | +9.79% | [+1.54%, +3.90%] | 1.83e-06 | 5.48e-06 | 2.35e-06 |
+| `ctl_n60_low` | 3s (tight) | `lns_qaoa_vs_adaptive_lns_matched` | **WORSE** | +256.25% | 41.77% | +317.88% | [+239.25%, +267.67%] | 3.71e-08 | 3.34e-07 | 5.56e-08 |
+| `mid_n100_low` | 3s (tight) | `lns_qaoa_vs_cp_sat` | **WORSE** | +284.58% | 38.17% | +320.95% | [+273.33%, +293.57%] | 3.71e-08 | 3.34e-07 | 5.56e-08 |
+| `mid_n100_low` | 3s (tight) | `adaptive_lns_matched_vs_cp_sat` | **WORSE** | +1.03% | 3.96% | +6.36% | [+0.14%, +2.61%] | 2.80e-04 | 5.60e-04 | 3.15e-04 |
+| `mid_n100_low` | 3s (tight) | `lns_qaoa_vs_adaptive_lns_matched` | **WORSE** | +273.08% | 35.42% | +314.36% | [+262.40%, +290.00%] | 3.71e-08 | 3.34e-07 | 5.56e-08 |
+| `hard_n120_low` | 3s (tight) | `lns_qaoa_vs_cp_sat` | **WORSE** | +282.51% | 31.38% | +323.30% | [+274.16%, +296.49%] | 3.71e-08 | 3.34e-07 | 5.56e-08 |
+| `hard_n120_low` | 3s (tight) | `adaptive_lns_matched_vs_cp_sat` | **INCONCLUSIVE** | +0.76% | 3.41% | +8.90% | [-0.56%, +1.44%] | 3.43e-01 | 3.43e-01 | 3.43e-01 |
+| `hard_n120_low` | 3s (tight) | `lns_qaoa_vs_adaptive_lns_matched` | **WORSE** | +280.76% | 38.71% | +320.23% | [+269.60%, +296.59%] | 3.71e-08 | 3.34e-07 | 5.56e-08 |
+| `ctl_n60_low` | 10s (standard) | `lns_qaoa_vs_cp_sat` | **WORSE** | +253.93% | 44.10% | +284.80% | [+230.79%, +263.11%] | 3.71e-08 | 3.34e-07 | 5.56e-08 |
+| `ctl_n60_low` | 10s (standard) | `adaptive_lns_matched_vs_cp_sat` | **WORSE** | +2.42% | 3.99% | +9.79% | [+1.72%, +3.90%] | 1.83e-06 | 5.48e-06 | 2.35e-06 |
+| `ctl_n60_low` | 10s (standard) | `lns_qaoa_vs_adaptive_lns_matched` | **WORSE** | +237.24% | 46.94% | +280.27% | [+224.62%, +253.32%] | 3.71e-08 | 3.34e-07 | 5.56e-08 |
+| `mid_n100_low` | 10s (standard) | `lns_qaoa_vs_cp_sat` | **WORSE** | +279.32% | 34.78% | +305.60% | [+266.03%, +285.64%] | 3.71e-08 | 3.34e-07 | 5.56e-08 |
+| `mid_n100_low` | 10s (standard) | `adaptive_lns_matched_vs_cp_sat` | **WORSE** | +1.79% | 3.92% | +6.36% | [+0.44%, +3.36%] | 8.62e-06 | 1.72e-05 | 9.70e-06 |
+| `mid_n100_low` | 10s (standard) | `lns_qaoa_vs_adaptive_lns_matched` | **WORSE** | +265.61% | 41.62% | +300.41% | [+254.66%, +281.21%] | 3.71e-08 | 3.34e-07 | 5.56e-08 |
+| `hard_n120_low` | 10s (standard) | `lns_qaoa_vs_cp_sat` | **WORSE** | +280.30% | 33.50% | +308.63% | [+272.93%, +291.91%] | 3.71e-08 | 3.34e-07 | 5.56e-08 |
+| `hard_n120_low` | 10s (standard) | `adaptive_lns_matched_vs_cp_sat` | **WORSE** | +1.01% | 3.60% | +8.93% | [-0.41%, +1.72%] | 2.17e-02 | 2.17e-02 | 2.17e-02 |
+| `hard_n120_low` | 10s (standard) | `lns_qaoa_vs_adaptive_lns_matched` | **WORSE** | +275.25% | 40.97% | +307.10% | [+263.66%, +284.74%] | 3.71e-08 | 3.34e-07 | 5.56e-08 |
+
+*Not:* Standart 10s bütçesinde birincil hipotezler için Holm FWER sütunu, dar 3s bütçesinde ikincil keşifsel analiz için BH FDR sütunu bağlayıcıdır. Her iki düzeltme yöntemi altında da yönsel hükümler (17 WORSE, 1 INCONCLUSIVE) eksiksiz örtüşmektedir.
 
 ---
 
@@ -137,12 +159,16 @@ Deney sonuçları, çözücülerin iç dinamiklerine dair önemli kanıtlar sunm
 
 1. **CP-SAT Hakimiyeti:** CP-SAT, 276 koşunun tamamında geçerli çözümler üretmiş; %55.07 oranında küresel optimum kanıtı (`OPTIMAL`) vermiştir. Ortalama optimality gap 33.69 seviyesindedir.
 2. **LNS İyileştirme Verimliliği:** `adaptive_lns_matched`, ortalama **6,744.8 adım** atarak ortalama **88.9 başarılı iyileştirme** kaydetmiştir. CP-SAT'a kıyasla maliyet farkı yalnızca +%1.0 ile +%2.4 arasındadır.
-3. **QAOA Simülasyon Kısıtı (Asimetri Nedeni):**
+3. **Hesaplama Asimetrisi ve Performans Farkı Bileşenleri (WARN-03 Düzenlemesi):**
    - Her iki LNS algoritması da özdeş `all_drop` başlangıç çözümüyle ve ortak komşuluk sırasıyla başlamaktadır.
    - Ancak `adaptive_lns_matched` alt-problemleri yerel CP-SAT çözücüsüyle çözerken adım başına yalnızca **~0.5 milisaniye** harcamaktadır.
-   - Buna karşılık `lns_qaoa`, alt-problemleri yerel CPU üzerinde 1024 shot durum-vektörü simülatörüyle çözdüğünden adım başına **~250–350 milisaniye** harcamaktadır.
+   - Buna karşılık `lns_qaoa`, alt-problemleri yerel CPU üzerinde 1024 shot durum-vektörü simülatörüyle çözdüğünden adım başına **~250–350 milisaniye** (karmaşık komşuluklarda ~800 ms'ye kadar) harcamaktadır.
    - Bu nedenle aynı 10 saniyelik duvar bütçesi içinde `adaptive_lns_matched` ~10,000–15,000 adım atabilirken, `lns_qaoa` ortalama yalnızca **23.0 adım** atabilmekte ve yalnızca **9.9 iyileştirme** gerçekleştirebilmektedir.
-   - Bu 500 kattan fazla arama derinliği farkı, performans farkının asıl ve yegane bilimsel nedenidir. Duvar süresi eşitliği sağlanmış olsa bile yerel simülasyon hesaplama yükü kuantum yönteminin arama uzayını tarama kabiliyetini sınırlamaktadır.
+   - **Kanıt Düzeyine Uygun Bilimsel Açıklama:** Gözlemlenen performans farkı tekil bir faktörün ("yegane neden") sonucu değildir; aşağıdaki üç bileşenin birleşik etkisidir:
+     1. **Yerel CPU Simülasyon Maliyeti:** Durum-vektörü simülasyonunun klasik yerel CPU üzerindeki yüksek hesaplama yükü, algoritmanın zaman birimi başına atabileceği adım kapasitesini doğrudan daraltmaktadır.
+     2. **Arama Derinliği Asimetrisi:** Zaman bütçesi altında simülasyon gecikmesi arama derinliğini ~500 kat azaltmakta; LNS'in çözüm uzayında yeterince ilerlemesini engellemektedir.
+     3. **Alt-Çözücü Çözüm Kalitesi:** `adaptive_lns_matched` her adımda alt-problemi klasik CP-SAT ile kesin yerel optimuma çözerken, `lns_qaoa` $p=1$ katmanlı yaklaşık varyasyonel kuantum durum-vektörü dağılımından stokastik örnekleme yapmaktadır. Tek katmanlı varyasyonel ansatz'ın ifade gücü ve örnekleme gürültüsü de adım başına kaliteye doğrudan etki etmektedir.
+   - Dolayısıyla duvar süresi eşitliği sağlansa dahi yerel simülasyon hesaplama yükü ve ansatz yapısı kuantum yönteminin arama uzayını tarama kabiliyetini ortaklaşa sınırlamaktadır.
 
 ---
 

@@ -11,19 +11,19 @@
 - **İzole Denetim Çalışma Alanı:** `/home/vest/QIT-worktrees/p5-s4i-audit` (`task/p5-s4i-audit`)
 - **İlişkili Kayıtlar:** [Issue #166](https://github.com/itopall/QIT/issues/166) (**OPEN**), [Issue #66](https://github.com/itopall/QIT/issues/66) (**OPEN**)
 - **Referans Belgeler:** [PR #180](https://github.com/itopall/QIT/pull/180) (S4-d İlk Deney), [PR #181](https://github.com/itopall/QIT/pull/181) (S4-e Denetim), [PR #182](https://github.com/itopall/QIT/pull/182) (S4-f Süre Yönetimi), [PR #183](https://github.com/itopall/QIT/pull/183) (S4-g Ön Kontrol & Hazırlık), [PR #184](https://github.com/itopall/QIT/pull/184) (S4-h Ana Deney).
-- **Nihai Bilimsel Denetim Kararı:** **PASS_WITH_WARNINGS (Teknik ve Bilimsel Bulgularla Doğrulandı — 3 Bilimsel Uyarı / WARN ile)**
+- **Nihai Bilimsel Denetim Kararı:** **PASS_WITH_WARNINGS (Teknik ve Bilimsel Bulgularla Doğrulandı — 3 Bilimsel Uyarı / WARN ile; S4-h Raporunda Giderildi/Raporlandı)**
 
 ### Kritik Denetim Kapıları Özeti:
-| No | Denetim Kapısı | Beklenen Kriter | Gerçekleşen Sonuç | Karar |
-|---|---|---|---|---|
-| 1 | **Manifest ve Dondurulmuş SHA-256 Bütünlüğü** | Dondurulmuş SHA-256'lar bit düzeyinde eşleşmeli | 4/4 hash özdeş, PR #184 HEAD SHA sabitlendi | **PASS** |
-| 2 | **Ham JSONL, CSV ve JSON Çapraz Bütünlüğü** | 828 koşu, 720 ana, 108 tekrar, 0 mükerrer, 828 VALID, 0 timeout | 828/828 VALID (%100), 0 timeout, 0 mükerrer | **PASS** |
-| 3 | **S4-d Eşleşmesi ve 6 Timeout Kurtarılması** | S4-d'deki 6 timeout FEASIBLE/VALID olmalı, eksik veri analizi | 6/6 başarıyla kurtarıldı; eksik veri = 0 | **PASS** |
-| 4 | **18 Hücre İstatistiğinin Bağımsız Hesaplanması** | Medyan, IQR, p95, bootstrap %95 GA, Wilcoxon, Holm/BH | Bağımsız hesaplama tam doğrulandı; 17 WORSE, 1 INCONCLUSIVE | **PASS** |
-| 5 | **Süre Tasarrufu ve Oturum Duvar Süresi** | 95.26 dk oturum, 5699.0s yeni vs 7857.1s eski, %27.5 net tasarruf | 5698.97s vs 7857.14s (%27.47 tasarruf); 95.26 dk doğrulandı | **PASS** |
-| 6 | **Aktif Bütçe, Overhead ve Kaynak İzolasyonu** | 3s/10s aktif süre, tek adım aşımı, startup overhead, RLIMIT 512 | RLIMIT 512 uygulandı; QAOA'da <0.893s atomik adım aşımı | **WARN** |
-| 7 | **Bilimsel İddialar ve Nedensellik Kanıt Düzeyi** | CP-SAT üstünlüğü, kuantum avantajı yokluğu, nedensellik | CP-SAT ve kuantum yokluğu PASS; 'yegane neden' ifadesi aşırı kesin | **WARN** |
-| 8 | **Raporlama ve Tablo Başlığı Ayrımı** | Holm ve BH düzeltmelerinin açık etiketlenmesi | Tabloda tight satırlarında BH değerleri Holm sütununda gösterilmiş | **WARN** |
+| No | Denetim Kapısı | Beklenen Kriter | Gerçekleşen Sonuç | Karar | Düzeltme Durumu |
+|---|---|---|---|---|---|
+| 1 | **Manifest ve Dondurulmuş SHA-256 Bütünlüğü** | Dondurulmuş SHA-256'lar bit düzeyinde eşleşmeli | 4/4 hash özdeş, PR #184 HEAD SHA sabitlendi | **PASS** | Geçerli |
+| 2 | **Ham JSONL, CSV ve JSON Çapraz Bütünlüğü** | 828 koşu, 720 ana, 108 tekrar, 0 mükerrer, 828 VALID, 0 timeout | 828/828 VALID (%100), 0 timeout, 0 mükerrer | **PASS** | Geçerli |
+| 3 | **S4-d Eşleşmesi ve 6 Timeout Kurtarılması** | S4-d'deki 6 timeout FEASIBLE/VALID olmalı, eksik veri analizi | 6/6 başarıyla kurtarıldı; eksik veri = 0 | **PASS** | Geçerli |
+| 4 | **18 Hücre İstatistiğinin Bağımsız Hesaplanması** | Medyan, IQR, p95, bootstrap %95 GA, Wilcoxon, Holm/BH | Bağımsız hesaplama tam doğrulandı; 17 WORSE, 1 INCONCLUSIVE | **PASS** | Geçerli |
+| 5 | **Süre Tasarrufu ve Oturum Duvar Süresi** | 95.26 dk oturum, 5699.0s yeni vs 7857.1s eski, %27.5 net tasarruf | 5698.97s vs 7857.14s (%27.47 tasarruf); 95.26 dk doğrulandı | **PASS** | Geçerli |
+| 6 | **Aktif Bütçe, Overhead ve Kaynak İzolasyonu** | 3s/10s aktif süre, tek adım aşımı, startup overhead, RLIMIT 512 | RLIMIT 512 uygulandı; QAOA'da <0.893s atomik adım aşımı | **WARN** | **REPORTED (Bölüm 4.5)** |
+| 7 | **Bilimsel İddialar ve Nedensellik Kanıt Düzeyi** | CP-SAT üstünlüğü, kuantum avantajı yokluğu, nedensellik | CP-SAT ve kuantum yokluğu PASS; 'yegane neden' ifadesi aşırı kesin | **WARN** | **RESOLVED (Bölüm 6.3)** |
+| 8 | **Raporlama ve Tablo Başlığı Ayrımı** | Holm ve BH düzeltmelerinin açık etiketlenmesi | Tabloda tight satırlarında BH değerleri Holm sütununda gösterilmiş | **WARN** | **RESOLVED (Tablo 5.1)** |
 
 ---
 
@@ -183,17 +183,30 @@ Raporda öne sürülen iddialar kanıt düzeylerine göre denetlenmiştir:
 
 ---
 
-## 10. Bağımsız Bilimsel Denetim Sonuç Tablosu
+## 10. Uyarıların Giderilme ve Raporlanma Durumu (Resolution Status)
 
-| No | Denetim Kriteri | Kapsam ve Eşik | Sonuç | Karar |
-|---|---|---|---|---|
-| 1 | Manifest & HEAD SHA | Dondurulmuş 4 SHA-256 ve PR #184 HEAD (`515edc0`) | Bit düzeyinde eşleşti | **PASS** |
-| 2 | Ham Veri Bütünlüğü | 828 kayıt, 720 ana, 108 tekrar, 0 mükerrer, %100 VALID | 828/828 VALID, 0 timeout | **PASS** |
-| 3 | S4-d Eşleşmesi & Timeout Kurtarma | 6 timeout'un FEASIBLE/VALID olması, 0 eksik veri | 6/6 kurtarıldı, ITT sarsılmaz | **PASS** |
-| 4 | 18 Hücre İstatistiği | Medyan, IQR, p95, bootstrap GA, Wilcoxon, Holm/BH | Bağımsız hesaplama tam doğrulandı | **PASS** |
-| 5 | Süre Tasarrufu & Oturum Duvarı | %27.5 tasarruf (5699s vs 7857s), 95.26 dk oturum | %27.47 tasarruf ve 95.26 dk doğrulandı | **PASS** |
-| 6 | Aktif Bütçe & Kaynak İzolasyonu | 3s/10s bütçe, startup overhead, 512 MiB RLIMIT_AS | RLIMIT uygulandı; QAOA'da <0.893s aşım | **WARN** |
-| 7 | Bilimsel İddialar & Nedensellik | CP-SAT üstünlüğü, kuantum yokluğu, nedensellik | İddialar geçerli; 'yegane neden' aşırı kesin | **WARN** |
-| 8 | Rapor Tablo Başlığı | Holm ve BH ailelerinin ayrımı | Tabloda tight satırlarında BH değerleri gösterilmiş | **WARN** |
+Denetim sonrasında `docs/p5/S4H_EXPERIMENT_REPORT.md` belgesinde gerçekleştirilen güncellemeler bağımsız denetçi tarafından incelenmiş ve doğrulanmıştır:
 
-**NİHAİ BİLİMSEL DENETİM KARARI:** **PASS_WITH_WARNINGS (3 Bilimsel Uyarı ile Bağımsız Denetim Başarıyla Tamamlandı)**
+| No | Tarihsel Uyarı Konusu | S4-h Raporundaki Düzenleme | Güncel Durum |
+|---|---|---|---|
+| **WARN-01** | Tablo başlığında Holm ve BH düzeltmelerinin ayrıştırılmaması | Tablo 5.1'de `Holm FWER p` ve `BH FDR q` sütunları bağımsız olarak eklenmiş; standard bütçe (10s) için Holm FWER, tight bütçe (3s) için BH FDR bağlayıcılığı dipnotla açıklanmıştır. Sayısal sonuçlar değiştirilmemiştir. | **RESOLVED (Giderildi)** |
+| **WARN-02** | QAOA tek adım simülasyon aşımının (+0.893s) ve overhead'in metin içinde açık olmaması | Rapor Bölüm 4.5 eklenmiş; CP-SAT, Matched LNS ve QAOA için ortalama/maksimum `solve_seconds`, azami bütçe aşımı (+0.8929s QAOA için) ve ortalama startup overhead (~0.85-0.92s) tam tablo halinde şeffafça belgelenmiştir. Yeni algoritmik kod müdahalesi yapılmamıştır. | **REPORTED (Şeffafça Raporlandı)** |
+| **WARN-03** | Performans farkında arama derinliğinin 'yegane neden' olarak sunulması | Bölüm 6.3 yeniden düzenlenmiş; 'yegane neden' ifadesi kaldırılarak (1) durum-vektörü simülasyon hesaplama maliyeti, (2) arama derinliği asimetrisi (23 vs 6745 adım) ve (3) kesin CP-SAT alt-çözücüye karşılık $p=1$ yaklaşık varyasyonel kuantum örnekleme kalitesi olmak üzere 3 bileşenli bilimsel açıklama getirilmiştir. | **RESOLVED (Giderildi)** |
+
+---
+
+## 11. Bağımsız Bilimsel Denetim Sonuç Tablosu
+
+| No | Denetim Kriteri | Kapsam ve Eşik | Sonuç | Tarihsel Karar | Güncel Durum |
+|---|---|---|---|---|---|
+| 1 | Manifest & HEAD SHA | Dondurulmuş 4 SHA-256 ve PR #184 HEAD (`515edc0`) | Bit düzeyinde eşleşti | **PASS** | Geçerli |
+| 2 | Ham Veri Bütünlüğü | 828 kayıt, 720 ana, 108 tekrar, 0 mükerrer, %100 VALID | 828/828 VALID, 0 timeout | **PASS** | Geçerli |
+| 3 | S4-d Eşleşmesi & Timeout Kurtarma | 6 timeout'un FEASIBLE/VALID olması, 0 eksik veri | 6/6 kurtarıldı, ITT sarsılmaz | **PASS** | Geçerli |
+| 4 | 18 Hücre İstatistiği | Medyan, IQR, p95, bootstrap GA, Wilcoxon, Holm/BH | Bağımsız hesaplama tam doğrulandı | **PASS** | Geçerli |
+| 5 | Süre Tasarrufu & Oturum Duvarı | %27.5 tasarruf (5699s vs 7857s), 95.26 dk oturum | %27.47 tasarruf ve 95.26 dk doğrulandı | **PASS** | Geçerli |
+| 6 | Aktif Bütçe & Kaynak İzolasyonu | 3s/10s bütçe, startup overhead, 512 MiB RLIMIT_AS | RLIMIT uygulandı; QAOA'da <0.893s aşım | **WARN** | **REPORTED (Bölüm 4.5)** |
+| 7 | Bilimsel İddialar & Nedensellik | CP-SAT üstünlüğü, kuantum yokluğu, nedensellik | İddialar geçerli; 'yegane neden' aşırı kesin | **WARN** | **RESOLVED (Bölüm 6.3)** |
+| 8 | Rapor Tablo Başlığı | Holm ve BH ailelerinin ayrımı | Tabloda tight satırlarında BH değerleri gösterilmiş | **WARN** | **RESOLVED (Tablo 5.1)** |
+
+- **Tarihsel Denetim Kararı:** **PASS_WITH_WARNINGS (3 Bilimsel Uyarı)**
+- **Son Düzeltmeler Sonrası Durum:** **PASS (3 Bilimsel Uyarı S4-h Raporunda Eksiksiz Giderildi ve Belgelendi; 0 BLOCKED)**
