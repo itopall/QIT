@@ -30,8 +30,8 @@
       "no_old_7000_22000_caps": true
     },
     "disk_space": {
-      "free_bytes": 11304132608,
-      "free_gib": 10.53,
+      "free_bytes": 9796599808,
+      "free_gib": 9.12,
       "required_bytes": 1073741824,
       "passed": true
     },
@@ -40,8 +40,8 @@
       "expected_mb": 512,
       "status": "OPTIMAL",
       "vm": {
-        "VmHWM": 51.37890625,
-        "VmPeak": 99.80859375
+        "VmHWM": 51.27734375,
+        "VmPeak": 99.8046875
       }
     },
     "thread_env": {
@@ -68,12 +68,12 @@
     },
     "fair_timing": {
       "matched_stopped_by_wall": true,
-      "matched_solve_seconds": 0.5005989410019538,
-      "matched_steps_executed": 617,
-      "matched_budget_overshoot": 0.0005743180008721538,
+      "matched_solve_seconds": 0.500088050001068,
+      "matched_steps_executed": 616,
+      "matched_budget_overshoot": 6.563199713127688e-05,
       "qaoa_s_max_configured": 500,
       "qaoa_early_stopping_by_step_cap": false,
-      "qaoa_solve_seconds": 0.670307865999348,
+      "qaoa_solve_seconds": 0.6752208850011812,
       "passed": true
     },
     "determinism": {
@@ -132,13 +132,13 @@
       }
     }
   },
-  "preflight_duration_seconds": 3.55,
+  "preflight_duration_seconds": 3.5,
   "no_claims": "lns_qaoa yerel simülatörde çalışır (QPU yok); duvar süresi simülasyon maliyetidir. Bu hazırlık, manifest ve altyapı kuantum avantajı, üstünlüğü veya üretime hazırlık hükmü üretmez.",
   "smoke_test": {
     "status": "PASS",
     "smoke_runs_count": 3,
     "all_valid": true,
-    "elapsed_seconds": 2.17,
+    "elapsed_seconds": 2.21,
     "results": [
       {
         "run_key": "smoke_60_LOW_20261200__cp_sat__tight__r0",
@@ -147,9 +147,9 @@
         "status": "OPTIMAL",
         "validation_status": "VALID",
         "objective": 173.0,
-        "solve_seconds": 0.46971495999969193,
-        "proc_wall": 0.6293135560008523,
-        "startup_overhead_seconds": 0.15959859600116033,
+        "solve_seconds": 0.47754898999846773,
+        "proc_wall": 0.6434619820029184,
+        "startup_overhead_seconds": 0.16591299200445064,
         "budget_overshoot_seconds": 0.0
       },
       {
@@ -159,10 +159,10 @@
         "status": "FEASIBLE",
         "validation_status": "VALID",
         "objective": 175.0,
-        "solve_seconds": 0.5008843340001476,
-        "proc_wall": 0.6588835500006098,
-        "startup_overhead_seconds": 0.15799921600046218,
-        "budget_overshoot_seconds": 0.00084819800031255
+        "solve_seconds": 0.5009816079982556,
+        "proc_wall": 0.6547431809995032,
+        "startup_overhead_seconds": 0.1537615730012476,
+        "budget_overshoot_seconds": 0.0009594549992471002
       },
       {
         "run_key": "smoke_60_LOW_20261200__lns_qaoa__tight__r0",
@@ -171,10 +171,10 @@
         "status": "FEASIBLE",
         "validation_status": "VALID",
         "objective": 810.0,
-        "solve_seconds": 0.669838167999842,
-        "proc_wall": 0.873339424997539,
-        "startup_overhead_seconds": 0.20350125699769706,
-        "budget_overshoot_seconds": 0.16981240400127717
+        "solve_seconds": 0.6825731500030088,
+        "proc_wall": 0.8874140599982638,
+        "startup_overhead_seconds": 0.20484090999525506,
+        "budget_overshoot_seconds": 0.18254676699871197
       }
     ]
   }
