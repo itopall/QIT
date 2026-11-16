@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import csv
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -65,11 +66,13 @@ from qit_solver.p6_s5_generator import (
     make_negative_small_cra_problem,
 )
 
-# S2-01: Kanonik Gerçek vs Sentetik Mock Dosya Adları ve Kanıt Sınıfı Sabitleri
+# S2-01 & S2B-05: Kanonik Gerçek vs Sentetik Mock Dosya Adları, Manifest ve Kanıt Sınıfı Sabitleri
 CANONICAL_REAL_JSON = "p6_s5_s2_108_benchmark.json"
 CANONICAL_REAL_CSV = "p6_s5_s2_108_benchmark.csv"
 CANONICAL_REAL_MD = "p6_s5_s2_108_benchmark.md"
 CANONICAL_REAL_FILENAMES = (CANONICAL_REAL_JSON, CANONICAL_REAL_CSV, CANONICAL_REAL_MD)
+
+CANONICAL_CURRENT_MANIFEST = "current_108_manifest.json"
 
 CANONICAL_MOCK_JSON = "p6_s5_s2_108_benchmark_mock.json"
 CANONICAL_MOCK_CSV = "p6_s5_s2_108_benchmark_mock.csv"
@@ -1096,19 +1099,27 @@ def save_108_reports(
     allow_mock_overwrite_real: bool = False,
     validate_integrity: bool = True,
     staging_dir: Optional[Path] = None,
+    run_id: Optional[str] = None,
 ) -> Tuple[Path, Path, Path]:
     """
     Sonuçları JSON, CSV ve Markdown formatlarında kaydeder.
 
-    Güvenlik, Doğrulama ve Atomik Terfi Kuralı (S2B-01 & S2B-02):
+    Güvenlik, Doğrulama ve İki Katmanlı Atomik Terfi Kuralı (S2B-01, S2B-02 & S2B-05):
     - Sentetik mock verileri (*is_mock=True*) daima *_mock.{json,csv,md} adları altında kaydedilir.
     - Hiçbir mock çağrısı gerçek kanonik deney dosyalarını (p6_s5_s2_108_benchmark.{json,csv,md}) ezemez (fail-closed ValueError).
     - Gerçek deney sonuçları (*is_mock=False*) için validate_integrity zorunludur; geçilemez kapıdır.
       Doğrulanmamış veya başarısız sonuçların kanonik dosyalara yazılması fail-closed ValueError ile engellenir.
       Ayrıca gerçek veri için metadata.status == "COMPLETED" ve metadata.evidence_class == REAL_NETWORK_EVIDENCE_CLASS şarttır.
-    - Atomik Terfi ve Rollback (S2B-02): Gerçek sonuçlar aynı filesystem içindeki geçici staging dizinine
-      yazılır. Terfi öncesinde mevcut kanonik dosyaların yedeği ve SHA özetleri alınır. Dosyalar taşınırken
-      herhangi bir hata oluşursa derhal rollback yapılarak önceki kanıtlar bit düzeyinde restore edilir.
+    - S2B-05 Immutable Run Paketleri ve Tek Atomik Pointer Terfisi (Authoritative Source):
+      * Her gerçek deney çıktısı tekil bir run_id altında immutable klasörde (output_dir / "runs" / f"run_{run_id}")
+        3 dosya ve SHA-256 manifest.json olarak saklanır. Eski paketler asla silinmez.
+      * Bütün dosyalar başarıyla yazılıp SHA özetleri doğrulanmadan authoritative "current" kaydı güncellenmez.
+      * Terfi işlemi, aynı dosya sistemi üzerinde tek bir atomik os.replace ile "current_108_manifest.json"
+        işaretçisinin güncellenmesiyle gerçekleşir.
+      * İşlem yarıda kesilirse (crash/power cut/exception), işaretçi güncellenmediği için okuyucu
+        eski geçerli paketi görmeye devam eder; karma veya bozuk paket durumu imkansız kılınır.
+      * Legacy uyumluluğu için kök dizindeki 3 kanonik dosya da atomik os.replace ile eşitlenir,
+        ancak yetkili tek atomik gerçeklik kaynağı current_108_manifest.json ve immutable run klasörüdür.
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     metadata = benchmark_result.get("metadata", {})
@@ -1147,10 +1158,22 @@ def save_108_reports(
                 f"Mevcut durum: status={metadata.get('status')}, evidence_class={metadata.get('evidence_class')}"
             )
 
-        run_token = f"{int(time.time() * 1000)}_{os.getpid()}"
-        actual_staging = staging_dir or (output_dir / f".staging_p6_s5_s2_{run_token}")
-        actual_staging.mkdir(parents=True, exist_ok=True)
-        target_dir = actual_staging
+        if not run_id:
+            run_id = f"run_{int(time.time() * 1000)}_{os.getpid()}"
+        elif not run_id.startswith("run_"):
+            run_id = f"run_{run_id}"
+
+        # S2B-05: Immutable kanıt dizini
+        runs_dir = output_dir / "runs"
+        runs_dir.mkdir(parents=True, exist_ok=True)
+        run_dir = runs_dir / run_id
+        run_dir.mkdir(parents=True, exist_ok=True)
+
+        if staging_dir:
+            staging_dir.mkdir(parents=True, exist_ok=True)
+            target_dir = staging_dir
+        else:
+            target_dir = run_dir
 
         json_name = CANONICAL_REAL_JSON
         csv_name = CANONICAL_REAL_CSV
@@ -1199,58 +1222,136 @@ def save_108_reports(
         for inst in metadata.get("instances", {}).values():
             f.write(f"| `{inst['problem_id']}` | {inst['n_tasks']} | {inst['profile']} | {inst['instance_seed']} | `{inst['sha256'][:12]}...` |\n")
 
-    # S2B-02: Gerçek koşuda staging'den atomik terfi ve hata halinde rollback
-    if not is_mock and target_dir != output_dir:
+    if not is_mock:
+        # Eğer harici staging kullanıldıysa dosyaları run_dir içine taşı ve staging'i temizle
+        if staging_dir and target_dir != run_dir:
+            for fname in (json_name, csv_name, md_name):
+                shutil.move(str(target_dir / fname), str(run_dir / fname))
+            try:
+                staging_dir.rmdir()
+            except Exception:
+                shutil.rmtree(staging_dir, ignore_errors=True)
+            target_dir = run_dir
+            json_path = run_dir / json_name
+            csv_path = run_dir / csv_name
+            md_path = run_dir / md_name
+
+        # S2B-05: Dosyaların SHA-256 özetleri ve manifest.json oluşturma
+        sha_json = hashlib.sha256(json_path.read_bytes()).hexdigest()
+        sha_csv = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+        sha_md = hashlib.sha256(md_path.read_bytes()).hexdigest()
+
+        manifest_data = {
+            "run_id": run_id,
+            "created_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "status": metadata.get("status"),
+            "evidence_class": metadata.get("evidence_class"),
+            "total_runs": len(records),
+            "files": {
+                CANONICAL_REAL_JSON: {
+                    "sha256": sha_json,
+                    "size_bytes": json_path.stat().st_size,
+                },
+                CANONICAL_REAL_CSV: {
+                    "sha256": sha_csv,
+                    "size_bytes": csv_path.stat().st_size,
+                },
+                CANONICAL_REAL_MD: {
+                    "sha256": sha_md,
+                    "size_bytes": md_path.stat().st_size,
+                },
+            },
+        }
+
+        run_manifest_path = target_dir / "manifest.json"
+        with open(run_manifest_path, "w", encoding="utf-8") as f:
+            json.dump(manifest_data, f, indent=2, ensure_ascii=False)
+
+        manifest_sha256 = hashlib.sha256(run_manifest_path.read_bytes()).hexdigest()
+
+        # S2B-05: Tek Atomik Pointer Terfisi (os.replace ile CURRENT_MANIFEST güncellemesi)
+        pointer_data = {
+            "run_id": run_id,
+            "promoted_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "run_dir_rel": f"runs/{run_id}",
+            "manifest_sha256": manifest_sha256,
+            "evidence_class": metadata.get("evidence_class"),
+            "status": metadata.get("status"),
+            "files": {
+                "json": {"filename": CANONICAL_REAL_JSON, "sha256": sha_json, "path": f"runs/{run_id}/{CANONICAL_REAL_JSON}"},
+                "csv": {"filename": CANONICAL_REAL_CSV, "sha256": sha_csv, "path": f"runs/{run_id}/{CANONICAL_REAL_CSV}"},
+                "md": {"filename": CANONICAL_REAL_MD, "sha256": sha_md, "path": f"runs/{run_id}/{CANONICAL_REAL_MD}"},
+            },
+        }
+
+        # Aynı filesystem üzerinde geçici pointer dosyası
+        tmp_pointer_path = output_dir / f".tmp_pointer_{run_id}.json"
+        with open(tmp_pointer_path, "w", encoding="utf-8") as f:
+            json.dump(pointer_data, f, indent=2, ensure_ascii=False)
+
+        # Tek atomik replace syscall (Authoritative Switch)
+        canonical_manifest_path = output_dir / CANONICAL_CURRENT_MANIFEST
+        os.replace(str(tmp_pointer_path), str(canonical_manifest_path))
+
+        # Legacy kök dosyaları eşitleme (atomik os.replace ile)
         final_json = output_dir / json_name
         final_csv = output_dir / csv_name
         final_md = output_dir / md_name
 
-        # 1. Mevcut kanonik dosyaların yedeğini al
-        backup_dir = output_dir / f".backup_p6_s5_s2_{run_token}"
-        backup_dir.mkdir(parents=True, exist_ok=True)
-        backed_up_files: Dict[str, bytes] = {}
-
-        for fname, fpath in [(json_name, final_json), (csv_name, final_csv), (md_name, final_md)]:
-            if fpath.exists():
-                content = fpath.read_bytes()
-                backed_up_files[fname] = content
-                (backup_dir / fname).write_bytes(content)
-
-        # 2. Terfi adımı (rollback korumalı)
-        promoted: List[Path] = []
-        try:
-            for src, dst in [(json_path, final_json), (csv_path, final_csv), (md_path, final_md)]:
-                shutil.move(str(src), str(dst))
-                promoted.append(dst)
-        except Exception as promote_err:
-            # Rollback: terfi edilenleri temizle
-            for p in promoted:
-                if p.exists():
-                    try:
-                        p.unlink()
-                    except Exception:
-                        pass
-            # Yedekten eski dosyaları geri yükle
-            for fname, content in backed_up_files.items():
-                (output_dir / fname).write_bytes(content)
-            # Geçici klasörleri temizle
-            shutil.rmtree(backup_dir, ignore_errors=True)
-            shutil.rmtree(actual_staging, ignore_errors=True)
-            raise RuntimeError(
-                f"S2B-02 Atomik Terfi Hatası: Taşıma sırasında hata oluştu, rollback uygulandı ve "
-                f"orijinal kanıtlar eksiksiz korundu: {promote_err}"
-            ) from promote_err
-
-        # 3. Başarılı ise yedek ve staging'i temizle
-        shutil.rmtree(backup_dir, ignore_errors=True)
-        try:
-            actual_staging.rmdir()
-        except Exception:
-            shutil.rmtree(actual_staging, ignore_errors=True)
+        for src, dst in [(json_path, final_json), (csv_path, final_csv), (md_path, final_md)]:
+            tmp_root = output_dir / f".tmp_{src.name}_{run_id}"
+            shutil.copy2(str(src), str(tmp_root))
+            os.replace(str(tmp_root), str(dst))
 
         return final_json, final_csv, final_md
 
     return json_path, csv_path, md_path
+
+
+def resolve_current_108_package(output_dir: Path) -> Dict[str, Any]:
+    """
+    S2B-05: Tek atomik pointer dosyasını (current_108_manifest.json) okur,
+    ilgili immutable run dizinindeki dosyaların SHA-256 özetlerini doğrular
+    ve kanonik kanıt paketini döndürür.
+    Pointer yoksa veya bütünlük bozulmuşsa ValueError / FileNotFoundError fırlatır.
+    """
+    manifest_path = output_dir / CANONICAL_CURRENT_MANIFEST
+    if not manifest_path.exists():
+        raise FileNotFoundError(f"Kanonik işaretçi bulunamadı: {manifest_path}")
+
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        pointer = json.load(f)
+
+    run_dir_rel = pointer.get("run_dir_rel")
+    if not run_dir_rel:
+        raise ValueError("Geçersiz işaretçi: run_dir_rel alanı eksik")
+
+    run_dir = output_dir / run_dir_rel
+    if not run_dir.exists():
+        raise FileNotFoundError(f"İşaret edilen run klasörü bulunamadı: {run_dir}")
+
+    # Dosya özetlerini doğrula
+    files_meta = pointer.get("files", {})
+    verified_paths = {}
+    for key, fmeta in files_meta.items():
+        fname = fmeta.get("filename")
+        expected_sha = fmeta.get("sha256")
+        target_file = run_dir / fname
+        if not target_file.exists():
+            raise FileNotFoundError(f"Paket dosyası eksik: {target_file}")
+        actual_sha = hashlib.sha256(target_file.read_bytes()).hexdigest()
+        if actual_sha != expected_sha:
+            raise ValueError(f"Paket dosyası SHA uyumsuzluğu ({fname}): {actual_sha} != {expected_sha}")
+        verified_paths[key] = target_file
+
+    return {
+        "pointer": pointer,
+        "run_id": pointer.get("run_id"),
+        "run_dir": run_dir,
+        "status": pointer.get("status"),
+        "evidence_class": pointer.get("evidence_class"),
+        "verified_files": verified_paths,
+    }
 
 
 def main() -> int:

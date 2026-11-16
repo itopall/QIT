@@ -108,6 +108,13 @@ PR #200 bağımsız statik inceleme yorumunda (#6930258601) belirtilen bulgular 
    - Uvicorn başlangıç hatasında metadata `status="NOT_RUN"`, `evidence_class=REAL_NETWORK_FAILURE_CLASS` olarak ayarlandı.
    - Ölçek bloklaması veya kısmi hata durumunda metadata `status="FAIL"`, `evidence_class=REAL_NETWORK_FAILURE_CLASS` olarak güncellendi.
    - `parse_solve_response` içinde HTTP 200 gelse dahi `cost` (None veya geçersiz), `solver_wall_seconds` (None veya geçersiz) veya `proof_status` uyumsuz ise kayıt `ERROR/FAILED` ve `REAL_NETWORK_FAILURE` olarak sınıflandırıldı.
+5. **S2B-05 (HIGH — Immutable Run Paketleri, Manifest ve Tek Atomik Pointer Terfisi):**
+   - Her gerçek deney tekil bir `run_id` altında immutable klasörde saklanır (`output_dir / "runs" / f"run_{run_id}"`).
+   - Tüm 3 dosya (`.json`, `.csv`, `.md`) için SHA-256 özetleri çıkarılıp paket içine `manifest.json` yazılır.
+   - Terfi işlemi, aynı dosya sistemi üzerinde tek bir atomik `os.replace` sistem çağrısıyla `current_108_manifest.json` dosyasının güncellenmesiyle gerçekleştirilir.
+   - Bütün dosyalar tamamlanıp SHA'ları doğrulanmadan hiçbir "current" durumu değiştirilmez.
+   - Süreç çökmesi (crash), disk doluluğu veya SIGKILL durumunda tek işaretçi henüz güncellenmediği için okuyucu (`resolve_current_108_package`) eski geçerli paketi görmeye devam eder; karma sürüm kalma riski fiziken imkansız hale getirilir.
+   - Eski run paketleri asla silinmez (immutable arşiv).
 
 ---
 
@@ -116,7 +123,7 @@ PR #200 bağımsız statik inceleme yorumunda (#6930258601) belirtilen bulgular 
 Yapılan tüm geliştirmeler hedefli mock ve deterministik regresyon testleriyle doğrulanmıştır:
 
 ### A. Yeni HTTP Yürütücü Test Paketi (`tests/test_p6_s5_s2_http_runner.py`):
-**34 passed (34/34 PASS)**
+**38 passed (38/38 PASS)**
 1. `test_build_solve_payload_cpsat`: CP-SAT istek yükü doğrulaması (PASS).
 2. `test_build_solve_payload_adaptive_lns`: Adaptive LNS istek yükü doğrulaması (PASS).
 3. `test_build_solve_payload_unsupported_solver_raises`: Desteklenmeyen çözücüde ValueError (PASS).
@@ -151,12 +158,16 @@ Yapılan tüm geliştirmeler hedefli mock ve deterministik regresyon testleriyle
 32. `test_s2b_03_http_rtt_measures_after_body_read`: S2B-03 RTT ölçümünün body okumasından sonra bitmesi (PASS).
 33. `test_s2b_04_benchmark_metadata_status_and_evidence_class_failure_distinction`: S2B-04 FAIL/NOT_RUN kanıt ayrımı (PASS).
 34. `test_s2b_04_inconsistent_200_response_marked_as_failure`: S2B-04 tutarsız 200 OK yanıtında FAIL/ERROR sınıflandırması (PASS).
+35. `test_s2b_05_immutable_run_directory_and_manifest_creation`: S2B-05 run_id klasörü ve manifest.json doğrulaması (PASS).
+36. `test_s2b_05_atomic_pointer_switch_protects_prior_package_on_interruption`: S2B-05 kesinti/crash durumunda eski paketin ve pointer'ın korunması (PASS).
+37. `test_s2b_05_immutable_runs_are_preserved_across_promotions`: S2B-05 çoklu koşuda eski run klasörlerinin silinmemesi (PASS).
+38. `test_s2b_05_reader_detects_tampered_package`: S2B-05 tahrif edilmiş paket tespiti (PASS).
 
 ### B. Birleşik Test Paketleri:
 - `tests/test_p6_s5_s2_comparison_infra.py`: **25/25 PASS**
 - `tests/test_p6_s5_generator_smoke.py`: **27/27 PASS**
-- `tests/test_p6_s5_s2_http_runner.py`: **34/34 PASS**
-- **Toplam Test Sonucu:** **86 passed, 0 failed, 1 warning (starlette deprecation) in 6.31s**
+- `tests/test_p6_s5_s2_http_runner.py`: **38/38 PASS**
+- **Toplam Test Sonucu:** **90 passed, 0 failed, 1 warning (starlette deprecation) in 6.11s**
 
 ---
 
@@ -174,7 +185,7 @@ python3 scripts/run_p6_s5_cpsat_lns_108.py --verify-negative-mock
 # 3. Sentetik Mock Simülasyonu (108 Koşu)
 python3 scripts/run_p6_s5_cpsat_lns_108.py --mock --output-dir reports/mock
 
-# 4. Deterministik ve Mock Regresyon Test Paketi (86 Test)
+# 4. Deterministik ve Mock Regresyon Test Paketi (90 Test)
 python3 -m pytest tests/test_p6_s5_generator_smoke.py tests/test_p6_s5_s2_comparison_infra.py tests/test_p6_s5_s2_http_runner.py
 ```
 

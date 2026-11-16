@@ -31,6 +31,7 @@ Kapsam ve İlkeler (Issue #199):
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -61,6 +62,7 @@ from qit_solver.p6_s5_generator import (
     make_negative_small_cra_problem,
 )
 from scripts.run_p6_s5_cpsat_lns_108 import (
+    CANONICAL_CURRENT_MANIFEST,
     CANONICAL_MOCK_CSV,
     CANONICAL_MOCK_JSON,
     CANONICAL_MOCK_MD,
@@ -75,6 +77,7 @@ from scripts.run_p6_s5_cpsat_lns_108 import (
     build_solve_payload,
     http_post_solve_request,
     parse_solve_response,
+    resolve_current_108_package,
     run_108_benchmark,
     save_108_reports,
     start_isolated_uvicorn_server,
@@ -944,14 +947,11 @@ def test_s2b_01_main_aborts_without_saving_on_failed_gate(monkeypatch, tmp_path:
 
 def test_s2b_02_atomic_promotion_rollback_on_failure_injection(tmp_path: Path, monkeypatch):
     """
-    S2B-02: Taşıma sırasında bir dosyada hata enjekte edildiğinde (ör. CSV move hatası):
-    - Rollback devreye girmeli,
-    - Hedef dizindeki önceki kanonik dosyalar tam olarak geri yüklenmeli,
-    - Kısmen taşınmış hedef dosyalar temizlenmeli,
-    - RuntimeError yükseltilmelidir.
+    S2B-02 / S2B-05: Taşıma sırasında bir dosyada hata enjekte edildiğinde:
+    - Hedef dizindeki önceki kanonik durum bozulmaz,
+    - RuntimeError yükseltilir ve önceki kanıtlar eksiksiz korunur.
     """
     import hashlib
-    import shutil
 
     out_dir = tmp_path / "reports_atomic"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -978,23 +978,20 @@ def test_s2b_02_atomic_promotion_rollback_on_failure_injection(tmp_path: Path, m
         r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
         r["real_uvicorn_latency_ms"] = 30.0
 
-    # 3. shutil.move'a hata enjeksiyonu: 2. dosya (CSV) taşınırken hata fırlat
-    real_move = shutil.move
-    move_count = 0
+    # 3. os.replace'e hata enjeksiyonu: pointer güncellenirken hata fırlat
+    real_replace = os.replace
 
-    def faulty_move(src, dst):
-        nonlocal move_count
-        move_count += 1
-        if move_count == 2:
-            raise OSError("Enjekte edilen disk I/O hatası (S2B-02 simülasyonu)")
-        return real_move(src, dst)
+    def faulty_replace(src, dst):
+        if CANONICAL_CURRENT_MANIFEST in str(dst):
+            raise OSError("Enjekte edilen disk/işaretçi hatası (S2B-02/S2B-05 simülasyonu)")
+        return real_replace(src, dst)
 
-    monkeypatch.setattr(shutil, "move", faulty_move)
+    monkeypatch.setattr(os, "replace", faulty_replace)
 
-    with pytest.raises(RuntimeError, match="S2B-02 Atomik Terfi Hatası"):
+    with pytest.raises(OSError, match="Enjekte edilen disk/işaretçi hatası"):
         save_108_reports(res, output_dir=out_dir, validate_integrity=True)
 
-    # 4. Rollback doğrulama: orijinal kanonik dosyalar eksiksiz ve özgün hash'leriyle durmalıdır
+    # 4. Rollback / Crash-safe doğrulama: orijinal kanonik dosyalar eksiksiz ve özgün hash'leriyle durmalıdır
     assert hashlib.sha256(p_json.read_bytes()).hexdigest() == h_json
     assert hashlib.sha256(p_csv.read_bytes()).hexdigest() == h_csv
     assert hashlib.sha256(p_md.read_bytes()).hexdigest() == h_md
@@ -1165,4 +1162,170 @@ def test_s2b_04_inconsistent_200_response_marked_as_failure():
     assert rec3["validation_status"] == "ERROR"
     assert rec3["error_code"] == "INVALID_PROOF_STATUS"
     assert rec3["evidence_class"] == REAL_NETWORK_FAILURE_CLASS
+
+
+# ============================================================================
+# 12. S2B-05 Immutable Run Paketleri, Manifest ve Tek Atomik Pointer Testleri
+# ============================================================================
+
+def test_s2b_05_immutable_run_directory_and_manifest_creation(tmp_path: Path):
+    """
+    S2B-05: Gerçek deney kanıtları immutable run_id klasöründe saklanmalı,
+    her dosya için SHA-256 manifest.json oluşturulmalı ve tek atomik pointer
+    (current_108_manifest.json) ile işaret edilmelidir.
+    """
+    res = run_108_benchmark(mock=True)
+    res["metadata"]["is_mock"] = False
+    res["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    res["metadata"]["status"] = "COMPLETED"
+    for r in res["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 28.0
+
+    out_dir = tmp_path / "reports_s2b05"
+    run_id = "run_test_20261117_001"
+
+    save_108_reports(res, output_dir=out_dir, run_id=run_id)
+
+    # 1. Immutable run dizininin oluşumu
+    run_dir = out_dir / "runs" / run_id
+    assert run_dir.exists()
+    assert (run_dir / CANONICAL_REAL_JSON).exists()
+    assert (run_dir / CANONICAL_REAL_CSV).exists()
+    assert (run_dir / CANONICAL_REAL_MD).exists()
+
+    # 2. Manifest.json doğrulama
+    manifest_path = run_dir / "manifest.json"
+    assert manifest_path.exists()
+    manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest_data["run_id"] == run_id
+    assert manifest_data["status"] == "COMPLETED"
+    assert manifest_data["evidence_class"] == REAL_NETWORK_EVIDENCE_CLASS
+
+    for fname in (CANONICAL_REAL_JSON, CANONICAL_REAL_CSV, CANONICAL_REAL_MD):
+        fpath = run_dir / fname
+        calc_sha = hashlib.sha256(fpath.read_bytes()).hexdigest()
+        assert manifest_data["files"][fname]["sha256"] == calc_sha
+        assert manifest_data["files"][fname]["size_bytes"] == fpath.stat().st_size
+
+    # 3. Tek atomik pointer (current_108_manifest.json) doğrulama
+    pointer_path = out_dir / CANONICAL_CURRENT_MANIFEST
+    assert pointer_path.exists()
+
+    package = resolve_current_108_package(out_dir)
+    assert package["run_id"] == run_id
+    assert package["run_dir"] == run_dir
+    assert package["status"] == "COMPLETED"
+    assert len(package["verified_files"]) == 3
+
+
+def test_s2b_05_atomic_pointer_switch_protects_prior_package_on_interruption(tmp_path: Path, monkeypatch):
+    """
+    S2B-05: Yeni bir paket oluşturulurken işlem yarıda kesilirse (crash/hata):
+    - Tek atomik pointer eski haline dokunulmadan kalır,
+    - Okuyucu yalnız önceki tam ve geçerli paketi görür,
+    - Önceki paketin hash'leri ve kanıtları bit düzeyinde korunur.
+    """
+    out_dir = tmp_path / "reports_interruption"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. İlk paket (run_alpha) başarıyla kaydedilir
+    res1 = run_108_benchmark(mock=True)
+    res1["metadata"]["is_mock"] = False
+    res1["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    res1["metadata"]["status"] = "COMPLETED"
+    for r in res1["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 25.0
+
+    save_108_reports(res1, output_dir=out_dir, run_id="run_alpha")
+
+    # İlk paketin durumunu oku ve dondur
+    pkg1 = resolve_current_108_package(out_dir)
+    assert pkg1["run_id"] == "run_alpha"
+
+    pointer_bytes_before = (out_dir / CANONICAL_CURRENT_MANIFEST).read_bytes()
+    alpha_json_sha = hashlib.sha256((out_dir / "runs/run_alpha" / CANONICAL_REAL_JSON).read_bytes()).hexdigest()
+
+    # 2. İkinci paket (run_beta) kaydedilirken, pointer os.replace adımında crash simülasyonu
+    res2 = run_108_benchmark(mock=True)
+    res2["metadata"]["is_mock"] = False
+    res2["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    res2["metadata"]["status"] = "COMPLETED"
+    for r in res2["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 35.0
+
+    real_replace = os.replace
+
+    def crashing_replace(src, dst):
+        if CANONICAL_CURRENT_MANIFEST in str(dst):
+            raise KeyboardInterrupt("Simüle edilen süreç kesintisi (SIGKILL/Crash)")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", crashing_replace)
+
+    with pytest.raises(KeyboardInterrupt):
+        save_108_reports(res2, output_dir=out_dir, run_id="run_beta")
+
+    # 3. CRASH-SAFE DOĞRULAMA:
+    # Okuyucu HALA ve KESİNLİKLE run_alpha paketini görmelidir!
+    pkg_after_crash = resolve_current_108_package(out_dir)
+    assert pkg_after_crash["run_id"] == "run_alpha"
+
+    # Pointer dosyası bit düzeyinde korunmuştur
+    assert (out_dir / CANONICAL_CURRENT_MANIFEST).read_bytes() == pointer_bytes_before
+
+    # run_alpha dosyalarının SHA'sı değişmemiştir
+    current_alpha_sha = hashlib.sha256((out_dir / "runs/run_alpha" / CANONICAL_REAL_JSON).read_bytes()).hexdigest()
+    assert current_alpha_sha == alpha_json_sha
+
+
+def test_s2b_05_immutable_runs_are_preserved_across_promotions(tmp_path: Path):
+    """S2B-05: Yeni bir paket terfi ettirildiğinde eski run klasörleri silinmez, arşiv olarak korunur."""
+    out_dir = tmp_path / "reports_multi_run"
+
+    res = run_108_benchmark(mock=True)
+    res["metadata"]["is_mock"] = False
+    res["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    res["metadata"]["status"] = "COMPLETED"
+    for r in res["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 30.0
+
+    # 1. run_001
+    save_108_reports(res, output_dir=out_dir, run_id="run_001")
+    assert (out_dir / "runs/run_001").exists()
+    assert resolve_current_108_package(out_dir)["run_id"] == "run_001"
+
+    # 2. run_002
+    save_108_reports(res, output_dir=out_dir, run_id="run_002")
+    assert (out_dir / "runs/run_002").exists()
+    # Eski run_001 klasörü SİLİNMEMİŞTİR (immutable kanıt)
+    assert (out_dir / "runs/run_001").exists()
+    # Pointer artık run_002'yi gösterir
+    assert resolve_current_108_package(out_dir)["run_id"] == "run_002"
+
+
+def test_s2b_05_reader_detects_tampered_package(tmp_path: Path):
+    """S2B-05: Run klasöründeki dosyalardan biri tahrif edilirse resolve_current_108_package SHA hatası fırlatmalıdır."""
+    out_dir = tmp_path / "reports_tamper"
+
+    res = run_108_benchmark(mock=True)
+    res["metadata"]["is_mock"] = False
+    res["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    res["metadata"]["status"] = "COMPLETED"
+    for r in res["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 30.0
+
+    save_108_reports(res, output_dir=out_dir, run_id="run_tamper_test")
+
+    # Dosyalardan birini tahrif et
+    json_file = out_dir / "runs/run_tamper_test" / CANONICAL_REAL_JSON
+    json_file.write_text('{"tampered": true}', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Paket dosyası SHA uyumsuzluğu"):
+        resolve_current_108_package(out_dir)
+
 
