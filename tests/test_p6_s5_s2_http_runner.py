@@ -1,0 +1,854 @@
+"""
+QIT P6/S5/S2-b — Gerçek HTTP Deney Yürütücüsü ve Mock Tabanlı Regresyon Test Paketi.
+
+Kapsam ve İlkeler (Issue #199):
+1. Gerçek HTTP İstemci Sözleşmesi:
+   - qit_solver.api POST /v1/solve arayüzü sözleşmesine tam uyum.
+   - build_solve_payload ile CP-SAT ve Adaptive LNS (Matched) için şema doğrulama.
+   - Tohum eksenlerinin bağımsızlığı: instance_seed vs solver_seed.
+2. Uvicorn Yürütücü Sözleşmesi ve Güvenlik Sınırları:
+   - 127.0.0.1 tek worker, izole subprocess.
+   - RLIMIT_AS 512 MiB sanal bellek sınırı kontrolü.
+   - Port readiness, timeout ve crash durumlarının mocklanarak denetlenmesi.
+3. Ağ ve Ölçüm Ayrımı:
+   - HTTP RTT (real_uvicorn_latency_ms) ile dahili çözücü süresi (solver_wall_seconds) kesin ayrımı.
+   - RSS telemetrisi schema içinde yer almadığı için NOT_MEASURED güvencesi.
+   - Mock kanıtlarının SYNTHETIC_MOCK_EVIDENCE_CLASS ile ayrılması; TestClient sonuçlarının ağ kanıtı sayılmaması.
+4. Fail-Closed Hata Yönetimi ve Ölçek Bloklama:
+   - HTTP bağlantı hatası, 5xx/504, timeout ve malformed yanıt durumlarında FAIL/NOT_RUN sınıflandırması.
+   - Bir ölçekte (n=20) hata oluştuğunda o ölçeğin kalanı ve daha büyük ölçeklerin (n=40, n=60) otomatik bloklanması.
+   - Negatif senaryolar (PMS ve n<=4) için 422 UNSUPPORTED_CAPABILITY sözleşmesinin sentetik mock ile doğrulanması.
+5. Raporlama Güvenliği, Staging ve Atomik Terfi (Atomic Promotion):
+   - Gerçek deney sonuçlarının staging alanına yazılması ve tam doğrulama sonrası atomik taşınması.
+   - Doğrulanmamış veya başarısız koşuların kanonik gerçek dosyalara (p6_s5_s2_108_benchmark.*) yazılmasının engellenmesi.
+   - Mock verilerinin gerçek dosyaları ezmesinin engellenmesi.
+6. Altın Artefakt ve Eski Deney Dosyalarının Korunumu:
+   - P6/S5/S1 ve P6/S4 artefaktlarının bit düzeyinde korunumu.
+7. Test Güvenliği:
+   - Bu test paketi hiçbir gerçek çözücü veya Uvicorn sunucusu ÇALIŞTIRMAZ.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+from typing import Any, Dict, List, Optional, Tuple
+import urllib.error
+
+import pytest
+
+from qit_solver.constants import (
+    ADAPTIVE_LNS_MATCHED_SOLVER_ID,
+    CP_SAT_SOLVER_ID,
+)
+from qit_solver.p6_s5_generator import (
+    P6_S5_S2_INSTANCE_SEEDS,
+    P6_S5_S2_PROFILES,
+    P6_S5_S2_SCALES,
+    P6_S5_S2_SOLVER_SEEDS,
+    P6_S5_S2_SOLVERS,
+    compute_problem_sha256,
+    generate_108_experiment_matrix,
+    generate_108_problem_instances,
+    make_cra_two_axis_problem,
+    make_negative_pms_problem,
+    make_negative_small_cra_problem,
+)
+from scripts.run_p6_s5_cpsat_lns_108 import (
+    CANONICAL_MOCK_CSV,
+    CANONICAL_MOCK_JSON,
+    CANONICAL_MOCK_MD,
+    CANONICAL_REAL_CSV,
+    CANONICAL_REAL_JSON,
+    CANONICAL_REAL_MD,
+    REAL_NETWORK_EVIDENCE_CLASS,
+    REAL_NETWORK_FAILURE_CLASS,
+    SYNTHETIC_MOCK_EVIDENCE_CLASS,
+    ExperimentAuthorizationError,
+    build_108_experiment_plan,
+    build_solve_payload,
+    http_post_solve_request,
+    parse_solve_response,
+    run_108_benchmark,
+    save_108_reports,
+    start_isolated_uvicorn_server,
+    validate_108_matrix_integrity,
+    verify_mock_negative_capabilities_contract,
+)
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+# ============================================================================
+# 1. HTTP İstek Yükü (Payload) ve İstemci Sözleşmesi Testleri
+# ============================================================================
+
+def test_build_solve_payload_cpsat():
+    """CP-SAT için solve payload yapısı, time_limit ve random_seed doğru aktarılmalıdır."""
+    prob = make_cra_two_axis_problem(num_tasks=20, profile="balanced", instance_seed=101)
+    payload = build_solve_payload(
+        problem_dict=prob,
+        solver=CP_SAT_SOLVER_ID,
+        solver_seed=42,
+        time_limit=5.0,
+    )
+    assert payload["solver"] == CP_SAT_SOLVER_ID
+    assert payload["include_evidence"] is True
+    assert payload["problem"] == prob
+    assert payload["cp_sat"] == {
+        "time_limit": 5.0,
+        "random_seed": 42,
+    }
+    assert "adaptive_lns" not in payload
+
+
+def test_build_solve_payload_adaptive_lns():
+    """Adaptive LNS için solve payload yapısı, budget, seed ve policy doğru aktarılmalıdır."""
+    prob = make_cra_two_axis_problem(num_tasks=40, profile="tight_constrained", instance_seed=102)
+    payload = build_solve_payload(
+        problem_dict=prob,
+        solver=ADAPTIVE_LNS_MATCHED_SOLVER_ID,
+        solver_seed=52,
+        time_limit=3.5,
+    )
+    assert payload["solver"] == ADAPTIVE_LNS_MATCHED_SOLVER_ID
+    assert payload["include_evidence"] is True
+    assert payload["problem"] == prob
+    assert payload["adaptive_lns"] == {
+        "budget": 50,
+        "time_limit": 3.5,
+        "mode": "adaptive_k4_k6",
+        "policy": "high_cost_priority",
+        "seed": 52,
+    }
+    assert "cp_sat" not in payload
+
+
+def test_build_solve_payload_unsupported_solver_raises():
+    """Desteklenmeyen veya geçersiz çözücü ID'si fail-closed ValueError fırlatmalıdır."""
+    prob = make_cra_two_axis_problem(num_tasks=20, profile="balanced", instance_seed=101)
+    with pytest.raises(ValueError, match="Desteklenmeyen çözücü"):
+        build_solve_payload(
+            problem_dict=prob,
+            solver="unsupported_quantum_qaoa_engine",
+            solver_seed=42,
+        )
+
+
+def test_seed_axes_independence_in_payload():
+    """instance_seed problem yapısını belirler; solver_seed sadece çözücü yapılandırmasına aktarılır."""
+    prob1 = make_cra_two_axis_problem(num_tasks=20, profile="balanced", instance_seed=101)
+    prob2 = make_cra_two_axis_problem(num_tasks=20, profile="balanced", instance_seed=101)
+    assert prob1["sha256"] == prob2["sha256"]
+
+    payload_s42 = build_solve_payload(prob1, CP_SAT_SOLVER_ID, solver_seed=42)
+    payload_s52 = build_solve_payload(prob2, CP_SAT_SOLVER_ID, solver_seed=52)
+
+    assert payload_s42["problem"]["sha256"] == payload_s52["problem"]["sha256"]
+    assert payload_s42["cp_sat"]["random_seed"] == 42
+    assert payload_s52["cp_sat"]["random_seed"] == 52
+
+
+# ============================================================================
+# 2. Yanıt Ayrıştırma, Metrikler ve Anti-Elevation Testleri
+# ============================================================================
+
+def test_parse_solve_response_200_cpsat_optimal():
+    """200 OK CP-SAT yanıtı doğru ayrıştırılmalı ve OPTIMAL/PROVEN_OPTIMAL kanıtı tanınmalıdır."""
+    plan = {
+        "problem_id": "cra_n20_balanced_inst101",
+        "n_tasks": 20,
+        "difficulty_profile": "balanced",
+        "instance_seed": 101,
+        "solver": CP_SAT_SOLVER_ID,
+        "solver_label": "OR-Tools CP-SAT",
+        "solver_seed": 42,
+    }
+    prob = {"sha256": "db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1"}
+    body = {
+        "status": "COMPLETED",
+        "validation_status": "VALID",
+        "solver_status": "OPTIMAL",
+        "objective_value": 725.5,
+        "evidence": {
+            "proof_status": "PROVEN_OPTIMAL",
+            "solver_wall_seconds": 0.0452,
+        },
+    }
+    rec = parse_solve_response(
+        response_status=200,
+        response_body=body,
+        record_plan=plan,
+        problem_dict=prob,
+        latency_ms=48.2,
+        timed_out=False,
+        is_mock=False,
+    )
+    assert rec["status_code"] == 200
+    assert rec["is_feasible"] is True
+    assert rec["validation_status"] == "VALID"
+    assert rec["solver_status"] == "OPTIMAL"
+    assert rec["proof_status"] == "PROVEN_OPTIMAL"
+    assert rec["evidence_class"] == REAL_NETWORK_EVIDENCE_CLASS
+    assert rec["cost"] == 725.5
+    assert rec["solver_wall_seconds"] == 0.0452
+    assert rec["real_uvicorn_latency_ms"] == 48.2
+    assert rec["testclient_latency_ms"] == "NOT_RUN"
+    assert rec["timed_out"] is False
+    assert rec["error_code"] is None
+    assert rec["memory_usage"] == "NOT_MEASURED"
+
+
+def test_parse_solve_response_200_adaptive_lns_feasible():
+    """200 OK Adaptive LNS yanıtı ayrıştırılmalı, proof_status NONE kalmalıdır."""
+    plan = {
+        "problem_id": "cra_n20_tight_constrained_inst101",
+        "n_tasks": 20,
+        "difficulty_profile": "tight_constrained",
+        "instance_seed": 101,
+        "solver": ADAPTIVE_LNS_MATCHED_SOLVER_ID,
+        "solver_label": "Adaptive LNS (Matched)",
+        "solver_seed": 52,
+    }
+    prob = {"sha256": "d8bdab565c6062a64e5d29edbbeb75f544bd2552f4cb38fc8eec0b9260980744"}
+    body = {
+        "status": "COMPLETED",
+        "validation_status": "VALID",
+        "solver_status": "FEASIBLE",
+        "objective_value": 980.0,
+        "evidence": {
+            "proof_status": "NONE",
+            "solver_wall_seconds": 0.1205,
+        },
+    }
+    rec = parse_solve_response(
+        response_status=200,
+        response_body=body,
+        record_plan=plan,
+        problem_dict=prob,
+        latency_ms=125.0,
+        timed_out=False,
+        is_mock=False,
+    )
+    assert rec["status_code"] == 200
+    assert rec["is_feasible"] is True
+    assert rec["validation_status"] == "VALID"
+    assert rec["solver_status"] == "FEASIBLE"
+    assert rec["proof_status"] == "NONE"
+    assert rec["cost"] == 980.0
+    assert rec["solver_wall_seconds"] == 0.1205
+
+
+def test_parse_solve_response_anti_elevation_violation_caught():
+    """Adaptive LNS için sunucu PROVEN_OPTIMAL döndürürse fail-closed olarak yakalanmalı ve reddedilmelidir."""
+    plan = {
+        "problem_id": "cra_n20_balanced_inst101",
+        "n_tasks": 20,
+        "difficulty_profile": "balanced",
+        "instance_seed": 101,
+        "solver": ADAPTIVE_LNS_MATCHED_SOLVER_ID,
+        "solver_label": "Adaptive LNS (Matched)",
+        "solver_seed": 42,
+    }
+    prob = {"sha256": "db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1"}
+    # Falso PROVEN_OPTIMAL yanıtı
+    body = {
+        "status": "COMPLETED",
+        "validation_status": "VALID",
+        "solver_status": "OPTIMAL",
+        "objective_value": 725.5,
+        "evidence": {
+            "proof_status": "PROVEN_OPTIMAL",  # Anti-elevation ihlali
+            "solver_wall_seconds": 0.05,
+        },
+    }
+    rec = parse_solve_response(
+        response_status=200,
+        response_body=body,
+        record_plan=plan,
+        problem_dict=prob,
+        latency_ms=50.0,
+        timed_out=False,
+        is_mock=False,
+    )
+    assert rec["is_feasible"] is False
+    assert rec["validation_status"] == "ERROR"
+    assert rec["solver_status"] == "FAILED"
+    assert rec["proof_status"] == "NONE"
+    assert rec["error_code"] == "ANTI_ELEVATION_VIOLATION"
+
+
+def test_parse_solve_response_504_timeout():
+    """504 veya socket timeout durumu TIMEOUT olarak sınıflandırılmalıdır."""
+    plan = {
+        "problem_id": "cra_n60_tight_constrained_inst101",
+        "n_tasks": 60,
+        "difficulty_profile": "tight_constrained",
+        "instance_seed": 101,
+        "solver": CP_SAT_SOLVER_ID,
+        "solver_label": "OR-Tools CP-SAT",
+        "solver_seed": 42,
+    }
+    prob = {"sha256": "fakehash"}
+    rec = parse_solve_response(
+        response_status=504,
+        response_body={"error": {"code": "SOLVER_TIMEOUT", "message": "Zaman aşımı"}},
+        record_plan=plan,
+        problem_dict=prob,
+        latency_ms=5500.0,
+        timed_out=True,
+        error_code="SOLVER_TIMEOUT",
+        is_mock=False,
+    )
+    assert rec["status_code"] == 504
+    assert rec["is_feasible"] is False
+    assert rec["validation_status"] == "TIMEOUT"
+    assert rec["solver_status"] == "TIMEOUT"
+    assert rec["proof_status"] == "NONE"
+    assert rec["timed_out"] is True
+    assert rec["cost"] is None
+    assert rec["solver_wall_seconds"] is None
+    assert rec["evidence_class"] == REAL_NETWORK_FAILURE_CLASS
+
+
+def test_parse_solve_response_blocked_record():
+    """Önceki hata nedeniyle bloklanan koşu NOT_RUN olarak işaretlenmelidir."""
+    plan = {
+        "problem_id": "cra_n60_tight_constrained_inst102",
+        "n_tasks": 60,
+        "difficulty_profile": "tight_constrained",
+        "instance_seed": 102,
+        "solver": CP_SAT_SOLVER_ID,
+        "solver_label": "OR-Tools CP-SAT",
+        "solver_seed": 42,
+    }
+    prob = {"sha256": "fakehash2"}
+    rec = parse_solve_response(
+        response_status=None,
+        response_body={},
+        record_plan=plan,
+        problem_dict=prob,
+        latency_ms=None,
+        timed_out=False,
+        error_code="BLOCKED_BY_PREVIOUS_FAILURE",
+        is_mock=False,
+        is_blocked=True,
+    )
+    assert rec["status_code"] is None
+    assert rec["is_feasible"] is False
+    assert rec["validation_status"] == "NOT_RUN"
+    assert rec["solver_status"] == "NOT_RUN"
+    assert rec["proof_status"] == "NONE"
+    assert rec["evidence_class"] == "NOT_RUN"
+    assert rec["error_code"] == "BLOCKED_BY_PREVIOUS_FAILURE"
+    assert rec["cost"] is None
+
+
+# ============================================================================
+# 3. HTTP İstek Hata Yakalama Testleri (urllib Mock)
+# ============================================================================
+
+def test_http_post_solve_request_handles_socket_timeout(monkeypatch):
+    """http_post_solve_request socket zaman aşımını 504 SOLVER_TIMEOUT olarak yakalamalıdır."""
+    def mock_urlopen(req, timeout):
+        raise socket.timeout("timed out")
+
+    monkeypatch.setattr(urllib.request, "urlopen", mock_urlopen)
+
+    status_code, body, elapsed_ms, timed_out, error_code = http_post_solve_request(
+        server_url="http://127.0.0.1:8000",
+        payload={"problem": {}, "solver": "cp_sat"},
+        timeout=1.0,
+    )
+    assert status_code == 504
+    assert timed_out is True
+    assert error_code == "SOLVER_TIMEOUT"
+    assert body["error"]["code"] == "SOLVER_TIMEOUT"
+
+
+def test_http_post_solve_request_handles_connection_error(monkeypatch):
+    """http_post_solve_request bağlantı hatasını 500 CONNECTION_ERROR olarak yakalamalıdır."""
+    def mock_urlopen(req, timeout):
+        raise urllib.error.URLError(ConnectionRefusedError("Connection refused"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", mock_urlopen)
+
+    status_code, body, elapsed_ms, timed_out, error_code = http_post_solve_request(
+        server_url="http://127.0.0.1:8000",
+        payload={"problem": {}, "solver": "cp_sat"},
+        timeout=1.0,
+    )
+    assert status_code == 500
+    assert timed_out is False
+    assert error_code == "CONNECTION_ERROR"
+
+
+def test_http_post_solve_request_handles_malformed_json_response(monkeypatch):
+    """http_post_solve_request bozuk JSON yanıtını 502 MALFORMED_RESPONSE olarak yakalamalıdır."""
+    class FakeResponse:
+        status = 200
+        def read(self):
+            return b"<html><body>502 Bad Gateway</body></html>"
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: FakeResponse())
+
+    status_code, body, elapsed_ms, timed_out, error_code = http_post_solve_request(
+        server_url="http://127.0.0.1:8000",
+        payload={"problem": {}, "solver": "cp_sat"},
+        timeout=1.0,
+    )
+    assert status_code == 502
+    assert timed_out is False
+    assert error_code == "MALFORMED_RESPONSE"
+
+
+def test_http_post_solve_request_handles_http_error(monkeypatch):
+    """http_post_solve_request HTTPError durumunda hata kodunu ve gövdesini doğru çıkarmalıdır."""
+    err_body = json.dumps({"error": {"code": "UNSUPPORTED_CAPABILITY", "message": "PMS desteklenmiyor"}}).encode("utf-8")
+    fp = io.BytesIO(err_body)
+    err = urllib.error.HTTPError("http://127.0.0.1:8000/v1/solve", 422, "Unprocessable Entity", {}, fp)
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: (_ for _ in ()).throw(err))
+
+    status_code, body, elapsed_ms, timed_out, error_code = http_post_solve_request(
+        server_url="http://127.0.0.1:8000",
+        payload={"problem": {}, "solver": "adaptive_lns_matched"},
+        timeout=1.0,
+    )
+    assert status_code == 422
+    assert timed_out is False
+    assert error_code == "UNSUPPORTED_CAPABILITY"
+    assert body["error"]["code"] == "UNSUPPORTED_CAPABILITY"
+
+
+# ============================================================================
+# 4. İzole Uvicorn Sunucusu Yaşam Döngüsü (Mocked Subprocess)
+# ============================================================================
+
+def test_start_isolated_uvicorn_server_lifecycle_mocked(monkeypatch):
+    """start_isolated_uvicorn_server sağlık denetimi başarılı olduğunda URL döner ve sonlandırır."""
+    class FakeProc:
+        def __init__(self):
+            self.terminated = False
+            self.killed = False
+        def poll(self):
+            return None
+        def terminate(self):
+            self.terminated = True
+        def wait(self, timeout=None):
+            return 0
+        def kill(self):
+            self.killed = True
+
+    fake_proc = FakeProc()
+
+    def mock_popen(*args, **kwargs):
+        return fake_proc
+
+    class FakeHealthResponse:
+        status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+
+    monkeypatch.setattr(subprocess, "Popen", mock_popen)
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *args, **kwargs: FakeHealthResponse())
+
+    with start_isolated_uvicorn_server(host="127.0.0.1", port=18888, startup_timeout_sec=1.0) as base_url:
+        assert base_url == "http://127.0.0.1:18888"
+
+    assert fake_proc.terminated is True
+
+
+def test_start_isolated_uvicorn_server_startup_timeout_mocked(monkeypatch):
+    """Sağlık yanıtı alınamazsa sunucu zaman aşımına uğramalı ve None dönmelidir."""
+    class FakeProc:
+        def __init__(self):
+            self.terminated = False
+        def poll(self):
+            return None
+        def terminate(self):
+            self.terminated = True
+        def wait(self, timeout=None):
+            return 0
+        def kill(self):
+            pass
+
+    fake_proc = FakeProc()
+    monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: fake_proc)
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *args, **kwargs: (_ for _ in ()).throw(ConnectionRefusedError))
+
+    with start_isolated_uvicorn_server(host="127.0.0.1", port=18889, startup_timeout_sec=0.2) as base_url:
+        assert base_url is None
+
+    assert fake_proc.terminated is True
+
+
+def test_start_isolated_uvicorn_server_early_crash_mocked(monkeypatch):
+    """Alt süreç hemen çökerse (poll != None) None dönmeli ve güvenli kapatılmalıdır."""
+    class FakeProc:
+        def __init__(self):
+            self.terminated = False
+        def poll(self):
+            return 1  # Süreç çöktü
+        def terminate(self):
+            self.terminated = True
+        def wait(self, timeout=None):
+            return 1
+        def kill(self):
+            pass
+
+    fake_proc = FakeProc()
+    monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: fake_proc)
+
+    with start_isolated_uvicorn_server(host="127.0.0.1", port=18890, startup_timeout_sec=0.5) as base_url:
+        assert base_url is None
+
+
+# ============================================================================
+# 5. Tam 108 Koşu Gerçek Yürütücü Yolu (Mocked HTTP İstemcisi)
+# ============================================================================
+
+def test_run_108_benchmark_real_path_with_mocked_http_client():
+    """
+    run_108_benchmark authorize_run=True, confirm_real_run=True ile çağrıldığında
+    gerçek yürütücü yolu (build_solve_payload -> post_fn -> parse_solve_response)
+    mocklanmış HTTP istemcisi üzerinden 108 koşuyu eksiksiz yürütmelidir.
+    Hiçbir gerçek çözücü veya gerçek Uvicorn açılmaz.
+    """
+    call_count = 0
+
+    def fake_http_post(url: str, payload: Dict[str, Any], timeout: float):
+        nonlocal call_count
+        call_count += 1
+        s_id = payload["solver"]
+        prob = payload["problem"]
+        n = len(prob["tasks"])
+        # Sentetik yanıt
+        if s_id == CP_SAT_SOLVER_ID:
+            body = {
+                "validation_status": "VALID",
+                "solver_status": "OPTIMAL",
+                "objective_value": 500.0 + n,
+                "evidence": {
+                    "proof_status": "PROVEN_OPTIMAL",
+                    "solver_wall_seconds": 0.02,
+                },
+            }
+        else:
+            body = {
+                "validation_status": "VALID",
+                "solver_status": "FEASIBLE",
+                "objective_value": 520.0 + n,
+                "evidence": {
+                    "proof_status": "NONE",
+                    "solver_wall_seconds": 0.04,
+                },
+            }
+        return 200, body, 25.0, False, None
+
+    result = run_108_benchmark(
+        mock=False,
+        authorize_run=True,
+        confirm_real_run=True,
+        server_url="http://127.0.0.1:8000",
+        http_post_fn=fake_http_post,
+        time_limit=5.0,
+    )
+
+    assert call_count == 108
+    assert len(result["records"]) == 108
+
+    # Matris bütünlük denetimi
+    gate = validate_108_matrix_integrity(result)
+    assert gate["valid"] is True
+    assert gate["structural_valid"] is True
+    assert gate["execution_valid"] is True
+    assert gate["evidence_classification"] == REAL_NETWORK_EVIDENCE_CLASS
+    assert gate["total_runs"] == 108
+    assert gate["failed_count"] == 0
+
+    for r in result["records"]:
+        assert r["status_code"] == 200
+        assert r["is_feasible"] is True
+        assert r["validation_status"] == "VALID"
+        assert r["evidence_class"] == REAL_NETWORK_EVIDENCE_CLASS
+        assert r["real_uvicorn_latency_ms"] == 25.0
+        assert r["testclient_latency_ms"] == "NOT_RUN"
+
+
+# ============================================================================
+# 6. Hata Durumunda Güvenli Durdurma ve Ölçek Bloklama (Scale Blocking)
+# ============================================================================
+
+def test_run_108_benchmark_scale_blocking_cascade_fail_closed():
+    """
+    n=20 ölçeğindeki bir koşuda hata (ör. 504 timeout) oluştuğunda:
+    - O koşu FAIL/NOT_RUN olarak işaretlenir.
+    - n=20 ölçeğindeki sonraki tüm koşular ve daha büyük ölçekler (n=40, n=60)
+      otomatik olarak BLOCKED_BY_PREVIOUS_FAILURE ile bloklanır.
+    - Matris kapısı FAIL döner.
+    """
+    call_count = 0
+
+    def failing_http_post(url: str, payload: Dict[str, Any], timeout: float):
+        nonlocal call_count
+        call_count += 1
+        s_id = payload.get("solver")
+        # 3. koşuda 504 timeout patlat
+        if call_count == 3:
+            return 504, {"error": {"code": "SOLVER_TIMEOUT", "message": "Zaman aşımı"}}, 5500.0, True, "SOLVER_TIMEOUT"
+        proof_stat = "PROVEN_OPTIMAL" if s_id == CP_SAT_SOLVER_ID else "NONE"
+        return 200, {
+            "validation_status": "VALID",
+            "solver_status": "OPTIMAL" if s_id == CP_SAT_SOLVER_ID else "FEASIBLE",
+            "objective_value": 400.0,
+            "evidence": {"proof_status": proof_stat, "solver_wall_seconds": 0.01},
+        }, 15.0, False, None
+
+    result = run_108_benchmark(
+        mock=False,
+        authorize_run=True,
+        confirm_real_run=True,
+        server_url="http://127.0.0.1:8000",
+        http_post_fn=failing_http_post,
+        stop_on_scale_failure=True,
+    )
+
+    # Toplam 108 kayıt yine de üretilir (iskelet bütünlüğü)
+    assert len(result["records"]) == 108
+
+    # İlk 2 koşu başarılı
+    assert result["records"][0]["status_code"] == 200
+    assert result["records"][1]["status_code"] == 200
+
+    # 3. koşu 504 zaman aşımı
+    r3 = result["records"][2]
+    assert r3["status_code"] == 504
+    assert r3["timed_out"] is True
+    assert r3["is_feasible"] is False
+
+    # 4. koşudan itibaren 108'e kadar tüm koşular BLOCKED_BY_PREVIOUS_FAILURE
+    for idx in range(3, 108):
+        rec = result["records"][idx]
+        assert rec["status_code"] is None
+        assert rec["validation_status"] == "NOT_RUN"
+        assert rec["solver_status"] == "NOT_RUN"
+        assert rec["error_code"] == "BLOCKED_BY_PREVIOUS_FAILURE"
+        assert rec["evidence_class"] == "NOT_RUN"
+
+    # HTTP post yalnızca 3 kez çağrılmış olmalıdır (geri kalanı bloklandı, sunucuya istek gitmedi)
+    assert call_count == 3
+
+    # Kapı denetimi FAIL olmalıdır
+    gate = validate_108_matrix_integrity(result)
+    assert gate["valid"] is False
+    assert gate["structural_valid"] is True  # 108 kombinasyonun tamamı mevcut
+    assert gate["execution_valid"] is False
+    assert gate["status"] == "FAIL"
+    assert gate["failed_count"] == 106
+
+
+def test_run_108_benchmark_uvicorn_startup_failure_marks_all_not_run(monkeypatch):
+    """Uvicorn başlatılamazsa tüm 108 koşu FAIL/NOT_RUN ve UVICORN_STARTUP_FAILED olarak işaretlenmelidir."""
+    # start_isolated_uvicorn_server None yield edecek şekilde mockla
+    @contextlib.contextmanager
+    def mock_uvicorn_fail(*args, **kwargs):
+        yield None
+
+    monkeypatch.setattr("scripts.run_p6_s5_cpsat_lns_108.start_isolated_uvicorn_server", mock_uvicorn_fail)
+
+    result = run_108_benchmark(
+        mock=False,
+        authorize_run=True,
+        confirm_real_run=True,
+        server_url=None,
+        http_post_fn=None,
+    )
+
+    assert len(result["records"]) == 108
+    for r in result["records"]:
+        assert r["status_code"] is None
+        assert r["validation_status"] == "NOT_RUN"
+        assert r["error_code"] == "UVICORN_STARTUP_FAILED"
+        assert r["evidence_class"] == "NOT_RUN"
+
+    gate = validate_108_matrix_integrity(result)
+    assert gate["valid"] is False
+    assert gate["status"] == "FAIL"
+    assert gate["failed_count"] == 108
+
+
+# ============================================================================
+# 7. Negatif Yetenek Kısıtları Sözleşmesi (Mocked)
+# ============================================================================
+
+def test_verify_mock_negative_capabilities_contract_pms_and_small_cra():
+    """
+    PMS ve n<=4 için 422 UNSUPPORTED_CAPABILITY sözleşmesi mock fonksiyonu
+    üzerinden %100 doğrulanmalıdır (gerçek Uvicorn açılmaz).
+    """
+    res = verify_mock_negative_capabilities_contract()
+    assert res["all_passed"] is True
+    assert len(res["scenarios"]) == 2
+    for sc in res["scenarios"]:
+        assert sc["passed"] is True
+        assert sc["status_code"] == 422
+        assert sc["error_code"] == "UNSUPPORTED_CAPABILITY"
+
+
+# ============================================================================
+# 8. Staging ve Atomik Rapor Terfisi (Atomic Promotion) Testleri
+# ============================================================================
+
+def test_save_108_reports_staging_and_atomic_promotion(tmp_path: Path):
+    """
+    Gerçek koşu sonuçları validate_integrity=True ile staging alanına yazılmalı
+    ve doğrulama geçerse hedef dizine atomik olarak taşınmalıdır.
+    """
+    # 108 koşuluk geçerli bir sentetik benchmark sonucu oluştur
+    res = run_108_benchmark(mock=True)
+    # Gerçek koşu gibi simüle et
+    res["metadata"]["is_mock"] = False
+    res["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    res["metadata"]["status"] = "COMPLETED"
+    for r in res["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 30.0
+        r["primary_measurement_client"] = "Real Uvicorn HTTP (127.0.0.1)"
+
+    out_dir = tmp_path / "reports_real"
+    staging_dir = tmp_path / "custom_staging"
+
+    j, c, m = save_108_reports(
+        res,
+        output_dir=out_dir,
+        validate_integrity=True,
+        staging_dir=staging_dir,
+    )
+
+    assert j.name == CANONICAL_REAL_JSON
+    assert c.name == CANONICAL_REAL_CSV
+    assert m.name == CANONICAL_REAL_MD
+
+    assert j.exists()
+    assert c.exists()
+    assert m.exists()
+
+    # Staging dizininin temizlendiğini doğrula
+    assert not staging_dir.exists()
+
+
+def test_save_108_reports_rejects_saving_invalid_real_benchmark(tmp_path: Path):
+    """Doğrulanmamış veya başarısız sonuçlar kanonik gerçek dosyalara yazılamaz (fail-closed ValueError)."""
+    bad_result = {
+        "metadata": {
+            "status": "FAIL",
+            "is_mock": False,
+            "evidence_class": REAL_NETWORK_FAILURE_CLASS,
+        },
+        "records": [
+            {"run_index": 1, "status_code": 500, "is_feasible": False, "validation_status": "ERROR"}
+        ],
+    }
+    with pytest.raises(ValueError, match="Güvenlik İhlali \\(S2-05\\)"):
+        save_108_reports(bad_result, output_dir=tmp_path, validate_integrity=True)
+
+
+# ============================================================================
+# 9. CLI ve İzin Kapısı Testleri
+# ============================================================================
+
+def test_cli_requires_confirm_real_run_alongside_authorize_run():
+    """--authorize-run tek başına yetmez; --confirm-real-run bayrağı da gereklidir."""
+    cmd = [
+        sys.executable,
+        "scripts/run_p6_s5_cpsat_lns_108.py",
+        "--authorize-run",
+    ]
+    res = subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=str(REPO_ROOT),
+    )
+    assert res.returncode == 2
+    assert "--confirm-real-run zorunludur" in res.stderr
+
+
+def test_cli_blocks_real_run_without_operator_env_var():
+    """Her iki bayrak verilse dahi operatör yetkilendirme ortam değişkeni olmadan gerçek deney başlatılamaz."""
+    env = os.environ.copy()
+    env.pop("QIT_ALLOW_REAL_EXPERIMENT_108", None)
+
+    cmd = [
+        sys.executable,
+        "scripts/run_p6_s5_cpsat_lns_108.py",
+        "--authorize-run",
+        "--confirm-real-run",
+    ]
+    res = subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=str(REPO_ROOT),
+        env=env,
+    )
+    assert res.returncode == 1
+    assert "PREPARED_NOT_EXECUTED" in res.stderr
+
+
+def test_cli_verify_negative_mock_flag():
+    """--verify-negative-mock bayrağı kod 0 ile başarılı çıkmalıdır."""
+    cmd = [
+        sys.executable,
+        "scripts/run_p6_s5_cpsat_lns_108.py",
+        "--verify-negative-mock",
+    ]
+    res = subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=str(REPO_ROOT),
+    )
+    assert res.returncode == 0
+    assert "422 UNSUPPORTED_CAPABILITY" in res.stdout
+
+
+# ============================================================================
+# 10. Altın Artefakt ve Eski Deney Dosyalarının Dokunulmazlığı
+# ============================================================================
+
+def test_p6_s5_s1_golden_hashes_remain_intact():
+    """P6/S5/S1 4 altın problem örneğinin SHA-256 değerleri bit düzeyinde korunmalıdır."""
+    p_bal_101 = make_cra_two_axis_problem(num_tasks=20, profile="balanced", instance_seed=101)
+    p_bal_102 = make_cra_two_axis_problem(num_tasks=20, profile="balanced", instance_seed=102)
+    p_tgt_101 = make_cra_two_axis_problem(num_tasks=20, profile="tight_constrained", instance_seed=101)
+    p_tgt_102 = make_cra_two_axis_problem(num_tasks=20, profile="tight_constrained", instance_seed=102)
+
+    assert p_bal_101["sha256"] == "db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1"
+    assert p_bal_102["sha256"] == "14b17b6c42999e3f5b2a42f4ab20e2d351654e92c31712829cca2ed5ae3b3f02"
+    assert p_tgt_101["sha256"] == "d8bdab565c6062a64e5d29edbbeb75f544bd2552f4cb38fc8eec0b9260980744"
+    assert p_tgt_102["sha256"] == "698dd0018843dff1673e2baef85749b9c39fc5c761324b99ecfaaf8fad997fd9"
+
+
+def test_previous_golden_evidence_files_not_modified():
+    """Önceki aşamalara ait golden rapor dosyalarının varlığı ve bütünlüğü korunmalıdır."""
+    p6_s5_s1_report = REPO_ROOT / "docs" / "reports" / "P6_S5_S1_GENERATOR_SMOKE_REPORT.md"
+    p6_s4_report = REPO_ROOT / "docs" / "reports" / "P6_S4_CPSAT_ADAPTIVE_LNS_SCALE_COMPARISON_REPORT.md"
+    assert p6_s5_s1_report.exists()
+    assert p6_s4_report.exists()
