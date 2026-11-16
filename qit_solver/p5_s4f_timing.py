@@ -209,6 +209,11 @@ def _execute_child_task_fair(spec: Dict[str, Any], out: Dict[str, Any]) -> None:
         s_max = calculate_s_max_fair(solver, wall_budget)
     steps = int(s_max)
     out["s_max_configured"] = steps
+    conservative_step_guard = bool(spec.get("conservative_step_guard", True))
+    safety_margin = float(spec.get("safety_margin", 1.15))
+    initial_step_estimate = spec.get("initial_step_estimate")
+    if initial_step_estimate is not None:
+        initial_step_estimate = float(initial_step_estimate)
 
     t0 = time.perf_counter()
     if solver == SOLVER_LNS_MATCHED:
@@ -222,6 +227,9 @@ def _execute_child_task_fair(spec: Dict[str, Any], out: Dict[str, Any]) -> None:
             solver_type="cp_sat",
             solver_config={"time_limit": ext.LNS_SUBSOLVER_TIME_LIMIT, "num_workers": 1, "seed": seed},
             wall_budget=wall_budget,  # WARN-01 Aktif Duvar Süresi Kontrolü
+            conservative_step_guard=conservative_step_guard,
+            safety_margin=safety_margin,
+            initial_step_estimate=initial_step_estimate,
         )
     else:  # SOLVER_LNS_QAOA
         res = run_decomposition_harness(
@@ -233,6 +241,9 @@ def _execute_child_task_fair(spec: Dict[str, Any], out: Dict[str, Any]) -> None:
             seed=seed,
             solver_config={"seed": seed},
             wall_budget=wall_budget,  # WARN-02 Aktif Duvar Süresi Kontrolü
+            conservative_step_guard=conservative_step_guard,
+            safety_margin=safety_margin,
+            initial_step_estimate=initial_step_estimate,
         )
     solve_sec = time.perf_counter() - t0
     out["solve_seconds"] = solve_sec
@@ -279,6 +290,8 @@ def _execute_child_task_fair(spec: Dict[str, Any], out: Dict[str, Any]) -> None:
         step_budget_exhausted=step_cap_exhausted,
         early_stopping_by_step_cap=early_stopped,
         budget_overshoot_seconds=res.budget_overshoot_seconds,
+        stopped_by_conservative_guard=res.stopped_by_conservative_guard,
+        last_step_estimate_seconds=res.last_step_estimate_seconds,
         cost_at_wall={
             "cost": cost_w,
             "steps": steps_w,
@@ -293,6 +306,8 @@ def _execute_child_task_fair(spec: Dict[str, Any], out: Dict[str, Any]) -> None:
             "used_time_at_wall": time_w,
             "budget_overshoot_seconds": res.budget_overshoot_seconds,
             "stopped_by_wall_budget": stopped_by_wall,
+            "stopped_by_conservative_guard": res.stopped_by_conservative_guard,
+            "last_step_estimate_seconds": res.last_step_estimate_seconds,
             "early_stopping_by_step_cap": early_stopped,
             "subsolver_type": "cp_sat" if solver == SOLVER_LNS_MATCHED else "qaoa_simulator_cpu",
         },

@@ -30,7 +30,7 @@ Bu dosyayı projede çalışan ajanlar günceller. Yalnızca gerçekten açık v
 
 ## Yol haritası
 
-- [ ] P5 Hibrit Karşılaştırma Hattı: P5/S1–S4-g tamamlandı ve merge edildi (PR #177–#183); P5/S4-h düzeltilmiş ana deney (PR #184) yürütüldü; P5/S4-i bağımsız bilimsel denetimi tamamlandı (PR #184 HEAD SHA `515edc0` denetlendi; 828 VALID, 0 timeout, %27.5 tasarruf ve 18 hücre istatistiği bağımsız doğrulandı; PASS_WITH_WARNINGS; Issue #166 açık; PR incelemesinde).
+- [ ] P5 Hibrit Karşılaştırma Hattı: P5/S1–S4-g tamamlandı ve merge edildi (PR #177–#183); P5/S4-h düzeltilmiş ana deney (PR #184) yürütüldü; P5/S4-i bağımsız bilimsel denetimi (PR #185) tamamlandı; P5/S4-j muhafazakâr süre durdurma mekanizması (`qit_solver/decomposition.py`, `qit_solver/p5_s4f_timing.py`, `tests/test_p5_s4j_timing_guard.py`, `docs/p5/S4J_TIMING_GUARD_REPORT.md`) tamamlandı (3s/10s bütçelerinde QAOA tek adım simülasyon aşımı +0.893s'den 0.0000s'ye indirildi; 7 yeni birim testi PASS; PR incelemesinde; Issue #166 açık; Issue #66 açık).
 - [ ] P4 Yol Haritası: Üretim Çizelgeleme Kapsamlı Doğrulama ve Pilot Olgunlaştırma (P4/S0–S4; Issue #84, Issue #86)
 - [ ] Solver MVP Pilot Dağıtım Hazırlığı ve Saha Denetimi (P2-B — S1, S2, S3 tamamlandı ve merge edildi; kontrollü yerel pilot READY; üretim hazırlığı onaylanmadı / Issue #66 OPEN)
 - [ ] M3 İleri Araştırma Hattı: Kurumsal Güvenlik Denetimi ve G-M3-4B Karar Kapısı (M3)
