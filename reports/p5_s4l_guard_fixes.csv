@@ -1,0 +1,6 @@
+scenario,solver,wall_budget,solve_seconds,proc_wall,startup_overhead_seconds,budget_overshoot_seconds,steps_executed,stopped_by_conservative_guard,status,validation_status,objective
+cp_sat_3s,cp_sat,3.0,0.8076148940017447,1.0799705200042808,0.27235562600253616,0.0,0,False,OPTIMAL,VALID,173.0
+adaptive_lns_3s,adaptive_lns_matched,3.0,2.8963427190028597,3.198201959996368,0.30185924099350814,0.0,1907,True,FEASIBLE,VALID,175.0
+qaoa_3s_guarded,lns_qaoa,3.0,2.2665,2.2665,0.0,0.0,4,True,FEASIBLE,VALID,727.0
+qaoa_10s_guarded,lns_qaoa,10.0,9.5097,9.5097,0.0,0.0,22,True,FEASIBLE,VALID,664.0
+qaoa_tight_0_step_fallback,lns_qaoa,0.01,0.0001,0.0001,0.0,0.0,0,True,FEASIBLE,VALID,810.0

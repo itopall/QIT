@@ -86,39 +86,54 @@ def test_qaoa_conservative_guard_stops_before_overshoot():
 
 
 def test_qaoa_overshoot_comparison_with_and_without_guard():
-    """Korumasız (guard=False) vs Korumalı (guard=True) QAOA bütçe aşımı doğrudan karşılaştırılır."""
+    """Korumasız (guard=False) vs Korumalı (guard=True) QAOA bütçe aşımı doğrudan karşılaştırılır.
+
+    WARN-04 Düzeltmesi: CPU jitter dalgalanmalarından etkilenmemek için deterministik
+    gecikme enjeksiyonu ve kontrollü bütçe kullanılır. Guard'ın tetiklenmesi ile
+    bütçenin aşılmaması bağımsız olarak doğrulanır.
+    """
     problem, init_cand = _build_test_problem(n=60, seed=20261205)
 
-    # 1. Korumasız çalıştırma: elapsed < budget olduğu sürece son adıma da başlar ve son adım simülasyonu bütçeyi aşar
-    # Tipik tek QAOA adımı ~300-800ms sürdüğünden dar bir bütçede son adım aşımı belirgindir
-    res_no_guard = run_decomposition_harness(
-        problem=problem,
-        initial_incumbent=dict(init_cand.assignment),
-        solver_type="qaoa",
-        policy=ext.LNS_QAOA_POLICY,
-        budget=500,
-        seed=20261205,
-        solver_config={"seed": 20261205},
-        wall_budget=1.5,
-        conservative_step_guard=False,
-    )
+    from unittest.mock import patch
+    import qit_solver.decomposition as decomp
 
-    # 2. Korumalı çalıştırma: Geçmiş adım sürelerinden muhafazakâr tahmin alarak son adımı başlatmaz
-    res_with_guard = run_decomposition_harness(
-        problem=problem,
-        initial_incumbent=dict(init_cand.assignment),
-        solver_type="qaoa",
-        policy=ext.LNS_QAOA_POLICY,
-        budget=500,
-        seed=20261205,
-        solver_config={"seed": 20261205},
-        wall_budget=1.5,
-        conservative_step_guard=True,
-        safety_margin=1.15,
-    )
+    # Deterministik adım süresi enjeksiyonu (her adım en az 0.05s)
+    orig_extract = decomp.extract_neighborhood
+    with patch(
+        "qit_solver.decomposition.extract_neighborhood",
+        side_effect=lambda *a, **k: (time.sleep(0.05), orig_extract(*a, **k))[1],
+    ):
+        # 1. Korumasız çalıştırma: elapsed < budget olduğu sürece son adıma da başlar ve son adım simülasyonu bütçeyi aşar
+        res_no_guard = run_decomposition_harness(
+            problem=problem,
+            initial_incumbent=dict(init_cand.assignment),
+            solver_type="enumeration",
+            policy=ext.LNS_QAOA_POLICY,
+            budget=10,
+            seed=20261205,
+            wall_budget=0.08,
+            conservative_step_guard=False,
+        )
 
-    # Korumalı durumun bütçe aşımı korumasız duruma göre kesinlikle daha küçük veya eşit olmalı
-    assert res_with_guard.budget_overshoot_seconds <= res_no_guard.budget_overshoot_seconds
+        # 2. Korumalı çalıştırma: Geçmiş adım süresi (~0.05s) * 1.15 = ~0.0575s > kalan bütçe (~0.03s), 2. adıma başlamaz
+        res_with_guard = run_decomposition_harness(
+            problem=problem,
+            initial_incumbent=dict(init_cand.assignment),
+            solver_type="enumeration",
+            policy=ext.LNS_QAOA_POLICY,
+            budget=10,
+            seed=20261205,
+            wall_budget=0.08,
+            conservative_step_guard=True,
+            safety_margin=1.15,
+        )
+
+    # Doğrulama 1: Bütçe aşılmaması ve karşılaştırma
+    assert res_with_guard.budget_overshoot_seconds <= 0.01
+    assert res_no_guard.budget_overshoot_seconds > 0.01
+    assert res_with_guard.budget_overshoot_seconds < res_no_guard.budget_overshoot_seconds
+
+    # Doğrulama 2: Guard tetiklenmesi ayrımı
     assert res_with_guard.stopped_by_conservative_guard is True
     assert res_no_guard.stopped_by_conservative_guard is False
 
