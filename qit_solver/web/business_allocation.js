@@ -322,6 +322,7 @@
     clearCellErrors();
     // Temel girdi değişti: önceki temel çözüm ve tüm what-if durumu bu bağlamda geçersizdir.
     invalidateBaselineResult();
+    updateP2ALnsOption();
     if (hadInflight) setBusy(false);
     if (reason) {
       setStatus(reason);
@@ -398,6 +399,20 @@
     modifiedCells.clear();
     if ($('p2a-editor-container')) $('p2a-editor-container').hidden = true;
     updateModifiedBadge();
+  }
+
+  function updateP2ALnsOption() {
+    const opt = $('p2a-solver-select')?.querySelector('[value=adaptive_lns]');
+    if (!opt) return;
+    const taskCount = lastImportData?.counts?.tasks ?? lastImportData?.canonical_problem?.tasks?.length ?? currentTables?.tasks?.length ?? 0;
+    if (taskCount > 0 && taskCount <= 4) {
+      opt.disabled = true;
+      opt.textContent = 'Adaptive LNS (Desteklenmez: n ≤ 4 görev)';
+      if ($('p2a-solver-select').value === 'adaptive_lns') $('p2a-solver-select').value = 'auto';
+    } else {
+      opt.disabled = false;
+      opt.textContent = 'Adaptive LNS (Büyük Komşuluk Sezgisel)';
+    }
   }
 
   function readSolverOptions() {
@@ -1112,6 +1127,18 @@
       return;
     }
 
+    const solver = opts.solver || 'auto';
+    const taskCount = currentTables?.tasks?.length ?? whatifImportData?.counts?.tasks ?? 0;
+    if ((solver === 'adaptive_lns' || solver === 'adaptive_lns_matched') && taskCount > 0 && taskCount <= 4) {
+      renderError(422, {
+        code: 'UNSUPPORTED_CAPABILITY',
+        message: 'Adaptive LNS yalnızca n > 4 görevli kaynak atama problemlerinde desteklenir (k=4 ayrışımı); senaryoda ' + taskCount + ' görev var.',
+        details: {}
+      });
+      setStatus('Adaptive LNS n ≤ 4 görevli problemlerde desteklenmez.', true);
+      return;
+    }
+
     if (activeWhatIfSolveController) {
       activeWhatIfSolveController.abort();
     }
@@ -1474,6 +1501,7 @@
       lastImportData = data;
       lastValidatedSnapshot = snapshot;
       renderValidationPreview(data);
+      updateP2ALnsOption();
       $('p2a-solve-btn').disabled = false;
       setStatus('Veri doğrulama başarılı. Optimizasyonu başlatabilirsiniz.');
     } catch (err) {
@@ -1507,6 +1535,18 @@
     const currentSnapshot = captureInputSnapshot();
     if (!isSnapshotEqual(currentSnapshot, lastValidatedSnapshot)) {
       invalidateValidation('Girdi dosyaları veya çözücü parametreleri doğrulama sonrasında değişti. Lütfen önce yeniden doğrulayın.');
+      return;
+    }
+
+    const solver = $('p2a-solver-select')?.value || 'auto';
+    const taskCount = lastImportData?.counts?.tasks ?? lastImportData?.canonical_problem?.tasks?.length ?? 0;
+    if ((solver === 'adaptive_lns' || solver === 'adaptive_lns_matched') && taskCount > 0 && taskCount <= 4) {
+      renderError(422, {
+        code: 'UNSUPPORTED_CAPABILITY',
+        message: 'Adaptive LNS yalnızca n > 4 görevli kaynak atama problemlerinde desteklenir (k=4 ayrışımı); veride ' + taskCount + ' görev var.',
+        details: {}
+      });
+      setStatus('Adaptive LNS n ≤ 4 görevli problemlerde desteklenmez.', true);
       return;
     }
 
@@ -1627,6 +1667,7 @@
     modifiedCells.clear();
     renderTableEditor();
     bumpScenarioRevision();
+    updateP2ALnsOption();
 
     setStatus('Örnek veri (minimal-sample.json) yüklendi. Veriyi Doğrula düğmesine basın.');
     $('p2a-solve-btn').disabled = true;
@@ -1648,6 +1689,7 @@
     // epoch/revizyonu artırdı ve baselineResult'ı düşürdü.
     clearEditorTables();
     invalidateBaselineResult();
+    updateP2ALnsOption();
 
     setBusy(false);
   }
@@ -1702,6 +1744,7 @@
     $('p2a-time-limit')?.addEventListener('input', () => {
       invalidateValidation('Süre sınırı değiştirildi. Lütfen veriyi yeniden doğrulayın.');
     });
+    updateP2ALnsOption();
   }
 
   if (document.readyState === 'loading') {
@@ -1712,6 +1755,7 @@
 
   // Export minimal namespace for browser tests
   window.QITBusinessAllocationUI = {
+    updateP2ALnsOption,
     handleValidate,
     handleSolve,
     handleLoadExample,

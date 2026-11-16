@@ -3,7 +3,7 @@
 - **Görev:** P6/S2 Adaptive LNS (Matched) Motorunun HTTP API ve Web UI Entegrasyonu
 - **Tarih:** 2026-11-16
 - **Geliştirici Ajan:** Antigravity (Advanced Agentic Coding)
-- **Taban Commit SHA:** `8202964d4b1a415ff68f44ff53e5e49fef90ee10` (`origin/main` — PR #191 merge sonrası)
+- **Taban Commit SHA:** `820296402d4d441d1ab263b16f3d7934e2e512a0` (`origin/main` — PR #191 merge sonrası)
 - **İlişkili Kayıtlar:** [Issue #66](https://github.com/itopall/QIT/issues/66) (Solver MVP pilot kapısı — **OPEN**), [Issue #166](https://github.com/itopall/QIT/issues/166) (P5 Kıyaslama ve Karar Planı — **OPEN**)
 - **Referans Dokümanlar:**
   - [`AGENTS.md`](../../AGENTS.md) (Ajan çalışma protokolü ve korunan ağaç kuralları)
@@ -55,10 +55,16 @@
   - `#p2a-solver-select` (P2-A İş Modülü Kaynak Tahsisi) menüsüne `<option value="adaptive_lns">` eklenmiştir.
   - `#solver` (Teknik Çözücü Seçimi) menüsüne `<option value="adaptive_lns">` eklenmiştir.
   - `#json-solver` (JSON Problem Çözücü) menüsüne `<option value="adaptive_lns">` eklenmiştir.
-- `qit_solver/web/app.js`:
+- `qit_solver/web/app.js` (Teknik Arayüz Akışı):
   - `solvers` haritasına `adaptive_lns: 'Adaptive LNS'` ve `adaptive_lns_matched: 'Adaptive LNS (Matched)'` eklenmiştir.
-  - `updateLnsOption()` fonksiyonu ile problem tipi Çizelgeleme (`parallel_machine_scheduling`) olduğunda `#solver` menüsündeki `adaptive_lns` seçeneği `disabled=true` yapılır ve metni `'Adaptive LNS (Çizelgelemede Desteklenmez)'` olarak güncellenir. Kullanıcı bunu seçmişse otomatik olarak `auto` seçeneğine geri alınır.
+  - `updateLnsOption()` fonksiyonu ile problem tipi Çizelgeleme (`parallel_machine_scheduling`) olduğunda `#solver` menüsündeki `adaptive_lns` seçeneği `disabled=true` yapılır ve metni `'Adaptive LNS (Çizelgelemede Desteklenmez)'` olarak güncellenir; $n \le 4$ görevli kaynak atama problemlerinde de `disabled=true` yapılır ve metni `'Adaptive LNS (Desteklenmez: n ≤ 4 görev)'` olarak güncellenir. Kullanıcı bunu seçmişse otomatik olarak `auto` seçeneğine geri alınır. `solve()` fonksiyonunda da fail-closed kontrol yer alır.
   - `solverExplanation()` fonksiyonuna Adaptive LNS için açıklayıcı metin eklenmiştir: *"Adaptive LNS: QIT büyük komşuluk arama sezgiseli kullandı. Çözüm geçerlidir ancak global optimum olduğu kanıtlanmamıştır."*
+- `qit_solver/web/business_allocation.js` (P2-A İş Akışı):
+  - `updateP2ALnsOption()` fonksiyonu ile içe aktarılan veya düzenlenen tabloda görev sayısı $n \le 4$ olduğunda `#p2a-solver-select` menüsündeki `adaptive_lns` seçeneği `disabled=true` yapılır ve metni `'Adaptive LNS (Desteklenmez: n ≤ 4 görev)'` olarak gösterilir.
+  - `handleSolve()` ve `handleWhatIfSolve()` işleyicilerinde $n \le 4$ durumunda çözüm engellenir ve kullanıcıya açık hata mesajı sunulur.
+- `qit_solver/web/json_solve.js` (JSON Akışı):
+  - `updateJsonLnsOption()` fonksiyonu ile JSON metninde çizelgeleme veya $n \le 4$ görev tespit edildiğinde `#json-solver` menüsündeki `adaptive_lns` seçeneği `disabled=true` yapılır ve uygun uyarı metni gösterilir.
+  - `solveJson()` fonksiyonunda $n \le 4$ görevli problemlerde doğrudan fail-closed engelleme sağlanır.
 
 ---
 
@@ -67,7 +73,7 @@
 Entegrasyon, hem yeni yazılan amaca özel deterministik testlerle hem de mevcut tüm sistem testleriyle katı şekilde doğrulanmıştır.
 
 ### 2.1 Yeni Deterministik Test Paketi (`tests/test_p6_s2_adaptive_lns.py`)
-14 adet deterministik test senaryosu uygulanmıştır:
+15 adet deterministik test senaryosu uygulanmıştır:
 1. `test_p6_s2_capabilities`: `/v1/capabilities` çıktısında Adaptive LNS yalnızca CRA altında listelenir, PMS altında listelenmez (**PASSED**).
 2. `test_p6_s2_solve_valid_cra`: $n=6$ görevli CRA probleminde HTTP 200, `validation_status="VALID"`, `solver_status="FEASIBLE"`, `evidence_class="VALIDATED_FEASIBLE_HEURISTIC"`, `proof_status="NONE"` (**PASSED**).
 3. `test_p6_s2_solve_matched_alias`: `adaptive_lns_matched` alias'ı ile çözümün sorunsuz çalıştığı (**PASSED**).
@@ -75,15 +81,16 @@ Entegrasyon, hem yeni yazılan amaca özel deterministik testlerle hem de mevcut
 5. `test_p6_s2_negative_small_cra_problem`: $n \le 4$ görevli küçük problemlerde $k=4$ gereği HTTP 422 `UNSUPPORTED_CAPABILITY` dönüldüğü (**PASSED**).
 6-11. `test_p6_s2_negative_config_validation`: Geçersiz `time_limit`, `budget`, `mode` ve `policy` değerlerinde HTTP 400 `INVALID_REQUEST` dönüldüğü (**PASSED**, 6 parametrik test).
 12. `test_p6_s2_business_allocation_api`: `/v1/business/allocation/solve` uç noktasında P2-A kaynak atama veri setiyle HTTP 200, `is_feasible=True`, `solver_status="FEASIBLE"` (**PASSED**).
-13. `test_p6_s2_anti_elevation_and_proof_tamper`: Çözücü çıktısının ve minting fonksiyonunun `AdaptiveLNSAdapter` için asla `PROVEN_OPTIMAL` üretmediği, sahte `OPTIMAL` durumu iddia edilse dahi proof üretilmediği (**PASSED**).
-14. `test_p6_s2_web_ui_options`: Web UI HTML ve JS dosyalarında çözücü tanımlarının ve çizelgeleme devre dışı bırakma kurallarının eksiksiz yer aldığı (**PASSED**).
+13. `test_p6_s2_business_allocation_small_n_rejected`: `/v1/business/allocation/solve` uç noktasında $n \le 4$ probleminde HTTP 422 `UNSUPPORTED_CAPABILITY` dönüldüğü (**PASSED**).
+14. `test_p6_s2_anti_elevation_and_proof_tamper`: Çözücü çıktısının ve minting fonksiyonunun `AdaptiveLNSAdapter` için asla `PROVEN_OPTIMAL` üretmediği, sahte `OPTIMAL` durumu iddia edilse dahi proof üretilmediği (**PASSED**).
+15. `test_p6_s2_web_ui_options`: Web UI HTML ve JS (`app.js`, `business_allocation.js`, `json_solve.js`) dosyalarında çözücü tanımlarının ve $n \le 4$ / çizelgeleme devre dışı bırakma kurallarının eksiksiz yer aldığı (**PASSED**).
 
 ### 2.2 Sistem Regresyon Testleri
 Yeni test paketi ve etkilenen tüm temel modüller birlikte çalıştırılmıştır:
 ```
 python3 -m pytest -q tests/test_p6_s2_adaptive_lns.py tests/test_api.py tests/test_p6_s1_pilot_readiness_audit.py tests/test_business_api.py tests/test_p2a_s3_web_unit.py tests/test_scheduling.py tests/test_http_worker_reliability.py
 ```
-**Sonuç:** **123 testin tamamı BAŞARILI (123 passed, 1 warning, 30.92s)**.
+**Sonuç:** **124 testin tamamı BAŞARILI (124 passed, 1 warning)**.
 
 ---
 
@@ -98,12 +105,14 @@ python3 -m pytest -q tests/test_p6_s2_adaptive_lns.py tests/test_api.py tests/te
 | `qit_solver/service.py` | Değiştirildi | `solve()` ve `solve_competition()` içinde `adaptive_lns_config` parametre yönlendirmesi |
 | `qit_solver/http_worker.py` | Değiştirildi | Alt-süreç işçisine `adaptive_lns` yapılandırma aktarımı |
 | `qit_solver/http_execution.py` | Değiştirildi | İşçi yürütme zarfında `adaptive_lns` alanının taşınması |
-| `qit_solver/api.py` | Değiştirildi | Uç noktalara `adaptive_lns` parametresi, `_adaptive_lns_config` doğrulayıcısı ve `_execute` entegrasyonu |
+| `qit_solver/api.py` | Değiştirildi | Uç noktalara `adaptive_lns` parametresi, `_adaptive_lns_config` doğrulayıcısı, `_solve_options` ile P2-A ve doğrudan API'lerde 422 `UNSUPPORTED_CAPABILITY` kontrolü |
 | `qit_solver/web/index.html` | Değiştirildi | `#p2a-solver-select`, `#solver` ve `#json-solver` menülerine `adaptive_lns` seçeneği |
-| `qit_solver/web/app.js` | Değiştirildi | Çözücü etiketleri, `updateLnsOption()` ile çizelgelemede devre dışı bırakma ve açıklama metni |
+| `qit_solver/web/app.js` | Değiştirildi | Teknik arayüz akışında $n \le 4$ ve çizelgeleme kısıtları, `updateLnsOption()` ve açıklama metni |
+| `qit_solver/web/business_allocation.js` | Değiştirildi | P2-A iş akışında $n \le 4$ kısıtı ve `updateP2ALnsOption()` ile devre dışı bırakma |
+| `qit_solver/web/json_solve.js` | Değiştirildi | JSON akışında $n \le 4$ kısıtı ve `updateJsonLnsOption()` ile devre dışı bırakma |
 | `tests/test_api.py` | Değiştirildi | Yetenekler testinde CRA listesine `adaptive_lns` ve `adaptive_lns_matched` eklenmesi |
 | `tests/test_p6_s1_pilot_readiness_audit.py` | Değiştirildi | Desteklenmeyen çözücü testinde `lns_qaoa` kullanılarak pilot dışlama kontrolü yapılması |
-| `tests/test_p6_s2_adaptive_lns.py` | Eklendi | 14 senaryolu yeni P6/S2 entegrasyon ve anti-elevation test paketi |
+| `tests/test_p6_s2_adaptive_lns.py` | Eklendi | 15 senaryolu yeni P6/S2 entegrasyon ve anti-elevation test paketi |
 | `docs/reports/P6_S2_ADAPTIVE_LNS_INTEGRATION_REPORT.md` | Eklendi | P6/S2 teknik ve mimari entegrasyon raporu |
 | `reports/p6_s2_adaptive_lns_integration.md` | Eklendi | P6/S2 test ve doğrulama özeti |
 | `reports/p6_s2_adaptive_lns_integration.json` | Eklendi | Makine tarafından okunabilir test kanıt verisi |

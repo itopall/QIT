@@ -3,7 +3,7 @@
   "name": "Adaptive LNS (Matched) HTTP API and Web UI Integration",
   "timestamp": "2026-11-16T18:35:00+03:00",
   "status": "COMPLETED",
-  "base_sha": "8202964d4b1a415ff68f44ff53e5e49fef90ee10",
+  "base_sha": "820296402d4d441d1ab263b16f3d7934e2e512a0",
   "related_issues": [66, 166],
   "solvers_added": ["adaptive_lns", "adaptive_lns_matched"],
   "supported_family": ["constrained_resource_allocation"],
@@ -21,11 +21,11 @@
   },
   "test_results": {
     "suite": "tests/test_p6_s2_adaptive_lns.py",
-    "tests_total": 14,
-    "tests_passed": 14,
+    "tests_total": 15,
+    "tests_passed": 15,
     "tests_failed": 0,
-    "regression_tests_total": 123,
-    "regression_tests_passed": 123,
+    "regression_tests_total": 124,
+    "regression_tests_passed": 124,
     "regression_tests_failed": 0
   }
 }

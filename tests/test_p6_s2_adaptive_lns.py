@@ -257,15 +257,64 @@ def test_p6_s2_anti_elevation_and_proof_tamper():
     assert proof_status(problem, result, report) != PROVEN_OPTIMAL
 
 
+def test_p6_s2_business_allocation_small_n_rejected(client: TestClient):
+    """Test 6b: Business API üzerinden solver=adaptive_lns ile n <= 4 problemi HTTP 422 UNSUPPORTED_CAPABILITY ile reddedilmeli."""
+    small_p2a = {
+        "resources": [
+            {"resource_id": "res_1", "capacity": 5, "skills": "python", "min_workload": 0, "max_workload": 5},
+        ],
+        "tasks": [
+            {"task_id": f"task_{i}", "workload": 1, "required_skills": "python", "allow_drop": False, "eligible_resources": "res_1"}
+            for i in range(1, 4)  # 3 tasks <= 4
+        ],
+        "costs": [
+            {"task_id": f"task_{i}", "resource_id": "res_1", "cost": float(i)} for i in range(1, 4)
+        ],
+        "metadata": {
+            "schema_version": "QITBusinessIngestionV1",
+            "problem_id": "p2a-small-test",
+            "drop_enabled": False,
+        },
+    }
+    body = {
+        "data": small_p2a,
+        "solver": ADAPTIVE_LNS_SOLVER_ID,
+    }
+    resp = client.post("/v1/business/allocation/solve", json=body)
+    assert resp.status_code == 422, resp.text
+    err = resp.json()["error"]
+    assert err["code"] == "UNSUPPORTED_CAPABILITY"
+    assert "Adaptive LNS requires n_tasks > 4" in err["message"]
+
+
 def test_p6_s2_web_ui_options():
-    """Test 8: Web UI index.html ve app.js içeriğinde Adaptive LNS seçenekleri mevcut olmalı."""
-    index_html = Path(__file__).resolve().parent.parent / "qit_solver" / "web" / "index.html"
-    app_js = Path(__file__).resolve().parent.parent / "qit_solver" / "web" / "app.js"
+    """Test 8: Web UI index.html ve app.js/business_allocation.js/json_solve.js dosyalarında n<=4 kısıtı ve devre dışı bırakma kontrolleri mevcut olmalı."""
+    web_dir = Path(__file__).resolve().parent.parent / "qit_solver" / "web"
+    index_html = web_dir / "index.html"
+    app_js = web_dir / "app.js"
+    business_js = web_dir / "business_allocation.js"
+    json_js = web_dir / "json_solve.js"
 
     html_content = index_html.read_text(encoding="utf-8")
     assert html_content.count('value="adaptive_lns"') == 3
 
-    js_content = app_js.read_text(encoding="utf-8")
-    assert "adaptive_lns" in js_content
-    assert "updateLnsOption" in js_content
-    assert "opt.disabled = true" in js_content or "opt.disabled=true" in js_content
+    # Teknik Arayüz Akışı (app.js)
+    app_content = app_js.read_text(encoding="utf-8")
+    assert "adaptive_lns" in app_content
+    assert "updateLnsOption" in app_content
+    assert "nTasks<=4" in app_content or "nTasks <= 4" in app_content
+    assert "opt.disabled=true" in app_content or "opt.disabled = true" in app_content
+
+    # P2-A İş Akışı (business_allocation.js)
+    biz_content = business_js.read_text(encoding="utf-8")
+    assert "adaptive_lns" in biz_content
+    assert "updateP2ALnsOption" in biz_content
+    assert "taskCount <= 4" in biz_content or "taskCount<=4" in biz_content
+    assert "opt.disabled = true" in biz_content or "opt.disabled=true" in biz_content
+
+    # JSON Akışı (json_solve.js)
+    json_content = json_js.read_text(encoding="utf-8")
+    assert "adaptive_lns" in json_content
+    assert "updateJsonLnsOption" in json_content
+    assert "tasks.length <= 4" in json_content or "tasks.length<=4" in json_content
+    assert "opt.disabled = true" in json_content or "opt.disabled=true" in json_content

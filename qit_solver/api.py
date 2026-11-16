@@ -1361,10 +1361,19 @@ async def _parse_p2a_request(request: Request) -> tuple[Any, dict[str, Any]]:
         if "data" in body and any(k in body for k in ("resources", "tasks", "costs", "metadata")):
             raise APIError("CONFLICTING_INPUTS", "Hem 'data' nesnesi hem de üst düzey tablo alanları birlikte belirtilemez.", 400)
 
+        solver_id = body.get("solver", AUTO_SOLVER_ID)
+        if not isinstance(solver_id, str) or solver_id not in SUPPORTED_SOLVER_IDS:
+            raise APIError("UNSUPPORTED_SOLVER", f"Unsupported solver {solver_id!r}", 422)
+        cp_sat = body.get("cp_sat")
+        if cp_sat is not None:
+            cp_sat = _cp_sat_config(cp_sat)
+        adaptive_lns = body.get("adaptive_lns")
+        if adaptive_lns is not None:
+            adaptive_lns = _adaptive_lns_config(adaptive_lns)
         solver_options = {
-            "solver": body.get("solver", AUTO_SOLVER_ID),
-            "cp_sat": body.get("cp_sat"),
-            "adaptive_lns": body.get("adaptive_lns"),
+            "solver": solver_id,
+            "cp_sat": cp_sat,
+            "adaptive_lns": adaptive_lns,
         }
         if "data" in body and isinstance(body["data"], (dict, str)):
             source = body["data"]
@@ -1389,6 +1398,8 @@ async def _parse_p2a_request(request: Request) -> tuple[Any, dict[str, Any]]:
                 raise APIError("INVALID_IMPORT", "Formda yinelenen alanlar kabul edilmez.", 400)
 
             solver_id = form.get("solver") or AUTO_SOLVER_ID
+            if str(solver_id) not in SUPPORTED_SOLVER_IDS:
+                raise APIError("UNSUPPORTED_SOLVER", f"Unsupported solver {solver_id!r}", 422)
             cp_sat_config: dict[str, Any] = {}
             if form.get("cp_sat_time_limit"):
                 try:
@@ -1500,9 +1511,10 @@ async def business_allocation_solve(request: Request) -> JSONResponse:
     except P2AIngestionError as exc:
         return _handle_p2a_error(exc)
 
-    solver_id = solver_opts.get("solver", AUTO_SOLVER_ID)
-    cp_sat = solver_opts.get("cp_sat")
-    adaptive_lns = solver_opts.get("adaptive_lns")
+    options = _solve_options(solver_opts, problem)
+    solver_id = options["solver_id"]
+    cp_sat = options["cp_sat_config"]
+    adaptive_lns = options.get("adaptive_lns_config")
 
     try:
         # Execute solving inside isolated subprocess with RLIMIT_AS and timeout boundaries
