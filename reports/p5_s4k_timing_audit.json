@@ -1,0 +1,227 @@
+{
+  "schema_version": "p5_s4k.v1",
+  "audit_timestamp": 1794825341.1418166,
+  "audit_wall_seconds": 0.5505661329953,
+  "pr_audited": 186,
+  "head_sha_audited": "2260b4e847ad9f83979a6dfca54806d0c0c5080f",
+  "base_sha_audited": "579b0e3bcc89ad02c1e0e035d40b4633ae4f4b75",
+  "final_verdict": "PASS_WITH_WARNINGS",
+  "verdicts": {
+    "artifacts_integrity": "PASS",
+    "edge_cases_and_boundaries": "PASS",
+    "counter_examples_reproduced": "PASS",
+    "deterministic_qaoa_guard_comparison": "PASS",
+    "telemetry_and_solver_separation": "PASS",
+    "seed_determinism_and_fallback": "PASS"
+  },
+  "evidence": {
+    "artifacts_check": {
+      "verdict": "PASS",
+      "json_runs": 8,
+      "csv_runs": 8,
+      "file_shas": {
+        "json": "56f20a910301c78f55aee10e8f2c09ac4f9b81a5a79878f35a140bfc8e42c4f4",
+        "csv": "10ae2ee41d8b49ac339652ba8d2b1be1ebdbeb8e083dbc6ac2e9775a0aae753d",
+        "md": "7ed0fadb002abcef5e1cf0a8c29aa360480843bf466489951f1e45802ce6ed47",
+        "report": "12d89fa6b8bf555776a8369af2a102c12c1cd2f4e6e001b281eb8235d2706fac",
+        "smoke_script": "45417de40e23761a8223a7055128ec5b8078168c3848e253c7bb68a0fad63fc0",
+        "test_file": "e77fe067b7f927c3eb15fadb18bb6aa19e64c522cca8013a57ef40590354613a"
+      }
+    },
+    "edge_cases": {
+      "edge_case_initial_estimate_blocks": {
+        "steps": 0,
+        "stopped_by_conservative_guard": true,
+        "validation": "VALID",
+        "pass": true
+      },
+      "counter_example_1_initial_step_overshoot": {
+        "description": "initial_step_estimate=None iken bütçe ilk adımdan küçükse kaçınılmaz ilk adım aşımı",
+        "wall_budget_seconds": 0.01,
+        "total_wall_clock_seconds": 0.041238985999370925,
+        "budget_overshoot_seconds": 0.031237669996917246,
+        "steps_executed": 1,
+        "stopped_by_wall_budget": true,
+        "stopped_by_conservative_guard": false,
+        "is_overshoot_present": true
+      },
+      "counter_example_2_step_spike_overshoot": {
+        "description": "Standart adımlardan sonra beklenmedik adım süresi sıçraması (karmaşıklık/CPU jitter)",
+        "wall_budget_seconds": 0.055,
+        "total_wall_clock_seconds": 0.0849541740026325,
+        "budget_overshoot_seconds": 0.029952710996731184,
+        "steps_executed": 3,
+        "stopped_by_wall_budget": true,
+        "stopped_by_conservative_guard": false,
+        "last_step_estimate_seconds": 0.01329040165292099,
+        "is_overshoot_present": true
+      },
+      "safety_margin_clamping": {
+        "margin_0_5_steps": 5,
+        "margin_2_0_steps": 5,
+        "pass": true
+      },
+      "initial_step_estimate_negative_ignored": {
+        "steps": 3,
+        "pass": true
+      },
+      "zero_wall_budget": {
+        "steps": 0,
+        "stopped_by_wall_budget": true,
+        "pass": true
+      }
+    },
+    "deterministic_qaoa": {
+      "no_guard": {
+        "steps": 3,
+        "wall_clock": 0.1246583919855766,
+        "budget_overshoot_seconds": 0.034655821986380037,
+        "stopped_by_conservative_guard": false,
+        "validation": "VALID"
+      },
+      "with_guard": {
+        "steps": 2,
+        "wall_clock": 0.0827689569996437,
+        "budget_overshoot_seconds": 0.0,
+        "stopped_by_conservative_guard": true,
+        "last_step_estimate_seconds": 0.04756126759457401,
+        "validation": "VALID"
+      },
+      "overshoot_eliminated": true,
+      "guard_stopped_early": true,
+      "validations_pass": true
+    },
+    "telemetry": {
+      "verdict": "PASS",
+      "all_sums_pass": true,
+      "all_solutions_valid": true,
+      "details": [
+        {
+          "label": "cp_sat_3s",
+          "solver": "cp_sat",
+          "proc_wall": 1.1819641949987272,
+          "solve_seconds": 0.8759422020084457,
+          "overhead": 0.30602199299028143,
+          "overshoot": 0.0,
+          "sum_check_pass": true,
+          "overshoot_behavior_as_expected": true,
+          "validation_status": "VALID"
+        },
+        {
+          "label": "cp_sat_10s",
+          "solver": "cp_sat",
+          "proc_wall": 0.9776520879968302,
+          "solve_seconds": 0.7200435150007252,
+          "overhead": 0.25760857299610507,
+          "overshoot": 0.0,
+          "sum_check_pass": true,
+          "overshoot_behavior_as_expected": true,
+          "validation_status": "VALID"
+        },
+        {
+          "label": "adaptive_lns_matched_3s",
+          "solver": "adaptive_lns_matched",
+          "proc_wall": 3.1962423249933636,
+          "solve_seconds": 2.9165008700074395,
+          "overhead": 0.27974145498592407,
+          "overshoot": 0.0,
+          "sum_check_pass": true,
+          "overshoot_behavior_as_expected": true,
+          "validation_status": "VALID"
+        },
+        {
+          "label": "adaptive_lns_matched_10s",
+          "solver": "adaptive_lns_matched",
+          "proc_wall": 10.208434504005709,
+          "solve_seconds": 9.912171888994635,
+          "overhead": 0.29626261501107365,
+          "overshoot": 0.0,
+          "sum_check_pass": true,
+          "overshoot_behavior_as_expected": true,
+          "validation_status": "VALID"
+        },
+        {
+          "label": "lns_qaoa_3s_no_guard",
+          "solver": "lns_qaoa",
+          "proc_wall": 4.1521939109952655,
+          "solve_seconds": 3.724066823007888,
+          "overhead": 0.4281270879873773,
+          "overshoot": 0.724018069988233,
+          "sum_check_pass": true,
+          "overshoot_behavior_as_expected": true,
+          "validation_status": "VALID"
+        },
+        {
+          "label": "lns_qaoa_10s_no_guard",
+          "solver": "lns_qaoa",
+          "proc_wall": 11.12295563799853,
+          "solve_seconds": 10.740948835999006,
+          "overhead": 0.3820068019995233,
+          "overshoot": 0.7409090180008207,
+          "sum_check_pass": true,
+          "overshoot_behavior_as_expected": true,
+          "validation_status": "VALID"
+        },
+        {
+          "label": "lns_qaoa_3s_guarded",
+          "solver": "lns_qaoa",
+          "proc_wall": 1.8146211259881966,
+          "solve_seconds": 1.4236140260036336,
+          "overhead": 0.39100709998456296,
+          "overshoot": 0.0,
+          "sum_check_pass": true,
+          "overshoot_behavior_as_expected": true,
+          "validation_status": "VALID"
+        },
+        {
+          "label": "lns_qaoa_10s_guarded",
+          "solver": "lns_qaoa",
+          "proc_wall": 9.267504517993075,
+          "solve_seconds": 8.980731117990217,
+          "overhead": 0.28677340000285767,
+          "overshoot": 0.0,
+          "sum_check_pass": true,
+          "overshoot_behavior_as_expected": true,
+          "validation_status": "VALID"
+        }
+      ]
+    },
+    "determinism": {
+      "verdict": "PASS",
+      "seed_match_decomposition": true,
+      "seed_match_adaptive": true,
+      "fallback_assignment_intact": true,
+      "fallback_validation_status": "VALID",
+      "fallback_is_feasible": true
+    }
+  },
+  "warnings": [
+    {
+      "id": "WARN-01",
+      "title": "İlk Adım Aşımı Riski (Initial Step Overshoot)",
+      "finding": "initial_step_estimate parametresi verilmediğinde (None), döngü öncesinde geçmiş süre verisi olmadığından guard ilk adımı durduramaz. Eğer duvar bütçesi ilk adım süresinden küçükse (W < d_1), ilk adım kesintisiz tamamlanır ve kaçınılmaz bir bütçe aşımı oluşur (Karşı Örnek 1 ile kanıtlandı).",
+      "recommendation": "Dar bütçeli lns_qaoa çağrılarında initial_step_estimate (ör. 0.5s) parametresi kullanılmalıdır."
+    },
+    {
+      "id": "WARN-02",
+      "title": "Komşuluk Karmaşıklığı ve Süre Sıçraması (Non-stationary Step Spikes)",
+      "finding": "Guard gelecek adım süresini geçmiş adımların maksimumu (max(D) * gamma) üzerinden tahmin eder. Eğer arama sırasında daha karmaşık bir alt-problem seçilirse veya CPU/GC gecikmesi yaşanırsa, adım süresi tahmini aşabilir ve bütçe aşımı gerçekleşebilir (Karşı Örnek 2 ile kanıtlandı).",
+      "recommendation": "gamma emniyet payı (safety_margin) kritik bütçelerde 1.25 seviyesine çekilebilir."
+    },
+    {
+      "id": "WARN-03",
+      "title": "Kesin Hard Real-Time Süre Garantisi Yokluğu",
+      "finding": "Kuantum durum-vektörü simülasyon adımları atomik ve kesintisizdir (non-preemptible). Genel amaçlı Linux üzerinde çalışan tahmin tabanlı guard pratik aşımı sıfıra indirse de kesin/mutlak bir hard real-time garanti sağlayamaz. Bu sınır bilimsel olarak korunmalıdır.",
+      "recommendation": "Dökümantasyon ve API açıklamalarında 'kesin garanti verilmez, en iyi çaba muhafazakâr tahminidir' feragati korunmalıdır."
+    },
+    {
+      "id": "WARN-04",
+      "title": "Gerçek CPU Jitter Aşımı ve Test Kırılganlığı (Jitter-Induced Reactive Wall Stop)",
+      "finding": "PR #186 test_p5_s4j_timing_guard.py içindeki test_qaoa_overshoot_comparison_with_and_without_guard testinde 1.5s bütçede gerçek CPU dalgalanması yaşandığında, adım süresi muhafazakâr tahmini milisaniye düzeyinde (ör. +3.55ms) aşabilmektedir. Bu durumda döngü başına dönüldüğünde elapsed_now >= wall_budget koşulu önce tetiklenmekte; döngü muhafazakâr guard yerine reaktif duvar durdurmasıyla çıkmakta ve stopped_by_conservative_guard alanı False kalabilmektedir. Bu durum testin stokastik olarak AssertionError üretmesine yol açmaktadır.",
+      "recommendation": "Birim testlerde donanım/saat bağımsızlığı için deterministik mock saat kullanılmalı veya test iddiası `res_with_guard.stopped_by_wall_budget is True` ve `budget_overshoot_seconds <= 0.05` olarak esnetilmelidir."
+    }
+  ],
+  "max_observed_overshoot_in_pr186_guarded": 0.0,
+  "max_observed_overshoot_in_pr186_unguarded": 0.7409,
+  "solution_validity_rate": 1.0
+}
