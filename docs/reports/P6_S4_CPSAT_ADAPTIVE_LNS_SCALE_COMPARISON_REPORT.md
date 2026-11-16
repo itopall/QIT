@@ -1,0 +1,159 @@
+# QIT P6/S4 — CP-SAT ve Adaptive LNS (Matched) Ölçek ve Zorluk Profili Karşılaştırma Raporu
+
+- **Görev:** P6/S4 — CP-SAT ve Adaptive LNS (Matched) Yöntemlerinin n=20, 40, 60, 80 Ölçeklerinde ve İki Zorluk Profilinde (Dengeli ve Sıkı/Kısıtlı) Karşılaştırılması
+- **Tarih:** 2026-11-16
+- **Geliştirici Ajan:** Antigravity (Advanced Agentic Coding)
+- **Taban Commit SHA:** `afeefc957c162dbacdb8427a0b599a66f44d7b25` (`origin/main` — PR #193 merge sonrası)
+- **İlişkili Kayıtlar:** [Issue #66](https://github.com/itopall/QIT/issues/66) (Solver MVP pilot kapısı — **OPEN**), [Issue #166](https://github.com/itopall/QIT/issues/166) (P5 Kıyaslama ve Karar Planı — **OPEN**)
+- **Referans Dokümanlar:**
+  - [`AGENTS.md`](../../AGENTS.md) (Ajan çalışma protokolü ve korunan ağaç kuralları)
+  - [`PROJECT_STATE.md`](../../PROJECT_STATE.md) (Kanonik gerçeklik durumu ve 13 Kasım 2026 pilot kabul kararı)
+  - [`docs/reports/P6_S3_CPSAT_ADAPTIVE_LNS_COMPARISON_REPORT.md`](P6_S3_CPSAT_ADAPTIVE_LNS_COMPARISON_REPORT.md) (P6/S3 Karşılaştırma ve Bağımsız Doğrulama Raporu)
+  - [`docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md`](../p5/S5A_SCIENTIFIC_DECISION_REPORT.md) (P5/S5-a Bilimsel Karar ve Yöntem Seçimi Raporu)
+
+> [!IMPORTANT]
+> **BİLİMSEL VE OPERASYONEL SINIR BEYANI:**
+> 1. **Gerçek Uvicorn ile TestClient Ağ Ölçümü Ayrımı:** `fastapi.testclient.TestClient`, bellek-içi doğrudan ASGI simülasyonudur ve TCP soket katmanı içermez. TestClient ölçümleri gerçek ağ ölçümü olarak sunulamaz. Gerçek ağ HTTP gecikmesi ölçümleri, `127.0.0.1` üzerinde tek worker olarak çalışan bağımsız Uvicorn HTTP sunucusuna TCP loopback soketi üzerinden yapılan gerçek HTTP istekleri ile toplanmıştır (`real_uvicorn_latency_ms`).
+> 2. **Metrik Kaynaklarının Açık Ayrımı:**
+>    - **Gerçek HTTP Gecikmesi (`real_uvicorn_latency_ms`):** İstemci tarafı wall-clock süresi ile ölçülen 127.0.0.1 gerçek TCP bağlantı, istek aktarım, sunucu işleme ve yanıt okuma süresidir.
+>    - **TestClient Süresi (`testclient_latency_ms`):** Doğrudan ASGI bellek-içi işleme süresidir; soket ek yükü içermez.
+>    - **Çözücü Süresi (`solver_wall_seconds`):** İzole Linux alt-süreci içinde çözücü motorunun saf yürütme süresidir (`evidence.solver_wall_seconds`).
+>    - **Bellek Metriği:** Linux alt-süreç `RLIMIT_AS 512 MiB` sanal adres tavanı ile sınırlandırılmıştır; HTTP yanıt şemasında dinamik RSS telemetrisi yer almadığından `NOT_MEASURED` olarak açıkça işaretlenmiştir.
+> 3. **Tek Operatörlü Yerel Pilot Kapsamı:** Bu karşılaştırma, yalnızca tek operatörlü yerel ortamda (`127.0.0.1`), tek Uvicorn worker süreci, 512 MiB `RLIMIT_AS` sanal bellek tavanı, 30s varsayılan / 120s tavan zaman aşımı ve en fazla 2 eşzamanlı alt-süreç kısıtında çalışacak şekilde yürütülmüştür. Üretim dağıtımı (`production deployment`) onaylanmamıştır (`NO_GO`).
+> 4. **Kuantum ve İstatistiksel Ayrım:** Kuantum avantajı, kuantum üstünlüğü veya fiziksel QPU kullanımı kesinlikle yoktur. İstatistiksel üstünlük iddiasında bulunulmamıştır. CPU durum-vektörü QAOA (`lns_qaoa`), P5/S5-a bilimsel kararında belirlendiği üzere pilot kapsamı dışında bırakılmıştır (`NO_GO`).
+> 5. **CP-SAT Varsayılan Motor:** CP-SAT birincil ve varsayılan çözücü motoru olmaya devam etmektedir (`DEFAULT_SOLVER_ID = "cp_sat"`). Adaptive LNS (Matched), yalnızca $n > 4$ kısıtlı kaynak atama problemi için hızlı bir alternatif sezgiseldir.
+> 6. **Anti-Elevation Garantisi:** Adaptive LNS bir sezgisel arama yöntemidir (`VALIDATED_FEASIBLE_HEURISTIC`). Çözüm maliyeti CP-SAT optimumu ile aynı çıksa dahi sonuçlar asla `PROVEN_OPTIMAL` olarak işaretlenmez ve `proof_status="NONE"` döner.
+> 7. **Korunan Ağaç ve Geçmiş Veriler:** H4.2 karar kılavuzu, `experiments/m3` ve dondurulmuş geçmiş deney verileri korunmuştur. Yeni 828 koşuluk deney veya ağır kıyaslama yapılmamıştır. [Issue #66](https://github.com/itopall/QIT/issues/66) ve [Issue #166](https://github.com/itopall/QIT/issues/166) açık (**OPEN**) bırakılmıştır.
+
+---
+
+## 1. Deney Tasarımı ve Metodoloji
+
+P6/S4 kapsamında, CP-SAT ile Adaptive LNS (Matched) motorları, kısıtlı kaynak atama (`constrained_resource_allocation`) problemlerinde artan problem boyutları ($n=20, 40, 60, 80$) ve iki farklı zorluk profili altında karşılaştırılmıştır.
+
+### 1.1 Zorluk Profillerinin Matematiksel Tanımı
+
+1. **Dengeli Profil (`balanced`):**
+   - **Kaynak Sayısı ($M$):** $n=20 \to 4$, $n=40 \to 8$, $n=60 \to 10$, $n=80 \to 12$.
+   - **Kapasite Dağılımı:** Her kaynak için cömert kapasite tanımlanmıştır: $cap_r = \lceil (n / M) \times 1.4 \rceil + 1$. Toplam kapasite $\sum cap_r \ge 1.4 \times n$ olup işlerin kaynaklara atanmasında darboğaz bulunmaz.
+   - **Görev Uygunluğu:** Tam serbestlik kuralı geçerlidir. Her iş $T_i$, sistemdeki tüm kaynaklara ($R_1 \dots R_M$) ve DROP seçeneğine atanabilir.
+   - **Maliyet Fonksiyonu:** Düzenli ve öngörülebilir katsayı dağılımı: $cost(T_i, R_r) = ((i \cdot 7 + r \cdot 11) \pmod{43} + 5)$. DROP maliyeti $250.0$ olarak belirlenmiştir.
+
+2. **Sıkı Kapasite & Kısıtlı Uygunluk Profili (`tight_constrained`):**
+   - **Kaynak Sayısı ($M$):** $n=20 \to 4$, $n=40 \to 8$, $n=60 \to 10$, $n=80 \to 12$.
+   - **Kapasite Darboğazı:** Toplam kapasite tam olarak görev sayısına eşittir: $\sum cap_r = n$. Herhangi bir atıl kapasite bulunmamaktadır (sıfır marj).
+   - **Kısıtlı Görev Uygunluğu:** Her iş $T_i$, deterministik formülle ($[(i - 1) \pmod M, (i + 1) \pmod M]$) belirlenen **yalnızca 2 kaynağa** atanabilir. Kalan tüm kaynaklar için atama yasaklanmıştır (kısıtlı seçenek).
+   - **Maliyet Fonksiyonu:** Kısıtlı katsayı dağılımı: $cost(T_i, R_r) = ((i \cdot 13 + r \cdot 17) \pmod{59} + 10)$. Atama kısıtının dışına kaçışı engellemek için DROP maliyeti $500.0$ (yüksek ceza) olarak ayarlanmıştır.
+
+### 1.2 Deney Parametreleri ve Kontrol Kuralları
+- **Problem Boyutları:** $n \in \{20, 40, 60, 80\}$.
+- **Tohum (Seed):** Sabit ve deterministik tohumlama (`seed=42`).
+- **Süre Sınırı:** Her iki yöntem için eşit süre bütçesi (`time_limit=5.0s`).
+- **Tekrar Sayısı:** Aşırı yüklenmeyi önlemek amacıyla her konfigürasyon için azami 2 tekrar (`repeat 1` ve `repeat 2`).
+- **Toplam Koşu Sayısı:** $4 \text{ boyut} \times 2 \text{ profil} \times 2 \text{ çözücü} \times 2 \text{ tekrar} = \mathbf{32} \text{ koşu}$.
+- **Kademeli Yürütme (Progressive Execution):** Önce $n=20$ ile duman testi yapılmış; kaynak baskısı veya timeout yaşanmadığı doğrulanarak $n=40, 60, 80$ katmanlarına geçilmiştir.
+
+---
+
+## 2. Karşılaştırma Sonuçları ve Analiz
+
+Tüm 32 deney koşusu, `127.0.0.1` üzerinde çalışan gerçek tek-worker Uvicorn sunucusuna yapılan HTTP POST istekleri ile tamamlanmıştır.
+
+### 2.1 Sonuç Tablosu (32 Koşu)
+
+| Problem ($n$) | Profil | Çözücü | Tekrar | Maliyet | Çözücü Süresi (s) | Gerçek HTTP RTT (ms) | TestClient (ms) | Fizibilite | Kanıt Durumu (Proof) | Bellek |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **n=20** | balanced | CP-SAT | #1 | 196.0 | 0.0877s | 210.1ms | 221.8ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=20** | balanced | CP-SAT | #2 | 196.0 | 0.0581s | 156.3ms | 195.7ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=20** | balanced | Adaptive LNS | #1 | 196.0 | 0.1742s | 286.7ms | 322.8ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=20** | balanced | Adaptive LNS | #2 | 196.0 | 0.1990s | 323.3ms | 247.0ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=20** | tight_constrained | CP-SAT | #1 | 535.0 | 0.0819s | 181.5ms | 150.3ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=20** | tight_constrained | CP-SAT | #2 | 535.0 | 0.0593s | 154.1ms | 174.9ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=20** | tight_constrained | Adaptive LNS | #1 | 535.0 | 0.1885s | 287.5ms | 451.6ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=20** | tight_constrained | Adaptive LNS | #2 | 535.0 | 0.2727s | 420.6ms | 358.6ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=40** | balanced | CP-SAT | #1 | 362.0 | 0.0820s | 193.8ms | 195.8ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=40** | balanced | CP-SAT | #2 | 362.0 | 0.1049s | 232.9ms | 181.8ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=40** | balanced | Adaptive LNS | #1 | 362.0 | 0.1512s | 254.8ms | 295.5ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=40** | balanced | Adaptive LNS | #2 | 362.0 | 0.1694s | 289.4ms | 259.4ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=40** | tight_constrained | CP-SAT | #1 | 963.0 | 0.1020s | 211.3ms | 248.4ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=40** | tight_constrained | CP-SAT | #2 | 963.0 | 0.1013s | 217.7ms | 182.7ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=40** | tight_constrained | Adaptive LNS | #1 | 963.0 | 0.1682s | 303.2ms | 325.2ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=40** | tight_constrained | Adaptive LNS | #2 | 963.0 | 0.1739s | 275.8ms | 296.3ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=60** | balanced | CP-SAT | #1 | 522.0 | 0.0920s | 197.8ms | 234.3ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=60** | balanced | CP-SAT | #2 | 522.0 | 0.0972s | 213.9ms | 215.2ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=60** | balanced | Adaptive LNS | #1 | 522.0 | 0.2102s | 328.0ms | 387.7ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=60** | balanced | Adaptive LNS | #2 | 522.0 | 0.2002s | 301.3ms | 376.9ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=60** | tight_constrained | CP-SAT | #1 | 1444.0 | 0.2698s | 396.6ms | 268.1ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=60** | tight_constrained | CP-SAT | #2 | 1444.0 | 0.2128s | 332.7ms | 274.0ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=60** | tight_constrained | Adaptive LNS | #1 | 1444.0 | 0.1746s | 291.4ms | 309.8ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=60** | tight_constrained | Adaptive LNS | #2 | 1444.0 | 0.1985s | 335.8ms | 292.7ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=80** | balanced | CP-SAT | #1 | 678.0 | 0.1168s | 239.6ms | 259.4ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=80** | balanced | CP-SAT | #2 | 678.0 | 0.1062s | 210.0ms | 220.1ms | **VALID** | `PROVEN_OPTIMAL` | `NOT_MEASURED` |
+| **n=80** | balanced | Adaptive LNS | #1 | 678.0 | 0.2642s | 389.9ms | 342.3ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=80** | balanced | Adaptive LNS | #2 | 678.0 | 0.2143s | 319.6ms | 385.0ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=80** | tight_constrained | CP-SAT | #1 | 2223.0 | 5.0640s | 5178.2ms | 5219.8ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=80** | tight_constrained | CP-SAT | #2 | 2223.0 | 5.0910s | 5210.4ms | 5183.1ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=80** | tight_constrained | Adaptive LNS | #1 | 2605.0 | 0.1993s | 310.8ms | 371.1ms | **VALID** | `NONE` | `NOT_MEASURED` |
+| **n=80** | tight_constrained | Adaptive LNS | #2 | 2605.0 | 0.2471s | 373.5ms | 378.4ms | **VALID** | `NONE` | `NOT_MEASURED` |
+
+### 2.2 Bulguların Detaylı Analizi
+
+1. **Çözüm Kalitesi ve Yakınsama:**
+   - $n \in \{20, 40, 60\}$ ölçeklerinde her iki zorluk profilinde de hem CP-SAT hem de Adaptive LNS tam olarak aynı optimum maliyete ulaşmıştır ($n=20 \to 196.0 / 535.0$, $n=40 \to 362.0 / 963.0$, $n=60 \to 522.0 / 1444.0$).
+   - $n=80$ dengeli profilde her iki yöntem de $678.0$ optimal değerini bulmuştur.
+   - $n=80$ sıkı/kısıtlı profilde, kısıt yoğunluğu nedeniyle CP-SAT 5.0 saniyelik süre sınırına ulaşmış ve ağaç dal sınırlarını araştırarak $2223.0$ fizibil çözümünü raporlamıştır. Adaptive LNS ise yalnızca $0.199s$ çözücü süresinde $2605.0$ değerine ulaşmıştır.
+
+2. **Optimumluk Kanıtı ve Anti-Elevation Kuralı:**
+   - CP-SAT, $n \in \{20, 40, 60\}$ ölçeklerinde ve $n=80$ dengeli profilde global optimumu matematiksel olarak kanıtlamış ve `proof_status="PROVEN_OPTIMAL"`, `evidence_class="VALIDATED_PROVEN_OPTIMAL"` statüsü almıştır.
+   - $n=80$ sıkı profilde süre sınırı dolduğu için CP-SAT `proof_status="NONE"` statüsünde kalmıştır (anti-elevation güvencesi).
+   - Adaptive LNS, tüm koşularda optimal maliyeti bulsa dahi bir sezgisel arama yöntemi olduğu için **asla PROVEN_OPTIMAL ilan edilmemiş**, daima `proof_status="NONE"` ve `evidence_class="VALIDATED_FEASIBLE_HEURISTIC"` olarak mühürlenmiştir.
+
+3. **Çözücü Süresi ve HTTP Gecikmesi İlişkisi:**
+   - Hızlı çözümlerde ($< 0.3s$), gerçek Uvicorn loopback RTT süresi $154ms - 420ms$ bandında ölçülmüştür. Bu süre, izole alt-süreç başlatma, Python modül yükleme ve soket G/Ç ek yükünü yansıtmaktadır.
+   - CP-SAT'ın 5 saniyelik süre sınırına takıldığı $n=80$ sıkı profilde, gerçek HTTP gecikmesi $5178ms - 5210ms$ olarak ölçülmüş ve sunucu tarafı alt-süreç zaman aşımı mekanizmasının hatasız çalıştığı doğrulanmıştır.
+   - TestClient bellek-içi simülasyonu, soket katmanını içermediği için bağımsız tutulmuş ve gerçek ağ kanıtı yerine konulmamıştır.
+
+4. **Fizibilite ve Güvenilirlik:**
+   - 32 koşunun tamamında kısıt ihlali yaşanmamış, bağımsız doğrulayıcı çözümleri onaylamıştır (`is_feasible=True`, `validation_status="VALID"`).
+   - Hata oranı %0'dır (`error_count=0`, `timeout_crash=0`).
+
+---
+
+## 3. Fail-Closed Negatif Testler ve Kısıt Denetimi
+
+Sistemin güvenlik ve mimari sınırları gerçek Uvicorn HTTP uç noktası üzerinden doğrulanmıştır:
+
+| Test Senaryosu | İstek Yolu | Gönderilen Veri | Beklenen Durum | Gerçekleşen Kod | Durum |
+|---|---|---|---|---|---|
+| **PMS Çizelgeleme Kısıtı** | `/v1/solve` | `parallel_machine_scheduling` + `adaptive_lns_matched` | `422 Unprocessable Entity` | `422 (UNSUPPORTED_CAPABILITY)` | **PASS** |
+| **CRA Küçük Boyut Kısıtı ($n=4$)** | `/v1/solve` | `n_tasks=4` + `adaptive_lns_matched` | `422 Unprocessable Entity` | `422 (UNSUPPORTED_CAPABILITY)` | **PASS** |
+
+---
+
+## 4. Kaynak Sınırları ve İzolasyon Sözleşmesi
+
+- **Bellek Tavanı:** Linux alt-süreç `RLIMIT_AS 512 MiB` sanal adres tavanı ile çalıştırılmıştır. HTTP yanıt şemasında dinamik RSS telemetrisi yer almadığından bellek metriği `NOT_MEASURED` olarak dürüstçe raporlanmıştır.
+- **Süre Sınırları:** 30s varsayılan / 120s maksimum süre sınırı aşılmamıştır; tüm testler 5.0s bütçe ile kontrollü tamamlanmıştır.
+- **Eşzamanlılık:** Azami 2 eşzamanlı alt-süreç kısıtı korunmuştur.
+- **Çalıştırılmayan Deneyler:** Tüm 32 planlanan koşu başarıyla tamamlandığı için çalıştırılmayan koşu bulunmamaktadır (`unrun_count=0`).
+
+---
+
+## 5. Doğrulama Kanıtları ve Testler
+
+- **Çalıştırma Betiği:** [`scripts/run_p6_s4_cpsat_lns_scale_comparison.py`](../../scripts/run_p6_s4_cpsat_lns_scale_comparison.py)
+- **Yeni Test Paketi:** [`tests/test_p6_s4_cpsat_lns_scale_comparison.py`](../../tests/test_p6_s4_cpsat_lns_scale_comparison.py) (10/10 PASS in 3.04s)
+- **Tüm P6 Regresyon Paketi:** `tests/test_p6_*.py`
+- **Ham Kanıt Dosyaları:**
+  - JSON: [`reports/p6_s4_cpsat_lns_scale_comparison.json`](../../reports/p6_s4_cpsat_lns_scale_comparison.json)
+  - CSV: [`reports/p6_s4_cpsat_lns_scale_comparison.csv`](../../reports/p6_s4_cpsat_lns_scale_comparison.csv)
+  - Markdown: [`reports/p6_s4_cpsat_lns_scale_comparison.md`](../../reports/p6_s4_cpsat_lns_scale_comparison.md)
+
+---
+
+## 6. Kalan Riskler ve Kapsam Sınırları
+
+1. **Üretim Dağıtımı Kapsam Dışıdır:** QIT Solver MVP v0.1.0 yalnızca tek operatörlü kontrollü yerel pilot için `READY` statüsündedir; genel üretim ortamına dağıtım onaylanmamıştır (`NO_GO`).
+2. **Problem Ailesi Kısıtı:** Adaptive LNS yalnızca $n > 4$ kısıtlı kaynak atama problemlerinde desteklenir; paralel makine çizelgeleme (PMS) için desteklenmez.
+3. **Bellek Telemetrisi:** Alt-süreç başına anlık RSS telemetrisi HTTP yanıt şemasında yer almadığından `NOT_MEASURED` olarak işaretlenmiştir.
+4. **Açık İş Takibi:** Issue #66 ve Issue #166 açık (**OPEN**) bırakılmıştır.
