@@ -47,6 +47,16 @@
       "matched_verification": "n=80 sıkı profilde maliyet 2223.0 (CP-SAT) ve 2605.0 (Adaptive LNS) sonuçları birebir aynı deterministik problem örneğinden (cra_n80_tight_constrained_s42; 80 iş, 12 kaynak, toplam kapasite 80, iş başına 2 uygun kaynak, DROP=500.0) elde edilmiştir.",
       "verified": true
     },
+    "instance_structure": {
+      "unique_configurations": 8,
+      "description": "8 temel problem yapılandırması (4 ölçek: n=20, 40, 60, 80 x 2 zorluk profili: balanced, tight_constrained). 32 birincil kayıt = 8 yapılandırma x 2 çözücü x 2 tohum; 32 bağımsız rassal instance değildir."
+    },
+    "execution_separation": {
+      "primary_runs": "32 gerçek 127.0.0.1 Uvicorn HTTP TCP loopback koşusu",
+      "secondary_simulation_runs": "32 TestClient doğrudan ASGI bellek-içi simülasyon koşusu",
+      "isolation_guarantee": "Gerçek HTTP başarısızlığında TestClient sonuçları asla ödünç alınmaz veya birincil kayda geçirilmez (R-01). Gerçek sunucu yoksa negatif testlere sahte PASS üretilmez (R-02)."
+    },
+    "statistical_limitation": "İki tekrar (repeat 1 ve repeat 2) küçük ölçekli kontrollü kıyaslama içindir; genellenebilir ölçeklenme kanunu veya istatistiksel üstünlük iddiası kurulamaz.",
     "total_runs": 32,
     "unrun_count": 0
   },

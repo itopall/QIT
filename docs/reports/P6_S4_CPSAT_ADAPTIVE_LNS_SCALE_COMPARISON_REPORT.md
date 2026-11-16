@@ -14,11 +14,13 @@
 > [!IMPORTANT]
 > **BİLİMSEL VE OPERASYONEL SINIR BEYANI:**
 > 1. **Gerçek Uvicorn ile TestClient Ağ Ölçümü Ayrımı:** `fastapi.testclient.TestClient`, bellek-içi doğrudan ASGI simülasyonudur ve TCP soket katmanı içermez. TestClient ölçümleri gerçek ağ ölçümü olarak sunulamaz. Gerçek ağ HTTP gecikmesi ölçümleri, `127.0.0.1` üzerinde tek worker olarak çalışan bağımsız Uvicorn HTTP sunucusuna TCP loopback soketi üzerinden yapılan gerçek HTTP istekleri ile toplanmıştır (`real_uvicorn_latency_ms`).
-> 2. **Metrik Kaynaklarının Açık Ayrımı:**
+> 2. **Metrik Kaynaklarının Açık Ayrımı ve İzolasyon Güvencesi (R-01, R-02):**
 >    - **Gerçek HTTP Gecikmesi (`real_uvicorn_latency_ms`):** İstemci tarafı wall-clock süresi ile ölçülen 127.0.0.1 gerçek TCP bağlantı, istek aktarım, sunucu işleme ve yanıt okuma süresidir.
 >    - **TestClient Süresi (`testclient_latency_ms`):** Doğrudan ASGI bellek-içi işleme süresidir; soket ek yükü içermez.
 >    - **Çözücü Süresi (`solver_wall_seconds`):** İzole Linux alt-süreci içinde çözücü motorunun saf yürütme süresidir (`evidence.solver_wall_seconds`).
 >    - **Bellek Metriği:** Linux alt-süreç `RLIMIT_AS 512 MiB` sanal adres tavanı ile sınırlandırılmıştır; HTTP yanıt şemasında dinamik RSS telemetrisi yer almadığından `NOT_MEASURED` olarak açıkça işaretlenmiştir.
+>    - **Kanıt Bütünlüğü ve İzolasyon (R-01):** Gerçek HTTP isteğinin başarısız olması (HTTP != 200, timeout, crash) durumunda TestClient'ın başarılı gövde sonuçları (VALID, maliyet, proof, süre) birincil sonuca ASLA aktarılmaz veya ödünç alınmaz.
+>    - **Sahte PASS Engeli (R-02):** Gerçek Uvicorn sunucusunun başlatılamadığı durumlarda negatif testlere sahte PASS üretilmez; testler açıkça `NOT_RUN / BLOCKED` olarak işaretlenir.
 > 3. **Tek Operatörlü Yerel Pilot Kapsamı:** Bu karşılaştırma, yalnızca tek operatörlü yerel ortamda (`127.0.0.1`), tek Uvicorn worker süreci, 512 MiB `RLIMIT_AS` sanal bellek tavanı, 30s varsayılan / 120s tavan zaman aşımı ve en fazla 2 eşzamanlı alt-süreç kısıtında çalışacak şekilde yürütülmüştür. Üretim dağıtımı (`production deployment`) onaylanmamıştır (`NO_GO`).
 > 4. **Kuantum ve İstatistiksel Ayrım:** Kuantum avantajı, kuantum üstünlüğü veya fiziksel QPU kullanımı kesinlikle yoktur. İstatistiksel üstünlük iddiasında bulunulmamıştır. CPU durum-vektörü QAOA (`lns_qaoa`), P5/S5-a bilimsel kararında belirlendiği üzere pilot kapsamı dışında bırakılmıştır (`NO_GO`).
 > 5. **CP-SAT Varsayılan Motor:** CP-SAT birincil ve varsayılan çözücü motoru olmaya devam etmektedir (`DEFAULT_SOLVER_ID = "cp_sat"`). Adaptive LNS (Matched), yalnızca $n > 4$ kısıtlı kaynak atama problemi için hızlı bir alternatif sezgiseldir.
@@ -54,6 +56,15 @@ P6/S4 kapsamında, CP-SAT ile Adaptive LNS (Matched) motorları, kısıtlı kayn
 - **Süre Sınırı:** Her iki yöntem için eşit süre bütçesi (`time_limit=5.0s`).
 - **Tekrar Sayısı:** Aşırı yüklenmeyi önlemek amacıyla her konfigürasyon için azami 2 tekrar (`repeat 1` ve `repeat 2`).
 - **Toplam Koşu Sayısı:** $4 \text{ boyut} \times 2 \text{ profil} \times 2 \text{ çözücü} \times 2 \text{ tekrar} = \mathbf{32} \text{ koşu}$.
+- **Örnek Çeşitliliği ve Problem Yapılandırması (Instance Multiplicity — R-03):**
+  - Deneydeki 32 birincil kayıt, 32 bağımsız rastgele üretilmiş problem örneği değildir.
+  - Deney tasarımı, 4 ölçek ($n \in \{20, 40, 60, 80\}$) ve 2 zorluk profili (`balanced`, `tight_constrained`) olmak üzere **8 temel deterministik problem yapılandırması** içerir.
+  - 32 kayıt; bu 8 temel yapılandırmanın 2 çözücü (CP-SAT ve Adaptive LNS) ve 2 deterministik tohum (Tekrar 1: seed=52, Tekrar 2: seed=62) ile $8 \times 2 \times 2 = 32$ kontrollü koşuda test edilmesini temsil eder.
+- **Çift Yürütme ve Ölçüm Ayrımı (Execution Separation — R-03):**
+  - 32 birincil gerçek Uvicorn HTTP TCP loopback koşusuna ek olarak, soket ek yükünü ayrıştırmak için 32 TestClient doğrudan ASGI bellek-içi simülasyonu çalıştırılmıştır (toplam 64 çözüm yürütmesi).
+  - Bu iki yürütme hattı kesinlikle birbirinden ayrı tutulmuş; TestClient simülasyonu gerçek ağ kanıtı yerine konulmamıştır.
+- **İstatistiksel Sınır ve Genelleme Yasağı (R-03):**
+  - İki tekrarla yürütülen bu çalışma, duman testi ve kontrollü eşleşmiş karşılaştırma odaklıdır; genel bir ölçeklenme kanunu veya istatistiksel üstünlük iddiası kurulamaz ve kurulmamıştır.
 - **Kademeli Yürütme (Progressive Execution):** Önce $n=20$ ile duman testi yapılmış; kaynak baskısı veya timeout yaşanmadığı doğrulanarak $n=40, 60, 80$ katmanlarına geçilmiştir.
 
 ---
@@ -131,6 +142,8 @@ Sistemin güvenlik ve mimari sınırları gerçek Uvicorn HTTP uç noktası üze
 | **PMS Çizelgeleme Kısıtı** | `/v1/solve` | `parallel_machine_scheduling` + `adaptive_lns_matched` | `422 Unprocessable Entity` | `422 (UNSUPPORTED_CAPABILITY)` | **PASS** |
 | **CRA Küçük Boyut Kısıtı ($n=4$)** | `/v1/solve` | `n_tasks=4` + `adaptive_lns_matched` | `422 Unprocessable Entity` | `422 (UNSUPPORTED_CAPABILITY)` | **PASS** |
 
+*(Not: Gerçek Uvicorn sunucusunun başlatılamadığı ortamlarda negatif testler asla sahte PASS üretmez; `NOT_RUN (BLOCKED)` olarak işaretlenir (R-02). Yukarıdaki PASS sonuçları, 127.0.0.1 tek worker canlı Uvicorn sunucusuna yapılan gerçek TCP soket HTTP çağrıları ile alınmıştır).*
+
 ---
 
 ## 4. Kaynak Sınırları ve İzolasyon Sözleşmesi
@@ -145,7 +158,12 @@ Sistemin güvenlik ve mimari sınırları gerçek Uvicorn HTTP uç noktası üze
 ## 5. Doğrulama Kanıtları ve Testler
 
 - **Çalıştırma Betiği:** [`scripts/run_p6_s4_cpsat_lns_scale_comparison.py`](../../scripts/run_p6_s4_cpsat_lns_scale_comparison.py)
-- **Yeni Test Paketi:** [`tests/test_p6_s4_cpsat_lns_scale_comparison.py`](../../tests/test_p6_s4_cpsat_lns_scale_comparison.py) (10/10 PASS in 3.04s)
+- **Genişletilmiş Test Paketi:** [`tests/test_p6_s4_cpsat_lns_scale_comparison.py`](../../tests/test_p6_s4_cpsat_lns_scale_comparison.py)
+  - Temel profil ve duman testleri: 6 test
+  - Metodoloji ve eşleşen tohum doğrulamaları: 3 test (Test 7, 8, 9)
+  - R-01 Gerçek HTTP hata enjeksiyonu ve izolasyon testleri: 2 test (Test 10, 11)
+  - R-02 Sunucu yokluğunda sahte PASS engeli / NOT_RUN testi: 1 test (Test 12)
+  - R-03 Örnek çeşitliliği ve çift yürütme ayrımı testi: 1 test (Test 13)
 - **Tüm P6 Regresyon Paketi:** `tests/test_p6_*.py`
 - **Ham Kanıt Dosyaları:**
   - JSON: [`reports/p6_s4_cpsat_lns_scale_comparison.json`](../../reports/p6_s4_cpsat_lns_scale_comparison.json)

@@ -30,6 +30,7 @@ import json
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
@@ -43,6 +44,7 @@ from scripts.run_p6_s4_cpsat_lns_scale_comparison import (
     make_cra_scale_problem,
     make_negative_pms_problem,
     make_negative_small_cra_problem,
+    run_scale_comparison,
     start_isolated_uvicorn_server,
 )
 
@@ -317,3 +319,121 @@ def test_p6_s4_n80_tight_matched_instances_and_costs():
         assert r["cost"] == 2223.0, f"CP-SAT n=80 tight maliyeti 2223.0 olmalıdır: {r['cost']}"
     for r in lns_records:
         assert r["cost"] == 2605.0, f"LNS n=80 tight maliyeti 2605.0 olmalıdır: {r['cost']}"
+
+
+def test_p6_s4_r01_real_http_504_failure_isolation(client: TestClient):
+    """Test 10 (R-01): Gerçek HTTP 504 timeout durumunda TestClient verilerinin ödünç alınmadığını doğrula."""
+    mock_failure = (504, {"error": {"code": "TIMEOUT", "message": "Gateway Timeout"}}, 15000.0, True)
+
+    with patch("scripts.run_p6_s4_cpsat_lns_scale_comparison._http_post_json", return_value=mock_failure):
+        data = run_scale_comparison(
+            test_client=client,
+            real_server_url="http://127.0.0.1:9999",
+            scale_tiers=[20],
+        )
+
+    records = data["records"]
+    assert len(records) > 0, "En az bir kayıt üretilmelidir."
+
+    for r in records:
+        assert r["status_code"] == 504
+        assert r["is_feasible"] is False, "HTTP 504 hatasında is_feasible asla True olamaz (R-01)."
+        assert r["validation_status"] != "VALID", "HTTP 504 hatasında validation_status VALID olamaz (R-01)."
+        assert r["cost"] is None, "HTTP 504 hatasında TestClient maliyeti ödünç alınamaz."
+        assert r["proof_status"] == "NONE", "HTTP 504 hatasında proof_status NONE olmalıdır."
+        assert r["solver_wall_seconds"] is None, "HTTP 504 hatasında solver_wall_seconds None olmalıdır."
+        assert r["timed_out"] is True
+        assert r["error_code"] == "TIMEOUT"
+        # TestClient simülasyonu çalışmış olsa dahi gecikmesi ayrı tutulur, birincil sonucu ezmez
+        assert isinstance(r["testclient_latency_ms"], float)
+        assert r["primary_measurement_client"] == "Real Uvicorn HTTP (127.0.0.1)"
+
+
+def test_p6_s4_r01_real_http_500_failure_isolation(client: TestClient):
+    """Test 11 (R-01): Gerçek HTTP 500 hatasında TestClient verilerinin ödünç alınmadığını doğrula."""
+    mock_failure = (500, {"error": {"code": "SOLVER_FAILED", "message": "Subprocess crash"}}, 250.0, False)
+
+    with patch("scripts.run_p6_s4_cpsat_lns_scale_comparison._http_post_json", return_value=mock_failure):
+        data = run_scale_comparison(
+            test_client=client,
+            real_server_url="http://127.0.0.1:9999",
+            scale_tiers=[20],
+        )
+
+    records = data["records"]
+    assert len(records) > 0
+
+    for r in records:
+        assert r["status_code"] == 500
+        assert r["is_feasible"] is False, "HTTP 500 hatasında is_feasible asla True olamaz (R-01)."
+        assert r["validation_status"] != "VALID"
+        assert r["cost"] is None
+        assert r["proof_status"] == "NONE"
+        assert r["solver_wall_seconds"] is None
+        assert r["error_code"] == "SOLVER_FAILED"
+
+
+def test_p6_s4_r02_server_absent_negative_tests_not_run(client: TestClient):
+    """Test 12 (R-02): Gerçek Uvicorn sunucusu yokken negatif testlerin sahte PASS üretmediğini, NOT_RUN/BLOCKED döndüğünü doğrula."""
+    data = run_scale_comparison(
+        test_client=client,
+        real_server_url=None,
+        scale_tiers=[20],
+    )
+
+    neg_tests = data["negative_tests"]
+    assert len(neg_tests) == 2, "2 negatif senaryo bulunmalıdır."
+
+    for nt in neg_tests:
+        assert nt["passed"] is False, f"Sunucu yokken {nt['scenario']} sahte PASS üretmemelidir (R-02)."
+        assert nt["actual_code"] == "NOT_RUN", f"Sunucu yokken actual_code NOT_RUN olmalıdır, alınan: {nt['actual_code']}"
+        assert "NOT_RUN" in nt["status"], f"Status NOT_RUN içermelidir: {nt['status']}"
+        assert "BLOCKED" in nt["status"], f"Status BLOCKED içermelidir: {nt['status']}"
+
+
+def test_p6_s4_r03_instance_multiplicity_and_dual_execution_separation():
+    """Test 13 (R-03): 8 temel yapılandırmayı, 32 birincil ağ + 32 bellek-içi simülasyon ayrımını doğrula."""
+    repo_root = Path(__file__).resolve().parent.parent
+    json_path = repo_root / "reports/p6_s4_cpsat_lns_scale_comparison.json"
+
+    if not json_path.exists():
+        pytest.skip("P6/S4 JSON artefaktı bulunamadı.")
+
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    records = data["records"]
+    assert len(records) == 32
+
+    # 1. 8 temel problem yapılandırması kontrolü: 4 boyut x 2 profil
+    unique_configs = {(r["n_tasks"], r["difficulty_profile"]) for r in records}
+    assert len(unique_configs) == 8, f"Tam olarak 8 temel yapılandırma olmalıdır, bulunan: {len(unique_configs)}"
+    expected_configs = {
+        (20, "balanced"), (20, "tight_constrained"),
+        (40, "balanced"), (40, "tight_constrained"),
+        (60, "balanced"), (60, "tight_constrained"),
+        (80, "balanced"), (80, "tight_constrained"),
+    }
+    assert unique_configs == expected_configs
+
+    # Her yapılandırma için tam olarak 4 koşu (2 çözücü x 2 tohum)
+    for cfg in expected_configs:
+        cfg_records = [r for r in records if (r["n_tasks"], r["difficulty_profile"]) == cfg]
+        assert len(cfg_records) == 4, f"{cfg} için tam olarak 4 koşu olmalıdır, bulunan: {len(cfg_records)}"
+
+    # 2. Çift yürütme ayrımı: real_uvicorn_latency_ms ve testclient_latency_ms birbirinden ayrı ölçümlerdir
+    for r in records:
+        assert isinstance(r["real_uvicorn_latency_ms"], (int, float))
+        assert isinstance(r["testclient_latency_ms"], (int, float))
+        assert r["real_uvicorn_latency_ms"] > 0
+        assert r["testclient_latency_ms"] > 0
+        assert r["primary_measurement_client"] == "Real Uvicorn HTTP (127.0.0.1)"
+        # TestClient simülasyonu ile gerçek Uvicorn soket RTT süresi özdeş değildir
+        assert r["real_uvicorn_latency_ms"] != r["testclient_latency_ms"]
+
+    # 3. Metadata alanlarının varlığı
+    meta = data["metadata"]
+    assert "instance_structure" in meta
+    assert meta["instance_structure"]["unique_configurations"] == 8
+    assert "execution_separation" in meta
+    assert "statistical_limitation" in meta
