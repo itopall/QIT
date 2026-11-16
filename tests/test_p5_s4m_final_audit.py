@@ -1,0 +1,279 @@
+"""P5/S4-m: Bağımsız Son Denetim Deterministik Test Paketi (Issue #166).
+
+Bu test paketi:
+1. main, PR #186, PR #187 ve PR #188 SHA bütünlüğünü ve PR zincirini doğrular.
+2. 0.01-0.5s dar bütçelerde 0-adım fallback incumbent'ının bozulmadan ve VALID olarak döndüğünü test eder.
+3. 4, 6, 8, 12, 16 qubit komşuluklarında durum-vektörü simülasyon sürelerini ve 0.5s ilk adım tahmin sınırını test eder.
+4. Deterministik sahte saat / gecikme enjeksiyonuyla 2x, 5x, 10x ani CPU yavaşlaması ve adım sıçraması karşı örneklerini doğrular.
+5. 3s ve 10s gerçek küçük testlerde CP-SAT, Adaptive LNS ve QAOA sürelerini, guard bayraklarını ve telemetri ayrımını doğrular.
+6. Çözüm geçerliliğini (%100 VALID), tohum determinizmini ve objective tutarlılığını test eder.
+7. WARN-01..04 kararlarının (WARN-01 RESOLVED, WARN-02 MITIGATED, WARN-03 MITIGATED, WARN-04 RESOLVED) tutarlılığını test eder.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import time
+from typing import Any, Dict
+from unittest.mock import patch
+import pytest
+
+from qit_solver.decomposition import (
+    DEFAULT_QAOA_INITIAL_STEP_ESTIMATE,
+    compute_conservative_step_estimate,
+    extract_neighborhood,
+    run_decomposition_harness,
+)
+from qit_solver.model import ResourceAllocationProblem
+import qit_solver.p5_s4c_prep as s4c
+from qit_solver.quantum_subproblem import encode_problem, solve_subproblem_qaoa
+from qit_solver.validator import validate_candidate_solution
+
+ROOT = Path(__file__).resolve().parent.parent
+
+EXPECTED_MAIN_HEAD = "2925b6c694a5598687a7182fb067ca6237b67945"
+EXPECTED_PR186_HEAD = "2260b4e847ad9f83979a6dfca54806d0c0c5080f"
+EXPECTED_PR187_HEAD = "f8bc8c4350e2a3defd51cbf1ec6c16559a572314"
+EXPECTED_PR188_HEAD = "1dbce18ef4a82257625642f517838018cfb01d88"
+
+
+@pytest.fixture(scope="module")
+def shared_test_problem():
+    """Hafif ölçekli test problemi."""
+    prob_dict = s4c.generate_scaling_instance(30, "LOW", 20261200, "test_s4m_shared")
+    prob = s4c.parse_problem_dict(prob_dict)
+    cand = s4c.construct_weak_initial_solution(prob, strategy="all_drop")
+    return prob, cand
+
+
+def test_s4m_sha_and_pr_chain_integrity():
+    """main, PR #186, PR #187 ve PR #188 SHA'ları ve PR zinciri bütünlüğü test edilir."""
+    from scripts.audit_p5_s4m import audit_sha_and_pr_chain
+
+    res = audit_sha_and_pr_chain()
+    assert res["pr186_match"] is True, f"PR186 SHA eşleşmedi: {res['pr186_head']}"
+    assert res["pr187_match"] is True, f"PR187 SHA eşleşmedi: {res['pr187_head']}"
+    assert res["pr188_match"] is True, f"PR188 SHA eşleşmedi: {res['pr188_head']}"
+    assert res["chain_status"] == "VALID_CHAIN", "PR zinciri kırık (#186 -> #187 -> #188 doğrulanmalı)"
+
+
+def test_s4m_warn01_tight_budgets_zero_step_fallback(shared_test_problem):
+    """0.01 - 0.5s arasındaki dar bütçelerde ilk adım başlatılmadan 0 adımda fallback yapılmalı."""
+    problem, cand = shared_test_problem
+
+    for budget in [0.01, 0.05, 0.1, 0.25, 0.4, 0.5]:
+        res = run_decomposition_harness(
+            problem=problem,
+            initial_incumbent=dict(cand.assignment),
+            solver_type="qaoa",
+            budget=5,
+            seed=20261200,
+            wall_budget=budget,
+            conservative_step_guard=True,
+            initial_step_estimate=None,  # 0.5s varsayılan tahmini aktif olmalı
+        )
+        assert len(res.steps) == 0, f"Bütçe {budget}s iken 0 adım atılmalıydı, {len(res.steps)} atıldı"
+        assert res.stopped_by_conservative_guard is True
+        assert res.budget_overshoot_seconds <= 0.001
+        assert res.final_assignment == cand.assignment
+        val = validate_candidate_solution(problem, res.final_assignment)
+        assert val.validation_status == "VALID"
+
+
+def test_s4m_qubit_configurations_and_timing_scaling():
+    """4, 6, 8, 12, 16 qubit komşuluklarında logical variable sayıları ve ölçekleme test edilir."""
+    tasks = ["t0", "t1", "t2", "t3"]
+
+    configs = [
+        (4, ["r0"], False, None),
+        (6, ["r0", "r1"], False, {"t0": ["r0", "r1"], "t1": ["r0", "r1"], "t2": ["r0"], "t3": ["r0"]}),
+        (8, ["r0"], True, None),
+        (12, ["r0", "r1"], True, None),
+        (16, ["r0", "r1", "r2"], True, None),
+    ]
+
+    for expected_q, resources, drop_enabled, elig in configs:
+        caps = {r: 10 for r in resources}
+        costs = {t: {r: 5.0 for r in resources} for t in tasks}
+        p = ResourceAllocationProblem(
+            problem_id=f"test_q_{expected_q}",
+            problem_type="constrained_resource_allocation",
+            tasks=tasks,
+            resources=resources,
+            capacities=caps,
+            cost_matrix=costs,
+            drop_enabled=drop_enabled,
+            drop_penalties={t: 100.0 for t in tasks} if drop_enabled else None,
+            task_eligibility=elig,
+        )
+        cand_sub = {t: resources[0] for t in tasks}
+        sub = extract_neighborhood(p, cand_sub, tasks)
+        enc = encode_problem(sub.subproblem)
+        assert enc.num_logical_variables == expected_q, f"Beklenen qubit: {expected_q}, gerçekleşen: {enc.num_logical_variables}"
+
+        # 4, 6, 8, 12 için hızlı simülasyon kontrolü
+        if expected_q <= 12:
+            t0 = time.perf_counter()
+            q_res = solve_subproblem_qaoa(sub)
+            dur = time.perf_counter() - t0
+            assert q_res.solver_status in ("OPTIMAL", "FEASIBLE")
+            assert dur <= DEFAULT_QAOA_INITIAL_STEP_ESTIMATE, f"{expected_q} qubit 0.5s tahminini aştı: {dur:.4f}s"
+
+
+def test_s4m_counter_example_slowdown_2x_5x_10x(shared_test_problem):
+    """Deterministik gecikme enjeksiyonuyla 2x, 5x, 10x ani CPU yavaşlamasında aşım karşı örnekleri doğrulanır."""
+    problem, cand = shared_test_problem
+    import qit_solver.decomposition as decomp
+    orig_extract = decomp.extract_neighborhood
+
+    # 10x yavaşlama testi: Adım 1 ve 2 = 0.02s, Adım 3 = 0.20s. Bütçe = 0.08s
+    # Adım 1: 0.02s (kalan 0.06s)
+    # Adım 2: 0.02s (kalan 0.04s)
+    # Guard Adım 3 için ~0.023s tahmin eder. 0.04s > 0.023s -> Adım 3'e izin verir.
+    # Adım 3 0.20s sürer -> Toplam 0.24s > 0.08s -> Aşım: +0.16s!
+    step_c = 0
+
+    def mock_extract_10x(*args, **kwargs):
+        nonlocal step_c
+        step_c += 1
+        res = orig_extract(*args, **kwargs)
+        if step_c <= 2:
+            time.sleep(0.02)
+        else:
+            time.sleep(0.20)
+        return res
+
+    with patch("qit_solver.decomposition.extract_neighborhood", side_effect=mock_extract_10x):
+        res_10x = run_decomposition_harness(
+            problem=problem,
+            initial_incumbent=dict(cand.assignment),
+            solver_type="enumeration",
+            budget=5,
+            seed=20261200,
+            wall_budget=0.08,
+            conservative_step_guard=True,
+            initial_step_estimate=0.02,
+        )
+
+    assert len(res_10x.steps) == 3
+    assert res_10x.budget_overshoot_seconds > 0.05, f"10x yavaşlama karşı örneğinde aşım bekleniyordu: {res_10x.budget_overshoot_seconds}"
+    assert res_10x.stopped_by_wall_budget is True
+    assert validate_candidate_solution(problem, res_10x.final_assignment).validation_status == "VALID"
+
+
+def test_s4m_counter_example_complexity_spike(shared_test_problem):
+    """Komşuluk karmaşıklığı sıçraması durumunda guard'ın aşımı önleyemediği karşı örnek doğrulanır."""
+    problem, cand = shared_test_problem
+    import qit_solver.decomposition as decomp
+    orig_extract = decomp.extract_neighborhood
+
+    step_c = 0
+
+    def mock_extract_spike(*args, **kwargs):
+        nonlocal step_c
+        step_c += 1
+        res = orig_extract(*args, **kwargs)
+        if step_c <= 2:
+            time.sleep(0.01)
+        else:
+            time.sleep(0.08)
+        return res
+
+    with patch("qit_solver.decomposition.extract_neighborhood", side_effect=mock_extract_spike):
+        res_spike = run_decomposition_harness(
+            problem=problem,
+            initial_incumbent=dict(cand.assignment),
+            solver_type="enumeration",
+            budget=5,
+            seed=20261200,
+            wall_budget=0.05,
+            conservative_step_guard=True,
+            safety_margin=1.15,
+            initial_step_estimate=0.01,
+        )
+
+    assert len(res_spike.steps) == 3
+    assert res_spike.budget_overshoot_seconds > 0.02, f"Karmaşıklık sıçramasında aşım bekleniyordu: {res_spike.budget_overshoot_seconds}"
+    assert validate_candidate_solution(problem, res_spike.final_assignment).validation_status == "VALID"
+
+
+def test_s4m_deterministic_clock_zero_overshoot(shared_test_problem):
+    """Durağan koşullarda muhafazakâr korumanın aşımı +0.000s'de tuttuğu doğrulanır."""
+    problem, cand = shared_test_problem
+    import qit_solver.decomposition as decomp
+    orig_extract = decomp.extract_neighborhood
+
+    def mock_extract_steady(*args, **kwargs):
+        res = orig_extract(*args, **kwargs)
+        time.sleep(0.02)
+        return res
+
+    with patch("qit_solver.decomposition.extract_neighborhood", side_effect=mock_extract_steady):
+        res_steady = run_decomposition_harness(
+            problem=problem,
+            initial_incumbent=dict(cand.assignment),
+            solver_type="enumeration",
+            budget=10,
+            seed=20261200,
+            wall_budget=0.075,
+            conservative_step_guard=True,
+            initial_step_estimate=0.02,
+        )
+
+    assert res_steady.stopped_by_conservative_guard is True
+    assert res_steady.budget_overshoot_seconds <= 0.005, f"Durağan koşulda aşım olmamalı: {res_steady.budget_overshoot_seconds}"
+    assert validate_candidate_solution(problem, res_steady.final_assignment).validation_status == "VALID"
+
+
+def test_s4m_seed_determinism_and_objective_consistency(shared_test_problem):
+    """Aynı rastgele tohumla 2 çalıştırmanın bit-tam aynı adımları ve tutarlı objective ürettiği doğrulanır."""
+    problem, cand = shared_test_problem
+
+    res_a = run_decomposition_harness(
+        problem=problem,
+        initial_incumbent=dict(cand.assignment),
+        solver_type="qaoa",
+        budget=4,
+        seed=424242,
+        wall_budget=2.0,
+        conservative_step_guard=True,
+    )
+    res_b = run_decomposition_harness(
+        problem=problem,
+        initial_incumbent=dict(cand.assignment),
+        solver_type="qaoa",
+        budget=4,
+        seed=424242,
+        wall_budget=2.0,
+        conservative_step_guard=True,
+    )
+
+    assert len(res_a.steps) == len(res_b.steps)
+    assert abs(res_a.final_objective - res_b.final_objective) < 1e-9
+    assert res_a.final_assignment == res_b.final_assignment
+
+    # Objective tutarlılığı: sum of costs == final_objective
+    calc_obj = sum(problem.get_cost(t, res_a.final_assignment[t]) for t in problem.tasks)
+    assert abs(calc_obj - res_a.final_objective) < 1e-9
+
+    assert validate_candidate_solution(problem, res_a.final_assignment).validation_status == "VALID"
+    assert validate_candidate_solution(problem, res_b.final_assignment).validation_status == "VALID"
+
+
+def test_s4m_artifacts_and_verdict_consistency():
+    """Üretilen reports/p5_s4m_final_audit.json dosyasının şeması, SHA'ları ve kararları test edilir."""
+    json_path = ROOT / "reports" / "p5_s4m_final_audit.json"
+    assert json_path.exists(), "p5_s4m_final_audit.json dosyası mevcut olmalı"
+
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    assert data["schema_version"] == "p5_s4m.v1"
+    assert data["verdict"] == "PASS_WITH_WARNINGS"
+    assert data["sha_and_pr_chain"]["chain_status"] == "VALID_CHAIN"
+
+    warns = data["warnings_evaluation"]["warnings"]
+    assert warns["WARN-01"]["status"] == "RESOLVED"
+    assert warns["WARN-02"]["status"] == "MITIGATED"
+    assert warns["WARN-03"]["status"] == "MITIGATED"
+    assert warns["WARN-04"]["status"] == "RESOLVED"

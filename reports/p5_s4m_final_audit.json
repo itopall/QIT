@@ -1,0 +1,377 @@
+{
+  "schema_version": "p5_s4m.v1",
+  "timestamp_iso": "2026-11-16T13:27:37Z",
+  "audit_duration_seconds": 33.81,
+  "verdict": "PASS_WITH_WARNINGS",
+  "sha_and_pr_chain": {
+    "current_worktree_head": "1dbce18ef4a82257625642f517838018cfb01d88",
+    "main_head": "2925b6cdb59aee02adfb98e2e74d1780d5652ea7",
+    "pr186_head": "2260b4e847ad9f83979a6dfca54806d0c0c5080f",
+    "pr187_head": "f8bc8c4350e2a3defd51cbf1ec6c16559a572314",
+    "pr188_head": "1dbce18ef4a82257625642f517838018cfb01d88",
+    "pr186_match": true,
+    "pr187_match": true,
+    "pr188_match": true,
+    "chain_pr186_to_pr187": true,
+    "chain_pr187_to_pr188": true,
+    "chain_status": "VALID_CHAIN"
+  },
+  "initial_step_and_qubit_audit": {
+    "budgets_tested": [
+      0.01,
+      0.05,
+      0.1,
+      0.25,
+      0.4,
+      0.5,
+      0.6,
+      0.75,
+      1.0
+    ],
+    "zero_step_fallback_tests": [
+      {
+        "wall_budget": 0.01,
+        "steps_executed": 0,
+        "total_wall_clock_seconds": 6.6e-05,
+        "budget_overshoot_seconds": 0.0,
+        "stopped_by_conservative_guard": true,
+        "stopped_by_wall_budget": true,
+        "is_valid": true,
+        "is_fallback_incumbent": true
+      },
+      {
+        "wall_budget": 0.05,
+        "steps_executed": 0,
+        "total_wall_clock_seconds": 5.2e-05,
+        "budget_overshoot_seconds": 0.0,
+        "stopped_by_conservative_guard": true,
+        "stopped_by_wall_budget": true,
+        "is_valid": true,
+        "is_fallback_incumbent": true
+      },
+      {
+        "wall_budget": 0.1,
+        "steps_executed": 0,
+        "total_wall_clock_seconds": 4.8e-05,
+        "budget_overshoot_seconds": 0.0,
+        "stopped_by_conservative_guard": true,
+        "stopped_by_wall_budget": true,
+        "is_valid": true,
+        "is_fallback_incumbent": true
+      },
+      {
+        "wall_budget": 0.25,
+        "steps_executed": 0,
+        "total_wall_clock_seconds": 4.7e-05,
+        "budget_overshoot_seconds": 0.0,
+        "stopped_by_conservative_guard": true,
+        "stopped_by_wall_budget": true,
+        "is_valid": true,
+        "is_fallback_incumbent": true
+      },
+      {
+        "wall_budget": 0.4,
+        "steps_executed": 0,
+        "total_wall_clock_seconds": 4.7e-05,
+        "budget_overshoot_seconds": 0.0,
+        "stopped_by_conservative_guard": true,
+        "stopped_by_wall_budget": true,
+        "is_valid": true,
+        "is_fallback_incumbent": true
+      },
+      {
+        "wall_budget": 0.5,
+        "steps_executed": 0,
+        "total_wall_clock_seconds": 4.6e-05,
+        "budget_overshoot_seconds": 0.0,
+        "stopped_by_conservative_guard": true,
+        "stopped_by_wall_budget": true,
+        "is_valid": true,
+        "is_fallback_incumbent": true
+      },
+      {
+        "wall_budget": 0.6,
+        "steps_executed": 1,
+        "total_wall_clock_seconds": 0.684403,
+        "budget_overshoot_seconds": 0.084402,
+        "stopped_by_conservative_guard": false,
+        "stopped_by_wall_budget": true,
+        "is_valid": true,
+        "is_fallback_incumbent": false
+      },
+      {
+        "wall_budget": 0.75,
+        "steps_executed": 1,
+        "total_wall_clock_seconds": 0.448925,
+        "budget_overshoot_seconds": 0.0,
+        "stopped_by_conservative_guard": true,
+        "stopped_by_wall_budget": true,
+        "is_valid": true,
+        "is_fallback_incumbent": false
+      },
+      {
+        "wall_budget": 1.0,
+        "steps_executed": 2,
+        "total_wall_clock_seconds": 0.901641,
+        "budget_overshoot_seconds": 0.0,
+        "stopped_by_conservative_guard": true,
+        "stopped_by_wall_budget": true,
+        "is_valid": true,
+        "is_fallback_incumbent": false
+      }
+    ],
+    "qubit_benchmarks": [
+      {
+        "config_name": "4_qubits",
+        "logical_qubits": 4,
+        "min_duration_s": 0.004126,
+        "avg_duration_s": 0.004241,
+        "max_duration_s": 0.004443,
+        "solver_status": "FEASIBLE",
+        "is_covered_by_default_0_5s_estimate": true,
+        "worst_case_first_step_overshoot_at_0_5s": 0.0
+      },
+      {
+        "config_name": "6_qubits",
+        "logical_qubits": 6,
+        "min_duration_s": 0.005797,
+        "avg_duration_s": 0.00582,
+        "max_duration_s": 0.00585,
+        "solver_status": "FEASIBLE",
+        "is_covered_by_default_0_5s_estimate": true,
+        "worst_case_first_step_overshoot_at_0_5s": 0.0
+      },
+      {
+        "config_name": "8_qubits",
+        "logical_qubits": 8,
+        "min_duration_s": 0.011025,
+        "avg_duration_s": 0.011063,
+        "max_duration_s": 0.011098,
+        "solver_status": "FEASIBLE",
+        "is_covered_by_default_0_5s_estimate": true,
+        "worst_case_first_step_overshoot_at_0_5s": 0.0
+      },
+      {
+        "config_name": "12_qubits",
+        "logical_qubits": 12,
+        "min_duration_s": 0.038053,
+        "avg_duration_s": 0.03814,
+        "max_duration_s": 0.038244,
+        "solver_status": "FEASIBLE",
+        "is_covered_by_default_0_5s_estimate": true,
+        "worst_case_first_step_overshoot_at_0_5s": 0.0
+      },
+      {
+        "config_name": "16_qubits",
+        "logical_qubits": 16,
+        "min_duration_s": 0.454642,
+        "avg_duration_s": 0.461478,
+        "max_duration_s": 0.467686,
+        "solver_status": "FEASIBLE",
+        "is_covered_by_default_0_5s_estimate": true,
+        "worst_case_first_step_overshoot_at_0_5s": 0.0
+      }
+    ]
+  },
+  "counter_examples_audit": {
+    "slowdown_tests": [
+      {
+        "slowdown_factor": "2x",
+        "steps_executed": 3,
+        "wall_budget": 0.12,
+        "total_wall_clock_seconds": 0.123735,
+        "budget_overshoot_seconds": 0.003733,
+        "overshoot_occurred": true,
+        "stopped_by_conservative_guard": false,
+        "stopped_by_wall_budget": true,
+        "is_valid": true
+      },
+      {
+        "slowdown_factor": "5x",
+        "steps_executed": 3,
+        "wall_budget": 0.12,
+        "total_wall_clock_seconds": 0.21446,
+        "budget_overshoot_seconds": 0.094459,
+        "overshoot_occurred": true,
+        "stopped_by_conservative_guard": false,
+        "stopped_by_wall_budget": true,
+        "is_valid": true
+      },
+      {
+        "slowdown_factor": "10x",
+        "steps_executed": 3,
+        "wall_budget": 0.12,
+        "total_wall_clock_seconds": 0.363543,
+        "budget_overshoot_seconds": 0.243541,
+        "overshoot_occurred": true,
+        "stopped_by_conservative_guard": false,
+        "stopped_by_wall_budget": true,
+        "is_valid": true
+      }
+    ],
+    "spike_tests": [
+      {
+        "scenario": "complexity_spike_step3",
+        "steps_executed": 3,
+        "wall_budget": 0.09,
+        "total_wall_clock_seconds": 0.10312,
+        "budget_overshoot_seconds": 0.053118,
+        "overshoot_occurred": true,
+        "stopped_by_conservative_guard": false,
+        "stopped_by_wall_budget": true,
+        "is_valid": true
+      }
+    ]
+  },
+  "real_benchmarks_audit": {
+    "benchmarks": [
+      {
+        "scenario": "cp_sat_3s",
+        "solver": "cp_sat",
+        "wall_budget": 3.0,
+        "solve_seconds": 0.077967,
+        "proc_wall": 0.17416,
+        "startup_overhead_seconds": 0.096193,
+        "budget_overshoot_seconds": 0.0,
+        "telemetry_formula_valid": true,
+        "telemetry_discrepancy": 0.0,
+        "stopped_by_conservative_guard": false,
+        "stopped_by_wall_budget": false,
+        "status": "OPTIMAL",
+        "validation_status": "VALID",
+        "is_valid": true,
+        "final_objective": 112.0,
+        "steps_executed": 0
+      },
+      {
+        "scenario": "cp_sat_10s",
+        "solver": "cp_sat",
+        "wall_budget": 10.0,
+        "solve_seconds": 0.080357,
+        "proc_wall": 0.185286,
+        "startup_overhead_seconds": 0.104929,
+        "budget_overshoot_seconds": 0.0,
+        "telemetry_formula_valid": true,
+        "telemetry_discrepancy": 0.0,
+        "stopped_by_conservative_guard": false,
+        "stopped_by_wall_budget": false,
+        "status": "OPTIMAL",
+        "validation_status": "VALID",
+        "is_valid": true,
+        "final_objective": 112.0,
+        "steps_executed": 0
+      },
+      {
+        "scenario": "adaptive_lns_3s",
+        "solver": "adaptive_lns_matched",
+        "wall_budget": 3.0,
+        "solve_seconds": 2.945111,
+        "proc_wall": 3.050963,
+        "startup_overhead_seconds": 0.105853,
+        "budget_overshoot_seconds": 0.0,
+        "telemetry_formula_valid": true,
+        "telemetry_discrepancy": 0.0,
+        "stopped_by_conservative_guard": true,
+        "stopped_by_wall_budget": true,
+        "status": "FEASIBLE",
+        "validation_status": "VALID",
+        "is_valid": true,
+        "final_objective": 113.0,
+        "steps_executed": 2698
+      },
+      {
+        "scenario": "adaptive_lns_10s",
+        "solver": "adaptive_lns_matched",
+        "wall_budget": 10.0,
+        "solve_seconds": 9.948394,
+        "proc_wall": 10.065175,
+        "startup_overhead_seconds": 0.116781,
+        "budget_overshoot_seconds": 0.0,
+        "telemetry_formula_valid": true,
+        "telemetry_discrepancy": 0.0,
+        "stopped_by_conservative_guard": true,
+        "stopped_by_wall_budget": true,
+        "status": "FEASIBLE",
+        "validation_status": "VALID",
+        "is_valid": true,
+        "final_objective": 113.0,
+        "steps_executed": 8045
+      },
+      {
+        "scenario": "qaoa_3s_guarded",
+        "solver": "lns_qaoa",
+        "wall_budget": 3.0,
+        "solve_seconds": 2.275047,
+        "proc_wall": 2.419207,
+        "startup_overhead_seconds": 0.14416,
+        "budget_overshoot_seconds": 0.0,
+        "telemetry_formula_valid": true,
+        "telemetry_discrepancy": 0.0,
+        "stopped_by_conservative_guard": true,
+        "stopped_by_wall_budget": true,
+        "status": "FEASIBLE",
+        "validation_status": "VALID",
+        "is_valid": true,
+        "final_objective": 444.0,
+        "steps_executed": 5
+      },
+      {
+        "scenario": "qaoa_10s_guarded",
+        "solver": "lns_qaoa",
+        "wall_budget": 10.0,
+        "solve_seconds": 9.59869,
+        "proc_wall": 9.73267,
+        "startup_overhead_seconds": 0.13398,
+        "budget_overshoot_seconds": 0.0,
+        "telemetry_formula_valid": true,
+        "telemetry_discrepancy": 0.0,
+        "stopped_by_conservative_guard": true,
+        "stopped_by_wall_budget": true,
+        "status": "FEASIBLE",
+        "validation_status": "VALID",
+        "is_valid": true,
+        "final_objective": 392.0,
+        "steps_executed": 23
+      }
+    ]
+  },
+  "determinism_audit": {
+    "seed_tested": 99999,
+    "steps_match": true,
+    "final_objective_match": true,
+    "assignment_match": true,
+    "objective_consistency": true,
+    "run1_valid": true,
+    "run2_valid": true,
+    "deterministic_pass": true
+  },
+  "warnings_evaluation": {
+    "warnings": {
+      "WARN-01": {
+        "title": "İlk QAOA Adımı Aşımı Riski (Initial Step Overshoot)",
+        "status": "RESOLVED",
+        "justification": "DEFAULT_QAOA_INITIAL_STEP_ESTIMATE = 0.5s varsayılan başlangıç tahmini eklendi. Bütçe 0.5s'nin altındayken (0.01s - 0.49s) döngüye hiç başlanmadan 0 adımda geçerli fallback incumbent döndürülerek bütçe aşımı +0.0000s'ye indirilmiştir. Ancak 16-qubit gibi geniş durum uzayında ilk adımın 0.5s'yi aşabilmesi durumu bilimsel sınır olarak belgelenmiştir."
+      },
+      "WARN-02": {
+        "title": "Ani CPU Yavaşlaması ve Değişken Komşuluk Maliyetleri",
+        "status": "MITIGATED",
+        "justification": "compute_conservative_step_estimate fonksiyonuna büyüme trendi (trend_ratio <= 1.5) ve yayılım payı eklendi. Durağan koşullarda aşım engellense de, deterministik karşı örneklerle kanıtlandığı üzere ani 5x/10x CPU düşüşlerinde veya komşuluk karmaşıklığı sıçramalarında tahmin tabanlı koruma bütçe aşımını matematiksel olarak önleyemez. Bu nedenle çözülemez (unresolvable), hafifletilmiştir (MITIGATED)."
+      },
+      "WARN-03": {
+        "title": "Tahmin Tabanlı Guard'ın Hard Real-Time Garantisi Vermemesi",
+        "status": "MITIGATED",
+        "justification": "Kuantum durum-vektörü simülasyonu C++ çekirdeğinde atomik olarak yürütülür. Dışarıdan zorla kesme (forceful kill / SIGKILL) incumbent veri kaybına ve fail-closed çökmelere yol açtığından uygulanmamıştır. Sistem soft real-time en iyi çaba muhafazakâr korumasıdır; hard real-time iddiası kesinlikle yoktur."
+      },
+      "WARN-04": {
+        "title": "CPU Jitter Kaynaklı Kırılgan Testler (Flaky Tests)",
+        "status": "RESOLVED",
+        "justification": "Deterministik sahte saat ve kontrollü gecikme enjeksiyonu entegre edilmiş; guard tetiklenmesi ile bütçe aşımı birbirinden bağımsız assert edilmiştir. Tüm S4-j/k/l regresyon testleri 27/27 yeşil ve kararlıdır."
+      }
+    },
+    "max_real_benchmark_overshoot_s": 0.0,
+    "max_counter_example_slowdown_overshoot_s": 0.243541,
+    "max_counter_example_spike_overshoot_s": 0.053118,
+    "max_qubit_16_potential_first_step_overshoot_s": 0.0
+  },
+  "scientific_disclaimer": "Bu çalışma P5/S4-m bağımsız son denetim raporudur. Kuantum avantajı, kuantum üstünlüğü veya üretim hazırlığı iddiası kesinlikle yoktur. İncelenen lns_qaoa yöntemi fiziksel QPU değil, yerel CPU durum-vektörü simülatörüdür (qaoa_statevector_cpu_1024shots, 1024 shot, p=1). H4.2 protokolü, experiments/m3 ve önceki S3/S4 828 koşuluk ham verileri korunmuştur. Yeni 828 koşuluk deney çalıştırılmamıştır. PR #186/#187/#188 merge edilmemiştir. Issue #166 ve Issue #66 açık (OPEN) bırakılmıştır."
+}
