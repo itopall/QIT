@@ -6,22 +6,44 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 1. Aktif Görev ve Kapsam
 
-- **Aktif Görev:** P6/S4-b — CP-SAT ile Adaptive LNS (Matched) Yöntemlerinin n=20, 40, 60, 80 Ölçeklerinde Karşılaştırması ve Bağımsız İnceleme Düzeltmeleri (Review ID: `5925231177`).
-- **Taban:** `origin/main` `afeefc957c162dbacdb8427a0b599a66f44d7b25` (PR #193 merge — P6/S3 karşılaştırması sonrası).
-- **Dal (Branch):** `task/p6-s4-cpsat-lns-comparison` (İzole worktree: `/home/vest/QIT-worktrees/task-p6-s4-cpsat-lns-comparison`).
-- **PR:** #194 (`task/p6-s4-cpsat-lns-comparison`).
-- **İlişkili Kayıtlar:** [Issue #66](https://github.com/itopall/QIT/issues/66) — **OPEN** (Solver MVP pilot kapısı), [Issue #166](https://github.com/itopall/QIT/issues/166) — **OPEN** (P5 Hibrit Karşılaştırma ve Yöntem Seçimi).
-- **P6/S4-b Bağımsız İnceleme (Review ID 5925231177: R-01..R-04 ve Yorum 6925822617: R-05) Bulgularının Giderilmesi:**
-  1. **R-01 İzolasyon Düzeltmesi:** Gerçek HTTP isteğinin başarısız olması (HTTP != 200, timeout, crash) durumunda TestClient bellek-içi simülasyon gövdesinin birincil sonuca aktarılması/ödünç alınması kesin olarak engellendi (`active_body = real_body`; `val_status = ERROR`; `is_feasible = False`; maliyet ve proof temizlenir). Test 10 ve Test 11 ile hata enjeksiyonu doğrulandı.
-  2. **R-02 Sahte PASS Engeli:** Gerçek Uvicorn HTTP sunucusunun bulunmadığı durumlarda negatif testlerin sahte PASS üretmesi engellendi; açıkça `NOT_RUN (BLOCKED)` durumu raporlandı. Test 12 ile doğrulandı.
-  3. **R-03 Örnek Çeşitliliği ve Yürütme Ayrımı:** 32 birincil kaydın 32 bağımsız rassal instance olmadığı, 8 temel deterministik problem yapılandırması $\times$ 2 çözücü $\times$ 2 tohumdan oluştuğu açıklandı. 32 birincil gerçek ağ koşusu ile 32 ikincil TestClient simülasyonunun birbirinden bağımsız yürütüldüğü belgelendi. İki tekrarla genellenebilir ölçeklenme kanunu veya istatistiksel üstünlük kurulamayacağı teyit edildi. Test 13 ile doğrulandı.
-  4. **R-04 Deterministik Regresyon Testleri:** R-01/R-02/R-03 için hedefli testler eklendi.
-  5. **R-05 Uvicorn Başlatılamama Durumunda Fail-Closed ve Artefakt Koruması:** Gerçek Uvicorn sunucusu başlatılamadığında `main()` fail-closed durarak kontrollü hata (`exit code 1`) verir; `run_scale_comparison` çağrılmaz, `save_scale_reports` mevcut kanonik gerçek ağ raporlarının (`reports/p6_s4_cpsat_lns_scale_comparison.*`) üzerine yazmaz. Gerçek ağ kanıtı olmayan veriler kaydedilmek istendiğinde `save_scale_reports` `RuntimeError` fırlatır (`force_non_network=True` gerektirir) ve raporda açıkça `NO_REAL_NETWORK_EVIDENCE` işaretlenir. Test 14, 15 ve 16 ile doğrulandı (20/20 PASS).
+- **Aktif Görev:** P6/S5/S1 — CP-SAT ve Adaptive LNS (Matched) İki Eksenli Problem Üreteci Geliştirme ve 8 Koşuluk Başlangıç Doğrulaması (Smoke).
+- **Taban:** `origin/main` `55103d2f79f52847e120c4d6f78dee79bf3997ab` (PR #194 merge commit'i).
+- **Dal (Branch):** `task/p6-s5-s1-generator-smoke` (İzole worktree: `/home/vest/QIT-worktrees/task-p6-s5-s1-generator-smoke`).
+- **İlişkili Kayıtlar:** [Issue #195](https://github.com/itopall/QIT/issues/195) — **OPEN** (P6/S5 Bilimsel Karşılaştırma Protokolü), [Issue #66](https://github.com/itopall/QIT/issues/66) — **OPEN** (Solver MVP pilot kapısı), [Issue #166](https://github.com/itopall/QIT/issues/166) — **OPEN** (P5 Hibrit Karşılaştırma).
+- **Gerçekleştirilen Geliştirmeler ve Doğrulamalar:**
+  1. **İki Eksenli Deterministik Problem Üreteci (`qit_solver/p6_s5_generator.py`):**
+     - Eksen 1: $S_{\text{instance}} \in \{101, 102\}$ problem matrislerini (maliyet, kapasite, uygunluk) deterministik olarak üretir.
+     - Eksen 2: $S_{\text{solver}} = 42$ çözücü dahili arama tohumu olarak iletilir.
+     - Aynı $(n, \text{profil}, S_{\text{instance}})$ üçlüsü birebir aynı sözlüğü ve aynı kanonik SHA-256 özetini üretir (Determinizm).
+     - Farklı tohumlar gerçekten farklı maliyet matrisleri ve uygunluk kısıtları oluşturur (Çeşitlilik).
+  2. **Matched Instance İlkesi:**
+     - Her $(n, \text{profil}, S_{\text{instance}})$ problem örneği tekil olarak üretilip dondurulur; CP-SAT ve Adaptive LNS birebir aynı girdiyi çözer.
+  3. **8 Koşuluk Karşılaştırma ve Gerçek Ağ Kanıtı (`scripts/run_p6_s5_cpsat_lns_smoke.py`):**
+     - $n=20$, 2 zorluk profili (`balanced`, `tight_constrained`), 2 instance tohumu (`101`, `102`), 2 çözücü (`cp_sat`, `adaptive_lns_matched`) $\to$ **8 koşu**.
+     - `127.0.0.1` izole tek worker Uvicorn sunucusu üzerinden gerçek TCP loopback HTTP ölçümü yapıldı.
+     - TestClient bellek-içi simülasyonu ikincil olarak ayrı ölçüldü (`testclient_latency_ms`); ağ kanıtı yerine konulmadı (R-01/R-02/R-05 güvenceleri).
+     - Sonuçlar: 8/8 %100 `VALID`, 0 timeout_crash.
+     - CP-SAT: `OPTIMAL` / `PROVEN_OPTIMAL`.
+     - Adaptive LNS: `FEASIBLE` / `NONE` (Anti-elevation güvencesi korundu).
+     - `cra_n20_tight_constrained_inst101` örneğinde CP-SAT 647.0 (optimal) bulurken LNS 648.0 bularak gerçek sezgisel arama farkını kanıtlamıştır.
+  4. **Fail-Closed Negatif Testler:**
+     - PMS problemi Adaptive LNS için 422 `UNSUPPORTED_CAPABILITY` (PASS).
+     - Küçük CRA ($n=3 \le 4$) Adaptive LNS için 422 `UNSUPPORTED_CAPABILITY` (PASS).
+  5. **Hedef ve Regresyon Testleri (`tests/test_p6_s5_generator_smoke.py`):**
+     - 27 deterministik hedefli test (27/27 PASS; S1-01 4/4 SHA eşitliği, S1-02/S1-04 sunucu başlatılamama ve kanonik dizin R-05 koruması, S1-03/S1-05 kabul kapısı, benzersiz matris ve HTTP 422 negatif kanıt doğrulaması).
+     - Tüm P6 test paketi: 86/86 PASS.
+  6. **ChatGPT İnceleme Bulguları Giderildi (S1-01, S1-02, S1-03, S1-04, S1-05):**
+     - S1-01: `P6_S5_S1_GENERATOR_SMOKE_REPORT.md` içindeki hardcoded SHA-256 değerleri kanonik üreteç/JSON/CSV özetleriyle senkronize edildi.
+     - S1-02: `scripts/run_p6_s5_cpsat_lns_smoke.py` `main()` içine sunucu başlatılamama durumunda fail-closed nonzero (1) çıkışı ve R-05 artefakt koruması eklendi.
+     - S1-03: `validate_smoke_acceptance_gate` fonksiyonu ile 8/8 VALID, 0 crash, %100 negatif test başarı kapısı fail-closed bağlandı.
+     - S1-04: `save_smoke_reports` kanonik `reports/` dizinine `force_non_network=True` dahil hiçbir non-network verinin yazılmasını kabul etmeyecek şekilde fail-closed kilitlendi (R-05).
+     - S1-05: Kabul kapısına 8 benzersiz (profil, tohum, çözücü) kombinasyon denetimi ile tam 2 ayrı PMS ve n<=4 küçük CRA için HTTP 422 `UNSUPPORTED_CAPABILITY` kanıt eşleşmesi eklendi.
 - **Kanıt ve Raporlar:**
-  - Rapor: `docs/reports/P6_S4_CPSAT_ADAPTIVE_LNS_SCALE_COMPARISON_REPORT.md`
-  - Veri Artefaktları: `reports/p6_s4_cpsat_lns_scale_comparison.json`, `reports/p6_s4_cpsat_lns_scale_comparison.csv`, `reports/p6_s4_cpsat_lns_scale_comparison.md`
-  - Betik: `scripts/run_p6_s4_cpsat_lns_scale_comparison.py`
-  - Test Paketi: `tests/test_p6_s4_cpsat_lns_scale_comparison.py` (20/20 PASS), Tüm P6 testleri (59/59 PASS).
+  - Rapor Belgesi: `docs/reports/P6_S5_S1_GENERATOR_SMOKE_REPORT.md`
+  - Veri Artefaktları: `reports/p6_s5_s1_generator_smoke.json`, `reports/p6_s5_s1_generator_smoke.csv`, `reports/p6_s5_s1_generator_smoke.md`
+  - Üreteç Modülü: `qit_solver/p6_s5_generator.py`
+  - Yürütme Betiği: `scripts/run_p6_s5_cpsat_lns_smoke.py`
+  - Test Paketi: `tests/test_p6_s5_generator_smoke.py`
 
 ## 2. Güncel Pilot Durumu
 
@@ -33,6 +55,6 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 3. Sıradaki Somut Adım
 
-1. İnsan operatör P6/S4 PR'ını inceler ve merge eder (ajan doğrudan main'e push yapmaz, merge etmez).
-2. Issue #66 ve Issue #166 açık (**OPEN**) kalmaya devam eder; kapatılması ayrı insan işlemidir.
-3. Üretim hazırlığı veya uzak ağ dağıtımı için ayrı onay ve ayrı issue gerekir.
+1. İnsan operatör P6/S5/S1 PR'ını inceler ve merge eder (ajan doğrudan main'e push yapmaz, merge etmez).
+2. Issue #195, Issue #66 ve Issue #166 açık (**OPEN**) kalmaya devam eder; kapatılması ayrı insan işlemidir.
+3. Sonraki aşamaya (`P6/S5/S2` düşük bütçeli pilot) insan onayı olmadan geçilmez (`AWAITING_HUMAN_APPROVAL`).
