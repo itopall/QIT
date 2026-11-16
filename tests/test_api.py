@@ -48,7 +48,7 @@ def test_health_capabilities_openapi(client):
         assert set(solvers) == {sid for sid in registry.list_solver_ids()
                                 if family in registry.get(sid).supported_problem_families}
     assert set(caps["family_solver_capabilities"]["constrained_resource_allocation"]) == {
-        "exact_reference", "classical_heuristic", "quantum_local", "cp_sat"}
+        "exact_reference", "classical_heuristic", "quantum_local", "cp_sat", "adaptive_lns", "adaptive_lns_matched"}
     assert set(caps["family_solver_capabilities"]["parallel_machine_scheduling"]) == {
         "exact_reference", "classical_heuristic", "cp_sat"}
 

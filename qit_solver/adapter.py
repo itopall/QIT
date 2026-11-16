@@ -8,8 +8,14 @@ from typing import Any, Dict, Optional
 
 from qit_solver.classical_heuristic import solve_classical_heuristic
 from qit_solver.constants import (
+    ADAPTIVE_LNS_SOLVER_ID,
     CLASSICAL_HEURISTIC_SOLVER_ID,
     CP_SAT_SOLVER_ID,
+    DEFAULT_ADAPTIVE_LNS_BUDGET,
+    DEFAULT_ADAPTIVE_LNS_MODE,
+    DEFAULT_ADAPTIVE_LNS_POLICY,
+    DEFAULT_ADAPTIVE_LNS_SEED,
+    DEFAULT_ADAPTIVE_LNS_TIME_LIMIT,
     DEFAULT_QUANTUM_MAX_QUBITS,
     EXACT_REFERENCE_SOLVER_ID,
     QUANTUM_LOCAL_SOLVER_ID,
@@ -20,7 +26,7 @@ from qit_solver.constants import (
 )
 from qit_solver.cp_sat import is_ortools_available, solve_cp_sat
 from qit_solver.exact_reference import solve_exact_reference
-from qit_solver.exceptions import SolverExecutionError
+from qit_solver.exceptions import InfeasibleAllocationError, SolverExecutionError
 from qit_solver.model import ResourceAllocationProblem
 from qit_solver.random_search import random_candidate
 from qit_solver.scheduling import (EXACT_SAFETY_BOUND, SchedulingProblem,
@@ -386,3 +392,112 @@ class CPSATSolverAdapter(SolverAdapter):
         if problem.problem_type == "parallel_machine_scheduling":
             return solve_scheduling_cp_sat(problem, config=config)
         return solve_cp_sat(problem, config=config)
+
+
+class AdaptiveLNSAdapter(SolverAdapter):
+    """Adapter wrapping Google OR-Tools CP-SAT powered Adaptive LNS (Matched)."""
+
+    def __init__(self, solver_id: str = ADAPTIVE_LNS_SOLVER_ID) -> None:
+        self._solver_id = solver_id
+
+    @property
+    def solver_id(self) -> str:
+        return self._solver_id
+
+    @property
+    def supported_problem_families(self) -> tuple[str, ...]:
+        return ("constrained_resource_allocation",)
+
+    def can_solve(self, problem: Any) -> SolverCapability:
+        problem_type = getattr(problem, "problem_type", None)
+        if problem_type != "constrained_resource_allocation":
+            return SolverCapability(
+                can_solve=False,
+                reason=(
+                    f"Unsupported problem type '{problem_type}' for Adaptive LNS. "
+                    f"Adaptive LNS supports constrained_resource_allocation only; "
+                    f"parallel_machine_scheduling is not supported."
+                ),
+            )
+        tasks = getattr(problem, "tasks", None) or ()
+        if len(tasks) <= 4:
+            return SolverCapability(
+                can_solve=False,
+                reason=(
+                    f"Adaptive LNS requires n_tasks > 4 (k=4 neighborhood decomposition); "
+                    f"problem has {len(tasks)} tasks. For smaller instances, use cp_sat or exact_reference."
+                ),
+            )
+        return SolverCapability(can_solve=True)
+
+    def solve(
+        self,
+        problem: ResourceAllocationProblem,
+        config: Optional[Dict[str, Any]] = None,
+    ) -> CandidateAssignment:
+        cap = self.can_solve(problem)
+        if not cap.can_solve:
+            return CandidateAssignment(
+                assignment=None,
+                solver_reported_objective=None,
+                solver_id=self.solver_id,
+                solver_status="INCAPABLE",
+                metadata={"error": cap.reason},
+            )
+
+        cfg = dict(config or {})
+        mode = cfg.get("mode", DEFAULT_ADAPTIVE_LNS_MODE)
+        base_policy = cfg.get("base_policy", DEFAULT_ADAPTIVE_LNS_POLICY)
+        seed = cfg.get("seed", cfg.get("random_seed", DEFAULT_ADAPTIVE_LNS_SEED))
+        wall_budget = cfg.get("time_limit", DEFAULT_ADAPTIVE_LNS_TIME_LIMIT)
+        if wall_budget is not None:
+            wall_budget = float(wall_budget)
+        budget = cfg.get("budget", cfg.get("steps", DEFAULT_ADAPTIVE_LNS_BUDGET))
+        subsolver_time_limit = min(1.0, wall_budget if wall_budget is not None else 1.0)
+
+        # Initial incumbent: try solve_classical_heuristic; if infeasible/empty and drop_enabled, try all_drop
+        try:
+            init = solve_classical_heuristic(problem)
+        except InfeasibleAllocationError:
+            init = None
+
+        if init is None or not init.assignment or init.solver_status not in ("SUCCESS", "FEASIBLE", "OPTIMAL"):
+            if getattr(problem, "drop_enabled", False):
+                from qit_solver.p5_s4b_pilot import construct_weak_initial_solution
+                init = construct_weak_initial_solution(problem, strategy="all_drop")
+            else:
+                raise InfeasibleAllocationError("Adaptive LNS could not find an initial feasible solution.")
+
+        from qit_solver.decomposition import run_adaptive_decomposition_harness
+        res = run_adaptive_decomposition_harness(
+            problem,
+            dict(init.assignment),
+            mode=mode,
+            base_policy=base_policy,
+            budget=budget,
+            seed=seed,
+            solver_type="cp_sat",
+            solver_config={"time_limit": subsolver_time_limit, "num_workers": 1, "seed": seed},
+            wall_budget=wall_budget,
+            conservative_step_guard=True,
+        )
+
+        return CandidateAssignment(
+            assignment=dict(res.final_assignment),
+            solver_reported_objective=res.final_objective,
+            solver_id=self.solver_id,
+            solver_status="FEASIBLE",
+            metadata={
+                "initial_objective": res.initial_objective,
+                "final_objective": res.final_objective,
+                "total_improvement": res.total_improvement,
+                "steps_evaluated": len(res.steps),
+                "moves_accepted": res.moves_accepted,
+                "moves_rejected": res.moves_rejected,
+                "stopped_by_wall_budget": res.stopped_by_wall_budget,
+                "total_wall_clock_seconds": res.total_wall_clock_seconds,
+                "mode": mode,
+                "base_policy": base_policy,
+                "seed": seed,
+            },
+        )

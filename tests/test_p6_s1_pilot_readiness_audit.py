@@ -195,7 +195,7 @@ class TestP6S1RealFunctionalRegression:
         assert "lns_qaoa" not in supported_cra
 
     def test_functional_api_unsupported_solver_rejection(self, client):
-        """DEF-01 doğrulaması: Henüz desteklenmeyen adaptive_lns API'de fail-closed 422 döndürür."""
+        """Pilot dışı bırakılan çözücülerin (lns_qaoa) API'de fail-closed 422 UNSUPPORTED_SOLVER döndürdüğü doğrulanır."""
         payload = {
             "problem": {
                 "problem_id": "test_p6_s1_probe",
@@ -204,7 +204,7 @@ class TestP6S1RealFunctionalRegression:
                 "resources": [{"id": "R1", "capacity": 1}],
                 "costs": {"T1": {"R1": 1}},
             },
-            "solver": "adaptive_lns",
+            "solver": "lns_qaoa",
         }
         resp = client.post("/v1/solve", json=payload)
         assert resp.status_code == 422

@@ -456,6 +456,10 @@ async def _envelope(request: Request, allowed: set[str]) -> dict[str, Any]:
         body["cp_sat"] = _cp_sat_config(body["cp_sat"])
         if body.get("solver", "auto") not in ("cp_sat", "auto"):
             raise APIError("INVALID_REQUEST", "cp_sat settings require solver cp_sat or auto", 400)
+    if "adaptive_lns" in body:
+        body["adaptive_lns"] = _adaptive_lns_config(body["adaptive_lns"])
+        if body.get("solver", "auto") not in ("adaptive_lns", "adaptive_lns_matched", "auto"):
+            raise APIError("INVALID_REQUEST", "adaptive_lns settings require solver adaptive_lns", 400)
     if "objective" in body:
         if not isinstance(body["objective"], str) or not body["objective"].strip():
             raise APIError("INVALID_REQUEST", "objective must be a non-empty string", 400)
@@ -483,6 +487,48 @@ def _cp_sat_config(value: Any) -> dict[str, Any]:
         obj = value["objective"]
         if not isinstance(obj, str) or not obj.strip():
             raise APIError("INVALID_REQUEST", "cp_sat.objective must be a non-empty string", 400)
+    return dict(value)
+
+
+def _adaptive_lns_config(value: Any) -> dict[str, Any]:
+    allowed_keys = {"time_limit", "budget", "steps", "seed", "random_seed", "mode", "policy", "base_policy"}
+    if not isinstance(value, dict) or set(value) - allowed_keys:
+        unknown = sorted(set(value) - allowed_keys) if isinstance(value, dict) else []
+        raise APIError("INVALID_REQUEST", f"Malformed Adaptive LNS configuration: unknown or invalid keys {unknown}", 400)
+    if "time_limit" in value:
+        tl = value["time_limit"]
+        if type(tl) not in (int, float) or not math.isfinite(tl) or tl <= 0:
+            raise APIError("INVALID_REQUEST", "adaptive_lns.time_limit must be a positive finite number", 400)
+    for key in ("budget", "steps"):
+        if key in value:
+            v = value[key]
+            if type(v) is not int or v <= 0:
+                raise APIError("INVALID_REQUEST", f"adaptive_lns.{key} must be an integer >= 1", 400)
+    for key in ("seed", "random_seed"):
+        if key in value:
+            v = value[key]
+            if type(v) is not int or v < 0:
+                raise APIError("INVALID_REQUEST", f"adaptive_lns.{key} must be an integer >= 0", 400)
+    if "mode" in value:
+        m = value["mode"]
+        if m not in ("fixed_k4", "fixed_k6", "adaptive_k4_k6"):
+            raise APIError("INVALID_REQUEST", f"adaptive_lns.mode must be one of ('fixed_k4', 'fixed_k6', 'adaptive_k4_k6'), got {m!r}", 400)
+    for p_key in ("policy", "base_policy"):
+        if p_key in value:
+            p = value[p_key]
+            allowed_policies = {
+                "high_cost_priority",
+                "consecutive_sliding_window",
+                "deterministic_lexicographical",
+                "pseudo_random_sample",
+                "cross_resource_diverse",
+            }
+            if not isinstance(p, str) or p not in allowed_policies:
+                raise APIError(
+                    "INVALID_REQUEST",
+                    f"adaptive_lns.{p_key} must be one of {sorted(allowed_policies)}, got {p!r}",
+                    400,
+                )
     return dict(value)
 
 
@@ -594,7 +640,7 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
 
 
 async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "auto", operation: dict | None = None,
-                   quantum: dict | None = None, cp_sat: dict | None = None, evidence: bool = False) -> dict:
+                   quantum: dict | None = None, cp_sat: dict | None = None, adaptive_lns: dict | None = None, evidence: bool = False) -> dict:
     async def disconnected() -> None:
         # The request body has already been read by each caller. ASGI receive
         # now yields the connection close event without consuming request data.
@@ -602,7 +648,7 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
             await asyncio.sleep(0.05)
 
     solver_task = asyncio.create_task(execute(kind, problem.to_dict(), solver=solver, operation=operation,
-                                              quantum=quantum, cp_sat=cp_sat, evidence=evidence))
+                                              quantum=quantum, cp_sat=cp_sat, adaptive_lns=adaptive_lns, evidence=evidence))
     disconnect_task = asyncio.create_task(disconnected())
     try:
         done, _ = await asyncio.wait((solver_task, disconnect_task), return_when=asyncio.FIRST_COMPLETED)
@@ -623,7 +669,7 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
 
 def _solve_options(body: dict[str, Any], problem: Any) -> dict[str, Any]:
     solver_id = body.get("solver", "auto")
-    if solver_id in ("quantum_local", "cp_sat"):
+    if solver_id in ("quantum_local", "cp_sat", "adaptive_lns", "adaptive_lns_matched"):
         registry = create_default_registry()
         if not registry.has(solver_id):
             raise APIError("UNSUPPORTED_SOLVER", f"Solver {solver_id!r} is not registered or unavailable", 422)
@@ -654,6 +700,7 @@ def _solve_options(body: dict[str, Any], problem: Any) -> dict[str, Any]:
         "solver_id": solver_id,
         "quantum_config": body.get("quantum"),
         "cp_sat_config": cp_sat if cp_sat else None,
+        "adaptive_lns_config": body.get("adaptive_lns"),
         "objective": eff_obj,
     }
 
@@ -1203,7 +1250,7 @@ async def model(request: Request) -> JSONResponse:
 
 @app.post("/v1/solve")
 async def solve_canonical(request: Request) -> JSONResponse:
-    body = await _envelope(request, {"problem", "solver", "quantum", "cp_sat", "include_evidence", "objective"})
+    body = await _envelope(request, {"problem", "solver", "quantum", "cp_sat", "adaptive_lns", "include_evidence", "objective"})
     try:
         problem = parse_problem_dict(body["problem"])
         options = _solve_options(body, problem)
@@ -1212,6 +1259,7 @@ async def solve_canonical(request: Request) -> JSONResponse:
             solver=options["solver_id"],
             quantum=options["quantum_config"],
             cp_sat=options["cp_sat_config"],
+            adaptive_lns=options.get("adaptive_lns_config"),
             evidence=body.get("include_evidence", False),
         )
         return _result(result)
@@ -1221,7 +1269,7 @@ async def solve_canonical(request: Request) -> JSONResponse:
 
 @app.post("/v1/solve-intake")
 async def solve_from_intake(request: Request) -> JSONResponse:
-    body = await _envelope(request, {"problem", "solver", "strict", "quantum", "cp_sat", "objective"})
+    body = await _envelope(request, {"problem", "solver", "strict", "quantum", "cp_sat", "adaptive_lns", "objective"})
     try:
         modeled = intake(body["problem"], strict=body.get("strict", False))
         if modeled.status != "READY":
@@ -1232,6 +1280,7 @@ async def solve_from_intake(request: Request) -> JSONResponse:
             solver=options["solver_id"],
             quantum=options["quantum_config"],
             cp_sat=options["cp_sat_config"],
+            adaptive_lns=options.get("adaptive_lns_config"),
         )
         return _result(result)
     except (IntakeError, ProblemValidationError, SolutionValidationError, SolverExecutionError) as exc:
@@ -1304,7 +1353,7 @@ async def _parse_p2a_request(request: Request) -> tuple[Any, dict[str, Any]]:
         if not isinstance(body, dict):
             raise APIError("INVALID_IMPORT_SCHEMA", "JSON gövdesi bir nesne (dict) olmalıdır.", 400)
 
-        allowed_json_keys = {"data", "resources", "tasks", "costs", "metadata", "solver", "cp_sat"}
+        allowed_json_keys = {"data", "resources", "tasks", "costs", "metadata", "solver", "cp_sat", "adaptive_lns"}
         extra_keys = set(body.keys()) - allowed_json_keys
         if extra_keys:
             raise APIError("INVALID_IMPORT_SCHEMA", f"Beklenmeyen JSON alanı: {sorted(extra_keys)!r}", 400)
@@ -1315,11 +1364,12 @@ async def _parse_p2a_request(request: Request) -> tuple[Any, dict[str, Any]]:
         solver_options = {
             "solver": body.get("solver", AUTO_SOLVER_ID),
             "cp_sat": body.get("cp_sat"),
+            "adaptive_lns": body.get("adaptive_lns"),
         }
         if "data" in body and isinstance(body["data"], (dict, str)):
             source = body["data"]
         else:
-            source = {k: v for k, v in body.items() if k not in ("solver", "cp_sat")}
+            source = {k: v for k, v in body.items() if k not in ("solver", "cp_sat", "adaptive_lns")}
         return source, solver_options
 
     elif content_type == "multipart/form-data":
@@ -1452,6 +1502,7 @@ async def business_allocation_solve(request: Request) -> JSONResponse:
 
     solver_id = solver_opts.get("solver", AUTO_SOLVER_ID)
     cp_sat = solver_opts.get("cp_sat")
+    adaptive_lns = solver_opts.get("adaptive_lns")
 
     try:
         # Execute solving inside isolated subprocess with RLIMIT_AS and timeout boundaries
@@ -1461,6 +1512,7 @@ async def business_allocation_solve(request: Request) -> JSONResponse:
             problem,
             solver=solver_id,
             cp_sat=cp_sat,
+            adaptive_lns=adaptive_lns,
         )
 
         result = format_business_solution(

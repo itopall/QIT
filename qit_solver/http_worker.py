@@ -116,6 +116,7 @@ def run(request):
             solver_id=request["solver"],
             quantum_config=request.get("quantum"),
             cp_sat_config=request.get("cp_sat"),
+            adaptive_lns_config=request.get("adaptive_lns"),
         )
         data = result.to_dict()
         seconds = time.perf_counter() - started
