@@ -1,0 +1,213 @@
+{
+  "audit_version": "P6/S1.v1",
+  "audit_date": "2026-11-16",
+  "audit_title": "QIT P6/S1 Kontrollü Yerel Pilot Hazırlık Denetimi",
+  "auditor": "Antigravity",
+  "git_base_sha": "e83f03e03e9a479f124025abc76bc37400c16d94",
+  "overall_readiness_decision": "CONDITIONAL_GO",
+  "operational_scope": "controlled_local_pilot_only",
+  "production_deployment_ready": false,
+  "quantum_advantage_claimed": false,
+  "scientific_basis": {
+    "reference_report": "docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md",
+    "solver_roles": {
+      "cp_sat": {
+        "role": "primary_solver",
+        "scientific_decision": "GO",
+        "pilot_status": "PASS",
+        "notes": "Deterministik global optimum kanıtı (%55.07), sub-second/hızlı çözüm, 512 MiB sınırına tam uyum."
+      },
+      "adaptive_lns_matched": {
+        "role": "alternative_heuristic_solver",
+        "scientific_decision": "GO (pilot) / CONDITIONAL_GO (production)",
+        "pilot_status": "PARTIAL",
+        "notes": "Çekirdekte (qit_solver/decomposition.py) mevcut ve doğrulanmış; ancak HTTP API ve Web UI'da henüz alternatif çözücü seçeneği olarak sunulmamıştır."
+      },
+      "cpu_statevector_qaoa": {
+        "role": "excluded_from_pilot",
+        "scientific_decision": "NO_GO (pilot & production)",
+        "pilot_status": "PASS",
+        "notes": "+%253.93 - +%284.58 yüksek maliyet açığı ve simülasyon gecikmesi nedeniyle pilot kapsamı dışında tutulmuştur."
+      }
+    }
+  },
+  "dimensions": {
+    "api": {
+      "status": "PARTIAL",
+      "summary": "CP-SAT, P2-A ve senaryo rotaları eksiksiz çalışıyor; ancak Adaptive LNS API solver parametresi olarak henüz desteklenmiyor.",
+      "evidence_files": [
+        "qit_solver/api.py:441-477",
+        "qit_solver/api.py:760-840",
+        "qit_solver/constants.py:48-60",
+        "qit_solver/p5_support.py:154"
+      ],
+      "test_proofs": [
+        "tests/test_http_worker_reliability.py::test_health_check_endpoint",
+        "tests/test_p4_s1_manufacturing_scenarios.py::test_api_intake_and_solve_scenarios"
+      ],
+      "deficiencies": [
+        "qit_solver/constants.py SUPPORTED_SOLVER_IDS ve api.py rotalarında 'adaptive_lns' çözücü kimliği tanımlı değildir (HTTP 422 UNSUPPORTED_SOLVER döner)."
+      ]
+    },
+    "web_ui": {
+      "status": "PARTIAL",
+      "summary": "Tek operatör yerel arayüzü, Gantt çizelgesi, tabular düzenleme ve What-If paneli çalışıyor; ancak arayüzde Adaptive LNS seçeneği bulunmuyor.",
+      "evidence_files": [
+        "qit_solver/web/index.html:99,155-175,237",
+        "qit_solver/web/business_allocation.js:232-251,404-432",
+        "qit_solver/web/app.js:116-130,528-529"
+      ],
+      "test_proofs": [
+        "tests/test_p2a_s3_web_unit.py",
+        "tests/test_p3_s5_gantt_whatif.py"
+      ],
+      "deficiencies": [
+        "Web UI üzerinde p2a-solver-select ve json-solver menülerinde Adaptive LNS seçeneği yoktur; operatör arayüzden LNS'i tetikleyemez."
+      ]
+    },
+    "problem_ingestion": {
+      "status": "PASS",
+      "summary": "CSV, XLSX, JSON desteği, 5 MiB dosya limiti, Pydantic şema doğrulaması, döngü denetimi ve RFC 4180 formül enjeksiyonu koruması tamdır.",
+      "evidence_files": [
+        "qit_solver/business/import_files.py:15-35",
+        "qit_solver/business/p2a_ingestion.py:40-120",
+        "qit_solver/scheduling.py:180-250,export_scheduling_csv"
+      ],
+      "test_proofs": [
+        "tests/test_scheduling_csv_export.py::test_sanitize_csv_cell_and_desanitize_roundtrip",
+        "tests/test_p4_s1_manufacturing_scenarios.py::test_scenario_f_invalid_precedence_cycle_rejected",
+        "tests/test_p4_s1_manufacturing_scenarios.py::test_scenario_g_invalid_setup_transition_rejected"
+      ],
+      "deficiencies": []
+    },
+    "solution_validation": {
+      "status": "PASS",
+      "summary": "Bağımsız doğrulayıcılar (validate_scheduling_candidate, validate_business_allocation) ve anti-elevation kuralları tam fail-closed güvencedir.",
+      "evidence_files": [
+        "qit_solver/scheduling.py:1200-1450",
+        "qit_solver/business/p2a_ingestion.py",
+        "qit_solver/decision.py:90-120"
+      ],
+      "test_proofs": [
+        "tests/test_scheduling_csv_export.py::test_export_scheduling_csv_trusted_verified_boundary",
+        "tests/test_p3_s5_gantt_whatif.py::test_scenario_anti_elevation_and_proof",
+        "tests/test_p4_s2_scale_benchmarks.py::test_feasible_anti_elevation_guarantee"
+      ],
+      "deficiencies": []
+    },
+    "resource_and_time_limits": {
+      "status": "PASS",
+      "summary": "512 MiB RLIMIT_AS sanal bellek tavanı, 30s/120s süre limiti, 2 aktif alt-süreç kapasitesi ve 3. istekte anında 503 solver_busy kanıtlanmıştır.",
+      "evidence_files": [
+        "qit_solver/http_worker.py:28-40",
+        "qit_solver/http_execution.py:20-60",
+        "qit_solver/constants.py:75-80"
+      ],
+      "test_proofs": [
+        "tests/test_http_worker_reliability.py::test_512mib_control_group_succeeds_with_valid_solution",
+        "tests/test_http_worker_reliability.py::test_real_worker_deadline_returns_504_and_cleans_process_group",
+        "tests/test_http_worker_reliability.py::test_concurrency_gate_two_mock_workers_third_503_and_cleanup"
+      ],
+      "deficiencies": []
+    },
+    "error_handling": {
+      "status": "PASS",
+      "summary": "Fail-closed durum kodları (400, 422, 500, 503, 504, 507), G8 iç traceback redaksiyonu ve disconnect durumunda killpg temizliği eksiksizdir.",
+      "evidence_files": [
+        "qit_solver/api.py:400-500",
+        "qit_solver/http_execution.py",
+        "qit_solver/http_worker.py"
+      ],
+      "test_proofs": [
+        "tests/test_http_worker_reliability.py::test_error_response_sanitization_no_internal_traceback_leak",
+        "tests/test_http_worker_reliability.py::test_live_uvicorn_tcp_disconnect_cancels_real_cpsat_worker_and_cleans_up",
+        "tests/test_http_worker_reliability.py::test_deterministic_507_on_explicit_memory_error"
+      ],
+      "deficiencies": []
+    },
+    "audit_and_logs": {
+      "status": "PARTIAL",
+      "summary": "Standart loglama ve redaksiyon çalışıyor; ancak tek operatörlü pilot oturum artefaktlarını otomatik paketleyen dışa aktarım mekanizması yoktur.",
+      "evidence_files": [
+        "qit_solver/api.py:84",
+        "docs/PILOT_SINGLE_OPERATOR_UAT_TR.md",
+        "reports/p4_r4_pilot_uat_automated_evidence.json"
+      ],
+      "test_proofs": [
+        "tests/test_http_worker_reliability.py::test_error_response_sanitization_no_internal_traceback_leak"
+      ],
+      "deficiencies": [
+        "Operatör logları, doğrulama JSON paketleri ve indirme geçmişi oturum bazında otomatik arşivlenmez; manuel toplama gerektirir."
+      ]
+    },
+    "rollback_mechanism": {
+      "status": "PARTIAL",
+      "summary": "Manuel operatör rollback runbook'u (port temizliği, worktree dokunulmazlığı) mevcuttur; ancak tek komutluk otomatik script bulunmamaktadır.",
+      "evidence_files": [
+        "docs/PILOT_SINGLE_OPERATOR_UAT_TR.md:§1.1",
+        "docs/reports/P4_S3_HTTP_WORKER_ROOT_CAUSE_AND_PILOT_GATES.md:§7"
+      ],
+      "test_proofs": [
+        "tests/test_http_worker_reliability.py::test_recovery_after_failure_releases_capacity_slot"
+      ],
+      "deficiencies": [
+        "Geri alma işlemi operatörün manuel kill ve git worktree komutlarına dayanmaktadır; tek tıkla/tek komutla otomatik güvenli rollback scripti yoktur. (UAT-17 kanıt istisnası kabul edilmiştir)."
+      ]
+    }
+  },
+  "prioritized_deficiencies": [
+    {
+      "priority": 1,
+      "severity": "HIGH",
+      "code": "DEF-01-LNS-INTEGRATION",
+      "title": "Adaptive LNS (Matched) Çözücüsünün Genel API ve Web UI'a Entegre Edilmemiş Olması",
+      "impact": "P5/S5-a kararında alternatif çözücü olarak belirlenen Adaptive LNS, genel HTTP API (/v1/solve) ve Web UI üzerinden erişilememektedir. Operatör pilotta LNS alternatifini kullanamamaktadır.",
+      "remediation": "qit_solver/constants.py içine ADAPTIVE_LNS_SOLVER_ID eklenmeli, /v1/solve rotasında yönlendirme açılmalı ve Web UI menüsüne alternatif seçenek olarak eklenmelidir."
+    },
+    {
+      "priority": 2,
+      "severity": "MEDIUM",
+      "code": "DEF-02-AUTOMATED-ROLLBACK",
+      "title": "Otomatik Tek Komutluk Rollback Scripti Eksikliği",
+      "impact": "UAT-17 sürecinde manuel adımlara dayanılması hata riskini artırmaktadır; insan kabul kararında geçmiş işlem için istisna verilmiştir.",
+      "remediation": "scripts/pilot_rollback.sh veya python tabanlı güvenli, port ve worktree temizleyen tek komutluk betik eklenmelidir."
+    },
+    {
+      "priority": 3,
+      "severity": "MEDIUM",
+      "code": "DEF-03-SCHEDULING-LNS-SUPPORT",
+      "title": "Paralel Makine Çizelgeleme Ailesinde LNS Desteğinin Bulunmaması",
+      "impact": "LNS şu anda yalnızca kısıtlı kaynak atama (constrained_resource_allocation) modelinde desteklenmektedir; parallel_machine_scheduling için NOT_SUPPORTED durumundadır.",
+      "remediation": "P6 sonraki aşamalarında çizelgeleme problem ailesi için LNS komşuluk operatörlerinin geliştirilmesi değerlendirilmelidir."
+    },
+    {
+      "priority": 4,
+      "severity": "LOW",
+      "code": "DEF-04-AUDIT-BUNDLE-EXPORT",
+      "title": "Operatör Oturum Log ve Kanıtlarının Otomatik Paketlenmesi Eksikliği",
+      "impact": "Operatörün test ve pilot kanıtlarını manuel kopyalaması gerekmesi izlenebilirlik süresini uzatmaktadır.",
+      "remediation": "Pilot oturumunun tüm HTTP loglarını, CSV çıktılarını ve doğrulama digest'lerini tek ZIP paketi haline getiren /v1/pilot/export-audit rotası tasarlanabilir."
+    }
+  ],
+  "accepted_risks_and_exceptions": [
+    "UAT-17 Kanıt İstisnası: 12 Kasım tarihli geçmiş rollback logu bulunmamaktadır; proje sahibi açık kanıt istisnası vermiştir (Issue #66 kabul yorumu 6849523822).",
+    "UAT-07 Odak Çerçevesi: Görsel odak çerçevesi HUMAN_PASS / OPERATOR_REPORTED statüsündedir.",
+    "Çalıştırma Ortamı Sınırı: Yalnızca yerel Linux ortamında (127.0.0.1), tek Uvicorn worker ve 512 MiB RLIMIT_AS sanal bellek tavanında geçerlidir. Dış ağ ve çoklu worker kesinlikle yasaktır.",
+    "Üretim Dağıtımı: Üretim hazırlığı ONAYLANMAMIŞTIR. Kuantum hızlanması veya kuantum avantajı iddiası kesinlikle YOKTUR."
+  ],
+  "recommended_next_task": {
+    "task_id": "P6/S2",
+    "title": "Adaptive LNS (Matched) Çözücüsünün HTTP API ve Web UI Seçeneklerine Entegrasyonu ve Deterministik Pilot Doğrulaması",
+    "scope": [
+      "qit_solver/constants.py içine ADAPTIVE_LNS_SOLVER_ID eklenmesi",
+      "qit_solver/api.py /v1/solve ve /v1/business/allocation/solve rotalarında LNS routing desteği",
+      "qit_solver/web/index.html ve business_allocation.js menülerine Adaptive LNS seçeneğinin eklenmesi",
+      "Deterministik küçük E2E ve alt-süreç regresyon testlerinin eklenmesi"
+    ],
+    "out_of_scope": [
+      "Yeni 828 koşuluk deney veya uzun benchmark koşuları",
+      "Gerçek üretim dağıtımı veya dış ağa açma",
+      "Kuantum yöntemlerinin pilot kapsamına alınması (CPU QAOA pilot dışı kalır)"
+    ]
+  }
+}
