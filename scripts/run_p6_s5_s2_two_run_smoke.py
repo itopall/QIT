@@ -30,6 +30,7 @@ import math
 import os
 import re
 import secrets
+import signal
 import socket
 import subprocess
 import sys
@@ -381,6 +382,7 @@ def start_isolated_smoke_uvicorn_server(
     rlimit_setter: Optional[Callable[[], None]] = None,
     tcp_probe_fn: Optional[Callable[[str, int, float], bool]] = None,
     diagnostics_collector: Optional[Dict[str, Any]] = None,
+    worker_memory_mb: Optional[int] = None,
 ) -> Generator[Optional[str], None, None]:
     """127.0.0.1 üzerinde tek worker Uvicorn sunucusunu HTTP /health çağırmadan başlatır.
 
@@ -428,6 +430,9 @@ def start_isolated_smoke_uvicorn_server(
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(worktree_root) + ":" + env.get("PYTHONPATH", "")
+    worker_mem = worker_memory_mb or 512
+    env["QIT_HTTP_SOLVER_MEMORY_MB"] = str(worker_mem)
+    env["QIT_HTTP_SOLVER_MAX_ACTIVE"] = "1"
 
     def _set_rlimit():
         try:
@@ -466,6 +471,7 @@ def start_isolated_smoke_uvicorn_server(
             stderr=stderr_file if stderr_file is not None else subprocess.DEVNULL,
             env=env,
             preexec_fn=effective_preexec,
+            start_new_session=True,
         )
     except Exception as exc:
         sys.stderr.write(f"[FAIL-CLOSED] Uvicorn alt-süreci başlatılamadı: {exc}\n")
@@ -540,11 +546,21 @@ def start_isolated_smoke_uvicorn_server(
             yield base_url
     finally:
         if proc.poll() is None:
-            proc.terminate()
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            except Exception:
+                proc.terminate()
             try:
                 proc.wait(timeout=3.0)
             except subprocess.TimeoutExpired:
-                proc.kill()
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                except Exception:
+                    proc.kill()
                 try:
                     proc.wait(timeout=2.0)
                 except Exception:
