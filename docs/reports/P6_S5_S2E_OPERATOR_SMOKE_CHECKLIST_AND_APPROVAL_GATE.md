@@ -98,6 +98,7 @@ flowchart TD
    - `git rev-parse HEAD` == `--expected-head-sha` (deneyden hemen önce ölçülen 40 hex).
 3. **G2 (Ağ İzolasyonu & Dinamik Port):**
    - Sunucu adresi kesinlikle `http://127.0.0.1:<dinamik-port>` olmalıdır; dış ağ yasaktır. Dinamik port `(host, 0)` ile tahsis edilir (sabit port 8000 şartı yoktur).
+   - Sunucu hazırlığı (`readiness`), HTTP `/health` çağrısı yapılmadan salt TCP bağlanabilirlik testi (`socket.create_connection`) ile doğrulanır. İlk solve öncesi HTTP istek sayısı tam 0'dır.
 4. **G3 (Kaynak Sınırları & Uvicorn İzolasyonu):**
    - Tek Uvicorn worker süreci; Linux `RLIMIT_AS = 512 MiB` fail-closed sanal bellek sınırı.
 5. **G4 (Zaman Aşımı ve Süreç Temizliği):**
@@ -110,7 +111,7 @@ flowchart TD
 8. **G7 (Fail-Closed Zincir Kesme):**
    - Koşu 1 başarısız olursa Koşu 2 **asla gönderilmez** (`BLOCKED_BY_PREVIOUS_FAILURE`).
 9. **G8 (Ölçek ve İstek Bütçesi Sınırı):**
-   - Toplamda en fazla 2 istek gönderilebilir. Yeniden deneme (retry) yapılamaz. $n \ne 20$ veya PMS için istek gönderilemez. Ayrı izin ve bütçe olmadan ek `/v1/solve` veya readiness solve gönderilemez.
+   - Toplamda en fazla 2 istek gönderilebilir. Yeniden deneme (retry) yapılamaz. $n \ne 20$ veya PMS için istek gönderilemez. Sunucu hazırlığında HTTP `/health` çağrısı yapılmaz; ilk solve öncesi HTTP istek sayısı 0'dır; toplam HTTP istek bütçesi tam olarak 2'dir.
 
 ### 4.1 G0–G8 Güvenlik Kapıları İzlenebilirlik Tablosu
 
@@ -120,13 +121,13 @@ Operatörün koşu öncesinde ve sırasında her bir kapıyı denetlemesi için 
 | :--- | :--- | :--- | :--- | :--- |
 | **G0** | Açık İnsan Onayı & Ortam Değişkeni | `QIT_ALLOW_REAL_SMOKE_P6_S5_S2D` tam değer + `--authorize-smoke` + `--confirm-smoke-run` | `NOT_VERIFIED` | `PASS` (İnsan onayı girildiğinde) |
 | **G1** | Temiz Git Ağacı & 40-hex HEAD SHA | `git status --porcelain` boş & anlık `git rev-parse HEAD` == `--expected-head-sha` | `NOT_VERIFIED` | `PASS` |
-| **G2** | Yalnız 127.0.0.1 Dinamik Loopback | `start_isolated_uvicorn_server` dinamik port tahsisi; loopback dışı engel | `NOT_VERIFIED` | `PASS` |
+| **G2** | Yalnız 127.0.0.1 Dinamik Loopback | `start_isolated_smoke_uvicorn_server` dinamik port & TCP-only readiness | `NOT_VERIFIED` | `PASS` |
 | **G3** | Tek Worker & RLIMIT_AS 512 MiB | Alt-süreç `resource.setrlimit` 512 MiB sanal adres tavanı | `NOT_VERIFIED` | `PASS` |
 | **G4** | Zaman Aşımı ve Temiz Kapanış | 5.0s solver, 15.0s soket, 6.0s startup; `terminate->wait->kill` garantisi | `NOT_VERIFIED` | `PASS` |
 | **G5** | Problem Golden SHA-256 Eşleşmesi | `cra_n20_balanced_inst101` (`db9d6844...`); iki istekte aynı baytlar | `NOT_VERIFIED` | `PASS` |
 | **G6** | Fail-Closed Hata Sınıflandırması | 422, 5xx, timeout, crash, memory pressure, nonfinite/negatif süre | `NOT_VERIFIED` | `PASS` |
 | **G7** | Fail-Closed Zincir Kesme | Koşu 1 başarısız olursa Koşu 2 `BLOCKED_BY_PREVIOUS_FAILURE` | `NOT_VERIFIED` | `PASS` |
-| **G8** | İstek Bütçesi ve Ölçek Sınırı | Tam olarak 2 POST /v1/solve; yetkisiz ek solve/health isteği yok | `NOT_VERIFIED` | `PASS` |
+| **G8** | İstek Bütçesi ve Ölçek Sınırı | Tam olarak 2 POST /v1/solve; 0 GET /health; yetkisiz ek solve/health yok | `NOT_VERIFIED` | `PASS` |
 
 *Not: Herhangi bir kapı ihlalinde durum `BLOCKED` olur; süreç hiçbir HTTP isteği göndermeden fail-closed olarak sonlanır.*
 
@@ -195,9 +196,10 @@ Operatör, gerçek deneyi çalıştırmadan önce aşağıdaki kontrol adımlar�
       Beklenen: Deneyden hemen önce temiz ağaçta okunan 40 haneli güncel commit SHA.
       (Operatör onay formuna ve --expected-head-sha parametresine bu değer girilir; tahmin veya sabit değer kullanılmaz).
 
-- [ ] ADIM 3: Loopback (127.0.0.1) ve Dinamik Port Güvenliği (G2)
-      Açıklama: Yürütücü start_isolated_uvicorn_server dinamik olarak boş bir loopback portu tahsis eder ((host, 0)).
+- [ ] ADIM 3: Loopback (127.0.0.1), Dinamik Port ve TCP Readiness Güvenliği (G2)
+      Açıklama: Yürütücü start_isolated_smoke_uvicorn_server dinamik olarak boş bir loopback portu tahsis eder ((host, 0)).
       Sabit 8000 portu zorunluluğu YOKTUR; operatör 127.0.0.1 loopback arayüzünün çalıştığını teyit eder.
+      Sunucu hazırlığı (readiness) HTTP /health çağrısı YAPILMADAN, yalnızca TCP bağlanabilirlik testi ile doğrulanır.
       Tahsis edilen dinamik portun loopback dışına çıkmadığı G2 kapısıyla fail-closed doğrulanır.
       İki POST (/v1/solve) bütçesine sessizce ek /health veya readiness solve isteği eklenemez.
 
@@ -206,7 +208,7 @@ Operatör, gerçek deneyi çalıştırmadan önce aşağıdaki kontrol adımlar�
 
 - [ ] ADIM 5: Ağsız Mock Testlerinin Eksiksiz Doğrulanması
       Komut: python3 -m pytest tests/test_p6_s5_s2d_two_run_smoke.py tests/test_p6_s5_s2c_smoke_plan.py tests/test_p6_s5_s2e_operator_smoke_checklist.py -q
-      Beklenen: Üç test dosyasındaki tüm testlerin eksiksiz PASS olması (güncel kaynakta 77 s2d + 7 s2c + 10 s2e = 94 test; 0 failed).
+      Beklenen: Üç test dosyasındaki tüm testlerin eksiksiz PASS olması (güncel kaynakta 80 s2d + 7 s2c + 11 s2e = 98 test; 0 failed).
       Durum: Test kanıtları AGENT_REPORTED niteliğinde olup bağımsız CI doğrulaması henüz bağlanmadığı için CI_UNVERIFIED olarak izlenir.
       Tüm testler autouse mock izolasyonu altındadır, gerçek ağ/süreç açmaz.
 
@@ -216,8 +218,9 @@ Operatör, gerçek deneyi çalıştırmadan önce aşağıdaki kontrol adımlar�
 
 - [ ] ADIM 7: Ek İstek Yasağı ve Readiness Bütçesi Kararı (G8)
       Kural: İki koşuluk smoke onayı yalnızca 2 POST /v1/solve isteğini kapsar.
-      Uvicorn'un başlangıcını görmek için ayrı bir /health veya tek çözücülü readiness solve yapılacaksa,
-      bu iki POST bütçesine sessizce dahil edilemez; ayrı bütçe, ayrı log ve insan onayı gerekir.
+      Sunucu hazırlığı HTTP /health çağrısı yapılmadan salt TCP bağlanabilirlik kontrolüyle sağlandığından,
+      ilk solve öncesi HTTP istek sayısı tam 0'dır; toplam istek sayısı en fazla 2'dir.
+      Ayrı izin ve bütçe olmadan ek /health veya readiness solve isteği gönderilemez.
 
 - [ ] ADIM 8: 108 Koşuluk Pilot Ayrımı
       Teyit: Bu izin ve yürütücü yalnız 2 istek ile sınırlıdır. 108 koşuluk pilot matrisi bu yetkiyle başlatılamaz.
