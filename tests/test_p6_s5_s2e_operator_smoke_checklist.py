@@ -90,10 +90,12 @@ def test_checklist_doc_enforces_no_run_and_scientific_limits():
 def test_s2e01_test_counts_and_agent_reported_evidence_distinction():
     """S2E-01: Test beklentisi güncel kaynakla uyumlu olmalı ve AGENT_REPORTED / CI_UNVERIFIED ayrımı belirtilmeli."""
     txt = CHECKLIST_DOC.read_text(encoding="utf-8")
-    assert "84" in txt
+    assert "94 test" in txt or "94" in txt
+    assert "90 test" not in txt  # Bayat 90 sayısı kaldırılmış olmalı
+    assert "50 passed" not in txt  # Bayat 50 sayısı kaldırılmış olmalı
     assert "AGENT_REPORTED" in txt
     assert "CI_UNVERIFIED" in txt
-    assert "50 passed" not in txt  # Bayat test sayısı kaldırılmış olmalı
+    assert "0 failed" in txt
 
 
 def test_s2e02_duration_nonnegative_boundary_matches_runner():

@@ -206,7 +206,7 @@ Operatör, gerçek deneyi çalıştırmadan önce aşağıdaki kontrol adımlar�
 
 - [ ] ADIM 5: Ağsız Mock Testlerinin Eksiksiz Doğrulanması
       Komut: python3 -m pytest tests/test_p6_s5_s2d_two_run_smoke.py tests/test_p6_s5_s2c_smoke_plan.py tests/test_p6_s5_s2e_operator_smoke_checklist.py -q
-      Beklenen: Tüm testlerin eksiksiz PASS olması (güncel kaynakta 84 s2d+s2c testi, doküman kontrolüyle birlikte 90 test; 0 failed).
+      Beklenen: Üç test dosyasındaki tüm testlerin eksiksiz PASS olması (güncel kaynakta 77 s2d + 7 s2c + 10 s2e = 94 test; 0 failed).
       Durum: Test kanıtları AGENT_REPORTED niteliğinde olup bağımsız CI doğrulaması henüz bağlanmadığı için CI_UNVERIFIED olarak izlenir.
       Tüm testler autouse mock izolasyonu altındadır, gerçek ağ/süreç açmaz.
 
