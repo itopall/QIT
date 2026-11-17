@@ -12,7 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from scripts.run_p6_s5_cpsat_lns_108 import build_108_experiment_plan, build_solve_payload
+from scripts.run_p6_s5_cpsat_lns_108 import (
+    build_108_experiment_plan,
+    build_solve_payload,
+    parse_solve_response,
+)
 
 REPO = Path(__file__).resolve().parents[1]
 PLAN_DOC = REPO / "docs" / "reports" / "P6_S5_S2C_TWO_RUN_HTTP_SMOKE_PLAN.md"
@@ -78,3 +82,40 @@ def test_plan_doc_states_gates_and_no_run():
         assert needle in txt, needle
     assert "gerçek ağ kanıtı yok" in txt
 
+
+
+def _cpsat_record(solver_status, proof_status):
+    plan = {"problem_id": PAIR_ID, "n_tasks": 20, "difficulty_profile": "balanced",
+            "instance_seed": 101, "solver": "cp_sat", "solver_label": "CP-SAT", "solver_seed": 42}
+    body = {"validation_status": "VALID", "solver_status": solver_status,
+            "objective_value": 201.0,
+            "evidence": {"proof_status": proof_status, "solver_wall_seconds": 0.05}}
+    return parse_solve_response(200, body, plan, {"sha256": GOLDEN_SHA}, 5.0, False)
+
+
+def test_s2c01_current_runner_treats_cpsat_optimal_as_success():
+    rec = _cpsat_record("OPTIMAL", "PROVEN_OPTIMAL")
+    assert rec["is_feasible"] is True and rec["proof_status"] == "PROVEN_OPTIMAL"
+
+
+def test_s2c01_current_runner_rejects_cpsat_feasible_none_documented_mismatch():
+    """Belgelenmiş uyumsuzluk: 108 yürütücü CP-SAT FEASIBLE/NONE'u hata sayar.
+    Smoke yürütücüsü §3.1'e göre bunu FEASIBLE_RESULT olarak kabul edecektir (bu PR'da değişmez)."""
+    rec = _cpsat_record("FEASIBLE", "NONE")
+    assert rec["is_feasible"] is False
+    assert rec["error_code"] == "INVALID_PROOF_STATUS"
+
+
+def test_s2c01_plan_doc_defines_feasible_vs_optimal_acceptance():
+    txt = PLAN_DOC.read_text(encoding="utf-8")
+    for needle in (
+        "S2C-01",
+        "smoke-ready değildir",
+        "FEASIBLE_RESULT",
+        "PROVEN_OPTIMAL_RESULT",
+        "INCONSISTENT_PROOF",
+        "INVALID_PROOF_STATUS",
+        "optimum/PROVEN_OPTIMAL/referans sayılmaz",
+    ):
+        assert needle in txt, needle
+    assert "bu hata sayılmaz, `OPTIMAL`'dan ayrı raporlanır" not in txt

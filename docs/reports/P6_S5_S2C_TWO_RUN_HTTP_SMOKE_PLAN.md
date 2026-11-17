@@ -29,7 +29,7 @@
 
 Tutarlılık: P6/S5/S1 golden kaydı aynı çift için CP-SAT `OPTIMAL/PROVEN_OPTIMAL` (cost 201.0) ve LNS `FEASIBLE/NONE` (cost 201.0)
 göstermiştir; smoke bu SHA ile **birebir aynı problem baytlarını** üretmeli, sapma durumunda koşu başlamadan durur.
-Sonuç eşitliği **beklenti değil gözlemdir**: CP-SAT süre sınırında `FEASIBLE` dönebilir; bu hata sayılmaz, `OPTIMAL`'dan ayrı raporlanır.
+Sonuç eşitliği **beklenti değil gözlemdir**. CP-SAT 5 s içinde optimumu kanıtlayamazsa `FEASIBLE` (`proof_status=NONE`) dönebilir; bu, planın **kabul kriteri** (§3.1) altında geçerli bir *feasible result* olabilir, fakat **mevcut 108 yürütücü bunu hata sayar** (§3.1) ve `OPTIMAL`/`PROVEN_OPTIMAL` ile asla karıştırılmaz.
 
 ### 2.1 Düşük maliyetli tek-çözücü readiness checkpoint'i (önerilen 0. adım)
 
@@ -46,6 +46,29 @@ import/çözüm, loopback RTT ve temiz kapanışın çalıştığını görmek. 
 3. Bu mod **bu PR'da eklenmemiştir** (davranış değişikliği, ayrı kod incelemesi ve ayrı onay gerektirir). Sonraki görev kapsamıdır; etkisi: mevcut 108 yolu, golden artefaktlar ve mock testleri değiştirilmemelidir.
 
 Bu PR yalnız plan, kapı tanımı ve ağsız deterministik regresyon testi ekler; mevcut kod davranışı değişmemiştir.
+
+### 3.1 CP-SAT `FEASIBLE` / `OPTIMAL` ayrımı — mevcut yürütücü uyumsuzluğu (S2C-01)
+
+**Mevcut davranış (`a6884f0`, değiştirilmedi):** `parse_solve_response` CP-SAT için `valid_proof = (proof_status == "PROVEN_OPTIMAL")` koşulunu
+her durumda uygular; `solver_status=FEASIBLE` + `proof_status=NONE` yanıtı, validator `VALID` ve maliyet geçerli olsa bile
+`validation_status=ERROR / solver_status=FAILED / error_code=INVALID_PROOF_STATUS` olarak sınıflanır. `validate_108_matrix_integrity` de
+CP-SAT için `proof_status != PROVEN_OPTIMAL` durumunu başarısızlık sayar. Bu, 108 deneyi için tutarlı bir *sıkı* kuraldır ama
+bu planın "FEASIBLE hata değildir" ilkesiyle **uyumsuzdur**. Ayrıca `OPTIMAL` ↔ `PROVEN_OPTIMAL` karşılıklı tutarlılığı ayrıca denetlenmez.
+**Sonuç: mevcut 108 yürütücü smoke-ready değildir**; 108 runner bu PR'da değiştirilmez.
+
+**Sonraki ayrı smoke yürütücüsü için kabul kriteri (CP-SAT):**
+
+| `solver_status` | `proof_status` | Validator / maliyet | Smoke sonucu | Sınıf |
+|---|---|---|---|---|
+| `OPTIMAL` | `PROVEN_OPTIMAL` | `VALID`, maliyet sayısal | PASS | `PROVEN_OPTIMAL_RESULT` (optimum referansı olabilir) |
+| `FEASIBLE` | `NONE` | `VALID`, maliyet sayısal | PASS (kabul edilebilir) | `FEASIBLE_RESULT`; **optimum/PROVEN_OPTIMAL/referans sayılmaz**, ayrı raporlanır |
+| `OPTIMAL` | `NONE` veya `PROVEN_OPTIMAL` dışı | herhangi | FAIL | `INCONSISTENT_PROOF` |
+| `FEASIBLE` | `PROVEN_OPTIMAL` | herhangi | FAIL | `INCONSISTENT_PROOF` |
+| herhangi | herhangi | validator `INVALID`/`ERROR`, maliyet yok/geçersiz | FAIL | `INVALID_RESULT` |
+| 422 / 5xx / 504 / timeout / bozuk JSON / bağlantı hatası / çökme / bellek baskısı | — | — | FAIL + **dur** (G6/G7) | bilinen hata sınıfı |
+
+Adaptive LNS kriteri değişmez: `FEASIBLE` + `proof_status=NONE` + validator `VALID`; `PROVEN_OPTIMAL` → `ANTI_ELEVATION_VIOLATION`.
+`FEASIBLE_RESULT` bir CP-SAT koşusu ile LNS maliyet karşılaştırmasında "CP-SAT optimumu" gibi kullanılamaz; yorum yalnız "CP-SAT en iyi bulunan çözüm" olarak yapılır.
 
 ## 4. Ön-kapı planı (hepsi geçmeden hiçbir istek gönderilmez)
 
@@ -93,3 +116,10 @@ Bu PR yalnız plan, kapı tanımı ve ağsız deterministik regresyon testi ekle
 3. 108 koşuluk pilot: **ayrı onay**; smoke sonucuna otomatik bağlı değildir.
 
 Durum: `PREPARED_NOT_EXECUTED / AWAITING_EXPLICIT_SMALL_SMOKE_APPROVAL`.
+
+## 8. Test raporu (rev. S2C-01) — `AGENT_REPORTED`, `CI_UNVERIFIED`
+
+- Komut: `python3 -m pytest tests/test_p6_s5_s2c_smoke_plan.py tests/test_p6_s5_s2_http_runner.py tests/test_p6_s5_s2_comparison_infra.py tests/test_p6_s5_generator_smoke.py -q`
+- Sonuç: **101 passed**, 0 failed, 1 uyarı (starlette deprecation). Yerel, ajan raporlu; bağımsız CI çalıştırması yoktur.
+- Yeni testler (S2-c dosyasında toplam 8): mevcut yürütücünün CP-SAT `OPTIMAL/PROVEN_OPTIMAL`'ı kabul ettiği, `FEASIBLE/NONE`'u `INVALID_PROOF_STATUS` ile reddettiği (belgelenmiş uyumsuzluk) ve §3.1 kabul kriteri ifadelerinin dokümanda bulunduğu.
+- Testler ağ/süreç erişimini engeller; gerçek HTTP, çözücü, Uvicorn, 2 koşuluk smoke ve 108 pilot çalıştırılmadı. `scripts/run_p6_s5_cpsat_lns_108.py` değiştirilmedi.
