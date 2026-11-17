@@ -815,3 +815,90 @@ def test_smoke_tcp_readiness_timeout_fails_closed(trusted, monkeypatch):
     assert res["status"] == "FAIL"
     assert res["records"][0]["result_class"] == "SERVER_STARTUP_FAILED"
     assert res["records"][1]["result_class"] == "BLOCKED_BY_PREVIOUS_FAILURE"
+    # S2G: Başlangıç tanılaması kaydı denetimi
+    diag = res["records"][0].get("startup_diagnostics")
+    assert isinstance(diag, dict)
+    assert diag["ready"] is False
+    assert diag["timed_out"] is True
+    assert diag["early_crash"] is False
+
+
+def test_smoke_startup_diagnostics_captured_on_early_crash(trusted, monkeypatch):
+    """S2G-01: Uvicorn alt-süreci erken çöktüğünde stderr ve exit_code tanılaması yakalanır."""
+    class CrashingProc:
+        def __init__(self, *args, **kwargs):
+            self.stderr_file = kwargs.get("stderr")
+            if self.stderr_file and hasattr(self.stderr_file, "write"):
+                self.stderr_file.write(b"MemoryError: failed to allocate virtual memory\n")
+                self.stderr_file.flush()
+
+        def poll(self):
+            return 137
+
+        def terminate(self):
+            pass
+
+        def wait(self, timeout=None):
+            return 137
+
+        def kill(self):
+            pass
+
+    monkeypatch.setattr(subprocess, "Popen", CrashingProc)
+    rec = Recorder(GOOD)
+    res = smoke.run_two_run_smoke(
+        mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
+        git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD,
+        server_ctx_factory=lambda: smoke.start_isolated_smoke_uvicorn_server(
+            host="127.0.0.1", port=9998, startup_timeout_sec=0.5, tcp_probe_fn=lambda *a: False
+        ),
+        http_post_fn=rec,
+    )
+    assert res["status"] == "FAIL"
+    rec1 = res["records"][0]
+    assert rec1["result_class"] == "SERVER_STARTUP_FAILED"
+    diag = rec1.get("startup_diagnostics")
+    assert isinstance(diag, dict)
+    assert diag["exit_code"] == 137
+    assert diag["ready"] is False
+    assert diag["early_crash"] is True
+    assert "MemoryError" in diag["stderr_tail"]
+
+
+def test_diagnose_rlimit_feasibility_offline_mock(monkeypatch, capsys):
+    """S2G-02: check_rlimit_feasibility() ve --diagnose-rlimit CLI işlevi ağsız mock ile doğrulanır."""
+    class FakeProcSuccess:
+        def __init__(self, *a, **kw):
+            self.returncode = 0
+        def communicate(self, timeout=None):
+            return b"IMPORT_OK\n", b""
+
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **kw: FakeProcSuccess())
+    diag_ok = smoke.check_rlimit_feasibility(rlimit_bytes=1024 * 1024 * 1024)
+    assert diag_ok["feasible"] is True
+    assert diag_ok["diagnostic_summary"] == "FEASIBLE"
+    assert diag_ok["rlimit_as_mib"] == 1024.0
+
+    class FakeProcTimeout:
+        def __init__(self, *a, **kw):
+            self.returncode = None
+        def communicate(self, timeout=None):
+            if timeout:
+                raise subprocess.TimeoutExpired(cmd="fake", timeout=timeout)
+            return b"", b"ENOMEM\n"
+        def kill(self):
+            self.returncode = -9
+
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **kw: FakeProcTimeout())
+    diag_fail = smoke.check_rlimit_feasibility(rlimit_bytes=512 * 1024 * 1024)
+    assert diag_fail["feasible"] is False
+    assert diag_fail["timed_out"] is True
+    assert diag_fail["diagnostic_summary"] == "TIMEOUT_ALLOCATOR_SPIN"
+
+    # CLI testi
+    rc = smoke.main(["--diagnose-rlimit"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    data = json.loads(out)
+    assert "diagnostic_summary" in data
+
