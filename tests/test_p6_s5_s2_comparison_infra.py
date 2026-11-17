@@ -70,6 +70,7 @@ from scripts.run_p6_s5_cpsat_lns_108 import (
     CANONICAL_REAL_CSV,
     CANONICAL_REAL_JSON,
     CANONICAL_REAL_MD,
+    REAL_NETWORK_EVIDENCE_CLASS,
     SYNTHETIC_MOCK_EVIDENCE_CLASS,
     ExperimentAuthorizationError,
     build_108_experiment_plan,
@@ -535,24 +536,15 @@ def test_all_mock_records_have_synthetic_mock_evidence_class():
 
 def test_save_108_reports_real_run_names_preserved(tmp_path: Path):
     """S2-01: Gerçek (mock olmayan) koşu sonuçları kanonik dosya adlarıyla kaydedilir."""
-    plan = build_108_experiment_plan()
-    dummy_real_result = {
-        "metadata": {
-            "status": "COMPLETED",
-            "is_mock": False,
-            "evidence_class": "REAL_NETWORK_EVIDENCE",
-            "total_instances": plan["total_instances"],
-            "instances": plan["instances"],
-        },
-        "records": [
-            {
-                "run_index": 1,
-                "problem_id": "test",
-                "evidence_class": "REAL_NETWORK_EVIDENCE",
-            }
-        ],
-    }
-    j, c, m = save_108_reports(dummy_real_result, tmp_path)
+    res = run_108_benchmark(mock=True)
+    res["metadata"]["is_mock"] = False
+    res["metadata"]["status"] = "COMPLETED"
+    res["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    for r in res["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 25.0
+
+    j, c, m = save_108_reports(res, tmp_path)
     assert j.name == CANONICAL_REAL_JSON
     assert c.name == CANONICAL_REAL_CSV
     assert m.name == CANONICAL_REAL_MD

@@ -29,13 +29,21 @@ Kapsam ve İlkeler:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
 import sys
 import time
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
+import urllib.error
+import urllib.request
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -55,13 +63,19 @@ from qit_solver.p6_s5_generator import (
     generate_108_experiment_matrix,
     generate_108_problem_instances,
     make_cra_two_axis_problem,
+    make_negative_pms_problem,
+    make_negative_small_cra_problem,
 )
 
-# S2-01: Kanonik Gerçek vs Sentetik Mock Dosya Adları ve Kanıt Sınıfı Sabitleri
+# S2-01 & S2B-05: Kanonik Gerçek vs Sentetik Mock Dosya Adları, Manifest ve Kanıt Sınıfı Sabitleri
 CANONICAL_REAL_JSON = "p6_s5_s2_108_benchmark.json"
 CANONICAL_REAL_CSV = "p6_s5_s2_108_benchmark.csv"
 CANONICAL_REAL_MD = "p6_s5_s2_108_benchmark.md"
 CANONICAL_REAL_FILENAMES = (CANONICAL_REAL_JSON, CANONICAL_REAL_CSV, CANONICAL_REAL_MD)
+
+CANONICAL_CURRENT_MANIFEST = "current_108_manifest.json"
+
+RUN_ID_REGEX = re.compile(r"^[A-Za-z0-9_-]+$")
 
 CANONICAL_MOCK_JSON = "p6_s5_s2_108_benchmark_mock.json"
 CANONICAL_MOCK_CSV = "p6_s5_s2_108_benchmark_mock.csv"
@@ -69,6 +83,8 @@ CANONICAL_MOCK_MD = "p6_s5_s2_108_benchmark_mock.md"
 CANONICAL_MOCK_FILENAMES = (CANONICAL_MOCK_JSON, CANONICAL_MOCK_CSV, CANONICAL_MOCK_MD)
 
 SYNTHETIC_MOCK_EVIDENCE_CLASS = "SYNTHETIC_MOCK / NO_REAL_NETWORK_EVIDENCE"
+REAL_NETWORK_EVIDENCE_CLASS = "REAL_NETWORK_EVIDENCE"
+REAL_NETWORK_FAILURE_CLASS = "REAL_NETWORK_FAILURE"
 
 
 class ExperimentAuthorizationError(PermissionError):
@@ -260,25 +276,427 @@ def generate_mock_run_result(
     }
 
 
+def build_solve_payload(
+    problem_dict: Dict[str, Any],
+    solver: str,
+    solver_seed: int,
+    time_limit: float = 5.0,
+) -> Dict[str, Any]:
+    """
+    qit_solver.api POST /v1/solve uç noktası için istek yükünü (payload) oluşturur.
+    İstemci sözleşmesini qit_solver.api arayüzünden türetir.
+    """
+    if solver not in (CP_SAT_SOLVER_ID, ADAPTIVE_LNS_MATCHED_SOLVER_ID):
+        raise ValueError(f"Desteklenmeyen çözücü: {solver}")
+
+    payload: Dict[str, Any] = {
+        "problem": problem_dict,
+        "solver": solver,
+        "include_evidence": True,
+    }
+    if solver == CP_SAT_SOLVER_ID:
+        payload["cp_sat"] = {
+            "time_limit": time_limit,
+            "random_seed": solver_seed,
+        }
+    elif solver == ADAPTIVE_LNS_MATCHED_SOLVER_ID:
+        payload["adaptive_lns"] = {
+            "budget": 50,
+            "time_limit": time_limit,
+            "mode": "adaptive_k4_k6",
+            "policy": "high_cost_priority",
+            "seed": solver_seed,
+        }
+    return payload
+
+
+@contextlib.contextmanager
+def start_isolated_uvicorn_server(
+    host: str = "127.0.0.1",
+    port: Optional[int] = None,
+    worktree_root: Optional[Path] = None,
+    startup_timeout_sec: float = 6.0,
+    rlimit_as_bytes: int = 512 * 1024 * 1024,
+    rlimit_setter: Optional[Callable[[], None]] = None,
+) -> Generator[Optional[str], None, None]:
+    """
+    127.0.0.1 üzerinde tek worker Uvicorn HTTP sunucusunu izole bir alt-süreçte başlatır.
+
+    Güvenlik ve Yürütücü Sözleşmesi (S2B-03):
+    - localhost 127.0.0.1, tek worker, izole subprocess.
+    - RLIMIT_AS 512 MiB sanal bellek tavanı fail-closed olarak alt-süreçte uygulanır.
+    - POSIX desteği veya RLIMIT uygulanamazsa pass geçilmez, fail-closed hata fırlatılır.
+    - Port readiness (/health) denetimi, startup timeout ve crash tespiti.
+    - İşlem bitiminde veya hata anında fail-closed güvenli sonlandırma (terminate -> kill).
+    """
+    if worktree_root is None:
+        worktree_root = REPO_ROOT
+
+    if port is None:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind((host, 0))
+            port = s.getsockname()[1]
+
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(worktree_root) + ":" + env.get("PYTHONPATH", "")
+
+    def _set_rlimit():
+        try:
+            import resource
+            resource.setrlimit(resource.RLIMIT_AS, (rlimit_as_bytes, rlimit_as_bytes))
+        except Exception as exc:
+            sys.stderr.write(f"[FAIL-CLOSED S2B-03] RLIMIT_AS {rlimit_as_bytes} uygulanamadı: {exc}\n")
+            sys.stderr.flush()
+            raise RuntimeError(f"RLIMIT_AS {rlimit_as_bytes} uygulanamadı: {exc}") from exc
+
+    effective_preexec = rlimit_setter or _set_rlimit
+
+    try:
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "qit_solver.api:app",
+                "--host",
+                host,
+                "--port",
+                str(port),
+                "--workers",
+                "1",
+                "--log-level",
+                "warning",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env=env,
+            preexec_fn=effective_preexec,
+        )
+    except Exception as exc:
+        sys.stderr.write(f"[FAIL-CLOSED] Uvicorn alt-süreci başlatılamadı: {exc}\n")
+        yield None
+        return
+
+    base_url = f"http://{host}:{port}"
+    ready = False
+    deadline = time.monotonic() + startup_timeout_sec
+
+    try:
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                # Alt süreç erken çöktü
+                break
+            try:
+                with urllib.request.urlopen(f"{base_url}/health", timeout=0.5) as resp:
+                    if resp.status == 200:
+                        ready = True
+                        break
+            except Exception:
+                pass
+            time.sleep(0.1)
+
+        if not ready:
+            yield None
+        else:
+            yield base_url
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+def http_post_solve_request(
+    server_url: str,
+    payload: Dict[str, Any],
+    timeout: float = 35.0,
+) -> Tuple[int, Dict[str, Any], float, bool, Optional[str]]:
+    """
+    Gerçek Uvicorn sunucusuna HTTP POST /v1/solve isteği gönderir ve istemci RTT gecikmesini ölçer.
+
+    Güvenlik ve Ölçüm Kuralı (S2B-03):
+    - RTT ölçümü resp.read() ile yanıt gövdesinin tamamı okunduktan sonra sonlandırılır.
+    - Tüm yanıtın aktarım süresi ağ RTT'sine dahil edilir.
+
+    Dönüş:
+    (status_code, body, elapsed_ms, timed_out, error_code)
+    """
+    url = f"{server_url.rstrip('/')}/v1/solve"
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json", "Host": "127.0.0.1"},
+        method="POST",
+    )
+    t0 = time.perf_counter()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw_bytes = resp.read()
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            try:
+                body = json.loads(raw_bytes.decode("utf-8"))
+            except Exception:
+                return 502, {"error": {"code": "MALFORMED_RESPONSE", "message": "Geçersiz JSON yanıtı"}}, elapsed_ms, False, "MALFORMED_RESPONSE"
+            return resp.status, body, elapsed_ms, False, None
+    except urllib.error.HTTPError as e:
+        try:
+            raw_err = e.read()
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            body = json.loads(raw_err.decode("utf-8"))
+        except Exception:
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            body = {"error": {"code": f"HTTP_{e.code}", "message": str(e)}}
+        err_code = body.get("error", {}).get("code") or f"HTTP_{e.code}"
+        return e.code, body, elapsed_ms, False, err_code
+    except urllib.error.URLError as e:
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        timed_out = isinstance(e.reason, socket.timeout) or "timed out" in str(e.reason).lower()
+        err_code = "SOLVER_TIMEOUT" if timed_out else "CONNECTION_ERROR"
+        body = {"error": {"code": err_code, "message": str(e.reason)}}
+        return 504 if timed_out else 500, body, elapsed_ms, timed_out, err_code
+    except (socket.timeout, TimeoutError):
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        return 504, {"error": {"code": "SOLVER_TIMEOUT", "message": "Socket zaman aşımı"}}, elapsed_ms, True, "SOLVER_TIMEOUT"
+    except Exception as e:
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        return 500, {"error": {"code": "REQUEST_FAILED", "message": str(e)}}, elapsed_ms, False, "REQUEST_FAILED"
+
+
+def parse_solve_response(
+    response_status: Optional[int],
+    response_body: Dict[str, Any],
+    record_plan: Dict[str, Any],
+    problem_dict: Dict[str, Any],
+    latency_ms: Optional[float],
+    timed_out: bool,
+    error_code: Optional[str] = None,
+    is_mock: bool = False,
+    is_blocked: bool = False,
+) -> Dict[str, Any]:
+    """
+    /v1/solve HTTP yanıtını ayrıştırır ve kanonik kayıt sözlüğünü üretir.
+
+    Güvenlik ve Ayrım Kuralı (S2B-04):
+    - Anti-elevation: LNS asla PROVEN_OPTIMAL olamaz.
+    - Tutarlılık: status_code == 200 gelse dahi maliyet, çözücü süresi veya proof_status
+      alanları eksik veya tutarsızsa başarılı kanıt sayılmaz (FAIL/NOT_RUN, REAL_NETWORK_FAILURE).
+    """
+    prob_id = record_plan["problem_id"]
+    n_tasks = record_plan["n_tasks"]
+    prof = record_plan["difficulty_profile"]
+    inst_seed = record_plan["instance_seed"]
+    s_id = record_plan["solver"]
+    s_lbl = record_plan["solver_label"]
+    s_seed = record_plan["solver_seed"]
+    inst_sha256 = problem_dict["sha256"]
+
+    if is_blocked:
+        return {
+            "problem_id": prob_id,
+            "instance_seed": inst_seed,
+            "instance_sha256": inst_sha256,
+            "n_tasks": n_tasks,
+            "difficulty_profile": prof,
+            "solver": s_id,
+            "solver_label": s_lbl,
+            "solver_seed": s_seed,
+            "status_code": None,
+            "is_feasible": False,
+            "validation_status": "NOT_RUN",
+            "solver_status": "NOT_RUN",
+            "proof_status": "NONE",
+            "evidence_class": "NOT_RUN",
+            "cost": None,
+            "solver_wall_seconds": None,
+            "http_latency_ms": None,
+            "real_uvicorn_latency_ms": "NOT_RUN",
+            "testclient_latency_ms": "NOT_RUN",
+            "timed_out": False,
+            "error_code": error_code or "BLOCKED_BY_PREVIOUS_FAILURE",
+            "memory_usage": "NOT_MEASURED",
+            "primary_measurement_client": "NOT_RUN (blocked by previous failure)",
+            "http_latency_source": "none (blocked execution)",
+            "solver_time_source": "none (blocked execution)",
+            "memory_source": "RLIMIT_AS 512 MiB enforced; marked NOT_MEASURED",
+        }
+
+    if response_status == 200:
+        val_status = response_body.get("validation_status", "UNKNOWN")
+        sol_status = response_body.get("solver_status", "UNKNOWN")
+        evidence = response_body.get("evidence", {}) or {}
+        proof_status = evidence.get("proof_status", "NONE")
+        cost = response_body.get("objective_value")
+        solver_wall_sec = evidence.get("solver_wall_seconds")
+
+        # Anti-elevation kontrolü: LNS asla PROVEN_OPTIMAL olamaz
+        if "lns" in s_id and proof_status == "PROVEN_OPTIMAL":
+            val_status = "ERROR"
+            sol_status = "FAILED"
+            proof_status = "NONE"
+            error_code = "ANTI_ELEVATION_VIOLATION"
+            is_feas = False
+        else:
+            # S2B-04: status_code==200 olsa bile maliyet/proof ve ilgili kanıt alanları boş veya tutarsızsa başarılı kanıt sayılmamalı
+            valid_cost = cost is not None and isinstance(cost, (int, float))
+            valid_wall = solver_wall_sec is not None and isinstance(solver_wall_sec, (int, float))
+            valid_proof = (proof_status == "PROVEN_OPTIMAL") if s_id == CP_SAT_SOLVER_ID else (proof_status == "NONE")
+            valid_basic = (val_status == "VALID" and sol_status in ("OPTIMAL", "FEASIBLE"))
+
+            if not (valid_cost and valid_wall and valid_proof and valid_basic):
+                val_status = "ERROR"
+                sol_status = "FAILED"
+                is_feas = False
+                if not error_code:
+                    if not valid_cost:
+                        error_code = "MISSING_OR_INVALID_COST"
+                    elif not valid_wall:
+                        error_code = "MISSING_OR_INVALID_SOLVER_WALL_SECONDS"
+                    elif not valid_proof:
+                        error_code = "INVALID_PROOF_STATUS"
+                    else:
+                        error_code = f"INVALID_STATUS_{val_status}_{sol_status}"
+            else:
+                is_feas = True
+
+        ev_class = SYNTHETIC_MOCK_EVIDENCE_CLASS if is_mock else (REAL_NETWORK_EVIDENCE_CLASS if is_feas else REAL_NETWORK_FAILURE_CLASS)
+        sec_round = round(solver_wall_sec, 4) if solver_wall_sec is not None and isinstance(solver_wall_sec, (int, float)) else None
+    else:
+        val_status = "TIMEOUT" if timed_out else "ERROR"
+        sol_status = "TIMEOUT" if timed_out else "FAILED"
+        proof_status = "NONE"
+        cost = None
+        solver_wall_sec = None
+        sec_round = None
+        is_feas = False
+        ev_class = SYNTHETIC_MOCK_EVIDENCE_CLASS if is_mock else REAL_NETWORK_FAILURE_CLASS
+        if not error_code:
+            error_code = response_body.get("error", {}).get("code") or (
+                "SOLVER_TIMEOUT" if timed_out else f"HTTP_{response_status}"
+            )
+
+    client_desc = (
+        "MOCK (deterministic synthetic harness; no real solver run)"
+        if is_mock
+        else "Real Uvicorn HTTP (127.0.0.1)"
+    )
+    http_source_desc = (
+        "synthetic mock dispatch"
+        if is_mock
+        else "urllib.request client-side wall-clock RTT over 127.0.0.1 TCP socket"
+    )
+    solver_source_desc = (
+        "synthetic deterministic wall-clock"
+        if is_mock
+        else "evidence.solver_wall_seconds from isolated Linux subprocess"
+    )
+
+    return {
+        "problem_id": prob_id,
+        "instance_seed": inst_seed,
+        "instance_sha256": inst_sha256,
+        "n_tasks": n_tasks,
+        "difficulty_profile": prof,
+        "solver": s_id,
+        "solver_label": s_lbl,
+        "solver_seed": s_seed,
+        "status_code": response_status,
+        "is_feasible": is_feas,
+        "validation_status": val_status,
+        "solver_status": sol_status,
+        "proof_status": proof_status,
+        "evidence_class": ev_class,
+        "cost": cost,
+        "solver_wall_seconds": sec_round,
+        "http_latency_ms": round(latency_ms, 2) if latency_ms is not None else None,
+        "real_uvicorn_latency_ms": round(latency_ms, 2) if (not is_mock and latency_ms is not None) else "NOT_RUN",
+        "testclient_latency_ms": round(latency_ms, 2) if is_mock else "NOT_RUN",
+        "timed_out": timed_out,
+        "error_code": error_code,
+        "memory_usage": "NOT_MEASURED",
+        "primary_measurement_client": client_desc,
+        "http_latency_source": http_source_desc,
+        "solver_time_source": solver_source_desc,
+        "memory_source": "RLIMIT_AS 512 MiB enforced; HTTP response schema does not include RSS, marked NOT_MEASURED",
+    }
+
+
+def verify_mock_negative_capabilities_contract(
+    mock_post_fn: Optional[Callable[[Dict[str, Any]], Tuple[int, Dict[str, Any]]]] = None,
+) -> Dict[str, Any]:
+    """
+    Negatif senaryolar (PMS problemi ve n<=4 küçük CRA) için 422 UNSUPPORTED_CAPABILITY sözleşmesini
+    yalnız sentetik/mock mekanizmasıyla test eder (gerçek HTTP/Uvicorn ÇALIŞTIRILMAZ).
+    """
+    neg_pms = make_negative_pms_problem()
+    neg_small = make_negative_small_cra_problem()
+
+    def _default_mock_post(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+        prob = payload.get("problem", {})
+        ptype = prob.get("problem_type")
+        tasks = prob.get("tasks", [])
+        if ptype != "constrained_resource_allocation":
+            return 422, {"error": {"code": "UNSUPPORTED_CAPABILITY", "message": "Yalnız constrained_resource_allocation desteklenir"}}
+        if len(tasks) <= 4:
+            return 422, {"error": {"code": "UNSUPPORTED_CAPABILITY", "message": "Adaptive LNS için n > 4 gereklidir"}}
+        return 200, {"validation_status": "VALID", "solver_status": "FEASIBLE"}
+
+    post_fn = mock_post_fn or _default_mock_post
+
+    # 1. Negatif PMS
+    p1 = {"problem": neg_pms, "solver": ADAPTIVE_LNS_MATCHED_SOLVER_ID}
+    c1, b1 = post_fn(p1)
+    pass1 = (c1 == 422 and b1.get("error", {}).get("code") == "UNSUPPORTED_CAPABILITY")
+
+    # 2. Negatif n <= 4
+    p2 = {"problem": neg_small, "solver": ADAPTIVE_LNS_MATCHED_SOLVER_ID}
+    c2, b2 = post_fn(p2)
+    pass2 = (c2 == 422 and b2.get("error", {}).get("code") == "UNSUPPORTED_CAPABILITY")
+
+    return {
+        "all_passed": pass1 and pass2,
+        "scenarios": [
+            {
+                "name": "PMS_parallel_machine_scheduling_adaptive_lns",
+                "status_code": c1,
+                "error_code": b1.get("error", {}).get("code"),
+                "passed": pass1,
+            },
+            {
+                "name": "Small_CRA_n_le_4_adaptive_lns",
+                "status_code": c2,
+                "error_code": b2.get("error", {}).get("code"),
+                "passed": pass2,
+            },
+        ],
+    }
+
+
 def run_108_benchmark(
     mock: bool = False,
     authorize_run: bool = False,
+    confirm_real_run: bool = False,
     time_limit: float = 5.0,
+    server_url: Optional[str] = None,
+    http_post_fn: Optional[Callable[[str, Dict[str, Any], float], Tuple[int, Dict[str, Any], float, bool, Optional[str]]]] = None,
     fail_injection_map: Optional[Dict[int, str]] = None,
+    stop_on_scale_failure: bool = True,
     progress_callback: Optional[Callable[[int, int, Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
     """
     108 koşuluk deney matrisini çalıştırır.
 
     Güvenlik Kuralı:
-    mock=False ve authorize_run=False ise yürütme kesinlikle reddedilir
-    (ExperimentAuthorizationError).
+    mock=False ve (authorize_run=False veya confirm_real_run=False) ise yürütme kesinlikle
+    reddedilir (ExperimentAuthorizationError).
     """
-    if not mock and not authorize_run:
+    if not mock and (not authorize_run or not confirm_real_run):
         raise ExperimentAuthorizationError(
             "P6/S5/S2 108 koşuluk deney BLOCKED / AWAITING_HUMAN_APPROVAL durumundadır.\n"
             "Ajanlar gerçek deneyi otomatik olarak çalıştıramaz.\n"
-            "Gerçek çalıştırma için insanın açık onayı ve --authorize-run bayrağı zorunludur.\n"
+            "Gerçek çalıştırma için insanın açık onayı, --authorize-run ve --confirm-real-run bayrakları zorunludur.\n"
             "Kod altyapısı ve test doğrulaması için --mock veya --dry-run kullanın."
         )
 
@@ -289,37 +707,141 @@ def run_108_benchmark(
 
     records: List[Dict[str, Any]] = []
 
-    for idx, item in enumerate(matrix, start=1):
-        prob_id = item["problem_id"]
-        prob_entry = instances[prob_id]
-        problem_dict = prob_entry["problem_dict"]
+    if mock:
+        for idx, item in enumerate(matrix, start=1):
+            prob_id = item["problem_id"]
+            prob_entry = instances[prob_id]
+            problem_dict = prob_entry["problem_dict"]
+            fail_inj = fail_injection_map.get(idx) if fail_injection_map else None
 
-        fail_inj = fail_injection_map.get(idx) if fail_injection_map else None
-
-        if mock:
             rec = generate_mock_run_result(
                 record_plan=item,
                 problem_dict=problem_dict,
                 time_limit=time_limit,
                 fail_injection=fail_inj,
             )
+            rec["run_index"] = idx
+            records.append(rec)
+            if progress_callback:
+                progress_callback(idx, total_runs, rec)
+    else:
+        # Gerçek yürütme yolu (HTTP Uvicorn)
+        post_fn = http_post_fn or http_post_solve_request
+
+        if server_url is None and http_post_fn is None:
+            server_cm = start_isolated_uvicorn_server()
         else:
-            # Gerçek çözücü koşusu (yalnız insan yetkilendirmesi verildiğinde)
-            # Şu anki aşamada insan onayı verilmediği için bu blok tetiklenemez.
-            raise NotImplementedError("Gerçek çözücü koşusu insan deney onayı sonrasına bırakılmıştır.")
+            @contextlib.contextmanager
+            def _dummy_server_cm():
+                yield server_url or "http://127.0.0.1:8000"
+            server_cm = _dummy_server_cm()
 
-        rec["run_index"] = idx
-        records.append(rec)
+        with server_cm as active_url:
+            if active_url is None:
+                # Sunucu başlatılamadı: Tüm 108 koşuyu FAIL/NOT_RUN olarak işaretle (fail-closed)
+                for idx, item in enumerate(matrix, start=1):
+                    prob_id = item["problem_id"]
+                    prob_entry = instances[prob_id]
+                    rec = parse_solve_response(
+                        response_status=None,
+                        response_body={},
+                        record_plan=item,
+                        problem_dict=prob_entry["problem_dict"],
+                        latency_ms=None,
+                        timed_out=False,
+                        error_code="UVICORN_STARTUP_FAILED",
+                        is_mock=False,
+                        is_blocked=True,
+                    )
+                    rec["run_index"] = idx
+                    records.append(rec)
+                    if progress_callback:
+                        progress_callback(idx, total_runs, rec)
+            else:
+                scale_blocked = False
+                blocked_at_scale: Optional[int] = None
 
-        if progress_callback:
-            progress_callback(idx, total_runs, rec)
+                for idx, item in enumerate(matrix, start=1):
+                    prob_id = item["problem_id"]
+                    prob_entry = instances[prob_id]
+                    problem_dict = prob_entry["problem_dict"]
+                    n_tasks = item["n_tasks"]
+
+                    if stop_on_scale_failure and scale_blocked and (blocked_at_scale is not None and n_tasks >= blocked_at_scale):
+                        rec = parse_solve_response(
+                            response_status=None,
+                            response_body={},
+                            record_plan=item,
+                            problem_dict=problem_dict,
+                            latency_ms=None,
+                            timed_out=False,
+                            error_code="BLOCKED_BY_PREVIOUS_FAILURE",
+                            is_mock=False,
+                            is_blocked=True,
+                        )
+                    else:
+                        payload = build_solve_payload(
+                            problem_dict=problem_dict,
+                            solver=item["solver"],
+                            solver_seed=item["solver_seed"],
+                            time_limit=time_limit,
+                        )
+                        status_code, body, lat_ms, timed_out, err_code = post_fn(
+                            active_url,
+                            payload,
+                            timeout=time_limit + 10.0,
+                        )
+                        rec = parse_solve_response(
+                            response_status=status_code,
+                            response_body=body,
+                            record_plan=item,
+                            problem_dict=problem_dict,
+                            latency_ms=lat_ms,
+                            timed_out=timed_out,
+                            error_code=err_code,
+                            is_mock=False,
+                        )
+                        if not rec["is_feasible"] or rec["validation_status"] != "VALID" or rec["status_code"] != 200:
+                            if stop_on_scale_failure and not scale_blocked:
+                                scale_blocked = True
+                                blocked_at_scale = n_tasks
+
+                    rec["run_index"] = idx
+                    records.append(rec)
+                    if progress_callback:
+                        progress_callback(idx, total_runs, rec)
+
+    # S2B-04: Gerçek ağ ve yürütme durumuna göre statü ve kanıt sınıfı ayrımı
+    if mock:
+        has_failure = any(not r.get("is_feasible") or r.get("validation_status") != "VALID" for r in records)
+        meta_status = "MOCK_FAIL" if has_failure else "MOCK_VERIFIED"
+        ev_class = SYNTHETIC_MOCK_EVIDENCE_CLASS
+    else:
+        all_not_run = all(r.get("validation_status") == "NOT_RUN" for r in records)
+        all_success = all(
+            r.get("status_code") == 200
+            and r.get("is_feasible") is True
+            and r.get("validation_status") == "VALID"
+            and r.get("cost") is not None
+            and r.get("solver_wall_seconds") is not None
+            for r in records
+        )
+        if all_not_run:
+            meta_status = "NOT_RUN"
+            ev_class = REAL_NETWORK_FAILURE_CLASS
+        elif all_success:
+            meta_status = "COMPLETED"
+            ev_class = REAL_NETWORK_EVIDENCE_CLASS
+        else:
+            meta_status = "FAIL"
+            ev_class = REAL_NETWORK_FAILURE_CLASS
 
     return {
         "metadata": {
             "experiment_id": "P6_S5_S2_CPSAT_ADAPTIVE_LNS_108_RUNS",
             "protocol": "P6/S5/S2 Controlled Scale Benchmark",
-            "status": "MOCK_VERIFIED" if mock else "COMPLETED",
-            "evidence_class": SYNTHETIC_MOCK_EVIDENCE_CLASS if mock else "REAL_NETWORK_EVIDENCE",
+            "status": meta_status,
+            "evidence_class": ev_class,
             "scales": list(P6_S5_S2_SCALES),
             "difficulty_profiles": list(P6_S5_S2_PROFILES),
             "instance_seeds": list(P6_S5_S2_INSTANCE_SEEDS),
@@ -487,6 +1009,18 @@ def validate_108_matrix_integrity(
         if r.get("solver_status") not in ("OPTIMAL", "FEASIBLE"):
             is_fail = True
             fail_reasons.append(f"solver_status={r.get('solver_status')}")
+        if r.get("cost") is None or not isinstance(r.get("cost"), (int, float)):
+            is_fail = True
+            fail_reasons.append("cost is None or invalid")
+        if r.get("solver_wall_seconds") is None or not isinstance(r.get("solver_wall_seconds"), (int, float)):
+            is_fail = True
+            fail_reasons.append("solver_wall_seconds is None or invalid")
+        if "lns" in str(r.get("solver")) and r.get("proof_status") != "NONE":
+            is_fail = True
+            fail_reasons.append(f"lns proof_status={r.get('proof_status')} != NONE")
+        if r.get("solver") == CP_SAT_SOLVER_ID and r.get("proof_status") != "PROVEN_OPTIMAL":
+            is_fail = True
+            fail_reasons.append(f"cpsat proof_status={r.get('proof_status')} != PROVEN_OPTIMAL")
 
         if is_fail:
             failed_runs.append({
@@ -510,6 +1044,18 @@ def validate_108_matrix_integrity(
         if len(p_runs) != 4:
             structural_errors.append(f"Problem {pid} için beklenen 4 koşu (2 tohum x 2 çözücü), bulunan: {len(p_runs)}")
 
+    # S2B-04: Metadata evidence_class ve status tutarlılık denetimi
+    if not is_mock and failed_runs:
+        if metadata.get("evidence_class") == REAL_NETWORK_EVIDENCE_CLASS:
+            structural_errors.append(
+                f"Tutarsız kanıt sınıfı: {len(failed_runs)} başarısız koşu varken metadata "
+                f"evidence_class={REAL_NETWORK_EVIDENCE_CLASS} olamaz!"
+            )
+        if metadata.get("status") == "COMPLETED":
+            structural_errors.append(
+                f"Tutarsız durum: {len(failed_runs)} başarısız koşu varken metadata status=COMPLETED olamaz!"
+            )
+
     # Genel Hatalar ve Statü Belirleme
     if require_execution_success:
         all_errors = structural_errors + execution_errors
@@ -527,12 +1073,18 @@ def validate_108_matrix_integrity(
     else:
         verdict_status = "MOCK_VERIFIED" if is_mock else "COMPLETED"
 
+    ev_class_verdict = (
+        SYNTHETIC_MOCK_EVIDENCE_CLASS
+        if is_mock
+        else (REAL_NETWORK_EVIDENCE_CLASS if execution_valid else REAL_NETWORK_FAILURE_CLASS)
+    )
+
     return {
         "valid": overall_valid,
         "structural_valid": structural_valid,
         "execution_valid": execution_valid,
         "status": verdict_status,
-        "evidence_classification": SYNTHETIC_MOCK_EVIDENCE_CLASS if is_mock else "REAL_NETWORK_EVIDENCE",
+        "evidence_classification": ev_class_verdict,
         "total_runs": len(records),
         "total_instances": len(instances),
         "success_count": len(records) - len(failed_runs),
@@ -548,14 +1100,32 @@ def save_108_reports(
     benchmark_result: Dict[str, Any],
     output_dir: Path,
     allow_mock_overwrite_real: bool = False,
+    validate_integrity: bool = True,
+    staging_dir: Optional[Path] = None,
+    run_id: Optional[str] = None,
 ) -> Tuple[Path, Path, Path]:
     """
     Sonuçları JSON, CSV ve Markdown formatlarında kaydeder.
 
-    Güvenlik ve Ayrım Kuralı (S2-01):
+    Güvenlik, Doğrulama, İki Katmanlı Atomik Terfi ve Tekil Tahsis Kuralı (S2B-01, S2B-02, S2B-05 & S2B-06):
     - Sentetik mock verileri (*is_mock=True*) daima *_mock.{json,csv,md} adları altında kaydedilir.
-    - Hiçbir mock çağrısı gerçek kanonik deney dosyalarını (p6_s5_s2_108_benchmark.{json,csv,md}) ezemez!
-    - Kanonik dosyaların bulunduğu bir dizine mock kaydı yapılmaya çalışılırsa fail-closed ValueError fırlatılır.
+    - Hiçbir mock çağrısı gerçek kanonik deney dosyalarını (p6_s5_s2_108_benchmark.{json,csv,md}) ezemez (fail-closed ValueError).
+    - Gerçek deney sonuçları (*is_mock=False*) için validate_integrity zorunludur; geçilemez kapıdır.
+      Doğrulanmamış veya başarısız sonuçların kanonik dosyalara yazılması fail-closed ValueError ile engellenir.
+      Ayrıca gerçek veri için metadata.status == "COMPLETED" ve metadata.evidence_class == REAL_NETWORK_EVIDENCE_CLASS şarttır.
+    - S2B-05/S2B-06 Değiştirilemez (Immutable) Run Paketleri ve Tekil Tahsis:
+      * Her gerçek deney çıktısı tekil bir run_id altında immutable klasörde (output_dir / "runs" / f"run_{run_id}")
+        3 dosya ve SHA-256 manifest.json olarak saklanır.
+      * Güvenli run_id sözleşmesi: Yalnızca [A-Za-z0-9_-] karakterlerine izin verilir (path traversal engellenmiştir).
+      * Tekil tahsis garantisi: run_dir kesinlikle exist_ok=False ile oluşturulur. Mevcut bir run_id tekrar
+        verildiğinde FileExistsError fırlatılır; var olan paketin içeriği, SHA manifesti ve işaretçi kesinlikle bozulmaz.
+    - Atomik Görünürlük (Crash-Safe Visibility) vs Güç Kaybına Dayanıklılık (Power-Loss Durability):
+      * os.replace sistem çağrısı POSIX seviyesinde atomik isim değiştirme garantisi (atomic visibility) sağlar.
+        İşlem yarıda kesilirse okuyucu eski geçerli paketi görmeye devam eder.
+      * Ancak bu mekanizma tek başına donanımsal güç kesintisine (power-loss durability) veya disk write-barrier
+        garantisine denk değildir; tam kalıcılık için dosya sistemi seviyesinde fsync/donanım desteği gerekir.
+      * Legacy uyumluluğu için kök dizindeki 3 kanonik dosya da atomik os.replace ile eşitlenir,
+        ancak yetkili tek atomik gerçeklik kaynağı current_108_manifest.json ve immutable run klasörüdür.
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     metadata = benchmark_result.get("metadata", {})
@@ -577,14 +1147,62 @@ def save_108_reports(
                 f"Çakışan gerçek kanıtlar: {[c.name for c in canonical_conflicts]}\n"
                 f"Mock verilerini ayrı bir dizinde (örn. reports/mock/) saklayın."
             )
+        target_dir = output_dir
     else:
+        # S2B-01: Gerçek kanonik yazım güvenlik denetimi ZORUNLU (bypass edilemez)
+        gate = validate_108_matrix_integrity(benchmark_result)
+        if not gate["valid"]:
+            raise ValueError(
+                f"Güvenlik İhlali (S2-05): Doğrulanmamış veya başarısız sonuçlar kanonik gerçek "
+                f"deney dosyalarına ({CANONICAL_REAL_JSON}) yazılamaz!\n"
+                f"Doğrulama Hataları: {gate['errors']}"
+            )
+        if metadata.get("status") != "COMPLETED" or metadata.get("evidence_class") != REAL_NETWORK_EVIDENCE_CLASS:
+            raise ValueError(
+                f"Güvenlik İhlali (S2-05): Gerçek kanonik dosyalar yalnızca COMPLETED ve "
+                f"{REAL_NETWORK_EVIDENCE_CLASS} durumundaki doğrulanmış koşular için yazılabilir! "
+                f"Mevcut durum: status={metadata.get('status')}, evidence_class={metadata.get('evidence_class')}"
+            )
+
+        # S2B-06: Güvenli ve doğrulanmış run_id
+        if not run_id:
+            run_id = f"run_{int(time.time() * 1000)}_{os.getpid()}"
+        else:
+            if not RUN_ID_REGEX.fullmatch(run_id):
+                raise ValueError(
+                    f"Güvenlik İhlali (S2B-06): Geçersiz veya güvensiz run_id '{run_id}'. "
+                    f"Yalnızca [A-Za-z0-9_-] karakterlerine izin verilir (path traversal engellenmiştir)."
+                )
+            if not run_id.startswith("run_"):
+                run_id = f"run_{run_id}"
+
+        # S2B-05 & S2B-06: Immutable kanıt dizini ve tekil tahsis (exist_ok=False)
+        runs_dir = output_dir / "runs"
+        runs_dir.mkdir(parents=True, exist_ok=True)
+        run_dir = runs_dir / run_id
+
+        try:
+            run_dir.mkdir(parents=False, exist_ok=False)
+        except FileExistsError as exc:
+            raise FileExistsError(
+                f"Güvenlik İhlali (S2B-06): Immutable run klasörü '{run_id}' zaten mevcut! "
+                f"Var olan deney kanıtlarının üzerine yazılamaz (fail-closed). "
+                f"Lütfen yeni ve benzersiz bir run_id kullanın."
+            ) from exc
+
+        if staging_dir:
+            staging_dir.mkdir(parents=True, exist_ok=True)
+            target_dir = staging_dir
+        else:
+            target_dir = run_dir
+
         json_name = CANONICAL_REAL_JSON
         csv_name = CANONICAL_REAL_CSV
         md_name = CANONICAL_REAL_MD
 
-    json_path = output_dir / json_name
-    csv_path = output_dir / csv_name
-    md_path = output_dir / md_name
+    json_path = target_dir / json_name
+    csv_path = target_dir / csv_name
+    md_path = target_dir / md_name
 
     # 1. JSON
     with open(json_path, "w", encoding="utf-8") as f:
@@ -625,7 +1243,183 @@ def save_108_reports(
         for inst in metadata.get("instances", {}).values():
             f.write(f"| `{inst['problem_id']}` | {inst['n_tasks']} | {inst['profile']} | {inst['instance_seed']} | `{inst['sha256'][:12]}...` |\n")
 
+    if not is_mock:
+        # Eğer harici staging kullanıldıysa dosyaları run_dir içine taşı ve staging'i temizle
+        if staging_dir and target_dir != run_dir:
+            for fname in (json_name, csv_name, md_name):
+                shutil.move(str(target_dir / fname), str(run_dir / fname))
+            try:
+                staging_dir.rmdir()
+            except Exception:
+                shutil.rmtree(staging_dir, ignore_errors=True)
+            target_dir = run_dir
+            json_path = run_dir / json_name
+            csv_path = run_dir / csv_name
+            md_path = run_dir / md_name
+
+        # S2B-05: Dosyaların SHA-256 özetleri ve manifest.json oluşturma
+        sha_json = hashlib.sha256(json_path.read_bytes()).hexdigest()
+        sha_csv = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+        sha_md = hashlib.sha256(md_path.read_bytes()).hexdigest()
+
+        manifest_data = {
+            "run_id": run_id,
+            "created_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "status": metadata.get("status"),
+            "evidence_class": metadata.get("evidence_class"),
+            "total_runs": len(records),
+            "files": {
+                CANONICAL_REAL_JSON: {
+                    "sha256": sha_json,
+                    "size_bytes": json_path.stat().st_size,
+                },
+                CANONICAL_REAL_CSV: {
+                    "sha256": sha_csv,
+                    "size_bytes": csv_path.stat().st_size,
+                },
+                CANONICAL_REAL_MD: {
+                    "sha256": sha_md,
+                    "size_bytes": md_path.stat().st_size,
+                },
+            },
+        }
+
+        run_manifest_path = target_dir / "manifest.json"
+        with open(run_manifest_path, "w", encoding="utf-8") as f:
+            json.dump(manifest_data, f, indent=2, ensure_ascii=False)
+
+        manifest_sha256 = hashlib.sha256(run_manifest_path.read_bytes()).hexdigest()
+
+        # S2B-05: Tek Atomik Pointer Terfisi (os.replace ile CURRENT_MANIFEST güncellemesi)
+        pointer_data = {
+            "run_id": run_id,
+            "promoted_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "run_dir_rel": f"runs/{run_id}",
+            "manifest_sha256": manifest_sha256,
+            "evidence_class": metadata.get("evidence_class"),
+            "status": metadata.get("status"),
+            "files": {
+                "json": {"filename": CANONICAL_REAL_JSON, "sha256": sha_json, "path": f"runs/{run_id}/{CANONICAL_REAL_JSON}"},
+                "csv": {"filename": CANONICAL_REAL_CSV, "sha256": sha_csv, "path": f"runs/{run_id}/{CANONICAL_REAL_CSV}"},
+                "md": {"filename": CANONICAL_REAL_MD, "sha256": sha_md, "path": f"runs/{run_id}/{CANONICAL_REAL_MD}"},
+            },
+        }
+
+        # Aynı filesystem üzerinde geçici pointer dosyası
+        tmp_pointer_path = output_dir / f".tmp_pointer_{run_id}.json"
+        with open(tmp_pointer_path, "w", encoding="utf-8") as f:
+            json.dump(pointer_data, f, indent=2, ensure_ascii=False)
+
+        # Tek atomik replace syscall (Authoritative Switch)
+        canonical_manifest_path = output_dir / CANONICAL_CURRENT_MANIFEST
+        os.replace(str(tmp_pointer_path), str(canonical_manifest_path))
+
+        # Legacy kök dosyaları eşitleme (atomik os.replace ile)
+        final_json = output_dir / json_name
+        final_csv = output_dir / csv_name
+        final_md = output_dir / md_name
+
+        for src, dst in [(json_path, final_json), (csv_path, final_csv), (md_path, final_md)]:
+            tmp_root = output_dir / f".tmp_{src.name}_{run_id}"
+            shutil.copy2(str(src), str(tmp_root))
+            os.replace(str(tmp_root), str(dst))
+
+        return final_json, final_csv, final_md
+
     return json_path, csv_path, md_path
+
+
+def resolve_current_108_package(output_dir: Path) -> Dict[str, Any]:
+    """
+    S2B-05 & S2B-06: Tek atomik pointer dosyasını (current_108_manifest.json) okur,
+    ilgili immutable run dizinindeki dosyaların ve paket manifest.json'ın SHA-256
+    özetlerini doğrular, alanları çapraz denetler ve kanonik kanıt paketini döndürür.
+    Pointer yoksa, manifest eksikse veya bütünlük bozulmuşsa ValueError / FileNotFoundError fırlatır.
+    """
+    manifest_path = output_dir / CANONICAL_CURRENT_MANIFEST
+    if not manifest_path.exists():
+        raise FileNotFoundError(f"Kanonik işaretçi bulunamadı: {manifest_path}")
+
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        pointer = json.load(f)
+
+    run_dir_rel = pointer.get("run_dir_rel")
+    if not run_dir_rel:
+        raise ValueError("Geçersiz işaretçi: run_dir_rel alanı eksik")
+
+    run_dir = output_dir / run_dir_rel
+    if not run_dir.exists():
+        raise FileNotFoundError(f"İşaret edilen run klasörü bulunamadı: {run_dir}")
+
+    # S2B-06: Paket manifest.json dosyası ve SHA-256 çapraz doğrulaması
+    package_manifest_path = run_dir / "manifest.json"
+    if not package_manifest_path.exists():
+        raise FileNotFoundError(f"Paket manifest.json dosyası bulunamadı: {package_manifest_path}")
+
+    actual_manifest_sha = hashlib.sha256(package_manifest_path.read_bytes()).hexdigest()
+    expected_manifest_sha = pointer.get("manifest_sha256")
+    if expected_manifest_sha and actual_manifest_sha != expected_manifest_sha:
+        raise ValueError(
+            f"Paket manifest.json SHA-256 uyumsuzluğu: "
+            f"gerçek={actual_manifest_sha} != beklenen={expected_manifest_sha}"
+        )
+
+    with open(package_manifest_path, "r", encoding="utf-8") as f:
+        package_manifest = json.load(f)
+
+    # S2B-06: Pointer ve manifest.json metaveri çapraz tutarlılık denetimi
+    if package_manifest.get("run_id") != pointer.get("run_id"):
+        raise ValueError(
+            f"İşaretçi ve manifest run_id uyumsuzluğu: "
+            f"manifest={package_manifest.get('run_id')} != pointer={pointer.get('run_id')}"
+        )
+    if package_manifest.get("evidence_class") != pointer.get("evidence_class"):
+        raise ValueError(
+            f"İşaretçi ve manifest evidence_class uyumsuzluğu: "
+            f"manifest={package_manifest.get('evidence_class')} != pointer={pointer.get('evidence_class')}"
+        )
+    if package_manifest.get("status") != pointer.get("status"):
+        raise ValueError(
+            f"İşaretçi ve manifest status uyumsuzluğu: "
+            f"manifest={package_manifest.get('status')} != pointer={pointer.get('status')}"
+        )
+
+    # Dosya özetlerini doğrula
+    files_meta = pointer.get("files", {})
+    manifest_files = package_manifest.get("files", {})
+    verified_paths = {}
+
+    for key, fmeta in files_meta.items():
+        fname = fmeta.get("filename")
+        expected_sha = fmeta.get("sha256")
+        target_file = run_dir / fname
+        if not target_file.exists():
+            raise FileNotFoundError(f"Paket dosyası eksik: {target_file}")
+
+        # Manifest.json içindeki dosya kaydıyla çapraz karşılaştırma
+        if fname in manifest_files:
+            m_sha = manifest_files[fname].get("sha256")
+            if m_sha != expected_sha:
+                raise ValueError(
+                    f"İşaretçi ve manifest dosya SHA uyumsuzluğu ({fname}): "
+                    f"manifest={m_sha} != pointer={expected_sha}"
+                )
+
+        actual_sha = hashlib.sha256(target_file.read_bytes()).hexdigest()
+        if actual_sha != expected_sha:
+            raise ValueError(f"Paket dosyası SHA uyumsuzluğu ({fname}): {actual_sha} != {expected_sha}")
+        verified_paths[key] = target_file
+
+    return {
+        "pointer": pointer,
+        "manifest": package_manifest,
+        "manifest_sha256": actual_manifest_sha,
+        "run_id": pointer.get("run_id"),
+        "run_dir": run_dir,
+        "status": pointer.get("status"),
+        "evidence_class": pointer.get("evidence_class"),
+        "verified_files": verified_paths,
+    }
 
 
 def main() -> int:
@@ -633,6 +1427,8 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="Yalnız matris ve örnekleri listele, çözme")
     parser.add_argument("--mock", action="store_true", help="Sentetik mock çözücü sonuçlarıyla 108 koşuyu simüle et")
     parser.add_argument("--authorize-run", action="store_true", help="Gerçek deney çalıştırma izni (yalnız insan onayı)")
+    parser.add_argument("--confirm-real-run", action="store_true", help="Gerçek deney çalıştırma teyidi (yalnız insan onayı)")
+    parser.add_argument("--verify-negative-mock", action="store_true", help="Negatif yetenek kısıtları mock sözleşmesini test et")
     parser.add_argument("--output-dir", type=str, default=None, help="Rapor çıktı dizini (mock için varsayılan reports/mock, gerçek için reports)")
     parser.add_argument("--time-limit", type=float, default=5.0, help="Çözücü süre limiti (saniye)")
 
@@ -658,6 +1454,16 @@ def main() -> int:
         print("[OK] Kuru çalışma başarıyla tamamlandı. Hiçbir çözücü çalıştırılmadı.")
         return 0
 
+    if args.verify_negative_mock:
+        print("[MOCK] Negatif yetenek kısıtları sözleşmesi doğrulanıyor (gerçek HTTP çalıştırılmaz)...")
+        res_neg = verify_mock_negative_capabilities_contract()
+        if res_neg["all_passed"]:
+            print("[OK] Negatif senaryolar (PMS ret ve n<=4 ret) sözleşmesi %100 PASS (422 UNSUPPORTED_CAPABILITY).")
+            return 0
+        else:
+            print(f"[HATA] Negatif sözleşme başarısız: {res_neg}", file=sys.stderr)
+            return 1
+
     if args.mock:
         print("[MOCK] 108 koşuluk deney sentetik mock verilerle simüle ediliyor...")
         result = run_108_benchmark(mock=True, time_limit=args.time_limit)
@@ -671,10 +1477,11 @@ def main() -> int:
         print(f"[OK] 108 koşu mock simülasyonu başarıyla tamamlandı ve raporlar kaydedildi: {out_dir}")
         return 0
 
-    if not args.authorize_run:
+    if not args.authorize_run or not args.confirm_real_run:
         print(
             "[HATA] P6/S5/S2 108 koşuluk deney BLOCKED / AWAITING_HUMAN_APPROVAL durumundadır.\n"
             "Gerçek deney çalıştırma yetkisi bulunmamaktadır.\n"
+            "--authorize-run bayrağının varlığı tek başına yetki belgesi sayılmaz; insan onayı ve --confirm-real-run zorunludur.\n"
             "Kullanım:\n"
             "  python3 scripts/run_p6_s5_cpsat_lns_108.py --dry-run\n"
             "  python3 scripts/run_p6_s5_cpsat_lns_108.py --mock\n",
@@ -682,8 +1489,32 @@ def main() -> int:
         )
         return 2
 
-    print("[HATA] Gerçek deney çalıştırma insan onayı sonrasına ertelenmiştir.", file=sys.stderr)
-    return 1
+    # İki bayrak verilmiş olsa dahi ortam değişkeni veya ayrı insan yürütme oturumu kontrolü
+    if os.environ.get("QIT_ALLOW_REAL_EXPERIMENT_108") != "EXPLICIT_HUMAN_OPERATOR_AUTHORIZED":
+        print(
+            "[HATA] Gerçek 108 koşuluk deney çalıştırma insan açık onayı sonrasına ertelenmiştir "
+            "(BLOCKED / PREPARED_NOT_EXECUTED).\n"
+            "Bu PR yalnızca kod ve mock test hazırlığı içindir.",
+            file=sys.stderr,
+        )
+        return 1
+
+    print("[BİLGİ] İnsan onayı doğrulandı, gerçek deney başlatılıyor...", file=sys.stderr)
+    result = run_108_benchmark(
+        mock=False,
+        authorize_run=args.authorize_run,
+        confirm_real_run=args.confirm_real_run,
+        time_limit=args.time_limit,
+    )
+    gate = validate_108_matrix_integrity(result)
+    if not gate["valid"]:
+        print(f"[HATA] S2B-01: Deney matrisi bütünlük kapısından geçemedi: {gate['errors']}", file=sys.stderr)
+        print("[GÜVENLİK] Kanonik raporların üzerine yazılmadı; mevcut kanıt hash'leri korundu.", file=sys.stderr)
+        return 1
+
+    out_dir = Path(args.output_dir) if args.output_dir else (REPO_ROOT / "reports")
+    save_108_reports(result, out_dir, validate_integrity=True)
+    return 0
 
 
 if __name__ == "__main__":
