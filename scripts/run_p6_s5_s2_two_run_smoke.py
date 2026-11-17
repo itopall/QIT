@@ -420,6 +420,24 @@ def start_isolated_smoke_uvicorn_server(
             f"çalıştırılabilir; dış ağ veya alternatif host '{host}' reddedildi."
         )
 
+    # S2I-01 fail-closed: Uvicorn RLIMIT_AS ile worker bellek sınırı eşleşmeli ve 512 MiB sınırını aşmamalıdır.
+    # 1152 MiB adayı PREPARATION_ONLY_NOT_INTEGRATED durumundadır; işlem başlatılmadan önce reddedilir.
+    expected_worker_mb = rlimit_as_bytes // (1024 * 1024)
+    actual_worker_mb = worker_memory_mb if worker_memory_mb is not None else expected_worker_mb
+
+    if actual_worker_mb != expected_worker_mb:
+        raise SmokeGateError(
+            f"S2I-01 fail-closed: Bellek sınırı uyumsuzluğu: Uvicorn RLIMIT_AS ({expected_worker_mb} MiB) "
+            f"ile Worker ({actual_worker_mb} MiB) eşleşmiyor; işlem başlatılmadan reddedildi."
+        )
+
+    if actual_worker_mb != 512 or rlimit_as_bytes != RLIMIT_AS_BYTES:
+        raise SmokeGateError(
+            f"S2I-01 fail-closed: 1152 MiB aday profili PREPARATION_ONLY_NOT_INTEGRATED durumundadır; "
+            f"mevcut 512 MiB çalışma sınırı aşılamaz ({actual_worker_mb} MiB talep edildi). "
+            "İşlem başlatılmadan fail-closed reddedildi."
+        )
+
     if worktree_root is None:
         worktree_root = REPO_ROOT
 
@@ -430,7 +448,7 @@ def start_isolated_smoke_uvicorn_server(
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(worktree_root) + ":" + env.get("PYTHONPATH", "")
-    worker_mem = worker_memory_mb or 512
+    worker_mem = actual_worker_mb
     env["QIT_HTTP_SOLVER_MEMORY_MB"] = str(worker_mem)
     env["QIT_HTTP_SOLVER_MAX_ACTIVE"] = "1"
 
@@ -545,26 +563,48 @@ def start_isolated_smoke_uvicorn_server(
         else:
             yield base_url
     finally:
-        if proc.poll() is None:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            except Exception:
-                proc.terminate()
-            try:
-                proc.wait(timeout=3.0)
-            except subprocess.TimeoutExpired:
+        # S2I-02: Süreç grubu temizliği (killpg).
+        # UYARI VE KISITLAMALAR:
+        # 1. cgroup isolation not implemented: Bu aşamada gerçek leaf cgroup uygulaması yoktur.
+        # 2. full descendant cleanup not proven: HTTP worker alt-süreci 'start_new_session=True'
+        #    ile ayrı PGID kullanabildiğinden, Uvicorn liderinin PGID'sine killpg göndermek
+        #    bağımsız worker PGID'lerini kapsamaz; tüm torunların temizlendiği kanıtlanmamıştır.
+        # 3. Lider süreç erken çıkmış (proc.poll() is not None) olsa bile süreç grubunda
+        #    kalan torun süreçlerin sonlandırılması için os.killpg çağrılmalıdır.
+
+        # Aşama 1: SIGTERM
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        except Exception:
+            if proc.poll() is None:
                 try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+                    proc.terminate()
                 except Exception:
+                    pass
+
+        try:
+            proc.wait(timeout=3.0)
+        except (subprocess.TimeoutExpired, Exception):
+            pass
+
+        # Aşama 2: SIGKILL (Lider erken çıksa bile grupta kalan süreçler için denenir)
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except Exception:
+            if proc.poll() is None:
+                try:
                     proc.kill()
-                try:
-                    proc.wait(timeout=2.0)
                 except Exception:
                     pass
+
+        try:
+            proc.wait(timeout=2.0)
+        except Exception:
+            pass
 
         _collect_diagnostics(is_ready=ready, is_crashed=early_crash)
         if stderr_file is not None:

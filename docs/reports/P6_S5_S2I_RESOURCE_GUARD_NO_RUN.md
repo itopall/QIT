@@ -1,23 +1,63 @@
-# P6/S5/S2-i — 1152 MiB Kaynak Muhafızı ve İki Katman İzolasyon Tasarımı (NO_RUN)
+# P6/S5/S2-i — 1152 MiB Kaynak Muhafızı ve İki Katman İzolasyon Tasarımı (NO_RUN / REWORK)
 
-**Kaynak:** Issue #211, PR #210 (`7bdd6558ec89f43f8870a5283c2974b6cfef46c2`).  
-**ChatGPT İncelemeleri:** [#6951711317](https://github.com/itopall/QIT/issues/211#issuecomment-6951711317), [#6951989803](https://github.com/itopall/QIT/issues/211#issuecomment-6951989803).  
-**Durum:** `NO_RUN / IMPLEMENTATION_PREPARED / NO_CONFIG_CHANGE / 108_RUN_NO_GO`.  
+**Kaynak:** Issue #211, PR #212 (`618507feb1a6ce402113b5ae91602f51994d1835`).  
+**ChatGPT İncelemeleri:** [#6951711317](https://github.com/itopall/QIT/issues/211#issuecomment-6951711317), [#6951989803](https://github.com/itopall/QIT/issues/211#issuecomment-6951989803), [#6952362293](https://github.com/itopall/QIT/pull/212#issuecomment-6952362293).  
+**Durum:** `NO_RUN / PREPARATION_ONLY_NOT_INTEGRATED / CANDIDATE_PREPARED_NOT_ACTIVE / NO_CONFIG_CHANGE / 108_RUN_NO_GO`.  
 **Mevcut Yürütme Sınırı:** `RLIMIT_AS = 512 MiB` (Değiştirilmedi / Varsayılan Olarak Korunuyor).  
+**Kanıt Sınıfı:** `AGENT_REPORTED / CI_UNVERIFIED` (Yalnızca ağsız saf birim ve mock testleri; gerçek izolasyon veya donanım kanıtı değildir).
 
 ---
 
 ## 1. Kapsam ve Değişiklik Sınırı
 
-Bu PR, 1152 MiB sanal bellek adayının Uvicorn ve HTTP worker katmanlarında güvenli uygulanmasına yönelik koruma kurallarını, cgroup v2 delegasyon kısıtlarını, CPU sınırlarını ve süreç ağacı temizlik mekanizmasını içeren **yalnız güvenlik kodu ve ağsız mock testleri** sunar.
+Bu çalışma, ChatGPT inceleme yorumundaki (#6952362293) S2I-01, S2I-02, S2I-03 ve S2I-04 bulgularını düzeltmeye yönelik **hedefli bir rework** sunar:
 
-- **512 MiB sınırı varsayılan olarak korunmuştur:** `scripts/run_p6_s5_s2_two_run_smoke.py` içindeki `RLIMIT_AS_BYTES = 512 * 1024 * 1024` ve HTTP worker varsayılanı (`QIT_HTTP_SOLVER_MEMORY_MB = 512`) değiştirilmemiştir.
-- **Canlı etkinleştirme YOKTUR:** Canlı ortamda 1152 MiB etkinleştirilmez; cgroup yazımı yapılmaz; gerçek alt-süreç, Uvicorn, HTTP, OR-Tools veya çözücü çalıştırılmaz.
+- **512 MiB sınırı varsayılan olarak korunmuştur:** `scripts/run_p6_s5_s2_two_run_smoke.py` içindeki `RLIMIT_AS_BYTES = 512 * 1024 * 1024` sabiti ve HTTP worker varsayılanı (`QIT_HTTP_SOLVER_MEMORY_MB = 512`) kesinlikle değiştirilmemiştir.
+- **Canlı etkinleştirme YOKTUR (PREPARATION_ONLY_NOT_INTEGRATED):** Canlı sistemde veya sunucu başlatma yolunda 1152 MiB etkinleştirilmez; cgroup yazımı yapılmaz; gerçek alt-süreç, Uvicorn, HTTP veya çözücü çalıştırılmaz.
 - **108-run ve Deneyler Dondurulmuştur:** 108 koşuluk pilot, QAOA, M3, H4.2 ve production yolları dondurulmuş durumdadır.
 
 ---
 
-## 2. Doğrulanan Host Kanıtları ve Mimari Çıkarımlar
+## 2. ChatGPT İnceleme Bulgularının Düzeltilmesi
+
+### S2I-01: Güvenlik Muhafızı Gerçek Başlatma Yolunda Kullanılmıyor (Çözüldü - HIGH)
+- **Sorun:** `worker_memory_mb` parametresi sunucu yoluna keyfi olarak geçirilebiliyor ve `rlimit_as_bytes` ile uyumsuzluk denetlenmeden alt-süreç açılabiliyordu.
+- **Düzeltme:**
+  - `start_isolated_smoke_uvicorn_server` fonksiyonuna işlem başlatılmadan önce çalışan **fail-closed** doğrulama kapısı eklendi.
+  - `worker_memory_mb` ile `rlimit_as_bytes // MIB` uyuşmazlığı durumunda (örn. `rlimit_as_bytes=512MiB, worker_memory_mb=1152`) `SmokeGateError` fırlatılır; `subprocess.Popen` kesinlikle çağrılmaz.
+  - 1152 MiB aday profili `PREPARATION_ONLY_NOT_INTEGRATED` olarak işaretlendiğinden, sunucu başlatma çağrısında 512 MiB dışındaki herhangi bir talep `Popen` çağrılmadan önce fail-closed olarak engellenir.
+  - `validate_server_execution_guard` yardımcı fonksiyonu ile iki katman bellek senkronizasyonu güvenceye alındı.
+
+### S2I-02: `killpg` Süreç Ağacı Temizlik Garantisi Sağlanmıyor (Düzeltildi - HIGH)
+- **Sorun:** Lider süreç erken çıkmışsa (`proc.poll() is not None`) `killpg` çağrılmıyordu. Ayrıca HTTP worker `start_new_session=True` kullandığından Uvicorn PGID'sine sinyal göndermek worker torunlarını temizlemez.
+- **Düzeltme ve Kısıtların Açıkça Belirtilmesi:**
+  - **`cgroup isolation not implemented`:** Bu aşamada gerçek yaprak cgroup oluşturma veya cgroup üzerinden süreç sonlandırma uygulanmamıştır; yalnızca mimari plan seviyesindedir.
+  - **`full descendant cleanup not proven`:** HTTP worker'ın kendi bağımsız oturumunda (`start_new_session=True`) çalışabilmesi sebebiyle, Uvicorn PGID'sine gönderilen `killpg` sinyalinin tüm torun süreçleri sonlandırdığı kanıtlanmamıştır ve garanti edilemez.
+  - `finally` bloğu lider sürecin erken çıkmış olması durumunda bile süreç grubuna `SIGTERM` ve ardından `SIGKILL` gönderecek şekilde yeniden yapılandırıldı; `ProcessLookupError` güvenle bertaraf edilir.
+
+### S2I-03: Onaysız Sayısal Limitler Onaylı Gibi Varsayılıyor (Düzeltildi - MEDIUM)
+- **Sorun:** `build_candidate_smoke_profile()` fonksiyonunda `physical_memory_limit_mib=384`, `cpu_budget_seconds=10` ve `pids_max=8` değerleri kullanıcı onayı olmaksızın varsayılan parametre yapılmıştı; nesne `is_candidate_1152_active=True` olarak dönüyordu.
+- **Düzeltme:**
+  - Onaysız varsayılanlar kaldırıldı; `physical_memory_limit_mib`, `cpu_budget_seconds` ve `pids_max` parametreleri `None` varsayılanıyla **zorunlu açık girdi** haline getirildi. Açık değer verilmediğinde fail-closed `SmokeResourceGuardError` fırlatılır.
+  - `unprivileged_scope_writable`, Linux çekirdeği `cgroup.kill` desteği (≥ 5.14) ve mevcut boş RAM (`mem_available_mib`) kontrolleri aday profil kapısına zorunlu şart olarak bağlandı.
+  - Profil sonucu yanıltıcı `is_candidate_1152_active=True` yerine kesin olarak `is_candidate_1152_active=False`, `candidate_status="CANDIDATE_PREPARED_NOT_ACTIVE"` ve `is_execution_authorized=False` (PR #210 sözleşmesi) olarak etiketlendi; canlı cgroup/AS/CPU etkinleştirilmez.
+
+### S2I-04: Test ve Kanıt Sınıfı (Düzeltildi - LOW)
+- **Sorun:** Yalnızca tek bir başarı senaryosu mocklanmıştı; liderin erken ölümü, eşleşmeyen bellek reddi ve açık parametre zorunluluğu test edilmemişti.
+- **Düzeltme:**
+  - 11 yeni negatif ve uç durum mock testi eklendi:
+    1. Bellek sınırı uyumsuzluğunda `Popen` öncesi fail-closed ret testi (`rlimit_as_bytes=512MiB, worker_memory_mb=1152`).
+    2. Entegre edilmemiş 1152 başlatma girişiminde `Popen` öncesi ret testi.
+    3. Zorunlu açık girdi eksikliklerinde (fiziksel bellek, CPU, pids) ret testleri.
+    4. Unprivileged scope yazılamaz veya çekirdek < 5.14 durumunda ret testleri.
+    5. Mevcut RAM yetersizliğinde ret testi.
+    6. Lider erken çıkışında dahi `killpg(SIGTERM)` ve `killpg(SIGKILL)` tetiklenme testi.
+    7. `os.killpg` `ProcessLookupError` ve `PermissionError` hata yönetimi testleri.
+  - Kanıt sınıfı açıkça belirtildi: **174 passed test saf mock ve model doğrulamasıdır (`AGENT_REPORTED / CI_UNVERIFIED`); gerçek donanım/kaynak izolasyonu kanıtı değildir.**
+
+---
+
+## 3. Doğrulanan Host Kanıtları ve Mimari Çıkarımlar
 
 Ubuntu host ortamında gerçekleştirilen salt-okunur ölçümlerle şu kanıtlar tespit edilmiştir:
 
@@ -29,45 +69,24 @@ Ubuntu host ortamında gerçekleştirilen salt-okunur ölçümlerle şu kanıtla
 | **cgroup v2 & Çekirdek** | `cgroup2fs`, Çekirdek `6.8.0-149-generic` (≥ 5.14) | Çekirdek düzeyinde `cgroup.kill` desteği tamdır. |
 | **cgroup Delegasyonu** | `/sys/fs/cgroup/user.slice/cgroup.subtree_control`: `memory pids` | **`cpu` controller DELEGE EDİLMEMİŞTİR.** Unprivileged alanda `cpu.max` **UNAVAILABLE**'dır. |
 
-### Kritik Güvenlik Çıkarımları:
-1. **CPU Kotası İddia Edilemez:** Unprivileged kullanıcı (`vest`, uid 1000) alanında `cpu` controller bulunmadığından cgroup `cpu.max` kotası uygulanamaz. Bu durum `CPU_CONTROLLER_UNAVAILABLE` olarak raporlanmalı ve asla sahte bir cgroup kotası varsayılmamalıdır.
-2. **`RLIMIT_CPU` vs. Wall Watchdog:** `RLIMIT_CPU` süreç başına (per-process) tüketilen işlemci zamanıdır; grup CPU kotası değildir ve duvar saati değildir. Bu nedenle asılı kalma ve spin durumlarına karşı tek savunma hattı süreç grubu temizliği ve Python/asyncio duvar saati zaman aşımı bekçisidir (`wall_clock_watchdog`).
-3. **Süreç Ağacı Temizliği (`killpg` + `cgroup.kill`):** Uvicorn alt-süreci `start_new_session=True` ile başlatılarak süreç grubu lideri yapılır. Kapanışta `os.killpg(proc.pid, signal.SIGTERM)` ve `SIGKILL` ile süreç grubu temizliği güvenceye alınır. Cgroup yaprak düğümü üzerinden ise `cgroup.kill` ile kaçak torun süreçler engellenir.
-
----
-
-## 3. Eklenen / Güncellenen Bileşenler
-
-1. **`qit_solver/smoke_resource_guard.py`:**
-   - İki katman kaynak profili veri modeli (`SmokeExecutionProfile`, `HostCapacityEvidence`).
-   - Varsayılan profil oluşturucu (`build_default_smoke_profile`): 512 MiB korumalı.
-   - Aday profil oluşturucu (`build_candidate_smoke_profile`): Yalnızca açık operatör onayı (`operator_approved_resource_profile=True` ve `operator_authorized_run=True`), delege edilmiş bellek ve pids kanıtı ile üretilir; eksiklik durumunda sessiz devam etmez, fail-closed `SmokeResourceGuardError` fırlatır.
-   - İki katman uyum doğrulayıcısı (`validate_two_layer_profile_synchronization`): Uvicorn ve worker katmanlarının tam eşleştiğini, swap=0 ve grup temizliği şartlarını denetler.
-   - Linux çekirdeği `cgroup.kill` desteği tespiti (`is_kernel_cgroup_kill_supported`).
-2. **`scripts/run_p6_s5_s2_two_run_smoke.py`:**
-   - `start_isolated_smoke_uvicorn_server` fonksiyonuna `worker_memory_mb: Optional[int] = None` desteği eklendi (varsayılan 512 MiB korunur).
-   - Uvicorn alt-sürecine `start_new_session=True` eklendi.
-   - Uvicorn sonlandırma bloğuna `os.killpg(proc.pid, signal.SIGTERM)` ve `os.killpg(proc.pid, signal.SIGKILL)` ile süreç grubu temizliği eklendi.
-3. **`tests/test_p6_s5_s2i_resource_guard.py`:**
-   - Tamamen ağsız ve süreçsiz 11 yeni saf fonksiyon ve mock birim testi.
-   - Varsayılan 512 MiB koruması, aday profil ön-kapı kontrolleri, iki katman uyumsuzluk tespiti, swap 0 zorunluluğu, CPU UNAVAILABLE tespiti ve Uvicorn `start_new_session` + `killpg` mock doğrulaması.
-
 ---
 
 ## 4. Test ve Doğrulama Kanıtı
 
-Worktree ortamında ağsız birim testleri çalıştırılmış ve tüm testler başarıyla geçmiştir:
-- `tests/test_p6_s5_s2i_resource_guard.py`: 11 passed
+Worktree ortamında tamamen ağsız ve alt-süreçsiz birim testleri çalıştırılmıştır:
+- `tests/test_p6_s5_s2i_resource_guard.py`: 22 passed
 - `tests/test_p6_s5_s2h_resource_candidate.py`: 23 passed
 - `tests/test_p6_s5_s2d_two_run_smoke.py`: 87 passed
 - `tests/test_p6_s5_s2_http_runner.py`: 42 passed
-- **Toplam:** 163 passed / 0 failed (1.26 s)
+- **Toplam:** **174 passed / 0 failed (1.33 s)**
+
+> [!NOTE]
+> Kanıt sınıfı: `AGENT_REPORTED / CI_UNVERIFIED`. GitHub Actions workflow çalıştırılmamıştır; canlı alt-süreç veya HTTP isteği gönderilmemiştir.
 
 ---
 
-## 5. Sıradaki Ayrı İnsan Karar Noktaları
+## 5. Korunan Sınırlar ve İnsan Karar Noktaları
 
-Bu PR, hazırlık kodu ve ağsız testleri içerir; hiçbir canlı kaynak ayarını değiştirmez. Sonraki olası adımlar için birbirinin yerine geçmeyen ayrı insan kararları gereklidir:
-1. **Karar 1:** Bu hazırlık PR'ının incelenmesi ve insan operatör tarafından merge edilmesi (ajan merge etmez).
-2. **Karar 2:** Host ölçüm sonuçlarına dayalı olarak kesin fiziksel RAM (`memory.max`) ve CPU (`RLIMIT_CPU`) sayısal kotalarının onaylanması (384 MiB ve 10s onaylı değildir).
-3. **Karar 3:** Yalnız ayrı üçlü onay bayraklarıyla bir defalık iki istekli gerçek smoke deneyinin çalıştırılmasına açık izin verilmesi.
+1. **Varsayılan Limitler Değiştirilmedi:** 512 MiB RLIMIT_AS sabiti ve HTTP worker varsayılanı yürürlüktedir.
+2. **108 Pilot ve Merge Yasak:** Gerçek 108 koşuluk pilot, canlı HTTP sunucusu veya solver çalıştırılmamıştır; ajan PR'ı merge etmez.
+3. **Sıradaki Karar:** Bu PR'daki mock ve hazırlık kodlarının insan operatör tarafından incelenmesi. Sayısal kotalar (fiziksel bellek, CPU) ileride ayrı bir onaylı entegrasyon PR'ı ile belirlenecektir.
