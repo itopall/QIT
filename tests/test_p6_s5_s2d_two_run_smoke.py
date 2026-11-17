@@ -6,6 +6,7 @@ Gerçek Uvicorn/çözücü/soket/alt-süreç açılmaz; autouse fixture bunları
 from __future__ import annotations
 
 import copy
+import contextlib
 import hashlib
 import json
 import socket
@@ -214,7 +215,7 @@ def test_client_exception_fails_closed():
 def test_real_path_blocked_without_approval(monkeypatch):
     def fail(*a, **k):
         raise AssertionError("Yetkisiz gerçek yolda sunucu/HTTP açıldı")
-    monkeypatch.setattr(r108, "start_isolated_uvicorn_server", fail)
+    monkeypatch.setattr(smoke, "start_isolated_smoke_uvicorn_server", fail)
     monkeypatch.setattr(r108, "http_post_solve_request", fail)
     for kwargs in (
         {},
@@ -285,12 +286,12 @@ def test_rlimit_setter_failure_is_fail_closed_no_server(monkeypatch):
         raise RuntimeError("RLIMIT_AS uygulanamadı")
 
     monkeypatch.setattr(subprocess, "Popen", fake_popen)
-    with r108.start_isolated_uvicorn_server(rlimit_setter=bad_setter) as url:
+    with smoke.start_isolated_smoke_uvicorn_server(rlimit_setter=bad_setter) as url:
         assert url is None
     rec = Recorder(GOOD)
     res = smoke.run_two_run_smoke(
         mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV, git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD,
-        server_ctx_factory=lambda: r108.start_isolated_uvicorn_server(rlimit_setter=bad_setter), http_post_fn=rec)
+        server_ctx_factory=lambda: smoke.start_isolated_smoke_uvicorn_server(rlimit_setter=bad_setter), http_post_fn=rec)
     assert rec.payloads == [] and res["records"][0]["result_class"] == "SERVER_STARTUP_FAILED"
 
 
@@ -510,9 +511,9 @@ def _real_argv(*extra):
 
 @pytest.fixture
 def cli_real(root, trusted, monkeypatch):
-    """CLI gerçek yolu: ortam izni + sahte taşıyıcı (r108 yerine) + sahte git; ağ/süreç yok."""
+    """CLI gerçek yolu: ortam izni + sahte taşıyıcı (start_isolated_smoke_uvicorn_server yerine) + sahte git; ağ/süreç yok."""
     monkeypatch.setenv(smoke.SMOKE_ENV_VAR, smoke.SMOKE_ENV_VALUE)
-    monkeypatch.setattr(r108, "start_isolated_uvicorn_server", lambda **k: _Ctx("http://127.0.0.1:9"))
+    monkeypatch.setattr(smoke, "start_isolated_smoke_uvicorn_server", lambda **k: _Ctx("http://127.0.0.1:9"))
     monkeypatch.setattr(r108, "http_post_solve_request", Recorder(GOOD))
     monkeypatch.setattr(smoke, "check_clean_git_tree", lambda *a, **k: HEAD)
     return root
@@ -628,13 +629,47 @@ def test_s2d03_tampered_real_result_rejected(root, trusted):
         smoke.save_smoke_reports(res, root / "run_a", "r1")
 
 
+def test_s2d03_default_transport_check_positive_contract():
+    """S2F-01 / S2F-03: Patch yapılmamış varsayılan callable kimlikleriyle sözleşme doğrudan True olmalı."""
+    assert smoke._transport_is_trusted(None, None) is True
+
+
 def test_s2d03_default_transport_check_rejects_foreign_fakes():
+    """Yabancı veya enjekte edilmiş taşıyıcılar False dönmeli."""
     assert smoke._transport_is_trusted(lambda: None, None) is False
     assert smoke._transport_is_trusted(None, lambda *a: None) is False
+    assert smoke._transport_is_trusted(lambda: None, lambda *a: None) is False
+
+
+def test_s2d03_monkeypatched_server_or_fake_wrapped_untrusted(monkeypatch):
+    """S2F-01: Sahte __wrapped__ veya monkeypatched callable gerçek taşıyıcıya terfi edemez."""
+    def fake_srv(*a, **k):
+        pass
+    monkeypatch.setattr(smoke, "start_isolated_smoke_uvicorn_server", fake_srv)
+    assert smoke._transport_is_trusted(None, None) is False
+
+    @contextlib.contextmanager
+    def fake_cm(*a, **k):
+        yield "http://127.0.0.1:8000"
+    monkeypatch.setattr(smoke, "start_isolated_smoke_uvicorn_server", fake_cm)
+    assert smoke._transport_is_trusted(None, None) is False
+
+    # Sahte __wrapped__ ile aldatmaya çalışılsa bile kanonik kimlik denetimi fail-closed korur
+    fake_cm.__wrapped__ = smoke._CANONICAL_SMOKE_UVICORN_SERVER.__wrapped__
+    assert smoke._transport_is_trusted(None, None) is False
+
+
+def test_s2f02_server_rejects_non_127_0_0_1_hosts():
+    """S2F-02: start_isolated_smoke_uvicorn_server host!='127.0.0.1' verildiğinde fail-closed reddeder."""
+    forbidden_hosts = ["0.0.0.0", "localhost", "192.168.1.1", "10.0.0.1", "example.com", "::1"]
+    for h in forbidden_hosts:
+        with pytest.raises(smoke.SmokeGateError, match="G2 fail-closed"):
+            with smoke.start_isolated_smoke_uvicorn_server(host=h):
+                pass
 
 
 def test_s2d03_monkeypatched_r108_fakes_are_untrusted(monkeypatch):
-    monkeypatch.setattr(r108, "start_isolated_uvicorn_server", lambda **k: _Ctx("http://127.0.0.1:9"))
+    monkeypatch.setattr(smoke, "start_isolated_smoke_uvicorn_server", lambda **k: _Ctx("http://127.0.0.1:9"))
     monkeypatch.setattr(r108, "http_post_solve_request", Recorder(GOOD))
     assert smoke._transport_is_trusted(None, None) is False
     res = smoke.run_two_run_smoke(
@@ -673,3 +708,110 @@ def test_s2d04_head_sha_recorded_in_result_and_clean_tree_alone_insufficient(tru
 def test_s2d04_cli_real_without_expected_head_blocked(monkeypatch, root):
     monkeypatch.setenv(smoke.SMOKE_ENV_VAR, smoke.SMOKE_ENV_VALUE)
     assert smoke.main(["--authorize-smoke", "--confirm-smoke-run", "--output-dir", str(root / "x")]) == 3
+
+
+# --- S2F: HTTP /health çağrısı yapmadan TCP readiness ve tam 2 solve sınırı ---
+def test_smoke_server_uses_tcp_probe_and_zero_health_http_calls(monkeypatch):
+    """Smoke sunucusu HTTP /health çağırmaz; yalnızca TCP bağlanabilirlik denetimi yapar."""
+    class FakeProc:
+        def poll(self):
+            return None
+        def terminate(self):
+            pass
+        def wait(self, timeout=None):
+            return 0
+        def kill(self):
+            pass
+
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **kw: FakeProc())
+
+    http_calls = {"health": 0, "any": 0}
+
+    def fake_urlopen(*a, **kw):
+        http_calls["any"] += 1
+        raise AssertionError("Readiness sırasında HTTP isteği gönderilemez!")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+
+    tcp_probes = {"n": 0}
+
+    def fake_tcp_probe(host, port, timeout):
+        tcp_probes["n"] += 1
+        return True
+
+    with smoke.start_isolated_smoke_uvicorn_server(
+        host="127.0.0.1", port=12345, startup_timeout_sec=1.0, tcp_probe_fn=fake_tcp_probe
+    ) as base_url:
+        assert base_url == "http://127.0.0.1:12345"
+
+    assert tcp_probes["n"] >= 1
+    assert http_calls["any"] == 0
+
+
+def test_smoke_strictly_zero_http_requests_before_solve_and_max_two_post_solves(trusted, monkeypatch):
+    """G8 kapısı: İlk solve öncesinde tam 0 HTTP isteği; toplamda tam olarak 2 POST /v1/solve."""
+    http_log = []
+    recorder = Recorder(GOOD)
+
+    def tracking_post(url, payload, timeout):
+        http_log.append({"url": url, "method": "POST", "solver": payload.get("solver")})
+        return recorder(url, payload, timeout)
+
+    class FakeProc:
+        def poll(self):
+            return None
+        def terminate(self):
+            pass
+        def wait(self, timeout=None):
+            return 0
+        def kill(self):
+            pass
+
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **kw: FakeProc())
+
+    def no_http(*a, **kw):
+        http_log.append({"method": "GET_OR_OTHER", "args": a})
+        raise AssertionError("HTTP /health gönderilmemeli!")
+
+    monkeypatch.setattr(urllib.request, "urlopen", no_http)
+
+    res = smoke.run_two_run_smoke(
+        mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
+        git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD,
+        server_ctx_factory=lambda: smoke.start_isolated_smoke_uvicorn_server(
+            host="127.0.0.1", port=9999, startup_timeout_sec=1.0, tcp_probe_fn=lambda *a: True
+        ),
+        http_post_fn=tracking_post,
+    )
+    assert res["status"] == "PASS"
+    assert len(http_log) == 2
+    assert [req["solver"] for req in http_log] == ["cp_sat", "adaptive_lns_matched"]
+    assert all(req["method"] == "POST" for req in http_log)
+
+
+def test_smoke_tcp_readiness_timeout_fails_closed(trusted, monkeypatch):
+    """TCP portu açılmazsa Uvicorn hazır sayılmaz -> SERVER_STARTUP_FAILED -> ikinci koşu BLOCKED."""
+    class FakeProc:
+        def poll(self):
+            return None
+        def terminate(self):
+            pass
+        def wait(self, timeout=None):
+            return 0
+        def kill(self):
+            pass
+
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **kw: FakeProc())
+    rec = Recorder(GOOD)
+    res = smoke.run_two_run_smoke(
+        mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
+        git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD,
+        server_ctx_factory=lambda: smoke.start_isolated_smoke_uvicorn_server(
+            host="127.0.0.1", port=9999, startup_timeout_sec=0.1, tcp_probe_fn=lambda *a: False
+        ),
+        http_post_fn=rec,
+    )
+    assert rec.payloads == []
+    assert res["status"] == "FAIL"
+    assert res["records"][0]["result_class"] == "SERVER_STARTUP_FAILED"
+    assert res["records"][1]["result_class"] == "BLOCKED_BY_PREVIOUS_FAILURE"

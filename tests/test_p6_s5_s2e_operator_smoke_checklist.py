@@ -90,7 +90,7 @@ def test_checklist_doc_enforces_no_run_and_scientific_limits():
 def test_s2e01_test_counts_and_agent_reported_evidence_distinction():
     """S2E-01: Test beklentisi güncel kaynakla uyumlu olmalı ve AGENT_REPORTED / CI_UNVERIFIED ayrımı belirtilmeli."""
     txt = CHECKLIST_DOC.read_text(encoding="utf-8")
-    assert "94 test" in txt or "94" in txt
+    assert "101 test" in txt or "101" in txt
     assert "90 test" not in txt  # Bayat 90 sayısı kaldırılmış olmalı
     assert "50 passed" not in txt  # Bayat 50 sayısı kaldırılmış olmalı
     assert "AGENT_REPORTED" in txt
@@ -122,3 +122,13 @@ def test_s2e04_g0_g8_traceability_table_and_head_sha_measurement():
     assert "PASS / BLOCKED / NOT_VERIFIED" in txt or "NOT_VERIFIED" in txt
     assert "G0–G8 Güvenlik Kapıları İzlenebilirlik Tablosu" in txt
     assert "git rev-parse HEAD ile anlık ölçülen" in txt or "deneyden hemen önce" in txt
+
+
+def test_s2f_tcp_readiness_no_health_call_documented():
+    """S2F: TCP-only readiness ve 0 HTTP /health çağrısı belgelenmiş olmalı."""
+    txt = CHECKLIST_DOC.read_text(encoding="utf-8")
+    assert "start_isolated_smoke_uvicorn_server" in txt
+    assert "HTTP /health" in txt
+    assert "TCP bağlanabilirlik" in txt
+    assert "0 GET /health" in txt or "ilk solve öncesi HTTP istek sayısı" in txt
+    assert "TCP readiness yalnız" in txt or "port bağlanabilirliğini" in txt
