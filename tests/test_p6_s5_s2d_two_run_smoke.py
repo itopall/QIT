@@ -866,7 +866,7 @@ def test_smoke_startup_diagnostics_captured_on_early_crash(trusted, monkeypatch)
 
 
 def test_diagnose_rlimit_feasibility_offline_mock(monkeypatch, capsys):
-    """S2G-02: check_rlimit_feasibility() ve --diagnose-rlimit CLI işlevi ağsız mock ile doğrulanır."""
+    """S2G-01 & S2G-04: check_rlimit_feasibility() ve onay bayraklı CLI ağsız mock ile doğrulanır."""
     class FakeProcSuccess:
         def __init__(self, *a, **kw):
             self.returncode = 0
@@ -878,6 +878,10 @@ def test_diagnose_rlimit_feasibility_offline_mock(monkeypatch, capsys):
     assert diag_ok["feasible"] is True
     assert diag_ok["diagnostic_summary"] == "FEASIBLE"
     assert diag_ok["rlimit_as_mib"] == 1024.0
+    # S2G-04: İspat kapsamı ve 512 MiB tavanı denetimi
+    assert diag_ok["proof_scope"] == "MODULE_IMPORT_FEASIBILITY_ONLY_NO_SOLVE_NO_LOAD"
+    assert diag_ok["virtual_memory_ceiling_status"] == "512_MIB_UNCHANGED"
+    assert "Yalnızca modül içe aktarma" in diag_ok["scope_limitation"]
 
     class FakeProcTimeout:
         def __init__(self, *a, **kw):
@@ -895,10 +899,114 @@ def test_diagnose_rlimit_feasibility_offline_mock(monkeypatch, capsys):
     assert diag_fail["timed_out"] is True
     assert diag_fail["diagnostic_summary"] == "TIMEOUT_ALLOCATOR_SPIN"
 
-    # CLI testi
-    rc = smoke.main(["--diagnose-rlimit"])
+    # S2G-01: Onaysız CLI çağrısı fail-closed [BLOCKED] ve rc=2 ile reddedilir
+    rc_blocked = smoke.main(["--diagnose-rlimit"])
+    assert rc_blocked == 2
+    err_out = capsys.readouterr().err
+    assert "[BLOCKED]" in err_out
+    assert "--confirm-subprocess-diagnostic" in err_out
+
+    # S2G-01: Açık onay bayrağı verildiğinde başarıyla yürütülür
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **kw: FakeProcSuccess())
+    rc = smoke.main(["--diagnose-rlimit", "--confirm-subprocess-diagnostic"])
     assert rc == 0
     out = capsys.readouterr().out
     data = json.loads(out)
     assert "diagnostic_summary" in data
+    assert data["proof_scope"] == "MODULE_IMPORT_FEASIBILITY_ONLY_NO_SOLVE_NO_LOAD"
+
+
+def test_startup_diagnostics_stderr_tail_bounded_memory(trusted, monkeypatch):
+    """S2G-02: stderr dosyasından yalnız son 2048 byte okunur; keyfi büyük çıktı RAM'e yüklenmez."""
+    large_payload = b"A" * 100000 + b"CRITICAL_STARTUP_ERROR\n"
+
+    class LargeOutputProc:
+        def __init__(self, *args, **kwargs):
+            self.stderr_file = kwargs.get("stderr")
+            if self.stderr_file and hasattr(self.stderr_file, "write"):
+                self.stderr_file.write(large_payload)
+                self.stderr_file.flush()
+
+        def poll(self):
+            return 1
+
+        def terminate(self):
+            pass
+
+        def wait(self, timeout=None):
+            return 1
+
+        def kill(self):
+            pass
+
+    monkeypatch.setattr(subprocess, "Popen", LargeOutputProc)
+    rec = Recorder(GOOD)
+    res = smoke.run_two_run_smoke(
+        mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
+        git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD,
+        server_ctx_factory=lambda: smoke.start_isolated_smoke_uvicorn_server(
+            host="127.0.0.1", port=9998, startup_timeout_sec=0.5, tcp_probe_fn=lambda *a: False
+        ),
+        http_post_fn=rec,
+    )
+    rec1 = res["records"][0]
+    diag = rec1["startup_diagnostics"]
+    assert len(diag["stderr_tail"]) <= 2048
+    assert "CRITICAL_STARTUP_ERROR" in diag["stderr_tail"]
+
+
+def test_startup_diagnostics_no_leak_between_runs(trusted, monkeypatch):
+    """S2G-03: Önceki çalıştırmanın tanılaması özel/enjekte factory kullanan yeni çalıştırmaya sızmaz."""
+    # 1. Koşu: Çöken Uvicorn sunucusu ile tanılama üret
+    class CrashingProc:
+        def __init__(self, *args, **kwargs):
+            self.stderr_file = kwargs.get("stderr")
+            if self.stderr_file and hasattr(self.stderr_file, "write"):
+                self.stderr_file.write(b"FIRST_RUN_SPECIFIC_ERROR\n")
+                self.stderr_file.flush()
+        def poll(self):
+            return 143
+        def terminate(self):
+            pass
+        def wait(self, timeout=None):
+            return 143
+        def kill(self):
+            pass
+
+    monkeypatch.setattr(subprocess, "Popen", CrashingProc)
+    rec = Recorder(GOOD)
+    res1 = smoke.run_two_run_smoke(
+        mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
+        git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD,
+        server_ctx_factory=lambda: smoke.start_isolated_smoke_uvicorn_server(
+            host="127.0.0.1", port=9998, startup_timeout_sec=0.5, tcp_probe_fn=lambda *a: False
+        ),
+        http_post_fn=rec,
+        run_id="run-20261117-000001",
+    )
+    diag1 = res1["records"][0]["startup_diagnostics"]
+    assert diag1["exit_code"] == 143
+    assert "FIRST_RUN_SPECIFIC_ERROR" in diag1["stderr_tail"]
+    assert diag1.get("run_id") == "run-20261117-000001"
+
+    # 2. Koşu: Tanılama üretmeyen fake sunucu factory ile çalıştır
+    @contextlib.contextmanager
+    def fake_empty_server():
+        yield None
+
+    res2 = smoke.run_two_run_smoke(
+        mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
+        git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD,
+        server_ctx_factory=fake_empty_server,
+        http_post_fn=rec,
+        run_id="run-20261117-000002",
+    )
+    diag2 = res2["records"][0]["startup_diagnostics"]
+    # 1. koşunun verileri (143 ve FIRST_RUN_SPECIFIC_ERROR) 2. koşuya SIZMAMALI!
+    assert diag2["exit_code"] is None
+    assert diag2["stderr_tail"] == ""
+    assert "FIRST_RUN_SPECIFIC_ERROR" not in diag2["stderr_tail"]
+    assert diag2["run_id"] == "run-20261117-000002"
+    assert diag2["diagnostics_source"] == "EXTERNAL_OR_INJECTED_FACTORY_NO_DIAGNOSTICS"
+
 
