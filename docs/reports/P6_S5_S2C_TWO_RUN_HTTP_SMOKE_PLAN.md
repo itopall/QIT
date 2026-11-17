@@ -121,5 +121,5 @@ Durum: `PREPARED_NOT_EXECUTED / AWAITING_EXPLICIT_SMALL_SMOKE_APPROVAL`.
 
 - Komut: `python3 -m pytest tests/test_p6_s5_s2c_smoke_plan.py tests/test_p6_s5_s2_http_runner.py tests/test_p6_s5_s2_comparison_infra.py tests/test_p6_s5_generator_smoke.py -q`
 - Sonuç: **101 passed**, 0 failed, 1 uyarı (starlette deprecation). Yerel, ajan raporlu; bağımsız CI çalıştırması yoktur.
-- Yeni testler (S2-c dosyasında toplam 8): mevcut yürütücünün CP-SAT `OPTIMAL/PROVEN_OPTIMAL`'ı kabul ettiği, `FEASIBLE/NONE`'u `INVALID_PROOF_STATUS` ile reddettiği (belgelenmiş uyumsuzluk) ve §3.1 kabul kriteri ifadelerinin dokümanda bulunduğu.
+- Yeni testler (S2-c dosyasında toplam 7): mevcut yürütücünün CP-SAT `OPTIMAL/PROVEN_OPTIMAL`'ı kabul ettiği, `FEASIBLE/NONE`'u `INVALID_PROOF_STATUS` ile reddettiği (belgelenmiş uyumsuzluk) ve §3.1 kabul kriteri ifadelerinin dokümanda bulunduğu.
 - Testler ağ/süreç erişimini engeller; gerçek HTTP, çözücü, Uvicorn, 2 koşuluk smoke ve 108 pilot çalıştırılmadı. `scripts/run_p6_s5_cpsat_lns_108.py` değiştirilmedi.
