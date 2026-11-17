@@ -95,9 +95,9 @@ flowchart TD
    - *Kural:* 108 pilot bayrakları (`QIT_ALLOW_REAL_EXPERIMENT_*`) bu kapıyı **açamaz**.
 2. **G1 (Git HEAD & Ağaç Bütünlüğü):**
    - `git status --porcelain` boş olmalıdır.
-   - `git rev-parse HEAD` == `--expected-head-sha` (40 hex).
-3. **G2 (Ağ İzolasyonu):**
-   - Sunucu adresi kesinlikle `http://127.0.0.1:<port>` olmalıdır; dış ağ yasaktır.
+   - `git rev-parse HEAD` == `--expected-head-sha` (deneyden hemen önce ölçülen 40 hex).
+3. **G2 (Ağ İzolasyonu & Dinamik Port):**
+   - Sunucu adresi kesinlikle `http://127.0.0.1:<dinamik-port>` olmalıdır; dış ağ yasaktır. Dinamik port `(host, 0)` ile tahsis edilir (sabit port 8000 şartı yoktur).
 4. **G3 (Kaynak Sınırları & Uvicorn İzolasyonu):**
    - Tek Uvicorn worker süreci; Linux `RLIMIT_AS = 512 MiB` fail-closed sanal bellek sınırı.
 5. **G4 (Zaman Aşımı ve Süreç Temizliği):**
@@ -110,7 +110,25 @@ flowchart TD
 8. **G7 (Fail-Closed Zincir Kesme):**
    - Koşu 1 başarısız olursa Koşu 2 **asla gönderilmez** (`BLOCKED_BY_PREVIOUS_FAILURE`).
 9. **G8 (Ölçek ve İstek Bütçesi Sınırı):**
-   - Toplamda en fazla 2 istek gönderilebilir. Yeniden deneme (retry) yapılamaz. $n \ne 20$ veya PMS için istek gönderilemez.
+   - Toplamda en fazla 2 istek gönderilebilir. Yeniden deneme (retry) yapılamaz. $n \ne 20$ veya PMS için istek gönderilemez. Ayrı izin ve bütçe olmadan ek `/v1/solve` veya readiness solve gönderilemez.
+
+### 4.1 G0–G8 Güvenlik Kapıları İzlenebilirlik Tablosu
+
+Operatörün koşu öncesinde ve sırasında her bir kapıyı denetlemesi için standart izlenebilirlik durumu (`PASS` / `BLOCKED` / `NOT_VERIFIED`):
+
+| Kapı | Denetim Kapsamı | Doğrulama Yolu / Koşul | Başlangıç Durumu | Yürütme Öncesi Beklenen |
+| :--- | :--- | :--- | :--- | :--- |
+| **G0** | Açık İnsan Onayı & Ortam Değişkeni | `QIT_ALLOW_REAL_SMOKE_P6_S5_S2D` tam değer + `--authorize-smoke` + `--confirm-smoke-run` | `NOT_VERIFIED` | `PASS` (İnsan onayı girildiğinde) |
+| **G1** | Temiz Git Ağacı & 40-hex HEAD SHA | `git status --porcelain` boş & anlık `git rev-parse HEAD` == `--expected-head-sha` | `NOT_VERIFIED` | `PASS` |
+| **G2** | Yalnız 127.0.0.1 Dinamik Loopback | `start_isolated_uvicorn_server` dinamik port tahsisi; loopback dışı engel | `NOT_VERIFIED` | `PASS` |
+| **G3** | Tek Worker & RLIMIT_AS 512 MiB | Alt-süreç `resource.setrlimit` 512 MiB sanal adres tavanı | `NOT_VERIFIED` | `PASS` |
+| **G4** | Zaman Aşımı ve Temiz Kapanış | 5.0s solver, 15.0s soket, 6.0s startup; `terminate->wait->kill` garantisi | `NOT_VERIFIED` | `PASS` |
+| **G5** | Problem Golden SHA-256 Eşleşmesi | `cra_n20_balanced_inst101` (`db9d6844...`); iki istekte aynı baytlar | `NOT_VERIFIED` | `PASS` |
+| **G6** | Fail-Closed Hata Sınıflandırması | 422, 5xx, timeout, crash, memory pressure, nonfinite/negatif süre | `NOT_VERIFIED` | `PASS` |
+| **G7** | Fail-Closed Zincir Kesme | Koşu 1 başarısız olursa Koşu 2 `BLOCKED_BY_PREVIOUS_FAILURE` | `NOT_VERIFIED` | `PASS` |
+| **G8** | İstek Bütçesi ve Ölçek Sınırı | Tam olarak 2 POST /v1/solve; yetkisiz ek solve/health isteği yok | `NOT_VERIFIED` | `PASS` |
+
+*Not: Herhangi bir kapı ihlalinde durum `BLOCKED` olur; süreç hiçbir HTTP isteği göndermeden fail-closed olarak sonlanır.*
 
 ---
 
@@ -131,7 +149,7 @@ Aşağıdaki durumlardan herhangi birinin gerçekleşmesi halinde yürütücü *
    - `MALFORMED_RESPONSE`: Uvicorn'dan dönen gövdenin geçersiz JSON olması veya beklenen şemaya uymaması.
    - `validation_status != "VALID"`: Bağımsız çözüm doğrulayıcısının çözümü geçersiz bulması.
    - Eksik, geçersiz veya sonlu olmayan maliyet (`cost` değerinin `NaN`, `Inf` veya `None` olması).
-   - Eksik, geçersiz veya negatif süreler (`solver_wall_seconds` veya `real_uvicorn_latency_ms` değerlerinin $\le 0$, `NaN` veya `Inf` olması).
+   - Eksik, sonlu olmayan (`NaN`, `Inf`) veya negatif ($< 0$) süreler: `solver_wall_seconds` ve `real_uvicorn_latency_ms` değerleri sonlu ve $\ge 0$ olmalıdır ($< 0$ veya nonfinite değerler FAIL sayılır; $\ge 0$ sonlu süreler kabul edilir).
 4. **Bilimsel ve Mantıksal Tutarsızlık Hataları:**
    - `ANTI_ELEVATION_VIOLATION`: Adaptive LNS yanıtında `proof_status == "PROVEN_OPTIMAL"` dönmesi.
    - `INCONSISTENT_PROOF`: CP-SAT için `OPTIMAL` ile `NONE` dönmesi veya `FEASIBLE` ile `PROVEN_OPTIMAL` dönmesi.
@@ -168,37 +186,41 @@ Aşağıdaki durumlardan herhangi birinin gerçekleşmesi halinde yürütücü *
 Operatör, gerçek deneyi çalıştırmadan önce aşağıdaki kontrol adımlarını sırayla tamamlamalıdır:
 
 ```markdown
-- [ ] ADIM 1: Git Ağaç Temizliği
+- [ ] ADIM 1: Git Ağaç Temizliği (G1)
       Komut: git status --porcelain
-      Beklenen: Çıktı tamamen boş olmalı (0 satır). Değiştirilmiş/izlenmeyen dosya olmamalı.
+      Beklenen: Çıktı tamamen boş olmalı (0 satır). Değiştirilmiş veya izlenmeyen dosya bulunmamalıdır.
 
-- [ ] ADIM 2: Git HEAD SHA Kontrolü
+- [ ] ADIM 2: Gerçek Git HEAD SHA Ölçümü (G1)
       Komut: git rev-parse HEAD
-      Beklenen: 12c1d7e49b2ba28fdc2279341bcd10de5830904f (PR #204 merge commit)
-      (Veya bu doküman PR'ı merge edildiyse o PR'ın merge commit SHA'sı).
+      Beklenen: Deneyden hemen önce temiz ağaçta okunan 40 haneli güncel commit SHA.
+      (Operatör onay formuna ve --expected-head-sha parametresine bu değer girilir; tahmin veya sabit değer kullanılmaz).
 
-- [ ] ADIM 3: Port 8000 Boşluk Denetimi
-      Komut: ss -tulpn | grep :8000 || lsof -i :8000 || echo "PORT_CLEAN"
-      Beklenen: 8000 portunu dinleyen hiçbir Uvicorn, Python veya başka servis olmamalı.
+- [ ] ADIM 3: Loopback (127.0.0.1) ve Dinamik Port Güvenliği (G2)
+      Açıklama: Yürütücü start_isolated_uvicorn_server dinamik olarak boş bir loopback portu tahsis eder ((host, 0)).
+      Sabit 8000 portu zorunluluğu YOKTUR; operatör 127.0.0.1 loopback arayüzünün çalıştığını teyit eder.
+      Tahsis edilen dinamik portun loopback dışına çıkmadığı G2 kapısıyla fail-closed doğrulanır.
+      İki POST (/v1/solve) bütçesine sessizce ek /health veya readiness solve isteği eklenemez.
 
 - [ ] ADIM 4: Korunan Dizinlerin Bütünlüğü
-      Beklenen: experiments/m3, H4.2, P6/S4 ve P6/S5/S1 golden dosyaları değiştirilmemiş olmalı.
+      Beklenen: experiments/m3, docs/m3/H42_*, P6/S4 ve P6/S5/S1 golden dosyaları değiştirilmemiş olmalıdır.
 
-- [ ] ADIM 5: Ağsız Mock Doğrulama Koşusu
-      Komut: python3 -m pytest tests/test_p6_s5_s2d_two_run_smoke.py tests/test_p6_s5_s2c_smoke_plan.py -q
-      Beklenen: 50 passed (0 failed). Testler gerçek ağ veya çözücü açmadan mantığı doğrular.
+- [ ] ADIM 5: Ağsız Mock Testlerinin Eksiksiz Doğrulanması
+      Komut: python3 -m pytest tests/test_p6_s5_s2d_two_run_smoke.py tests/test_p6_s5_s2c_smoke_plan.py tests/test_p6_s5_s2e_operator_smoke_checklist.py -q
+      Beklenen: Tüm testlerin eksiksiz PASS olması (güncel kaynakta 84 s2d+s2c testi, doküman kontrolüyle birlikte 90 test; 0 failed).
+      Durum: Test kanıtları AGENT_REPORTED niteliğinde olup bağımsız CI doğrulaması henüz bağlanmadığı için CI_UNVERIFIED olarak izlenir.
+      Tüm testler autouse mock izolasyonu altındadır, gerçek ağ/süreç açmaz.
 
 - [ ] ADIM 6: CLI Dry-Run İncelemesi
       Komut: python3 scripts/run_p6_s5_s2_two_run_smoke.py --dry-run
       Beklenen: {"status": "PREPARED_NOT_EXECUTED...", "gates": "G0-G8", "executed": false} çıktısı.
 
-- [ ] ADIM 7: Readiness / Ek İstek İhtiyacı Kararı
-      Değerlendirme: Eğer Uvicorn'un sağlıklı ayağa kalktığını görmek için ek bir /health veya
-      readiness solve planlanıyorsa, bu iki-POST onayı kapsamına sessizce eklenemez.
-      Ayrı izin ve istek bütçesi tanımlanmalıdır.
+- [ ] ADIM 7: Ek İstek Yasağı ve Readiness Bütçesi Kararı (G8)
+      Kural: İki koşuluk smoke onayı yalnızca 2 POST /v1/solve isteğini kapsar.
+      Uvicorn'un başlangıcını görmek için ayrı bir /health veya tek çözücülü readiness solve yapılacaksa,
+      bu iki POST bütçesine sessizce dahil edilemez; ayrı bütçe, ayrı log ve insan onayı gerekir.
 
 - [ ] ADIM 8: 108 Koşuluk Pilot Ayrımı
-      Teyit: Bu koşunun yalnızca 2 istek ile sınırlı olduğu, 108 koşuluk pilotun yetkilendirilmediği teyit edildi.
+      Teyit: Bu izin ve yürütücü yalnız 2 istek ile sınırlıdır. 108 koşuluk pilot matrisi bu yetkiyle başlatılamaz.
 ```
 
 ---
@@ -207,7 +229,7 @@ Operatör, gerçek deneyi çalıştırmadan önce aşağıdaki kontrol adımlar�
 
 ### 8.1 İnsan Deney Onay Şablonu
 
-İnsan operatör, deneyi yetkilendirmek için GitHub Issue #205 altına veya terminal günlüğüne aşağıdaki formatta açık onay metnini girmelidir:
+İnsan operatör, deneyi yetkilendirmek için GitHub Issue #205 altına veya terminal günlüğüne aşağıdaki formatta açık onay metnini girmelidir (HEAD SHA, deneyden hemen önce `git rev-parse HEAD` ile ölçülmelidir):
 
 ```text
 ================================================================================
@@ -215,11 +237,13 @@ QIT P6/S5/S2-e İKİ KOŞULUK GERÇEK HTTP SMOKE DENEY ONAYI
 ================================================================================
 Operatör Adı / Kimliği: <OPERATOR_NAME>
 Tarih / Zaman: <YYYY-MM-DD HH:MM:SS UTC>
-Hedef Git HEAD SHA: 12c1d7e49b2ba28fdc2279341bcd10de5830904f (veya güncel merge SHA)
+Hedef Git HEAD SHA: <git rev-parse HEAD ile anlık ölçülen 40 hex SHA>
 Problem ID / Golden SHA: cra_n20_balanced_inst101 / db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1
 İzin Verilen İstek Bütçesi: Tam olarak 2 POST /v1/solve (1: cp_sat, 2: adaptive_lns_matched)
-Kaynak Sınırları: 127.0.0.1, tek Uvicorn worker, 512 MiB RLIMIT_AS, 5.0s/solver limit
+İzinsiz Ek İstek: YOK (Öncesinde veya aralarda ek solve / readiness solve isteği gönderilmez)
+Kaynak Sınırları: 127.0.0.1, tek Uvicorn worker (dinamik loopback port), 512 MiB RLIMIT_AS, 5.0s/solver limit
 Kapsam Dışı Beyanı: 108 koşuluk pilot, QAOA, üretim dağıtımı YETKİLENDİRİLMEMİŞTİR.
+G0–G8 Kapı Durumu: TÜM KAPILAR PASS OLMADAN KOŞU BAŞLATILAMAZ
 Onay Durumu: ACCEPTED_FOR_SINGLE_2_RUN_EXECUTION
 ================================================================================
 ```
@@ -232,7 +256,7 @@ Onay metni kaydedildikten sonra operatör aşağıdaki komutları izole ortamda 
 # 1. Ortam değişkenini tanımla
 export QIT_ALLOW_REAL_SMOKE_P6_S5_S2D="I_HAVE_EXPLICIT_HUMAN_APPROVAL_FOR_2_RUN_SMOKE"
 
-# 2. Güncel HEAD SHA'yı al (veya onaylanan 40 hex SHA'yı doğrudan yaz)
+# 2. Deney anındaki güncel 40 haneli HEAD SHA'yı al
 TARGET_HEAD_SHA=$(git rev-parse HEAD)
 
 # 3. İki koşuluk gerçek HTTP smoke yürütücüsünü çalıştır

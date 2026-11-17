@@ -85,3 +85,38 @@ def test_checklist_doc_enforces_no_run_and_scientific_limits():
     assert "NO_AUTO_MERGE" in txt
     assert "NOT_MEASURED" in txt
     assert "QAOA" in txt and "NO_GO" in txt
+
+
+def test_s2e01_test_counts_and_agent_reported_evidence_distinction():
+    """S2E-01: Test beklentisi güncel kaynakla uyumlu olmalı ve AGENT_REPORTED / CI_UNVERIFIED ayrımı belirtilmeli."""
+    txt = CHECKLIST_DOC.read_text(encoding="utf-8")
+    assert "84" in txt
+    assert "AGENT_REPORTED" in txt
+    assert "CI_UNVERIFIED" in txt
+    assert "50 passed" not in txt  # Bayat test sayısı kaldırılmış olmalı
+
+
+def test_s2e02_duration_nonnegative_boundary_matches_runner():
+    """S2E-02: Süre kriteri runner ile uyumlu: >= 0 sonlu süreler geçerli, < 0 veya nonfinite FAIL."""
+    txt = CHECKLIST_DOC.read_text(encoding="utf-8")
+    assert "sonlu ve" in txt
+    assert "< 0" in txt
+    assert "nonfinite" in txt or "NaN" in txt
+    assert "<= 0" not in txt  # Hatalı <= 0 sınırı kaldırılmış olmalı
+
+
+def test_s2e03_dynamic_port_allocation_no_hardcoded_8000():
+    """S2E-03: Port 8000 zorunluluğu yok; dinamik loopback port tahsisi ve ek solve yasağı belgelenmiş olmalı."""
+    txt = CHECKLIST_DOC.read_text(encoding="utf-8")
+    assert "dinamik" in txt
+    assert "Sabit 8000 portu zorunluluğu YOKTUR" in txt or "sabit port 8000 şartı yoktur" in txt
+    assert "Port 8000 Boşluk Denetimi" not in txt  # Hatalı sabit port başlığı kaldırılmış olmalı
+    assert "readiness solve" in txt
+
+
+def test_s2e04_g0_g8_traceability_table_and_head_sha_measurement():
+    """S2E-04: G0-G8 izlenebilirlik tablosunda PASS / BLOCKED / NOT_VERIFIED ve anlık HEAD ölçümü olmalı."""
+    txt = CHECKLIST_DOC.read_text(encoding="utf-8")
+    assert "PASS / BLOCKED / NOT_VERIFIED" in txt or "NOT_VERIFIED" in txt
+    assert "G0–G8 Güvenlik Kapıları İzlenebilirlik Tablosu" in txt
+    assert "git rev-parse HEAD ile anlık ölçülen" in txt or "deneyden hemen önce" in txt
