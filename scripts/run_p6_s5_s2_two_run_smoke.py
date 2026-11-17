@@ -33,6 +33,7 @@ import secrets
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
@@ -270,13 +271,14 @@ def classify_response(
 
 def _make_record(plan_item: Dict[str, Any], result: str, cls: str, info: Dict[str, Any],
                  status: Optional[int], latency_ms: Optional[float], timed_out: bool,
-                 is_mock: bool, error_code: Optional[str]) -> Dict[str, Any]:
+                 is_mock: bool, error_code: Optional[str],
+                 startup_diagnostics: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     if is_mock:
         ev_class = MOCK_EVIDENCE
     else:
         ev_class = REAL_EVIDENCE if result == "PASS" else REAL_FAILURE
     lat = round(latency_ms, 2) if latency_ms is not None else None
-    return {
+    rec = {
         **{k: plan_item[k] for k in ("run_index", "problem_id", "n_tasks", "difficulty_profile",
                                      "instance_seed", "solver", "solver_label", "solver_seed")},
         "instance_sha256": plan_item["problem_sha256"],
@@ -297,6 +299,9 @@ def _make_record(plan_item: Dict[str, Any], result: str, cls: str, info: Dict[st
         "memory_usage": "NOT_MEASURED",
         "memory_source": "RLIMIT_AS 512 MiB sınır; RSS ölçülmez, NOT_MEASURED",
     }
+    if startup_diagnostics is not None:
+        rec["startup_diagnostics"] = startup_diagnostics
+    return rec
 
 
 def _blocked_record(plan_item: Dict[str, Any], is_mock: bool) -> Dict[str, Any]:
@@ -363,6 +368,9 @@ def _result_digest(result: Dict[str, Any]) -> str:
     return _sha(json.dumps(body, sort_keys=True, ensure_ascii=False).encode())
 
 
+LAST_STARTUP_DIAGNOSTICS: Dict[str, Any] = {}
+
+
 @contextlib.contextmanager
 def start_isolated_smoke_uvicorn_server(
     host: str = "127.0.0.1",
@@ -372,6 +380,7 @@ def start_isolated_smoke_uvicorn_server(
     rlimit_as_bytes: int = RLIMIT_AS_BYTES,
     rlimit_setter: Optional[Callable[[], None]] = None,
     tcp_probe_fn: Optional[Callable[[str, int, float], bool]] = None,
+    diagnostics_collector: Optional[Dict[str, Any]] = None,
 ) -> Generator[Optional[str], None, None]:
     """127.0.0.1 üzerinde tek worker Uvicorn sunucusunu HTTP /health çağırmadan başlatır.
 
@@ -384,8 +393,25 @@ def start_isolated_smoke_uvicorn_server(
       API /v1/solve uç noktasının mantıksal sağlığını veya çözücü yanıt verebilirliğini kanıtlamaz.
       API işlevsel sağlığı ilk gerçek solve isteğiyle sınanır; Koşu 1 başarısız olursa G7 kuralı uyarınca
       Koşu 2 kesinlikle gönderilmez ve süreç fail-closed durdurulur.
+    - Başlangıç tanılaması: stderr DEVNULL yerine sınırlandırılmış geçici arabelleğe yönlendirilir;
+      çökme, zaman aşımı veya bellek yetersizliği durumunda exit_code ve stderr_tail kaydedilir.
     - Çıkışta veya hatada terminate -> wait(3.0s) -> kill temizliği garanti edilir.
     """
+    global LAST_STARTUP_DIAGNOSTICS
+    initial_diag = {
+        "exit_code": None,
+        "ready": False,
+        "timed_out": False,
+        "early_crash": False,
+        "startup_elapsed_sec": 0.0,
+        "stderr_tail": "",
+    }
+    LAST_STARTUP_DIAGNOSTICS.clear()
+    LAST_STARTUP_DIAGNOSTICS.update(initial_diag)
+    if diagnostics_collector is not None:
+        diagnostics_collector.clear()
+        diagnostics_collector.update(initial_diag)
+
     if host != "127.0.0.1":
         raise SmokeGateError(
             f"G2 fail-closed: Smoke sunucusu güvenlik gereği yalnız literal '127.0.0.1' loopback adresiyle "
@@ -414,6 +440,12 @@ def start_isolated_smoke_uvicorn_server(
 
     effective_preexec = rlimit_setter or _set_rlimit
 
+    stderr_file = None
+    try:
+        stderr_file = tempfile.TemporaryFile(mode="w+b")
+    except Exception:
+        stderr_file = None
+
     try:
         proc = subprocess.Popen(
             [
@@ -431,17 +463,27 @@ def start_isolated_smoke_uvicorn_server(
                 "warning",
             ],
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=stderr_file if stderr_file is not None else subprocess.DEVNULL,
             env=env,
             preexec_fn=effective_preexec,
         )
     except Exception as exc:
         sys.stderr.write(f"[FAIL-CLOSED] Uvicorn alt-süreci başlatılamadı: {exc}\n")
+        if stderr_file is not None:
+            try:
+                stderr_file.close()
+            except Exception:
+                pass
+        err_diag = {"early_crash": True, "stderr_tail": str(exc)}
+        LAST_STARTUP_DIAGNOSTICS.update(err_diag)
+        if diagnostics_collector is not None:
+            diagnostics_collector.update(err_diag)
         yield None
         return
 
     base_url = f"http://{host}:{port}"
     ready = False
+    early_crash = False
     deadline = time.monotonic() + startup_timeout_sec
 
     def _default_probe(h: str, p: int, to: float) -> bool:
@@ -453,16 +495,45 @@ def start_isolated_smoke_uvicorn_server(
 
     probe = tcp_probe_fn or _default_probe
 
+    def _collect_diagnostics(is_ready: bool, is_crashed: bool):
+        exit_code = proc.poll()
+        stderr_tail = ""
+        if stderr_file is not None:
+            try:
+                # S2G-02: stderr'in tamamını RAM'e yüklemek yerine dosya sonundan en fazla 2048 byte okunur
+                stderr_file.seek(0, os.SEEK_END)
+                size = stderr_file.tell()
+                offset = max(0, size - 2048)
+                stderr_file.seek(offset)
+                raw_bytes = stderr_file.read(2048)
+                stderr_tail = raw_bytes.decode("utf-8", errors="replace").strip()
+            except Exception:
+                stderr_tail = ""
+        elapsed = round(time.monotonic() - (deadline - startup_timeout_sec), 3)
+        collected = {
+            "exit_code": exit_code,
+            "ready": is_ready,
+            "timed_out": bool(not is_ready and not is_crashed),
+            "early_crash": is_crashed,
+            "startup_elapsed_sec": elapsed,
+            "stderr_tail": stderr_tail,
+        }
+        LAST_STARTUP_DIAGNOSTICS.update(collected)
+        if diagnostics_collector is not None:
+            diagnostics_collector.update(collected)
+
     try:
         while time.monotonic() < deadline:
             if proc.poll() is not None:
                 # Alt-süreç erken çöktü
+                early_crash = True
                 break
             if probe(host, port, 0.2):
                 ready = True
                 break
             time.sleep(0.05)
 
+        _collect_diagnostics(is_ready=ready, is_crashed=early_crash)
         if not ready:
             yield None
         else:
@@ -478,6 +549,13 @@ def start_isolated_smoke_uvicorn_server(
                     proc.wait(timeout=2.0)
                 except Exception:
                     pass
+
+        _collect_diagnostics(is_ready=ready, is_crashed=early_crash)
+        if stderr_file is not None:
+            try:
+                stderr_file.close()
+            except Exception:
+                pass
 
 
 _CANONICAL_SMOKE_UVICORN_SERVER = start_isolated_smoke_uvicorn_server
@@ -609,22 +687,51 @@ def run_two_run_smoke(
         return _result_envelope(records, True, post.count, run_id)
 
     # Gerçek yol — yalnız yukarıdaki üçlü onaydan sonra erişilir.
+    # S2G-03: Her çalıştırma başında tanılama durumu sıfırlanır ve yerel toplayıcı kullanılır
+    global LAST_STARTUP_DIAGNOSTICS
+    LAST_STARTUP_DIAGNOSTICS.clear()
+    local_diagnostics: Dict[str, Any] = {}
+
     trusted = _transport_is_trusted(server_ctx_factory, http_post_fn)
     if server_ctx_factory is None or http_post_fn is None:
         from scripts import run_p6_s5_cpsat_lns_108 as r108  # yalnız HTTP post yardımcısı; run_108_benchmark ÇAĞRILMAZ
 
         server_ctx_factory = server_ctx_factory or (
             lambda: start_isolated_smoke_uvicorn_server(
-                host="127.0.0.1", rlimit_as_bytes=RLIMIT_AS_BYTES, startup_timeout_sec=6.0)
+                host="127.0.0.1",
+                rlimit_as_bytes=RLIMIT_AS_BYTES,
+                startup_timeout_sec=6.0,
+                diagnostics_collector=local_diagnostics,
+            )
         )
         http_post_fn = http_post_fn or r108.http_post_solve_request
     post = _RequestBudget(http_post_fn)
     with server_ctx_factory() as base_url:
         if not base_url:
+            if local_diagnostics:
+                diag = dict(local_diagnostics)
+                diag["run_id"] = run_id
+                diag["diagnostics_source"] = "CANONICAL_UVICORN_SUBPROCESS"
+            elif LAST_STARTUP_DIAGNOSTICS:
+                diag = dict(LAST_STARTUP_DIAGNOSTICS)
+                diag["run_id"] = run_id
+                diag["diagnostics_source"] = "CUSTOM_SMOKE_UVICORN_FACTORY"
+            else:
+                diag = {
+                    "exit_code": None,
+                    "ready": False,
+                    "timed_out": False,
+                    "early_crash": False,
+                    "startup_elapsed_sec": 0.0,
+                    "stderr_tail": "",
+                    "run_id": run_id,
+                    "diagnostics_source": "EXTERNAL_OR_INJECTED_FACTORY_NO_DIAGNOSTICS",
+                }
             rec1 = _make_record(plan[0], "FAIL", "SERVER_STARTUP_FAILED",
                                 {"cost": None, "solver_wall_seconds": None, "solver_status": "FAILED",
                                  "proof_status": "NONE", "validation_status": "ERROR"},
-                                None, None, False, False, "SERVER_STARTUP_FAILED")
+                                None, None, False, False, "SERVER_STARTUP_FAILED",
+                                startup_diagnostics=diag)
             records = [rec1, _blocked_record(plan[1], False)]
         else:
             if not str(base_url).startswith("http://127.0.0.1:"):
@@ -844,6 +951,86 @@ def resolve_smoke_package(output_dir: Path = SMOKE_REPORT_DIR, allow_mock: bool 
     return {"pointer": pointer, "manifest": manifest, "run_dir": run_dir, "verified_files": paths}
 
 
+def check_rlimit_feasibility(
+    rlimit_bytes: int = RLIMIT_AS_BYTES,
+    timeout_sec: float = 3.0,
+    worktree_root: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Ağsız/çözücüsüz tanılama: Verilen RLIMIT_AS sınırında OR-Tools / qit_solver.api import fizibilitesini ölçer.
+
+    DİKKAT (S2G-01 / S2G-04):
+    - Bu fonksiyon gerçek yeni bir Python alt-süreci (subprocess.Popen) başlatır ve preexec_fn
+      ile RLIMIT_AS sınırını uygulayarak qit_solver.api (OR-Tools modülleri) içe aktarımını dener.
+    - HTTP sunucusu açmaz ve optimizasyon çözücüsü ÇALIŞTIRMAZ; ancak gerçek alt-süreç ve
+      C++ kütüphane dinamik yüklemesi yürütür. Bu adım, yalnız rapor okumaya yetki veren talimatlardan
+      kesinlikle ayrı tutulmalıdır.
+    - İSPAT KAPSAMI SINIRLIDIR (S2G-04): Bu tanılama yalnızca modül yükleme (import) aşamasının
+      fizibilitesini doğrular. Çözücü çalıştırma, gerçek bellek/CPU tüketimi ve sistem kararlılığı
+      bu fonksiyonun kapsamı dışındadır. 512 MiB sanal bellek tavanının yükseltilmesi ayrı bir insan
+      kararı ve operasyonel onay gerektirir.
+    """
+    root = worktree_root or REPO_ROOT
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(root) + ":" + env.get("PYTHONPATH", "")
+
+    def _set():
+        import resource
+        resource.setrlimit(resource.RLIMIT_AS, (rlimit_bytes, rlimit_bytes))
+
+    cmd = [
+        sys.executable,
+        "-c",
+        "import sys; import qit_solver.api; print('IMPORT_OK')",
+    ]
+    t0 = time.monotonic()
+    timed_out = False
+    exit_code = None
+    stderr_tail = ""
+    stdout_text = ""
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env,
+            preexec_fn=_set,
+        )
+        try:
+            out, err = proc.communicate(timeout=timeout_sec)
+            exit_code = proc.returncode
+            stdout_text = out.decode("utf-8", errors="replace").strip()
+            stderr_tail = err.decode("utf-8", errors="replace")[-1024:].strip()
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            proc.kill()
+            out, err = proc.communicate()
+            exit_code = proc.returncode
+            stderr_tail = err.decode("utf-8", errors="replace")[-1024:].strip()
+    except Exception as exc:
+        stderr_tail = str(exc)
+
+    elapsed = round(time.monotonic() - t0, 3)
+    feasible = bool(exit_code == 0 and "IMPORT_OK" in stdout_text and not timed_out)
+    return {
+        "rlimit_as_bytes": rlimit_bytes,
+        "rlimit_as_mib": round(rlimit_bytes / (1024 * 1024), 2),
+        "feasible": feasible,
+        "timed_out": timed_out,
+        "exit_code": exit_code,
+        "elapsed_sec": elapsed,
+        "stderr_tail": stderr_tail,
+        "diagnostic_summary": "FEASIBLE" if feasible else (
+            "TIMEOUT_ALLOCATOR_SPIN" if timed_out else f"IMPORT_FAILED_EXIT_{exit_code}"
+        ),
+        "proof_scope": "MODULE_IMPORT_FEASIBILITY_ONLY_NO_SOLVE_NO_LOAD",
+        "scope_limitation": (
+            "Yalnızca modül içe aktarma aşamasını ölçer; çözücü çalıştırma ve sistem stabilitesi "
+            "bu ölçümün kapsamı dışındadır. 512 MiB sanal bellek tavanının yükseltilmesi ayrı insan kararı gerektirir."
+        ),
+        "virtual_memory_ceiling_status": "512_MIB_UNCHANGED",
+    }
+
+
 # =============================================================================
 # CLI
 # =============================================================================
@@ -852,6 +1039,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         description="P6/S5/S2-d iki koşuluk smoke yürütücüsü. Varsayılan: PREPARED_NOT_EXECUTED; "
                     "--help/--dry-run/--mock ağ veya çözücü başlatmaz.")
     ap.add_argument("--dry-run", action="store_true", help="Planı yazdır; hiçbir şey çalıştırma.")
+    ap.add_argument(
+        "--diagnose-rlimit",
+        action="store_true",
+        help="Ağsız ve çözücüsüz RLIMIT_AS import fizibilitesini gerçek alt-süreçle dener "
+             "(HTTP ve çözücü çalıştırmaz; ancak gerçek alt-süreç ve OR-Tools C++ importu başlatır; "
+             "çalıştırmak için --confirm-subprocess-diagnostic onayı zorunludur).",
+    )
+    ap.add_argument(
+        "--confirm-subprocess-diagnostic",
+        action="store_true",
+        help="Gerçek alt-süreç ve import tanılamasının çalıştırılması için açık operatör onayı (S2G-01).",
+    )
     ap.add_argument("--mock", action="store_true", help="Sentetik, ağsız çalıştırma.")
     ap.add_argument("--authorize-smoke", action="store_true", help="Ayrı insan onayı bayrağı 1/2.")
     ap.add_argument("--confirm-smoke-run", action="store_true", help="Ayrı insan onayı bayrağı 2/2.")
@@ -864,6 +1063,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.dry_run:
         print(json.dumps({"status": STATUS_PREPARED, "plan": build_smoke_plan(),
                           "gates": "G0-G8", "executed": False}, indent=2))
+        return 0
+    if args.diagnose_rlimit:
+        if not args.confirm_subprocess_diagnostic:
+            print(
+                "[BLOCKED] S2G-01 fail-closed: --diagnose-rlimit gerçek yeni bir Python alt-süreci "
+                "başlatır ve OR-Tools modüllerini RLIMIT_AS altında yükler. Bu salt statik/mock bir kontrol değildir. "
+                "Çalıştırmak için açık onay bayrağı '--confirm-subprocess-diagnostic' zorunludur.",
+                file=sys.stderr,
+            )
+            return 2
+        diag = check_rlimit_feasibility()
+        print(json.dumps(diag, indent=2))
         return 0
     real = not args.mock
     run_id = args.run_id
