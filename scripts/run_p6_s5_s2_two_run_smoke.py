@@ -25,10 +25,13 @@ import csv
 import hashlib
 import io
 import json
+import math
 import os
 import re
+import secrets
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -67,6 +70,8 @@ LEGACY_108_ENV_PREFIX = "QIT_ALLOW_REAL_EXPERIMENT"
 
 # --- Rapor yalıtımı ----------------------------------------------------------
 SMOKE_REPORT_DIR = REPO_ROOT / "reports" / "smoke" / "p6_s5_s2d"
+# Yazım kökü: çıktı dizini bunun GERÇEK ALT dizini olmalı (kökün kendisi kabul edilmez).
+FROZEN_SMOKE_SUBDIRS = {"p6_s5_s2_108", "p6_s5_s1", "p6_s4", "h4_2", "m3"}
 SMOKE_POINTER = "current_smoke_manifest.json"
 SMOKE_MOCK_POINTER = "current_smoke_manifest_mock.json"
 RUNS_SUBDIR = "runs"
@@ -75,6 +80,7 @@ SMOKE_EXTS = (".json", ".csv", ".md")
 PACKAGE_MANIFEST = "manifest.json"
 RUN_ID_REGEX = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 SHA_REGEX = re.compile(r"^[0-9a-f]{64}$")
+GIT_SHA_REGEX = re.compile(r"^[0-9a-f]{40}$")
 FORBIDDEN_108_NAMES = {
     "current_108_manifest.json",
     "p6_s5_s2_108_benchmark.json",
@@ -231,11 +237,18 @@ def classify_response(
     if isinstance(cost, bool) or not isinstance(cost, (int, float)):
         info["cost"] = None
         return "FAIL", ("INVALID_RESULT" if val != "VALID" else "MISSING_OR_INVALID_COST"), info
+    if not math.isfinite(cost):  # NaN/Inf maliyet PASS sayılamaz
+        info["cost"] = None
+        return "FAIL", "MISSING_OR_INVALID_COST", info
     info["cost"] = cost
-    if isinstance(wall, (int, float)) and not isinstance(wall, bool):
+    wall_ok = (isinstance(wall, (int, float)) and not isinstance(wall, bool)
+               and math.isfinite(wall) and wall >= 0)
+    if wall_ok:
         info["solver_wall_seconds"] = round(float(wall), 4)
     if val != "VALID":
         return "FAIL", "INVALID_RESULT", info
+    if not wall_ok:  # solver_wall_seconds sonlu ve >= 0 olmalı; eksik/negatif/NaN -> FAIL
+        return "FAIL", "MISSING_OR_INVALID_SOLVER_WALL", info
     if solver == ADAPTIVE_LNS_MATCHED_SOLVER_ID:
         if proof == "PROVEN_OPTIMAL":
             info.update(proof_status="NONE", solver_status="FAILED", validation_status="ERROR")
@@ -312,16 +325,64 @@ class _RequestBudget:
         return self._post(url, payload, timeout)
 
 
-def check_clean_git_tree(runner: Optional[Callable[[], str]] = None) -> None:
-    """G1: temiz git ağacı (yalnız gerçek yolda; --mock/--dry-run çağırmaz)."""
+def check_clean_git_tree(
+    runner: Optional[Callable[[], str]] = None,
+    expected_head_sha: Optional[str] = None,
+    head_runner: Optional[Callable[[], str]] = None,
+) -> str:
+    """G1: temiz git ağacı VE beklenen HEAD SHA (yalnız gerçek yolda). Çözümlenen HEAD SHA'yı döndürür.
+
+    Temiz ağaç tek başına yeterli değildir; `expected_head_sha` (40 hex) zorunludur ve HEAD ile
+    birebir eşleşmelidir.
+    """
+    if not isinstance(expected_head_sha, str) or not GIT_SHA_REGEX.match(expected_head_sha):
+        raise SmokeGateError("G1: gerçek koşu için 40 haneli beklenen HEAD SHA (--expected-head-sha) zorunludur.")
     out = runner() if runner else subprocess.run(
         ["git", "status", "--porcelain"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
     ).stdout
     if out.strip():
         raise SmokeGateError("G1: git çalışma ağacı temiz değil; koşu başlamaz.")
+    head = (head_runner() if head_runner else subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+    ).stdout).strip()
+    if not GIT_SHA_REGEX.match(head) or head != expected_head_sha:
+        raise SmokeGateError("G1: git HEAD SHA beklenen değerle eşleşmiyor; koşu başlamaz.")
+    return head
 
 
-def _result_envelope(records: List[Dict[str, Any]], is_mock: bool, requests_sent: int, run_id: Optional[str]) -> Dict[str, Any]:
+# Gerçek-ağ kanıtı yetkilendirmesi: yalnız varsayılan (r108) sunucu/HTTP taşıyıcısıyla yürütülen
+# gerçek koşunun sonuç özeti burada kayıtlıdır. Enjekte/sahte taşıyıcı sonuçları kayıt dışı kalır
+# ve gerçek kanıta terfi ettirilemez (save_smoke_reports doğrular).
+_ATTESTED_REAL_DIGESTS: set = set()
+
+
+def _result_digest(result: Dict[str, Any]) -> str:
+    body = {k: v for k, v in result.items() if k != "run_id"}
+    return _sha(json.dumps(body, sort_keys=True, ensure_ascii=False).encode())
+
+
+def _transport_is_trusted(server_ctx_factory: Any, http_post_fn: Any) -> bool:
+    """Taşıyıcı, r108'in kendi gerçek sunucu/HTTP fonksiyonları mı? (Başka modülde tanımlı sahte -> False.)"""
+    from scripts import run_p6_s5_cpsat_lns_108 as r108
+
+    srv = getattr(r108, "start_isolated_uvicorn_server", None)
+    post = getattr(r108, "http_post_solve_request", None)
+    r108_file = getattr(r108, "__file__", None)
+    for fn in (srv, post):
+        if fn is None or getattr(fn, "__module__", None) != r108.__name__:
+            return False
+        if getattr(getattr(fn, "__code__", None), "co_filename", None) != r108_file:
+            return False
+    return server_ctx_factory is None and http_post_fn is None
+
+
+def generate_run_id() -> str:
+    """Çakışmaya karşı güvenli otomatik run_id (UTC zaman + 64-bit rastgele)."""
+    return f"smoke-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{secrets.token_hex(4)}"
+
+
+def _result_envelope(records: List[Dict[str, Any]], is_mock: bool, requests_sent: int, run_id: Optional[str],
+                     git_head_sha: Optional[str] = None, network_provenance: str = "NONE") -> Dict[str, Any]:
     ok = len(records) == 2 and all(r["smoke_result"] == "PASS" for r in records)
     if is_mock:
         ev, status = MOCK_EVIDENCE, "MOCK_PASS" if ok else "MOCK_FAIL"
@@ -335,6 +396,8 @@ def _result_envelope(records: List[Dict[str, Any]], is_mock: bool, requests_sent
         "state_label": STATUS_PREPARED if is_mock else "EXECUTED_AWAITING_HUMAN_REVIEW",
         "requests_sent": requests_sent,
         "max_requests": MAX_REQUESTS,
+        "git_head_sha": git_head_sha,
+        "network_provenance": network_provenance,
         "problem_id": SMOKE_PROBLEM_ID,
         "problem_sha256": GOLDEN_PROBLEM_SHA256,
         "optimum_claim": "none (CP-SAT FEASIBLE optimum sayılmaz; LNS proof_status=NONE)",
@@ -352,11 +415,13 @@ def run_two_run_smoke(
     server_ctx_factory: Optional[Callable[[], Any]] = None,
     http_post_fn: Optional[HttpPostFn] = None,
     git_status_runner: Optional[Callable[[], str]] = None,
+    expected_head_sha: Optional[str] = None,
+    git_head_runner: Optional[Callable[[], str]] = None,
 ) -> Dict[str, Any]:
     """İki koşuluk smoke. mock=True hiçbir ağ/çözücü/süreç açmaz (http_post_fn zorunlu mock)."""
     if not mock:
         check_smoke_authorization(authorize_smoke, confirm_smoke_run, env)  # G0
-        check_clean_git_tree(git_status_runner)  # G1
+        head_sha = check_clean_git_tree(git_status_runner, expected_head_sha, git_head_runner)  # G1
 
     problem = build_smoke_problem()  # G5
     golden_bytes = json.dumps(problem, sort_keys=True).encode()
@@ -372,6 +437,7 @@ def run_two_run_smoke(
         return _result_envelope(records, True, post.count, run_id)
 
     # Gerçek yol — yalnız yukarıdaki üçlü onaydan sonra erişilir.
+    trusted = _transport_is_trusted(server_ctx_factory, http_post_fn)
     if server_ctx_factory is None or http_post_fn is None:
         from scripts import run_p6_s5_cpsat_lns_108 as r108  # yalnız sunucu/HTTP yardımcıları; run_108_benchmark ÇAĞRILMAZ
 
@@ -392,7 +458,15 @@ def run_two_run_smoke(
             if not str(base_url).startswith("http://127.0.0.1:"):
                 raise SmokeGateError("G2: yalnız 127.0.0.1 loopback.")
             records = _execute(plan, problem, golden_bytes, base_url, post, False)
-    return _result_envelope(records, False, post.count, run_id)
+    if not trusted:
+        # Enjekte/sahte taşıyıcı: kod yolu sınanır ama GERÇEK AĞ KANITI DEĞİLDİR -> mock etiketi.
+        records = [{**r, "evidence_class": MOCK_EVIDENCE if r["evidence_class"] != "NOT_RUN" else "NOT_RUN",
+                    "mock_dispatch_latency_ms": r["real_uvicorn_latency_ms"],
+                    "real_uvicorn_latency_ms": "NOT_RUN"} for r in records]
+        return _result_envelope(records, True, post.count, run_id, head_sha, "INJECTED_TRANSPORT_NOT_REAL_NETWORK")
+    result = _result_envelope(records, False, post.count, run_id, head_sha, "ACTUAL_SOCKET_DEFAULT_TRANSPORT")
+    _ATTESTED_REAL_DIGESTS.add(_result_digest(result))
+    return result
 
 
 def _execute(plan, problem, golden_bytes, base_url, post, is_mock) -> List[Dict[str, Any]]:
@@ -411,6 +485,9 @@ def _execute(plan, problem, golden_bytes, base_url, post, is_mock) -> List[Dict[
         except Exception as exc:  # bilinmeyen istemci hatası -> fail-closed
             status, body, ms, timed_out, err = None, {}, None, False, f"CONNECTION_ERROR:{type(exc).__name__}"
         result, cls, info = classify_response(item["solver"], status, body, timed_out, err)
+        if result == "PASS" and not (isinstance(ms, (int, float)) and not isinstance(ms, bool)
+                                     and math.isfinite(ms) and ms >= 0):
+            result, cls = "FAIL", "INVALID_LATENCY"  # RTT sonlu ve >= 0 olmalı
         records.append(_make_record(item, result, cls, info, status, ms, timed_out, is_mock, err or cls))
         failed = result != "PASS"
     return records
@@ -461,12 +538,43 @@ def _render_md(result: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _smoke_root() -> Path:
+    return (REPO_ROOT / "reports" / "smoke").resolve()
+
+
 def _guard_output_dir(output_dir: Path) -> Path:
-    out = Path(output_dir).resolve()
-    reports_root = (REPO_ROOT / "reports").resolve()
-    if out == reports_root or "smoke" not in out.parts:
-        raise SmokeGateError("Smoke raporları yalnız ayrı bir 'smoke' dizinine yazılabilir (reports/smoke/*).")
+    """Çıktı dizini (REPO/reports/smoke) kökünün GERÇEK alt dizini olmalı.
+
+    Kökün kendisi, `..` ile kaçış, symlink, dış dizin (/tmp/smoke, experiments/m3/smoke) ve frozen
+    alt dizinler reddedilir.
+    """
+    raw = Path(output_dir)
+    out = raw.resolve()
+    root = _smoke_root()
+    if os.path.abspath(raw) != str(out):  # symlink / '..' bileşeni var
+        raise SmokeGateError("Smoke çıktı dizini symlink veya '..' içeremez.")
+    if out == root or not out.is_relative_to(root):
+        raise SmokeGateError(f"Smoke raporları yalnız {root} altındaki gerçek bir alt dizine yazılabilir.")
+    if out.relative_to(root).parts[0] in FROZEN_SMOKE_SUBDIRS:
+        raise SmokeGateError("Frozen smoke/golden dizinlerine yazılamaz.")
     return out
+
+
+def _verify_evidence_integrity(result: Dict[str, Any]) -> None:
+    """Etiket ile gerçeklik tutarlılığı: sahte/mock sonuç gerçek-ağ kanıtına terfi ettirilemez."""
+    ev, status = result.get("evidence_class"), result.get("status")
+    records = result.get("records") or []
+    if ev == MOCK_EVIDENCE:
+        if status not in ("MOCK_PASS", "MOCK_FAIL") or any(
+                r.get("evidence_class") not in (MOCK_EVIDENCE, "NOT_RUN") for r in records):
+            raise SmokeGateError("Mock sonuç etiketleri tutarsız; kaydedilmedi.")
+        return
+    if ev not in (REAL_EVIDENCE, REAL_FAILURE) or status not in ("PASS", "FAIL"):
+        raise SmokeGateError("Bilinmeyen evidence_class/status; kaydedilmedi.")
+    if _result_digest(result) not in _ATTESTED_REAL_DIGESTS or \
+            result.get("network_provenance") != "ACTUAL_SOCKET_DEFAULT_TRANSPORT":
+        raise SmokeGateError("Gerçek-ağ kanıtı yetkili (actual-socket) yürütme bağlamından gelmiyor; "
+                             "mock/enjekte sonuç gerçek kanıt olarak kaydedilemez.")
 
 
 def save_smoke_reports(result: Dict[str, Any], output_dir: Path = SMOKE_REPORT_DIR,
@@ -476,6 +584,7 @@ def save_smoke_reports(result: Dict[str, Any], output_dir: Path = SMOKE_REPORT_D
     if not run_id or not RUN_ID_REGEX.match(run_id):
         raise SmokeGateError("Geçersiz run_id.")
     out = _guard_output_dir(output_dir)
+    _verify_evidence_integrity(result)
     result = {**result, "run_id": run_id}
     is_mock = result["evidence_class"] == MOCK_EVIDENCE
     run_dir = out / RUNS_SUBDIR / run_id
@@ -574,7 +683,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--mock", action="store_true", help="Sentetik, ağsız çalıştırma.")
     ap.add_argument("--authorize-smoke", action="store_true", help="Ayrı insan onayı bayrağı 1/2.")
     ap.add_argument("--confirm-smoke-run", action="store_true", help="Ayrı insan onayı bayrağı 2/2.")
-    ap.add_argument("--run-id", default=None)
+    ap.add_argument("--run-id", default=None,
+                    help="Gerçek koşuda verilmezse çakışmasız otomatik üretilir; kanıt kaydı ZORUNLUDUR.")
+    ap.add_argument("--expected-head-sha", default=None, help="Gerçek koşu için zorunlu 40 haneli git HEAD SHA (G1).")
     ap.add_argument("--output-dir", default=str(SMOKE_REPORT_DIR))
     args = ap.parse_args(argv)
 
@@ -582,18 +693,35 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps({"status": STATUS_PREPARED, "plan": build_smoke_plan(),
                           "gates": "G0-G8", "executed": False}, indent=2))
         return 0
+    real = not args.mock
+    run_id = args.run_id
+    out_dir = Path(args.output_dir)
     try:
+        if real:
+            # Kanıt kaydı zorunlu: yetki kontrolünden sonra, HİÇBİR istekten ÖNCE run_id ve çıktı dizini doğrulanır.
+            check_smoke_authorization(args.authorize_smoke, args.confirm_smoke_run)
+            run_id = run_id or generate_run_id()
+            if not RUN_ID_REGEX.match(run_id):
+                raise SmokeGateError("Geçersiz run_id.")
+            guarded = _guard_output_dir(out_dir)
+            if (guarded / RUNS_SUBDIR / run_id).exists():
+                raise SmokeGateError(f"run_id zaten kullanılmış (immutable): {run_id}")
         result = run_two_run_smoke(mock=args.mock, authorize_smoke=args.authorize_smoke,
-                                   confirm_smoke_run=args.confirm_smoke_run, run_id=args.run_id)
+                                   confirm_smoke_run=args.confirm_smoke_run, run_id=run_id,
+                                   expected_head_sha=args.expected_head_sha)
     except SmokeAuthorizationError as exc:
         print(f"[BLOCKED] {exc}", file=sys.stderr)
         return 2
     except SmokeGateError as exc:
         print(f"[GATE FAIL] {exc}", file=sys.stderr)
         return 3
-    if args.run_id:
-        save_smoke_reports(result, Path(args.output_dir), args.run_id)
-    print(json.dumps({"status": result["status"], "requests_sent": result["requests_sent"]}))
+    if real or run_id:
+        try:
+            save_smoke_reports(result, out_dir, run_id)
+        except (SmokeGateError, OSError) as exc:  # kanıt kaydı başarısızsa sessiz başarı YOK
+            print(f"[EVIDENCE NOT SAVED] {exc}", file=sys.stderr)
+            return 4
+    print(json.dumps({"status": result["status"], "requests_sent": result["requests_sent"], "run_id": run_id}))
     return 0 if result["status"] in ("PASS", "MOCK_PASS") else 1
 
 

@@ -22,6 +22,22 @@ from qit_solver.p6_s5_generator import make_cra_two_axis_problem
 
 REPO = Path(__file__).resolve().parents[1]
 APPROVAL_ENV = {smoke.SMOKE_ENV_VAR: smoke.SMOKE_ENV_VALUE}
+HEAD = "a" * 40
+
+
+@pytest.fixture
+def trusted(monkeypatch):
+    """Yalnız test: enjekte sahte taşıyıcıyı 'yetkili actual-socket' sayar (kod yolu testi; gerçek ağ DEĞİL)."""
+    monkeypatch.setattr(smoke, "_transport_is_trusted", lambda *a: True)
+
+
+@pytest.fixture
+def root(tmp_path, monkeypatch):
+    """REPO_ROOT'u tmp'ye yönlendirir; yazım kökü tmp/reports/smoke olur."""
+    monkeypatch.setattr(smoke, "REPO_ROOT", tmp_path)
+    r = tmp_path / "reports" / "smoke"
+    r.mkdir(parents=True)
+    return r
 
 
 @pytest.fixture(autouse=True)
@@ -222,7 +238,7 @@ def test_108_permissions_do_not_open_smoke_gate():
 def test_dirty_git_tree_blocks_even_with_approval():
     with pytest.raises(smoke.SmokeGateError):
         smoke.run_two_run_smoke(mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
-                                git_status_runner=lambda: " M foo.py\n")
+                                git_status_runner=lambda: " M foo.py\n", expected_head_sha=HEAD, git_head_runner=lambda: HEAD)
 
 
 # --- Gerçek yol (tamamen enjekte; ağ yok) ------------------------------------
@@ -237,11 +253,11 @@ class _Ctx:
         return False
 
 
-def test_real_path_with_injected_server_and_http_yields_real_evidence_label():
+def test_real_path_with_injected_server_and_http_yields_real_evidence_label(trusted):
     rec = Recorder(GOOD)
     res = smoke.run_two_run_smoke(
         mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
-        git_status_runner=lambda: "", server_ctx_factory=lambda: _Ctx("http://127.0.0.1:9"), http_post_fn=rec)
+        git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD, server_ctx_factory=lambda: _Ctx("http://127.0.0.1:9"), http_post_fn=rec)
     # Enjekte kaynak yalnız kod yolunu sınar; bu testler gerçek ağ kanıtı DEĞİLDİR.
     assert res["status"] == "PASS" and res["requests_sent"] == 2
     assert res["records"][0]["real_uvicorn_latency_ms"] == 3.0
@@ -249,11 +265,11 @@ def test_real_path_with_injected_server_and_http_yields_real_evidence_label():
     assert res["records"][0]["memory_usage"] == "NOT_MEASURED"
 
 
-def test_startup_failure_rlimit_fail_closed_blocks_everything():
+def test_startup_failure_rlimit_fail_closed_blocks_everything(trusted):
     rec = Recorder(GOOD)
     res = smoke.run_two_run_smoke(
         mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
-        git_status_runner=lambda: "", server_ctx_factory=lambda: _Ctx(None), http_post_fn=rec)
+        git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD, server_ctx_factory=lambda: _Ctx(None), http_post_fn=rec)
     assert rec.payloads == [] and res["status"] == "FAIL"
     assert res["records"][0]["result_class"] == "SERVER_STARTUP_FAILED"
     assert res["records"][1]["error_code"] == "BLOCKED_BY_PREVIOUS_FAILURE"
@@ -273,7 +289,7 @@ def test_rlimit_setter_failure_is_fail_closed_no_server(monkeypatch):
         assert url is None
     rec = Recorder(GOOD)
     res = smoke.run_two_run_smoke(
-        mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV, git_status_runner=lambda: "",
+        mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV, git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD,
         server_ctx_factory=lambda: r108.start_isolated_uvicorn_server(rlimit_setter=bad_setter), http_post_fn=rec)
     assert rec.payloads == [] and res["records"][0]["result_class"] == "SERVER_STARTUP_FAILED"
 
@@ -282,7 +298,7 @@ def test_non_loopback_url_rejected():
     with pytest.raises(smoke.SmokeGateError):
         smoke.run_two_run_smoke(
             mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
-            git_status_runner=lambda: "", server_ctx_factory=lambda: _Ctx("http://10.0.0.5:80"),
+            git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD, server_ctx_factory=lambda: _Ctx("http://10.0.0.5:80"),
             http_post_fn=Recorder(GOOD))
 
 
@@ -290,13 +306,13 @@ def test_non_loopback_url_rejected():
 def _real_pass_result(run_id="r1"):
     res = smoke.run_two_run_smoke(
         mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV, run_id=run_id,
-        git_status_runner=lambda: "", server_ctx_factory=lambda: _Ctx("http://127.0.0.1:9"),
+        git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD, server_ctx_factory=lambda: _Ctx("http://127.0.0.1:9"),
         http_post_fn=Recorder(GOOD))
     return res
 
 
-def test_report_isolation_and_pointer(tmp_path):
-    out = tmp_path / "reports" / "smoke"
+def test_report_isolation_and_pointer(root, trusted):
+    out = root / "run_a"
     info = smoke.save_smoke_reports(_real_pass_result(), out, "r1")
     assert info["pointer_written"]
     names = {p.name for p in (out / "runs" / "r1").iterdir()}
@@ -307,20 +323,51 @@ def test_report_isolation_and_pointer(tmp_path):
     assert pkg["pointer"]["evidence_class"] == smoke.REAL_EVIDENCE
 
 
-def test_output_dir_must_be_smoke_dir(tmp_path):
+def test_output_dir_must_be_real_subdir_of_reports_smoke(root, trusted, tmp_path):
+    res = _real_pass_result()
+    bad = [
+        root,                                        # kökün kendisi
+        root.parent,                                 # reports
+        tmp_path / "reports",
+        tmp_path / "smoke",                          # dış dizin (/tmp/smoke benzeri)
+        tmp_path / "experiments" / "m3" / "smoke",
+        tmp_path / "reports" / "smoke" / ".." / "smoke",
+        root / ".." / ".." / "smoke" / "x",
+        root / "m3",                                 # frozen
+        root / "p6_s4",
+    ]
+    for d in bad:
+        with pytest.raises(smoke.SmokeGateError):
+            smoke.save_smoke_reports(res, d, "r1")
+    assert not (tmp_path / "experiments").exists() and not (tmp_path / "smoke").exists()
+    # symlink ile kaçış
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (root / "link").symlink_to(outside, target_is_directory=True)
     with pytest.raises(smoke.SmokeGateError):
-        smoke.save_smoke_reports(_real_pass_result(), tmp_path / "reports", "r1")
-    with pytest.raises(smoke.SmokeGateError):
-        smoke.save_smoke_reports(_real_pass_result(), REPO / "reports", "r1")
+        smoke.save_smoke_reports(res, root / "link", "r1")
+    assert list(outside.iterdir()) == []
+    # normal kabul
+    assert smoke.save_smoke_reports(res, root / "p6_s5_s2d", "r1")["pointer_written"]
 
 
-def test_failure_does_not_update_pointer(tmp_path):
-    out = tmp_path / "smoke"
+def test_real_repo_experiments_m3_smoke_rejected():
+    with pytest.raises(smoke.SmokeGateError):
+        smoke._guard_output_dir(REPO / "experiments" / "m3" / "smoke")
+    with pytest.raises(smoke.SmokeGateError):
+        smoke._guard_output_dir(REPO / "reports" / ".." / "smoke")
+    with pytest.raises(smoke.SmokeGateError):
+        smoke._guard_output_dir(REPO / "reports" / "smoke")
+    assert smoke._guard_output_dir(REPO / "reports" / "smoke" / "p6_s5_s2d")
+
+
+def test_failure_does_not_update_pointer(root, trusted):
+    out = root / "run_a"
     smoke.save_smoke_reports(_real_pass_result("good"), out, "good")
     ptr = (out / smoke.SMOKE_POINTER).read_bytes()
     fail = smoke.run_two_run_smoke(
         mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV, run_id="bad",
-        git_status_runner=lambda: "", server_ctx_factory=lambda: _Ctx("http://127.0.0.1:9"),
+        git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD, server_ctx_factory=lambda: _Ctx("http://127.0.0.1:9"),
         http_post_fn=Recorder({**GOOD, CPSAT: (500, {}, 1.0, False, "X")}))
     info = smoke.save_smoke_reports(fail, out, "bad")
     assert info["pointer_written"] is False
@@ -328,8 +375,8 @@ def test_failure_does_not_update_pointer(tmp_path):
     assert (out / "runs" / "bad").is_dir()
 
 
-def test_run_id_collision_and_invalid(tmp_path):
-    out = tmp_path / "smoke"
+def test_run_id_collision_and_invalid(root, trusted):
+    out = root / "run_a"
     smoke.save_smoke_reports(_real_pass_result(), out, "r1")
     with pytest.raises(smoke.SmokeGateError):
         smoke.save_smoke_reports(_real_pass_result(), out, "r1")
@@ -338,8 +385,8 @@ def test_run_id_collision_and_invalid(tmp_path):
             smoke.save_smoke_reports(_real_pass_result(), out, bad)
 
 
-def test_mock_never_touches_real_pointer_and_is_rejected_as_real(tmp_path):
-    out = tmp_path / "smoke"
+def test_mock_never_touches_real_pointer_and_is_rejected_as_real(root, trusted):
+    out = root / "run_a"
     res, _ = run_mock(GOOD)
     smoke.save_smoke_reports(res, out, "m1")
     assert (out / smoke.SMOKE_MOCK_POINTER).exists() and not (out / smoke.SMOKE_POINTER).exists()
@@ -353,8 +400,8 @@ def test_mock_never_touches_real_pointer_and_is_rejected_as_real(tmp_path):
 
 
 # --- Okuyucu fail-closed ----------------------------------------------------
-def _fresh(tmp_path):
-    out = tmp_path / "smoke"
+def _fresh(root, name="run_a"):
+    out = root / name
     smoke.save_smoke_reports(_real_pass_result(), out, "r1")
     return out, out / "runs" / "r1"
 
@@ -372,15 +419,15 @@ def _edit_pointer(out, fn):
     lambda d: d.__setitem__("manifest_sha256", "abc"),
     lambda d: d.__setitem__("manifest_sha256", "0" * 64),
 ])
-def test_manifest_sha_mandatory(tmp_path, mut):
-    out, _ = _fresh(tmp_path)
+def test_manifest_sha_mandatory(root, trusted, mut):
+    out, _ = _fresh(root)
     _edit_pointer(out, mut)
     with pytest.raises(smoke.SmokePackageError):
         smoke.resolve_smoke_package(out)
 
 
-def test_missing_extra_size_and_sha_mismatch(tmp_path):
-    out, run = _fresh(tmp_path)
+def test_missing_extra_size_and_sha_mismatch(root, trusted):
+    out, run = _fresh(root)
     json_f = run / f"{smoke.SMOKE_FILE_STEM}.json"
     orig = json_f.read_bytes()
     (run / "extra.txt").write_text("x")
@@ -400,22 +447,22 @@ def test_missing_extra_size_and_sha_mismatch(tmp_path):
         smoke.resolve_smoke_package(out)
 
 
-def test_size_only_mismatch_and_two_files_pointer(tmp_path):
-    out, _ = _fresh(tmp_path)
+def test_size_only_mismatch_and_two_files_pointer(root, trusted):
+    out, _ = _fresh(root)
     def size(d):
         k = next(iter(d["files"]))
         d["files"][k]["size_bytes"] += 1
     _edit_pointer(out, size)
     with pytest.raises(smoke.SmokePackageError):
         smoke.resolve_smoke_package(out)
-    out2, _ = _fresh(tmp_path / "b")
+    out2, _ = _fresh(root, "run_b")
     _edit_pointer(out2, lambda d: d["files"].pop(next(iter(d["files"]))))
     with pytest.raises(smoke.SmokePackageError):
         smoke.resolve_smoke_package(out2)
 
 
-def test_provenance_fake_vs_real_in_manifest(tmp_path):
-    out, run = _fresh(tmp_path)
+def test_provenance_fake_vs_real_in_manifest(root, trusted):
+    out, run = _fresh(root)
     _edit_pointer(out, lambda d: d.__setitem__("evidence_class", "REAL_NETWORK_FAILURE"))
     with pytest.raises(smoke.SmokePackageError):
         smoke.resolve_smoke_package(out)
@@ -452,3 +499,177 @@ def test_108_module_and_goldens_untouched():
               for n in ast.walk(tree) if isinstance(n, ast.Call)}
     assert "run_108_benchmark" not in called and "save_108_reports" not in called
     assert (REPO / "docs/reports/P6_S5_S1_GENERATOR_SMOKE_REPORT.md").exists()
+
+
+# =============================================================================
+# PR #204 inceleme düzeltmeleri (S2D-01..04) — yalnız deterministik mock; gerçek ağ YOK
+# =============================================================================
+def _real_argv(*extra):
+    return ["--authorize-smoke", "--confirm-smoke-run", "--expected-head-sha", HEAD, *extra]
+
+
+@pytest.fixture
+def cli_real(root, trusted, monkeypatch):
+    """CLI gerçek yolu: ortam izni + sahte taşıyıcı (r108 yerine) + sahte git; ağ/süreç yok."""
+    monkeypatch.setenv(smoke.SMOKE_ENV_VAR, smoke.SMOKE_ENV_VALUE)
+    monkeypatch.setattr(r108, "start_isolated_uvicorn_server", lambda **k: _Ctx("http://127.0.0.1:9"))
+    monkeypatch.setattr(r108, "http_post_solve_request", Recorder(GOOD))
+    monkeypatch.setattr(smoke, "check_clean_git_tree", lambda *a, **k: HEAD)
+    return root
+
+
+# --- S2D-01: kanıt kaydı zorunlu --------------------------------------------
+def test_s2d01_real_cli_without_run_id_autogenerates_and_saves(cli_real, capsys):
+    out = cli_real / "p6_s5_s2d"
+    assert smoke.main(_real_argv("--output-dir", str(out))) == 0
+    rid = json.loads(capsys.readouterr().out)["run_id"]
+    assert smoke.RUN_ID_REGEX.match(rid)
+    assert (out / "runs" / rid / smoke.PACKAGE_MANIFEST).exists()
+    pkg = smoke.resolve_smoke_package(out)
+    assert pkg["pointer"]["evidence_class"] == smoke.REAL_EVIDENCE and pkg["pointer"]["run_id"] == rid
+
+
+def test_s2d01_two_real_runs_get_distinct_run_ids():
+    assert smoke.generate_run_id() != smoke.generate_run_id()
+
+
+def test_s2d01_unwritable_evidence_is_not_silent_success(cli_real, capsys):
+    rc = smoke.main(_real_argv("--output-dir", str(cli_real.parent / "dis_dizin")))
+    assert rc == 3  # çıktı dizini istekten ÖNCE reddedilir
+
+
+def test_s2d01_save_failure_returns_nonzero(cli_real, monkeypatch, capsys):
+    def boom(*a, **k):
+        raise OSError("disk dolu")
+    monkeypatch.setattr(smoke, "save_smoke_reports", boom)
+    assert smoke.main(_real_argv("--output-dir", str(cli_real / "p6_s5_s2d"))) == 4
+
+
+def test_s2d01_run_id_collision_rejected_before_any_request(cli_real, monkeypatch):
+    out = cli_real / "p6_s5_s2d"
+    (out / "runs" / "dup").mkdir(parents=True)
+    rec = Recorder(GOOD)
+    monkeypatch.setattr(r108, "http_post_solve_request", rec)
+    assert smoke.main(_real_argv("--output-dir", str(out), "--run-id", "dup")) == 3
+    assert rec.payloads == []
+
+
+def test_s2d01_failed_real_run_saved_but_pointer_untouched(cli_real, monkeypatch):
+    out = cli_real / "p6_s5_s2d"
+    assert smoke.main(_real_argv("--output-dir", str(out), "--run-id", "good")) == 0
+    ptr = (out / smoke.SMOKE_POINTER).read_bytes()
+    monkeypatch.setattr(r108, "http_post_solve_request", Recorder({**GOOD, CPSAT: (500, {}, 1.0, False, "X")}))
+    assert smoke.main(_real_argv("--output-dir", str(out), "--run-id", "bad")) == 1
+    assert (out / "runs" / "bad" / smoke.PACKAGE_MANIFEST).exists()
+    assert (out / smoke.SMOKE_POINTER).read_bytes() == ptr
+
+
+# --- S2D-02: output-dir (kapsamlı test yukarıda) ----------------------------
+def test_s2d02_cli_rejects_outside_dir_before_run(cli_real, tmp_path, monkeypatch):
+    rec = Recorder(GOOD)
+    monkeypatch.setattr(r108, "http_post_solve_request", rec)
+    assert smoke.main(_real_argv("--output-dir", str(tmp_path / "smoke"))) == 3
+    assert rec.payloads == [] and not (tmp_path / "smoke").exists()
+
+
+# --- S2D-03: sayısal doğrulama ve provenans ---------------------------------
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_s2d03_nonfinite_cost_fails(bad):
+    r, cls, _ = smoke.classify_response(CPSAT, 200, ok_body(CPSAT, cost=bad), False, None)
+    assert r == "FAIL" and cls == "MISSING_OR_INVALID_COST"
+
+
+@pytest.mark.parametrize("wall", [None, float("nan"), float("inf"), -0.1, True, "1"])
+def test_s2d03_invalid_wall_fails(wall):
+    for solver, st, pf in ((CPSAT, "OPTIMAL", "PROVEN_OPTIMAL"), (LNS, "FEASIBLE", "NONE")):
+        r, cls, info = smoke.classify_response(solver, 200, ok_body(solver, st, pf, wall=wall), False, None)
+        assert r == "FAIL" and cls == "MISSING_OR_INVALID_SOLVER_WALL"
+
+
+def test_s2d03_zero_wall_and_finite_cost_pass():
+    r, _, _ = smoke.classify_response(CPSAT, 200, ok_body(CPSAT, wall=0.0), False, None)
+    assert r == "PASS"
+
+
+@pytest.mark.parametrize("lat", [None, float("nan"), float("inf"), -1.0])
+def test_s2d03_invalid_latency_fails_and_blocks_second(lat):
+    rec = Recorder({**GOOD, CPSAT: (200, ok_body(CPSAT), lat, False, None)})
+    res = smoke.run_two_run_smoke(mock=True, http_post_fn=rec, run_id="t1")
+    assert res["status"] == "MOCK_FAIL" and res["records"][0]["result_class"] == "INVALID_LATENCY"
+    assert res["records"][1]["error_code"] == smoke.BLOCKED_CODE and len(rec.payloads) == 1
+
+
+def test_s2d03_injected_transport_is_not_real_evidence():
+    """Enjekte taşıyıcıyla 'gerçek yol' çalışsa bile sonuç mock etiketlidir (trusted fixture YOK)."""
+    res = smoke.run_two_run_smoke(
+        mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
+        git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD,
+        server_ctx_factory=lambda: _Ctx("http://127.0.0.1:9"), http_post_fn=Recorder(GOOD))
+    assert res["evidence_class"] == smoke.MOCK_EVIDENCE and res["status"] == "MOCK_PASS"
+    assert res["network_provenance"] == "INJECTED_TRANSPORT_NOT_REAL_NETWORK"
+    assert all(r["real_uvicorn_latency_ms"] == "NOT_RUN" for r in res["records"])
+
+
+def test_s2d03_mock_cannot_be_promoted_to_real_pointer(root):
+    res, _ = run_mock(GOOD)
+    forged = {**res, "evidence_class": smoke.REAL_EVIDENCE, "status": "PASS",
+              "network_provenance": "ACTUAL_SOCKET_DEFAULT_TRANSPORT"}
+    forged["records"] = [{**r, "evidence_class": smoke.REAL_EVIDENCE} for r in res["records"]]
+    with pytest.raises(smoke.SmokeGateError, match="yetkili"):
+        smoke.save_smoke_reports(forged, root / "run_a", "f1")
+    assert not (root / "run_a" / smoke.SMOKE_POINTER).exists()
+    assert not (root / "run_a" / "runs" / "f1").exists()
+
+
+def test_s2d03_tampered_real_result_rejected(root, trusted):
+    res = _real_pass_result()
+    res["records"][0]["cost"] = 1.0  # yürütmeden sonra değiştirildi -> özet uyuşmaz
+    with pytest.raises(smoke.SmokeGateError):
+        smoke.save_smoke_reports(res, root / "run_a", "r1")
+
+
+def test_s2d03_default_transport_check_rejects_foreign_fakes():
+    assert smoke._transport_is_trusted(lambda: None, None) is False
+    assert smoke._transport_is_trusted(None, lambda *a: None) is False
+
+
+def test_s2d03_monkeypatched_r108_fakes_are_untrusted(monkeypatch):
+    monkeypatch.setattr(r108, "start_isolated_uvicorn_server", lambda **k: _Ctx("http://127.0.0.1:9"))
+    monkeypatch.setattr(r108, "http_post_solve_request", Recorder(GOOD))
+    assert smoke._transport_is_trusted(None, None) is False
+    res = smoke.run_two_run_smoke(
+        mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
+        git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD)
+    assert res["evidence_class"] == smoke.MOCK_EVIDENCE
+
+
+# --- S2D-04: HEAD sabitleme --------------------------------------------------
+def test_s2d04_head_mismatch_blocks_before_request():
+    rec = Recorder(GOOD)
+    with pytest.raises(smoke.SmokeGateError, match="HEAD"):
+        smoke.run_two_run_smoke(
+            mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
+            git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: "b" * 40,
+            server_ctx_factory=lambda: _Ctx("http://127.0.0.1:9"), http_post_fn=rec)
+    assert rec.payloads == []
+
+
+@pytest.mark.parametrize("bad", [None, "", "abc", "A" * 40, "a" * 39])
+def test_s2d04_expected_head_required_and_wellformed(bad):
+    with pytest.raises(smoke.SmokeGateError):
+        smoke.run_two_run_smoke(
+            mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV,
+            git_status_runner=lambda: "", expected_head_sha=bad, git_head_runner=lambda: HEAD,
+            server_ctx_factory=lambda: _Ctx("http://127.0.0.1:9"), http_post_fn=Recorder(GOOD))
+
+
+def test_s2d04_head_sha_recorded_in_result_and_clean_tree_alone_insufficient(trusted):
+    res = _real_pass_result()
+    assert res["git_head_sha"] == HEAD
+    with pytest.raises(smoke.SmokeGateError):
+        smoke.check_clean_git_tree(lambda: "", None, lambda: HEAD)
+
+
+def test_s2d04_cli_real_without_expected_head_blocked(monkeypatch, root):
+    monkeypatch.setenv(smoke.SMOKE_ENV_VAR, smoke.SMOKE_ENV_VALUE)
+    assert smoke.main(["--authorize-smoke", "--confirm-smoke-run", "--output-dir", str(root / "x")]) == 3
