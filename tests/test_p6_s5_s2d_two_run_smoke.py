@@ -6,6 +6,7 @@ Gerçek Uvicorn/çözücü/soket/alt-süreç açılmaz; autouse fixture bunları
 from __future__ import annotations
 
 import copy
+import contextlib
 import hashlib
 import json
 import socket
@@ -628,9 +629,43 @@ def test_s2d03_tampered_real_result_rejected(root, trusted):
         smoke.save_smoke_reports(res, root / "run_a", "r1")
 
 
+def test_s2d03_default_transport_check_positive_contract():
+    """S2F-01 / S2F-03: Patch yapılmamış varsayılan callable kimlikleriyle sözleşme doğrudan True olmalı."""
+    assert smoke._transport_is_trusted(None, None) is True
+
+
 def test_s2d03_default_transport_check_rejects_foreign_fakes():
+    """Yabancı veya enjekte edilmiş taşıyıcılar False dönmeli."""
     assert smoke._transport_is_trusted(lambda: None, None) is False
     assert smoke._transport_is_trusted(None, lambda *a: None) is False
+    assert smoke._transport_is_trusted(lambda: None, lambda *a: None) is False
+
+
+def test_s2d03_monkeypatched_server_or_fake_wrapped_untrusted(monkeypatch):
+    """S2F-01: Sahte __wrapped__ veya monkeypatched callable gerçek taşıyıcıya terfi edemez."""
+    def fake_srv(*a, **k):
+        pass
+    monkeypatch.setattr(smoke, "start_isolated_smoke_uvicorn_server", fake_srv)
+    assert smoke._transport_is_trusted(None, None) is False
+
+    @contextlib.contextmanager
+    def fake_cm(*a, **k):
+        yield "http://127.0.0.1:8000"
+    monkeypatch.setattr(smoke, "start_isolated_smoke_uvicorn_server", fake_cm)
+    assert smoke._transport_is_trusted(None, None) is False
+
+    # Sahte __wrapped__ ile aldatmaya çalışılsa bile kanonik kimlik denetimi fail-closed korur
+    fake_cm.__wrapped__ = smoke._CANONICAL_SMOKE_UVICORN_SERVER.__wrapped__
+    assert smoke._transport_is_trusted(None, None) is False
+
+
+def test_s2f02_server_rejects_non_127_0_0_1_hosts():
+    """S2F-02: start_isolated_smoke_uvicorn_server host!='127.0.0.1' verildiğinde fail-closed reddeder."""
+    forbidden_hosts = ["0.0.0.0", "localhost", "192.168.1.1", "10.0.0.1", "example.com", "::1"]
+    for h in forbidden_hosts:
+        with pytest.raises(smoke.SmokeGateError, match="G2 fail-closed"):
+            with smoke.start_isolated_smoke_uvicorn_server(host=h):
+                pass
 
 
 def test_s2d03_monkeypatched_r108_fakes_are_untrusted(monkeypatch):

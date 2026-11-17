@@ -198,8 +198,11 @@ Operatör, gerçek deneyi çalıştırmadan önce aşağıdaki kontrol adımlar�
 
 - [ ] ADIM 3: Loopback (127.0.0.1), Dinamik Port ve TCP Readiness Güvenliği (G2)
       Açıklama: Yürütücü start_isolated_smoke_uvicorn_server dinamik olarak boş bir loopback portu tahsis eder ((host, 0)).
-      Sabit 8000 portu zorunluluğu YOKTUR; operatör 127.0.0.1 loopback arayüzünün çalıştığını teyit eder.
-      Sunucu hazırlığı (readiness) HTTP /health çağrısı YAPILMADAN, yalnızca TCP bağlanabilirlik testi ile doğrulanır.
+      Sabit 8000 portu zorunluluğu YOKTUR; yürütücü host!='127.0.0.1' girişlerini fail-closed reddeder.
+      Sunucu hazırlığı (readiness) HTTP /health çağrısı YAPILMADAN, yalnızca TCP bağlanabilirlik testi (socket.create_connection) ile doğrulanır.
+      ÖNEMLİ KISITLAMA: TCP readiness yalnız soketin dinlediğini (port bağlanabilirliğini) gösterir;
+      API /v1/solve uç noktasının mantıksal sağlığını veya çözücü yanıt verebilirliğini kanıtlamaz.
+      API işlevsel sağlığı ilk gerçek solve isteğiyle sınanır; ilk solve başarısız olursa G7 uyarınca ikinci istek kesinlikle gönderilmez (fail-closed durdurma kuralı).
       Tahsis edilen dinamik portun loopback dışına çıkmadığı G2 kapısıyla fail-closed doğrulanır.
       İki POST (/v1/solve) bütçesine sessizce ek /health veya readiness solve isteği eklenemez.
 
@@ -208,7 +211,7 @@ Operatör, gerçek deneyi çalıştırmadan önce aşağıdaki kontrol adımlar�
 
 - [ ] ADIM 5: Ağsız Mock Testlerinin Eksiksiz Doğrulanması
       Komut: python3 -m pytest tests/test_p6_s5_s2d_two_run_smoke.py tests/test_p6_s5_s2c_smoke_plan.py tests/test_p6_s5_s2e_operator_smoke_checklist.py -q
-      Beklenen: Üç test dosyasındaki tüm testlerin eksiksiz PASS olması (güncel kaynakta 80 s2d + 7 s2c + 11 s2e = 98 test; 0 failed).
+      Beklenen: Üç test dosyasındaki tüm testlerin eksiksiz PASS olması (güncel kaynakta 83 s2d + 7 s2c + 11 s2e = 101 test; 0 failed).
       Durum: Test kanıtları AGENT_REPORTED niteliğinde olup bağımsız CI doğrulaması henüz bağlanmadığı için CI_UNVERIFIED olarak izlenir.
       Tüm testler autouse mock izolasyonu altındadır, gerçek ağ/süreç açmaz.
 

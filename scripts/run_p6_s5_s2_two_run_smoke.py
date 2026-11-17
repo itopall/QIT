@@ -376,12 +376,22 @@ def start_isolated_smoke_uvicorn_server(
     """127.0.0.1 üzerinde tek worker Uvicorn sunucusunu HTTP /health çağırmadan başlatır.
 
     Güvenlik ve İki-Koşuluk İstek Bütçesi Sözleşmesi (G2, G3, G4, G8):
-    - localhost 127.0.0.1, tek worker, izole alt-süreç.
+    - localhost literal 127.0.0.1 zorunlu; dış ağ veya alternatif host adresleri fail-closed reddedilir.
     - RLIMIT_AS 512 MiB sanal bellek tavanı fail-closed uygulanır.
     - Hazır olma kontrolü (readiness) YALNIZCA TCP bağlanabilirlik testi (socket.create_connection)
       ile yapılır. HTTP GET /health veya başka bir HTTP isteği KESİNLİKLE GÖNDERİLMEZ (çözüm öncesi HTTP istek sayısı = 0).
+    - ÖNEMLİ KISITLAMA: TCP readiness yalnız soketin dinlediğini (port bağlanabilirliğini) gösterir;
+      API /v1/solve uç noktasının mantıksal sağlığını veya çözücü yanıt verebilirliğini kanıtlamaz.
+      API işlevsel sağlığı ilk gerçek solve isteğiyle sınanır; Koşu 1 başarısız olursa G7 kuralı uyarınca
+      Koşu 2 kesinlikle gönderilmez ve süreç fail-closed durdurulur.
     - Çıkışta veya hatada terminate -> wait(3.0s) -> kill temizliği garanti edilir.
     """
+    if host != "127.0.0.1":
+        raise SmokeGateError(
+            f"G2 fail-closed: Smoke sunucusu güvenlik gereği yalnız literal '127.0.0.1' loopback adresiyle "
+            f"çalıştırılabilir; dış ağ veya alternatif host '{host}' reddedildi."
+        )
+
     if worktree_root is None:
         worktree_root = REPO_ROOT
 
@@ -470,24 +480,72 @@ def start_isolated_smoke_uvicorn_server(
                     pass
 
 
+_CANONICAL_SMOKE_UVICORN_SERVER = start_isolated_smoke_uvicorn_server
+from scripts import run_p6_s5_cpsat_lns_108 as _r108_module
+_CANONICAL_R108_HTTP_POST = getattr(_r108_module, "http_post_solve_request", None)
+
+
 def _transport_is_trusted(server_ctx_factory: Any, http_post_fn: Any) -> bool:
-    """Taşıyıcı, smoke'un kendi TCP-readiness sunucusu ve r108'in HTTP post fonksiyonu mu? (Sahte/enjekte -> False.)"""
-    from scripts import run_p6_s5_cpsat_lns_108 as r108
+    """Taşıyıcı, smoke'un kendi TCP-readiness sunucusu ve r108'in HTTP post fonksiyonu mu? (Sahte/enjekte -> False.)
 
-    srv = getattr(sys.modules.get(__name__), "start_isolated_smoke_uvicorn_server", None)
-    post = getattr(r108, "http_post_solve_request", None)
-    this_file = getattr(sys.modules.get(__name__), "__file__", None)
-    r108_file = getattr(r108, "__file__", None)
+    S2F-01: @contextlib.contextmanager dekoratörü nedeniyle `start_isolated_smoke_uvicorn_server` fonksiyonunun
+    `__code__.co_filename` özniteliği stdlib `contextlib.py` dosyasına işaret eder; asıl fonksiyon kodu
+    `__wrapped__.__code__` içinde yer alır. Bu fonksiyon decorator-safe inceleme yaparak:
+    1. server_ctx_factory ve http_post_fn None olmalıdır (dışarıdan callable enjeksiyonu yasaktır).
+    2. Modüldeki callable başlangıçta saklanan kanonik nesne (`_CANONICAL_SMOKE_UVICORN_SERVER`) ile özdeş olmalıdır.
+    3. `__wrapped__` nesnesi mevcut, bu modülde tanımlı, `co_name == 'start_isolated_smoke_uvicorn_server'` ve
+       co_filename bu dosyanın tam yolu ile eşleşmelidir.
+    4. r108.http_post_solve_request kanonik nesne (`_CANONICAL_R108_HTTP_POST`) ile özdeş, r108 modülünde tanımlı ve
+       r108 dosya yoluyla tam eşleşmelidir.
+    Herhangi bir tahrifat, sahte `__wrapped__` veya monkeypatch girişiminde fail-closed `False` döner.
+    """
+    if server_ctx_factory is not None or http_post_fn is not None:
+        return False
 
-    if srv is None or getattr(srv, "__module__", None) != __name__:
+    current_module = sys.modules.get(__name__)
+    if current_module is None:
         return False
-    if getattr(getattr(srv, "__code__", None), "co_filename", None) != this_file:
+
+    srv = getattr(current_module, "start_isolated_smoke_uvicorn_server", None)
+    post = getattr(_r108_module, "http_post_solve_request", None)
+    this_file = getattr(current_module, "__file__", None)
+    r108_file = getattr(_r108_module, "__file__", None)
+
+    if srv is None or post is None or this_file is None or r108_file is None:
         return False
-    if post is None or getattr(post, "__module__", None) != r108.__name__:
+
+    if srv is not _CANONICAL_SMOKE_UVICORN_SERVER:
         return False
-    if getattr(getattr(post, "__code__", None), "co_filename", None) != r108_file:
+    if post is not _CANONICAL_R108_HTTP_POST:
         return False
-    return server_ctx_factory is None and http_post_fn is None
+
+    wrapped_srv = getattr(srv, "__wrapped__", None)
+    if wrapped_srv is None:
+        return False
+
+    if getattr(wrapped_srv, "__module__", None) != __name__:
+        return False
+    srv_code = getattr(wrapped_srv, "__code__", None)
+    if srv_code is None or getattr(srv_code, "co_name", None) != "start_isolated_smoke_uvicorn_server":
+        return False
+    try:
+        if Path(srv_code.co_filename).resolve() != Path(this_file).resolve():
+            return False
+    except Exception:
+        return False
+
+    if getattr(post, "__module__", None) != _r108_module.__name__:
+        return False
+    post_code = getattr(post, "__code__", None)
+    if post_code is None or getattr(post_code, "co_name", None) != "http_post_solve_request":
+        return False
+    try:
+        if Path(post_code.co_filename).resolve() != Path(r108_file).resolve():
+            return False
+    except Exception:
+        return False
+
+    return True
 
 
 def generate_run_id() -> str:
