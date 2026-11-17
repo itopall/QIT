@@ -115,6 +115,11 @@ PR #200 bağımsız statik inceleme yorumunda (#6930258601) belirtilen bulgular 
    - Bütün dosyalar tamamlanıp SHA'ları doğrulanmadan hiçbir "current" durumu değiştirilmez.
    - Süreç çökmesi (crash), disk doluluğu veya SIGKILL durumunda tek işaretçi henüz güncellenmediği için okuyucu (`resolve_current_108_package`) eski geçerli paketi görmeye devam eder; karma sürüm kalma riski fiziken imkansız hale getirilir.
    - Eski run paketleri asla silinmez (immutable arşiv).
+6. **S2B-06 (HIGH — Tekil Tahsis, Duplicate Run ID Reddi, Güvenli Run ID ve İkincil Provenans):**
+   - **Tekil Tahsis ve Fail-Closed Koruma:** `run_dir` klasörü `mkdir(exist_ok=False)` ile tekil ve tek seferlik tahsis edilir. Mevcut bir `run_id` tekrar verildiğinde `FileExistsError` fırlatılır; var olan paketin içeriği, SHA manifesti ve `current_108_manifest.json` işaretçisi bit düzeyinde korunur.
+   - **Güvenli Karakter Sözleşmesi (Path Traversal Önleme):** `run_id` yalnızca `[A-Za-z0-9_-]` karakter kümesinden kabul edilir. `../`, `/`, `\`, boşluk veya özel karakterler içeren güvensiz girdiler `ValueError` ile anında reddedilir.
+   - **İkincil Provenans ve Çapraz Doğrulama (`resolve_current_108_package`):** Okuyucu yalnızca dosya SHA'larını değil; pointer içindeki `manifest_sha256` ile diskteki `manifest.json` dosyasının gerçek SHA-256'sını ve manifest içindeki `run_id`, `evidence_class`, `status` ve dosya hash alanlarını çapraz doğrular. Uyuşmazlık durumunda fail-closed `ValueError` fırlatılır.
+   - **Dayanıklılık Ayrımı (Power-Loss Durability vs Crash-Safe Visibility):** `os.replace` mekanizması işletim sistemi / süreç çökmelerine karşı atomik görünürlük (atomic visibility) sağlar. Ancak donanımsal güç kesintisine (power-loss durability) veya elektrik kesintilerine karşı tam dayanıklılık için dosya sistemi seviyesinde `fsync` ve bataryalı disk denetleyicisi gerekir. Sistem kanıtları bu ayrımı açıkça belirtir. Legacy kök 3 dosya geriye dönük uyumluluk içindir; yetkili tek kaynak `current_108_manifest.json` ve immutable pakettir.
 
 ---
 
@@ -123,7 +128,7 @@ PR #200 bağımsız statik inceleme yorumunda (#6930258601) belirtilen bulgular 
 Yapılan tüm geliştirmeler hedefli mock ve deterministik regresyon testleriyle doğrulanmıştır:
 
 ### A. Yeni HTTP Yürütücü Test Paketi (`tests/test_p6_s5_s2_http_runner.py`):
-**38 passed (38/38 PASS)**
+**42 passed (42/42 PASS)**
 1. `test_build_solve_payload_cpsat`: CP-SAT istek yükü doğrulaması (PASS).
 2. `test_build_solve_payload_adaptive_lns`: Adaptive LNS istek yükü doğrulaması (PASS).
 3. `test_build_solve_payload_unsupported_solver_raises`: Desteklenmeyen çözücüde ValueError (PASS).
@@ -162,12 +167,16 @@ Yapılan tüm geliştirmeler hedefli mock ve deterministik regresyon testleriyle
 36. `test_s2b_05_atomic_pointer_switch_protects_prior_package_on_interruption`: S2B-05 kesinti/crash durumunda eski paketin ve pointer'ın korunması (PASS).
 37. `test_s2b_05_immutable_runs_are_preserved_across_promotions`: S2B-05 çoklu koşuda eski run klasörlerinin silinmemesi (PASS).
 38. `test_s2b_05_reader_detects_tampered_package`: S2B-05 tahrif edilmiş paket tespiti (PASS).
+39. `test_s2b_06_reject_duplicate_run_id_fail_closed`: S2B-06 yinelenen run_id kaydında FileExistsError ve SHA koruması (PASS).
+40. `test_s2b_06_reject_invalid_or_traversal_run_id`: S2B-06 güvensiz / path traversal run_id formatlarının reddi (PASS).
+41. `test_s2b_06_resolve_current_cross_validates_manifest_sha_and_fields`: S2B-06 manifest.json SHA ve alan çapraz doğrulaması (PASS).
+42. `test_s2b_06_resolve_current_detects_field_mismatch_even_if_hash_spoofed`: S2B-06 tahrif edilmiş manifest alanlarının tespiti (PASS).
 
 ### B. Birleşik Test Paketleri:
 - `tests/test_p6_s5_s2_comparison_infra.py`: **25/25 PASS**
 - `tests/test_p6_s5_generator_smoke.py`: **27/27 PASS**
-- `tests/test_p6_s5_s2_http_runner.py`: **38/38 PASS**
-- **Toplam Test Sonucu:** **90 passed, 0 failed, 1 warning (starlette deprecation) in 6.11s**
+- `tests/test_p6_s5_s2_http_runner.py`: **42/42 PASS**
+- **Toplam Test Sonucu:** **94 passed, 0 failed, 1 warning (starlette deprecation) in 3.97s**
 
 ---
 

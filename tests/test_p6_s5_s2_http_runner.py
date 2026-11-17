@@ -1329,3 +1329,157 @@ def test_s2b_05_reader_detects_tampered_package(tmp_path: Path):
         resolve_current_108_package(out_dir)
 
 
+def test_s2b_06_reject_duplicate_run_id_fail_closed(tmp_path: Path):
+    """
+    S2B-06: Var olan bir run_id tekrar kullanıldığında FileExistsError fırlatılmalı (fail-closed),
+    mevcut paketin içeriği, SHA manifesti ve current_108_manifest.json pointer'ı bozulmadan kalmalıdır.
+    """
+    out_dir = tmp_path / "reports_duplicate_run"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. İlk koşu kaydedilir
+    res1 = run_108_benchmark(mock=True)
+    res1["metadata"]["is_mock"] = False
+    res1["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    res1["metadata"]["status"] = "COMPLETED"
+    for r in res1["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 20.0
+
+    save_108_reports(res1, output_dir=out_dir, run_id="run_fixed_001")
+
+    # İlk paketin durumunu ve SHA özetlerini kaydet
+    pkg1 = resolve_current_108_package(out_dir)
+    assert pkg1["run_id"] == "run_fixed_001"
+    initial_pointer_bytes = (out_dir / CANONICAL_CURRENT_MANIFEST).read_bytes()
+    initial_manifest_bytes = (out_dir / "runs/run_fixed_001/manifest.json").read_bytes()
+    initial_json_sha = hashlib.sha256((out_dir / "runs/run_fixed_001" / CANONICAL_REAL_JSON).read_bytes()).hexdigest()
+
+    # 2. İkinci farklı koşu, aynı run_id ile kaydedilmeye çalışılır
+    res2 = run_108_benchmark(mock=True)
+    res2["metadata"]["is_mock"] = False
+    res2["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    res2["metadata"]["status"] = "COMPLETED"
+    for r in res2["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 999.0  # Farklı veri
+
+    with pytest.raises(FileExistsError, match="Immutable run klasörü .* zaten mevcut"):
+        save_108_reports(res2, output_dir=out_dir, run_id="run_fixed_001")
+
+    # 3. KORUMA DOĞRULAMASI:
+    # Var olan paketin içeriği, manifest.json ve pointer'ı kesinlikle değişmemiştir
+    assert (out_dir / CANONICAL_CURRENT_MANIFEST).read_bytes() == initial_pointer_bytes
+    assert (out_dir / "runs/run_fixed_001/manifest.json").read_bytes() == initial_manifest_bytes
+    current_json_sha = hashlib.sha256((out_dir / "runs/run_fixed_001" / CANONICAL_REAL_JSON).read_bytes()).hexdigest()
+    assert current_json_sha == initial_json_sha
+
+    # Okuyucu ilk paketi eksiksiz doğrulamaya devam eder
+    pkg_still_valid = resolve_current_108_package(out_dir)
+    assert pkg_still_valid["run_id"] == "run_fixed_001"
+
+
+def test_s2b_06_reject_invalid_or_traversal_run_id(tmp_path: Path):
+    """
+    S2B-06: Güvensiz veya geçersiz karakterler içeren run_id (path traversal, boşluk, özel karakter)
+    fail-closed olarak ValueError ile reddedilmeli ve klasör dışına çıkış engellenmelidir.
+    """
+    out_dir = tmp_path / "reports_traversal_test"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    res = run_108_benchmark(mock=True)
+    res["metadata"]["is_mock"] = False
+    res["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    res["metadata"]["status"] = "COMPLETED"
+    for r in res["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 20.0
+
+    unsafe_run_ids = [
+        "../escape",
+        "sub/folder",
+        "..\\windows_traversal",
+        "run with spaces",
+        "run;rm -rf",
+        "run$bad",
+        "run@invalid!",
+    ]
+
+    for bad_id in unsafe_run_ids:
+        with pytest.raises(ValueError, match="Geçersiz veya güvensiz run_id"):
+            save_108_reports(res, output_dir=out_dir, run_id=bad_id)
+
+    # runs/ dizini dışında hiçbir kaçak klasör oluşmamalıdır
+    assert not (tmp_path / "escape").exists()
+    assert not (tmp_path / "sub").exists()
+
+
+def test_s2b_06_resolve_current_cross_validates_manifest_sha_and_fields(tmp_path: Path):
+    """
+    S2B-06: resolve_current_108_package, pointer'daki manifest_sha256 ile diskteki manifest.json'ı
+    ve manifest içindeki metaveri/dosya hash alanlarını çapraz doğrulamalıdır.
+    """
+    out_dir = tmp_path / "reports_cross_val"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    res = run_108_benchmark(mock=True)
+    res["metadata"]["is_mock"] = False
+    res["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    res["metadata"]["status"] = "COMPLETED"
+    for r in res["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 25.0
+
+    save_108_reports(res, output_dir=out_dir, run_id="run_cross_ok")
+
+    # 1. Başarılı çapraz doğrulama
+    pkg = resolve_current_108_package(out_dir)
+    assert pkg["run_id"] == "run_cross_ok"
+    assert "manifest" in pkg
+    assert "manifest_sha256" in pkg
+
+    # 2. manifest.json dosyasının içeriği tahrif edilirse
+    manifest_file = out_dir / "runs/run_cross_ok/manifest.json"
+    manifest_file.write_text('{"tampered_manifest": true}', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Paket manifest.json SHA-256 uyumsuzluğu"):
+        resolve_current_108_package(out_dir)
+
+
+def test_s2b_06_resolve_current_detects_field_mismatch_even_if_hash_spoofed(tmp_path: Path):
+    """
+    S2B-06: manifest_sha256 pointer ile uyuşsa bile manifest içeriğindeki run_id / evidence_class
+    veya dosya SHA'sı pointer ile uyumsuzsa ValueError fırlatılmalıdır.
+    """
+    out_dir = tmp_path / "reports_field_spoof"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    res = run_108_benchmark(mock=True)
+    res["metadata"]["is_mock"] = False
+    res["metadata"]["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+    res["metadata"]["status"] = "COMPLETED"
+    for r in res["records"]:
+        r["evidence_class"] = REAL_NETWORK_EVIDENCE_CLASS
+        r["real_uvicorn_latency_ms"] = 25.0
+
+    save_108_reports(res, output_dir=out_dir, run_id="run_spoof")
+
+    # manifest.json içinde run_id değiştirilir ve pointer'daki manifest_sha256 buna göre güncellenir
+    manifest_file = out_dir / "runs/run_spoof/manifest.json"
+    manifest_data = json.loads(manifest_file.read_text(encoding="utf-8"))
+    manifest_data["run_id"] = "run_different_name"
+    new_manifest_text = json.dumps(manifest_data, indent=2)
+    manifest_file.write_text(new_manifest_text, encoding="utf-8")
+    new_manifest_sha = hashlib.sha256(new_manifest_text.encode("utf-8")).hexdigest()
+
+    pointer_file = out_dir / CANONICAL_CURRENT_MANIFEST
+    pointer_data = json.loads(pointer_file.read_text(encoding="utf-8"))
+    pointer_data["manifest_sha256"] = new_manifest_sha
+    pointer_file.write_text(json.dumps(pointer_data, indent=2), encoding="utf-8")
+
+    # Çapraz kontrolde run_id uyumsuzluğu yakalanmalıdır
+    with pytest.raises(ValueError, match="İşaretçi ve manifest run_id uyumsuzluğu"):
+        resolve_current_108_package(out_dir)
+
+
+

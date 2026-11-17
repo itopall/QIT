@@ -35,6 +35,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import subprocess
@@ -73,6 +74,8 @@ CANONICAL_REAL_MD = "p6_s5_s2_108_benchmark.md"
 CANONICAL_REAL_FILENAMES = (CANONICAL_REAL_JSON, CANONICAL_REAL_CSV, CANONICAL_REAL_MD)
 
 CANONICAL_CURRENT_MANIFEST = "current_108_manifest.json"
+
+RUN_ID_REGEX = re.compile(r"^[A-Za-z0-9_-]+$")
 
 CANONICAL_MOCK_JSON = "p6_s5_s2_108_benchmark_mock.json"
 CANONICAL_MOCK_CSV = "p6_s5_s2_108_benchmark_mock.csv"
@@ -1104,20 +1107,23 @@ def save_108_reports(
     """
     Sonuçları JSON, CSV ve Markdown formatlarında kaydeder.
 
-    Güvenlik, Doğrulama ve İki Katmanlı Atomik Terfi Kuralı (S2B-01, S2B-02 & S2B-05):
+    Güvenlik, Doğrulama, İki Katmanlı Atomik Terfi ve Tekil Tahsis Kuralı (S2B-01, S2B-02, S2B-05 & S2B-06):
     - Sentetik mock verileri (*is_mock=True*) daima *_mock.{json,csv,md} adları altında kaydedilir.
     - Hiçbir mock çağrısı gerçek kanonik deney dosyalarını (p6_s5_s2_108_benchmark.{json,csv,md}) ezemez (fail-closed ValueError).
     - Gerçek deney sonuçları (*is_mock=False*) için validate_integrity zorunludur; geçilemez kapıdır.
       Doğrulanmamış veya başarısız sonuçların kanonik dosyalara yazılması fail-closed ValueError ile engellenir.
       Ayrıca gerçek veri için metadata.status == "COMPLETED" ve metadata.evidence_class == REAL_NETWORK_EVIDENCE_CLASS şarttır.
-    - S2B-05 Immutable Run Paketleri ve Tek Atomik Pointer Terfisi (Authoritative Source):
+    - S2B-05/S2B-06 Değiştirilemez (Immutable) Run Paketleri ve Tekil Tahsis:
       * Her gerçek deney çıktısı tekil bir run_id altında immutable klasörde (output_dir / "runs" / f"run_{run_id}")
-        3 dosya ve SHA-256 manifest.json olarak saklanır. Eski paketler asla silinmez.
-      * Bütün dosyalar başarıyla yazılıp SHA özetleri doğrulanmadan authoritative "current" kaydı güncellenmez.
-      * Terfi işlemi, aynı dosya sistemi üzerinde tek bir atomik os.replace ile "current_108_manifest.json"
-        işaretçisinin güncellenmesiyle gerçekleşir.
-      * İşlem yarıda kesilirse (crash/power cut/exception), işaretçi güncellenmediği için okuyucu
-        eski geçerli paketi görmeye devam eder; karma veya bozuk paket durumu imkansız kılınır.
+        3 dosya ve SHA-256 manifest.json olarak saklanır.
+      * Güvenli run_id sözleşmesi: Yalnızca [A-Za-z0-9_-] karakterlerine izin verilir (path traversal engellenmiştir).
+      * Tekil tahsis garantisi: run_dir kesinlikle exist_ok=False ile oluşturulur. Mevcut bir run_id tekrar
+        verildiğinde FileExistsError fırlatılır; var olan paketin içeriği, SHA manifesti ve işaretçi kesinlikle bozulmaz.
+    - Atomik Görünürlük (Crash-Safe Visibility) vs Güç Kaybına Dayanıklılık (Power-Loss Durability):
+      * os.replace sistem çağrısı POSIX seviyesinde atomik isim değiştirme garantisi (atomic visibility) sağlar.
+        İşlem yarıda kesilirse okuyucu eski geçerli paketi görmeye devam eder.
+      * Ancak bu mekanizma tek başına donanımsal güç kesintisine (power-loss durability) veya disk write-barrier
+        garantisine denk değildir; tam kalıcılık için dosya sistemi seviyesinde fsync/donanım desteği gerekir.
       * Legacy uyumluluğu için kök dizindeki 3 kanonik dosya da atomik os.replace ile eşitlenir,
         ancak yetkili tek atomik gerçeklik kaynağı current_108_manifest.json ve immutable run klasörüdür.
     """
@@ -1158,16 +1164,31 @@ def save_108_reports(
                 f"Mevcut durum: status={metadata.get('status')}, evidence_class={metadata.get('evidence_class')}"
             )
 
+        # S2B-06: Güvenli ve doğrulanmış run_id
         if not run_id:
             run_id = f"run_{int(time.time() * 1000)}_{os.getpid()}"
-        elif not run_id.startswith("run_"):
-            run_id = f"run_{run_id}"
+        else:
+            if not RUN_ID_REGEX.fullmatch(run_id):
+                raise ValueError(
+                    f"Güvenlik İhlali (S2B-06): Geçersiz veya güvensiz run_id '{run_id}'. "
+                    f"Yalnızca [A-Za-z0-9_-] karakterlerine izin verilir (path traversal engellenmiştir)."
+                )
+            if not run_id.startswith("run_"):
+                run_id = f"run_{run_id}"
 
-        # S2B-05: Immutable kanıt dizini
+        # S2B-05 & S2B-06: Immutable kanıt dizini ve tekil tahsis (exist_ok=False)
         runs_dir = output_dir / "runs"
         runs_dir.mkdir(parents=True, exist_ok=True)
         run_dir = runs_dir / run_id
-        run_dir.mkdir(parents=True, exist_ok=True)
+
+        try:
+            run_dir.mkdir(parents=False, exist_ok=False)
+        except FileExistsError as exc:
+            raise FileExistsError(
+                f"Güvenlik İhlali (S2B-06): Immutable run klasörü '{run_id}' zaten mevcut! "
+                f"Var olan deney kanıtlarının üzerine yazılamaz (fail-closed). "
+                f"Lütfen yeni ve benzersiz bir run_id kullanın."
+            ) from exc
 
         if staging_dir:
             staging_dir.mkdir(parents=True, exist_ok=True)
@@ -1310,10 +1331,10 @@ def save_108_reports(
 
 def resolve_current_108_package(output_dir: Path) -> Dict[str, Any]:
     """
-    S2B-05: Tek atomik pointer dosyasını (current_108_manifest.json) okur,
-    ilgili immutable run dizinindeki dosyaların SHA-256 özetlerini doğrular
-    ve kanonik kanıt paketini döndürür.
-    Pointer yoksa veya bütünlük bozulmuşsa ValueError / FileNotFoundError fırlatır.
+    S2B-05 & S2B-06: Tek atomik pointer dosyasını (current_108_manifest.json) okur,
+    ilgili immutable run dizinindeki dosyaların ve paket manifest.json'ın SHA-256
+    özetlerini doğrular, alanları çapraz denetler ve kanonik kanıt paketini döndürür.
+    Pointer yoksa, manifest eksikse veya bütünlük bozulmuşsa ValueError / FileNotFoundError fırlatır.
     """
     manifest_path = output_dir / CANONICAL_CURRENT_MANIFEST
     if not manifest_path.exists():
@@ -1330,15 +1351,60 @@ def resolve_current_108_package(output_dir: Path) -> Dict[str, Any]:
     if not run_dir.exists():
         raise FileNotFoundError(f"İşaret edilen run klasörü bulunamadı: {run_dir}")
 
+    # S2B-06: Paket manifest.json dosyası ve SHA-256 çapraz doğrulaması
+    package_manifest_path = run_dir / "manifest.json"
+    if not package_manifest_path.exists():
+        raise FileNotFoundError(f"Paket manifest.json dosyası bulunamadı: {package_manifest_path}")
+
+    actual_manifest_sha = hashlib.sha256(package_manifest_path.read_bytes()).hexdigest()
+    expected_manifest_sha = pointer.get("manifest_sha256")
+    if expected_manifest_sha and actual_manifest_sha != expected_manifest_sha:
+        raise ValueError(
+            f"Paket manifest.json SHA-256 uyumsuzluğu: "
+            f"gerçek={actual_manifest_sha} != beklenen={expected_manifest_sha}"
+        )
+
+    with open(package_manifest_path, "r", encoding="utf-8") as f:
+        package_manifest = json.load(f)
+
+    # S2B-06: Pointer ve manifest.json metaveri çapraz tutarlılık denetimi
+    if package_manifest.get("run_id") != pointer.get("run_id"):
+        raise ValueError(
+            f"İşaretçi ve manifest run_id uyumsuzluğu: "
+            f"manifest={package_manifest.get('run_id')} != pointer={pointer.get('run_id')}"
+        )
+    if package_manifest.get("evidence_class") != pointer.get("evidence_class"):
+        raise ValueError(
+            f"İşaretçi ve manifest evidence_class uyumsuzluğu: "
+            f"manifest={package_manifest.get('evidence_class')} != pointer={pointer.get('evidence_class')}"
+        )
+    if package_manifest.get("status") != pointer.get("status"):
+        raise ValueError(
+            f"İşaretçi ve manifest status uyumsuzluğu: "
+            f"manifest={package_manifest.get('status')} != pointer={pointer.get('status')}"
+        )
+
     # Dosya özetlerini doğrula
     files_meta = pointer.get("files", {})
+    manifest_files = package_manifest.get("files", {})
     verified_paths = {}
+
     for key, fmeta in files_meta.items():
         fname = fmeta.get("filename")
         expected_sha = fmeta.get("sha256")
         target_file = run_dir / fname
         if not target_file.exists():
             raise FileNotFoundError(f"Paket dosyası eksik: {target_file}")
+
+        # Manifest.json içindeki dosya kaydıyla çapraz karşılaştırma
+        if fname in manifest_files:
+            m_sha = manifest_files[fname].get("sha256")
+            if m_sha != expected_sha:
+                raise ValueError(
+                    f"İşaretçi ve manifest dosya SHA uyumsuzluğu ({fname}): "
+                    f"manifest={m_sha} != pointer={expected_sha}"
+                )
+
         actual_sha = hashlib.sha256(target_file.read_bytes()).hexdigest()
         if actual_sha != expected_sha:
             raise ValueError(f"Paket dosyası SHA uyumsuzluğu ({fname}): {actual_sha} != {expected_sha}")
@@ -1346,6 +1412,8 @@ def resolve_current_108_package(output_dir: Path) -> Dict[str, Any]:
 
     return {
         "pointer": pointer,
+        "manifest": package_manifest,
+        "manifest_sha256": actual_manifest_sha,
         "run_id": pointer.get("run_id"),
         "run_dir": run_dir,
         "status": pointer.get("status"),
