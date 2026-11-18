@@ -1073,3 +1073,330 @@ def test_contract_memory_max_defaults_to_none_and_keeps_512_limit_as():
     assert contract.memory_max_bytes is None  # Onaysız fiziksel kota varsayılan atanmaz
     assert contract.limit_as_bytes == DEFAULT_SYSTEMD_MEMORY_MAX_BYTES  # 512 MiB RLIMIT_AS korunur
     validate_systemd_service_contract(contract)
+
+
+# =============================================================================
+# 12. S2L-06 Negatif Testleri: Ara Birim Durumları ve StopUnit Job Sonucu Denetimleri
+# =============================================================================
+
+def test_cleanup_unverified_on_stop_unit_job_pending_or_running():
+    """S2L-06: StopUnit job'u tamamlanmamışsa (pending/running) slot salınamaz."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    backend.stop_responses[unit_name] = StopUnitResult(
+        success=True,
+        unit_name=unit_name,
+        job_path="/org/freedesktop/systemd1/job/1",
+        job_completed=False,
+        job_result="running",
+    )
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+    assert "StopUnit job is not verified as completed" in str(report.failure_reason)
+
+
+def test_cleanup_unverified_on_stop_unit_job_failed():
+    """S2L-06: StopUnit job_result != 'done' (örn. failed) ise temizlik reddedilir."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    backend.stop_responses[unit_name] = StopUnitResult(
+        success=True,
+        unit_name=unit_name,
+        job_path="/org/freedesktop/systemd1/job/1",
+        job_completed=True,
+        job_result="failed",
+    )
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+    assert "StopUnit job is not verified as completed" in str(report.failure_reason)
+
+
+def test_cleanup_unverified_on_deactivating_intermediate_state():
+    """S2L-06: Birim 'deactivating' ara durumundaysa servis tamamen durmamıştır; slot salınamaz."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    backend.intermediate_state_units[unit_name] = ("deactivating", "stop-sigterm")
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+    assert "Unit is not in an approved terminal state" in str(report.failure_reason)
+
+
+def test_cleanup_unverified_on_activating_intermediate_state():
+    """S2L-06: Birim 'activating' durumundaysa onaylanmamış durum kabul edilir; slot salınamaz."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    backend.intermediate_state_units[unit_name] = ("activating", "start-pre")
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+    assert "Unit is not in an approved terminal state" in str(report.failure_reason)
+
+
+def test_cleanup_unverified_on_reloading_intermediate_state():
+    """S2L-06: Birim 'reloading' durumundaysa temizlik onaylanamaz."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    backend.intermediate_state_units[unit_name] = ("reloading", "reload")
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+
+
+def test_cleanup_unverified_on_mismatched_substate():
+    """S2L-06: ActiveState 'inactive' fakat SubState 'running' gibi uyumsuz çiftler reddedilir."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    backend.intermediate_state_units[unit_name] = ("inactive", "running")
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+
+
+def test_cleanup_unverified_on_unknown_active_and_sub_state():
+    """S2L-06: Bilinmeyen veya tanımlanmamış durum çiftleri fail-closed reddedilir."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    backend.intermediate_state_units[unit_name] = ("unknown", "unknown")
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+
+
+# =============================================================================
+# 13. S2L-07 Negatif Testleri: Async Stdio Hata / Cancellation Temizlik Güvenceleri
+# =============================================================================
+
+def test_async_run_bounded_stdio_cleanup_on_invalid_json():
+    """S2L-07: Stdout bozuk JSON ürettiğinde tek try/finally bloğu altında cleanup hook tetiklenir."""
+    cleanup_called = False
+
+    def hook():
+        nonlocal cleanup_called
+        cleanup_called = True
+
+    async def _test():
+        with pytest.raises(InvalidJsonResponseError):
+            await async_run_bounded_stdio_streams_mock(
+                stdout_chunks=[b"not valid json at all"],
+                stderr_chunks=[b""],
+                stdout_limit_bytes=1000,
+                stderr_limit_bytes=1000,
+                cleanup_hook=hook,
+            )
+
+    asyncio.run(_test())
+    assert cleanup_called is True
+
+
+def test_async_run_bounded_stdio_cleanup_on_trailing_bytes():
+    """S2L-07: Stdout trailing bytes ürettiğinde cleanup hook tetiklenir."""
+    cleanup_called = False
+
+    def hook():
+        nonlocal cleanup_called
+        cleanup_called = True
+
+    async def _test():
+        with pytest.raises(TrailingBytesError):
+            await async_run_bounded_stdio_streams_mock(
+                stdout_chunks=[b'{"status": "ok"} EXTRA_TRAILING_DATA'],
+                stderr_chunks=[b""],
+                stdout_limit_bytes=1000,
+                stderr_limit_bytes=1000,
+                cleanup_hook=hook,
+            )
+
+    asyncio.run(_test())
+    assert cleanup_called is True
+
+
+def test_async_run_bounded_stdio_cleanup_on_stderr_oversize():
+    """S2L-07: Stderr tavanı aşıldığında cleanup hook tetiklenir."""
+    cleanup_called = False
+
+    def hook():
+        nonlocal cleanup_called
+        cleanup_called = True
+
+    async def _test():
+        with pytest.raises(StderrLimitExceededError):
+            await async_run_bounded_stdio_streams_mock(
+                stdout_chunks=[b'{"status": "ok"}'],
+                stderr_chunks=[b"e" * 200],
+                stdout_limit_bytes=1000,
+                stderr_limit_bytes=50,
+                cleanup_hook=hook,
+            )
+
+    asyncio.run(_test())
+    assert cleanup_called is True
+
+
+def test_async_run_bounded_stdio_cleanup_on_stdin_oversize():
+    """S2L-07: Stdin boyutu tavanı aştığında tek blok altında cleanup hook tetiklenir."""
+    cleanup_called = False
+
+    def hook():
+        nonlocal cleanup_called
+        cleanup_called = True
+
+    async def _test():
+        with pytest.raises(StdinLimitExceededError):
+            await async_run_bounded_stdio_streams_mock(
+                stdin_data=b"s" * 300,
+                stdout_chunks=[b'{"status": "ok"}'],
+                stderr_chunks=[b""],
+                stdout_limit_bytes=1000,
+                stderr_limit_bytes=1000,
+                stdin_limit_bytes=100,
+                cleanup_hook=hook,
+            )
+
+    asyncio.run(_test())
+    assert cleanup_called is True
+
+
+def test_async_run_bounded_stdio_cleanup_on_real_cancelled_error():
+    """S2L-07: Gerçek asyncio.CancelledError (BaseException) durumunda cleanup hook tetiklenir."""
+    cleanup_called = False
+
+    def hook():
+        nonlocal cleanup_called
+        cleanup_called = True
+
+    async def _test():
+        async def cancel_me():
+            await async_run_bounded_stdio_streams_mock(
+                stdout_chunks=[b'{"status": "ok"}'],
+                stderr_chunks=[b""],
+                stdout_limit_bytes=1000,
+                stderr_limit_bytes=1000,
+                simulate_cancel=True,
+                cleanup_hook=hook,
+            )
+
+        with pytest.raises(StdioCancellationError):
+            await cancel_me()
+
+    asyncio.run(_test())
+    assert cleanup_called is True
+
+
+def test_async_run_bounded_stdio_cleanup_hook_failure_raises_unverified():
+    """S2L-07: Cleanup hook'un kendisi hata fırlatırsa SmokeSystemdCleanupUnverifiedError üretilir."""
+    def bad_hook():
+        raise RuntimeError("cgroup write or DBus failure during cleanup")
+
+    async def _test():
+        with pytest.raises(SmokeSystemdCleanupUnverifiedError) as exc_info:
+            await async_run_bounded_stdio_streams_mock(
+                stdout_chunks=[b"invalid json"],
+                stderr_chunks=[b""],
+                stdout_limit_bytes=1000,
+                stderr_limit_bytes=1000,
+                cleanup_hook=bad_hook,
+            )
+        assert "Cleanup hook failed during error/cancellation handling" in str(exc_info.value)
+
+    asyncio.run(_test())
+
+
+def test_async_run_bounded_stdio_cleanup_policy_on_success():
+    """S2L-07: Başarılı tamamlanmada cleanup_on_success=True ise temizlik hook'u çağrılır."""
+    cleanup_called = False
+
+    def hook():
+        nonlocal cleanup_called
+        cleanup_called = True
+
+    async def _test():
+        res = await async_run_bounded_stdio_streams_mock(
+            stdout_chunks=[b'{"status": "ok"}'],
+            stderr_chunks=[b""],
+            stdout_limit_bytes=1000,
+            stderr_limit_bytes=1000,
+            cleanup_hook=hook,
+            cleanup_on_success=True,
+        )
+        assert res.is_success is True
+
+    asyncio.run(_test())
+    assert cleanup_called is True
+
+
+# =============================================================================
+# 14. S2L-08 Negatif Testleri: Mock Sentinel ve Onay Açıklığı
+# =============================================================================
+
+def test_contract_blocks_active_even_with_human_approval_sentinel():
+    """S2L-08: has_human_approval bayrağı bir mock sentinelidir; is_simulation_draft=False durumunda kategorik olarak BLOCKED kalır."""
+    contract = SystemdServiceContract(
+        unit_name="qit-solver-12345678.service",
+        is_simulation_draft=False,
+        has_human_approval_for_physical_limits=True,  # mock bayrağı ile canlıya izin verilmez
+    )
+    with pytest.raises(SmokeSystemdBlockedError) as exc_info:
+        validate_systemd_service_contract(contract)
+    assert "has_human_approval_for_physical_limits bayrağı bir mock test sentinelidir" in str(exc_info.value)
+    assert "kategorik olarak BLOCKED" in str(exc_info.value)
+
+
+def test_process_bounded_stdio_allow_unbounded_is_mock_only():
+    """S2L-08: allow_unbounded=True bir mock test sentinelidir; allow_unbounded=False iken sınır zorunludur."""
+    # allow_unbounded=False sınır zorunlu
+    with pytest.raises(SmokeSystemdStdioError):
+        process_bounded_stdio_mock(
+            stdout_data=b'{"status": "ok"}',
+            stderr_data=b"",
+            stdout_limit_bytes=None,
+            stderr_limit_bytes=None,
+            allow_unbounded=False,
+        )
+
+    # allow_unbounded=True yalnız izole mock test amaçlı çalışır
+    res = process_bounded_stdio_mock(
+        stdout_data=b'{"status": "ok"}',
+        stderr_data=b"",
+        stdout_limit_bytes=None,
+        stderr_limit_bytes=None,
+        allow_unbounded=True,
+    )
+    assert res.is_success is True

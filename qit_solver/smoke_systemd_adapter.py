@@ -61,7 +61,18 @@ STATUS_PROPOSED_CANDIDATE_UNAPPROVED = "PROPOSED_CANDIDATE_UNAPPROVED"
 
 # Birim adı kuralları
 UNIT_NAME_REGEX = re.compile(r"^qit-solver-[a-zA-Z0-9_-]{8,64}\.service$")
+
+# S2L-08: Host UID=1000 tabanı bir mock test sentinelidir (MOCK_TEST_SENTINEL_UID_1000);
+# evrensel sistem veya runtime garantisi değildir.
 AUTHORIZED_CGROUP_BASE = "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice"
+
+# S2L-06: Onaylanmış son (terminal) durum çiftleri (ActiveState, SubState).
+# Tamamen durmamış (activating, deactivating, reloading vb.) veya ara/uyumsuz durumlar reddedilir.
+APPROVED_TERMINAL_STATES = {
+    ("inactive", "dead"),
+    ("failed", "failed"),
+    ("failed", "dead"),
+}
 
 
 # =============================================================================
@@ -202,6 +213,8 @@ class StopUnitResult:
     success: bool
     unit_name: str
     job_path: Optional[str] = None
+    job_completed: bool = True  # StopUnit job'unun tamamlanma kanıtı (S2L-06)
+    job_result: str = "done"  # "done", "failed", "running", "cancelled" vb.
     error: Optional[str] = None
 
 
@@ -342,11 +355,16 @@ def validate_systemd_service_contract(contract: SystemdServiceContract) -> None:
             f"Transient servis tipi 'exec' olmalıdır (mevcut: '{contract.unit_type}')."
         )
 
-    # Simülasyon taslağı / insan onayı ayrımı
-    if not contract.is_simulation_draft and not contract.has_human_approval_for_physical_limits:
+    # S2L-08: Simülasyon taslağı zorunluluğu — Canlı/aktif sözleşme kategorik olarak BLOCKED
+    # has_human_approval_for_physical_limits bayrağı yalnızca mock testlerinde bir test sentinelidir;
+    # gerçek sistem veya insan yetkilendirmesi kanıtı sayılamaz.
+    if not contract.is_simulation_draft:
         raise SmokeSystemdBlockedError(
             "Fiziksel kota/TasksMax/LimitCPU açık insan onayı yoksa gerçek aktif sözleşme üretilemez; "
-            "yalnız simülasyon taslak durumu (is_simulation_draft=True) kabul edilir."
+            "NO_RUN kapsamında gerçek veya aktif systemd servis sözleşmesi oluşturma kategorik olarak BLOCKED durumundadır; "
+            "yalnızca simülasyon taslak durumu (is_simulation_draft=True) kabul edilir. "
+            "has_human_approval_for_physical_limits bayrağı bir mock test sentinelidir, "
+            "gerçek çalışma zamanı veya insan izni kanıtı sayılamaz."
         )
 
     # Yetkili cgroup yolu kontrolü
@@ -621,50 +639,58 @@ async def async_run_bounded_stdio_streams_mock(
     simulate_cancel: bool = False,
     timeout_seconds: float = 5.0,
     cleanup_hook: Optional[Callable[[], Any]] = None,
+    cleanup_on_success: bool = False,
 ) -> BoundedStdioResult:
-    """Asyncio StreamReader üzerinden eşzamanlı çift akış okuma, stdin doğrulama ve iptal/temizlik hook'u.
+    """Asyncio StreamReader üzerinden eşzamanlı çift akış okuma, stdin doğrulama, JSON ayrıştırma ve fail-closed temizlik.
 
-    Bu mock fonksiyonu mantıksal akış testleri içindir; çekirdek düzeyinde tepe RAM garantisi sunmaz.
+    S2L-07 Güvenlik ve Emniyet Tasarımı:
+    - Tüm akış (stdin doğrulama, çift akış okuma, timeout deadline, JSON ayrıştırma ve iptal akışı)
+      TEK bir try/except BaseException / finally fail-closed bloğu altındadır.
+    - JSON hatası (InvalidJsonResponseError, TrailingBytesError), stdout/stderr/stdin limit aşımı,
+      zaman aşımı (asyncio.TimeoutError) veya iptal (asyncio.CancelledError - BaseException)
+      durumlarında cleanup_hook KESİNLİKLE tetiklenir.
+    - Cleanup hook çağrısı başarısız olursa veya istisna fırlatırsa derhal
+      SmokeSystemdCleanupUnverifiedError (NO_SLOT_RELEASE) üretilir.
+    - Başarılı yürütmede cleanup_on_success=True ise temizlik hook'u çağrılarak
+      kaynakların deterministik GC/temizliği sağlanır.
+    - Bu mock fonksiyonu mantıksal stdio akışlarını modeller; StreamReader.feed_data tüm parçaları
+      belleğe beslediğinden Linux çekirdeği tepe RAM (peak RAM) tüketim kanıtı DEĞİLDİR.
     """
-    if simulate_cancel:
-        if cleanup_hook is not None:
-            cleanup_hook()
-        raise StdioCancellationError("Stdio I/O işlemi iptal edildi.")
-
-    if simulate_timeout:
-        if cleanup_hook is not None:
-            cleanup_hook()
-        raise StdioTimeoutError(f"Stdio I/O operasyonu zaman aşımına uğradı ({timeout_seconds}s bütçesi aşıldı).")
-
-    # Stdin doğrulaması
-    stdin_written = 0
-    if stdin_data is not None:
-        if not isinstance(stdin_data, (bytes, bytearray)):
-            raise SmokeSystemdStdioError("stdin_data bayt formatında olmalıdır.")
-        stdin_written = len(stdin_data)
-        if stdin_limit_bytes is not None:
-            if not isinstance(stdin_limit_bytes, int) or stdin_limit_bytes <= 0:
-                raise SmokeSystemdStdioError("stdin_limit_bytes pozitif bir tamsayı olmalıdır.")
-            if stdin_written > stdin_limit_bytes:
-                if cleanup_hook is not None:
-                    cleanup_hook()
-                raise StdinLimitExceededError(
-                    f"Stdin girdi sınırı ({stdin_limit_bytes} bayt) aşıldı ({stdin_written} bayt)."
-                )
-
-    stdout_reader = asyncio.StreamReader()
-    stderr_reader = asyncio.StreamReader()
-
-    for ch in stdout_chunks:
-        stdout_reader.feed_data(ch)
-    stdout_reader.feed_eof()
-
-    for ch in stderr_chunks:
-        stderr_reader.feed_data(ch)
-    stderr_reader.feed_eof()
-
+    execution_success = False
     try:
-        (stdout_bytes, _, total_stdout), (_, diag_bytes, total_stderr) = await asyncio.gather(
+        if simulate_cancel:
+            raise asyncio.CancelledError("Stdio I/O işlemi iptal edildi.")
+
+        if simulate_timeout:
+            raise asyncio.TimeoutError()
+
+        # 1. Stdin doğrulaması
+        stdin_written = 0
+        if stdin_data is not None:
+            if not isinstance(stdin_data, (bytes, bytearray)):
+                raise SmokeSystemdStdioError("stdin_data bayt formatında olmalıdır.")
+            stdin_written = len(stdin_data)
+            if stdin_limit_bytes is not None:
+                if not isinstance(stdin_limit_bytes, int) or stdin_limit_bytes <= 0:
+                    raise SmokeSystemdStdioError("stdin_limit_bytes pozitif bir tamsayı olmalıdır.")
+                if stdin_written > stdin_limit_bytes:
+                    raise StdinLimitExceededError(
+                        f"Stdin girdi sınırı ({stdin_limit_bytes} bayt) aşıldı ({stdin_written} bayt)."
+                    )
+
+        stdout_reader = asyncio.StreamReader()
+        stderr_reader = asyncio.StreamReader()
+
+        for ch in stdout_chunks:
+            stdout_reader.feed_data(ch)
+        stdout_reader.feed_eof()
+
+        for ch in stderr_chunks:
+            stderr_reader.feed_data(ch)
+        stderr_reader.feed_eof()
+
+        # 2. Eşzamanlı okuma ve gerçek wait_for / timeout deadline
+        gather_coro = asyncio.gather(
             async_read_bounded_stream(
                 stdout_reader,
                 limit_bytes=stdout_limit_bytes,
@@ -677,20 +703,52 @@ async def async_run_bounded_stdio_streams_mock(
                 is_stderr=True,
             ),
         )
-    except Exception:
+
+        (stdout_bytes, _, total_stdout), (_, diag_bytes, total_stderr) = await asyncio.wait_for(
+            gather_coro,
+            timeout=timeout_seconds,
+        )
+
+        # 3. Katı tek JSON çerçevesi doğrulaması (try bloğu içinde!)
+        parsed = parse_strict_single_json_frame(stdout_bytes)
+
+        execution_success = True
+        return BoundedStdioResult(
+            parsed_json=parsed,
+            stdout_bytes_read=total_stdout,
+            stderr_total_bytes=total_stderr,
+            stdin_bytes_written=stdin_written,
+            stderr_diagnostic=diag_bytes,
+            is_success=True,
+        )
+
+    except BaseException as exc:
+        # Hata durumunda cleanup hook fail-closed çağrılır
         if cleanup_hook is not None:
-            cleanup_hook()
+            try:
+                cleanup_hook()
+            except Exception as hook_exc:
+                raise SmokeSystemdCleanupUnverifiedError(
+                    f"Cleanup hook failed during error/cancellation handling: {hook_exc}"
+                ) from hook_exc
+
+        if isinstance(exc, asyncio.TimeoutError):
+            raise StdioTimeoutError(
+                f"Stdio I/O operasyonu zaman aşımına uğradı ({timeout_seconds}s bütçesi aşıldı)."
+            ) from exc
+        if isinstance(exc, asyncio.CancelledError):
+            raise StdioCancellationError("Stdio I/O işlemi iptal edildi.") from exc
         raise
 
-    parsed = parse_strict_single_json_frame(stdout_bytes)
-    return BoundedStdioResult(
-        parsed_json=parsed,
-        stdout_bytes_read=total_stdout,
-        stderr_total_bytes=total_stderr,
-        stdin_bytes_written=stdin_written,
-        stderr_diagnostic=diag_bytes,
-        is_success=True,
-    )
+    finally:
+        # Başarılı akış sonrası yapılandırılmış temizlik politikası
+        if execution_success and cleanup_on_success and cleanup_hook is not None:
+            try:
+                cleanup_hook()
+            except Exception as hook_exc:
+                raise SmokeSystemdCleanupUnverifiedError(
+                    f"Cleanup hook failed after successful execution: {hook_exc}"
+                ) from hook_exc
 
 
 # =============================================================================
@@ -779,6 +837,7 @@ class MockSystemdOperationsBackend(SystemdOperationsBackend):
         self.stop_responses: Dict[str, StopUnitResult] = {}
         self.vanish_after_stop: Set[str] = set()
         self.remain_active_after_stop: Set[str] = set()
+        self.intermediate_state_units: Dict[str, Tuple[str, str]] = {}
 
     def create_transient_service(
         self,
@@ -833,12 +892,20 @@ class MockSystemdOperationsBackend(SystemdOperationsBackend):
             if unit_name in self.remain_active_after_stop:
                 props.active_state = "active"
                 props.sub_state = "running"
+            elif unit_name in self.intermediate_state_units:
+                props.active_state, props.sub_state = self.intermediate_state_units[unit_name]
             else:
                 props.active_state = "inactive"
                 props.sub_state = "dead"
             if unit_name in self.vanish_after_stop:
                 del self.units[unit_name]
-            return StopUnitResult(success=True, unit_name=unit_name, job_path=f"/org/freedesktop/systemd1/job/{unit_name}")
+            return StopUnitResult(
+                success=True,
+                unit_name=unit_name,
+                job_path=f"/org/freedesktop/systemd1/job/{unit_name}",
+                job_completed=True,
+                job_result="done",
+            )
 
         raise SmokeSystemdNoSuchUnitError(f"NoSuchUnit: '{unit_name}' mevcut değil.")
 
@@ -1068,6 +1135,23 @@ class SmokeSystemdAdapter:
                 failure_reason=f"StopUnit job path missing or invalid: '{stop_res.job_path}'",
             )
 
+        # S2L-06: StopUnit job'unun tamamlandığı (job_completed ve job_result=="done") doğrulanmalıdır
+        if not stop_res.job_completed or stop_res.job_result != "done":
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state="unknown",
+                cgroup_events_populated=None,
+                is_authorized_path=True,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason=(
+                    f"StopUnit job is not verified as completed: "
+                    f"job_completed={stop_res.job_completed}, job_result='{stop_res.job_result}'"
+                ),
+            )
+
         # 3. Son-denetim: Post-stop unit durum kontrolü
         try:
             props_post = self.backend.query_unit_properties(unit_name)
@@ -1115,7 +1199,11 @@ class SmokeSystemdAdapter:
                 ),
             )
 
-        if props_post.active_state == "active" or props_post.sub_state == "running":
+        # S2L-06: Servis tamamen durmadan slot salınamaz.
+        # Onaylanmış son (terminal) durum çiftleri haricindeki tüm ara veya uyumsuz durumlar
+        # (activating, deactivating, reloading, dead/running uyumsuzlukları vb.) reddedilir.
+        current_state_pair = (props_post.active_state, props_post.sub_state)
+        if current_state_pair not in APPROVED_TERMINAL_STATES:
             return CleanupVerificationReport(
                 unit_name=unit_name,
                 cgroup_path=cgroup_path,
@@ -1126,8 +1214,9 @@ class SmokeSystemdAdapter:
                 slot_action=STATUS_NO_SLOT_RELEASE,
                 retry_allowed=False,
                 failure_reason=(
-                    f"Unit is still active/running after stop: "
-                    f"active_state='{props_post.active_state}', sub_state='{props_post.sub_state}'"
+                    f"Unit is not in an approved terminal state (still active/running after stop or intermediate): "
+                    f"active_state='{props_post.active_state}', sub_state='{props_post.sub_state}' "
+                    f"(expected one of {sorted(APPROVED_TERMINAL_STATES)})"
                 ),
             )
 
