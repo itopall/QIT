@@ -45,6 +45,10 @@ if str(REPO_ROOT) not in sys.path:
 
 from qit_solver.constants import ADAPTIVE_LNS_MATCHED_SOLVER_ID, CP_SAT_SOLVER_ID
 from qit_solver.p6_s5_generator import compute_problem_sha256, make_cra_two_axis_problem
+from qit_solver.smoke_resource_guard import (
+    SmokeResourceGuardError,
+    validate_server_execution_guard,
+)
 
 # --- Sabit çift (G5, G8) -----------------------------------------------------
 SMOKE_N_TASKS = 20
@@ -102,7 +106,7 @@ class SmokeAuthorizationError(PermissionError):
     """Smoke için açık, ayrı insan onayı yok (G0)."""
 
 
-class SmokeGateError(RuntimeError):
+class SmokeGateError(SmokeResourceGuardError, RuntimeError):
     """Ön-kapı (G1–G8) ihlali; hiçbir istek gönderilmedi."""
 
 
@@ -383,6 +387,7 @@ def start_isolated_smoke_uvicorn_server(
     tcp_probe_fn: Optional[Callable[[str, int, float], bool]] = None,
     diagnostics_collector: Optional[Dict[str, Any]] = None,
     worker_memory_mb: Optional[int] = None,
+    cgroup_adapter: Optional[Any] = None,
 ) -> Generator[Optional[str], None, None]:
     """127.0.0.1 üzerinde tek worker Uvicorn sunucusunu HTTP /health çağırmadan başlatır.
 
@@ -420,23 +425,14 @@ def start_isolated_smoke_uvicorn_server(
             f"çalıştırılabilir; dış ağ veya alternatif host '{host}' reddedildi."
         )
 
-    # S2I-01 fail-closed: Uvicorn RLIMIT_AS ile worker bellek sınırı eşleşmeli ve 512 MiB sınırını aşmamalıdır.
-    # 1152 MiB adayı PREPARATION_ONLY_NOT_INTEGRATED durumundadır; işlem başlatılmadan önce reddedilir.
-    expected_worker_mb = rlimit_as_bytes // (1024 * 1024)
-    actual_worker_mb = worker_memory_mb if worker_memory_mb is not None else expected_worker_mb
+    # S2I-01 / S2-j fail-closed: Ortak bellek kapısı doğrulayıcısı (tek kanonik kontrol)
+    try:
+        validate_server_execution_guard(rlimit_as_bytes, worker_memory_mb)
+    except SmokeResourceGuardError as exc:
+        raise SmokeGateError(f"S2I-01 fail-closed: {exc}") from exc
 
-    if actual_worker_mb != expected_worker_mb:
-        raise SmokeGateError(
-            f"S2I-01 fail-closed: Bellek sınırı uyumsuzluğu: Uvicorn RLIMIT_AS ({expected_worker_mb} MiB) "
-            f"ile Worker ({actual_worker_mb} MiB) eşleşmiyor; işlem başlatılmadan reddedildi."
-        )
-
-    if actual_worker_mb != 512 or rlimit_as_bytes != RLIMIT_AS_BYTES:
-        raise SmokeGateError(
-            f"S2I-01 fail-closed: 1152 MiB aday profili PREPARATION_ONLY_NOT_INTEGRATED durumundadır; "
-            f"mevcut 512 MiB çalışma sınırı aşılamaz ({actual_worker_mb} MiB talep edildi). "
-            "İşlem başlatılmadan fail-closed reddedildi."
-        )
+    if cgroup_adapter is not None:
+        cgroup_adapter.setup()
 
     if worktree_root is None:
         worktree_root = REPO_ROOT
@@ -448,7 +444,7 @@ def start_isolated_smoke_uvicorn_server(
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(worktree_root) + ":" + env.get("PYTHONPATH", "")
-    worker_mem = actual_worker_mb
+    worker_mem = worker_memory_mb if worker_memory_mb is not None else (rlimit_as_bytes // (1024 * 1024))
     env["QIT_HTTP_SOLVER_MEMORY_MB"] = str(worker_mem)
     env["QIT_HTTP_SOLVER_MAX_ACTIVE"] = "1"
 
@@ -493,6 +489,11 @@ def start_isolated_smoke_uvicorn_server(
         )
     except Exception as exc:
         sys.stderr.write(f"[FAIL-CLOSED] Uvicorn alt-süreci başlatılamadı: {exc}\n")
+        if cgroup_adapter is not None:
+            try:
+                cgroup_adapter.teardown()
+            except Exception:
+                pass
         if stderr_file is not None:
             try:
                 stderr_file.close()
@@ -504,6 +505,35 @@ def start_isolated_smoke_uvicorn_server(
             diagnostics_collector.update(err_diag)
         yield None
         return
+
+    if cgroup_adapter is not None:
+        try:
+            cgroup_adapter.attach_pid(proc.pid)
+        except Exception as exc:
+            sys.stderr.write(f"[FAIL-CLOSED] PID cgroup'a eklenemedi: {exc}\n")
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except Exception:
+                if proc.poll() is None:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+            try:
+                cgroup_adapter.teardown()
+            except Exception:
+                pass
+            if stderr_file is not None:
+                try:
+                    stderr_file.close()
+                except Exception:
+                    pass
+            err_diag = {"early_crash": True, "stderr_tail": f"cgroup_attach_failed: {exc}"}
+            LAST_STARTUP_DIAGNOSTICS.update(err_diag)
+            if diagnostics_collector is not None:
+                diagnostics_collector.update(err_diag)
+            yield None
+            return
 
     base_url = f"http://{host}:{port}"
     ready = False
@@ -563,6 +593,11 @@ def start_isolated_smoke_uvicorn_server(
         else:
             yield base_url
     finally:
+        if cgroup_adapter is not None:
+            try:
+                cgroup_adapter.teardown()
+            except Exception:
+                pass
         # S2I-02: Süreç grubu temizliği (killpg).
         # UYARI VE KISITLAMALAR:
         # 1. cgroup isolation not implemented: Bu aşamada gerçek leaf cgroup uygulaması yoktur.
