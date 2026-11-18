@@ -45,6 +45,15 @@ if str(REPO_ROOT) not in sys.path:
 
 from qit_solver.constants import ADAPTIVE_LNS_MATCHED_SOLVER_ID, CP_SAT_SOLVER_ID
 from qit_solver.p6_s5_generator import compute_problem_sha256, make_cra_two_axis_problem
+from qit_solver.smoke_cgroup_adapter import (
+    SmokeCgroupAtomicIsolationError,
+    SmokeCgroupExecutionBlockedError,
+    SmokeCgroupTeardownError,
+)
+from qit_solver.smoke_resource_guard import (
+    SmokeResourceGuardError,
+    validate_server_execution_guard,
+)
 
 # --- Sabit çift (G5, G8) -----------------------------------------------------
 SMOKE_N_TASKS = 20
@@ -102,7 +111,7 @@ class SmokeAuthorizationError(PermissionError):
     """Smoke için açık, ayrı insan onayı yok (G0)."""
 
 
-class SmokeGateError(RuntimeError):
+class SmokeGateError(SmokeResourceGuardError, RuntimeError):
     """Ön-kapı (G1–G8) ihlali; hiçbir istek gönderilmedi."""
 
 
@@ -383,6 +392,7 @@ def start_isolated_smoke_uvicorn_server(
     tcp_probe_fn: Optional[Callable[[str, int, float], bool]] = None,
     diagnostics_collector: Optional[Dict[str, Any]] = None,
     worker_memory_mb: Optional[int] = None,
+    cgroup_adapter: Optional[Any] = None,
 ) -> Generator[Optional[str], None, None]:
     """127.0.0.1 üzerinde tek worker Uvicorn sunucusunu HTTP /health çağırmadan başlatır.
 
@@ -420,95 +430,32 @@ def start_isolated_smoke_uvicorn_server(
             f"çalıştırılabilir; dış ağ veya alternatif host '{host}' reddedildi."
         )
 
-    # S2I-01 fail-closed: Uvicorn RLIMIT_AS ile worker bellek sınırı eşleşmeli ve 512 MiB sınırını aşmamalıdır.
-    # 1152 MiB adayı PREPARATION_ONLY_NOT_INTEGRATED durumundadır; işlem başlatılmadan önce reddedilir.
-    expected_worker_mb = rlimit_as_bytes // (1024 * 1024)
-    actual_worker_mb = worker_memory_mb if worker_memory_mb is not None else expected_worker_mb
+    # S2I-01 / S2-j fail-closed: Ortak bellek kapısı doğrulayıcısı (tek kanonik kontrol)
+    try:
+        validate_server_execution_guard(rlimit_as_bytes, worker_memory_mb)
+    except SmokeResourceGuardError as exc:
+        raise SmokeGateError(f"S2I-01 fail-closed: {exc}") from exc
 
-    if actual_worker_mb != expected_worker_mb:
-        raise SmokeGateError(
-            f"S2I-01 fail-closed: Bellek sınırı uyumsuzluğu: Uvicorn RLIMIT_AS ({expected_worker_mb} MiB) "
-            f"ile Worker ({actual_worker_mb} MiB) eşleşmiyor; işlem başlatılmadan reddedildi."
+    if cgroup_adapter is not None:
+        # S2J-06 fail-closed: Gerçek sunucu başlatma yolunda (production Popen)
+        # cgroup adaptörü kullanımı kesin olarak engellenmiştir.
+        # Sahte simülasyon / mock backend verilse dahi gerçek bir alt-sürecin
+        # cgroup korumasız başlatılmasına izin verilmez (fail-closed).
+        raise SmokeCgroupExecutionBlockedError(
+            "Cgroup adaptörü bu aşamada yalnızca bağımsız modelleme ve simülasyon "
+            "amaçlıdır; gerçek sunucu başlatma yolunda (start_isolated_smoke_uvicorn_server) "
+            "kullanılması engellenmiştir (fail-closed S2J-06). Gerçek cgroup izolasyonu için "
+            "pre-exec atomik yerleştirme (örn. systemd-run --user --scope) onaylanana kadar "
+            "sunucu başlatma yoluna cgroup adaptörü bağlanamaz."
         )
 
-    if actual_worker_mb != 512 or rlimit_as_bytes != RLIMIT_AS_BYTES:
-        raise SmokeGateError(
-            f"S2I-01 fail-closed: 1152 MiB aday profili PREPARATION_ONLY_NOT_INTEGRATED durumundadır; "
-            f"mevcut 512 MiB çalışma sınırı aşılamaz ({actual_worker_mb} MiB talep edildi). "
-            "İşlem başlatılmadan fail-closed reddedildi."
-        )
-
-    if worktree_root is None:
-        worktree_root = REPO_ROOT
-
-    if port is None:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.bind((host, 0))
-            port = s.getsockname()[1]
-
-    env = os.environ.copy()
-    env["PYTHONPATH"] = str(worktree_root) + ":" + env.get("PYTHONPATH", "")
-    worker_mem = actual_worker_mb
-    env["QIT_HTTP_SOLVER_MEMORY_MB"] = str(worker_mem)
-    env["QIT_HTTP_SOLVER_MAX_ACTIVE"] = "1"
-
-    def _set_rlimit():
-        try:
-            import resource
-            resource.setrlimit(resource.RLIMIT_AS, (rlimit_as_bytes, rlimit_as_bytes))
-        except Exception as exc:
-            sys.stderr.write(f"[FAIL-CLOSED G3] RLIMIT_AS {rlimit_as_bytes} uygulanamadı: {exc}\n")
-            sys.stderr.flush()
-            raise RuntimeError(f"RLIMIT_AS {rlimit_as_bytes} uygulanamadı: {exc}") from exc
-
-    effective_preexec = rlimit_setter or _set_rlimit
-
+    cgroup_setup_done = False
+    proc = None
     stderr_file = None
-    try:
-        stderr_file = tempfile.TemporaryFile(mode="w+b")
-    except Exception:
-        stderr_file = None
-
-    try:
-        proc = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "uvicorn",
-                "qit_solver.api:app",
-                "--host",
-                host,
-                "--port",
-                str(port),
-                "--workers",
-                "1",
-                "--log-level",
-                "warning",
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=stderr_file if stderr_file is not None else subprocess.DEVNULL,
-            env=env,
-            preexec_fn=effective_preexec,
-            start_new_session=True,
-        )
-    except Exception as exc:
-        sys.stderr.write(f"[FAIL-CLOSED] Uvicorn alt-süreci başlatılamadı: {exc}\n")
-        if stderr_file is not None:
-            try:
-                stderr_file.close()
-            except Exception:
-                pass
-        err_diag = {"early_crash": True, "stderr_tail": str(exc)}
-        LAST_STARTUP_DIAGNOSTICS.update(err_diag)
-        if diagnostics_collector is not None:
-            diagnostics_collector.update(err_diag)
-        yield None
-        return
-
-    base_url = f"http://{host}:{port}"
     ready = False
     early_crash = False
-    deadline = time.monotonic() + startup_timeout_sec
+    start_time = time.monotonic()
+    deadline = start_time + startup_timeout_sec
 
     def _default_probe(h: str, p: int, to: float) -> bool:
         try:
@@ -520,7 +467,7 @@ def start_isolated_smoke_uvicorn_server(
     probe = tcp_probe_fn or _default_probe
 
     def _collect_diagnostics(is_ready: bool, is_crashed: bool):
-        exit_code = proc.poll()
+        exit_code = proc.poll() if proc is not None else None
         stderr_tail = ""
         if stderr_file is not None:
             try:
@@ -533,7 +480,7 @@ def start_isolated_smoke_uvicorn_server(
                 stderr_tail = raw_bytes.decode("utf-8", errors="replace").strip()
             except Exception:
                 stderr_tail = ""
-        elapsed = round(time.monotonic() - (deadline - startup_timeout_sec), 3)
+        elapsed = round(time.monotonic() - start_time, 3)
         collected = {
             "exit_code": exit_code,
             "ready": is_ready,
@@ -547,9 +494,90 @@ def start_isolated_smoke_uvicorn_server(
             diagnostics_collector.update(collected)
 
     try:
+        # S2J-03: Kurulumdan itibaren tüm akış dış try/finally altındadır
+        if cgroup_adapter is not None:
+            cgroup_adapter.setup()
+            cgroup_setup_done = True
+
+        if worktree_root is None:
+            worktree_root = REPO_ROOT
+
+        if port is None:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.bind((host, 0))
+                port = s.getsockname()[1]
+
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(worktree_root) + ":" + env.get("PYTHONPATH", "")
+        worker_mem = worker_memory_mb if worker_memory_mb is not None else (rlimit_as_bytes // (1024 * 1024))
+        env["QIT_HTTP_SOLVER_MEMORY_MB"] = str(worker_mem)
+        env["QIT_HTTP_SOLVER_MAX_ACTIVE"] = "1"
+
+        def _set_rlimit():
+            try:
+                import resource
+                resource.setrlimit(resource.RLIMIT_AS, (rlimit_as_bytes, rlimit_as_bytes))
+            except Exception as exc:
+                sys.stderr.write(f"[FAIL-CLOSED G3] RLIMIT_AS {rlimit_as_bytes} uygulanamadı: {exc}\n")
+                sys.stderr.flush()
+                raise RuntimeError(f"RLIMIT_AS {rlimit_as_bytes} uygulanamadı: {exc}") from exc
+
+        effective_preexec = rlimit_setter or _set_rlimit
+
+        try:
+            stderr_file = tempfile.TemporaryFile(mode="w+b")
+        except Exception:
+            stderr_file = None
+
+        try:
+            proc = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "uvicorn",
+                    "qit_solver.api:app",
+                    "--host",
+                    host,
+                    "--port",
+                    str(port),
+                    "--workers",
+                    "1",
+                    "--log-level",
+                    "warning",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=stderr_file if stderr_file is not None else subprocess.DEVNULL,
+                env=env,
+                preexec_fn=effective_preexec,
+                start_new_session=True,
+            )
+        except Exception as exc:
+            sys.stderr.write(f"[FAIL-CLOSED] Uvicorn alt-süreci başlatılamadı: {exc}\n")
+            early_crash = True
+            err_diag = {"early_crash": True, "stderr_tail": str(exc)}
+            LAST_STARTUP_DIAGNOSTICS.update(err_diag)
+            if diagnostics_collector is not None:
+                diagnostics_collector.update(err_diag)
+            yield None
+            return
+
+        if cgroup_adapter is not None:
+            try:
+                cgroup_adapter.attach_pid(proc.pid)
+            except Exception as exc:
+                sys.stderr.write(f"[FAIL-CLOSED] PID cgroup'a eklenemedi: {exc}\n")
+                early_crash = True
+                err_diag = {"early_crash": True, "stderr_tail": f"cgroup_attach_failed: {exc}"}
+                LAST_STARTUP_DIAGNOSTICS.update(err_diag)
+                if diagnostics_collector is not None:
+                    diagnostics_collector.update(err_diag)
+                yield None
+                return
+
+        base_url = f"http://{host}:{port}"
+
         while time.monotonic() < deadline:
             if proc.poll() is not None:
-                # Alt-süreç erken çöktü
                 early_crash = True
                 break
             if probe(host, port, 0.2):
@@ -563,55 +591,60 @@ def start_isolated_smoke_uvicorn_server(
         else:
             yield base_url
     finally:
-        # S2I-02: Süreç grubu temizliği (killpg).
-        # UYARI VE KISITLAMALAR:
-        # 1. cgroup isolation not implemented: Bu aşamada gerçek leaf cgroup uygulaması yoktur.
-        # 2. full descendant cleanup not proven: HTTP worker alt-süreci 'start_new_session=True'
-        #    ile ayrı PGID kullanabildiğinden, Uvicorn liderinin PGID'sine killpg göndermek
-        #    bağımsız worker PGID'lerini kapsamaz; tüm torunların temizlendiği kanıtlanmamıştır.
-        # 3. Lider süreç erken çıkmış (proc.poll() is not None) olsa bile süreç grubunda
-        #    kalan torun süreçlerin sonlandırılması için os.killpg çağrılmalıdır.
+        # S2I-02: Süreç grubu temizliği (killpg)
+        if proc is not None:
+            # Aşama 1: SIGTERM
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            except Exception:
+                if proc.poll() is None:
+                    try:
+                        proc.terminate()
+                    except Exception:
+                        pass
 
-        # Aşama 1: SIGTERM
-        try:
-            os.killpg(proc.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        except Exception:
-            if proc.poll() is None:
-                try:
-                    proc.terminate()
-                except Exception:
-                    pass
+            try:
+                proc.wait(timeout=3.0)
+            except (subprocess.TimeoutExpired, Exception):
+                pass
 
-        try:
-            proc.wait(timeout=3.0)
-        except (subprocess.TimeoutExpired, Exception):
-            pass
+            # Aşama 2: SIGKILL (Lider erken çıksa bile grupta kalan süreçler için denenir)
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            except Exception:
+                if proc.poll() is None:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
 
-        # Aşama 2: SIGKILL (Lider erken çıksa bile grupta kalan süreçler için denenir)
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        except Exception:
-            if proc.poll() is None:
-                try:
-                    proc.kill()
-                except Exception:
-                    pass
+            try:
+                proc.wait(timeout=2.0)
+            except Exception:
+                pass
 
-        try:
-            proc.wait(timeout=2.0)
-        except Exception:
-            pass
+            _collect_diagnostics(is_ready=ready, is_crashed=early_crash)
 
-        _collect_diagnostics(is_ready=ready, is_crashed=early_crash)
         if stderr_file is not None:
             try:
                 stderr_file.close()
             except Exception:
                 pass
+
+        # S2J-01 & S2J-03: Yaprak cgroup temizliği (hata gizlenmez)
+        if cgroup_adapter is not None and cgroup_setup_done:
+            try:
+                cgroup_adapter.teardown()
+            except SmokeCgroupTeardownError as td_err:
+                td_diag = {"cgroup_teardown_error": str(td_err)}
+                LAST_STARTUP_DIAGNOSTICS.update(td_diag)
+                if diagnostics_collector is not None:
+                    diagnostics_collector.update(td_diag)
+                raise
 
 
 _CANONICAL_SMOKE_UVICORN_SERVER = start_isolated_smoke_uvicorn_server
