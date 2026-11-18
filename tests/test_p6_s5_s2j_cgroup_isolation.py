@@ -38,6 +38,7 @@ from qit_solver.smoke_cgroup_adapter import (
     SmokeCgroupTeardownError,
     SmokeCgroupV2Adapter,
     SmokeProcessCpuWatchdog,
+    simulate_cgroup_server_lifecycle,
 )
 from qit_solver.smoke_resource_guard import (
     CANDIDATE_SMOKE_MEMORY_MIB,
@@ -385,14 +386,14 @@ def test_smoke_process_cpu_watchdog_model():
 
 
 # =============================================================================
-# 8. Uvicorn Sunucusu ve Cgroup Adaptörü Entegrasyonu (Dependency Injection)
+# 8. Cgroup Adaptörü Simülasyon Ömrü ve Uvicorn Sunucusu Güvenlik Kapısı (S2J-06)
 # =============================================================================
 
-def test_uvicorn_server_with_cgroup_adapter_dependency_injection():
-    """Uvicorn sunucusu bağımlılık enjeksiyonu ile verilen cgroup adaptörünü yönetir."""
+def test_uvicorn_server_blocks_cgroup_adapter_fail_closed_even_with_mock_backend():
+    """S2J-06: start_isolated_smoke_uvicorn_server mock backend verilse dahi cgroup_adapter'ı reddeder; Popen çağrılmaz."""
     parent = Path("/sys/fs/cgroup/user.slice")
     config = SmokeCgroupConfig(
-        leaf_name="smoke-server-cgroup",
+        leaf_name="smoke-server-cgroup-mock-blocked",
         parent_cgroup_path=parent,
         memory_max_bytes=512 * MIB,
         pids_max=8,
@@ -400,42 +401,45 @@ def test_uvicorn_server_with_cgroup_adapter_dependency_injection():
     backend = MockCgroupOperationsBackend(delegated_controllers=["memory", "pids"])
     adapter = SmokeCgroupV2Adapter(config, backend=backend)
 
-    fake_proc = MagicMock()
-    fake_proc.pid = 44444
-    is_stopped = False
+    with patch("subprocess.Popen") as mock_popen:
+        with pytest.raises(SmokeCgroupExecutionBlockedError) as exc_info:
+            with start_isolated_smoke_uvicorn_server(
+                port=8092,
+                cgroup_adapter=adapter,
+            ):
+                pass
 
-    def mock_poll():
-        return 0 if is_stopped else None
-
-    fake_proc.poll.side_effect = mock_poll
-
-    def mock_killpg_action(pid, sig):
-        nonlocal is_stopped
-        is_stopped = True
-
-    with patch("subprocess.Popen", return_value=fake_proc) as mock_popen, \
-         patch("os.killpg", side_effect=mock_killpg_action), \
-         patch("socket.socket") as mock_sock:
-
-        mock_sock.return_value.__enter__.return_value.getsockname.return_value = ("127.0.0.1", 8092)
-
-        with start_isolated_smoke_uvicorn_server(
-            port=8092,
-            startup_timeout_sec=0.2,
-            tcp_probe_fn=lambda *a: True,
-            cgroup_adapter=adapter,
-        ) as base_url:
-            assert base_url == "http://127.0.0.1:8092"
-            # Cgroup leaf kurulmuş ve PID eklenmiş olmalıdır
-            assert adapter.is_setup is True
-            assert 44444 in adapter.attached_pids
-
-        # Sunucu kapandığında cgroup teardown edilmiş olmalıdır
-        assert adapter.is_torn_down is True
+        # Popen kesinlikle ÇAĞRILMAMIŞTIR; gerçek alt-süreç başlatılması engellenmiştir
+        assert not mock_popen.called
+        assert "S2J-06" in str(exc_info.value)
+        assert "gerçek sunucu başlatma yolunda" in str(exc_info.value)
 
 
-def test_uvicorn_server_cgroup_setup_failure_aborts_before_popen():
-    """Cgroup adaptörünün setup() aşamasında başarısız olması durumunda Popen kesinlikle çağrılmaz."""
+def test_simulate_cgroup_server_lifecycle_pure_mock():
+    """S2J-06: Saf bellek-içi simülasyon yardımcısı ile cgroup ömür döngüsü (setup -> attach -> teardown) doğrulanır."""
+    parent = Path("/sys/fs/cgroup/user.slice")
+    config = SmokeCgroupConfig(
+        leaf_name="smoke-server-cgroup-sim",
+        parent_cgroup_path=parent,
+        memory_max_bytes=512 * MIB,
+        pids_max=8,
+    )
+    backend = MockCgroupOperationsBackend(delegated_controllers=["memory", "pids"])
+    adapter = SmokeCgroupV2Adapter(config, backend=backend)
+
+    with simulate_cgroup_server_lifecycle(adapter, simulated_pid=44444) as state:
+        assert state["simulated_pid"] == 44444
+        assert adapter.is_setup is True
+        assert 44444 in adapter.attached_pids
+        assert 44444 in backend.read_procs(adapter.leaf_path)
+
+    # Simülasyon bittiğinde teardown tamamlanmış ve dizin kaldırılmış olmalıdır
+    assert adapter.is_torn_down is True
+    assert adapter.leaf_path in backend.removed_dirs
+
+
+def test_simulate_cgroup_server_lifecycle_setup_failure_aborts():
+    """Cgroup adaptörünün setup() aşamasında başarısız olması durumunda simülasyon hata fırlatır."""
     parent = Path("/sys/fs/cgroup/user.slice")
     config = SmokeCgroupConfig(
         leaf_name="smoke-failing-cgroup",
@@ -447,13 +451,9 @@ def test_uvicorn_server_cgroup_setup_failure_aborts_before_popen():
     backend = MockCgroupOperationsBackend(delegated_controllers=[])
     adapter = SmokeCgroupV2Adapter(config, backend=backend)
 
-    with patch("subprocess.Popen") as mock_popen:
-        with pytest.raises(SmokeCgroupSetupError):
-            with start_isolated_smoke_uvicorn_server(
-                cgroup_adapter=adapter,
-            ):
-                pass
-        assert not mock_popen.called
+    with pytest.raises(SmokeCgroupSetupError):
+        with simulate_cgroup_server_lifecycle(adapter):
+            pass
 
 
 # =============================================================================
@@ -508,11 +508,11 @@ def test_golden_problem_digest_and_immutable_evidence_preserved():
 
 
 # =============================================================================
-# 10. S2J-01: Teardown Hata Yönetimi ve İdempotent Retry Güvencesi
+# 10. S2J-01 & S2J-05: Teardown Hata Yönetimi, Yaşayan Süreç Koruması ve İdempotent Retry
 # =============================================================================
 
-def test_teardown_kill_failure_raises_and_preserves_retry_state():
-    """cgroup.kill hatasında teardown_errors gizlenmez, is_torn_down False kalır ve retry mümkündür."""
+def test_teardown_kill_failure_does_not_remove_cgroup_dir_and_preserves_retry():
+    """S2J-05: cgroup.kill hatasında remove_cgroup_dir çağrılmaz, leaf dizini korunur ve retry mümkündür."""
     parent = Path("/sys/fs/cgroup/user.slice")
     config = SmokeCgroupConfig(
         leaf_name="smoke-leaf-td-kill-fail",
@@ -526,20 +526,65 @@ def test_teardown_kill_failure_raises_and_preserves_retry_state():
     )
     adapter = SmokeCgroupV2Adapter(config, backend=backend)
     adapter.setup()
+    adapter.attach_pid(12345)
 
     # kill başarısız olunca SmokeCgroupTeardownError fırlatılmalı
     with pytest.raises(SmokeCgroupTeardownError) as exc_info:
         adapter.teardown()
-    assert "Yaprak cgroup temizliği başarısız oldu" in str(exc_info.value)
-    assert "kill:" in str(exc_info.value)
-    # Temizlik tamamlanamadığı için is_torn_down False olmalıdır
+
+    assert "Yaprak cgroup temizliği başarısız" in str(exc_info.value)
+    assert "cgroup.kill başarısız oldu" in str(exc_info.value)
+    # S2J-05: kill başarısızsa ASLA remove çağrılmaz, dizin silinmez
+    assert adapter.leaf_path not in backend.removed_dirs
     assert adapter.is_torn_down is False
+    # Yaşayan süreç cgroup içinde kalmaya devam etmelidir
+    assert 12345 in backend.procs_map[adapter.leaf_path]
 
     # Hata giderildiğinde idempotent retry çağrısı başarılı olmalıdır
     backend.fail_on_kill = False
     adapter.teardown()
     assert adapter.is_torn_down is True
     assert adapter.leaf_path in backend.removed_dirs
+    assert adapter.leaf_path not in backend.procs_map
+
+
+def test_teardown_populated_leaf_with_surviving_pids_blocks_rmdir():
+    """S2J-05: kill sonrası yaprakta yaşayan PID varsa (populated leaf) remove_cgroup_dir çağrılmaz."""
+    parent = Path("/sys/fs/cgroup/user.slice")
+    config = SmokeCgroupConfig(
+        leaf_name="smoke-leaf-td-surviving",
+        parent_cgroup_path=parent,
+        memory_max_bytes=512 * MIB,
+        pids_max=8,
+    )
+    backend = MockCgroupOperationsBackend(delegated_controllers=["memory", "pids"])
+    adapter = SmokeCgroupV2Adapter(config, backend=backend)
+    adapter.setup()
+    adapter.attach_pid(77777)
+
+    # kill simülasyonunu atlatmış yaşayan süreç simüle et
+    backend.kill_cgroup = lambda path: None  # kill çalıştı ama süreç temizlenmedi
+
+    with pytest.raises(SmokeCgroupTeardownError) as exc_info:
+        adapter.teardown()
+
+    assert "yaşayan süreçler var" in str(exc_info.value)
+    assert "77777" in str(exc_info.value)
+    assert adapter.leaf_path not in backend.removed_dirs
+    assert adapter.is_torn_down is False
+
+
+def test_mock_backend_remove_cgroup_dir_raises_ebusy_if_procs_remain():
+    """S2J-05: MockCgroupOperationsBackend gerçek Linux çekirdek EBUSY davranışını simüle eder."""
+    backend = MockCgroupOperationsBackend()
+    leaf = Path("/sys/fs/cgroup/user.slice/test-ebusy")
+    backend.create_cgroup_dir(leaf)
+    backend.write_control_file(leaf / "cgroup.procs", "9999")
+
+    with pytest.raises(OSError) as exc_info:
+        backend.remove_cgroup_dir(leaf)
+    assert "EBUSY" in str(exc_info.value)
+    assert "9999" in str(exc_info.value)
 
 
 def test_teardown_remove_dir_failure_raises_and_preserves_retry_state():
@@ -571,48 +616,12 @@ def test_teardown_remove_dir_failure_raises_and_preserves_retry_state():
     assert adapter.leaf_path in backend.removed_dirs
 
 
-def test_uvicorn_server_surfaces_cgroup_teardown_error():
-    """Uvicorn sunucusu kapanırken cgroup teardown hatası olursa gizlenmez ve tanılamaya kaydedilir."""
-    parent = Path("/sys/fs/cgroup/user.slice")
-    config = SmokeCgroupConfig(
-        leaf_name="smoke-server-td-fail",
-        parent_cgroup_path=parent,
-        memory_max_bytes=512 * MIB,
-        pids_max=8,
-    )
-    backend = MockCgroupOperationsBackend(
-        delegated_controllers=["memory", "pids"],
-        fail_on_remove=True,
-    )
-    adapter = SmokeCgroupV2Adapter(config, backend=backend)
-    fake_proc = MagicMock()
-    fake_proc.pid = 55555
-    fake_proc.poll.return_value = 0
-
-    collector = {}
-    with patch("subprocess.Popen", return_value=fake_proc), \
-         patch("os.killpg"), \
-         pytest.raises(SmokeCgroupTeardownError) as exc_info:
-        with start_isolated_smoke_uvicorn_server(
-            port=8093,
-            startup_timeout_sec=0.2,
-            tcp_probe_fn=lambda *a: True,
-            diagnostics_collector=collector,
-            cgroup_adapter=adapter,
-        ):
-            pass
-
-    assert "Yaprak cgroup temizliği başarısız oldu" in str(exc_info.value)
-    assert "cgroup_teardown_error" in collector
-    assert "remove_dir:" in collector["cgroup_teardown_error"]
-
-
 # =============================================================================
-# 11. S2J-02: Atomik Pre-Exec İzolasyon Eksikliği ve Gerçek Yol Engellemesi
+# 11. S2J-02 & S2J-06: Atomik İzolasyon Eksikliği ve Gerçek Başlatma Yolu Koruması
 # =============================================================================
 
-def test_real_or_inert_cgroup_adapter_blocked_by_atomic_isolation_guard():
-    """Gerçek veya eylemsiz cgroup backend'i atomik pre-exec izolasyon sağlayamadığından Popen öncesi engellenir."""
+def test_real_or_inert_cgroup_adapter_blocked_by_execution_guard():
+    """Gerçek veya eylemsiz cgroup backend'i atomik izolasyon yokluğu ve S2J-06 gereği Popen öncesi engellenir."""
     parent = Path("/sys/fs/cgroup/user.slice")
     config = SmokeCgroupConfig(
         leaf_name="smoke-leaf-inert",
@@ -620,12 +629,11 @@ def test_real_or_inert_cgroup_adapter_blocked_by_atomic_isolation_guard():
         memory_max_bytes=512 * MIB,
         pids_max=8,
     )
-    # Inert backend: is_simulation False'tur (gerçek işletim sistemi yolu temsilcisi)
     backend = InertCgroupOperationsBackend()
     adapter = SmokeCgroupV2Adapter(config, backend=backend)
 
     with patch("subprocess.Popen") as mock_popen:
-        with pytest.raises(SmokeCgroupAtomicIsolationError) as exc_info:
+        with pytest.raises(SmokeCgroupExecutionBlockedError) as exc_info:
             with start_isolated_smoke_uvicorn_server(
                 port=8094,
                 cgroup_adapter=adapter,
@@ -633,8 +641,7 @@ def test_real_or_inert_cgroup_adapter_blocked_by_atomic_isolation_guard():
                 pass
         # Popen kesinlikle ÇAĞRILMAMIŞTIR
         assert not mock_popen.called
-        assert "Süreç başlamadan önce atomik izolasyon sağlanamadı" in str(exc_info.value)
-        assert "post-Popen attach_pid" in str(exc_info.value)
+        assert "S2J-06" in str(exc_info.value)
 
 
 def test_adapter_supports_atomic_pre_exec_isolation_property():
@@ -652,10 +659,10 @@ def test_adapter_supports_atomic_pre_exec_isolation_property():
 
 
 # =============================================================================
-# 12. S2J-03: Setup Sonrası Popen Öncesi Hatalarda Dış Try/Finally Temizliği
+# 12. S2J-03: Setup Sonrası Hatalarda Simülasyon Temizliği ve Hata Görünürlüğü
 # =============================================================================
 
-def test_uvicorn_server_pre_popen_socket_bind_failure_triggers_cgroup_teardown():
+def test_simulate_cgroup_server_lifecycle_bind_failure_triggers_teardown():
     """Socket bind hatası oluştuğunda setup edilmiş cgroup yaprağı dış try/finally ile temizlenir."""
     parent = Path("/sys/fs/cgroup/user.slice")
     config = SmokeCgroupConfig(
@@ -667,27 +674,21 @@ def test_uvicorn_server_pre_popen_socket_bind_failure_triggers_cgroup_teardown()
     backend = MockCgroupOperationsBackend(delegated_controllers=["memory", "pids"])
     adapter = SmokeCgroupV2Adapter(config, backend=backend)
 
-    with patch("subprocess.Popen") as mock_popen, \
-         patch("socket.socket") as mock_sock:
-        mock_sock.return_value.__enter__.return_value.bind.side_effect = OSError("Address already in use")
+    with pytest.raises(OSError) as exc_info:
+        with simulate_cgroup_server_lifecycle(
+            adapter,
+            simulate_bind_failure=True,
+        ):
+            pass
 
-        with pytest.raises(OSError) as exc_info:
-            with start_isolated_smoke_uvicorn_server(
-                port=None,  # Dinamik port ataması sırasında bind çağrılacak
-                cgroup_adapter=adapter,
-            ):
-                pass
-
-        assert "Address already in use" in str(exc_info.value)
-        # Popen asla çağrılmadı
-        assert not mock_popen.called
-        # Kurulmuş olan cgroup yaprağı teardown edildi
-        assert adapter.leaf_path in backend.removed_dirs
-        assert adapter.is_torn_down is True
+    assert "Simulated socket bind failure" in str(exc_info.value)
+    # Kurulmuş olan cgroup yaprağı teardown edildi
+    assert adapter.leaf_path in backend.removed_dirs
+    assert adapter.is_torn_down is True
 
 
-def test_uvicorn_server_pre_popen_tempfile_failure_triggers_cgroup_teardown():
-    """TemporaryFile oluşturma hatasında Popen çağrılsa dahi sunucu çıkışında cgroup teardown edilir."""
+def test_simulate_cgroup_server_lifecycle_spawn_failure_triggers_teardown():
+    """Spawn hatasında simülasyon çıkışında cgroup teardown edilir."""
     parent = Path("/sys/fs/cgroup/user.slice")
     config = SmokeCgroupConfig(
         leaf_name="smoke-leaf-tmp-fail",
@@ -698,18 +699,40 @@ def test_uvicorn_server_pre_popen_tempfile_failure_triggers_cgroup_teardown():
     backend = MockCgroupOperationsBackend(delegated_controllers=["memory", "pids"])
     adapter = SmokeCgroupV2Adapter(config, backend=backend)
 
-    with patch("tempfile.TemporaryFile", side_effect=OSError("Disk full")), \
-         patch("subprocess.Popen", side_effect=OSError("Exec failed")):
+    with pytest.raises(OSError) as exc_info:
+        with simulate_cgroup_server_lifecycle(
+            adapter,
+            simulate_spawn_failure=True,
+        ):
+            pass
 
-        with start_isolated_smoke_uvicorn_server(
-            port=8095,
-            cgroup_adapter=adapter,
-        ) as base_url:
-            assert base_url is None
+    assert "Simulated subprocess spawn failure" in str(exc_info.value)
+    assert adapter.leaf_path in backend.removed_dirs
+    assert adapter.is_torn_down is True
 
-        # Çıkışta teardown edilmiş olmalıdır
-        assert adapter.leaf_path in backend.removed_dirs
-        assert adapter.is_torn_down is True
+
+def test_simulate_cgroup_server_lifecycle_surfaces_teardown_error():
+    """Simülasyon kapanışında cgroup teardown hatası olursa fail-closed yükseltilir."""
+    parent = Path("/sys/fs/cgroup/user.slice")
+    config = SmokeCgroupConfig(
+        leaf_name="smoke-server-td-fail",
+        parent_cgroup_path=parent,
+        memory_max_bytes=512 * MIB,
+        pids_max=8,
+    )
+    backend = MockCgroupOperationsBackend(
+        delegated_controllers=["memory", "pids"],
+        fail_on_remove=True,
+    )
+    adapter = SmokeCgroupV2Adapter(config, backend=backend)
+
+    with pytest.raises(SmokeCgroupTeardownError) as exc_info:
+        with simulate_cgroup_server_lifecycle(adapter):
+            pass
+
+    assert "Yaprak cgroup temizliği başarısız oldu" in str(exc_info.value)
+    assert "remove_dir:" in str(exc_info.value)
+    assert adapter.is_torn_down is False
 
 
 # =============================================================================

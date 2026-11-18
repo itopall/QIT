@@ -296,6 +296,12 @@ class MockCgroupOperationsBackend(CgroupOperationsBackend):
     def remove_cgroup_dir(self, leaf_path: Path) -> None:
         if self.fail_on_remove:
             raise OSError("Mock: Yaprak cgroup dizini kaldırılamadı (EBUSY)")
+        active_pids = self.procs_map.get(leaf_path, [])
+        if active_pids:
+            raise OSError(
+                f"Mock: Yaprak cgroup dizini kaldırılamadı (EBUSY): "
+                f"cgroup içinde yaşayan süreçler var (PIDs: {active_pids})"
+            )
         if leaf_path in self.created_dirs:
             self.created_dirs.remove(leaf_path)
         self.removed_dirs.add(leaf_path)
@@ -352,6 +358,7 @@ class SmokeCgroupV2Adapter:
         self.config = config
         self.backend = backend if backend is not None else InertCgroupOperationsBackend()
         self.leaf_path = self.config.parent_cgroup_path / self.config.leaf_name
+        self.dir_created = False
         self.is_setup = False
         self.is_torn_down = False
         self.attached_pids: List[int] = []
@@ -404,6 +411,7 @@ class SmokeCgroupV2Adapter:
         try:
             self.verify_delegation()
             self.backend.create_cgroup_dir(self.leaf_path)
+            self.dir_created = True
 
             # 1. memory.max yazımı
             self.backend.write_control_file(
@@ -477,7 +485,7 @@ class SmokeCgroupV2Adapter:
 
     def kill(self) -> None:
         """cgroup.kill ile cgroup içindeki tüm süreçleri atomik sonlandırır."""
-        if not self.is_setup:
+        if not self.is_setup and not self.dir_created:
             return
 
         try:
@@ -490,33 +498,53 @@ class SmokeCgroupV2Adapter:
     def teardown(self) -> None:
         """İdempotent temizlik: Tüm süreçleri sonlandırır ve yaprak dizini kaldırır.
 
-        S2J-01 fail-closed: kill() veya remove_cgroup_dir() hataları gizlenmez.
-        Hata durumunda is_torn_down True YAPILMAZ; böylece hem yanlış temizlik kanıtı
-        engellenir hem de sonraki idempotent retry çağrıları engellenmez.
+        S2J-01 & S2J-05 fail-closed:
+        1. kill() çağrılır. kill() başarısız olursa ASLA remove_cgroup_dir denenmez!
+        2. kill() sonrası cgroup.procs boşluğu doğrulanır; yaşayan PID varsa remove çağrılmaz.
+        3. Dizin yalnızca cgroup boşken silinir (EBUSY ve yaşayan süreç kanıt bozulması önlenir).
+        4. Hata durumunda is_torn_down True YAPILMAZ; sonraki idempotent retry çağrıları korunur.
         """
         if self.is_torn_down:
             return
 
-        teardown_errors: List[str] = []
+        if not self.is_setup and not self.dir_created:
+            self.is_torn_down = True
+            return
 
-        # 1. Süreçleri sonlandır
+        # 1. Süreçleri sonlandır (cgroup.kill)
         try:
             self.kill()
         except Exception as exc:
-            teardown_errors.append(f"kill: {exc}")
+            # S2J-05: kill başarısızsa ASLA remove aşamasına geçme!
+            raise SmokeCgroupTeardownError(
+                f"Yaprak cgroup temizliği başarısız: cgroup.kill başarısız oldu ({exc}); "
+                "yaşayan süreçler nedeniyle dizin kaldırma aşamasına geçilmedi (fail-closed)."
+            ) from exc
 
-        # 2. Dizin kaldırma (rmdir)
+        # 2. cgroup.procs boşluğunu doğrula
+        try:
+            active_pids = self.backend.read_procs(self.leaf_path)
+        except Exception as exc:
+            raise SmokeCgroupTeardownError(
+                f"Yaprak cgroup cgroup.procs okunamadı ({exc}); dizin silinmedi."
+            ) from exc
+
+        if active_pids:
+            # S2J-05: Yaşayan süreç varsa remove_cgroup_dir çağrılmaz
+            raise SmokeCgroupTeardownError(
+                f"Yaprak cgroup temizliği başarısız: kill sonrası cgroup içinde yaşayan süreçler var "
+                f"(PIDs: {active_pids}); EBUSY önlemek için dizin silinmedi (fail-closed)."
+            )
+
+        # 3. Dizin kaldırma (rmdir) — yalnızca tüm süreçler sonlandırıldıysa
         try:
             self.backend.remove_cgroup_dir(self.leaf_path)
         except Exception as exc:
-            teardown_errors.append(f"remove_dir: {exc}")
-
-        if teardown_errors:
-            error_msg = "; ".join(teardown_errors)
             raise SmokeCgroupTeardownError(
-                f"Yaprak cgroup temizliği başarısız oldu (fail-closed): {error_msg}"
-            )
+                f"Yaprak cgroup temizliği başarısız oldu (fail-closed): remove_dir: {exc}"
+            ) from exc
 
+        self.dir_created = False
         self.is_torn_down = True
         self.is_setup = False
 
@@ -528,3 +556,42 @@ class SmokeCgroupV2Adapter:
             yield leaf
         finally:
             self.teardown()
+
+
+@contextmanager
+def simulate_cgroup_server_lifecycle(
+    adapter: SmokeCgroupV2Adapter,
+    *,
+    simulated_pid: int = 12345,
+    simulate_bind_failure: bool = False,
+    simulate_spawn_failure: bool = False,
+) -> Generator[Dict[str, Any], None, None]:
+    """Saf simülasyon yardımcı fonksiyonu (S2J-06).
+
+    Bu fonksiyon gerçek hiçbir işletim sistemi alt-süreci (subprocess.Popen),
+    ağ soketi veya dosya sistemi çağrısı YAPMAZ; gerçek başlatma yolunda devre dışıdır.
+    Yalnızca bağımlılık enjeksiyonu ile verilen adapter üzerinde cgroup v2
+    yaşam döngüsünü (setup -> pre-spawn kontroller -> attach_pid -> teardown)
+    bellek içinde modeller.
+    """
+    cgroup_setup_done = False
+    try:
+        adapter.setup()
+        cgroup_setup_done = True
+
+        if simulate_bind_failure:
+            raise OSError("Simulated socket bind failure: Address already in use")
+
+        if simulate_spawn_failure:
+            raise OSError("Simulated subprocess spawn failure: Exec failed")
+
+        adapter.attach_pid(simulated_pid)
+
+        yield {
+            "simulated_pid": simulated_pid,
+            "leaf_path": adapter.leaf_path,
+            "is_setup": adapter.is_setup,
+        }
+    finally:
+        if cgroup_setup_done:
+            adapter.teardown()

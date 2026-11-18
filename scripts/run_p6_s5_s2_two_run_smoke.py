@@ -47,6 +47,7 @@ from qit_solver.constants import ADAPTIVE_LNS_MATCHED_SOLVER_ID, CP_SAT_SOLVER_I
 from qit_solver.p6_s5_generator import compute_problem_sha256, make_cra_two_axis_problem
 from qit_solver.smoke_cgroup_adapter import (
     SmokeCgroupAtomicIsolationError,
+    SmokeCgroupExecutionBlockedError,
     SmokeCgroupTeardownError,
 )
 from qit_solver.smoke_resource_guard import (
@@ -436,18 +437,17 @@ def start_isolated_smoke_uvicorn_server(
         raise SmokeGateError(f"S2I-01 fail-closed: {exc}") from exc
 
     if cgroup_adapter is not None:
-        # S2J-02 fail-closed: Süreç başlamadan önce atomik izolasyon sağlanmadığında
-        # gerçek cgroup adaptörü ile çalışan başlatma yolu engellenir.
-        # Yalnızca açıkça sentetik simülasyon olarak sınıflandırılmış backend'lere izin verilir.
-        backend = getattr(cgroup_adapter, "backend", None)
-        is_sim = getattr(backend, "is_simulation", False) or getattr(backend, "is_mock", False)
-        if not is_sim:
-            raise SmokeCgroupAtomicIsolationError(
-                "Süreç başlamadan önce atomik izolasyon sağlanamadı (S2J-02): "
-                "post-Popen attach_pid başlangıç import ve alt-süreçlerini kapsayamaz. "
-                "Gerçek cgroup adaptörü ile çalışan başlatma yolu kapalıdır (fail-closed). "
-                "Gelecekte systemd-run --user --scope veya pre-exec suspend/placement gereklidir."
-            )
+        # S2J-06 fail-closed: Gerçek sunucu başlatma yolunda (production Popen)
+        # cgroup adaptörü kullanımı kesin olarak engellenmiştir.
+        # Sahte simülasyon / mock backend verilse dahi gerçek bir alt-sürecin
+        # cgroup korumasız başlatılmasına izin verilmez (fail-closed).
+        raise SmokeCgroupExecutionBlockedError(
+            "Cgroup adaptörü bu aşamada yalnızca bağımsız modelleme ve simülasyon "
+            "amaçlıdır; gerçek sunucu başlatma yolunda (start_isolated_smoke_uvicorn_server) "
+            "kullanılması engellenmiştir (fail-closed S2J-06). Gerçek cgroup izolasyonu için "
+            "pre-exec atomik yerleştirme (örn. systemd-run --user --scope) onaylanana kadar "
+            "sunucu başlatma yoluna cgroup adaptörü bağlanamaz."
+        )
 
     cgroup_setup_done = False
     proc = None
