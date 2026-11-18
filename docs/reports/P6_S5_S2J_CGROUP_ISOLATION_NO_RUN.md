@@ -50,6 +50,28 @@ PR #212 sonrasında smoke Uvicorn sunucusu ve HTTP worker katmanları arasındak
 - İki koşuluk smoke planında ilk solve isteği başarısız olduğunda (çökme, HTTP 500, zaman aşımı vb.), G7 ön-kapısı gereği ikinci solve isteği (Adaptive LNS) kesinlikle gönderilmez (`BLOCKED_BY_PREVIOUS_FAILURE`).
 - Çözüm öncesinde hiçbir `GET /health` isteği gönderilmez (0 GET); toplam solve istek sayısı en fazla 2 ile sınırlıdır (<= 2 POST).
 
+### 2.4 Bağımsız İnceleme Bulguları ve Fail-Closed Düzeltmeleri (S2J-01 — S2J-04)
+PR #214 üzerindeki bağımsız inceleme yorumu (#6979709015) doğrultusunda şu güvenlik sertleştirmeleri uygulanmıştır:
+
+1. **S2J-01 (HIGH — Teardown Hata Gizleme Engeli ve İdempotent Retry):**
+   - `SmokeCgroupV2Adapter.teardown()` içinde `kill()` ve `remove_cgroup_dir()` sırasında oluşan hatalar yutulmaz; hata varsa `is_torn_down = True` yapılmaz ve başarısızlık `SmokeCgroupTeardownError` ile fail-closed dışarı aktarılır.
+   - Böylece temizlenmemiş leaf cgroup veya yaşayan süreç durumu "temizlendi" gibi gösterilmez ve sonraki idempotent retry çağrıları engellenmez.
+   - `start_isolated_smoke_uvicorn_server` içerisinde teardown hataları tanılamaya (`cgroup_teardown_error`) kaydedilir ve fail-closed olarak yükseltilir.
+
+2. **S2J-02 (HIGH — Non-Atomic Post-Popen Attach ve Gerçek Yol Koruması):**
+   - `subprocess.Popen` sonrasında yapılan `cgroup_adapter.attach_pid` çağrısının süreç başlangıç importlarını ve ilk kaynak tahsislerini kapsayamayacağı (atomik pre-exec izolasyon sağlayamayacağı) açıkça modellenmiştir (`supports_atomic_pre_exec_isolation = False`).
+   - Süreç başlamadan önce güvenli atomik izolasyon sağlanamadığında gerçek kullanım yolu fail-closed engellenir (`SmokeCgroupAtomicIsolationError`).
+   - Mock backend sentetik bellek-içi simülasyon (`is_simulation = True`) olarak etiketlenmiş; gelecekte gerçek çalıştırma için `systemd-run --user --scope` veya pre-exec suspend/placement değerlendirme konusu olarak bırakılmıştır.
+
+3. **S2J-03 (MEDIUM — Setup Sonrası Popen Öncesi Hatalarda Dış Try/Finally Kapsamı):**
+   - `cgroup_adapter.setup()` çağrısından itibaren tüm akış (port socket bind, tempfile oluşturma, Popen ve PID attach) dış `try ... finally` bloğu altına alınmıştır.
+   - Socket bind veya çevre hazırlığı hatasında `Popen` sıfır çağrı ile engellenir, kurulmuş leaf cgroup anında temizlenir ve hata saydam şekilde yükseltilir.
+
+4. **S2J-04 (MEDIUM — Cgroup Dizin Yolu Doğrulama ve Sentetik Mock Sınırı):**
+   - `SmokeCgroupConfig` içinde `leaf_name` için katı doğrulama eklenmiştir (path traversal `..`, mutlak yollar `/`, `\\`, ayrıcılar ve geçersiz karakterler reddedilir; `SmokeCgroupPathValidationError`).
+   - `parent_cgroup_path` mutlak olmak zorundadır ve `..` içeremez.
+   - `MockCgroupOperationsBackend` açıkça sentetik simülasyon olarak sınıflandırılmıştır; host üzerinde unprivileged delegasyon veya çekirdek yaptırımı kanıtı sayılmaz. `cgroup.kill` mekanizmasının gerçek çekirdekle sınanmadığı ve CPU controller yokluğu (`UNAVAILABLE`) korunmuştur.
+
 ---
 
 ## 3. Test ve Doğrulama Kanıtı
@@ -65,12 +87,12 @@ PYTHONPATH=. python3 -m pytest tests/test_p6_s5_s2j_cgroup_isolation.py \
 ```
 
 ### Sonuçlar
-- `tests/test_p6_s5_s2j_cgroup_isolation.py`: 20 passed
+- `tests/test_p6_s5_s2j_cgroup_isolation.py`: 30 passed (+10 yeni fail-closed / izolasyon / doğrulama testi)
 - `tests/test_p6_s5_s2i_resource_guard.py`: 22 passed
 - `tests/test_p6_s5_s2h_resource_candidate.py`: 23 passed
 - `tests/test_p6_s5_s2d_two_run_smoke.py`: 87 passed
 - `tests/test_p6_s5_s2_http_runner.py`: 42 passed
-- **Toplam:** **194 passed / 0 failed (1.23 s)**
+- **Toplam:** **204 passed / 0 failed (1.86 s)**
 
 > [!NOTE]
 > Kanıt sınıfı: `AGENT_REPORTED / CI_UNVERIFIED`.

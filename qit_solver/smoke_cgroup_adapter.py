@@ -20,10 +20,11 @@ DEĞİŞTİRİLEMEZ GÜVENLİK SINIRLARI:
 from __future__ import annotations
 
 import abc
+import re
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Generator, List, Optional, Sequence, Set
+from typing import Any, Dict, Generator, List, Optional, Sequence, Set
 
 CPU_CONTROLLER_UNAVAILABLE = "UNAVAILABLE"
 CPU_CONTROLLER_AVAILABLE = "AVAILABLE"
@@ -31,6 +32,14 @@ CPU_CONTROLLER_AVAILABLE = "AVAILABLE"
 
 class SmokeCgroupError(Exception):
     """Smoke cgroup v2 altyapı veya güvenlik hatası."""
+
+
+class SmokeCgroupPathValidationError(SmokeCgroupError):
+    """Cgroup yaprak veya üst dizin yolu doğrulama hatası (S2J-04)."""
+
+
+class SmokeCgroupAtomicIsolationError(SmokeCgroupError):
+    """Süreç başlamadan önce atomik izolasyon sağlanamadığında fırlatılır (S2J-02)."""
 
 
 class SmokeCgroupDelegationError(SmokeCgroupError):
@@ -65,8 +74,46 @@ class SmokeCgroupConfig:
     per_process_cpu_budget_seconds: Optional[int] = None
 
     def __post_init__(self) -> None:
-        if not self.leaf_name or not self.leaf_name.strip():
-            raise SmokeCgroupError("leaf_name boş olamaz.")
+        if not self.leaf_name or not isinstance(self.leaf_name, str) or not self.leaf_name.strip():
+            raise SmokeCgroupPathValidationError("leaf_name boş olamaz.")
+
+        clean_leaf = self.leaf_name.strip()
+        if "/" in clean_leaf or "\\" in clean_leaf or clean_leaf in {".", ".."}:
+            raise SmokeCgroupPathValidationError(
+                f"leaf_name geçersiz karakterler veya path traversal içeriyor: {self.leaf_name!r}"
+            )
+
+        if not re.match(r"^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$", clean_leaf):
+            raise SmokeCgroupPathValidationError(
+                f"leaf_name geçersiz format: {self.leaf_name!r}; yalnızca alfasayısal, tire ve alt çizgi ile başlamalıdır."
+            )
+
+        if not isinstance(self.parent_cgroup_path, Path):
+            raise SmokeCgroupPathValidationError("parent_cgroup_path bir Path nesnesi olmalıdır.")
+
+        if not self.parent_cgroup_path.is_absolute():
+            raise SmokeCgroupPathValidationError(
+                f"parent_cgroup_path mutlak (absolute) bir yol olmalıdır: {self.parent_cgroup_path}"
+            )
+
+        if ".." in self.parent_cgroup_path.parts:
+            raise SmokeCgroupPathValidationError(
+                f"parent_cgroup_path '..' içeremez: {self.parent_cgroup_path}"
+            )
+
+        parent_resolved = self.parent_cgroup_path.resolve()
+        leaf_candidate = (self.parent_cgroup_path / clean_leaf).resolve()
+        try:
+            if leaf_candidate.parent != parent_resolved:
+                raise SmokeCgroupPathValidationError(
+                    f"leaf_name ({self.leaf_name!r}) parent sınırını aşıyor; dizin kaçışı engellendi."
+                )
+        except SmokeCgroupPathValidationError:
+            raise
+        except Exception as exc:
+            raise SmokeCgroupPathValidationError(
+                f"cgroup dizin yolu doğrulanamadı: {exc}"
+            ) from exc
 
         if self.memory_max_bytes is None or self.memory_max_bytes <= 0:
             raise SmokeCgroupError(
@@ -114,6 +161,9 @@ class SmokeProcessCpuWatchdog:
 class CgroupOperationsBackend(abc.ABC):
     """Cgroup v2 işletim sistemi işlemleri için soyut arayüz (Dependency Injection)."""
 
+    is_simulation: bool = False
+    is_mock: bool = False
+
     @abc.abstractmethod
     def read_subtree_control(self, parent_path: Path) -> List[str]:
         """Parent cgroup.subtree_control içeriğindeki aktif denetleyicileri döner."""
@@ -149,6 +199,9 @@ class InertCgroupOperationsBackend(CgroupOperationsBackend):
     Bu PR kapsamında hiçbir /sys/fs/cgroup yazma veya systemd-run işlemi yapılmaz.
     Herhangi bir yazma denemesi doğrudan SmokeCgroupExecutionBlockedError fırlatır.
     """
+
+    is_simulation: bool = False
+    is_mock: bool = False
 
     def read_subtree_control(self, parent_path: Path) -> List[str]:
         raise SmokeCgroupExecutionBlockedError(
@@ -189,7 +242,19 @@ class InertCgroupOperationsBackend(CgroupOperationsBackend):
 
 
 class MockCgroupOperationsBackend(CgroupOperationsBackend):
-    """Saf bellek-içi mock backend — Ağsız, alt-süreçsiz, cgroup yazımı içermeyen testler için."""
+    """Saf bellek-içi mock backend — Ağsız, alt-süreçsiz, cgroup yazımı içermeyen testler için.
+
+    GÜVENLİK VE GÜVEN DÜZEYİ SINIRI (S2J-04):
+    Bu backend sentetik bir bellek-içi simülasyondur (`is_simulation = True`, `is_mock = True`).
+    Bu mock'un testlerde başarılı olması:
+    1. Gerçek host üzerinde unprivileged kullanıcı yetkisi kanıtı DEĞİLDİR.
+    2. Çekirdek düzeyinde memory/pids izolasyonunun çalıştığı kanıtı DEĞİLDİR.
+    3. cgroup.kill mekanizması gerçek Linux çekirdeği ile test EDİLMEMİŞTİR.
+    4. Host unprivileged ortamında CPU controller DELEGE EDİLMEMİŞTİR (UNAVAILABLE).
+    """
+
+    is_simulation: bool = True
+    is_mock: bool = True
 
     def __init__(
         self,
@@ -270,10 +335,13 @@ class SmokeCgroupV2Adapter:
     1. verify_delegation(): memory ve pids kontrollerinin delege edildiğini doğrular;
        cpu controller delege edilmemişse (UNAVAILABLE) ASLA cpu.max kotası yazmaz.
     2. setup(): Yaprak cgroup oluşturur, memory.max, memory.swap.max=0 ve pids.max kotalarını yazar.
-       Herhangi bir hatada fail-closed teardown() çağırır.
-    3. attach_pid(pid): Süreci cgroup.procs içine ekler (tüm çocuk/torun süreçler otomatik kapsanır).
+       Herhangi bir hatada fail-closed teardown() çağrılır.
+    3. attach_pid(pid): Süreci cgroup.procs içine ekler (post-Popen attach).
+       UYARI (S2J-02): Post-Popen attach atomik pre-exec izolasyon sağlayamaz;
+       bu nedenle gerçek cgroup adaptörüyle çalışan başlatma yolu kapalıdır (fail-closed).
     4. kill(): cgroup.kill dosyasına '1' yazarak cgroup içindeki tüm süreç ağacını atomik sonlandırır.
     5. teardown(): İdempotent temizlik yapar; kill() çağırır, cgroup.procs boşalınca dizini siler.
+       Temizlik hataları gizlenmez, fail-closed SmokeCgroupTeardownError fırlatılır (S2J-01).
     """
 
     def __init__(
@@ -287,6 +355,15 @@ class SmokeCgroupV2Adapter:
         self.is_setup = False
         self.is_torn_down = False
         self.attached_pids: List[int] = []
+
+    @property
+    def supports_atomic_pre_exec_isolation(self) -> bool:
+        """Post-Popen attach mimarisi atomik pre-exec izolasyon sağlayamaz (S2J-02).
+
+        Uvicorn Popen ile başlatıldıktan sonra PID attach edilene kadar geçen sürede
+        importlar ve alt süreçler kontrolsüz kalabileceğinden bu değer False'tur.
+        """
+        return False
 
     def verify_delegation(self) -> Dict[str, Any]:
         """Üst cgroup'taki delegasyon durumunu fail-closed denetler."""
@@ -355,6 +432,11 @@ class SmokeCgroupV2Adapter:
             # Kurulum sırasında herhangi bir hata olursa fail-closed temizlik yap
             try:
                 self.teardown()
+            except SmokeCgroupTeardownError as td_exc:
+                raise SmokeCgroupSetupError(
+                    f"Yaprak cgroup v2 kurulumu başarısız oldu: {exc} "
+                    f"(fail-closed teardown da başarısız: {td_exc})"
+                ) from exc
             except Exception:
                 pass
             raise SmokeCgroupSetupError(
@@ -382,6 +464,11 @@ class SmokeCgroupV2Adapter:
         except Exception as exc:
             try:
                 self.teardown()
+            except SmokeCgroupTeardownError as td_exc:
+                raise SmokeCgroupSetupError(
+                    f"PID {pid} yaprak cgroup'a eklenemedi: {exc} "
+                    f"(fail-closed teardown da başarısız: {td_exc})"
+                ) from exc
             except Exception:
                 pass
             raise SmokeCgroupSetupError(
@@ -401,7 +488,12 @@ class SmokeCgroupV2Adapter:
             ) from exc
 
     def teardown(self) -> None:
-        """İdempotent temizlik: Tüm süreçleri sonlandırır ve yaprak dizini kaldırır."""
+        """İdempotent temizlik: Tüm süreçleri sonlandırır ve yaprak dizini kaldırır.
+
+        S2J-01 fail-closed: kill() veya remove_cgroup_dir() hataları gizlenmez.
+        Hata durumunda is_torn_down True YAPILMAZ; böylece hem yanlış temizlik kanıtı
+        engellenir hem de sonraki idempotent retry çağrıları engellenmez.
+        """
         if self.is_torn_down:
             return
 
@@ -419,12 +511,14 @@ class SmokeCgroupV2Adapter:
         except Exception as exc:
             teardown_errors.append(f"remove_dir: {exc}")
 
+        if teardown_errors:
+            error_msg = "; ".join(teardown_errors)
+            raise SmokeCgroupTeardownError(
+                f"Yaprak cgroup temizliği başarısız oldu (fail-closed): {error_msg}"
+            )
+
         self.is_torn_down = True
         self.is_setup = False
-
-        if teardown_errors:
-            # İdempotent temizlik sırasında oluşan hataları raporla
-            pass
 
     @contextmanager
     def isolated_scope(self) -> Generator[Path, None, None]:

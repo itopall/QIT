@@ -28,10 +28,12 @@ from qit_solver.smoke_cgroup_adapter import (
     CPU_CONTROLLER_UNAVAILABLE,
     InertCgroupOperationsBackend,
     MockCgroupOperationsBackend,
+    SmokeCgroupAtomicIsolationError,
     SmokeCgroupConfig,
     SmokeCgroupDelegationError,
     SmokeCgroupError,
     SmokeCgroupExecutionBlockedError,
+    SmokeCgroupPathValidationError,
     SmokeCgroupSetupError,
     SmokeCgroupTeardownError,
     SmokeCgroupV2Adapter,
@@ -503,3 +505,320 @@ def test_golden_problem_digest_and_immutable_evidence_preserved():
     problem = build_smoke_problem()
     assert problem["sha256"] == GOLDEN_PROBLEM_SHA256
     assert problem["problem_id"] == "cra_n20_balanced_inst101"
+
+
+# =============================================================================
+# 10. S2J-01: Teardown Hata Yönetimi ve İdempotent Retry Güvencesi
+# =============================================================================
+
+def test_teardown_kill_failure_raises_and_preserves_retry_state():
+    """cgroup.kill hatasında teardown_errors gizlenmez, is_torn_down False kalır ve retry mümkündür."""
+    parent = Path("/sys/fs/cgroup/user.slice")
+    config = SmokeCgroupConfig(
+        leaf_name="smoke-leaf-td-kill-fail",
+        parent_cgroup_path=parent,
+        memory_max_bytes=512 * MIB,
+        pids_max=8,
+    )
+    backend = MockCgroupOperationsBackend(
+        delegated_controllers=["memory", "pids"],
+        fail_on_kill=True,
+    )
+    adapter = SmokeCgroupV2Adapter(config, backend=backend)
+    adapter.setup()
+
+    # kill başarısız olunca SmokeCgroupTeardownError fırlatılmalı
+    with pytest.raises(SmokeCgroupTeardownError) as exc_info:
+        adapter.teardown()
+    assert "Yaprak cgroup temizliği başarısız oldu" in str(exc_info.value)
+    assert "kill:" in str(exc_info.value)
+    # Temizlik tamamlanamadığı için is_torn_down False olmalıdır
+    assert adapter.is_torn_down is False
+
+    # Hata giderildiğinde idempotent retry çağrısı başarılı olmalıdır
+    backend.fail_on_kill = False
+    adapter.teardown()
+    assert adapter.is_torn_down is True
+    assert adapter.leaf_path in backend.removed_dirs
+
+
+def test_teardown_remove_dir_failure_raises_and_preserves_retry_state():
+    """remove_cgroup_dir hatasında hata gizlenmez, is_torn_down False kalır ve retry mümkündür."""
+    parent = Path("/sys/fs/cgroup/user.slice")
+    config = SmokeCgroupConfig(
+        leaf_name="smoke-leaf-td-rm-fail",
+        parent_cgroup_path=parent,
+        memory_max_bytes=512 * MIB,
+        pids_max=8,
+    )
+    backend = MockCgroupOperationsBackend(
+        delegated_controllers=["memory", "pids"],
+        fail_on_remove=True,
+    )
+    adapter = SmokeCgroupV2Adapter(config, backend=backend)
+    adapter.setup()
+
+    with pytest.raises(SmokeCgroupTeardownError) as exc_info:
+        adapter.teardown()
+    assert "Yaprak cgroup temizliği başarısız oldu" in str(exc_info.value)
+    assert "remove_dir:" in str(exc_info.value)
+    assert adapter.is_torn_down is False
+
+    # Hata giderildiğinde retry başarılı olmalı
+    backend.fail_on_remove = False
+    adapter.teardown()
+    assert adapter.is_torn_down is True
+    assert adapter.leaf_path in backend.removed_dirs
+
+
+def test_uvicorn_server_surfaces_cgroup_teardown_error():
+    """Uvicorn sunucusu kapanırken cgroup teardown hatası olursa gizlenmez ve tanılamaya kaydedilir."""
+    parent = Path("/sys/fs/cgroup/user.slice")
+    config = SmokeCgroupConfig(
+        leaf_name="smoke-server-td-fail",
+        parent_cgroup_path=parent,
+        memory_max_bytes=512 * MIB,
+        pids_max=8,
+    )
+    backend = MockCgroupOperationsBackend(
+        delegated_controllers=["memory", "pids"],
+        fail_on_remove=True,
+    )
+    adapter = SmokeCgroupV2Adapter(config, backend=backend)
+    fake_proc = MagicMock()
+    fake_proc.pid = 55555
+    fake_proc.poll.return_value = 0
+
+    collector = {}
+    with patch("subprocess.Popen", return_value=fake_proc), \
+         patch("os.killpg"), \
+         pytest.raises(SmokeCgroupTeardownError) as exc_info:
+        with start_isolated_smoke_uvicorn_server(
+            port=8093,
+            startup_timeout_sec=0.2,
+            tcp_probe_fn=lambda *a: True,
+            diagnostics_collector=collector,
+            cgroup_adapter=adapter,
+        ):
+            pass
+
+    assert "Yaprak cgroup temizliği başarısız oldu" in str(exc_info.value)
+    assert "cgroup_teardown_error" in collector
+    assert "remove_dir:" in collector["cgroup_teardown_error"]
+
+
+# =============================================================================
+# 11. S2J-02: Atomik Pre-Exec İzolasyon Eksikliği ve Gerçek Yol Engellemesi
+# =============================================================================
+
+def test_real_or_inert_cgroup_adapter_blocked_by_atomic_isolation_guard():
+    """Gerçek veya eylemsiz cgroup backend'i atomik pre-exec izolasyon sağlayamadığından Popen öncesi engellenir."""
+    parent = Path("/sys/fs/cgroup/user.slice")
+    config = SmokeCgroupConfig(
+        leaf_name="smoke-leaf-inert",
+        parent_cgroup_path=parent,
+        memory_max_bytes=512 * MIB,
+        pids_max=8,
+    )
+    # Inert backend: is_simulation False'tur (gerçek işletim sistemi yolu temsilcisi)
+    backend = InertCgroupOperationsBackend()
+    adapter = SmokeCgroupV2Adapter(config, backend=backend)
+
+    with patch("subprocess.Popen") as mock_popen:
+        with pytest.raises(SmokeCgroupAtomicIsolationError) as exc_info:
+            with start_isolated_smoke_uvicorn_server(
+                port=8094,
+                cgroup_adapter=adapter,
+            ):
+                pass
+        # Popen kesinlikle ÇAĞRILMAMIŞTIR
+        assert not mock_popen.called
+        assert "Süreç başlamadan önce atomik izolasyon sağlanamadı" in str(exc_info.value)
+        assert "post-Popen attach_pid" in str(exc_info.value)
+
+
+def test_adapter_supports_atomic_pre_exec_isolation_property():
+    """Adaptörün supports_atomic_pre_exec_isolation özelliği False olmalıdır (post-Popen kısıtı)."""
+    parent = Path("/sys/fs/cgroup/user.slice")
+    config = SmokeCgroupConfig(
+        leaf_name="smoke-leaf-prop",
+        parent_cgroup_path=parent,
+        memory_max_bytes=512 * MIB,
+        pids_max=8,
+    )
+    backend = MockCgroupOperationsBackend()
+    adapter = SmokeCgroupV2Adapter(config, backend=backend)
+    assert adapter.supports_atomic_pre_exec_isolation is False
+
+
+# =============================================================================
+# 12. S2J-03: Setup Sonrası Popen Öncesi Hatalarda Dış Try/Finally Temizliği
+# =============================================================================
+
+def test_uvicorn_server_pre_popen_socket_bind_failure_triggers_cgroup_teardown():
+    """Socket bind hatası oluştuğunda setup edilmiş cgroup yaprağı dış try/finally ile temizlenir."""
+    parent = Path("/sys/fs/cgroup/user.slice")
+    config = SmokeCgroupConfig(
+        leaf_name="smoke-leaf-bind-fail",
+        parent_cgroup_path=parent,
+        memory_max_bytes=512 * MIB,
+        pids_max=8,
+    )
+    backend = MockCgroupOperationsBackend(delegated_controllers=["memory", "pids"])
+    adapter = SmokeCgroupV2Adapter(config, backend=backend)
+
+    with patch("subprocess.Popen") as mock_popen, \
+         patch("socket.socket") as mock_sock:
+        mock_sock.return_value.__enter__.return_value.bind.side_effect = OSError("Address already in use")
+
+        with pytest.raises(OSError) as exc_info:
+            with start_isolated_smoke_uvicorn_server(
+                port=None,  # Dinamik port ataması sırasında bind çağrılacak
+                cgroup_adapter=adapter,
+            ):
+                pass
+
+        assert "Address already in use" in str(exc_info.value)
+        # Popen asla çağrılmadı
+        assert not mock_popen.called
+        # Kurulmuş olan cgroup yaprağı teardown edildi
+        assert adapter.leaf_path in backend.removed_dirs
+        assert adapter.is_torn_down is True
+
+
+def test_uvicorn_server_pre_popen_tempfile_failure_triggers_cgroup_teardown():
+    """TemporaryFile oluşturma hatasında Popen çağrılsa dahi sunucu çıkışında cgroup teardown edilir."""
+    parent = Path("/sys/fs/cgroup/user.slice")
+    config = SmokeCgroupConfig(
+        leaf_name="smoke-leaf-tmp-fail",
+        parent_cgroup_path=parent,
+        memory_max_bytes=512 * MIB,
+        pids_max=8,
+    )
+    backend = MockCgroupOperationsBackend(delegated_controllers=["memory", "pids"])
+    adapter = SmokeCgroupV2Adapter(config, backend=backend)
+
+    with patch("tempfile.TemporaryFile", side_effect=OSError("Disk full")), \
+         patch("subprocess.Popen", side_effect=OSError("Exec failed")):
+
+        with start_isolated_smoke_uvicorn_server(
+            port=8095,
+            cgroup_adapter=adapter,
+        ) as base_url:
+            assert base_url is None
+
+        # Çıkışta teardown edilmiş olmalıdır
+        assert adapter.leaf_path in backend.removed_dirs
+        assert adapter.is_torn_down is True
+
+
+# =============================================================================
+# 13. S2J-04: Cgroup Dizin Yolu Doğrulama ve Sentetik Mock Sınıflandırması
+# =============================================================================
+
+def test_cgroup_config_validates_leaf_name_path_traversal_and_separators():
+    """leaf_name dizin kaçışı ('..', '/', '\\') veya geçersiz karakter içerdiğinde SmokeCgroupPathValidationError fırlatır."""
+    parent = Path("/sys/fs/cgroup/user.slice")
+
+    # Path traversal (..)
+    with pytest.raises(SmokeCgroupPathValidationError) as exc1:
+        SmokeCgroupConfig(
+            leaf_name="../escape",
+            parent_cgroup_path=parent,
+            memory_max_bytes=512 * MIB,
+            pids_max=8,
+        )
+    assert "geçersiz karakterler veya path traversal" in str(exc1.value)
+
+    # Mutlak yol
+    with pytest.raises(SmokeCgroupPathValidationError) as exc2:
+        SmokeCgroupConfig(
+            leaf_name="/sys/fs/cgroup/escape",
+            parent_cgroup_path=parent,
+            memory_max_bytes=512 * MIB,
+            pids_max=8,
+        )
+    assert "geçersiz karakterler veya path traversal" in str(exc2.value)
+
+    # Alt dizin ayracı
+    with pytest.raises(SmokeCgroupPathValidationError) as exc3:
+        SmokeCgroupConfig(
+            leaf_name="sub/leaf",
+            parent_cgroup_path=parent,
+            memory_max_bytes=512 * MIB,
+            pids_max=8,
+        )
+    assert "geçersiz karakterler veya path traversal" in str(exc3.value)
+
+    # '.' veya '..'
+    with pytest.raises(SmokeCgroupPathValidationError) as exc4:
+        SmokeCgroupConfig(
+            leaf_name=".",
+            parent_cgroup_path=parent,
+            memory_max_bytes=512 * MIB,
+            pids_max=8,
+        )
+    assert "geçersiz karakterler veya path traversal" in str(exc4.value)
+
+    # Geçersiz karakterler (boşluk)
+    with pytest.raises(SmokeCgroupPathValidationError) as exc5:
+        SmokeCgroupConfig(
+            leaf_name="invalid leaf name",
+            parent_cgroup_path=parent,
+            memory_max_bytes=512 * MIB,
+            pids_max=8,
+        )
+    assert "geçersiz format" in str(exc5.value)
+
+    # Geçerli leaf name sorunsuz çalışmalı
+    cfg = SmokeCgroupConfig(
+        leaf_name="smoke-leaf_01.slice",
+        parent_cgroup_path=parent,
+        memory_max_bytes=512 * MIB,
+        pids_max=8,
+    )
+    assert cfg.leaf_name == "smoke-leaf_01.slice"
+
+
+def test_cgroup_config_validates_parent_cgroup_path():
+    """parent_cgroup_path göreli (relative) veya '..' içerdiğinde SmokeCgroupPathValidationError fırlatır."""
+    # Göreli yol
+    with pytest.raises(SmokeCgroupPathValidationError) as exc1:
+        SmokeCgroupConfig(
+            leaf_name="valid-leaf",
+            parent_cgroup_path=Path("relative/path"),
+            memory_max_bytes=512 * MIB,
+            pids_max=8,
+        )
+    assert "mutlak (absolute) bir yol olmalıdır" in str(exc1.value)
+
+    # '..' içeren yol
+    with pytest.raises(SmokeCgroupPathValidationError) as exc2:
+        SmokeCgroupConfig(
+            leaf_name="valid-leaf",
+            parent_cgroup_path=Path("/sys/fs/../cgroup"),
+            memory_max_bytes=512 * MIB,
+            pids_max=8,
+        )
+    assert "'..' içeremez" in str(exc2.value)
+
+    # Path nesnesi olmayan girdi
+    with pytest.raises(SmokeCgroupPathValidationError) as exc3:
+        SmokeCgroupConfig(
+            leaf_name="valid-leaf",
+            parent_cgroup_path="/sys/fs/cgroup",  # type: ignore
+            memory_max_bytes=512 * MIB,
+            pids_max=8,
+        )
+    assert "bir Path nesnesi olmalıdır" in str(exc3.value)
+
+
+def test_mock_backend_classified_as_synthetic_simulation():
+    """Mock backend açıkça simülasyon olarak sınıflandırılmalı ve inert backend ile ayrılmalıdır."""
+    mock_b = MockCgroupOperationsBackend()
+    assert mock_b.is_simulation is True
+    assert mock_b.is_mock is True
+
+    inert_b = InertCgroupOperationsBackend()
+    assert inert_b.is_simulation is False
+    assert inert_b.is_mock is False
