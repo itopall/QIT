@@ -28,9 +28,10 @@ import asyncio
 from collections import deque
 from dataclasses import dataclass, field
 import json
+import os
 from pathlib import Path
 import re
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, Optional, Sequence, Set, Tuple
 
 # Sayısal ve durum sabitleri
 MIB = 1024 * 1024
@@ -107,6 +108,10 @@ class SmokeSystemdStdioError(SmokeSystemdError):
     """Sınırlı stdio veri akışı hatası."""
 
 
+class StdinLimitExceededError(SmokeSystemdStdioError):
+    """Stdin girdi tavanı aşıldı (fail-closed 400/500)."""
+
+
 class StdoutLimitExceededError(SmokeSystemdStdioError):
     """Stdout çıktı tavanı aşıldı (limit+1 bayt tespit edildi; fail-closed 500)."""
 
@@ -140,7 +145,7 @@ class SystemdServiceContract:
     """Transient systemd kullanıcı servisi statik sözleşmesi."""
     unit_name: str
     unit_type: str = "exec"  # Type=exec yalnız execve başlangıcını gösterir; uygulama hazır DEĞİL
-    memory_max_bytes: int = DEFAULT_SYSTEMD_MEMORY_MAX_BYTES  # 512 MiB varsayılanı
+    memory_max_bytes: Optional[int] = None  # Fiziksel MemoryMax varsayılanı None (onaysız değer yok)
     memory_swap_max_bytes: int = 0  # Swap kesinlikle 0
     tasks_max: Optional[int] = None  # TasksMax sınırı
     limit_as_bytes: int = DEFAULT_SYSTEMD_MEMORY_MAX_BYTES  # RLIMIT_AS 512 MiB
@@ -150,6 +155,8 @@ class SystemdServiceContract:
     cpu_controller_status: str = CPU_CONTROLLER_UNAVAILABLE  # unprivileged host'ta UNAVAILABLE
     is_candidate_1152_active: bool = False  # 1152 MiB adayı kesin BLOCKED
     authorized_cgroup_path: Optional[str] = None
+    is_simulation_draft: bool = True  # Yalnız simülasyon/taslak sözleşmeler geçerlidir; gerçek aktif sözleşme üretilemez
+    has_human_approval_for_physical_limits: bool = False  # Fiziksel kotalar için insan onayı var mı
 
 
 @dataclass
@@ -182,6 +189,7 @@ class BoundedStdioResult:
     parsed_json: Optional[Dict[str, Any]] = None
     stdout_bytes_read: int = 0
     stderr_total_bytes: int = 0
+    stdin_bytes_written: int = 0
     stderr_diagnostic: bytes = field(default_factory=bytes)  # Son 2048 bayt
     is_success: bool = False
     error_code: Optional[str] = None  # "output_limit_exceeded", "solver_execution_failed", vb.
@@ -257,16 +265,52 @@ def validate_systemd_service_contract(contract: SystemdServiceContract) -> None:
             "1152 MiB adayı CANDIDATE_1152_BLOCKED durumundadır; canlı çalıştırma veya aktif profil yasaktır."
         )
 
-    if contract.memory_max_bytes >= CANDIDATE_1152_MIB_BYTES:
-        raise SmokeSystemdBlockedError(
-            f"Bellek sınırı {contract.memory_max_bytes} bayt 1152 MiB tavanındadır; fail-closed reddedildi."
+    # RLIMIT_AS kontrolleri (512 MiB korunmalı, 0 veya negatif reddedilir)
+    if not isinstance(contract.limit_as_bytes, int) or contract.limit_as_bytes <= 0:
+        raise SmokeSystemdContractError(
+            f"LimitAS pozitif bir tamsayı olmalıdır (verilen: {contract.limit_as_bytes})."
         )
-
-    # Varsayılan 512 MiB korunmalı
     if contract.limit_as_bytes > DEFAULT_SYSTEMD_MEMORY_MAX_BYTES:
         raise SmokeSystemdBlockedError(
             f"LimitAS {contract.limit_as_bytes} bayt varsayılan 512 MiB sınırını aşıyor; fail-closed reddedildi."
         )
+
+    # Fiziksel MemoryMax sayısal kontrolleri (onaysız değer yok)
+    if contract.memory_max_bytes is not None:
+        if not isinstance(contract.memory_max_bytes, int) or contract.memory_max_bytes <= 0:
+            raise SmokeSystemdContractError(
+                f"MemoryMax pozitif bir tamsayı olmalıdır (verilen: {contract.memory_max_bytes})."
+            )
+        if contract.memory_max_bytes >= CANDIDATE_1152_MIB_BYTES:
+            raise SmokeSystemdBlockedError(
+                f"Bellek sınırı {contract.memory_max_bytes} bayt 1152 MiB tavanındadır; fail-closed reddedildi."
+            )
+        if not contract.has_human_approval_for_physical_limits and not contract.is_simulation_draft:
+            raise SmokeSystemdBlockedError(
+                "Fiziksel MemoryMax kotası açık insan onayı olmadan aktif sözleşmede kullanılamaz."
+            )
+
+    # TasksMax sayısal kontrolleri
+    if contract.tasks_max is not None:
+        if not isinstance(contract.tasks_max, int) or contract.tasks_max <= 0:
+            raise SmokeSystemdContractError(
+                f"TasksMax pozitif bir tamsayı olmalıdır (verilen: {contract.tasks_max})."
+            )
+        if not contract.has_human_approval_for_physical_limits and not contract.is_simulation_draft:
+            raise SmokeSystemdBlockedError(
+                "TasksMax kotası açık insan onayı olmadan aktif sözleşmede kullanılamaz."
+            )
+
+    # LimitCPU sayısal kontrolleri
+    if contract.limit_cpu_seconds is not None:
+        if not isinstance(contract.limit_cpu_seconds, int) or contract.limit_cpu_seconds <= 0:
+            raise SmokeSystemdContractError(
+                f"LimitCPU pozitif bir tamsayı olmalıdır (verilen: {contract.limit_cpu_seconds})."
+            )
+        if not contract.has_human_approval_for_physical_limits and not contract.is_simulation_draft:
+            raise SmokeSystemdBlockedError(
+                "LimitCPU kotası açık insan onayı olmadan aktif sözleşmede kullanılamaz."
+            )
 
     # Swap kısıtlaması (swap thrashing önleme)
     if contract.memory_swap_max_bytes != 0:
@@ -281,6 +325,11 @@ def validate_systemd_service_contract(contract: SystemdServiceContract) -> None:
         )
 
     # CPU Controller kontrolü
+    if contract.cpu_controller_status not in (CPU_CONTROLLER_UNAVAILABLE, CPU_CONTROLLER_AVAILABLE):
+        raise SmokeSystemdContractError(
+            f"cpu_controller_status geçersiz ('{contract.cpu_controller_status}'); "
+            f"yalnız '{CPU_CONTROLLER_UNAVAILABLE}' veya '{CPU_CONTROLLER_AVAILABLE}' olabilir."
+        )
     if contract.cpu_controller_status == CPU_CONTROLLER_AVAILABLE:
         raise SmokeSystemdContractError(
             "Host unprivileged ortamda CPU controller delege edilmemiştir; "
@@ -293,25 +342,83 @@ def validate_systemd_service_contract(contract: SystemdServiceContract) -> None:
             f"Transient servis tipi 'exec' olmalıdır (mevcut: '{contract.unit_type}')."
         )
 
+    # Simülasyon taslağı / insan onayı ayrımı
+    if not contract.is_simulation_draft and not contract.has_human_approval_for_physical_limits:
+        raise SmokeSystemdBlockedError(
+            "Fiziksel kota/TasksMax/LimitCPU açık insan onayı yoksa gerçek aktif sözleşme üretilemez; "
+            "yalnız simülasyon taslak durumu (is_simulation_draft=True) kabul edilir."
+        )
+
     # Yetkili cgroup yolu kontrolü
     if contract.authorized_cgroup_path:
         validate_cgroup_path_authority(contract.authorized_cgroup_path, contract.unit_name)
 
 
-def validate_cgroup_path_authority(cgroup_path: str, expected_unit_name: str) -> None:
-    """Cgroup yolunun yetkili taban dizin altında ve doğru birim adıyla eşleştiğini doğrular."""
-    if not cgroup_path or not isinstance(cgroup_path, str):
-        raise SmokeSystemdUnitValidationError("Cgroup yolu boş veya geçersiz.")
+def validate_cgroup_path_authority(
+    cgroup_path: str,
+    expected_unit_name: str,
+    authorized_base: Optional[str] = None,
+) -> None:
+    """Cgroup yolunun yetkili taban dizin altında ve doğru birim adıyla tam eşleştiğini doğrular.
 
-    if not cgroup_path.startswith(AUTHORIZED_CGROUP_BASE):
+    S2L-02 Güvenlik Kuralları:
+    - Sadece startswith/endswith değil, katı segment ve parent analizi yapılır.
+    - Yol kesinlikle normalize, mutlak olmalı; dizin geçişi (..), göreli (.) veya çift bölü (//) içermemelidir.
+    - Araya ek dizinler eklenmesi veya 'app.slice-malicious' gibi prefix sahteciliği fail-closed reddedilir.
+    - Beklenen ebeveyn dizini (parent boundary) authorized_base ile birebir aynı olmalıdır.
+    - Beklenen dosya adı (p.name) expected_unit_name ile birebir aynı olmalıdır.
+    - UID=1000 cgroup tabanı bir mock/test parametresi olup evrensel çekirdek garantisi değildir;
+      gerçek ortamda symlink ve TOCTOU riskleri NO_RUN kapsamında doğrulanmamış (unverified) kalır.
+    """
+    if not cgroup_path or not isinstance(cgroup_path, str):
+        raise SmokeSystemdUnitValidationError("Cgroup yolu boş veya geçersiz tipte.")
+
+    # Tehlikeli / geçersiz karakter kontrolleri
+    forbidden = ["\0", "\n", "\r", " ", "\t", "\\"]
+    for ch in forbidden:
+        if ch in cgroup_path:
+            raise SmokeSystemdUnitValidationError(f"Cgroup yolunda geçersiz karakter tespit edildi: {ch!r}")
+
+    if not cgroup_path.startswith("/"):
+        raise SmokeSystemdUnitValidationError(f"Cgroup yolu mutlak (absolute) olmalıdır: {cgroup_path}")
+
+    # Normalizasyon kontrolleri
+    norm = os.path.normpath(cgroup_path)
+    if cgroup_path != norm or "//" in cgroup_path or (len(cgroup_path) > 1 and cgroup_path.endswith("/")):
         raise SmokeSystemdUnitValidationError(
-            f"Cgroup yolu yetkili taban dizin ({AUTHORIZED_CGROUP_BASE}) altında değil: {cgroup_path}"
+            f"Cgroup yolu normalize edilmemiş, göreli veya geçersiz segmentler içeriyor: {cgroup_path}"
         )
 
-    expected_suffix = f"/{expected_unit_name}"
-    if not cgroup_path.endswith(expected_suffix):
+    base = authorized_base if authorized_base is not None else AUTHORIZED_CGROUP_BASE
+    if not base or not isinstance(base, str) or not base.startswith("/"):
+        raise SmokeSystemdUnitValidationError(f"Yetkili taban cgroup yolu mutlak olmalıdır: {base}")
+    norm_base = os.path.normpath(base)
+
+    p = Path(cgroup_path)
+    for part in p.parts:
+        if part in (".", ".."):
+            raise SmokeSystemdUnitValidationError(
+                f"Cgroup yolunda göreli veya geçiş (..) segmenti tespit edildi: {cgroup_path}"
+            )
+
+    # Katı tekil ebeveyn (parent boundary) kontrolü
+    if str(p.parent) != norm_base:
         raise SmokeSystemdUnitValidationError(
-            f"Cgroup yolu birim adıyla eşleşmiyor (beklenen son ek: '{expected_suffix}'): {cgroup_path}"
+            f"Cgroup üst dizini yetkili taban dizin ile birebir eşleşmiyor "
+            f"(beklenen ebeveyn: '{norm_base}', tespit edilen ebeveyn: '{p.parent}'): {cgroup_path}"
+        )
+
+    # Katı dosya adı eşleşmesi
+    if p.name != expected_unit_name:
+        raise SmokeSystemdUnitValidationError(
+            f"Cgroup yolu birim adıyla eşleşmiyor (beklenen: '{expected_unit_name}', alınan: '{p.name}'): {cgroup_path}"
+        )
+
+    # Tam beklenen yol eşitliği
+    expected_full_path = f"{norm_base}/{expected_unit_name}"
+    if cgroup_path != expected_full_path:
+        raise SmokeSystemdUnitValidationError(
+            f"Cgroup tam yolu beklenen yetkili yol ile eşleşmiyor: beklenen '{expected_full_path}', alınan '{cgroup_path}'"
         )
 
 
@@ -375,18 +482,24 @@ def parse_strict_single_json_frame(stdout_bytes: bytes) -> Dict[str, Any]:
 
 async def async_read_bounded_stream(
     reader: asyncio.StreamReader,
-    limit_bytes: Optional[int],
+    limit_bytes: int,
     diagnostic_buffer_size: int = STDERR_DIAGNOSTIC_BUFFER_SIZE,
     is_stderr: bool = False,
+    chunk_size: int = 4096,
 ) -> Tuple[bytes, bytes, int]:
     """Asyncio StreamReader üzerinden sınırlı bayt okur.
 
     Döndürür: (total_bytes_read, diagnostic_bytes, total_count)
     """
+    if limit_bytes is None or not isinstance(limit_bytes, int) or limit_bytes <= 0:
+        raise SmokeSystemdStdioError(
+            "Stream okuma sınırı (limit_bytes) zorunludur ve pozitif bir tamsayı olmalıdır; "
+            "sınırsız (None) canlı akış kabul edilemez."
+        )
+
     total_bytes = bytearray()
     diagnostic_ring: deque[int] = deque(maxlen=diagnostic_buffer_size)
     total_count = 0
-    chunk_size = 4096
 
     while True:
         chunk = await reader.read(chunk_size)
@@ -394,7 +507,7 @@ async def async_read_bounded_stream(
             break
 
         total_count += len(chunk)
-        if limit_bytes is not None and total_count > limit_bytes:
+        if total_count > limit_bytes:
             if is_stderr:
                 diagnostic_ring.extend(chunk)
                 raise StderrLimitExceededError(
@@ -422,19 +535,47 @@ def process_bounded_stdio_mock(
     stdin_data: Optional[bytes] = None,
     stdout_limit_bytes: Optional[int] = None,
     stderr_limit_bytes: Optional[int] = None,
+    stdin_limit_bytes: Optional[int] = None,
     diagnostic_buffer_size: int = STDERR_DIAGNOSTIC_BUFFER_SIZE,
     simulate_timeout: bool = False,
     simulate_cancel: bool = False,
+    allow_unbounded: bool = False,
 ) -> BoundedStdioResult:
     """Saf bellek üzerinden sınırlı stdio okuma/yazma simülasyonu.
 
     Mock testlerinde alt-süreç veya soket açmadan deterministik test sağlar.
+    Bu mock fonksiyonu mantıksal sınır doğrulama aracıdır; çekirdek düzeyinde tepe RAM garantisi sunmaz.
     """
     if simulate_cancel:
         raise StdioCancellationError("Stdio I/O operasyonu iptal edildi.")
 
     if simulate_timeout:
         raise StdioTimeoutError("Stdio I/O operasyonu zaman aşımına uğradı (5s bütçesi aşıldı).")
+
+    # Canlı akışta None kabul edilmez (S2L-03 fail-closed)
+    if not allow_unbounded:
+        if stdout_limit_bytes is None or not isinstance(stdout_limit_bytes, int) or stdout_limit_bytes <= 0:
+            raise SmokeSystemdStdioError(
+                "stdout_limit_bytes zorunludur ve pozitif tamsayı olmalıdır; sınırsız (None) canlı akış kabul edilemez."
+            )
+        if stderr_limit_bytes is None or not isinstance(stderr_limit_bytes, int) or stderr_limit_bytes <= 0:
+            raise SmokeSystemdStdioError(
+                "stderr_limit_bytes zorunludur ve pozitif tamsayı olmalıdır; sınırsız (None) canlı akış kabul edilemez."
+            )
+
+    # Stdin limit ve sayaç kontrolü
+    stdin_written = 0
+    if stdin_data is not None:
+        if not isinstance(stdin_data, (bytes, bytearray)):
+            raise SmokeSystemdStdioError("stdin_data bayt veya bytearray formatında olmalıdır.")
+        stdin_written = len(stdin_data)
+        if stdin_limit_bytes is not None:
+            if not isinstance(stdin_limit_bytes, int) or stdin_limit_bytes <= 0:
+                raise SmokeSystemdStdioError("stdin_limit_bytes pozitif bir tamsayı olmalıdır.")
+            if stdin_written > stdin_limit_bytes:
+                raise StdinLimitExceededError(
+                    f"Stdin girdi sınırı ({stdin_limit_bytes} bayt) aşıldı ({stdin_written} bayt)."
+                )
 
     # Stderr işleme: son 2048 baytlık ring buffer
     stderr_ring: deque[int] = deque(maxlen=diagnostic_buffer_size)
@@ -461,7 +602,93 @@ def process_bounded_stdio_mock(
         parsed_json=parsed,
         stdout_bytes_read=total_stdout,
         stderr_total_bytes=total_stderr,
+        stdin_bytes_written=stdin_written,
         stderr_diagnostic=diagnostic_bytes,
+        is_success=True,
+    )
+
+
+async def async_run_bounded_stdio_streams_mock(
+    *,
+    stdin_data: Optional[bytes] = None,
+    stdout_chunks: Sequence[bytes],
+    stderr_chunks: Sequence[bytes],
+    stdout_limit_bytes: int,
+    stderr_limit_bytes: int,
+    stdin_limit_bytes: Optional[int] = None,
+    diagnostic_buffer_size: int = STDERR_DIAGNOSTIC_BUFFER_SIZE,
+    simulate_timeout: bool = False,
+    simulate_cancel: bool = False,
+    timeout_seconds: float = 5.0,
+    cleanup_hook: Optional[Callable[[], Any]] = None,
+) -> BoundedStdioResult:
+    """Asyncio StreamReader üzerinden eşzamanlı çift akış okuma, stdin doğrulama ve iptal/temizlik hook'u.
+
+    Bu mock fonksiyonu mantıksal akış testleri içindir; çekirdek düzeyinde tepe RAM garantisi sunmaz.
+    """
+    if simulate_cancel:
+        if cleanup_hook is not None:
+            cleanup_hook()
+        raise StdioCancellationError("Stdio I/O işlemi iptal edildi.")
+
+    if simulate_timeout:
+        if cleanup_hook is not None:
+            cleanup_hook()
+        raise StdioTimeoutError(f"Stdio I/O operasyonu zaman aşımına uğradı ({timeout_seconds}s bütçesi aşıldı).")
+
+    # Stdin doğrulaması
+    stdin_written = 0
+    if stdin_data is not None:
+        if not isinstance(stdin_data, (bytes, bytearray)):
+            raise SmokeSystemdStdioError("stdin_data bayt formatında olmalıdır.")
+        stdin_written = len(stdin_data)
+        if stdin_limit_bytes is not None:
+            if not isinstance(stdin_limit_bytes, int) or stdin_limit_bytes <= 0:
+                raise SmokeSystemdStdioError("stdin_limit_bytes pozitif bir tamsayı olmalıdır.")
+            if stdin_written > stdin_limit_bytes:
+                if cleanup_hook is not None:
+                    cleanup_hook()
+                raise StdinLimitExceededError(
+                    f"Stdin girdi sınırı ({stdin_limit_bytes} bayt) aşıldı ({stdin_written} bayt)."
+                )
+
+    stdout_reader = asyncio.StreamReader()
+    stderr_reader = asyncio.StreamReader()
+
+    for ch in stdout_chunks:
+        stdout_reader.feed_data(ch)
+    stdout_reader.feed_eof()
+
+    for ch in stderr_chunks:
+        stderr_reader.feed_data(ch)
+    stderr_reader.feed_eof()
+
+    try:
+        (stdout_bytes, _, total_stdout), (_, diag_bytes, total_stderr) = await asyncio.gather(
+            async_read_bounded_stream(
+                stdout_reader,
+                limit_bytes=stdout_limit_bytes,
+                is_stderr=False,
+            ),
+            async_read_bounded_stream(
+                stderr_reader,
+                limit_bytes=stderr_limit_bytes,
+                diagnostic_buffer_size=diagnostic_buffer_size,
+                is_stderr=True,
+            ),
+        )
+    except Exception:
+        if cleanup_hook is not None:
+            cleanup_hook()
+        raise
+
+    parsed = parse_strict_single_json_frame(stdout_bytes)
+    return BoundedStdioResult(
+        parsed_json=parsed,
+        stdout_bytes_read=total_stdout,
+        stderr_total_bytes=total_stderr,
+        stdin_bytes_written=stdin_written,
+        stderr_diagnostic=diag_bytes,
         is_success=True,
     )
 
@@ -549,6 +776,9 @@ class MockSystemdOperationsBackend(SystemdOperationsBackend):
         self.stop_failures: Set[str] = set()
         self.auto_gc_units: Set[str] = set()
         self.unreachable_cgroups: Set[str] = set()
+        self.stop_responses: Dict[str, StopUnitResult] = {}
+        self.vanish_after_stop: Set[str] = set()
+        self.remain_active_after_stop: Set[str] = set()
 
     def create_transient_service(
         self,
@@ -592,10 +822,22 @@ class MockSystemdOperationsBackend(SystemdOperationsBackend):
         if unit_name not in self.units and unit_name in self.auto_gc_units:
             raise SmokeSystemdNoSuchUnitError(f"NoSuchUnit: '{unit_name}' bulunamadığı için durdurulamadı.")
 
+        if unit_name in self.stop_responses:
+            res = self.stop_responses[unit_name]
+            if unit_name in self.vanish_after_stop:
+                self.units.pop(unit_name, None)
+            return res
+
         if unit_name in self.units:
             props = self.units[unit_name]
-            props.active_state = "inactive"
-            props.sub_state = "dead"
+            if unit_name in self.remain_active_after_stop:
+                props.active_state = "active"
+                props.sub_state = "running"
+            else:
+                props.active_state = "inactive"
+                props.sub_state = "dead"
+            if unit_name in self.vanish_after_stop:
+                del self.units[unit_name]
             return StopUnitResult(success=True, unit_name=unit_name, job_path=f"/org/freedesktop/systemd1/job/{unit_name}")
 
         raise SmokeSystemdNoSuchUnitError(f"NoSuchUnit: '{unit_name}' mevcut değil.")
@@ -622,7 +864,7 @@ class MockSystemdOperationsBackend(SystemdOperationsBackend):
 
         # Yetkili yol kontrolü
         try:
-            validate_cgroup_path_authority(cgroup_path, expected_unit_name)
+            validate_cgroup_path_authority(cgroup_path, expected_unit_name, authorized_base=self.authorized_base)
         except SmokeSystemdUnitValidationError as exc:
             return CgroupEventsStatus(
                 cgroup_path=cgroup_path,
@@ -674,8 +916,13 @@ class MockSystemdOperationsBackend(SystemdOperationsBackend):
 class SmokeSystemdAdapter:
     """Transient systemd servis adaptörü ve doğrulanmış temizlik orkestratörü."""
 
-    def __init__(self, backend: Optional[SystemdOperationsBackend] = None) -> None:
+    def __init__(
+        self,
+        backend: Optional[SystemdOperationsBackend] = None,
+        authorized_base: Optional[str] = None,
+    ) -> None:
         self.backend = backend if backend is not None else InertSystemdOperationsBackend()
+        self.authorized_base = authorized_base
 
     def verify_and_cleanup_unit(
         self,
@@ -687,13 +934,73 @@ class SmokeSystemdAdapter:
         Hiyerarşik cgroup.events populated=0 doğrulanmadıkça slot salınamaz.
         """
         validate_unit_name(unit_name)
-        validate_cgroup_path_authority(cgroup_path, unit_name)
+        validate_cgroup_path_authority(cgroup_path, unit_name, authorized_base=self.authorized_base)
 
-        # 1. StopUnit çağrısı
+        # 1. Ön-denetim: Unit kimliği ve ControlGroup snapshot doğrulaması
+        try:
+            props_pre = self.backend.query_unit_properties(unit_name)
+        except SmokeSystemdExecutionBlockedError:
+            raise
+        except SmokeSystemdNoSuchUnitError:
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state="unknown",
+                cgroup_events_populated=None,
+                is_authorized_path=False,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason=f"Unit '{unit_name}' disappeared / auto-GC race before StopUnit (fail-closed)",
+            )
+        except SmokeSystemdError as exc:
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state="unknown",
+                cgroup_events_populated=None,
+                is_authorized_path=False,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason=f"Pre-cleanup query failed: {exc}",
+            )
+
+        if props_pre.unit_name != unit_name:
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state=props_pre.active_state,
+                cgroup_events_populated=None,
+                is_authorized_path=False,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason=f"Unit identity mismatch before stop: expected '{unit_name}', got '{props_pre.unit_name}'",
+            )
+
+        if not props_pre.control_group or props_pre.control_group != cgroup_path:
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state=props_pre.active_state,
+                cgroup_events_populated=None,
+                is_authorized_path=False,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason=(
+                    f"Unit ControlGroup snapshot mismatch or empty: "
+                    f"expected '{cgroup_path}', got '{props_pre.control_group}'"
+                ),
+            )
+
+        # 2. StopUnit çağrısı
         try:
             stop_res = self.backend.stop_unit(unit_name)
+        except SmokeSystemdExecutionBlockedError:
+            raise
         except SmokeSystemdNoSuchUnitError:
-            # Auto-GC yarışı veya birim bulunamadı
             return CleanupVerificationReport(
                 unit_name=unit_name,
                 cgroup_path=cgroup_path,
@@ -718,14 +1025,113 @@ class SmokeSystemdAdapter:
                 failure_reason=f"StopUnit failed: {exc}",
             )
 
-        # 2. Birim durum kontrolü
-        try:
-            props = self.backend.query_unit_properties(unit_name)
-            active_state = props.active_state
-        except SmokeSystemdNoSuchUnitError:
-            active_state = "vanished"
+        # StopUnitResult kontrolleri (S2L-01: Yanlış servis kimliği veya başarısızlık engeli)
+        if not stop_res.success:
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state="unknown",
+                cgroup_events_populated=None,
+                is_authorized_path=True,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason=f"StopUnit returned success=False for '{unit_name}' (error: {stop_res.error})",
+            )
 
-        # 3. Hiyerarşik cgroup.events populated=0 kontrolü
+        if stop_res.unit_name != unit_name:
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state="unknown",
+                cgroup_events_populated=None,
+                is_authorized_path=False,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason=(
+                    f"StopUnit returned mismatched unit_name: "
+                    f"expected '{unit_name}', got '{stop_res.unit_name}'"
+                ),
+            )
+
+        if not stop_res.job_path or not isinstance(stop_res.job_path, str) or not stop_res.job_path.startswith("/"):
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state="unknown",
+                cgroup_events_populated=None,
+                is_authorized_path=True,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason=f"StopUnit job path missing or invalid: '{stop_res.job_path}'",
+            )
+
+        # 3. Son-denetim: Post-stop unit durum kontrolü
+        try:
+            props_post = self.backend.query_unit_properties(unit_name)
+        except SmokeSystemdExecutionBlockedError:
+            raise
+        except SmokeSystemdNoSuchUnitError:
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state="vanished",
+                cgroup_events_populated=None,
+                is_authorized_path=True,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason="Unit vanished / disappeared before verified state confirmation (fail-closed)",
+            )
+
+        if props_post.unit_name != unit_name:
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state=props_post.active_state,
+                cgroup_events_populated=None,
+                is_authorized_path=False,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason=f"Post-stop unit identity mismatch: expected '{unit_name}', got '{props_post.unit_name}'",
+            )
+
+        if props_post.control_group != cgroup_path:
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state=props_post.active_state,
+                cgroup_events_populated=None,
+                is_authorized_path=False,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason=(
+                    f"Post-stop ControlGroup mismatch: "
+                    f"expected '{cgroup_path}', got '{props_post.control_group}'"
+                ),
+            )
+
+        if props_post.active_state == "active" or props_post.sub_state == "running":
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state=props_post.active_state,
+                cgroup_events_populated=None,
+                is_authorized_path=True,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason=(
+                    f"Unit is still active/running after stop: "
+                    f"active_state='{props_post.active_state}', sub_state='{props_post.sub_state}'"
+                ),
+            )
+
+        # 4. Hiyerarşik cgroup.events populated=0 kontrolü
         events = self.backend.check_cgroup_events(cgroup_path, unit_name)
 
         if not events.is_authorized_path:
@@ -733,7 +1139,7 @@ class SmokeSystemdAdapter:
                 unit_name=unit_name,
                 cgroup_path=cgroup_path,
                 status=STATUS_CLEANUP_UNVERIFIED,
-                active_state=active_state,
+                active_state=props_post.active_state,
                 cgroup_events_populated=events.populated,
                 is_authorized_path=False,
                 slot_action=STATUS_NO_SLOT_RELEASE,
@@ -746,7 +1152,7 @@ class SmokeSystemdAdapter:
                 unit_name=unit_name,
                 cgroup_path=cgroup_path,
                 status=STATUS_CLEANUP_UNVERIFIED,
-                active_state=active_state,
+                active_state=props_post.active_state,
                 cgroup_events_populated=events.populated,
                 is_authorized_path=True,
                 slot_action=STATUS_NO_SLOT_RELEASE,
@@ -754,12 +1160,25 @@ class SmokeSystemdAdapter:
                 failure_reason=f"cgroup.events read error: {events.error_message}",
             )
 
+        if events.verified_unit_name and events.verified_unit_name != unit_name:
+            return CleanupVerificationReport(
+                unit_name=unit_name,
+                cgroup_path=cgroup_path,
+                status=STATUS_CLEANUP_UNVERIFIED,
+                active_state=props_post.active_state,
+                cgroup_events_populated=events.populated,
+                is_authorized_path=False,
+                slot_action=STATUS_NO_SLOT_RELEASE,
+                retry_allowed=False,
+                failure_reason=f"cgroup.events verified_unit_name mismatch: expected '{unit_name}', got '{events.verified_unit_name}'",
+            )
+
         if events.populated != 0:
             return CleanupVerificationReport(
                 unit_name=unit_name,
                 cgroup_path=cgroup_path,
                 status=STATUS_CLEANUP_UNVERIFIED,
-                active_state=active_state,
+                active_state=props_post.active_state,
                 cgroup_events_populated=events.populated,
                 is_authorized_path=True,
                 slot_action=STATUS_NO_SLOT_RELEASE,
@@ -767,12 +1186,12 @@ class SmokeSystemdAdapter:
                 failure_reason="cgroup.events populated != 0 (nested descendant processes still alive)",
             )
 
-        # Başarılı temizlik kanıtlandı
+        # 5. Başarılı temizlik kanıtlandı
         return CleanupVerificationReport(
             unit_name=unit_name,
             cgroup_path=cgroup_path,
             status=STATUS_CLEANUP_VERIFIED,
-            active_state=active_state,
+            active_state=props_post.active_state,
             cgroup_events_populated=0,
             is_authorized_path=True,
             slot_action=STATUS_SLOT_RELEASED,
@@ -789,7 +1208,9 @@ class SystemdSlotManager:
     """İki-koşuluk smoke bütçesi (G7/G8) ve fail-closed slot yöneticisi.
 
     Kurallar:
-    - En fazla 2 istek (G8).
+    - En fazla 2 istek (G8). max_requests > 2 kesinlikle reddedilir.
+    - Tek aktif slot: İlk istek tamamlanıp doğrulanmış temizlik (release_slot_verified)
+      yapılmadan ikinci istek KESİNLİKLE alınamaz.
     - İlk istekte herhangi bir hata (timeout, aşım, crash, temizlik başarısızlığı) olursa
       ikinci POST KESİNLİKLE engellenir (G7).
     - 0 GET /health (sağlık yoklaması yok).
@@ -797,18 +1218,33 @@ class SystemdSlotManager:
     """
 
     def __init__(self, adapter: SmokeSystemdAdapter, max_requests: int = 2) -> None:
+        if max_requests > 2:
+            raise SmokeSystemdContractError(
+                f"G8 kuralı uyarınca max_requests en fazla 2 olabilir (verilen: {max_requests})."
+            )
+        if max_requests < 1:
+            raise SmokeSystemdContractError("max_requests en az 1 olmalıdır.")
+
         self.adapter = adapter
         self.max_requests = max_requests
         self.request_count = 0
+        self.active_slot: bool = False
+        self.active_unit_name: Optional[str] = None
         self.slot_blocked = False
         self.last_failure_reason: Optional[str] = None
 
-    def acquire_slot(self) -> None:
+    def acquire_slot(self, unit_name: Optional[str] = None) -> None:
         """Yeni bir çözüm isteği için slot talep eder."""
         if self.slot_blocked:
             raise SmokeSystemdSlotBlockedError(
                 f"Slot kilitli (SLOT_BLOCKED): Önceki istek hatası nedeniyle ikinci istek engellendi (G7 kuralı). "
                 f"Gerekçe: {self.last_failure_reason}"
+            )
+
+        if self.active_slot:
+            raise SmokeSystemdSlotBlockedError(
+                "Aktif bir istek zaten yürütülüyor; önceki istek tamamlanıp doğrulanmış temizlik "
+                "yapılmadan yeni slot alınamaz."
             )
 
         if self.request_count >= self.max_requests:
@@ -817,19 +1253,46 @@ class SystemdSlotManager:
             )
 
         self.request_count += 1
+        self.active_slot = True
+        self.active_unit_name = unit_name
 
     def release_slot_verified(self, unit_name: str, cgroup_path: str) -> CleanupVerificationReport:
         """Birim temizliğini doğrular; temizlik başarısız olursa slotu kilitler."""
-        report = self.adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+        if not self.active_slot:
+            self.slot_blocked = True
+            self.last_failure_reason = "Salınacak aktif slot bulunmuyor."
+            raise SmokeSystemdSlotBlockedError(self.last_failure_reason)
+
+        if self.active_unit_name is not None and self.active_unit_name != unit_name:
+            self.slot_blocked = True
+            self.active_slot = False
+            self.last_failure_reason = (
+                f"Aktif slot birim kimliği uyuşmazlığı: beklenen '{self.active_unit_name}', alınan '{unit_name}'"
+            )
+            raise SmokeSystemdCleanupUnverifiedError(self.last_failure_reason)
+
+        try:
+            report = self.adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+        except Exception as exc:
+            self.slot_blocked = True
+            self.active_slot = False
+            self.last_failure_reason = f"Temizlik sırasında istisna oluştu: {exc}"
+            raise SmokeSystemdCleanupUnverifiedError(self.last_failure_reason) from exc
+
         if report.status != STATUS_CLEANUP_VERIFIED:
             self.slot_blocked = True
+            self.active_slot = False
             self.last_failure_reason = f"Temizlik kanıtlanamadı: {report.failure_reason}"
             raise SmokeSystemdCleanupUnverifiedError(
                 f"Temizlik kanıtlanamadığı için slot kilitlendi: {report.failure_reason}"
             )
+
+        self.active_slot = False
+        self.active_unit_name = None
         return report
 
     def mark_failure_and_block_slot(self, reason: str) -> None:
         """Hata durumunda slotu derhal kilitler (ilk hatada ikinci POST yok)."""
         self.slot_blocked = True
+        self.active_slot = False
         self.last_failure_reason = reason

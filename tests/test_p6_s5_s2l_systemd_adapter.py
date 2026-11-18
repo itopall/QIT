@@ -54,6 +54,7 @@ from qit_solver.smoke_systemd_adapter import (
     SmokeSystemdStopUnitError,
     SmokeSystemdUnitValidationError,
     StderrLimitExceededError,
+    StdinLimitExceededError,
     StdoutLimitExceededError,
     StdioCancellationError,
     StdioTimeoutError,
@@ -64,6 +65,7 @@ from qit_solver.smoke_systemd_adapter import (
     TrailingBytesError,
     UnitProperties,
     async_read_bounded_stream,
+    async_run_bounded_stdio_streams_mock,
     parse_strict_single_json_frame,
     process_bounded_stdio_mock,
     validate_cgroup_path_authority,
@@ -323,6 +325,7 @@ def test_process_bounded_stdio_stdout_limit_plus_one_overflow():
             stdout_data=data,
             stderr_data=b"",
             stdout_limit_bytes=limit,
+            stderr_limit_bytes=1000,
         )
     assert "Stdout çıktı sınırı (100 bayt) aşıldı" in str(exc_info.value)
 
@@ -337,6 +340,7 @@ def test_process_bounded_stdio_stderr_diagnostic_ring_buffer():
         stderr_data=total_data,
         stdout_limit_bytes=20000,
         stderr_limit_bytes=None,  # toplam tavan yok, tanı ring buffer doğrulaması
+        allow_unbounded=True,
         diagnostic_buffer_size=STDERR_DIAGNOSTIC_BUFFER_SIZE,
     )
     assert result.stderr_total_bytes == len(total_data)
@@ -354,6 +358,7 @@ def test_process_bounded_stdio_stderr_limit_exceeded():
         process_bounded_stdio_mock(
             stdout_data=json.dumps({"status": "ok"}).encode("utf-8"),
             stderr_data=data,
+            stdout_limit_bytes=20000,
             stderr_limit_bytes=limit,
         )
     assert "Stderr çıktı sınırı (1000 bayt) aşıldı" in str(exc_info.value)
@@ -365,6 +370,8 @@ def test_process_bounded_stdio_timeout_and_cancel():
         process_bounded_stdio_mock(
             stdout_data=b"{}",
             stderr_data=b"",
+            stdout_limit_bytes=1000,
+            stderr_limit_bytes=1000,
             simulate_timeout=True,
         )
 
@@ -372,6 +379,8 @@ def test_process_bounded_stdio_timeout_and_cancel():
         process_bounded_stdio_mock(
             stdout_data=b"{}",
             stderr_data=b"",
+            stdout_limit_bytes=1000,
+            stderr_limit_bytes=1000,
             simulate_cancel=True,
         )
 
@@ -602,3 +611,465 @@ def test_slot_manager_enforces_max_two_requests_budget_g8():
 def test_golden_problem_sha_integrity():
     """G5 golden problem SHA-256 bütünlüğü değişmez ve korunur."""
     assert GOLDEN_PROBLEM_SHA256 == "db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1"
+
+
+# =============================================================================
+# 7. S2L-01 Negatif Testleri: Eksik Unit Kimliği, Kötü Stop Cevabı, Durum Denetimleri
+# =============================================================================
+
+def test_cleanup_unverified_on_stop_unit_wrong_unit_name():
+    """S2L-01: StopUnit cevabında yanlış servis kimliği döndüğünde temizlik başarısız sayılır."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    # Yanlış unit_name içeren StopUnit yanıtı
+    backend.stop_responses[unit_name] = StopUnitResult(
+        success=True,
+        unit_name="qit-solver-wrong999.service",
+        job_path="/org/freedesktop/systemd1/job/1",
+    )
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+    assert "StopUnit returned mismatched unit_name" in str(report.failure_reason)
+
+
+def test_cleanup_unverified_on_stop_unit_success_false():
+    """S2L-01: StopUnit success=False döndürdüğünde slot salınamaz."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    backend.stop_responses[unit_name] = StopUnitResult(
+        success=False,
+        unit_name=unit_name,
+        job_path="/org/freedesktop/systemd1/job/1",
+        error="D-Bus Method Error",
+    )
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+    assert "StopUnit returned success=False" in str(report.failure_reason)
+
+
+def test_cleanup_unverified_on_stop_unit_missing_or_invalid_job_path():
+    """S2L-01: StopUnit job_path boş veya geçersizse fail-closed reddedilir."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    backend.stop_responses[unit_name] = StopUnitResult(
+        success=True,
+        unit_name=unit_name,
+        job_path="",  # boş geçersiz yol
+    )
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+    assert "job path missing or invalid" in str(report.failure_reason)
+
+
+def test_cleanup_unverified_when_unit_vanishes_after_stop():
+    """S2L-01: StopUnit sonrası birim erkenden kaybolursa (vanished) FAIL-CLOSED CLEANUP_UNVERIFIED döner."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    # StopUnit çağrısı başarılı ancak hemen sonrasında D-Bus üzerinde birim kayboluyor
+    backend.vanish_after_stop.add(unit_name)
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.active_state == "vanished"
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+    assert "Unit vanished / disappeared" in str(report.failure_reason)
+
+
+def test_cleanup_unverified_when_unit_still_active_after_stop():
+    """S2L-01: StopUnit sonrasında birim hâlâ active/running ise CLEANUP_UNVERIFIED döner."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    backend.remain_active_after_stop.add(unit_name)
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+    assert "still active/running after stop" in str(report.failure_reason)
+
+
+def test_cleanup_unverified_on_initial_cgroup_snapshot_mismatch():
+    """S2L-01: İlk sorguda birimin control_group snapshot'ı boş veya uyuşmazsa slot salınamaz."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    unit_name = backend.create_transient_service(contract, ["python3"])
+    cgroup_path = f"{AUTHORIZED_CGROUP_BASE}/{unit_name}"
+
+    # Birim özellikleri manipüle edilsin (başka cgroup yolu)
+    backend.units[unit_name].control_group = f"{AUTHORIZED_CGROUP_BASE}/other.service"
+
+    report = adapter.verify_and_cleanup_unit(unit_name, cgroup_path)
+    assert report.status == STATUS_CLEANUP_UNVERIFIED
+    assert report.slot_action == STATUS_NO_SLOT_RELEASE
+    assert "ControlGroup snapshot mismatch" in str(report.failure_reason)
+
+
+# =============================================================================
+# 8. S2L-02 Negatif Testleri: Katı Yol Doğrulama, Prefix Sahteciliği ve Normalizasyon
+# =============================================================================
+
+def test_validate_cgroup_path_authority_rejects_prefix_forgery():
+    """S2L-02: 'app.slice-malicious' gibi yetkisiz prefix sahtecilikleri reddedilir."""
+    forgery_path = f"{AUTHORIZED_CGROUP_BASE}-malicious/qit-solver-12345678.service"
+    with pytest.raises(SmokeSystemdUnitValidationError) as exc_info:
+        validate_cgroup_path_authority(forgery_path, "qit-solver-12345678.service")
+    assert "yetkili taban dizin ile birebir eşleşmiyor" in str(exc_info.value)
+
+
+def test_validate_cgroup_path_authority_rejects_extra_subdirectories():
+    """S2L-02: Yetkili dizin ile birim adı arasına eklenmiş alt dizinler reddedilir."""
+    extra_path = f"{AUTHORIZED_CGROUP_BASE}/nested/sub/qit-solver-12345678.service"
+    with pytest.raises(SmokeSystemdUnitValidationError) as exc_info:
+        validate_cgroup_path_authority(extra_path, "qit-solver-12345678.service")
+    assert "yetkili taban dizin ile birebir eşleşmiyor" in str(exc_info.value)
+
+
+def test_validate_cgroup_path_authority_rejects_traversal_and_unnormalized_paths():
+    """S2L-02: Dizin geçişi (..), göreli (.) ve çift bölü içeren yollar fail-closed reddedilir."""
+    invalid_paths = [
+        f"{AUTHORIZED_CGROUP_BASE}/../app.slice/qit-solver-12345678.service",
+        f"{AUTHORIZED_CGROUP_BASE}/./qit-solver-12345678.service",
+        f"{AUTHORIZED_CGROUP_BASE}//qit-solver-12345678.service",
+        f"{AUTHORIZED_CGROUP_BASE}/qit-solver-12345678.service/",
+        f"relative/{AUTHORIZED_CGROUP_BASE}/qit-solver-12345678.service",
+    ]
+    for path in invalid_paths:
+        with pytest.raises(SmokeSystemdUnitValidationError):
+            validate_cgroup_path_authority(path, "qit-solver-12345678.service")
+
+
+def test_validate_cgroup_path_authority_configurable_root():
+    """S2L-02: UID=1000 bağımlılığı yerine yapılandırılabilir yetkili taban kökü desteklenir."""
+    custom_base = "/sys/fs/cgroup/user.slice/user-2000.slice/user@2000.service/app.slice"
+    valid_path = f"{custom_base}/qit-solver-12345678.service"
+
+    # Doğru taban ile başarılı
+    validate_cgroup_path_authority(
+        valid_path,
+        "qit-solver-12345678.service",
+        authorized_base=custom_base,
+    )
+
+    # Taban uyuşmazlığı durumunda ret
+    with pytest.raises(SmokeSystemdUnitValidationError):
+        validate_cgroup_path_authority(
+            valid_path,
+            "qit-solver-12345678.service",
+            authorized_base=AUTHORIZED_CGROUP_BASE,
+        )
+
+
+# =============================================================================
+# 9. S2L-03 Negatif Testleri: Sınırlı Stdio, Stdin Limitleri ve Çift Akış Okuyucu
+# =============================================================================
+
+def test_async_read_bounded_stream_rejects_none_or_non_positive_limit():
+    """S2L-03: async_read_bounded_stream limit_bytes=None veya <= 0 durumunda fail-closed reddeder."""
+    async def _test():
+        reader = asyncio.StreamReader()
+        reader.feed_data(b"abc")
+        reader.feed_eof()
+
+        with pytest.raises(SmokeSystemdStdioError) as exc1:
+            await async_read_bounded_stream(reader, limit_bytes=None)
+        assert "zorunludur ve pozitif bir tamsayı olmalıdır" in str(exc1.value)
+
+        with pytest.raises(SmokeSystemdStdioError) as exc2:
+            await async_read_bounded_stream(reader, limit_bytes=0)
+        assert "zorunludur ve pozitif bir tamsayı olmalıdır" in str(exc2.value)
+
+        with pytest.raises(SmokeSystemdStdioError) as exc3:
+            await async_read_bounded_stream(reader, limit_bytes=-10)
+        assert "zorunludur ve pozitif bir tamsayı olmalıdır" in str(exc3.value)
+
+    asyncio.run(_test())
+
+
+def test_process_bounded_stdio_mock_requires_explicit_limits():
+    """S2L-03: process_bounded_stdio_mock sınırları None verildiğinde fail-closed reddeder."""
+    with pytest.raises(SmokeSystemdStdioError) as exc1:
+        process_bounded_stdio_mock(
+            stdout_data=b'{"status": "ok"}',
+            stderr_data=b"",
+            stdout_limit_bytes=None,
+            stderr_limit_bytes=1000,
+        )
+    assert "stdout_limit_bytes zorunludur" in str(exc1.value)
+
+    with pytest.raises(SmokeSystemdStdioError) as exc2:
+        process_bounded_stdio_mock(
+            stdout_data=b'{"status": "ok"}',
+            stderr_data=b"",
+            stdout_limit_bytes=1000,
+            stderr_limit_bytes=None,
+        )
+    assert "stderr_limit_bytes zorunludur" in str(exc2.value)
+
+
+def test_process_bounded_stdio_mock_stdin_bounds_and_counter():
+    """S2L-03: Stdin veri boyutu ve sayaç kontrolü doğrulanır."""
+    # Stdin limit aşımı
+    with pytest.raises(StdinLimitExceededError) as exc_info:
+        process_bounded_stdio_mock(
+            stdout_data=b'{"status": "ok"}',
+            stderr_data=b"",
+            stdin_data=b"x" * 200,
+            stdout_limit_bytes=1000,
+            stderr_limit_bytes=1000,
+            stdin_limit_bytes=100,
+        )
+    assert "Stdin girdi sınırı (100 bayt) aşıldı (200 bayt)" in str(exc_info.value)
+
+    # Stdin geçerli boyut
+    res = process_bounded_stdio_mock(
+        stdout_data=b'{"status": "ok"}',
+        stderr_data=b"",
+        stdin_data=b"valid payload",
+        stdout_limit_bytes=1000,
+        stderr_limit_bytes=1000,
+        stdin_limit_bytes=100,
+    )
+    assert res.is_success is True
+    assert res.stdin_bytes_written == len(b"valid payload")
+
+
+def test_async_run_bounded_stdio_streams_mock_dual_streaming_and_cleanup_hook():
+    """S2L-03: Eşzamanlı çift akış okuma, EOF ve timeout/cancel durumunda cleanup hook çağrısı."""
+    cleanup_called = False
+
+    def hook():
+        nonlocal cleanup_called
+        cleanup_called = True
+
+    async def _test():
+        nonlocal cleanup_called
+        # Senaryo 1: Başarılı çift akış
+        out_chunks = [b'{"status": ', b'"success", ', b'"val": 42}']
+        err_chunks = [b"info: init\n", b"info: completed\n"]
+        res = await async_run_bounded_stdio_streams_mock(
+            stdin_data=b"run",
+            stdout_chunks=out_chunks,
+            stderr_chunks=err_chunks,
+            stdout_limit_bytes=1024,
+            stderr_limit_bytes=1024,
+            stdin_limit_bytes=512,
+            cleanup_hook=hook,
+        )
+        assert res.is_success is True
+        assert res.parsed_json == {"status": "success", "val": 42}
+        assert not cleanup_called
+
+        # Senaryo 2: Stdout limit+1 aşımında cleanup hook çağrılır
+        cleanup_called = False
+        with pytest.raises(StdoutLimitExceededError):
+            await async_run_bounded_stdio_streams_mock(
+                stdout_chunks=[b"a" * 50, b"b" * 60],
+                stderr_chunks=[b""],
+                stdout_limit_bytes=100,
+                stderr_limit_bytes=1000,
+                cleanup_hook=hook,
+            )
+        assert cleanup_called is True
+
+        # Senaryo 3: Cancel simülasyonunda cleanup hook çağrılır
+        cleanup_called = False
+        with pytest.raises(StdioCancellationError):
+            await async_run_bounded_stdio_streams_mock(
+                stdout_chunks=[b"{}"],
+                stderr_chunks=[b""],
+                stdout_limit_bytes=1000,
+                stderr_limit_bytes=1000,
+                simulate_cancel=True,
+                cleanup_hook=hook,
+            )
+        assert cleanup_called is True
+
+    asyncio.run(_test())
+
+
+# =============================================================================
+# 10. S2L-04 Negatif Testleri: Slot Yönetimi, Eşzamanlı İstek Engeli ve G7/G8 Tutarlılığı
+# =============================================================================
+
+def test_slot_manager_rejects_max_requests_greater_than_two():
+    """S2L-04: SystemdSlotManager max_requests > 2 verildiğinde fail-closed reddeder."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    with pytest.raises(SmokeSystemdContractError) as exc_info:
+        SystemdSlotManager(adapter=adapter, max_requests=3)
+    assert "max_requests en fazla 2 olabilir" in str(exc_info.value)
+
+    with pytest.raises(SmokeSystemdContractError):
+        SystemdSlotManager(adapter=adapter, max_requests=0)
+
+
+def test_slot_manager_blocks_concurrent_acquire_without_release():
+    """S2L-04: İlk istek tamamlanmadan (release yapılmadan) ikinci isteğe KESİNLİKLE izin verilmez."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    slot_mgr = SystemdSlotManager(adapter=adapter, max_requests=2)
+
+    # 1. İstek slot alır
+    slot_mgr.acquire_slot(unit_name="qit-solver-11111111.service")
+    assert slot_mgr.active_slot is True
+
+    # İlk istek salınmadan 2. istek alınmaya çalışılır -> engellenir!
+    with pytest.raises(SmokeSystemdSlotBlockedError) as exc_info:
+        slot_mgr.acquire_slot(unit_name="qit-solver-22222222.service")
+    assert "Aktif bir istek zaten yürütülüyor" in str(exc_info.value)
+
+
+def test_slot_manager_exception_in_cleanup_blocks_slot_and_prevents_retry():
+    """S2L-04: Temizlik sırasında istisna oluşursa slot BLOKE edilir ve yeniden deneme engellenir (G7)."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    slot_mgr = SystemdSlotManager(adapter=adapter, max_requests=2)
+
+    slot_mgr.acquire_slot(unit_name="qit-solver-12345678.service")
+
+    # Geçersiz cgroup yolu ile istisna üret
+    with pytest.raises(SmokeSystemdCleanupUnverifiedError) as exc_info:
+        slot_mgr.release_slot_verified("qit-solver-12345678.service", "/invalid/cgroup/path")
+    assert "Temizlik sırasında istisna oluştu" in str(exc_info.value)
+    assert slot_mgr.slot_blocked is True
+    assert slot_mgr.active_slot is False
+
+    # Sonraki istek kesinlikle engellenir (G7 kuralı)
+    with pytest.raises(SmokeSystemdSlotBlockedError):
+        slot_mgr.acquire_slot()
+
+
+def test_slot_manager_active_unit_name_mismatch_blocks_slot():
+    """S2L-04: Aktif slot başka bir birim adıyla salınmaya çalışılırsa fail-closed slot bloke olur."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    slot_mgr = SystemdSlotManager(adapter=adapter, max_requests=2)
+
+    slot_mgr.acquire_slot(unit_name="qit-solver-11111111.service")
+
+    with pytest.raises(SmokeSystemdCleanupUnverifiedError) as exc_info:
+        slot_mgr.release_slot_verified(
+            "qit-solver-22222222.service",
+            f"{AUTHORIZED_CGROUP_BASE}/qit-solver-22222222.service",
+        )
+    assert "Aktif slot birim kimliği uyuşmazlığı" in str(exc_info.value)
+    assert slot_mgr.slot_blocked is True
+
+
+def test_slot_manager_cannot_release_when_no_active_slot():
+    """S2L-04: Aktif slot yokken release çağrısı yapılırsa hata verilir ve slot kilitlenir."""
+    backend = MockSystemdOperationsBackend()
+    adapter = SmokeSystemdAdapter(backend=backend)
+    slot_mgr = SystemdSlotManager(adapter=adapter, max_requests=2)
+
+    with pytest.raises(SmokeSystemdSlotBlockedError) as exc_info:
+        slot_mgr.release_slot_verified(
+            "qit-solver-11111111.service",
+            f"{AUTHORIZED_CGROUP_BASE}/qit-solver-11111111.service",
+        )
+    assert "Salınacak aktif slot bulunmuyor" in str(exc_info.value)
+
+
+# =============================================================================
+# 11. S2L-05 Negatif Testleri: Sözleşme Sayısal Kontrolleri ve İnsan Onayı Ayrımı
+# =============================================================================
+
+def test_contract_rejects_zero_or_negative_limit_as():
+    """S2L-05: LimitAS için 0 veya negatif değerler fail-closed reddedilir."""
+    for bad_limit in [0, -1, -500]:
+        contract = SystemdServiceContract(
+            unit_name="qit-solver-12345678.service",
+            limit_as_bytes=bad_limit,
+        )
+        with pytest.raises(SmokeSystemdContractError) as exc_info:
+            validate_systemd_service_contract(contract)
+        assert "LimitAS pozitif bir tamsayı olmalıdır" in str(exc_info.value)
+
+
+def test_contract_rejects_zero_or_negative_memory_max():
+    """S2L-05: MemoryMax için 0 veya negatif değerler fail-closed reddedilir."""
+    for bad_mem in [0, -1, -100 * 1024 * 1024]:
+        contract = SystemdServiceContract(
+            unit_name="qit-solver-12345678.service",
+            memory_max_bytes=bad_mem,
+        )
+        with pytest.raises(SmokeSystemdContractError) as exc_info:
+            validate_systemd_service_contract(contract)
+        assert "MemoryMax pozitif bir tamsayı olmalıdır" in str(exc_info.value)
+
+
+def test_contract_rejects_zero_or_negative_tasks_max_and_cpu():
+    """S2L-05: TasksMax ve LimitCPU pozitif tamsayı olmalıdır."""
+    c_tasks = SystemdServiceContract(
+        unit_name="qit-solver-12345678.service",
+        tasks_max=0,
+    )
+    with pytest.raises(SmokeSystemdContractError) as exc1:
+        validate_systemd_service_contract(c_tasks)
+    assert "TasksMax pozitif bir tamsayı olmalıdır" in str(exc1.value)
+
+    c_cpu = SystemdServiceContract(
+        unit_name="qit-solver-12345678.service",
+        limit_cpu_seconds=-5,
+    )
+    with pytest.raises(SmokeSystemdContractError) as exc2:
+        validate_systemd_service_contract(c_cpu)
+    assert "LimitCPU pozitif bir tamsayı olmalıdır" in str(exc2.value)
+
+
+def test_contract_rejects_invalid_cpu_controller_status():
+    """S2L-05: cpu_controller_status anlamsız üçüncü bir durum kabul etmez."""
+    for invalid_status in ["ENABLED", "PARTIAL", "TRUE", "unknown", ""]:
+        contract = SystemdServiceContract(
+            unit_name="qit-solver-12345678.service",
+            cpu_controller_status=invalid_status,
+        )
+        with pytest.raises(SmokeSystemdContractError) as exc_info:
+            validate_systemd_service_contract(contract)
+        assert "cpu_controller_status geçersiz" in str(exc_info.value)
+
+
+def test_contract_blocks_active_contract_without_human_approval():
+    """S2L-05: İnsan onayı olmaksızın gerçek aktif sözleşme üretilemez (yalnız is_simulation_draft=True)."""
+    contract = SystemdServiceContract(
+        unit_name="qit-solver-12345678.service",
+        is_simulation_draft=False,
+        has_human_approval_for_physical_limits=False,
+    )
+    with pytest.raises(SmokeSystemdBlockedError) as exc_info:
+        validate_systemd_service_contract(contract)
+    assert "Fiziksel kota/TasksMax/LimitCPU açık insan onayı yoksa gerçek aktif sözleşme üretilemez" in str(exc_info.value)
+
+
+def test_contract_memory_max_defaults_to_none_and_keeps_512_limit_as():
+    """S2L-05: memory_max_bytes varsayılan olarak None kalmalı; 512 MiB RLIMIT_AS korunmalıdır."""
+    contract = SystemdServiceContract(unit_name="qit-solver-12345678.service")
+    assert contract.memory_max_bytes is None  # Onaysız fiziksel kota varsayılan atanmaz
+    assert contract.limit_as_bytes == DEFAULT_SYSTEMD_MEMORY_MAX_BYTES  # 512 MiB RLIMIT_AS korunur
+    validate_systemd_service_contract(contract)

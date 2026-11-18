@@ -1,67 +1,68 @@
 # P6/S5/S2-l — Transient systemd Kullanıcı Servis Adaptörü, Bounded Stdio ve Doğrulanmış Cleanup Altyapısı (NO_RUN)
 
-**Kaynak:** Issue #216, Issue #215 statik mimari kabul matrisi ve bağımsız incelemesi (`#6982190465`, `#6982410501`), PR #214 (`8b4411cc811237b9a26dec8bf270bf986c381890`).  
+**Kaynak:** Issue #216, Issue #215 statik mimari kabul matrisi ve bağımsız incelemesi (`#6982190465`, `#6982410501`), PR #214 (`8b4411cc811237b9a26dec8bf270bf986c381890`), ChatGPT PR #217 bağımsız statik inceleme yorumu (`#6984312564`).  
 **Durum:** `NO_RUN / NO_CONFIG_CHANGE / 108_RUN_NO_GO / NO_MERGE / HOST_IMPLEMENTATION_UNVERIFIED / 1152_BLOCKED / 512_MIB_UNCHANGED`.  
 **Mevcut Yürütme Sınırı:** `RLIMIT_AS = 512 MiB` (Değiştirilmedi / Varsayılan Olarak Korunuyor).  
 **Kanıt Sınıfı:** `AGENT_REPORTED / CI_UNVERIFIED` (Tamamen ağsız, alt-süreçsiz, D-Bus'sız saf bellek mock testleri; gerçek donanım/cgroup yazımı, canlı systemd-run veya canlı HTTP sunucu kanıtı değildir).
 
 ---
 
-## 1. Kapsam ve Dayanak
+## 1. Kapsam ve İnceleme Düzeltmeleri (S2L-01..S2L-05)
 
-Issue #215 statik mimari incelemesi sonrasında; transient systemd kullanıcı servisi (`systemd-run --user`), sınırlı stdio veri akışı ve cgroup v2 tabanlı güvenli birim temizliği için Issue #216 kapsamında şu bileşenler geliştirilmiştir:
+ChatGPT bağımsız kod incelemesinde (`#6984312564`) belirlenen bulgular inert adaptör ve saf mock katmanında fail-closed ilkelerle düzeltilmiştir:
 
-1. **İnert Sistem Operasyonları Protokolü ve Eylemsiz Varsayılan:**
-   `qit_solver/smoke_systemd_adapter.py` içinde açık bağımlılık enjeksiyonlu `SystemdOperationsBackend` soyut arayüzü ve varsayılan eylemsiz `InertSystemdOperationsBackend` uygulanmıştır. Gerçek systemd, D-Bus, systemctl, systemd-run veya `/sys/fs/cgroup` çağrıları `SmokeSystemdExecutionBlockedError` ile reddedilir. Mevcut canlı üretim Uvicorn ve `http_execution.py` yürütme yoluna **bağlanmamıştır**.
+### S2L-01 (HIGH) — Doğrulanmış Unit Kimliği, ControlGroup Snapshot ve StopUnit Denetimi
+- `SmokeSystemdAdapter.verify_and_cleanup_unit` akışı 5 adımlı katı doğrulamaya dönüştürülmüştür:
+  1. `validate_unit_name` ve `validate_cgroup_path_authority` kontrolleri.
+  2. **Ön-Denetim:** `query_unit_properties` ile birim kimliği (`unit_name`) ve `control_group` snapshot doğrulaması; boş yol veya yol uyuşmazlığında derhal `CLEANUP_UNVERIFIED / NO_SLOT_RELEASE`.
+  3. **StopUnit Doğrulaması:** `StopUnitResult.success == True` kontrolü; **yanlış servis kimliği (`stop_res.unit_name != unit_name`) kesinlikle engellenir**; geçerli `job_path` tamamlanma kanıtı aranır.
+  4. **Son-Denetim (Post-Stop):** Birim durdurulduktan sonra tekrar sorgulanır; ara aşamada kaybolursa (`NoSuchUnit / vanished`) sahte PASS engellenir ve fail-closed `CLEANUP_UNVERIFIED` döner; birim hâlâ `active` veya `running` ise slot salınmaz (`NO_SLOT_RELEASE`).
+  5. **Hiyerarşik `cgroup.events populated=0`:** Yalnızca tüm adımlar ve `populated == 0` birlikte kanıtlandığında `CLEANUP_VERIFIED / SLOT_RELEASED` döner.
 
-2. **Statik Servis Sözleşmesi ve 512/1152 Sınır Kapısı:**
-   `SystemdServiceContract` veri modeli ve `validate_systemd_service_contract` doğrulayıcısı oluşturulmuştur:
-   - `Type=exec` yalnız execve başlangıcını gösterir (uygulama henüz hazır değildir).
-   - `MemoryMax`, `MemorySwapMax=0`, `TasksMax`, `LimitAS=512 MiB`, `LimitCPU` (per-process), `KillMode=control-group`.
-   - CPU controller unprivileged ortamda delege edilmemiştir (`UNAVAILABLE`).
-   - 1152 MiB adayı kesinlikle `CANDIDATE_1152_BLOCKED` durumundadır; canlı aktivasyonu engellenmiştir.
-   - Onaysız sayısal varsayılanlar otomatik olarak kabul edilmez.
+### S2L-02 (HIGH) — Katı Segment ve Parent Boundary Doğrulaması (Cgroup Yolu)
+- Cgroup yolu doğrulaması (`validate_cgroup_path_authority`) gevşek `startswith`/`endswith` kontrolünden katı segment ve tekil üst dizin (parent boundary) eşitliğine geçirilmiştir:
+  - `app.slice-malicious` gibi yetkisiz prefix sahtecilikleri reddedilir.
+  - Taban dizin ile birim adı arasına eklenmiş ara/alt dizinler (`/app.slice/extra/...`) reddedilir.
+  - Normalizasyon denetimi: Dizin geçişi (`..`), göreli (`.`), çift bölü (`//`) ve son bölü (`/`) fail-closed engellenir.
+  - UID=1000 tabanı bir mock test parametresi olarak `authorized_base` parametresiyle taşınabilir hale getirilmiştir; gerçek çekirdek garantisi olmadığı ve symlink/TOCTOU risklerinin NO_RUN kapsamında doğrulanmamış kaldığı belgelenmiştir.
 
-3. **Sınırlı Stdio (Bounded Stdio) Modeli:**
-   - Eşzamanlı stdin/stdout/stderr okuma/yazma, EOF ve zaman aşımı denetimi.
-   - **Tek Katı JSON Yanıt Çerçevesi:** `parse_strict_single_json_frame` ile tam olarak tek bir sözlük JSON çerçevesi ayrıştırılır. JSON öncesi/sonrası fazlalık baytlar (`trailing bytes`) veya çoklu JSON yanıtları `TrailingBytesError` (HTTP 500 karşılığı) ile, bozuk JSON ise `InvalidJsonResponseError` ile fail-closed reddedilir.
-   - **Stdout Limit+1 Aşımı:** Stdout tamponu yapılandırılan sınırı 1 bayt dahi aştığında (`limit + 1`) derhal `StdoutLimitExceededError` ile kesilir.
-   - **Stderr 2048 Bayt Tanılama Ring Buffer:** Stderr toplam veri hacminden bağımsız olarak, son 2048 baytlık tanılama tamponu (`STDERR_DIAGNOSTIC_BUFFER_SIZE`) `collections.deque(maxlen=2048)` ile saklanır (örn. `b"MemoryError"` tespiti için).
-   - Konuşulan 1 MiB stdin, 2 MiB stdout ve 64 KiB stderr tavanları `PROPOSED_CANDIDATE_UNAPPROVED` olarak işaretlenmiş; varsayılan yapılmamış, testlerde açık parametre olarak sınanmıştır.
+### S2L-03 (HIGH) — Bounded Stdio, Stdin Sınırları ve Eşzamanlı Çift Akış
+- `async_read_bounded_stream`: `limit_bytes` pozitif tamsayı zorunlu kılınmış, sınırsız (`None`) canlı akış engellenmiştir. Stderr tamponunda tüm veri bayt dizisinde tutulmaz; yalnızca son 2048 baytlık tanılama ring buffer'ı (`STDERR_DIAGNOSTIC_BUFFER_SIZE`) saklanır.
+- `process_bounded_stdio_mock`: `stdout_limit_bytes` ve `stderr_limit_bytes` zorunlu kılınmış; `stdin_data` tavanı (`stdin_limit_bytes`) ve sayaç kontrolü eklenmiştir (`StdinLimitExceededError`).
+- `async_run_bounded_stdio_streams_mock`: Eşzamanlı çift akış okuma (`asyncio.gather`), küçük parçalarla EOF ve limit+1 tespiti, zaman aşımı ve iptal durumunda temizlik hook'unun (`cleanup_hook`) tetiklenmesi mock üzerinden kanıtlanmıştır.
 
-4. **Birim Kimliği ve Yaşam Döngüsü Denetimi:**
-   - Birim adı `^qit-solver-[a-zA-Z0-9_-]{8,64}\.service$` kanonik regexi ile doğrulanır; kabuk enjeksiyonu (`$`, `;`, `|` vb.) ve dizin geçişi (`..`, `/`) engellenir (`validate_unit_name`).
-   - `systemd-run --wait` istemci çıkış kodu aldatmacasına karşı `verify_unit_exit_integrity` ile `ExecMainCode == "exited"`, `ExecMainStatus == 0` ve `Result == "success"` koşulları birlikte denetlenir; istemci 0 çıksa dahi OOM-kill veya sinyal durumları fail kabul edilir.
-   - `--collect` seçeneğinin auto-GC yarışına yol açtığı ve birimin D-Bus üzerinden erken silinmesi durumunda temizliğin `CLEANUP_UNVERIFIED` sayıldığı modellenmiştir.
-   - `systemctl reset-failed` komutunun GC garanti etmediği (`is_gc_guaranteed=False`), yalnızca başarısızlık bayrağını sıfırladığı açıkça kodlanmıştır.
+### S2L-04 (MEDIUM) — Slot Durum Tutarlılığı ve Eşzamanlı İstek Engeli
+- `SystemdSlotManager`:
+  - `max_requests > 2` sözleşme ihlali olarak reddedilir (G8 tavanı).
+  - **Tek Aktif Slot:** İlk istek tamamlanmadan (`release_slot_verified` çağrılmadan) **ikinci bir isteğe kesinlikle izin verilmez** (`active_slot` koruması).
+  - Temizlik aşamasında oluşabilecek herhangi bir istisna slotu derhal `SLOT_BLOCKED` durumuna alır ve yeniden denemeyi engeller (G7 "İlk hatada 2. POST yok").
+  - Aktif birim kimliği uyuşmazlıkları ve sahipsiz slot salımları fail-closed engellenir.
 
-5. **Hiyerarşik `cgroup.events populated=0` ile Doğrulanmış Temizlik:**
-   - Yalnızca `ActiveState=inactive` veya `cgroup.procs==0` kontrolü yeterli kabul edilmez.
-   - Hiyerarşik `cgroup.events populated=0` kanıtı, yetkili taban dizin altındaki sabit birim cgroup yolu (`AUTHORIZED_CGROUP_BASE`) ile eşleştirilerek doğrulanır.
-   - Yaşayan torun süreçler (`populated=1`), bayat/uyumsuz cgroup yolu veya StopUnit başarısızlığında durum `CLEANUP_UNVERIFIED / NO_SLOT_RELEASE / NO_RETRY` olarak işaretlenir.
-
-6. **İki-Koşuluk Slot ve Bütçe Yönetimi (`SystemdSlotManager`):**
-   - En fazla 2 istek (G8).
-   - İlk istekte herhangi bir hata (aşım, timeout, crash, doğrulanmamış temizlik) olması durumunda ikinci POST derhal engellenir (G7 kuralı: "İlk hatada ikinci POST yok").
-   - Sağlık yoklaması yapılmaz (0 GET /health).
-   - Dondurulmuş altın problem SHA-256 (`db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1`) korunmuştur.
+### S2L-05 (MEDIUM) — Sözleşme Sayısal Kontrolleri ve İnsan Onayı Ayrımı
+- `SystemdServiceContract`:
+  - `memory_max_bytes` varsayılanı `None` olarak değiştirilmiştir; onaysız fiziksel MemoryMax varsayılanı atanmaz.
+  - Mevcut yürütme sınırı **512 MiB RLIMIT_AS** korunur; `limit_as_bytes <= 0` ve `memory_max_bytes <= 0` reddedilir.
+  - `tasks_max <= 0` ve `limit_cpu_seconds <= 0` reddedilir.
+  - `cpu_controller_status` yalnızca `UNAVAILABLE` veya `AVAILABLE` olabilir; unprivileged ortamda `AVAILABLE` beyanı sözleşme ihlalidir.
+  - Açık insan onayı (`has_human_approval_for_physical_limits`) olmaksızın gerçek aktif sözleşme üretilemez; yalnız `is_simulation_draft=True` kabul edilir.
 
 ---
 
 ## 2. Test Sonuçları (Yalnız Ağsız / Saf Mock)
 
-Geliştirilen test paketi `tests/test_p6_s5_s2l_systemd_adapter.py` tamamen ağsız, alt-süreçsiz ve saf mock tabanlıdır:
+Geliştirilen test paketi `tests/test_p6_s5_s2l_systemd_adapter.py` tamamen ağsız, alt-süreçsiz, D-Bus'sız ve saf mock tabanlıdır:
 
 | Test Grubu | Test Sayısı | Durum | Açıklama |
 | :--- | :--- | :--- | :--- |
 | **Inert Backend Güvenlik Sözleşmesi** | 6 | PASS | NO_RUN altında tüm sistem, D-Bus, systemctl ve sysfs çağrıları engellenir. |
-| **Statik Servis Sözleşmesi & 512/1152 Kapıları** | 10 | PASS | 1152 MiB adayı kesin BLOCKED; swap=0, kill-mode=control-group, CPU UNAVAILABLE, birim adı doğrulama. |
-| **Sınırlı Stdio (Bounded Stdio) & JSON** | 10 | PASS | Katı tek JSON, trailing bytes ret, bozuk JSON ret, stdout limit+1 kesintisi, stderr 2048 ring buffer, timeout/cancel. |
+| **Statik Servis Sözleşmesi & 512/1152 Kapıları** | 16 | PASS | 1152 MiB adayı kesin BLOCKED; 512 MiB RLIMIT_AS korunumu; swap=0, kill-mode=control-group, CPU UNAVAILABLE, negatif/sıfır sayısal denetimler, simülasyon taslağı ayrımı. |
+| **Sınırlı Stdio (Bounded Stdio), Stdin & JSON** | 14 | PASS | Katı tek JSON, trailing bytes ret, bozuk JSON ret, stdout limit+1 kesintisi, stdin limit/sayaç kontrolü, stderr 2048 ring buffer, çift akış mock ve cleanup hook. |
 | **Birim Kimliği, Exit Code & Auto-GC** | 3 | PASS | `systemd-run --wait` çıkış kodu aldatmacası engeli, auto-GC yarışı, reset-failed GC garantisizliği. |
-| **Doğrulanmış Temizlik & Slot Yönetimi** | 7 | PASS | `cgroup.events populated=1` yaşayan torun engeli, bayat yol ret, StopUnit hata yönetimi, G7 ilk hatada 2. POST engeli, G8 max 2 istek bütçesi. |
+| **Doğrulanmış Temizlik & StopUnit Denetimleri** | 13 | PASS | Yanlış servis kimliğinde temizlik engeli, kötü stop cevabı, kaybolan unit (vanished) ret, henüz aktif unit ret, cgroup.events populated=1 yaşayan torun engeli, katı ebeveyn ve prefix sahteciliği ret. |
+| **Slot Yönetimi (G7 / G8 Tutarlılığı)** | 9 | PASS | İlk istek tamamlanmadan 2. istek engeli, max_requests > 2 ret, temizlik istisnası sonrası slot blokajı, G7 ilk hatada 2. POST engeli, G8 max 2 istek bütçesi. |
 | **Altın SHA Bütünlüğü** | 1 | PASS | G5 sabit problem hash korunumu. |
-| **TOPLAM (Yeni)** | **37** | **PASS** | `AGENT_REPORTED / CI_UNVERIFIED` (0.08s) |
-| **Regresyon Testleri (`s2j`, `s2i`, `s2h`)** | **78** | **PASS** | Eski mock testlerinde hiçbir regresyon veya bozulma yoktur (0.18s) |
+| **TOPLAM (Yeni Mock Testleri)** | **62** | **PASS** | `AGENT_REPORTED / CI_UNVERIFIED` (0.20s) |
+| **Tam Regresyon Paketi (`test_p6_s5_*.py`)** | **277** | **PASS** | Eski mock testlerinde sıfır regresyon (339/339 genel PASS, 7.17s) |
 
 ---
 
@@ -74,7 +75,9 @@ Geliştirilen test paketi `tests/test_p6_s5_s2l_systemd_adapter.py` tamamen ağs
 | **1152 MiB Engellemesi** | `is_candidate_1152_active=True` veya memory >= 1152 MiB durumunda `SmokeSystemdBlockedError` fırlatılır. | `VERIFIED_MOCK` |
 | **CPU Controller UNAVAILABLE** | Unprivileged ortamda CPU controller delege edilmediği için `UNAVAILABLE` bildirilmiştir. | `VERIFIED_MOCK` |
 | **Tek Katı JSON & Trailing Bytes** | JSON sonrasındaki artık baytlar `TrailingBytesError` ile fail-closed 500'e eşlenir. | `VERIFIED_MOCK` |
-| **Stderr 2048 Tanılama Tamponu** | Stderr hacminden bağımsız olarak son 2048 bayt tanı için ring buffer'da tutulur. | `VERIFIED_MOCK` |
-| **Hiyerarşik Cleanup Doğrulaması** | `cgroup.events populated=0` yetkili birim cgroup yolu ile eşleşmeden slot salınmaz (`NO_SLOT_RELEASE`). | `VERIFIED_MOCK` |
-| **G7 Kapısı (İlk Hatada 2. POST Yok)** | İlk solve çağrısı hata alırsa sonraki istekler `SmokeSystemdSlotBlockedError` ile engellenir (`NO_RETRY`). | `VERIFIED_MOCK` |
+| **Stdin / Stdout / Stderr Sınırları** | Bounded stdio akışında `None` kabul edilmez; stdin sayaç/tavan kontrolü yapılır; son 2048 bayt tanı ring buffer'da tutulur. | `VERIFIED_MOCK` |
+| **Katı Cgroup Segment Doğrulaması** | Gevşek startswith/endswith kaldırılmış; katı ebeveyn (parent boundary) ve normalizasyon zorunlu tutulmuştur. | `VERIFIED_MOCK` |
+| **StopUnit Kimlik Denetimi** | StopUnit yanıtında birim kimliği doğrulanmadan veya durum ara aşamada kaybolursa temizlik onaylanmaz. | `VERIFIED_MOCK` |
+| **G7 Kapısı (İlk Hatada 2. POST Yok)** | İlk solve çağrısı hata alırsa veya temizlik kanıtlanamazsa sonraki istekler `SmokeSystemdSlotBlockedError` ile engellenir (`NO_RETRY`). | `VERIFIED_MOCK` |
+| **Eşzamanlı İstek Engeli** | İlk slot doğrulanmış şekilde salınmadan ikinci bir istek alınamaz (`active_slot` koruması). | `VERIFIED_MOCK` |
 | **Üretim Entegrasyon Yasağı** | Canlı Uvicorn ve `http_execution.py` yollarına bağlanmamıştır; production kodu değiştirilmemiştir. | `ISOLATED_PREPARATION` |
