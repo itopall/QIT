@@ -25,6 +25,7 @@ import abc
 from collections import deque
 from dataclasses import dataclass
 import importlib
+import itertools
 import math
 import threading
 import time
@@ -38,6 +39,7 @@ from qit_solver.p6_s5_dual_channel_observer import (
     EVENT_JOB_REMOVED,
     EVENT_PROPERTIES_CHANGED,
     EVENT_STREAM_ERROR,
+    EVENT_TERMINAL_SNAPSHOT,
     EVENT_UNIT_REMOVED,
     EVIDENCE_PROVENANCE_MOCK,
     FEATURE_ENABLED_DEFAULT,
@@ -63,6 +65,8 @@ from qit_solver.p6_s5_linux_host_adapter import (
 ALLOW_REAL_DBUS_IO_DEFAULT = False
 DBUS_TRANSPORT_IMPLEMENTATION_STATUS = "OPT_IN_TRANSPORT_IMPLEMENTED_MOCK_ONLY"
 REAL_DBUS_TRANSPORT_OS_STATUS = "REAL_OS_UNVERIFIED"
+REASON_DBUS_DEPENDENCY_MISSING = "DBUS_DEPENDENCY_MISSING"
+REASON_DBUS_DEPENDENCY_INCOMPATIBLE = "DBUS_DEPENDENCY_INCOMPATIBLE"
 
 SYSTEMD_BUS_NAME = "org.freedesktop.systemd1"
 SYSTEMD_MANAGER_PATH = "/org/freedesktop/systemd1"
@@ -450,15 +454,24 @@ class JeepneySessionWireClient(DbusSessionWireClient):
     `jeepney` yalnızca `allow_real_dbus_io=True` ile `connect()` çağrıldığında tembel yüklenir.
     """
 
-    def __init__(self, *, allow_real_dbus_io: bool = ALLOW_REAL_DBUS_IO_DEFAULT) -> None:
+    def __init__(
+        self,
+        *,
+        allow_real_dbus_io: bool = ALLOW_REAL_DBUS_IO_DEFAULT,
+        monotonic_fn: Optional[Callable[[], float]] = None,
+    ) -> None:
         if not isinstance(allow_real_dbus_io, bool):
             raise DualChannelObserverConfigError("allow_real_dbus_io bool olmalıdır.")
         self._allow_real_dbus_io = allow_real_dbus_io
+        self._monotonic_fn: Callable[[], float] = (
+            monotonic_fn if monotonic_fn is not None else time.monotonic
+        )
         self._handler: Optional[Callable[[DbusWireMessage], None]] = None
         self._conn: Any = None
         self._jeepney_ll: Any = None
         self._jeepney_wrappers: Any = None
         self._connected: bool = False
+        self._fallback_serial = itertools.count(start=1)
 
     def _guard(self, op: str) -> None:
         if not self._allow_real_dbus_io:
@@ -466,6 +479,39 @@ class JeepneySessionWireClient(DbusSessionWireClient):
                 f"NO_REAL_DBUS_IO: JeepneySessionWireClient.{op} engellendi "
                 "(allow_real_dbus_io=False / NO_REAL_RUN)."
             )
+
+    @staticmethod
+    def _load_jeepney_modules() -> Tuple[Any, Any, Any]:
+        """Opsiyonel `jeepney` modüllerini tembel yükler; eksik veya uyumsuzsa fail-closed engeller."""
+        try:
+            blocking_mod = importlib.import_module("jeepney.io.blocking")
+            ll_mod = importlib.import_module("jeepney.low_level")
+            wrappers_mod = importlib.import_module("jeepney.wrappers")
+        except (ModuleNotFoundError, ImportError) as exc:
+            raise DualChannelObserverBlockedError(
+                f"{REASON_DBUS_DEPENDENCY_MISSING}: opsiyonel 'jeepney' paketi kurulu değil "
+                f"veya yüklenemedi ({exc})."
+            ) from exc
+
+        try:
+            open_fn = getattr(blocking_mod, "open_dbus_connection")
+            hf = getattr(ll_mod, "HeaderFields")
+            mt = getattr(ll_mod, "MessageType")
+            addr_cls = getattr(wrappers_mod, "DBusAddress")
+            call_fn = getattr(wrappers_mod, "new_method_call")
+            for field_name in ("path", "interface", "member", "error_name", "reply_serial"):
+                getattr(hf, field_name)
+            for msg_name in ("signal", "method_return", "error"):
+                getattr(mt, msg_name)
+            if not (callable(open_fn) and callable(addr_cls) and callable(call_fn)):
+                raise TypeError("jeepney çağrılabilir API simgeleri geçersiz")
+        except (AttributeError, TypeError) as exc:
+            raise DualChannelObserverBlockedError(
+                f"{REASON_DBUS_DEPENDENCY_INCOMPATIBLE}: kurulu 'jeepney' API şekli "
+                f"beklenen sözleşmeyle uyumlu değil ({exc})."
+            ) from exc
+
+        return blocking_mod, ll_mod, wrappers_mod
 
     def register_interleaved_signal_handler(
         self, handler: Callable[[DbusWireMessage], None]
@@ -475,12 +521,24 @@ class JeepneySessionWireClient(DbusSessionWireClient):
 
     def connect(self, *, timeout_seconds: float) -> None:
         self._guard("connect")
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not math.isfinite(timeout_seconds)
+            or timeout_seconds <= 0.0
+        ):
+            raise DualChannelObserverConfigError(
+                f"timeout_seconds pozitif sonlu sayı olmalıdır: {timeout_seconds!r}"
+            )
         if self._connected and self._conn is not None:
             return
-        blocking_mod = importlib.import_module("jeepney.io.blocking")
-        self._jeepney_ll = importlib.import_module("jeepney.low_level")
-        self._jeepney_wrappers = importlib.import_module("jeepney.wrappers")
-        self._conn = blocking_mod.open_dbus_connection(bus="SESSION")
+        blocking_mod, ll_mod, wrappers_mod = self._load_jeepney_modules()
+        self._jeepney_ll = ll_mod
+        self._jeepney_wrappers = wrappers_mod
+        self._conn = blocking_mod.open_dbus_connection(
+            bus="SESSION",
+            auth_timeout=float(timeout_seconds),
+        )
         self._connected = True
 
     def _to_wire_message(self, raw_msg: Any) -> DbusWireMessage:
@@ -501,7 +559,7 @@ class JeepneySessionWireClient(DbusSessionWireClient):
             path=fields.get(hf.path),
             body=tuple(raw_msg.body) if raw_msg.body is not None else (),
             error_name=fields.get(hf.error_name),
-            observed_mono=time.monotonic(),
+            observed_mono=self._monotonic_fn(),
         )
 
     def call_method(
@@ -524,16 +582,27 @@ class JeepneySessionWireClient(DbusSessionWireClient):
             interface=interface,
         )
         msg = self._jeepney_wrappers.new_method_call(addr, member, signature or None, body)
-        serial = self._conn.send(msg)
-        deadline = time.monotonic() + max(0.0, timeout_seconds)
+        outgoing_serial = getattr(self._conn, "outgoing_serial", None)
+        serial = (
+            next(outgoing_serial)
+            if outgoing_serial is not None
+            else next(self._fallback_serial)
+        )
+        if isinstance(serial, bool) or not isinstance(serial, int) or serial <= 0:
+            raise RuntimeError(f"INVALID_DBUS_SERIAL:{serial!r}")
+        self._conn.send(msg, serial=serial)
+        deadline = self._monotonic_fn() + max(0.0, timeout_seconds)
         mt = self._jeepney_ll.MessageType
         hf = self._jeepney_ll.HeaderFields
 
         while True:
-            remaining = deadline - time.monotonic()
+            remaining = deadline - self._monotonic_fn()
             if remaining <= 0.0:
                 raise TimeoutError(f"DBUS_CALL_TIMEOUT:{interface}.{member}")
-            incoming = self._conn.receive(timeout=remaining)
+            try:
+                incoming = self._conn.receive(timeout=remaining)
+            except TimeoutError as exc:
+                raise TimeoutError(f"DBUS_CALL_TIMEOUT:{interface}.{member}") from exc
             mtype = incoming.header.message_type
             reply_serial = incoming.header.fields.get(hf.reply_serial)
             if mtype == mt.signal:
@@ -544,7 +613,9 @@ class JeepneySessionWireClient(DbusSessionWireClient):
                 if mtype == mt.error:
                     err_name = incoming.header.fields.get(hf.error_name, "DBUS_ERROR")
                     raise RuntimeError(f"{err_name}:{incoming.body!r}")
-                return tuple(incoming.body) if incoming.body is not None else ()
+                if mtype == mt.method_return:
+                    return tuple(incoming.body) if incoming.body is not None else ()
+                raise RuntimeError(f"UNEXPECTED_DBUS_REPLY_TYPE:{mtype!r}")
 
     def recv_message(self, *, timeout_seconds: float) -> Optional[DbusWireMessage]:
         self._guard("recv_message")
@@ -593,14 +664,17 @@ class OptInSystemdUserDbusTransport(SystemdDbusTransport):
         monotonic_fn: Optional[Callable[[], float]] = None,
     ) -> None:
         self.config = config if config is not None else SystemdUserDbusTransportConfig()
+        self._monotonic_fn: Callable[[], float] = (
+            monotonic_fn if monotonic_fn is not None else time.monotonic
+        )
         self._uses_real_wire_client = wire_client is None
         self._wire_client: DbusSessionWireClient = (
             wire_client
             if wire_client is not None
-            else JeepneySessionWireClient(allow_real_dbus_io=self.config.allow_real_dbus_io)
-        )
-        self._monotonic_fn: Callable[[], float] = (
-            monotonic_fn if monotonic_fn is not None else time.monotonic
+            else JeepneySessionWireClient(
+                allow_real_dbus_io=self.config.allow_real_dbus_io,
+                monotonic_fn=self._monotonic_fn,
+            )
         )
 
         self._lock = threading.Lock()
@@ -611,6 +685,7 @@ class OptInSystemdUserDbusTransport(SystemdDbusTransport):
         self._ready_barrier_passed: bool = False
         self._closed: bool = False
         self._expected_unit_path: Optional[str] = None
+        self._unit_removed_seen: bool = False
         self._close_errors: List[str] = []
 
     @property
@@ -688,6 +763,9 @@ class OptInSystemdUserDbusTransport(SystemdDbusTransport):
         )
         if sig is None:
             return None
+        if sig.signal_name == EVENT_UNIT_REMOVED and sig.unit_name == auth.expected_unit_name:
+            with self._lock:
+                self._unit_removed_seen = True
         if via_callback:
             with self._lock:
                 cb = self._signal_callback
@@ -919,6 +997,145 @@ class OptInSystemdUserDbusTransport(SystemdDbusTransport):
                     break
 
         return tuple(collected)
+
+    def read_terminal_snapshot(
+        self,
+        unit_name: str,
+        invocation_id: str,
+        *,
+        timeout_seconds: Optional[float] = None,
+    ) -> Optional[RawDbusSignal]:
+        """S2O-06: `UnitRemoved` öncesinde kimliği (`InvocationID` ön+son) doğrulanmış `GetAll` snapshot okur.
+
+        Sıra:
+        1. `org.freedesktop.DBus.Properties.GetAll("org.freedesktop.systemd1.Unit")`
+           -> `InvocationID`, `ActiveState`, `SubState`
+        2. `org.freedesktop.DBus.Properties.GetAll("org.freedesktop.systemd1.Service")`
+           -> `Result`
+        3. `org.freedesktop.DBus.Properties.Get("org.freedesktop.systemd1.Unit", "InvocationID")`
+           -> iki arayüz okuması arasında birim yaşam döngüsü değişmediğinin kanıtı (`InvocationIDPost`)
+
+        `UnitRemoved` öncesinde veya sırasında geldiyse ya da herhangi bir D-Bus hatası
+        (`NoSuchUnit`, zaman aşımı vb.) / eksik yanıt oluştuysa `None` döner (fail-closed).
+        """
+        self._require_authorized(
+            "read_terminal_snapshot",
+            unit_name=unit_name,
+            invocation_id=invocation_id,
+        )
+        if (
+            self._closed
+            or not self._wire_client.is_connected()
+            or not self._ready_barrier_passed
+        ):
+            return None
+        with self._lock:
+            if self._unit_removed_seen:
+                return None
+
+        budget = self.config.call_timeout_seconds
+        if timeout_seconds is not None:
+            if (
+                isinstance(timeout_seconds, bool)
+                or not isinstance(timeout_seconds, (int, float))
+                or not math.isfinite(timeout_seconds)
+                or timeout_seconds <= 0.0
+            ):
+                return None
+            budget = min(budget, float(timeout_seconds))
+
+        start_mono = self._monotonic_fn()
+        if not _is_finite_mono(start_mono):
+            return None
+        deadline = start_mono + budget
+        unit_path = self._expected_unit_path or systemd_unit_object_path(unit_name)
+
+        def _rem() -> float:
+            now = self._monotonic_fn()
+            if not _is_finite_mono(now):
+                return 0.0
+            return max(0.0, deadline - now)
+
+        try:
+            rem1 = _rem()
+            if rem1 <= 0.0:
+                return None
+            unit_reply = self._wire_client.call_method(
+                destination=SYSTEMD_BUS_NAME,
+                path=unit_path,
+                interface=DBUS_PROPERTIES_INTERFACE,
+                member="GetAll",
+                signature="s",
+                body=(SYSTEMD_UNIT_INTERFACE,),
+                timeout_seconds=rem1,
+            )
+            with self._lock:
+                if self._unit_removed_seen:
+                    return None
+            if not unit_reply or not isinstance(unit_reply[0], dict):
+                return None
+            unit_props = unit_reply[0]
+
+            rem2 = _rem()
+            if rem2 <= 0.0:
+                return None
+            service_reply = self._wire_client.call_method(
+                destination=SYSTEMD_BUS_NAME,
+                path=unit_path,
+                interface=DBUS_PROPERTIES_INTERFACE,
+                member="GetAll",
+                signature="s",
+                body=(SYSTEMD_SERVICE_INTERFACE,),
+                timeout_seconds=rem2,
+            )
+            with self._lock:
+                if self._unit_removed_seen:
+                    return None
+            if not service_reply or not isinstance(service_reply[0], dict):
+                return None
+            service_props = service_reply[0]
+
+            rem3 = _rem()
+            if rem3 <= 0.0:
+                return None
+            post_inv_reply = self._wire_client.call_method(
+                destination=SYSTEMD_BUS_NAME,
+                path=unit_path,
+                interface=DBUS_PROPERTIES_INTERFACE,
+                member="Get",
+                signature="ss",
+                body=(SYSTEMD_UNIT_INTERFACE, "InvocationID"),
+                timeout_seconds=rem3,
+            )
+            with self._lock:
+                if self._unit_removed_seen:
+                    return None
+            if not post_inv_reply:
+                return None
+        except Exception:
+            return None
+
+        changed_props: Dict[str, Any] = {}
+        if "InvocationID" in unit_props:
+            changed_props["InvocationID"] = unwrap_dbus_variant(unit_props["InvocationID"])
+        if "ActiveState" in unit_props:
+            changed_props["ActiveState"] = unwrap_dbus_variant(unit_props["ActiveState"])
+        if "SubState" in unit_props:
+            changed_props["SubState"] = unwrap_dbus_variant(unit_props["SubState"])
+        if "Result" in service_props:
+            changed_props["Result"] = unwrap_dbus_variant(service_props["Result"])
+        changed_props["InvocationIDPost"] = unwrap_dbus_variant(post_inv_reply[0])
+
+        obs_mono = self._monotonic_fn()
+        if not _is_finite_mono(obs_mono):
+            return None
+
+        return RawDbusSignal(
+            signal_name=EVENT_TERMINAL_SNAPSHOT,
+            observed_mono=obs_mono,
+            unit_name=unit_name,
+            changed_properties=changed_props,
+        )
 
     def close(self) -> None:
         if self._closed:

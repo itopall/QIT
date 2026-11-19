@@ -15,12 +15,14 @@ import ast
 import asyncio
 import builtins
 import errno
+import importlib
 import os
 from pathlib import Path
 import select
 import socket
 import subprocess
-from typing import Any, Callable, List, Optional, Sequence, Tuple, Union
+from types import SimpleNamespace
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 import urllib.request
 
 import pytest
@@ -37,6 +39,7 @@ from qit_solver.p6_s5_dual_channel_observer import (
     OUTCOME_CLEANUP_VERIFIED_MOCK,
     OUTCOME_STOPPED_FAIL_CLOSED,
     REAL_OS_DUAL_CHANNEL_STATUS,
+    REASON_IDENTITY_MISMATCH_ABORT,
     REASON_OBSERVER_NOT_READY,
     REASON_OBSERVER_STREAM_INCOMPLETE,
     REASON_STOP_CALL_FAILED,
@@ -67,6 +70,8 @@ from qit_solver.p6_s5_systemd_dbus_transport import (
     MSG_TYPE_ERROR,
     MSG_TYPE_SIGNAL,
     REAL_DBUS_TRANSPORT_OS_STATUS,
+    REASON_DBUS_DEPENDENCY_INCOMPATIBLE,
+    REASON_DBUS_DEPENDENCY_MISSING,
     SYSTEMD_BUS_NAME,
     SYSTEMD_MANAGER_INTERFACE,
     SYSTEMD_MANAGER_PATH,
@@ -207,6 +212,9 @@ class _FakeDbusWireClient(DbusSessionWireClient):
         interleaved_during_stop: Sequence[DbusWireMessage] = (),
         recv_queue: Sequence[Union[DbusWireMessage, Exception, None]] = (),
         close_error: Optional[Exception] = None,
+        get_all_replies: Optional[Dict[str, Union[Tuple[Any, ...], Exception]]] = None,
+        get_prop_reply: Optional[Union[Tuple[Any, ...], Exception]] = None,
+        interleaved_during_get_all: Sequence[DbusWireMessage] = (),
     ) -> None:
         self.connect_error = connect_error
         self.fail_member = fail_member
@@ -215,6 +223,9 @@ class _FakeDbusWireClient(DbusSessionWireClient):
         self.interleaved_during_stop = list(interleaved_during_stop)
         self.recv_queue = list(recv_queue)
         self.close_error = close_error
+        self.get_all_replies = dict(get_all_replies) if get_all_replies is not None else {}
+        self.get_prop_reply = get_prop_reply
+        self.interleaved_during_get_all = list(interleaved_during_get_all)
 
         self._handler: Optional[Callable[[DbusWireMessage], None]] = None
         self._connected = False
@@ -253,6 +264,25 @@ class _FakeDbusWireClient(DbusSessionWireClient):
                 for msg in self.interleaved_during_stop:
                     self._handler(msg)
             return self.stop_reply_body
+        if member == "GetAll" and body:
+            if self._handler is not None and self.interleaved_during_get_all:
+                pending = list(self.interleaved_during_get_all)
+                self.interleaved_during_get_all.clear()
+                for msg in pending:
+                    self._handler(msg)
+            iface_key = str(body[0])
+            if iface_key in self.get_all_replies:
+                reply = self.get_all_replies[iface_key]
+                if isinstance(reply, Exception):
+                    raise reply
+                return reply
+            return ()
+        if member == "Get":
+            if isinstance(self.get_prop_reply, Exception):
+                raise self.get_prop_reply
+            if self.get_prop_reply is not None:
+                return self.get_prop_reply
+            return ()
         return ()
 
     def recv_message(self, *, timeout_seconds: float) -> Optional[DbusWireMessage]:
@@ -808,3 +838,225 @@ def test_d06_static_ast_guards_isolation_and_honest_boundary_summary() -> None:
     assert summary["real_os_dual_channel_status"] == REAL_OS_DUAL_CHANNEL_STATUS
     assert summary["stage1a_real_host_status"] == STAGE1A_REAL_HOST_STATUS
     assert summary["evidence_provenance"] == EVIDENCE_PROVENANCE_MOCK
+
+
+def test_d07_s2o05_missing_and_incompatible_jeepney_dependency_fail_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D07 (S2O-05): Eksik veya uyumsuz opsiyonel jeepney bağımlılığı fail-closed engellenir."""
+    lock = _sample_lock()
+
+    # 7a. Opsiyonel jeepney kurulu değilse (ModuleNotFoundError) -> DualChannelObserverBlockedError
+    def _missing_import(name: str, package: Optional[str] = None) -> Any:
+        if name.startswith("jeepney"):
+            raise ModuleNotFoundError("No module named 'jeepney'")
+        raise AssertionError(f"Beklenmeyen import: {name}")
+
+    monkeypatch.setattr(importlib, "import_module", _missing_import)
+    client_missing = JeepneySessionWireClient(allow_real_dbus_io=True)
+    with pytest.raises(DualChannelObserverBlockedError, match=REASON_DBUS_DEPENDENCY_MISSING):
+        client_missing.connect(timeout_seconds=1.0)
+    assert client_missing.is_connected() is False
+
+    # Uçtan uca observer akışında eksik bağımlılık ABORT_OBSERVER_NOT_READY ile fail-closed durur
+    syscalls = _MinimalFakeSyscalls(lock)
+    rep_missing = DualChannelCleanupObserver(
+        DualChannelObserverConfig(enabled=True),
+        backend=LinuxHostDualChannelAdapter(
+            LinuxHostAdapterConfig(enabled=True, authorization=_sample_auth(lock)),
+            syscall_ops=syscalls,
+            dbus_transport=OptInSystemdUserDbusTransport(
+                _transport_config(lock, allow_real_dbus_io=True),
+                wire_client=None,
+                monotonic_fn=syscalls.monotonic,
+            ),
+        ),
+    ).observe_controlled_stop(lock)
+    assert rep_missing.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_missing.reason == REASON_OBSERVER_NOT_READY
+    assert rep_missing.stop_called is False
+
+    # 7b. Uyumsuz jeepney API şekli (ör. eksik HeaderFields/open_dbus_connection) -> fail-closed
+    def _incompatible_import(name: str, package: Optional[str] = None) -> Any:
+        if name == "jeepney.io.blocking":
+            return SimpleNamespace()  # open_dbus_connection yok
+        if name == "jeepney.low_level":
+            return SimpleNamespace()
+        if name == "jeepney.wrappers":
+            return SimpleNamespace()
+        raise AssertionError(f"Beklenmeyen import: {name}")
+
+    monkeypatch.setattr(importlib, "import_module", _incompatible_import)
+    client_incompat = JeepneySessionWireClient(allow_real_dbus_io=True)
+    with pytest.raises(DualChannelObserverBlockedError, match=REASON_DBUS_DEPENDENCY_INCOMPATIBLE):
+        client_incompat.connect(timeout_seconds=1.0)
+    assert client_incompat.is_connected() is False
+
+
+def test_d08_s2o06_transport_getall_terminal_snapshot_and_negative_races() -> None:
+    """D08 (S2O-06): Parçalı Unit/Service PropertiesChanged durumunda GetAll terminal snapshot ve negatif yarışlar."""
+    lock = _sample_lock()
+    unit_path = systemd_unit_object_path(lock.unit_name)
+    inv_bytes = bytes.fromhex(lock.invocation_id)
+
+    # Gerçek systemd davranışını yansıtan parçalı PropertiesChanged sinyalleri:
+    # Unit arayüzünde ActiveState/SubState (InvocationID ve Result yok),
+    # Service arayüzünde yalnızca Result=success (InvocationID yok)
+    unit_partial_msg = DbusWireMessage(
+        msg_type=MSG_TYPE_SIGNAL,
+        interface=DBUS_PROPERTIES_INTERFACE,
+        member=EVENT_PROPERTIES_CHANGED,
+        path=unit_path,
+        body=(
+            SYSTEMD_UNIT_INTERFACE,
+            {
+                "ActiveState": ("s", "inactive"),
+                "SubState": ("s", "dead"),
+            },
+            [],
+        ),
+    )
+    service_partial_msg = DbusWireMessage(
+        msg_type=MSG_TYPE_SIGNAL,
+        interface=DBUS_PROPERTIES_INTERFACE,
+        member=EVENT_PROPERTIES_CHANGED,
+        path=unit_path,
+        body=(
+            SYSTEMD_SERVICE_INTERFACE,
+            {
+                "Result": ("s", "success"),
+            },
+            [],
+        ),
+    )
+
+    # 8a. Pozitif: Parçalı PropertiesChanged + JobRemoved(done) + UnitRemoved öncesi yetkili GetAll/Get snapshot
+    syscalls_ok = _MinimalFakeSyscalls(lock)
+    wire_ok = _FakeDbusWireClient(
+        interleaved_during_stop=(_wire_job_removed(lock),),
+        recv_queue=(unit_partial_msg, service_partial_msg),
+        get_all_replies={
+            SYSTEMD_UNIT_INTERFACE: (
+                {
+                    "InvocationID": ("ay", inv_bytes),
+                    "ActiveState": ("s", "inactive"),
+                    "SubState": ("s", "dead"),
+                },
+            ),
+            SYSTEMD_SERVICE_INTERFACE: (
+                {
+                    "Result": ("s", "success"),
+                },
+            ),
+        },
+        get_prop_reply=(("ay", inv_bytes),),
+    )
+    rep_ok = DualChannelCleanupObserver(
+        DualChannelObserverConfig(enabled=True),
+        backend=LinuxHostDualChannelAdapter(
+            LinuxHostAdapterConfig(enabled=True, authorization=_sample_auth(lock)),
+            syscall_ops=syscalls_ok,
+            dbus_transport=OptInSystemdUserDbusTransport(
+                _transport_config(lock),
+                wire_client=wire_ok,
+                monotonic_fn=syscalls_ok.monotonic,
+            ),
+        ),
+    ).observe_controlled_stop(lock)
+    assert rep_ok.outcome == OUTCOME_CLEANUP_VERIFIED_MOCK
+    assert rep_ok.terminal_state_verified is True
+    assert rep_ok.invocation_id_verified is True
+    assert [c[3] for c in wire_ok.method_calls if c[3] in ("GetAll", "Get")] == [
+        "GetAll",
+        "GetAll",
+        "Get",
+    ]
+
+    # 8b. Negatif (TOCTOU): GetAll(Unit) ve GetAll(Service) arasında InvocationID değişmiş -> IDENTITY_MISMATCH_ABORT
+    syscalls_toctou = _MinimalFakeSyscalls(lock)
+    wire_toctou = _FakeDbusWireClient(
+        interleaved_during_stop=(_wire_job_removed(lock),),
+        recv_queue=(unit_partial_msg, service_partial_msg),
+        get_all_replies={
+            SYSTEMD_UNIT_INTERFACE: (
+                {
+                    "InvocationID": ("ay", inv_bytes),
+                    "ActiveState": ("s", "inactive"),
+                    "SubState": ("s", "dead"),
+                },
+            ),
+            SYSTEMD_SERVICE_INTERFACE: ({"Result": ("s", "success")},),
+        },
+        get_prop_reply=(("ay", bytes.fromhex("ffffffffffffffffffffffffffffffff")),),
+    )
+    rep_toctou = DualChannelCleanupObserver(
+        DualChannelObserverConfig(enabled=True),
+        backend=LinuxHostDualChannelAdapter(
+            LinuxHostAdapterConfig(enabled=True, authorization=_sample_auth(lock)),
+            syscall_ops=syscalls_toctou,
+            dbus_transport=OptInSystemdUserDbusTransport(
+                _transport_config(lock),
+                wire_client=wire_toctou,
+                monotonic_fn=syscalls_toctou.monotonic,
+            ),
+        ),
+    ).observe_controlled_stop(lock)
+    assert rep_toctou.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_toctou.reason == REASON_IDENTITY_MISMATCH_ABORT
+
+    # 8c. Negatif: GetAll sırasında araya UnitRemoved girerse snapshot iptal edilir -> fail-closed
+    syscalls_race = _MinimalFakeSyscalls(lock)
+    wire_race = _FakeDbusWireClient(
+        interleaved_during_stop=(_wire_job_removed(lock),),
+        recv_queue=(unit_partial_msg, service_partial_msg),
+        get_all_replies={
+            SYSTEMD_UNIT_INTERFACE: (
+                {
+                    "InvocationID": ("ay", inv_bytes),
+                    "ActiveState": ("s", "inactive"),
+                    "SubState": ("s", "dead"),
+                },
+            ),
+            SYSTEMD_SERVICE_INTERFACE: ({"Result": ("s", "success")},),
+        },
+        get_prop_reply=(("ay", inv_bytes),),
+        interleaved_during_get_all=(_wire_unit_removed(lock),),
+    )
+    rep_race = DualChannelCleanupObserver(
+        DualChannelObserverConfig(enabled=True),
+        backend=LinuxHostDualChannelAdapter(
+            LinuxHostAdapterConfig(enabled=True, authorization=_sample_auth(lock)),
+            syscall_ops=syscalls_race,
+            dbus_transport=OptInSystemdUserDbusTransport(
+                _transport_config(lock),
+                wire_client=wire_race,
+                monotonic_fn=syscalls_race.monotonic,
+            ),
+        ),
+    ).observe_controlled_stop(lock)
+    assert rep_race.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_race.terminal_state_verified is False
+
+    # 8d. Negatif: Erken GC nedeniyle GetAll NoSuchUnit hatası verirse sahte PASS üretilmez
+    syscalls_gc = _MinimalFakeSyscalls(lock)
+    wire_gc = _FakeDbusWireClient(
+        interleaved_during_stop=(_wire_job_removed(lock),),
+        recv_queue=(unit_partial_msg, service_partial_msg),
+        get_all_replies={
+            SYSTEMD_UNIT_INTERFACE: RuntimeError("org.freedesktop.systemd1.NoSuchUnit:unloaded"),
+        },
+    )
+    rep_gc = DualChannelCleanupObserver(
+        DualChannelObserverConfig(enabled=True),
+        backend=LinuxHostDualChannelAdapter(
+            LinuxHostAdapterConfig(enabled=True, authorization=_sample_auth(lock)),
+            syscall_ops=syscalls_gc,
+            dbus_transport=OptInSystemdUserDbusTransport(
+                _transport_config(lock),
+                wire_client=wire_gc,
+                monotonic_fn=syscalls_gc.monotonic,
+            ),
+        ),
+    ).observe_controlled_stop(lock)
+    assert rep_gc.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_gc.terminal_state_verified is False

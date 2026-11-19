@@ -80,6 +80,7 @@ REASON_EARLY_EXIT_OR_TIMELINE_CONFLICT = "EARLY_EXIT_OR_TIMELINE_CONFLICT"
 
 # D-Bus olay türleri
 EVENT_PROPERTIES_CHANGED = "PropertiesChanged"
+EVENT_TERMINAL_SNAPSHOT = "TerminalSnapshot"
 EVENT_JOB_REMOVED = "JobRemoved"
 EVENT_UNIT_REMOVED = "UnitRemoved"
 EVENT_STREAM_ERROR = "StreamError"
@@ -286,6 +287,7 @@ class DbusEvent:
     job_path: Optional[str] = None
     job_result: Optional[str] = None
     error: Optional[str] = None
+    snapshot_invocation_id_post: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -981,9 +983,12 @@ class DualChannelCleanupObserver:
           `StopUnit` başarısı sayılamaz.
         - Yalnızca `stop_resp.called_mono <= t < stop_resp.response_mono` aralığında kaydedilen
           `JobRemoved` olayları meşru tamponlanmış olay (`buffered_job_matched=True`) sayılır.
-        - Terminal kanıtı (`inactive`/`dead`/`success` + eşleşen `InvocationID`) tekil bir
-          stop-sonrası `PropertiesChanged` olayında birlikte doğrulanmalıdır; farklı zamandaki
-          kısmi olaylar birleştirilerek sahte terminal snapshot üretilmez.
+        - Terminal kanıtı (`inactive`/`dead`/`success` + eşleşen `InvocationID`) ya tekil bir
+          stop-sonrası `PropertiesChanged` olayında birlikte doğrulanmalı ya da `UnitRemoved`
+          öncesinde kimliği (`InvocationID` ve iki-arayüzlü `GetAll` durumunda `snapshot_invocation_id_post`)
+          doğrulanmış tekil bir `TerminalSnapshot` ile kanıtlanmalıdır. Farklı zamandaki kısmi
+          `PropertiesChanged` veya eksik `TerminalSnapshot` olayları birleştirilerek sahte terminal
+          snapshot üretilmez (DC-01 / S2O-06).
         """
         if not barrier.is_ready() or not _is_finite_mono(stop_resp.called_mono):
             return {
@@ -1107,6 +1112,70 @@ class DualChannelCleanupObserver:
                     and ev.result == "success"
                 )
                 if is_complete_terminal:
+                    terminal_ok = True
+                elif (
+                    (ev.active_state is not None and ev.active_state != "inactive")
+                    or (ev.sub_state is not None and ev.sub_state != "dead")
+                    or (ev.result is not None and ev.result != "success")
+                ):
+                    terminal_ok = False
+
+            elif ev.kind == EVENT_TERMINAL_SNAPSHOT and ev.unit_name == lock.unit_name:
+                # S2O-06: StopUnit öncesi veya UnitRemoved anı/sonrası snapshot kabul edilmez
+                if ev.observed_mono < stop_start_mono:
+                    continue
+                if unit_removed_mono is not None and ev.observed_mono >= unit_removed_mono:
+                    continue
+                if ev.invocation_id is not None and ev.invocation_id != lock.invocation_id:
+                    return {
+                        "fatal_reason": REASON_IDENTITY_MISMATCH_ABORT,
+                        "job_done": (
+                            matched_job is not None
+                            and matched_job.job_result == "done"
+                            and not stale_matching_job_seen
+                            and not duplicate_job_conflict
+                        ),
+                        "buffered_job_matched": buffered_job_matched,
+                        "terminal_ok": False,
+                        "invocation_ok": False,
+                        "unit_removed": unit_removed_mono is not None,
+                        "job_mono": matched_job.observed_mono if matched_job else None,
+                        "unit_removed_mono": unit_removed_mono,
+                    }
+                if (
+                    ev.snapshot_invocation_id_post is not None
+                    and ev.snapshot_invocation_id_post != lock.invocation_id
+                ):
+                    return {
+                        "fatal_reason": REASON_IDENTITY_MISMATCH_ABORT,
+                        "job_done": (
+                            matched_job is not None
+                            and matched_job.job_result == "done"
+                            and not stale_matching_job_seen
+                            and not duplicate_job_conflict
+                        ),
+                        "buffered_job_matched": buffered_job_matched,
+                        "terminal_ok": False,
+                        "invocation_ok": False,
+                        "unit_removed": unit_removed_mono is not None,
+                        "job_mono": matched_job.observed_mono if matched_job else None,
+                        "unit_removed_mono": unit_removed_mono,
+                    }
+                if ev.invocation_id == lock.invocation_id:
+                    invocation_verified = True
+
+                # Yetkili GetAll/snapshot: tekil olayda kimlik + tüm terminal alanlar zorunludur
+                is_complete_snapshot = (
+                    ev.invocation_id == lock.invocation_id
+                    and (
+                        ev.snapshot_invocation_id_post is None
+                        or ev.snapshot_invocation_id_post == lock.invocation_id
+                    )
+                    and ev.active_state == "inactive"
+                    and ev.sub_state == "dead"
+                    and ev.result == "success"
+                )
+                if is_complete_snapshot:
                     terminal_ok = True
                 elif (
                     (ev.active_state is not None and ev.active_state != "inactive")

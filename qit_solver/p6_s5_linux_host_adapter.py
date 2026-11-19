@@ -47,6 +47,7 @@ from qit_solver.p6_s5_dual_channel_observer import (
     EVENT_JOB_REMOVED,
     EVENT_PROPERTIES_CHANGED,
     EVENT_STREAM_ERROR,
+    EVENT_TERMINAL_SNAPSHOT,
     EVENT_UNIT_REMOVED,
     EVIDENCE_PROVENANCE_MOCK,
     FEATURE_ENABLED_DEFAULT,
@@ -519,6 +520,44 @@ def normalize_dbus_signal(sig: RawDbusSignal, *, fallback_mono: float) -> Option
             result=result,
         )
 
+    if sig.signal_name == EVENT_TERMINAL_SNAPSHOT:
+        props = sig.changed_properties if isinstance(sig.changed_properties, dict) else {}
+        inv_id = (
+            normalize_invocation_id(props["InvocationID"])
+            if "InvocationID" in props
+            else None
+        )
+        inv_id_post = (
+            normalize_invocation_id(props["InvocationIDPost"])
+            if "InvocationIDPost" in props
+            else None
+        )
+        active_state = (
+            props["ActiveState"]
+            if isinstance(props.get("ActiveState"), str)
+            else None
+        )
+        sub_state = (
+            props["SubState"]
+            if isinstance(props.get("SubState"), str)
+            else None
+        )
+        result = (
+            props["Result"]
+            if isinstance(props.get("Result"), str)
+            else None
+        )
+        return DbusEvent(
+            kind=EVENT_TERMINAL_SNAPSHOT,
+            observed_mono=obs_mono,
+            unit_name=unit_name,
+            invocation_id=inv_id,
+            active_state=active_state,
+            sub_state=sub_state,
+            result=result,
+            snapshot_invocation_id_post=inv_id_post,
+        )
+
     if sig.signal_name == EVENT_UNIT_REMOVED:
         return DbusEvent(
             kind=EVENT_UNIT_REMOVED,
@@ -593,6 +632,19 @@ class SystemdDbusTransport(abc.ABC):
     @abc.abstractmethod
     def pump_events(self, timeout_seconds: float) -> Sequence[RawDbusSignal]:
         """Verilen pencere boyunca gelen D-Bus sinyallerini pompalar."""
+
+    def read_terminal_snapshot(
+        self,
+        unit_name: str,
+        invocation_id: str,
+        *,
+        timeout_seconds: Optional[float] = None,
+    ) -> Optional[RawDbusSignal]:
+        """Opsiyonel (S2O-06): `UnitRemoved` öncesi kimlikli `GetAll` terminal snapshot okur.
+
+        Desteklemeyen taşımacılar `None` döner; korelatör fail-closed kalır.
+        """
+        return None
 
     @abc.abstractmethod
     def close(self) -> None:
@@ -700,6 +752,15 @@ class UnavailableSystemdDbusTransport(SystemdDbusTransport):
 
     def pump_events(self, timeout_seconds: float) -> Sequence[RawDbusSignal]:
         return self._block("pump_events")
+
+    def read_terminal_snapshot(
+        self,
+        unit_name: str,
+        invocation_id: str,
+        *,
+        timeout_seconds: Optional[float] = None,
+    ) -> Optional[RawDbusSignal]:
+        return self._block("read_terminal_snapshot")
 
     def close(self) -> None:
         self._block("close")
@@ -1257,6 +1318,62 @@ class LinuxHostDualChannelAdapter(DualChannelBackend):
                 saw_stream_error = True
         return len(batch), saw_stream_error
 
+    def _maybe_capture_terminal_snapshot(
+        self,
+        unit_name: str,
+        *,
+        remaining_seconds: float,
+    ) -> None:
+        """S2O-06: Parçalı `PropertiesChanged` durumunda `UnitRemoved` öncesi yetkili `GetAll` snapshot dener.
+
+        Koşullar:
+        - `UnitRemoved` henüz görülmemiş olmalıdır.
+        - Tamamlanmış tekil `PropertiesChanged` veya `TerminalSnapshot` zaten tamponda yoksa çalışır.
+        - Yalnızca en az bir stop-sonrası `JobRemoved` veya `PropertiesChanged` olayı görüldüyse ve
+          kalan duvar saati bütçesi pozitifse tek seferlik çağrılır.
+        - Hata/yokluk durumunda asla sahte snapshot uydurmaz (fail-closed).
+        """
+        auth = self.config.authorization
+        if auth is None or remaining_seconds <= 0.0:
+            return
+        with self._lock:
+            events = tuple(self._dbus_event_buffer)
+
+        has_activity = False
+        for ev in events:
+            if ev.unit_name != unit_name:
+                continue
+            if ev.kind == EVENT_UNIT_REMOVED:
+                return
+            if ev.kind == EVENT_TERMINAL_SNAPSHOT:
+                return
+            if ev.kind == EVENT_PROPERTIES_CHANGED:
+                has_activity = True
+                if (
+                    ev.invocation_id == auth.expected_invocation_id
+                    and ev.active_state == "inactive"
+                    and ev.sub_state == "dead"
+                    and ev.result == "success"
+                ):
+                    return
+            elif ev.kind == EVENT_JOB_REMOVED:
+                has_activity = True
+
+        if not has_activity:
+            return
+
+        try:
+            snap = self._dbus_transport.read_terminal_snapshot(
+                unit_name,
+                auth.expected_invocation_id,
+                timeout_seconds=remaining_seconds,
+            )
+        except Exception:
+            return
+
+        if snap is not None:
+            self._on_dbus_signal(snap)
+
     def collect_dbus_events(
         self,
         unit_name: str,
@@ -1517,6 +1634,14 @@ class LinuxHostDualChannelAdapter(DualChannelBackend):
             dbus_iters += 1
             if stream_err or count == 0 or remaining <= 0.0:
                 break
+
+        # 4. S2O-06: Parçalı PropertiesChanged varsa UnitRemoved öncesi kalan bütçede yetkili snapshot dene
+        if not dbus_stream_failed:
+            now_snap = self._syscall_ops.monotonic()
+            if _is_finite_mono(now_snap):
+                rem_snap = max(0.0, deadline - now_snap)
+                if rem_snap > 0.0:
+                    self._maybe_capture_terminal_snapshot(unit_name, remaining_seconds=rem_snap)
 
         with self._lock:
             dbus_snap = tuple(self._dbus_event_buffer)
