@@ -1,7 +1,7 @@
 # P6/S5/S2-o — Çift-Kanallı Linux Gözlemci Opt-In Host Adaptörü ve İkinci Aşama 1A Operatör Profili (NO_REAL_RUN)
 
-- **İlgili Kayıtlar:** Issue #230, PR #231 (ChatGPT incelemesi `#7025062696`), PR #229 (`0410f7f540ceb24e51d32900f45e51b01c42bdd2`), Issue #219 (`#6991681214`, `#6991715635`, `#7023573111`).
-- **Durum:** `HOST_ADAPTER_PREPARED_NOT_EXECUTED / TRANSPORT_NOT_IMPLEMENTED / HOST_TEST_BLOCKED / STAGE1A_NOT_PASSED / HARD_KILL_CLEANUP_UNVERIFIED / ENFORCEMENT_NOT_PROVEN / NO_REAL_RUN / 512_MIB_UNCHANGED / 1152_BLOCKED / 108_RUN_NO_GO`
+- **İlgili Kayıtlar:** Issue #230, PR #231 (ChatGPT incelemeleri `#7025062696`, `#7025276287`), PR #229 (`0410f7f540ceb24e51d32900f45e51b01c42bdd2`), Issue #219 (`#6991681214`, `#6991715635`, `#7023573111`).
+- **Durum:** `HOST_ADAPTER_PREPARED_NOT_EXECUTED / OPT_IN_DBUS_TRANSPORT_MOCK_ONLY / REAL_OS_UNVERIFIED / STAGE1A_NOT_PASSED / HARD_KILL_CLEANUP_UNVERIFIED / ENFORCEMENT_NOT_PROVEN / NO_REAL_RUN / 512_MIB_UNCHANGED / 1152_BLOCKED / 108_RUN_NO_GO`
 - **Kanıt Sınıfı:** `MOCK_ONLY_AGENT_REPORTED / CI_UNVERIFIED`
 - **Kanonik Problem SHA-256 (değişmedi):** `db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1`
 
@@ -9,8 +9,9 @@
 
 ## 1. Dürüst Kanıt Sınırları ve Açık Bloker (`TRANSPORT_NOT_IMPLEMENTED / HOST_TEST_BLOCKED`)
 
-> **AÇIK BLOKER (S2O-03 — `TRANSPORT_NOT_IMPLEMENTED / HOST_TEST_BLOCKED`):**
-> `qit_solver/p6_s5_linux_host_adapter.py` yalnızca `SystemdDbusTransport` soyut arayüzünü ve fail-closed `UnavailableSystemdDbusTransport` sınıfını içerir; gerçek `systemd --user` oturum veriyolu (`Subscribe` / sinyal akışı / `StopUnit`) taşıyıcısı **henüz uygulanmamıştır**. Bu nedenle **bir sonraki gerçek Aşama 1A host testi bu PR ile uçtan uca yürütülemez (`HOST_TEST_BLOCKED`)**. Gerçek Aşama 1A tekrarı için önce ayrı, küçük, opt-in bir D-Bus taşıyıcı PR'ının saf mock testlerle doğrulanması ve ardından yeni açık insan onayı alınması zorunludur.
+> **D-BUS TAŞIYICI VE GERÇEK HOST SINIRI (S2O-03 / `#7025276287`):**
+> - `qit_solver/p6_s5_linux_host_adapter.py` tek başına varsayılan olarak `UnavailableSystemdDbusTransport` (`TRANSPORT_NOT_IMPLEMENTED / HOST_TEST_BLOCKED`) kullanır ve harici D-Bus bağımlılığı içermez.
+> - Ayrı opt-in modül **`qit_solver/p6_s5_systemd_dbus_transport.py`** (`OptInSystemdUserDbusTransport`, ayrı `DbusTransportApproval` onay kaydı ve varsayılan kapalı `JeepneySessionWireClient`) eklenmiştir; ancak yalnızca saf bellek mock tel istemcisi (`DbusSessionWireClient`) ile doğrulanmıştır. Gerçek `systemd --user` oturum veriyolu davranışı hâlâ **`REAL_OS_UNVERIFIED`** durumundadır ve ayrı insan onayı olmadan çalıştırılamaz.
 
 Bu teslimat, PR #229'daki pasif `qit_solver/p6_s5_dual_channel_observer.py` korelatörünün `DualChannelBackend` sözleşmesini uygulayan **ayrı ve varsayılan olarak kapalı** `qit_solver/p6_s5_linux_host_adapter.py` modülünü ve tek toplam duvar saati bütçeli gözlem döngüsünü (`observe_post_stop_channels`) ekler.
 
@@ -113,7 +114,7 @@ Opt-in adaptör aktivasyonu için kod tarafında şu 4 koşulun tamamı birlikte
 1. `DualChannelObserverConfig(enabled=True, stop_timeout_seconds=5.0, confirm_grace_seconds=1.0, rlimit_as_mib=512)`
 2. `SingleOperationAuthorization.from_ownership_lock(lock, operation_id=RUN_TS, operator_approved=True)`
 3. `LinuxHostAdapterConfig(enabled=True, allow_real_os_calls=True, authorization=auth)`
-4. Ayrı bir onaylı PR ile uygulanmış gerçek `SystemdDbusTransport` (`systemd --user` oturum veriyolu istemcisi) enjekte edilmesi (**şu an `TRANSPORT_NOT_IMPLEMENTED / HOST_TEST_BLOCKED`**).
+4. `qit_solver/p6_s5_systemd_dbus_transport.py` içindeki `OptInSystemdUserDbusTransport`'un ayrı `DbusTransportApproval(dbus_transport_approved=True)` + `SystemdUserDbusTransportConfig(enabled=True, allow_real_dbus_io=True, ...)` ile açıkça enjekte edilmesi (**şu an `REAL_OS_UNVERIFIED / NEW_HUMAN_APPROVAL_REQUIRED`**; enjekte edilmezse adaptör `UnavailableSystemdDbusTransport` ile fail-closed kalır).
 
 ---
 
