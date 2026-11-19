@@ -98,12 +98,16 @@ def test_s2c01_current_runner_treats_cpsat_optimal_as_success():
     assert rec["is_feasible"] is True and rec["proof_status"] == "PROVEN_OPTIMAL"
 
 
-def test_s2c01_current_runner_rejects_cpsat_feasible_none_documented_mismatch():
-    """Belgelenmiş uyumsuzluk: 108 yürütücü CP-SAT FEASIBLE/NONE'u hata sayar.
-    Smoke yürütücüsü §3.1'e göre bunu FEASIBLE_RESULT olarak kabul edecektir (bu PR'da değişmez)."""
+def test_s2c01_current_runner_accepts_cpsat_feasible_none_as_feasible_result():
+    """Issue #220 düzeltmesi: 108 yürütücü CP-SAT FEASIBLE/NONE sonucunu
+    FEASIBLE_RESULT olarak kabul eder; optimum kanıtı (PROVEN_OPTIMAL) saymaz."""
     rec = _cpsat_record("FEASIBLE", "NONE")
-    assert rec["is_feasible"] is False
-    assert rec["error_code"] == "INVALID_PROOF_STATUS"
+    assert rec["is_feasible"] is True
+    assert rec["validation_status"] == "VALID"
+    assert rec["solver_status"] == "FEASIBLE"
+    assert rec["proof_status"] == "NONE"
+    assert rec["result_class"] == "FEASIBLE_RESULT"
+    assert rec["error_code"] is None
 
 
 def test_s2c01_plan_doc_defines_feasible_vs_optimal_acceptance():
