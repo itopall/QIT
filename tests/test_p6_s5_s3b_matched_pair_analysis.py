@@ -26,9 +26,11 @@ import pytest
 from scripts.p6_s5_matched_pair_analysis import (
     ADAPTIVE_LNS_MATCHED_SOLVER_ID,
     CP_SAT_SOLVER_ID,
+    EVIDENCE_ORIGIN_REAL_NETWORK,
     EVIDENCE_ORIGIN_SYNTHETIC_ONLY,
     EVIDENCE_ORIGIN_UNKNOWN,
     GOLDEN_CRA_N20_BALANCED_INST101_SHA256,
+    PROVENANCE_VERIFICATION_DECLARED_UNVERIFIED,
     REAL_NETWORK_EVIDENCE_CLASS,
     RESULT_CLASS_FAILED,
     RESULT_CLASS_FEASIBLE,
@@ -658,3 +660,213 @@ def test_invalid_top_level_inputs_fail_closed():
         analyze_matched_pairs("[1, 2, 3]")
     with pytest.raises(ValueError):
         analyze_matched_pairs({"metadata": {}, "records": "not-a-list"})
+
+
+# ============================================================================
+# 8. P6S3B-01 / P6S3B-02 / P6S3B-03 Ağsız Negatif Testler
+# ============================================================================
+
+def _declared_real_record_overrides() -> Dict[str, Any]:
+    """Gerçek ağ beyanı içeren (ancak bağımsız doğrulanmamış) sentetik kayıt alanları."""
+    return {
+        "evidence_class": REAL_NETWORK_EVIDENCE_CLASS,
+        "primary_measurement_client": "Real Uvicorn HTTP (127.0.0.1)",
+        "http_latency_source": "urllib",
+        "solver_time_source": "subprocess",
+        "memory_source": "RLIMIT_AS 512 MiB",
+        "real_uvicorn_latency_ms": 48.0,
+        "testclient_latency_ms": "NOT_RUN",
+    }
+
+
+def _declared_real_metadata_overrides() -> Dict[str, Any]:
+    """Gerçek ağ beyanı içeren (ancak bağımsız doğrulanmamış) sentetik metaveri alanları."""
+    return {
+        "is_mock": False,
+        "status": "COMPLETED",
+        "evidence_class": REAL_NETWORK_EVIDENCE_CLASS,
+        "evidence_provenance": "REAL_UVICORN_HTTP",
+    }
+
+
+def test_declared_real_network_single_pair_never_allows_definitive_performance_inference():
+    """
+    P6S3B-01 & P6S3B-03: Gerçek ağ metaveri beyanı + eksiksiz tek çift dahi
+    kesin performans çıkarımı izni veremez; REAL_NETWORK_EVIDENCE etiketi
+    DECLARED_UNVERIFIED olarak raporlanır ve bağımsız doğrulama sayılmaz.
+    """
+    rec_ovr = _declared_real_record_overrides()
+    payload = _make_pair_payload(
+        cpsat_overrides=rec_ovr,
+        lns_overrides=rec_ovr,
+        metadata_overrides=_declared_real_metadata_overrides(),
+    )
+
+    report = analyze_matched_pairs(payload)
+    assert report["coverage"]["valid_matched_pair_count"] == 1
+    assert report["coverage"]["failed_pair_count"] == 0
+    assert report["coverage"]["incomplete_pair_count"] == 0
+
+    # Ham köken gözlemi ayrı raporlanır, bağımsız doğrulama veya çıkarım izni değildir
+    assert report["evidence_origin"] == EVIDENCE_ORIGIN_REAL_NETWORK
+    assert report["evidence_origin_verification_status"] == PROVENANCE_VERIFICATION_DECLARED_UNVERIFIED
+    prov = report["provenance"]
+    assert prov["evidence_origin"] == EVIDENCE_ORIGIN_REAL_NETWORK
+    assert prov["evidence_origin_verification_status"] == PROVENANCE_VERIFICATION_DECLARED_UNVERIFIED
+    assert prov["independent_external_verification"] is False
+    assert prov["declared_real_network_metadata_present"] is True
+    assert prov["real_network_evidence_present"] is False
+    assert "DECLARED_UNVERIFIED" in prov["provenance_verification_note"]
+
+    # Kesin performans üstünlüğü / gerçek çıkarım koşulsuz False
+    guard = report["scientific_claims_guard"]
+    assert guard["analysis_scope"] == "DESCRIPTIVE_SUMMARY_ONLY"
+    assert guard["real_performance_inference_allowed"] is False
+    assert guard["definitive_performance_conclusion_allowed"] is False
+    assert guard["performance_superiority_inference_allowed"] is False
+    assert guard["evidence_origin_independent_verification"] is False
+    assert guard["evidence_origin_verification_status"] == PROVENANCE_VERIFICATION_DECLARED_UNVERIFIED
+    obs = guard["raw_provenance_observation"]
+    assert obs["evidence_origin"] == EVIDENCE_ORIGIN_REAL_NETWORK
+    assert obs["declared_real_network_metadata_present"] is True
+    assert obs["all_observed_pairs_valid_without_exclusion"] is True
+    assert obs["verification_status"] == PROVENANCE_VERIFICATION_DECLARED_UNVERIFIED
+
+
+def test_declared_real_network_54_pairs_never_allows_definitive_performance_inference():
+    """
+    P6S3B-01 & P6S3B-03: Gerçek ağ metaveri beyanına sahip eksiksiz 54 çift dahi
+    istatistiksel anlamlılık, genelleme veya kesin performans çıkarımı izni veremez.
+    """
+    payload = copy.deepcopy(run_108_benchmark(mock=True))
+    payload["metadata"].update(_declared_real_metadata_overrides())
+    rec_ovr = _declared_real_record_overrides()
+    for rec in payload["records"]:
+        rec.update(rec_ovr)
+
+    report = analyze_matched_pairs(payload)
+    assert report["coverage"]["valid_matched_pair_count"] == 54
+    assert report["coverage"]["failed_pair_count"] == 0
+    assert report["coverage"]["incomplete_pair_count"] == 0
+
+    assert report["evidence_origin"] == EVIDENCE_ORIGIN_REAL_NETWORK
+    assert report["evidence_origin_verification_status"] == PROVENANCE_VERIFICATION_DECLARED_UNVERIFIED
+    assert report["provenance"]["independent_external_verification"] is False
+    assert report["provenance"]["declared_real_network_metadata_present"] is True
+    assert report["provenance"]["real_network_evidence_present"] is False
+
+    guard = report["scientific_claims_guard"]
+    assert guard["real_performance_inference_allowed"] is False
+    assert guard["definitive_performance_conclusion_allowed"] is False
+    assert guard["performance_superiority_inference_allowed"] is False
+    assert guard["statistical_significance_claimed"] is False
+    assert guard["proven_speedup_claimed"] is False
+    assert guard["general_optimality_claimed"] is False
+    assert guard["evidence_origin_independent_verification"] is False
+
+
+def test_instance_metadata_mismatch_between_records_fails_closed_without_stratum_assignment():
+    """
+    P6S3B-02: Aynı (problem_id, instance_sha256, solver_seed) anahtarına sahip CP-SAT ve LNS
+    kayıtları farklı n_tasks/difficulty_profile taşıyorsa INSTANCE_METADATA_MISMATCH ile FAIL
+    sayılmalı ve hiçbir katmana yanlış atama yapılmamalıdır.
+    """
+    payload = _make_pair_payload(
+        cpsat_overrides={"n_tasks": 20, "difficulty_profile": "balanced", "instance_seed": 101},
+        lns_overrides={"n_tasks": 60, "difficulty_profile": "tight_constrained", "instance_seed": 101},
+    )
+
+    report = analyze_matched_pairs(payload)
+    cov = report["coverage"]
+    assert cov["valid_matched_pair_count"] == 0
+    assert cov["failed_pair_count"] == 1
+    assert cov["incomplete_pair_count"] == 0
+    assert cov["failure_reason_counts"]["INSTANCE_METADATA_MISMATCH"] == 1
+    assert report["matched_pairs"] == []
+    assert report["strata_summary"] == []
+
+    failed_entry = report["excluded_or_failed_pairs"][0]
+    assert failed_entry["pair_status"] == "FAILED"
+    assert "INSTANCE_METADATA_MISMATCH" in failed_entry["reasons"]
+    assert failed_entry["n_tasks"] is None
+    assert failed_entry["difficulty_profile"] is None
+    assert failed_entry["instance_seed"] is None
+    assert failed_entry["stratum_assigned"] is False
+    assert set(failed_entry["metadata_mismatch_details"]["mismatched_fields"]) == {
+        "difficulty_profile",
+        "n_tasks",
+    }
+
+
+def test_instance_metadata_mismatch_against_metadata_instances_fails_closed():
+    """
+    P6S3B-02: İki çözücü kaydı kendi içinde aynı olsa bile metadata.instances[problem_id]
+    ile çelişiyorsa INSTANCE_METADATA_MISMATCH ile FAIL sayılır ve katmana atanmaz.
+    """
+    payload = _make_pair_payload(
+        cpsat_overrides={"n_tasks": 60, "difficulty_profile": "tight_constrained", "instance_seed": 101},
+        lns_overrides={"n_tasks": 60, "difficulty_profile": "tight_constrained", "instance_seed": 101},
+    )
+
+    report = analyze_matched_pairs(payload)
+    cov = report["coverage"]
+    assert cov["valid_matched_pair_count"] == 0
+    assert cov["failed_pair_count"] == 1
+    assert cov["failure_reason_counts"]["INSTANCE_METADATA_MISMATCH"] == 1
+    assert report["strata_summary"] == []
+    assert report["excluded_or_failed_pairs"][0]["stratum_assigned"] is False
+
+
+def test_instance_seed_mismatch_fails_closed_without_stratum_assignment():
+    """
+    P6S3B-02: Ölçek ve profil aynı olsa bile instance_seed uyuşmazlığı
+    INSTANCE_METADATA_MISMATCH ile FAIL sayılmalı ve katmana atanmamalıdır.
+    """
+    payload = _make_pair_payload(
+        cpsat_overrides={"instance_seed": 101},
+        lns_overrides={"instance_seed": 202},
+    )
+
+    report = analyze_matched_pairs(payload)
+    cov = report["coverage"]
+    assert cov["valid_matched_pair_count"] == 0
+    assert cov["failed_pair_count"] == 1
+    assert cov["failure_reason_counts"]["INSTANCE_METADATA_MISMATCH"] == 1
+    assert report["strata_summary"] == []
+    failed_entry = report["excluded_or_failed_pairs"][0]
+    assert failed_entry["stratum_assigned"] is False
+    assert failed_entry["metadata_mismatch_details"]["mismatched_fields"] == ["instance_seed"]
+
+
+def test_instance_metadata_mismatch_does_not_pollute_valid_strata():
+    """
+    P6S3B-02: Geçerli bir çiftin yanında uyuşmaz bir çift bulunduğunda, uyuşmaz çiftin
+    kayıtları ne geçerli (20, balanced) katmanına ne de sahte (60, tight_constrained)
+    katmanına eklenmelidir.
+    """
+    payload = _make_pair_payload(
+        metadata_overrides={"solver_seeds": [42, 52]},
+    )
+    bad_cpsat = copy.deepcopy(payload["records"][0])
+    bad_cpsat["solver_seed"] = 52
+    bad_lns = copy.deepcopy(payload["records"][1])
+    bad_lns["solver_seed"] = 52
+    bad_lns["n_tasks"] = 60
+    bad_lns["difficulty_profile"] = "tight_constrained"
+    payload["records"].extend([bad_cpsat, bad_lns])
+
+    report = analyze_matched_pairs(payload)
+    cov = report["coverage"]
+    assert cov["valid_matched_pair_count"] == 1
+    assert cov["failed_pair_count"] == 1
+    assert cov["failure_reason_counts"]["INSTANCE_METADATA_MISMATCH"] == 1
+
+    # Yalnızca (20, balanced) katmanı bulunmalı ve yalnızca geçerli çiftin 2 kaydını içermelidir
+    assert len(report["strata_summary"]) == 1
+    stratum = report["strata_summary"][0]
+    assert stratum["n_tasks"] == 20
+    assert stratum["difficulty_profile"] == "balanced"
+    assert stratum["record_count"] == 2
+    assert stratum["observed_pair_count"] == 1
+    assert stratum["valid_pair_count"] == 1
+    assert stratum["failed_pair_count"] == 0

@@ -8,12 +8,17 @@ Bu modül tamamen saf (pure) ve çevrimdışıdır:
   CLI veya HTTP API uç noktası içermez.
 
 Bilimsel ve Kanıt Kuralları (Issue #222):
-1. Eşleştirme Anahtarı: Yalnızca aynı (problem_id, instance_sha256, solver_seed) üçlüsü
-   üzerinden CP-SAT ve Adaptive LNS (Matched) sonuçları eşleştirilir.
+1. Eşleştirme Anahtarı ve Örnek Metaverisi Tutarlılığı: Yalnızca aynı
+   (problem_id, instance_sha256, solver_seed) üçlüsü üzerinden CP-SAT ve Adaptive LNS
+   (Matched) sonuçları eşleştirilir. Eşleştirilen iki kayıt ve varsa
+   metadata.instances[problem_id] arasında n_tasks, difficulty_profile ve instance_seed
+   alanları kesin olarak karşılaştırılır; uyuşmazlık INSTANCE_METADATA_MISMATCH ile
+   FAIL sayılır ve hiçbir katmana yanlış atama yapılmaz.
 2. Fail-Closed Kapsam ve Hata Raporlama: Eksik kayıt, çift (duplicate) kayıt, SHA-256
-   uyuşmazlığı, geçersiz/sonlu olmayan amaç veya süre değeri, VALID dışı doğrulama,
-   FAILED_RESULT/NOT_RUN, anti-elevation ihlali ve optimalite çelişkisi sessizce atılmaz;
-   ayrı sayaç ve kayıtlarla raporlanır.
+   uyuşmazlığı, örnek metaverisi uyuşmazlığı (INSTANCE_METADATA_MISMATCH), geçersiz/sonlu
+   olmayan amaç veya süre değeri, VALID dışı doğrulama, FAILED_RESULT/NOT_RUN,
+   anti-elevation ihlali ve optimalite çelişkisi sessizce atılmaz; ayrı sayaç ve kayıtlarla
+   raporlanır.
 3. Minimizasyon CRA Sözleşmesi:
    - cost_delta = lns_cost - cpsat_cost (pozitif değer CP-SAT lehine daha düşük maliyet).
    - Göreli maliyet farkı yalnız cpsat_cost > 0 iken hesaplanır; sıfır/negatif referansta
@@ -22,13 +27,19 @@ Bilimsel ve Kanıt Kuralları (Issue #222):
    - CP-SAT FEASIBLE_RESULT (proof_status == "NONE") asla optimalite referansı veya
      optimum gap tabanı olarak sunulmaz.
    - CP-SAT PROVEN_OPTIMAL_RESULT dahi yalnızca o tekil örnek kapsamındadır (INSTANCE_ONLY).
-5. Kanıt Kökeni (Evidence Provenance):
+5. Kanıt Kökeni (Evidence Provenance) ve Betimleyici Özet Sınırı:
    - is_mock=True, SYNTHETIC_MOCK_EVIDENCE ve INJECTED_HTTP_POST_MOCK kaynakları her yerde
      SYNTHETIC_ONLY olarak etiketlenir.
    - Sahte kanıt yükseltme girişimleri fail-closed tespit edilir ve SYNTHETIC_ONLY'ye
      düşürülür.
-   - İstatistiksel anlamlılık, güven aralığı, kuantum avantajı, kanıtlanmış hızlanma veya
-     genel optimumluk iddiası üretilmez.
+   - evidence_origin=REAL_NETWORK_EVIDENCE sınıflandırması yalnızca girdi metaverisi ve
+     kayıtlarındaki beyanlara (is_mock=False, evidence_provenance=REAL_UVICORN_HTTP,
+     evidence_class=REAL_NETWORK_EVIDENCE, status=COMPLETED) dayanır; DECLARED_UNVERIFIED
+     niteliğindedir ve bağımsız dış doğrulama değildir.
+   - Bu modül salt betimleyici özet üretir: istatistiksel anlamlılık, güven aralığı,
+     kuantum avantajı, kanıtlanmış hızlanma, genel optimumluk veya kesin performans
+     üstünlüğü çıkarımı hiçbir koşulda (tek çift veya 54 çift gerçek metaveri beyanında
+     dahi) izinli kılınmaz.
 """
 
 from __future__ import annotations
@@ -58,6 +69,7 @@ EVIDENCE_ORIGIN_SYNTHETIC_ONLY = "SYNTHETIC_ONLY"
 EVIDENCE_ORIGIN_REAL_NETWORK = "REAL_NETWORK_EVIDENCE"
 EVIDENCE_ORIGIN_REAL_NETWORK_FAILED = "REAL_NETWORK_INCOMPLETE_OR_FAILED"
 EVIDENCE_ORIGIN_UNKNOWN = "UNKNOWN_UNVERIFIED_PROVENANCE"
+PROVENANCE_VERIFICATION_DECLARED_UNVERIFIED = "DECLARED_UNVERIFIED"
 
 OBJECTIVE_SENSE_MINIMIZE = "MINIMIZE"
 ANALYSIS_VERSION = "p6_s5_s3b_matched_pair_v1"
@@ -227,16 +239,28 @@ def _assess_evidence_provenance(
     else:
         evidence_origin = EVIDENCE_ORIGIN_UNKNOWN
 
+    declared_real_network_metadata = (
+        evidence_origin == EVIDENCE_ORIGIN_REAL_NETWORK and not fake_elevation_detected
+    )
+
     return {
         "evidence_origin": evidence_origin,
+        "evidence_origin_verification_status": PROVENANCE_VERIFICATION_DECLARED_UNVERIFIED,
+        "independent_external_verification": False,
         "raw_is_mock": raw_is_mock if isinstance(raw_is_mock, bool) else None,
         "raw_evidence_provenance": raw_provenance if isinstance(raw_provenance, str) else None,
         "raw_evidence_class": raw_meta_ev_class if isinstance(raw_meta_ev_class, str) else None,
         "raw_metadata_status": raw_meta_status if isinstance(raw_meta_status, str) else None,
         "fake_evidence_elevation_detected": fake_elevation_detected,
         "provenance_violations": violations,
-        "real_network_evidence_present": (
-            evidence_origin == EVIDENCE_ORIGIN_REAL_NETWORK and not fake_elevation_detected
+        "declared_real_network_metadata_present": declared_real_network_metadata,
+        "real_network_evidence_present": False,
+        "provenance_verification_note": (
+            "evidence_origin=REAL_NETWORK_EVIDENCE sınıflandırması yalnızca girdi "
+            "metaverisi ve kayıtlarındaki beyanlara (is_mock=False, "
+            "evidence_provenance=REAL_UVICORN_HTTP, evidence_class=REAL_NETWORK_EVIDENCE, "
+            "status=COMPLETED) dayanır; DECLARED_UNVERIFIED niteliğindedir ve "
+            "bağımsız dış doğrulama değildir."
         ),
     }
 
@@ -336,35 +360,106 @@ def _descriptive_summary(values: Sequence[float]) -> Optional[Dict[str, Any]]:
     }
 
 
-def _extract_stratum_fields(
+def _validate_and_extract_stratum_fields(
     problem_id: Optional[str],
     records_hint: Sequence[Mapping[str, Any]],
     metadata_instances: Mapping[str, Any],
-) -> Tuple[Optional[int], Optional[str], Optional[int]]:
-    """Ölçek (n_tasks), zorluk profili ve problem tohumunu kayıttan veya metaveriden çıkarır."""
-    n_tasks: Optional[int] = None
-    profile: Optional[str] = None
-    inst_seed: Optional[int] = None
+) -> Tuple[Optional[int], Optional[str], Optional[int], bool, Dict[str, Any]]:
+    """
+    Ölçek (n_tasks), zorluk profili (difficulty_profile) ve problem tohumu (instance_seed)
+    alanlarını verilen kayıtlar ve metadata.instances[problem_id] (varsa) arasında kesin
+    olarak karşılaştırır.
+
+    Herhangi bir uyuşmazlık veya geçersiz alan türü tespit edilirse mismatch=True döner
+    ve katman alanları (None, None, None) bırakılır; hiçbir katmana yanlış atama yapılmaz.
+    """
+    observed_n_tasks: Set[int] = set()
+    observed_profiles: Set[str] = set()
+    observed_inst_seeds: Set[int] = set()
+
+    missing_n_tasks_in_record = False
+    missing_profile_in_record = False
+    missing_inst_seed_in_record = False
+
+    invalid_fields: List[str] = []
 
     for rec in records_hint:
-        if n_tasks is None and _is_valid_int_not_bool(rec.get("n_tasks")):
-            n_tasks = rec["n_tasks"]
-        if profile is None and isinstance(rec.get("difficulty_profile"), str):
-            profile = rec["difficulty_profile"]
-        if inst_seed is None and _is_valid_int_not_bool(rec.get("instance_seed")):
-            inst_seed = rec["instance_seed"]
+        raw_n = rec.get("n_tasks")
+        if raw_n is None:
+            missing_n_tasks_in_record = True
+        elif _is_valid_int_not_bool(raw_n):
+            observed_n_tasks.add(raw_n)
+        else:
+            invalid_fields.append("n_tasks")
+
+        raw_prof = rec.get("difficulty_profile")
+        if raw_prof is None:
+            missing_profile_in_record = True
+        elif isinstance(raw_prof, str) and raw_prof.strip():
+            observed_profiles.add(raw_prof)
+        else:
+            invalid_fields.append("difficulty_profile")
+
+        raw_seed = rec.get("instance_seed")
+        if raw_seed is None:
+            missing_inst_seed_in_record = True
+        elif _is_valid_int_not_bool(raw_seed):
+            observed_inst_seeds.add(raw_seed)
+        else:
+            invalid_fields.append("instance_seed")
 
     if isinstance(problem_id, str) and problem_id in metadata_instances:
         inst_meta = metadata_instances[problem_id]
         if isinstance(inst_meta, Mapping):
-            if n_tasks is None and _is_valid_int_not_bool(inst_meta.get("n_tasks")):
-                n_tasks = inst_meta["n_tasks"]
-            if profile is None and isinstance(inst_meta.get("profile"), str):
-                profile = inst_meta["profile"]
-            if inst_seed is None and _is_valid_int_not_bool(inst_meta.get("instance_seed")):
-                inst_seed = inst_meta["instance_seed"]
+            if "n_tasks" in inst_meta and inst_meta["n_tasks"] is not None:
+                if _is_valid_int_not_bool(inst_meta["n_tasks"]):
+                    observed_n_tasks.add(inst_meta["n_tasks"])
+                else:
+                    invalid_fields.append("metadata.n_tasks")
 
-    return n_tasks, profile, inst_seed
+            for prof_key in ("profile", "difficulty_profile"):
+                if prof_key in inst_meta and inst_meta[prof_key] is not None:
+                    val = inst_meta[prof_key]
+                    if isinstance(val, str) and val.strip():
+                        observed_profiles.add(val)
+                    else:
+                        invalid_fields.append(f"metadata.{prof_key}")
+
+            if "instance_seed" in inst_meta and inst_meta["instance_seed"] is not None:
+                if _is_valid_int_not_bool(inst_meta["instance_seed"]):
+                    observed_inst_seeds.add(inst_meta["instance_seed"])
+                else:
+                    invalid_fields.append("metadata.instance_seed")
+
+    mismatched_fields: List[str] = []
+    if len(observed_n_tasks) > 1 or (
+        len(records_hint) >= 2 and observed_n_tasks and missing_n_tasks_in_record
+    ):
+        mismatched_fields.append("n_tasks")
+    if len(observed_profiles) > 1 or (
+        len(records_hint) >= 2 and observed_profiles and missing_profile_in_record
+    ):
+        mismatched_fields.append("difficulty_profile")
+    if len(observed_inst_seeds) > 1 or (
+        len(records_hint) >= 2 and observed_inst_seeds and missing_inst_seed_in_record
+    ):
+        mismatched_fields.append("instance_seed")
+
+    has_mismatch = bool(mismatched_fields or invalid_fields)
+    if has_mismatch:
+        details: Dict[str, Any] = {
+            "mismatched_fields": sorted(set(mismatched_fields)),
+            "invalid_fields": sorted(set(invalid_fields)),
+            "observed_n_tasks": sorted(observed_n_tasks),
+            "observed_difficulty_profiles": sorted(observed_profiles),
+            "observed_instance_seeds": sorted(observed_inst_seeds),
+        }
+        return None, None, None, True, details
+
+    n_tasks = next(iter(observed_n_tasks)) if observed_n_tasks else None
+    profile = next(iter(observed_profiles)) if observed_profiles else None
+    inst_seed = next(iter(observed_inst_seeds)) if observed_inst_seeds else None
+    return n_tasks, profile, inst_seed, False, {}
 
 
 def analyze_matched_pairs(
@@ -439,14 +534,6 @@ def analyze_matched_pairs(
         s_seed = rec.get("solver_seed")
         solver_id = rec.get("solver")
 
-        n_t, prof, _ = _extract_stratum_fields(
-            pid if isinstance(pid, str) else None,
-            [rec],
-            metadata_instances,
-        )
-        stratum_key = (n_t, prof)
-        stratum_record_counts[stratum_key] = stratum_record_counts.get(stratum_key, 0) + 1
-
         if (
             not isinstance(pid, str)
             or not pid.strip()
@@ -454,14 +541,24 @@ def analyze_matched_pairs(
             or not sha.strip()
             or not _is_valid_int_not_bool(s_seed)
         ):
+            n_t, prof, _, meta_mismatch, _ = _validate_and_extract_stratum_fields(
+                pid if isinstance(pid, str) else None,
+                [rec],
+                metadata_instances,
+            )
+            stratum_assigned = not meta_mismatch and (n_t is not None or prof is not None)
+            if stratum_assigned:
+                stratum_key = (n_t, prof)
+                stratum_record_counts[stratum_key] = stratum_record_counts.get(stratum_key, 0) + 1
             malformed_record_count += 1
             _inc_reason("MALFORMED_RECORD")
             excluded_or_failed_pairs.append({
                 "problem_id": pid if isinstance(pid, str) else None,
                 "instance_sha256": sha if isinstance(sha, str) else None,
                 "solver_seed": s_seed if _is_valid_int_not_bool(s_seed) else None,
-                "n_tasks": n_t,
-                "difficulty_profile": prof,
+                "n_tasks": n_t if stratum_assigned else None,
+                "difficulty_profile": prof if stratum_assigned else None,
+                "stratum_assigned": stratum_assigned,
                 "pair_status": "FAILED",
                 "reasons": ["MALFORMED_RECORD"],
                 "record_index": idx,
@@ -470,13 +567,23 @@ def analyze_matched_pairs(
             continue
 
         if solver_id not in (CP_SAT_SOLVER_ID, ADAPTIVE_LNS_MATCHED_SOLVER_ID):
+            n_t, prof, _, meta_mismatch, _ = _validate_and_extract_stratum_fields(
+                pid,
+                [rec],
+                metadata_instances,
+            )
+            stratum_assigned = not meta_mismatch and (n_t is not None or prof is not None)
+            if stratum_assigned:
+                stratum_key = (n_t, prof)
+                stratum_record_counts[stratum_key] = stratum_record_counts.get(stratum_key, 0) + 1
             _inc_reason("UNSUPPORTED_SOLVER")
             excluded_or_failed_pairs.append({
                 "problem_id": pid,
                 "instance_sha256": sha,
                 "solver_seed": s_seed,
-                "n_tasks": n_t,
-                "difficulty_profile": prof,
+                "n_tasks": n_t if stratum_assigned else None,
+                "difficulty_profile": prof if stratum_assigned else None,
+                "stratum_assigned": stratum_assigned,
                 "pair_status": "FAILED",
                 "reasons": ["UNSUPPORTED_SOLVER"],
                 "record_index": idx,
@@ -520,18 +627,29 @@ def analyze_matched_pairs(
 
         if bucket is None:
             # Beklenen çiftin hem CP-SAT hem LNS kaydı tamamen eksik
-            n_t, prof, _ = _extract_stratum_fields(pid, [], metadata_instances)
+            n_t, prof, _, meta_mismatch, _ = _validate_and_extract_stratum_fields(
+                pid, [], metadata_instances
+            )
+            stratum_assigned = not meta_mismatch and (n_t is not None or prof is not None)
             reasons = ["MISSING_BOTH_RECORDS"]
+            if meta_mismatch:
+                reasons.append("INSTANCE_METADATA_MISMATCH")
             for r in reasons:
                 _inc_reason(r)
-            incomplete_pair_count += 1
+            if meta_mismatch:
+                failed_pair_count += 1
+                pair_status = "FAILED"
+            else:
+                incomplete_pair_count += 1
+                pair_status = "INCOMPLETE"
             excluded_or_failed_pairs.append({
                 "problem_id": pid,
                 "instance_sha256": sha,
                 "solver_seed": s_seed,
-                "n_tasks": n_t,
-                "difficulty_profile": prof,
-                "pair_status": "INCOMPLETE",
+                "n_tasks": n_t if stratum_assigned else None,
+                "difficulty_profile": prof if stratum_assigned else None,
+                "stratum_assigned": stratum_assigned,
+                "pair_status": pair_status,
                 "reasons": reasons,
                 "evidence_origin": evidence_origin,
             })
@@ -540,10 +658,26 @@ def analyze_matched_pairs(
         cpsat_list = bucket[CP_SAT_SOLVER_ID]
         lns_list = bucket[ADAPTIVE_LNS_MATCHED_SOLVER_ID]
         combined_hint = cpsat_list + lns_list
-        n_t, prof, inst_seed = _extract_stratum_fields(pid, combined_hint, metadata_instances)
+        (
+            n_t,
+            prof,
+            inst_seed,
+            meta_mismatch,
+            mismatch_details,
+        ) = _validate_and_extract_stratum_fields(pid, combined_hint, metadata_instances)
+
+        stratum_assigned = not meta_mismatch
+        if stratum_assigned:
+            stratum_key = (n_t, prof)
+            stratum_record_counts[stratum_key] = (
+                stratum_record_counts.get(stratum_key, 0) + len(combined_hint)
+            )
 
         pair_reasons: List[str] = []
         is_missing_side = False
+
+        if meta_mismatch:
+            pair_reasons.append("INSTANCE_METADATA_MISMATCH")
 
         if len(cpsat_list) == 0:
             pair_reasons.append("MISSING_CPSAT_RECORD")
@@ -590,16 +724,21 @@ def analyze_matched_pairs(
                 incomplete_pair_count += 1
             else:
                 failed_pair_count += 1
-            excluded_or_failed_pairs.append({
+            excluded_entry: Dict[str, Any] = {
                 "problem_id": pid,
                 "instance_sha256": sha,
                 "solver_seed": s_seed,
-                "n_tasks": n_t,
-                "difficulty_profile": prof,
+                "n_tasks": n_t if stratum_assigned else None,
+                "difficulty_profile": prof if stratum_assigned else None,
+                "instance_seed": inst_seed if stratum_assigned else None,
+                "stratum_assigned": stratum_assigned,
                 "pair_status": pair_status,
                 "reasons": deduped_reasons,
                 "evidence_origin": evidence_origin,
-            })
+            }
+            if meta_mismatch:
+                excluded_entry["metadata_mismatch_details"] = mismatch_details
+            excluded_or_failed_pairs.append(excluded_entry)
             continue
 
         # Geçerli eşleşmiş çift hesaplaması
@@ -706,12 +845,13 @@ def analyze_matched_pairs(
             "evidence_origin": evidence_origin,
         })
 
-    # Ölçek / zorluk profili bazında özetler
+    # Ölçek / zorluk profili bazında özetler (INSTANCE_METADATA_MISMATCH hiçbir katmana atanmaz)
     stratum_keys: Set[Tuple[Optional[int], Optional[str]]] = set(stratum_record_counts.keys())
     for p in matched_pairs:
         stratum_keys.add((p["n_tasks"], p["difficulty_profile"]))
     for ex in excluded_or_failed_pairs:
-        stratum_keys.add((ex["n_tasks"], ex["difficulty_profile"]))
+        if ex.get("stratum_assigned", True):
+            stratum_keys.add((ex["n_tasks"], ex["difficulty_profile"]))
 
     def _stratum_sort_key(item: Tuple[Optional[int], Optional[str]]) -> Tuple[int, int, str]:
         n_val, prof_val = item
@@ -725,7 +865,9 @@ def analyze_matched_pairs(
         ]
         s_excluded = [
             ex for ex in excluded_or_failed_pairs
-            if ex["n_tasks"] == n_val and ex["difficulty_profile"] == prof_val
+            if ex.get("stratum_assigned", True)
+            and ex["n_tasks"] == n_val
+            and ex["difficulty_profile"] == prof_val
         ]
         s_incomplete = sum(1 for ex in s_excluded if ex["pair_status"] == "INCOMPLETE")
         s_failed = sum(1 for ex in s_excluded if ex["pair_status"] == "FAILED")
@@ -783,15 +925,11 @@ def analyze_matched_pairs(
         or failed_pair_count > 0
         or malformed_record_count > 0
     )
-    definitive_conclusion_allowed = (
-        provenance["real_network_evidence_present"]
-        and not has_any_exclusion
-        and len(matched_pairs) > 0
-    )
 
     return {
         "analysis_version": ANALYSIS_VERSION,
         "evidence_origin": evidence_origin,
+        "evidence_origin_verification_status": PROVENANCE_VERIFICATION_DECLARED_UNVERIFIED,
         "provenance": provenance,
         "objective_contract": {
             "problem_family": "constrained_resource_allocation",
@@ -841,12 +979,26 @@ def analyze_matched_pairs(
         "matched_pairs": matched_pairs,
         "excluded_or_failed_pairs": excluded_or_failed_pairs,
         "scientific_claims_guard": {
+            "analysis_scope": "DESCRIPTIVE_SUMMARY_ONLY",
             "statistical_significance_claimed": False,
             "confidence_intervals_computed": False,
             "proven_speedup_claimed": False,
             "quantum_advantage_claimed": False,
             "general_optimality_claimed": False,
-            "real_performance_inference_allowed": definitive_conclusion_allowed,
-            "definitive_performance_conclusion_allowed": definitive_conclusion_allowed,
+            "real_performance_inference_allowed": False,
+            "definitive_performance_conclusion_allowed": False,
+            "performance_superiority_inference_allowed": False,
+            "evidence_origin_independent_verification": False,
+            "evidence_origin_verification_status": PROVENANCE_VERIFICATION_DECLARED_UNVERIFIED,
+            "raw_provenance_observation": {
+                "evidence_origin": evidence_origin,
+                "declared_real_network_metadata_present": provenance[
+                    "declared_real_network_metadata_present"
+                ],
+                "all_observed_pairs_valid_without_exclusion": (
+                    not has_any_exclusion and len(matched_pairs) > 0
+                ),
+                "verification_status": PROVENANCE_VERIFICATION_DECLARED_UNVERIFIED,
+            },
         },
     }
