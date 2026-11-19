@@ -303,8 +303,11 @@ def test_cpsat_feasible_result_is_never_presented_as_proven_optimal():
 
     assert "SENTETİK / GERÇEK DENEY DEĞİL" in md
     assert "| CP-SAT Kanıtlı Optimum (`PROVEN_OPTIMAL_RESULT`) | 36 |" in md
+    assert "INSTANCE_ONLY" in md
     assert "| CP-SAT Yalnız Olurlu (`FEASIBLE_RESULT`, `proof_status=NONE`) | 18 |" in md
-    assert "Optimal **değildir**" in md
+    assert "Optimal olduğu kanıtlanmamıştır; optimum referansı değildir." in md
+    assert "Optimal **değildir**" not in md
+    assert "optimal değildir" not in md.lower()
     # n=60 katmanlarında 0 kanıtlı / 6 yalnız olurlu ve negatif maliyet delta (-180.0000) görünür
     n60_rows = [line for line in md.splitlines() if line.startswith("| 60 |")]
     assert len(n60_rows) == 3
@@ -617,3 +620,145 @@ def test_non_mapping_top_level_input_raises_type_error():
         render_matched_pair_markdown_report("not-a-dict")  # type: ignore[arg-type]
     with pytest.raises(TypeError):
         render_matched_pair_markdown_report(None)  # type: ignore[arg-type]
+
+
+# ============================================================================
+# 10. P6S3C-01: Rapor Kapsam, Çözüm Kalitesi ve Katman Sayaçları Tutarlılığı
+# ============================================================================
+
+@pytest.mark.parametrize(
+    "case_name,mutator",
+    [
+        (
+            "coverage_opt_plus_feas_less_than_valid_54",
+            lambda a: (
+                a["coverage"].__setitem__("cpsat_proven_optimal_pair_count", 1),
+                a["coverage"].__setitem__("cpsat_feasible_unproven_pair_count", 0),
+            ),
+        ),
+        (
+            "coverage_opt_plus_feas_greater_than_valid_54",
+            lambda a: (
+                a["coverage"].__setitem__("cpsat_proven_optimal_pair_count", 54),
+                a["coverage"].__setitem__("cpsat_feasible_unproven_pair_count", 1),
+            ),
+        ),
+        (
+            "overall_valid_mismatch_coverage_valid_54",
+            lambda a: a["overall_summary"].__setitem__("valid_matched_pair_count", 1),
+        ),
+        (
+            "matched_pairs_truncated_mismatch_valid_54",
+            lambda a: a.__setitem__("matched_pairs", a["matched_pairs"][:1]),
+        ),
+        (
+            "matched_pairs_empty_list_mismatch_valid_54",
+            lambda a: a.__setitem__("matched_pairs", []),
+        ),
+        (
+            "observed_pair_key_count_mismatch",
+            lambda a: a["coverage"].__setitem__("observed_pair_key_count", 53),
+        ),
+        (
+            "strata_valid_sum_less_than_coverage",
+            lambda a: a["strata_summary"][0].__setitem__("valid_pair_count", 5),
+        ),
+        (
+            "strata_valid_sum_greater_than_coverage",
+            lambda a: (
+                a["strata_summary"][0].__setitem__("valid_pair_count", 7),
+                a["strata_summary"][0].__setitem__("cpsat_proven_optimal_pair_count", 7),
+                a["strata_summary"][0]["cpsat_wall_seconds_summary"].__setitem__("count", 7),
+                a["strata_summary"][0]["lns_wall_seconds_summary"].__setitem__("count", 7),
+            ),
+        ),
+        (
+            "strata_empty_while_valid_pairs_exist",
+            lambda a: a.__setitem__("strata_summary", []),
+        ),
+        (
+            "strata_opt_plus_feas_less_than_stratum_valid",
+            lambda a: a["strata_summary"][0].__setitem__("cpsat_proven_optimal_pair_count", 1),
+        ),
+        (
+            "strata_opt_plus_feas_greater_than_stratum_valid",
+            lambda a: a["strata_summary"][0].__setitem__("cpsat_feasible_unproven_pair_count", 1),
+        ),
+        (
+            "strata_opt_feas_totals_mismatch_coverage",
+            lambda a: (
+                a["strata_summary"][0].__setitem__("cpsat_proven_optimal_pair_count", 5),
+                a["strata_summary"][0].__setitem__("cpsat_feasible_unproven_pair_count", 1),
+            ),
+        ),
+        (
+            "overall_defined_relative_count_mismatch_strata",
+            lambda a: a["overall_summary"].__setitem__("defined_relative_cost_diff_count", 53),
+        ),
+        (
+            "overall_wall_summary_count_mismatch",
+            lambda a: a["overall_summary"]["cpsat_wall_seconds_summary"].__setitem__("count", 10),
+        ),
+        (
+            "stratum_wall_summary_count_mismatch",
+            lambda a: a["strata_summary"][0]["lns_wall_seconds_summary"].__setitem__("count", 2),
+        ),
+    ],
+)
+def test_inconsistent_report_counts_fail_closed(case_name, mutator):
+    """
+    P6S3C-01: Kapsam, çözüm kalitesi, genel özet, matched_pairs ve katman sayaçları
+    arasındaki her türlü tutarsızlık (küçük toplam dahil) fail-closed ValueError vermelidir.
+    """
+    mock_result = run_108_benchmark(mock=True)
+    analysis = analyze_matched_pairs(mock_result)
+    mutator(analysis)
+    with pytest.raises(ValueError):
+        render_matched_pair_markdown_report(analysis)
+
+
+def test_missing_optional_fields_preserve_not_measured_semantics_without_false_rejection():
+    """
+    P6S3C-01: Boş/eksik (None) sayaçlar ve isteğe bağlı matched_pairs yokluğu
+    mevcut ÖLÇÜLMEDİ / MEVCUT DEĞİL semantiğini koruyarak kabul edilmelidir.
+    """
+    analysis = _make_single_pair_analysis()
+    analysis.pop("matched_pairs")
+    analysis["coverage"]["cpsat_feasible_unproven_pair_count"] = None
+    analysis["coverage"]["observed_pair_key_count"] = None
+
+    md = render_matched_pair_markdown_report(analysis)
+    assert f"| Gözlemlenen Çift Anahtarı (`observed_pair_key_count`) | {NOT_MEASURED_LABEL} |" in md
+    assert (
+        f"| CP-SAT Yalnız Olurlu (`FEASIBLE_RESULT`, `proof_status=NONE`) | {NOT_MEASURED_LABEL} |"
+        in md
+    )
+
+
+# ============================================================================
+# 11. P6S3C-02: CP-SAT FEASIBLE Bilimsel Açıklaması Negatif Denetimi
+# ============================================================================
+
+def test_cpsat_feasible_description_states_unproven_not_non_optimal():
+    """
+    P6S3C-02: CP-SAT FEASIBLE sonucu 'optimal değildir' diye kesin nitelendirilmemeli;
+    'Optimal olduğu kanıtlanmamıştır; optimum referansı değildir.' ifadesini kullanmalıdır.
+    """
+    feasible_analysis = _make_single_pair_analysis(
+        cpsat_overrides={
+            "solver_status": "FEASIBLE",
+            "proof_status": "NONE",
+            "result_class": RESULT_CLASS_FEASIBLE,
+        }
+    )
+    md = render_matched_pair_markdown_report(feasible_analysis)
+    _assert_no_forbidden_claim_language(md)
+
+    assert "Optimal olduğu kanıtlanmamıştır; optimum referansı değildir." in md
+    assert "Optimal **değildir**" not in md
+    assert "optimal değildir" not in md.lower()
+    assert "Yalnız ilgili tekil problem örneği (`INSTANCE_ONLY`) için geçerlidir" in md
+
+    source = REPORT_MODULE_PATH.read_text(encoding="utf-8")
+    assert "optimal değildir" not in source.lower()
+    assert "optimal **değildir**" not in source.lower()

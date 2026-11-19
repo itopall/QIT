@@ -23,7 +23,7 @@ Bilimsel ve Güvenlik Kuralları (Issue #224):
 3. Optimum İspatı ve Minimizasyon Ayrımı:
    - delta = LNS - CP-SAT; pozitif delta yalnız bu eşleşmiş örnekler için CP-SAT lehine
      daha düşük maliyet demektir.
-   - FEASIBLE_RESULT (proof_status=NONE) optimal değildir ve optimum referansı sayılmaz.
+   - FEASIBLE_RESULT (proof_status=NONE) optimal olduğu kanıtlanmamıştır; optimum referansı değildir.
    - PROVEN_OPTIMAL_RESULT yalnız ilgili tekil örnek (INSTANCE_ONLY) kapsamındadır.
 4. Eksik/Null Değer ve Sayısal Güvenlik:
    - Null/boş ölçümler ÖLÇÜLMEDİ / MEVCUT DEĞİL olarak gösterilir; asla 0'a dönüştürülmez.
@@ -426,6 +426,234 @@ def _extract_failure_reason_counts(
     return dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
 
 
+def _validate_report_consistency(
+    *,
+    observed_pair_key_count: Optional[int],
+    valid_matched_pair_count: Optional[int],
+    incomplete_pair_count: Optional[int],
+    failed_pair_count: Optional[int],
+    proven_opt_count: Optional[int],
+    feasible_unproven_count: Optional[int],
+    overall_valid_pairs: Optional[int],
+    overall_defined_rel_cnt: Optional[int],
+    overall_cpsat_wall: Optional[Mapping[str, Any]],
+    overall_lns_wall: Optional[Mapping[str, Any]],
+    overall_wall_delta: Optional[Mapping[str, Any]],
+    matched_pairs_count: Optional[int],
+    validated_strata: Sequence[Mapping[str, Any]],
+) -> None:
+    """
+    Rapor kapsam, çözüm kalitesi, genel özet, matched_pairs ve katman sayaçlarının
+    çapraz tutarlılığını fail-closed doğrular; boş/eksik (None) alan semantiğini korur.
+    """
+    # 1. Geçerli eşleşmiş çift sayısı çapraz eşitliği (coverage, overall_summary, matched_pairs)
+    if (
+        valid_matched_pair_count is not None
+        and overall_valid_pairs is not None
+        and valid_matched_pair_count != overall_valid_pairs
+    ):
+        raise ValueError(
+            "Fail-closed red: 'coverage.valid_matched_pair_count' ile "
+            "'overall_summary.valid_matched_pair_count' uyuşmuyor."
+        )
+
+    if matched_pairs_count is not None:
+        if valid_matched_pair_count is not None and matched_pairs_count != valid_matched_pair_count:
+            raise ValueError(
+                "Fail-closed red: 'len(matched_pairs)' ile "
+                "'coverage.valid_matched_pair_count' uyuşmuyor."
+            )
+        if overall_valid_pairs is not None and matched_pairs_count != overall_valid_pairs:
+            raise ValueError(
+                "Fail-closed red: 'len(matched_pairs)' ile "
+                "'overall_summary.valid_matched_pair_count' uyuşmuyor."
+            )
+
+    ref_valid: Optional[int] = (
+        valid_matched_pair_count
+        if valid_matched_pair_count is not None
+        else (overall_valid_pairs if overall_valid_pairs is not None else matched_pairs_count)
+    )
+
+    # 2. Gözlemlenen çift anahtarı toplamı (valid + incomplete + failed == observed)
+    if (
+        observed_pair_key_count is not None
+        and valid_matched_pair_count is not None
+        and incomplete_pair_count is not None
+        and failed_pair_count is not None
+        and (
+            valid_matched_pair_count + incomplete_pair_count + failed_pair_count
+            != observed_pair_key_count
+        )
+    ):
+        raise ValueError(
+            "Fail-closed red: 'coverage.observed_pair_key_count' değeri geçerli + eksik + "
+            "başarısız çift toplamına eşit olmalıdır."
+        )
+
+    # 3. Çözüm kalitesi ayrımı toplamı (proven_optimal + feasible_unproven == valid)
+    if ref_valid is not None:
+        if proven_opt_count is not None and feasible_unproven_count is not None:
+            if proven_opt_count + feasible_unproven_count != ref_valid:
+                raise ValueError(
+                    "Fail-closed red: Kanıtlı optimum + yalnız olurlu çift toplamı "
+                    "geçerli eşleşmiş çift sayısına tam eşit olmalıdır."
+                )
+        else:
+            if proven_opt_count is not None and proven_opt_count > ref_valid:
+                raise ValueError(
+                    "Fail-closed red: 'coverage.cpsat_proven_optimal_pair_count' "
+                    "geçerli eşleşmiş çift sayısını aşamaz."
+                )
+            if feasible_unproven_count is not None and feasible_unproven_count > ref_valid:
+                raise ValueError(
+                    "Fail-closed red: 'coverage.cpsat_feasible_unproven_pair_count' "
+                    "geçerli eşleşmiş çift sayısını aşamaz."
+                )
+
+    # 4. Genel özet tanımlı göreli fark ve süre özeti sayaçları
+    if (
+        overall_defined_rel_cnt is not None
+        and ref_valid is not None
+        and overall_defined_rel_cnt > ref_valid
+    ):
+        raise ValueError(
+            "Fail-closed red: 'overall_summary.defined_relative_cost_diff_count' "
+            "geçerli eşleşmiş çift sayısını aşamaz."
+        )
+
+    for wall_summary, label in (
+        (overall_cpsat_wall, "overall_summary.cpsat_wall_seconds_summary"),
+        (overall_lns_wall, "overall_summary.lns_wall_seconds_summary"),
+        (overall_wall_delta, "overall_summary.wall_seconds_delta_summary"),
+    ):
+        if (
+            wall_summary is not None
+            and wall_summary.get("count") is not None
+            and ref_valid is not None
+            and wall_summary["count"] != ref_valid
+        ):
+            raise ValueError(
+                f"Fail-closed red: '{label}.count' geçerli eşleşmiş çift sayısına eşit olmalıdır."
+            )
+
+    # 5. Katman içi tutarlılık doğrulamaları
+    for idx, st in enumerate(validated_strata):
+        s_valid = st["valid_pair_count"]
+        s_opt = st["cpsat_proven_optimal_pair_count"]
+        s_feas = st["cpsat_feasible_unproven_pair_count"]
+        s_def_rel = st["defined_relative_cost_diff_count"]
+
+        if s_valid is not None:
+            if s_opt is not None and s_feas is not None:
+                if s_opt + s_feas != s_valid:
+                    raise ValueError(
+                        f"Fail-closed red: 'strata_summary[{idx}]' kanıtlı optimum + yalnız olurlu "
+                        "toplamı katman geçerli çift sayısına tam eşit olmalıdır."
+                    )
+            else:
+                if s_opt is not None and s_opt > s_valid:
+                    raise ValueError(
+                        f"Fail-closed red: 'strata_summary[{idx}].cpsat_proven_optimal_pair_count' "
+                        "katman geçerli çift sayısını aşamaz."
+                    )
+                if s_feas is not None and s_feas > s_valid:
+                    raise ValueError(
+                        f"Fail-closed red: 'strata_summary[{idx}].cpsat_feasible_unproven_pair_count' "
+                        "katman geçerli çift sayısını aşamaz."
+                    )
+            if s_def_rel is not None and s_def_rel > s_valid:
+                raise ValueError(
+                    f"Fail-closed red: 'strata_summary[{idx}].defined_relative_cost_diff_count' "
+                    "katman geçerli çift sayısını aşamaz."
+                )
+            for s_wall, w_label in (
+                (st["cpsat_wall"], "cpsat_wall_seconds_summary"),
+                (st["lns_wall"], "lns_wall_seconds_summary"),
+            ):
+                if (
+                    s_wall is not None
+                    and s_wall.get("count") is not None
+                    and s_wall["count"] != s_valid
+                ):
+                    raise ValueError(
+                        f"Fail-closed red: 'strata_summary[{idx}].{w_label}.count' "
+                        "katman geçerli çift sayısına eşit olmalıdır."
+                    )
+
+    # 6. Katman toplamları ile kapsam/genel özet uyumu
+    if not validated_strata:
+        if ref_valid is not None and ref_valid > 0:
+            raise ValueError(
+                "Fail-closed red: Geçerli eşleşmiş çift varken 'strata_summary' boş olamaz."
+            )
+        if proven_opt_count is not None and proven_opt_count > 0:
+            raise ValueError(
+                "Fail-closed red: Kanıtlı optimum çift varken 'strata_summary' boş olamaz."
+            )
+        if feasible_unproven_count is not None and feasible_unproven_count > 0:
+            raise ValueError(
+                "Fail-closed red: Yalnız olurlu çift varken 'strata_summary' boş olamaz."
+            )
+        return
+
+    valid_vals = [st["valid_pair_count"] for st in validated_strata]
+    if ref_valid is not None:
+        if all(v is not None for v in valid_vals):
+            if sum(valid_vals) != ref_valid:
+                raise ValueError(
+                    "Fail-closed red: 'strata_summary' geçerli çift toplamı "
+                    "kapsam geçerli eşleşmiş çift sayısına eşit olmalıdır."
+                )
+        elif sum(v for v in valid_vals if v is not None) > ref_valid:
+            raise ValueError(
+                "Fail-closed red: 'strata_summary' geçerli çift kısmi toplamı "
+                "kapsam geçerli eşleşmiş çift sayısını aşamaz."
+            )
+
+    opt_vals = [st["cpsat_proven_optimal_pair_count"] for st in validated_strata]
+    if proven_opt_count is not None:
+        if all(v is not None for v in opt_vals):
+            if sum(opt_vals) != proven_opt_count:
+                raise ValueError(
+                    "Fail-closed red: 'strata_summary' kanıtlı optimum toplamı "
+                    "'coverage.cpsat_proven_optimal_pair_count' ile uyuşmuyor."
+                )
+        elif sum(v for v in opt_vals if v is not None) > proven_opt_count:
+            raise ValueError(
+                "Fail-closed red: 'strata_summary' kanıtlı optimum kısmi toplamı "
+                "kapsam kanıtlı optimum sayısını aşamaz."
+            )
+
+    feas_vals = [st["cpsat_feasible_unproven_pair_count"] for st in validated_strata]
+    if feasible_unproven_count is not None:
+        if all(v is not None for v in feas_vals):
+            if sum(feas_vals) != feasible_unproven_count:
+                raise ValueError(
+                    "Fail-closed red: 'strata_summary' yalnız olurlu toplamı "
+                    "'coverage.cpsat_feasible_unproven_pair_count' ile uyuşmuyor."
+                )
+        elif sum(v for v in feas_vals if v is not None) > feasible_unproven_count:
+            raise ValueError(
+                "Fail-closed red: 'strata_summary' yalnız olurlu kısmi toplamı "
+                "kapsam yalnız olurlu sayısını aşamaz."
+            )
+
+    def_rel_vals = [st["defined_relative_cost_diff_count"] for st in validated_strata]
+    if overall_defined_rel_cnt is not None:
+        if all(v is not None for v in def_rel_vals):
+            if sum(def_rel_vals) != overall_defined_rel_cnt:
+                raise ValueError(
+                    "Fail-closed red: 'strata_summary' tanımlı göreli maliyet farkı toplamı "
+                    "'overall_summary.defined_relative_cost_diff_count' ile uyuşmuyor."
+                )
+        elif sum(v for v in def_rel_vals if v is not None) > overall_defined_rel_cnt:
+            raise ValueError(
+                "Fail-closed red: 'strata_summary' tanımlı göreli maliyet farkı kısmi toplamı "
+                "genel özet sayısını aşamaz."
+            )
+
+
 def _build_top_warning_lines(prov_info: Mapping[str, Any]) -> List[str]:
     """Kanıt kökenine göre üstteki büyük ve açık uyarı bloğunu oluşturur."""
     origin = prov_info["evidence_origin"]
@@ -510,9 +738,12 @@ def render_matched_pair_markdown_report(analysis: Mapping[str, Any]) -> str:
                 f"Fail-closed red: 'excluded_or_failed_pairs[{idx}]' sözlük olmalıdır."
             )
 
-    raw_matched = analysis.get("matched_pairs", [])
-    if not isinstance(raw_matched, (list, tuple)):
-        raise ValueError("Fail-closed red: 'matched_pairs' liste olmalıdır.")
+    matched_pairs_count: Optional[int] = None
+    if "matched_pairs" in analysis and analysis["matched_pairs"] is not None:
+        raw_matched = analysis["matched_pairs"]
+        if not isinstance(raw_matched, (list, tuple)):
+            raise ValueError("Fail-closed red: 'matched_pairs' liste olmalıdır.")
+        matched_pairs_count = len(raw_matched)
 
     # 3. Kapsam alanlarının fail-closed sayısal doğrulaması
     total_records = _validate_optional_non_negative_int(
@@ -544,16 +775,6 @@ def render_matched_pair_markdown_report(analysis: Mapping[str, Any]) -> str:
         coverage.get("cpsat_feasible_unproven_pair_count"),
         "coverage.cpsat_feasible_unproven_pair_count",
     )
-    if (
-        proven_opt_count is not None
-        and feasible_unproven_count is not None
-        and valid_matched_pair_count is not None
-        and (proven_opt_count + feasible_unproven_count > valid_matched_pair_count)
-    ):
-        raise ValueError(
-            "Fail-closed red: Kanıtlı optimum + yalnız olurlu çift toplamı "
-            "geçerli eşleşmiş çift sayısını aşamaz."
-        )
 
     overall_origin = overall.get("evidence_origin")
     if overall_origin is not None and overall_origin != prov_info["evidence_origin"]:
@@ -658,6 +879,23 @@ def render_matched_pair_markdown_report(analysis: Mapping[str, Any]) -> str:
 
     validated_strata.sort(key=lambda item: item["sort_key"])
 
+    # 5b. Kapsam, çözüm kalitesi, genel özet, matched_pairs ve katman sayaçları tutarlılığı
+    _validate_report_consistency(
+        observed_pair_key_count=observed_pair_key_count,
+        valid_matched_pair_count=valid_matched_pair_count,
+        incomplete_pair_count=incomplete_pair_count,
+        failed_pair_count=failed_pair_count,
+        proven_opt_count=proven_opt_count,
+        feasible_unproven_count=feasible_unproven_count,
+        overall_valid_pairs=overall_valid_pairs,
+        overall_defined_rel_cnt=overall_defined_rel_cnt,
+        overall_cpsat_wall=overall_cpsat_wall,
+        overall_lns_wall=overall_lns_wall,
+        overall_wall_delta=overall_wall_delta,
+        matched_pairs_count=matched_pairs_count,
+        validated_strata=validated_strata,
+    )
+
     # 6. Eksik ve başarısız eşleşme gerekçeleri (ham kanıt/yol sızıntısı yok)
     failure_reasons = _extract_failure_reason_counts(coverage, raw_excluded)
 
@@ -713,7 +951,7 @@ def render_matched_pair_markdown_report(analysis: Mapping[str, Any]) -> str:
         (
             f"| CP-SAT Yalnız Olurlu (`FEASIBLE_RESULT`, `proof_status=NONE`) | "
             f"{_format_int_cell(feasible_unproven_count)} | "
-            "Optimal **değildir**; optimalite referansı veya optimum gap tabanı olarak kullanılmaz. |"
+            "Optimal olduğu kanıtlanmamıştır; optimum referansı değildir. |"
         ),
         "",
         "Not: Adaptive LNS (Matched) sezgisel bir çözücüdür; optimum ispatı üretmez (`proof_status=NONE`).",
