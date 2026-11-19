@@ -1,0 +1,830 @@
+"""P6/S5/S4-b: Parent hard-kill sonrası alt süreç temizliği gözetmeni için ağsız/süreçsiz mock testleri.
+
+DEĞİŞTİRİLEMEZ TEST SINIRLARI (Issue #227):
+- NO_REAL_RUN / NO_REAL_SUBPROCESS / NO_OS_SIGNAL / NO_UVICORN_HTTP / NO_SYSTEMD /
+  NO_CGROUP_WRITE / 512_MIB_UNCHANGED / 1152_BLOCKED / 108_RUN_NO_GO.
+- Gerçek `asyncio.create_subprocess_exec`, `subprocess.Popen`, `subprocess.run`,
+  `os.kill`, `os.killpg`, `socket.connect`, `urllib.request.urlopen` çağrıları
+  autouse fixture ile fail-fast engellenir.
+- Bu testlerin PASS olması YALNIZCA saf bellek mock sözleşmesini doğrular;
+  gerçek Linux çekirdeğinde parent SIGKILL cleanup kanıtı DEĞİLDİR
+  (`HARD_KILL_CLEANUP_UNVERIFIED / REAL_RUN_BLOCKED`).
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import socket
+import subprocess
+import urllib.request
+
+import pytest
+
+from qit_solver.http_execution import ExecutionConfig
+from qit_solver.p6_s5_cleanup_supervision import (
+    BLOCKED_CANDIDATE_1152_MIB,
+    CANONICAL_PROBLEM_SHA256,
+    CLEANUP_FAILED,
+    CLEANUP_UNVERIFIED,
+    CLEANUP_VERIFIED_MOCK,
+    DEFAULT_RLIMIT_AS_MIB,
+    EVIDENCE_PROVENANCE_MOCK,
+    FEATURE_ENABLED_DEFAULT,
+    GROUP_PROBE_ERROR,
+    GROUP_PROBE_IDENTITY_LOST,
+    GROUP_PROBE_UNKNOWN,
+    OUTCOME_COMPLETED_MOCK,
+    OUTCOME_STOPPED_FAIL_CLOSED,
+    PARENT_CANCELLED,
+    PARENT_IDENTITY_LOST,
+    PARENT_KILLED_SIGKILL,
+    PARENT_PID_REUSED,
+    PARENT_TERMINATED_SIGTERM,
+    REAL_HARD_KILL_CLEANUP_STATUS,
+    REAL_RUN_GATE_STATUS,
+    REASON_CLEANUP_REENTRANT_RACE,
+    REASON_CLEANUP_UNKNOWN,
+    REASON_DOUBLE_RUN_BLOCKED,
+    REASON_ESCAPED_PGID,
+    REASON_FEATURE_DISABLED,
+    REASON_MAX_RUNS_EXCEEDED,
+    REASON_PARENT_CANCELLED,
+    REASON_PARENT_SIGKILL,
+    REASON_PARENT_SIGTERM,
+    REASON_PDEATHSIG_NOT_GROUP_PROOF,
+    REASON_PGID_IDENTITY_LOST,
+    REASON_PGREP_ERROR,
+    REASON_PGREP_FALSE_POSITIVE,
+    REASON_PGREP_NOT_PROOF,
+    REASON_PID_REUSED,
+    REASON_RESIDUAL_DESCENDANTS,
+    REASON_STOP_FAILED,
+    REASON_WALL_TIMEOUT,
+    SIGNAL_SIGKILL,
+    SIGNAL_SIGTERM,
+    CleanupSupervisionBlockedError,
+    CleanupSupervisionConfig,
+    CleanupSupervisionConfigError,
+    ExternalCleanupSupervisor,
+    FakeDeterministicClock,
+    FakeProcessRecord,
+    InertSupervisionBackend,
+    MockSupervisionBackend,
+    PgrepObservation,
+    ProcessIdentity,
+    ProcessProbeSnapshot,
+    SupervisionSessionGate,
+    SupervisionStopActiveError,
+    build_honest_boundary_summary,
+    evaluate_pdeathsig_claim,
+    evaluate_pgrep_observation,
+)
+
+
+# =============================================================================
+# Fail-Fast Gerçek OS / Alt Süreç / Sinyal / Ağ Engelleyici Fixture
+# =============================================================================
+
+@pytest.fixture(autouse=True)
+def block_real_os_and_network_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test sürecinde gerçek alt süreç, sinyal ve ağ çağrılarını fail-fast engeller."""
+
+    def _forbidden(name: str):
+        def _raiser(*_args, **_kwargs):
+            raise RuntimeError(
+                f"NO_REAL_RUN ihlali: '{name}' gerçek çağrısı mock testlerinde yasaktır."
+            )
+
+        return _raiser
+
+    async def _forbidden_async(*_args, **_kwargs):
+        raise RuntimeError(
+            "NO_REAL_RUN ihlali: async subprocess çağrısı mock testlerinde yasaktır."
+        )
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", _forbidden_async)
+    monkeypatch.setattr(asyncio, "create_subprocess_shell", _forbidden_async)
+    monkeypatch.setattr(subprocess, "Popen", _forbidden("subprocess.Popen"))
+    monkeypatch.setattr(subprocess, "run", _forbidden("subprocess.run"))
+    monkeypatch.setattr(os, "kill", _forbidden("os.kill"))
+    monkeypatch.setattr(os, "killpg", _forbidden("os.killpg"))
+    monkeypatch.setattr(socket.socket, "connect", _forbidden("socket.connect"))
+    monkeypatch.setattr(socket, "create_connection", _forbidden("socket.create_connection"))
+    monkeypatch.setattr(urllib.request, "urlopen", _forbidden("urllib.request.urlopen"))
+
+
+def _make_parent(pid: int = 1000, start_ticks: int = 100) -> ProcessIdentity:
+    return ProcessIdentity(
+        pid=pid,
+        pgid=pid,
+        start_time_ticks=start_ticks,
+        session_id=pid,
+        token_id=f"parent-{pid}",
+        cmdline_hint="python3 parent_runner",
+    )
+
+
+def _make_worker(
+    pid: int = 2000,
+    start_ticks: int = 500,
+    token_id: str = "run-1",
+) -> ProcessIdentity:
+    return ProcessIdentity(
+        pid=pid,
+        pgid=pid,  # start_new_session=True -> pgid == pid
+        start_time_ticks=start_ticks,
+        session_id=pid,
+        token_id=token_id,
+        cmdline_hint="python3 -m qit_solver.http_worker",
+    )
+
+
+def _enabled_config(**overrides) -> CleanupSupervisionConfig:
+    params = dict(
+        enabled=True,
+        wall_timeout_seconds=5.0,
+        sigterm_grace_seconds=0.3,
+        sigkill_confirm_seconds=0.5,
+        poll_interval_seconds=0.05,
+        rlimit_as_mib=DEFAULT_RLIMIT_AS_MIB,
+        max_runs_per_session=2,
+        canonical_problem_sha256=CANONICAL_PROBLEM_SHA256,
+    )
+    params.update(overrides)
+    return CleanupSupervisionConfig(**params)
+
+
+# =============================================================================
+# 1. Fail-Fast Engel, Inert Varsayılan ve Sabit/Sınır Korumaları
+# =============================================================================
+
+def test_fail_fast_guard_blocks_real_subprocess_signal_and_network():
+    """Autouse koruyucu gerçek subprocess, kill/killpg ve ağ çağrılarını anında reddeder."""
+    with pytest.raises(RuntimeError, match="NO_REAL_RUN"):
+        subprocess.Popen(["true"])
+    with pytest.raises(RuntimeError, match="NO_REAL_RUN"):
+        os.kill(999999, 0)
+    with pytest.raises(RuntimeError, match="NO_REAL_RUN"):
+        os.killpg(999999, 0)
+    with pytest.raises(RuntimeError, match="NO_REAL_RUN"):
+        urllib.request.urlopen("http://127.0.0.1:8000/health")
+    with pytest.raises(RuntimeError, match="NO_REAL_RUN"):
+        socket.create_connection(("127.0.0.1", 8000), timeout=0.1)
+    with pytest.raises(RuntimeError, match="NO_REAL_RUN"):
+        asyncio.run(asyncio.create_subprocess_exec("true"))
+
+
+def test_default_config_is_inert_and_preserves_512_mib_and_canonical_sha():
+    """Varsayılan yapılandırma pasiftir (enabled=False) ve 512 MiB / SHA sınırını korur."""
+    cfg = CleanupSupervisionConfig()
+    assert cfg.enabled is False
+    assert FEATURE_ENABLED_DEFAULT is False
+    assert cfg.rlimit_as_mib == 512
+    assert cfg.canonical_problem_sha256 == CANONICAL_PROBLEM_SHA256
+
+    # Mevcut üretim ExecutionConfig değişmemiştir.
+    prod_cfg = ExecutionConfig()
+    assert prod_cfg.memory_mb == 512
+    assert prod_cfg.timeout_seconds == 30.0
+    assert prod_cfg.max_timeout_seconds == 120.0
+    assert prod_cfg.max_active == 2
+
+
+def test_config_rejects_1152_mib_non_512_108_runs_and_bad_sha():
+    """1152 MiB, 512 dışı limit, 108 koşu ve değiştirilmiş SHA fail-closed reddedilir."""
+    with pytest.raises(CleanupSupervisionConfigError, match="1152_BLOCKED"):
+        CleanupSupervisionConfig(rlimit_as_mib=BLOCKED_CANDIDATE_1152_MIB)
+    with pytest.raises(CleanupSupervisionConfigError, match="512_MIB_UNCHANGED"):
+        CleanupSupervisionConfig(rlimit_as_mib=256)
+    with pytest.raises(CleanupSupervisionConfigError, match="108_RUN_NO_GO"):
+        CleanupSupervisionConfig(max_runs_per_session=108)
+    with pytest.raises(CleanupSupervisionConfigError, match="SHA-256"):
+        CleanupSupervisionConfig(canonical_problem_sha256="0" * 64)
+
+
+def test_inert_supervisor_and_inert_backend_block_execution_by_default():
+    """Özellik pasifken ve varsayılan InertSupervisionBackend ile tüm çağrılar engellenir."""
+    parent = _make_parent()
+    worker = _make_worker()
+
+    supervisor_default = ExternalCleanupSupervisor()
+    with pytest.raises(CleanupSupervisionBlockedError, match=REASON_FEATURE_DISABLED):
+        supervisor_default.supervise_run(parent, worker)
+    with pytest.raises(CleanupSupervisionBlockedError, match=REASON_FEATURE_DISABLED):
+        supervisor_default.stop_and_cleanup(worker)
+
+    # enabled=True olsa bile varsayılan backend InertSupervisionBackend olduğundan engeller.
+    supervisor_inert_backend = ExternalCleanupSupervisor(_enabled_config())
+    with pytest.raises(CleanupSupervisionBlockedError, match="NO_REAL_RUN"):
+        supervisor_inert_backend.supervise_run(parent, worker)
+
+    inert = InertSupervisionBackend()
+    with pytest.raises(CleanupSupervisionBlockedError, match="NO_REAL_RUN"):
+        inert.probe_parent(parent)
+    with pytest.raises(CleanupSupervisionBlockedError, match="NO_REAL_RUN"):
+        inert.probe_process(worker)
+    with pytest.raises(CleanupSupervisionBlockedError, match="NO_REAL_RUN"):
+        inert.probe_process_group(worker.pgid)
+    with pytest.raises(CleanupSupervisionBlockedError, match="NO_REAL_RUN"):
+        inert.send_group_signal(worker.pgid, SIGNAL_SIGTERM)
+    with pytest.raises(CleanupSupervisionBlockedError, match="NO_REAL_RUN"):
+        inert.is_worker_completed(worker)
+
+
+# =============================================================================
+# 2. Normal Tamamlanma
+# =============================================================================
+
+def test_normal_completion_verified_in_mock_but_real_hard_kill_remains_unverified():
+    """Normal tamamlanmada worker temiz çıkar; yine de gerçek OS kanıtı UNVERIFIED kalır."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    parent = _make_parent()
+    worker = _make_worker()
+
+    backend.register_process(
+        FakeProcessRecord(pid=worker.pid, pgid=worker.pgid, start_time_ticks=worker.start_time_ticks, session_id=worker.session_id),
+        is_worker=True,
+    )
+    backend.worker_complete_at = 0.25
+    backend.worker_result_valid = True
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    report = supervisor.supervise_run(parent, worker)
+
+    assert report.outcome == OUTCOME_COMPLETED_MOCK
+    assert report.promoted_to_success is True
+    assert report.can_start_next_run is True
+    assert report.parent_finally_executed is True
+    assert report.cleanup.cleanup_status == CLEANUP_VERIFIED_MOCK
+    assert report.cleanup.signals_sent == ()
+    assert backend.signal_log == []
+    # Dürüst sınır: mock PASS olsa bile gerçek OS hard-kill UNVERIFIED ve gerçek koşu BLOCKED!
+    assert report.real_hard_kill_cleanup_status == REAL_HARD_KILL_CLEANUP_STATUS
+    assert report.real_run_gate == REAL_RUN_GATE_STATUS
+    assert report.effective_rlimit_observation == "UNVERIFIED"
+    assert report.evidence_provenance == EVIDENCE_PROVENANCE_MOCK
+
+
+# =============================================================================
+# 3. Parent Cancellation / SIGTERM / SIGKILL Modellemesi
+# =============================================================================
+
+@pytest.mark.parametrize(
+    ("parent_event", "expected_reason", "expected_finally"),
+    [
+        (PARENT_CANCELLED, REASON_PARENT_CANCELLED, True),
+        (PARENT_TERMINATED_SIGTERM, REASON_PARENT_SIGTERM, True),
+        (PARENT_KILLED_SIGKILL, REASON_PARENT_SIGKILL, False),
+    ],
+)
+def test_parent_loss_cancellation_sigterm_and_sigkill_cleanup(
+    parent_event: str,
+    expected_reason: str,
+    expected_finally: bool,
+):
+    """Parent cancellation, SIGTERM ve SIGKILL durumlarında gözetmen worker PGID'yi temizler."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    parent = _make_parent()
+    worker = _make_worker()
+
+    backend.register_process(
+        FakeProcessRecord(
+            pid=worker.pid,
+            pgid=worker.pgid,
+            start_time_ticks=worker.start_time_ticks,
+            session_id=worker.session_id,
+            ignore_sigterm=(parent_event == PARENT_KILLED_SIGKILL),
+        ),
+        is_worker=True,
+    )
+    backend.schedule_parent_state(0.15, parent_event)
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    report = supervisor.supervise_run(parent, worker)
+
+    assert report.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert report.promoted_to_success is False
+    assert report.can_start_next_run is False
+    assert report.parent_state_observed == parent_event
+    assert report.parent_finally_executed is expected_finally
+    assert report.stop_reason == expected_reason
+    assert report.cleanup.cleanup_status == CLEANUP_VERIFIED_MOCK
+    assert report.real_hard_kill_cleanup_status == REAL_HARD_KILL_CLEANUP_STATUS
+    assert report.real_run_gate == REAL_RUN_GATE_STATUS
+
+    if parent_event == PARENT_KILLED_SIGKILL:
+        assert report.cleanup.escalated_to_sigkill is True
+        assert report.cleanup.signals_sent == (SIGNAL_SIGTERM, SIGNAL_SIGKILL)
+    else:
+        assert report.cleanup.escalated_to_sigkill is False
+        assert report.cleanup.signals_sent == (SIGNAL_SIGTERM,)
+
+
+@pytest.mark.parametrize("parent_event", [PARENT_IDENTITY_LOST, PARENT_PID_REUSED])
+def test_parent_identity_lost_or_reused_triggers_fail_closed_cleanup(parent_event: str):
+    """Ana süreç kimliği kaybolursa veya PID'si yeniden kullanılırsa fail-closed cleanup yapılır."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    parent = _make_parent()
+    worker = _make_worker()
+    backend.register_process(
+        FakeProcessRecord(pid=worker.pid, pgid=worker.pgid, start_time_ticks=worker.start_time_ticks, session_id=worker.session_id),
+        is_worker=True,
+    )
+    backend.schedule_parent_state(0.1, parent_event)
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    report = supervisor.supervise_run(parent, worker)
+
+    assert report.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert report.parent_finally_executed is False
+    assert report.promoted_to_success is False
+    assert report.can_start_next_run is False
+    assert report.cleanup.signals_sent == (SIGNAL_SIGTERM,)
+
+
+# =============================================================================
+# 4. Descendant / PGID Kalıntısı ve Kaçan Torun Süreçler
+# =============================================================================
+
+def test_descendant_in_pgid_escalates_to_sigkill_and_clears_in_mock():
+    """Lider çıksa bile PGID'deki torun süreç tespit edilir ve SIGTERM->SIGKILL ile temizlenir."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000)
+    # Lider ölmüş, torun aynı PGID=2000 içinde ve SIGTERM'i yok sayıyor.
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=False),
+        is_worker=True,
+    )
+    backend.register_process(
+        FakeProcessRecord(pid=2001, pgid=2000, start_time_ticks=505, session_id=2000, alive=True, ignore_sigterm=True),
+    )
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    cleanup = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+
+    assert cleanup.cleanup_status == CLEANUP_VERIFIED_MOCK
+    assert cleanup.escalated_to_sigkill is True
+    assert cleanup.signals_sent == (SIGNAL_SIGTERM, SIGNAL_SIGKILL)
+    assert cleanup.residual_member_pids == ()
+
+
+def test_stubborn_descendant_surviving_sigkill_fails_closed():
+    """SIGKILL sonrası hâlâ canlı kalan torun süreç (ör. D-state) CLEANUP_FAILED / STOP üretir."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    parent = _make_parent()
+    worker = _make_worker(pid=2000)
+
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+    backend.register_process(
+        FakeProcessRecord(
+            pid=2002,
+            pgid=2000,
+            start_time_ticks=510,
+            session_id=2000,
+            alive=True,
+            ignore_sigterm=True,
+            survive_sigkill=True,
+        ),
+    )
+    backend.schedule_parent_state(0.1, PARENT_KILLED_SIGKILL)
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    report = supervisor.supervise_run(parent, worker)
+
+    assert report.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert report.promoted_to_success is False
+    assert report.can_start_next_run is False
+    assert report.cleanup.cleanup_status == CLEANUP_FAILED
+    assert report.cleanup.reason == REASON_RESIDUAL_DESCENDANTS
+    assert report.cleanup.residual_member_pids == (2002,)
+    assert report.cleanup.stop_required is True
+
+
+def test_escaped_pgid_descendant_marks_cleanup_unverified_and_blocks_promotion():
+    """PGID dışına kaçan (setsid) torun şüphesi CLEANUP_UNVERIFIED / STOP döner."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    parent = _make_parent()
+    worker = _make_worker(pid=2000)
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+    backend.worker_complete_at = 0.1
+    backend.worker_result_valid = True
+    backend.escaped_descendants_suspected = True
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    report = supervisor.supervise_run(parent, worker)
+
+    assert report.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert report.promoted_to_success is False
+    assert report.can_start_next_run is False
+    assert report.cleanup.cleanup_status == CLEANUP_UNVERIFIED
+    assert report.cleanup.reason == REASON_ESCAPED_PGID
+
+
+# =============================================================================
+# 5. Kimlik Kaybı ve PID Yeniden Kullanımı (PID Reuse)
+# =============================================================================
+
+def test_pid_reuse_before_signal_aborts_without_signaling_wrong_process():
+    """Worker PID'si farklı start_time_ticks ile başka sürece geçtiyse sinyal GÖNDERİLMEZ."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, start_ticks=500)
+
+    # Aynı PID=2000 artık ilgisiz bir sürece (start_ticks=9999, pgid=8888) ait!
+    backend.simulate_pid_reuse(2000, new_start_time_ticks=9999, new_pgid=8888)
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    cleanup = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+
+    assert cleanup.cleanup_status == CLEANUP_UNVERIFIED
+    assert cleanup.pid_reused_detected is True
+    assert cleanup.reason == REASON_PID_REUSED
+    assert cleanup.stop_required is True
+    assert cleanup.signals_sent == ()
+    assert backend.signal_log == []
+
+
+def test_pid_reuse_during_grace_period_aborts_before_sigkill():
+    """SIGTERM grace penceresinde PID yeniden kullanılırsa SIGKILL gönderilmeden durulur."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, start_ticks=500)
+
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True, ignore_sigterm=True),
+        is_worker=True,
+    )
+    # Torun süreç PGID=2000'i canlı tutsun; SIGTERM sonrası lider PID=2000 başka sürece geçsin.
+    backend.register_process(
+        FakeProcessRecord(pid=2005, pgid=2000, start_time_ticks=501, session_id=2000, alive=True, ignore_sigterm=True),
+    )
+
+    def _reuse_after_sigterm(_pgid: int, sig: str) -> None:
+        if sig == SIGNAL_SIGTERM:
+            backend.simulate_pid_reuse(2000, new_start_time_ticks=7777, new_pgid=7777)
+
+    backend.on_signal_hook = _reuse_after_sigterm
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    cleanup = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_WALL_TIMEOUT)
+
+    assert cleanup.cleanup_status == CLEANUP_UNVERIFIED
+    assert cleanup.pid_reused_detected is True
+    assert cleanup.reason == REASON_PID_REUSED
+    assert cleanup.signals_sent == (SIGNAL_SIGTERM,)
+    assert cleanup.escalated_to_sigkill is False
+
+
+def test_pgid_identity_loss_aborts_fail_closed():
+    """PGID kimliği kaybolduğunda sinyal gönderilmez ve CLEANUP_UNVERIFIED döner."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, start_ticks=500)
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+    backend.group_probe_status_override = GROUP_PROBE_IDENTITY_LOST
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    cleanup = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+
+    assert cleanup.cleanup_status == CLEANUP_UNVERIFIED
+    assert cleanup.pgid_identity_lost is True
+    assert cleanup.reason == REASON_PGID_IDENTITY_LOST
+    assert cleanup.signals_sent == ()
+    assert backend.signal_log == []
+
+
+# =============================================================================
+# 6. Stop Başarısızlığı ve Timeout / Escalation
+# =============================================================================
+
+def test_stop_sigterm_failure_marks_cleanup_failed():
+    """SIGTERM gönderimi başarısız olursa (ör. EPERM) CLEANUP_FAILED / STOP döner."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000)
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+    backend.fail_signals[SIGNAL_SIGTERM] = "EPERM: operation not permitted"
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    cleanup = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_WALL_TIMEOUT)
+
+    assert cleanup.cleanup_status == CLEANUP_FAILED
+    assert cleanup.reason == REASON_STOP_FAILED
+    assert cleanup.stop_required is True
+    assert cleanup.signals_sent == (SIGNAL_SIGTERM,)
+
+
+def test_stop_sigkill_failure_after_escalation_marks_cleanup_failed():
+    """SIGTERM etkisiz kalıp SIGKILL gönderimi başarısız olursa CLEANUP_FAILED / STOP döner."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000)
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True, ignore_sigterm=True),
+        is_worker=True,
+    )
+    backend.fail_signals[SIGNAL_SIGKILL] = "EIO: simulated kill failure"
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    cleanup = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_WALL_TIMEOUT)
+
+    assert cleanup.cleanup_status == CLEANUP_FAILED
+    assert cleanup.reason == REASON_STOP_FAILED
+    assert cleanup.escalated_to_sigkill is True
+    assert cleanup.signals_sent == (SIGNAL_SIGTERM, SIGNAL_SIGKILL)
+
+
+def test_wall_timeout_triggers_sigterm_then_sigkill_escalation_with_fake_clock():
+    """Wall-clock timeout aşıldığında deterministik saat ile SIGTERM -> grace -> SIGKILL işler."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    parent = _make_parent()
+    worker = _make_worker(pid=2000)
+    backend.register_process(
+        FakeProcessRecord(
+            pid=2000,
+            pgid=2000,
+            start_time_ticks=500,
+            session_id=2000,
+            alive=True,
+            ignore_sigterm=True,
+            exit_delay_after_sigkill=0.1,
+        ),
+        is_worker=True,
+    )
+
+    cfg = _enabled_config(wall_timeout_seconds=1.0, sigterm_grace_seconds=0.3, sigkill_confirm_seconds=0.5)
+    supervisor = ExternalCleanupSupervisor(cfg, backend=backend, clock=clock)
+    report = supervisor.supervise_run(parent, worker)
+
+    assert report.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert report.stop_reason == REASON_WALL_TIMEOUT
+    assert report.promoted_to_success is False
+    assert report.can_start_next_run is False
+    assert report.cleanup.cleanup_status == CLEANUP_VERIFIED_MOCK
+    assert report.cleanup.escalated_to_sigkill is True
+    assert report.cleanup.signals_sent == (SIGNAL_SIGTERM, SIGNAL_SIGKILL)
+    assert len(backend.signal_log) == 2
+    t_term, pgid_term, sig_term = backend.signal_log[0]
+    t_kill, pgid_kill, sig_kill = backend.signal_log[1]
+    assert (pgid_term, sig_term) == (2000, SIGNAL_SIGTERM)
+    assert (pgid_kill, sig_kill) == (2000, SIGNAL_SIGKILL)
+    assert t_term == pytest.approx(1.0)
+    assert t_kill == pytest.approx(1.3)
+
+
+# =============================================================================
+# 7. pgrep Yanlış Pozitif / Non-Proof ve PR_SET_PDEATHSIG Sınırı
+# =============================================================================
+
+def test_pgrep_false_positive_and_non_proof_never_accepted_as_cleanup_proof():
+    """pgrep yanlış pozitif, boş çıkış veya hata durumlarının hiçbiri cleanup kanıtı değildir."""
+    worker = _make_worker(pid=2000)
+
+    # Yanlış pozitif: ilgisiz süreçler eşleşiyor
+    fp = evaluate_pgrep_observation(
+        PgrepObservation(pattern="[q]it_solver.http_worker", exit_code=0, matched_pids=(9001, 9002)),
+        worker,
+    )
+    assert fp.status == REASON_PGREP_FALSE_POSITIVE
+    assert fp.is_valid_cleanup_proof is False
+    assert fp.false_positive_pids == (9001, 9002)
+
+    # Eşleşme yok (exit_code=1) -> yine de PGID cleanup ispatı DEĞİLDİR!
+    no_match = evaluate_pgrep_observation(
+        PgrepObservation(pattern="[q]it_solver.http_worker", exit_code=1, matched_pids=()),
+        worker,
+    )
+    assert no_match.status == REASON_PGREP_NOT_PROOF
+    assert no_match.is_valid_cleanup_proof is False
+
+    # pgrep araç hatası (exit_code=2) -> fail-closed
+    err = evaluate_pgrep_observation(
+        PgrepObservation(pattern="[q]it_solver.http_worker", exit_code=2, matched_pids=()),
+        worker,
+    )
+    assert err.status == REASON_PGREP_ERROR
+    assert err.is_valid_cleanup_proof is False
+
+
+def test_pdeathsig_claim_is_rejected_as_group_cleanup_proof():
+    """PR_SET_PDEATHSIG tek başına torun/PGID cleanup kanıtı sayılmaz."""
+    res = evaluate_pdeathsig_claim(has_detached_session=True, may_spawn_descendants=True)
+    assert res["status"] == REASON_PDEATHSIG_NOT_GROUP_PROOF
+    assert res["is_valid_cleanup_proof"] is False
+    assert res["real_hard_kill_cleanup_status"] == REAL_HARD_KILL_CLEANUP_STATUS
+    assert res["real_run_gate"] == REAL_RUN_GATE_STATUS
+    assert len(res["gaps"]) >= 3
+
+
+# =============================================================================
+# 8. Cleanup Bilinmiyor ve Anti-Terfi (Başarıya Terfi Ettirmeme)
+# =============================================================================
+
+@pytest.mark.parametrize(
+    ("probe_override", "group_override"),
+    [
+        (ProcessProbeSnapshot(pid=2000, exists=None, probe_error="EACCES"), None),
+        (None, GROUP_PROBE_UNKNOWN),
+        (None, GROUP_PROBE_ERROR),
+    ],
+)
+def test_cleanup_unknown_blocks_promotion_even_when_worker_result_is_valid(
+    probe_override,
+    group_override,
+):
+    """Worker geçerli sonuç döndürse bile cleanup bilinmiyorsa başarıya terfi ettirilmez."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    parent = _make_parent()
+    worker = _make_worker(pid=2000)
+
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+    backend.worker_complete_at = 0.1
+    backend.worker_result_valid = True
+    backend.process_probe_override = probe_override
+    backend.group_probe_status_override = group_override
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    report = supervisor.supervise_run(parent, worker)
+
+    assert report.worker_result_valid is True
+    assert report.cleanup.cleanup_status == CLEANUP_UNVERIFIED
+    assert report.cleanup.reason == REASON_CLEANUP_UNKNOWN
+    assert report.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert report.promoted_to_success is False
+    assert report.can_start_next_run is False
+
+
+# =============================================================================
+# 9. Çift Çalıştırmadan Önce STOP (SupervisionSessionGate)
+# =============================================================================
+
+def test_stop_before_second_run_blocks_second_worker():
+    """İlk çalıştırmada STOP / CLEANUP_UNVERIFIED oluşursa ikinci çalıştırma başlatılmadan engellenir."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    parent = _make_parent()
+    worker1 = _make_worker(pid=2000, token_id="run-1")
+    worker2 = _make_worker(pid=3000, token_id="run-2")
+
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+    backend.schedule_parent_state(0.1, PARENT_KILLED_SIGKILL)
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    gate = SupervisionSessionGate(supervisor)
+
+    report1 = gate.execute_supervised_run(parent, worker1)
+    assert report1.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert gate.stop_active is True
+
+    with pytest.raises(SupervisionStopActiveError, match=REASON_DOUBLE_RUN_BLOCKED):
+        gate.execute_supervised_run(parent, worker2)
+
+    assert len(gate.history) == 1
+
+
+def test_session_gate_allows_two_clean_mock_runs_and_blocks_third():
+    """Temiz tamamlanan en fazla 2 mock çalıştırma sonrası 3. çalıştırma engellenir."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    parent = _make_parent()
+    supervisor = ExternalCleanupSupervisor(_enabled_config(max_runs_per_session=2), backend=backend, clock=clock)
+    gate = SupervisionSessionGate(supervisor)
+
+    for idx, pid in enumerate((2000, 3000), start=1):
+        worker = _make_worker(pid=pid, start_ticks=500 + idx, token_id=f"run-{idx}")
+        backend.register_process(
+            FakeProcessRecord(pid=pid, pgid=pid, start_time_ticks=500 + idx, session_id=pid, alive=True),
+            is_worker=True,
+        )
+        backend.worker_complete_at = round(clock.now() + 0.1, 9)
+        backend.worker_result_valid = True
+        rep = gate.execute_supervised_run(parent, worker)
+        assert rep.outcome == OUTCOME_COMPLETED_MOCK
+        assert rep.run_index == idx
+
+    worker3 = _make_worker(pid=4000, start_ticks=503, token_id="run-3")
+    with pytest.raises(SupervisionStopActiveError, match=REASON_MAX_RUNS_EXCEEDED):
+        gate.execute_supervised_run(parent, worker3)
+
+
+# =============================================================================
+# 10. Çift STOP / Çift Cleanup Yarışları
+# =============================================================================
+
+def test_double_cleanup_is_idempotent_and_sends_no_duplicate_signals():
+    """Ardışık çift cleanup çağrısında ikinci çağrı sinyal tekrarlamaz ve önceki durumu korur."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, token_id="dup-1")
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    first = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+    second = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+
+    assert first.cleanup_status == CLEANUP_VERIFIED_MOCK
+    assert first.duplicate_cleanup_calls == 0
+    assert second.cleanup_status == CLEANUP_VERIFIED_MOCK
+    assert second.duplicate_cleanup_calls == 1
+    assert len(backend.signal_log) == 1  # İkinci çağrı ek sinyal göndermedi
+
+
+def test_double_cleanup_preserves_fail_closed_status_after_failed_first_cleanup():
+    """İlk cleanup başarısız olduysa ikinci cleanup bunu başarıya çevirmez ve sinyal tekrarlamaz."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, token_id="dup-fail-1")
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+    backend.fail_signals[SIGNAL_SIGTERM] = "EPERM: simulated failure"
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    first = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+    second = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+
+    assert first.cleanup_status == CLEANUP_FAILED
+    assert second.cleanup_status == CLEANUP_FAILED
+    assert second.stop_required is True
+    assert second.duplicate_cleanup_calls == 1
+    assert len(backend.signal_log) == 1
+
+
+def test_reentrant_concurrent_cleanup_race_is_safe_and_non_duplicating():
+    """Cleanup devam ederken yeniden girişli (re-entrant) ikinci cleanup sinyal tekrarlamaz."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, token_id="race-1")
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    inner_reports = []
+
+    def _trigger_reentrant(_pgid: int, _sig: str) -> None:
+        inner_reports.append(
+            supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+        )
+
+    backend.on_signal_hook = _trigger_reentrant
+    outer = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+
+    assert len(inner_reports) == 1
+    assert inner_reports[0].cleanup_status == CLEANUP_UNVERIFIED
+    assert inner_reports[0].reason == REASON_CLEANUP_REENTRANT_RACE
+    assert inner_reports[0].signals_sent == ()
+    assert outer.cleanup_status == CLEANUP_VERIFIED_MOCK
+    assert outer.duplicate_cleanup_calls == 1
+    assert len(backend.signal_log) == 1
+
+
+# =============================================================================
+# 11. Dürüst Kanıt Sınırı Özeti
+# =============================================================================
+
+def test_honest_boundary_summary_reports_unverified_real_hard_kill_and_closed_gates():
+    """Dürüst kanıt özeti gerçek hard-kill durumunu UNVERIFIED ve kapalı kapıları açık tutar."""
+    summary = build_honest_boundary_summary()
+    assert summary["feature_enabled_by_default"] is False
+    assert summary["configured_rlimit_as_mib"] == 512
+    assert summary["blocked_candidate_mib"] == 1152
+    assert summary["canonical_problem_sha256"] == CANONICAL_PROBLEM_SHA256
+    assert summary["real_hard_kill_cleanup_status"] == REAL_HARD_KILL_CLEANUP_STATUS
+    assert summary["real_run_gate"] == REAL_RUN_GATE_STATUS
+    assert "NO_REAL_RUN" in summary["gates_kept_closed"]
+    assert "108_RUN_NO_GO" in summary["gates_kept_closed"]
+    assert "512_MIB_UNCHANGED" in summary["gates_kept_closed"]
+    assert "1152_BLOCKED" in summary["gates_kept_closed"]
+    assert "NO_MERGE" in summary["gates_kept_closed"]
