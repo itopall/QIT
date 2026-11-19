@@ -32,6 +32,7 @@ from qit_solver.p6_s5_cleanup_supervision import (
     FEATURE_ENABLED_DEFAULT,
     GROUP_PROBE_ERROR,
     GROUP_PROBE_IDENTITY_LOST,
+    GROUP_PROBE_OK,
     GROUP_PROBE_UNKNOWN,
     OUTCOME_COMPLETED_MOCK,
     OUTCOME_STOPPED_FAIL_CLOSED,
@@ -47,6 +48,8 @@ from qit_solver.p6_s5_cleanup_supervision import (
     REASON_DOUBLE_RUN_BLOCKED,
     REASON_ESCAPED_PGID,
     REASON_FEATURE_DISABLED,
+    REASON_IDENTITY_PROBE_INCOMPLETE,
+    REASON_LEADER_MISSING_PGID_UNVERIFIED,
     REASON_MAX_RUNS_EXCEEDED,
     REASON_PARENT_CANCELLED,
     REASON_PARENT_SIGKILL,
@@ -58,7 +61,10 @@ from qit_solver.p6_s5_cleanup_supervision import (
     REASON_PGREP_NOT_PROOF,
     REASON_PID_REUSED,
     REASON_RESIDUAL_DESCENDANTS,
+    REASON_STALE_CLEANUP_REUSE_BLOCKED,
+    REASON_STALE_CLEANUP_STATE_DRIFT,
     REASON_STOP_FAILED,
+    REASON_TOKEN_IDENTITY_MISMATCH,
     REASON_WALL_TIMEOUT,
     SIGNAL_SIGKILL,
     SIGNAL_SIGTERM,
@@ -71,6 +77,7 @@ from qit_solver.p6_s5_cleanup_supervision import (
     InertSupervisionBackend,
     MockSupervisionBackend,
     PgrepObservation,
+    ProcessGroupProbeResult,
     ProcessIdentity,
     ProcessProbeSnapshot,
     SupervisionSessionGate,
@@ -350,13 +357,13 @@ def test_parent_identity_lost_or_reused_triggers_fail_closed_cleanup(parent_even
 # =============================================================================
 
 def test_descendant_in_pgid_escalates_to_sigkill_and_clears_in_mock():
-    """Lider çıksa bile PGID'deki torun süreç tespit edilir ve SIGTERM->SIGKILL ile temizlenir."""
+    """Doğrulanmış lider canlıyken PGID'deki torun süreç SIGTERM->SIGKILL ile temizlenir."""
     clock = FakeDeterministicClock()
     backend = MockSupervisionBackend(clock)
     worker = _make_worker(pid=2000)
-    # Lider ölmüş, torun aynı PGID=2000 içinde ve SIGTERM'i yok sayıyor.
+    # Lider ve torun aynı doğrulanmış PGID=2000 / session_id=2000 içinde ve SIGTERM'i yok sayıyor.
     backend.register_process(
-        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=False),
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True, ignore_sigterm=True),
         is_worker=True,
     )
     backend.register_process(
@@ -380,7 +387,14 @@ def test_stubborn_descendant_surviving_sigkill_fails_closed():
     worker = _make_worker(pid=2000)
 
     backend.register_process(
-        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        FakeProcessRecord(
+            pid=2000,
+            pgid=2000,
+            start_time_ticks=500,
+            session_id=2000,
+            alive=True,
+            ignore_sigterm=True,
+        ),
         is_worker=True,
     )
     backend.register_process(
@@ -828,3 +842,506 @@ def test_honest_boundary_summary_reports_unverified_real_hard_kill_and_closed_ga
     assert "512_MIB_UNCHANGED" in summary["gates_kept_closed"]
     assert "1152_BLOCKED" in summary["gates_kept_closed"]
     assert "NO_MERGE" in summary["gates_kept_closed"]
+    assert any("lifecycle ownership" in item for item in summary["unverified_in_real_os"])
+    assert any("Önbelleklenmiş mock cleanup" in item for item in summary["unverified_in_real_os"])
+
+
+# =============================================================================
+# 12. P6S4B-01: Eski Cleanup Sonucunun Yeni Süreç İçin Yeniden Kullanılmasını Engelleme
+# =============================================================================
+
+def test_p6s4b_01_same_token_different_pid_does_not_reuse_cleanup_cache():
+    """Aynı token_id farklı PID ile kullanılırsa eski CLEANUP_VERIFIED_MOCK döndürülmez."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker1 = _make_worker(pid=2000, start_ticks=500, token_id="shared-token")
+    worker2 = _make_worker(pid=2001, start_ticks=500, token_id="shared-token")
+
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+    backend.register_process(
+        FakeProcessRecord(pid=2001, pgid=2001, start_time_ticks=500, session_id=2001, alive=True),
+    )
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    first = supervisor.stop_and_cleanup(worker1, trigger_reason=REASON_PARENT_SIGKILL)
+    assert first.cleanup_status == CLEANUP_VERIFIED_MOCK
+    assert len(backend.signal_log) == 1
+
+    second = supervisor.stop_and_cleanup(worker2, trigger_reason=REASON_PARENT_SIGKILL)
+    assert second.cleanup_status == CLEANUP_UNVERIFIED
+    assert second.stop_required is True
+    assert second.reason == REASON_TOKEN_IDENTITY_MISMATCH
+    assert second.signals_sent == ()
+    assert len(backend.signal_log) == 1  # Yeni sürece sinyal gönderilmedi
+    assert backend.processes[2001].alive is True
+
+
+def test_p6s4b_01_same_token_same_pid_different_start_ticks_fails_closed():
+    """Aynı token_id ve aynı PID farklı start_time_ticks ile gelirse fail-closed STOP döner."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker1 = _make_worker(pid=2000, start_ticks=500, token_id="shared-pid-token")
+    worker2 = _make_worker(pid=2000, start_ticks=999, token_id="shared-pid-token")
+
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    first = supervisor.stop_and_cleanup(worker1, trigger_reason=REASON_PARENT_SIGKILL)
+    assert first.cleanup_status == CLEANUP_VERIFIED_MOCK
+    assert len(backend.signal_log) == 1
+
+    # PID 2000 farklı başlangıç zamanıyla yeni süreç olarak ortaya çıkıyor.
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=999, session_id=2000, alive=True),
+        is_worker=True,
+    )
+    second = supervisor.stop_and_cleanup(worker2, trigger_reason=REASON_PARENT_SIGKILL)
+    assert second.cleanup_status == CLEANUP_UNVERIFIED
+    assert second.stop_required is True
+    assert second.pid_reused_detected is True
+    assert second.reason == REASON_TOKEN_IDENTITY_MISMATCH
+    assert second.signals_sent == ()
+    assert len(backend.signal_log) == 1
+    assert backend.processes[2000].alive is True
+
+
+@pytest.mark.parametrize(
+    ("pgid2", "session2"),
+    [
+        (2999, 2000),  # Farklı PGID
+        (2000, 2999),  # Farklı session_id
+    ],
+)
+def test_p6s4b_01_same_token_different_pgid_or_session_id_fails_closed(pgid2: int, session2: int):
+    """Aynı token_id farklı PGID veya session_id ile çağrılırsa eski sonuç kullanılmaz."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker1 = _make_worker(pid=2000, start_ticks=500, token_id="shared-pgid-token")
+    worker2 = ProcessIdentity(
+        pid=2000,
+        pgid=pgid2,
+        start_time_ticks=500,
+        session_id=session2,
+        token_id="shared-pgid-token",
+        cmdline_hint="python3 -m qit_solver.http_worker",
+    )
+
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    first = supervisor.stop_and_cleanup(worker1, trigger_reason=REASON_PARENT_SIGKILL)
+    assert first.cleanup_status == CLEANUP_VERIFIED_MOCK
+
+    second = supervisor.stop_and_cleanup(worker2, trigger_reason=REASON_PARENT_SIGKILL)
+    assert second.cleanup_status == CLEANUP_UNVERIFIED
+    assert second.stop_required is True
+    assert second.pgid_identity_lost is True
+    assert second.reason == REASON_TOKEN_IDENTITY_MISMATCH
+    assert second.signals_sent == ()
+    assert len(backend.signal_log) == 1
+
+
+@pytest.mark.parametrize(
+    ("second_worker_factory", "expected_reason"),
+    [
+        (lambda: _make_worker(pid=3000, start_ticks=600, token_id="run-1"), REASON_TOKEN_IDENTITY_MISMATCH),
+        (lambda: _make_worker(pid=2000, start_ticks=999, token_id="run-1"), REASON_TOKEN_IDENTITY_MISMATCH),
+        (lambda: _make_worker(pid=2000, start_ticks=500, token_id="run-1"), REASON_STALE_CLEANUP_REUSE_BLOCKED),
+    ],
+)
+def test_p6s4b_01_session_gate_second_run_never_inherits_prior_cleanup_pass(
+    second_worker_factory,
+    expected_reason: str,
+):
+    """SupervisionSessionGate ikinci koşuda asla eski cleanup PASS sonucunu miras almaz."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    parent = _make_parent()
+    supervisor = ExternalCleanupSupervisor(_enabled_config(max_runs_per_session=2), backend=backend, clock=clock)
+    gate = SupervisionSessionGate(supervisor)
+
+    worker1 = _make_worker(pid=2000, start_ticks=500, token_id="run-1")
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+    backend.worker_complete_at = 0.1
+    backend.worker_result_valid = True
+
+    rep1 = gate.execute_supervised_run(parent, worker1)
+    assert rep1.outcome == OUTCOME_COMPLETED_MOCK
+    assert rep1.promoted_to_success is True
+    assert rep1.can_start_next_run is True
+
+    # İkinci koşu aynı token_id veya aynı kimlikle gelirse eski PASS miras alınamaz!
+    worker2 = second_worker_factory()
+    backend.register_process(
+        FakeProcessRecord(
+            pid=worker2.pid,
+            pgid=worker2.pgid,
+            start_time_ticks=worker2.start_time_ticks,
+            session_id=worker2.session_id,
+            alive=True,
+        ),
+        is_worker=True,
+    )
+    backend.worker_complete_at = round(clock.now() + 0.1, 9)
+    backend.worker_result_valid = True
+
+    rep2 = gate.execute_supervised_run(parent, worker2)
+    assert rep2.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep2.promoted_to_success is False
+    assert rep2.can_start_next_run is False
+    assert rep2.stop_reason == expected_reason
+    assert rep2.cleanup.cleanup_status == CLEANUP_UNVERIFIED
+    assert rep2.cleanup.stop_required is True
+    assert rep2.cleanup.signals_sent == ()
+    assert gate.stop_active is True
+    assert backend.signal_log == []
+
+
+@pytest.mark.parametrize(
+    ("drift_mode", "expected_reason"),
+    [
+        ("new_member", REASON_STALE_CLEANUP_STATE_DRIFT),
+        ("probe_unknown", REASON_CLEANUP_UNKNOWN),
+        ("escaped", REASON_ESCAPED_PGID),
+    ],
+)
+def test_p6s4b_01_same_identity_group_state_drift_invalidates_cached_pass(
+    drift_mode: str,
+    expected_reason: str,
+):
+    """Aynı kimlikle tekrar cleanup çağrısında grup durumu değiştiyse eski PASS döndürülmez."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, start_ticks=500, token_id="drift-1")
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    first = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+    assert first.cleanup_status == CLEANUP_VERIFIED_MOCK
+    assert len(backend.signal_log) == 1
+
+    # Zamanla gözlemlenen grup durumu değişiyor (drift).
+    if drift_mode == "new_member":
+        backend.register_process(
+            FakeProcessRecord(pid=2050, pgid=2000, start_time_ticks=700, session_id=2000, alive=True),
+        )
+    elif drift_mode == "probe_unknown":
+        backend.group_probe_status_override = GROUP_PROBE_UNKNOWN
+    elif drift_mode == "escaped":
+        backend.escaped_descendants_suspected = True
+
+    second = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+    assert second.cleanup_status == CLEANUP_UNVERIFIED
+    assert second.stop_required is True
+    assert second.reason == expected_reason
+    assert second.duplicate_cleanup_calls == 1
+    assert len(backend.signal_log) == 1  # Ek sinyal gönderilmedi
+
+
+# =============================================================================
+# 13. P6S4B-02: Lider Kaybı, PGID/Session Doğrulama ve Eksik Kimlik Yoklaması
+# =============================================================================
+
+def test_p6s4b_02_missing_leader_with_unrelated_group_reusing_pgid_sends_no_signal():
+    """Lider kayıpken aynı sayısal PGID'yi kullanan başka gruba sinyal GÖNDERİLMEZ."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, start_ticks=500, token_id="missing-leader-reused-pgid")
+
+    # Lider (pid=2000) artık yok; başka bir oturum/grup (session_id=4001) aynı PGID=2000'i kullanıyor.
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=False),
+        is_worker=True,
+    )
+    backend.register_process(
+        FakeProcessRecord(pid=4001, pgid=2000, start_time_ticks=8888, session_id=4001, alive=True),
+    )
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    cleanup = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+
+    assert cleanup.cleanup_status == CLEANUP_UNVERIFIED
+    assert cleanup.stop_required is True
+    assert cleanup.pgid_identity_lost is True
+    assert cleanup.reason == REASON_PGID_IDENTITY_LOST
+    assert cleanup.signals_sent == ()
+    assert backend.signal_log == []
+    assert backend.processes[4001].alive is True
+
+
+def test_p6s4b_02_missing_leader_with_same_session_pgid_member_sends_no_signal():
+    """Lider kayıpken aynı PGID/session içinde üye kalsa bile sahiplik kanıtsızdır -> sinyal YOK."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, start_ticks=500, token_id="missing-leader-same-session")
+
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=False),
+        is_worker=True,
+    )
+    backend.register_process(
+        FakeProcessRecord(pid=2001, pgid=2000, start_time_ticks=505, session_id=2000, alive=True),
+    )
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    cleanup = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+
+    assert cleanup.cleanup_status == CLEANUP_UNVERIFIED
+    assert cleanup.stop_required is True
+    assert cleanup.pgid_identity_lost is True
+    assert cleanup.reason == REASON_LEADER_MISSING_PGID_UNVERIFIED
+    assert cleanup.residual_member_pids == (2001,)
+    assert cleanup.signals_sent == ()
+    assert backend.signal_log == []
+    assert backend.processes[2001].alive is True
+
+
+def test_p6s4b_02_group_probe_wrong_pgid_aborts_without_signal():
+    """probe_process_group yanlış PGID döndürürse sinyal göndermeden fail-closed STOP döner."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, start_ticks=500, token_id="wrong-group-pgid")
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+    backend.group_probe_override = ProcessGroupProbeResult(
+        pgid=9999,
+        status=GROUP_PROBE_OK,
+        alive_members=(
+            ProcessProbeSnapshot(
+                pid=2000,
+                exists=True,
+                observed_pgid=2000,
+                observed_start_time_ticks=500,
+                observed_session_id=2000,
+            ),
+        ),
+    )
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    cleanup = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+
+    assert cleanup.cleanup_status == CLEANUP_UNVERIFIED
+    assert cleanup.stop_required is True
+    assert cleanup.pgid_identity_lost is True
+    assert cleanup.reason == REASON_PGID_IDENTITY_LOST
+    assert cleanup.signals_sent == ()
+    assert backend.signal_log == []
+
+
+@pytest.mark.parametrize("target", ["leader", "member"])
+def test_p6s4b_02_wrong_session_id_aborts_without_signal(target: str):
+    """Lider veya grup üyesi farklı session_id bildirirse sinyal göndermeden fail-closed durur."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, start_ticks=500, token_id=f"wrong-sid-{target}")
+
+    if target == "leader":
+        backend.register_process(
+            FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=7777, alive=True),
+            is_worker=True,
+        )
+    else:
+        backend.register_process(
+            FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+            is_worker=True,
+        )
+        backend.register_process(
+            FakeProcessRecord(pid=2001, pgid=2000, start_time_ticks=505, session_id=7777, alive=True),
+        )
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    cleanup = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+
+    assert cleanup.cleanup_status == CLEANUP_UNVERIFIED
+    assert cleanup.stop_required is True
+    assert cleanup.pgid_identity_lost is True
+    assert cleanup.reason == REASON_PGID_IDENTITY_LOST
+    assert cleanup.signals_sent == ()
+    assert backend.signal_log == []
+
+
+@pytest.mark.parametrize(
+    ("probe_target", "snapshot"),
+    [
+        (
+            "leader",
+            ProcessProbeSnapshot(
+                pid=2000,
+                exists=True,
+                observed_pgid=None,
+                observed_start_time_ticks=500,
+                observed_session_id=2000,
+            ),
+        ),
+        (
+            "leader",
+            ProcessProbeSnapshot(
+                pid=2000,
+                exists=True,
+                observed_pgid=2000,
+                observed_start_time_ticks=None,
+                observed_session_id=2000,
+            ),
+        ),
+        (
+            "leader",
+            ProcessProbeSnapshot(
+                pid=2000,
+                exists=True,
+                observed_pgid=2000,
+                observed_start_time_ticks=500,
+                observed_session_id=None,
+            ),
+        ),
+        (
+            "member",
+            ProcessProbeSnapshot(
+                pid=2001,
+                exists=True,
+                observed_pgid=None,
+                observed_start_time_ticks=505,
+                observed_session_id=2000,
+            ),
+        ),
+        (
+            "member",
+            ProcessProbeSnapshot(
+                pid=2001,
+                exists=True,
+                observed_pgid=2000,
+                observed_start_time_ticks=None,
+                observed_session_id=2000,
+            ),
+        ),
+        (
+            "member",
+            ProcessProbeSnapshot(
+                pid=2001,
+                exists=True,
+                observed_pgid=2000,
+                observed_start_time_ticks=505,
+                observed_session_id=None,
+            ),
+        ),
+    ],
+)
+def test_p6s4b_02_partial_or_incomplete_identity_probe_aborts_without_signal(
+    probe_target: str,
+    snapshot: ProcessProbeSnapshot,
+):
+    """Kısmi/eksik kimlik yoklamasında sinyal gönderilmeden fail-closed STOP uygulanır."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, start_ticks=500, token_id=f"partial-{probe_target}")
+    backend.register_process(
+        FakeProcessRecord(pid=2000, pgid=2000, start_time_ticks=500, session_id=2000, alive=True),
+        is_worker=True,
+    )
+
+    if probe_target == "leader":
+        backend.process_probe_override = snapshot
+    else:
+        backend.group_probe_override = ProcessGroupProbeResult(
+            pgid=2000,
+            status=GROUP_PROBE_OK,
+            alive_members=(
+                ProcessProbeSnapshot(
+                    pid=2000,
+                    exists=True,
+                    observed_pgid=2000,
+                    observed_start_time_ticks=500,
+                    observed_session_id=2000,
+                ),
+                snapshot,
+            ),
+        )
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    cleanup = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_PARENT_SIGKILL)
+
+    assert cleanup.cleanup_status == CLEANUP_UNVERIFIED
+    assert cleanup.stop_required is True
+    assert cleanup.reason == REASON_IDENTITY_PROBE_INCOMPLETE
+    assert cleanup.signals_sent == ()
+    assert backend.signal_log == []
+
+
+@pytest.mark.parametrize(
+    ("mutation_mode", "expected_reason"),
+    [
+        ("leader_disappears", REASON_LEADER_MISSING_PGID_UNVERIFIED),
+        ("session_mutates", REASON_PGID_IDENTITY_LOST),
+        ("pgid_mutates", REASON_PGID_IDENTITY_LOST),
+    ],
+)
+def test_p6s4b_02_identity_loss_before_sigkill_aborts_without_sigkill(
+    mutation_mode: str,
+    expected_reason: str,
+):
+    """SIGTERM grace sırasında lider kaybolursa veya PGID/session bozulursa SIGKILL GÖNDERİLMEZ."""
+    clock = FakeDeterministicClock()
+    backend = MockSupervisionBackend(clock)
+    worker = _make_worker(pid=2000, start_ticks=500, token_id=f"pre-sigkill-{mutation_mode}")
+
+    # Lider SIGTERM ile çıkacak veya grace sırasında kimliği bozulacak; 2005 grupta canlı kalıyor.
+    backend.register_process(
+        FakeProcessRecord(
+            pid=2000,
+            pgid=2000,
+            start_time_ticks=500,
+            session_id=2000,
+            alive=True,
+            ignore_sigterm=(mutation_mode != "leader_disappears"),
+        ),
+        is_worker=True,
+    )
+    backend.register_process(
+        FakeProcessRecord(
+            pid=2005,
+            pgid=2000,
+            start_time_ticks=505,
+            session_id=2000,
+            alive=True,
+            ignore_sigterm=True,
+        ),
+    )
+
+    def _mutate_after_sigterm(_pgid: int, sig: str) -> None:
+        if sig != SIGNAL_SIGTERM:
+            return
+        if mutation_mode == "session_mutates":
+            backend.processes[2000].session_id = 8888
+        elif mutation_mode == "pgid_mutates":
+            backend.processes[2000].pgid = 8888
+
+    if mutation_mode != "leader_disappears":
+        backend.on_signal_hook = _mutate_after_sigterm
+
+    supervisor = ExternalCleanupSupervisor(_enabled_config(), backend=backend, clock=clock)
+    cleanup = supervisor.stop_and_cleanup(worker, trigger_reason=REASON_WALL_TIMEOUT)
+
+    assert cleanup.cleanup_status == CLEANUP_UNVERIFIED
+    assert cleanup.stop_required is True
+    assert cleanup.pgid_identity_lost is True
+    assert cleanup.reason == expected_reason
+    assert cleanup.signals_sent == (SIGNAL_SIGTERM,)
+    assert cleanup.escalated_to_sigkill is False
+    assert len(backend.signal_log) == 1
+    assert backend.signal_log[0][2] == SIGNAL_SIGTERM

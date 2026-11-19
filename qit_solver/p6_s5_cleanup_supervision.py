@@ -98,6 +98,11 @@ REASON_PDEATHSIG_NOT_GROUP_PROOF = "PDEATHSIG_NOT_GROUP_PROOF"
 REASON_WORKER_FAILED = "WORKER_NONZERO_OR_INVALID"
 REASON_DOUBLE_RUN_BLOCKED = "STOP_ACTIVE_SECOND_RUN_BLOCKED"
 REASON_MAX_RUNS_EXCEEDED = "MAX_RUNS_LIMIT_EXCEEDED"
+REASON_TOKEN_IDENTITY_MISMATCH = "TOKEN_IDENTITY_MISMATCH_ABORT"
+REASON_STALE_CLEANUP_REUSE_BLOCKED = "STALE_CLEANUP_REUSE_BLOCKED"
+REASON_STALE_CLEANUP_STATE_DRIFT = "STALE_CLEANUP_STATE_DRIFT_UNVERIFIED"
+REASON_LEADER_MISSING_PGID_UNVERIFIED = "LEADER_MISSING_PGID_UNVERIFIED"
+REASON_IDENTITY_PROBE_INCOMPLETE = "IDENTITY_PROBE_INCOMPLETE"
 
 
 # =============================================================================
@@ -219,6 +224,20 @@ class ProcessIdentity:
             )
         if not isinstance(self.token_id, str) or not self.token_id.strip():
             raise CleanupSupervisionConfigError("token_id boş olmayan bir dizge olmalıdır.")
+
+    def identity_tuple(self) -> Tuple[int, int, int, int]:
+        """Değişmez süreç kimlik dörtlüsü: (pid, pgid, start_time_ticks, session_id)."""
+        return (self.pid, self.pgid, self.start_time_ticks, self.session_id)
+
+    def cache_key(self) -> Tuple[str, int, int, int, int]:
+        """Tam değişmez işçi kimlik anahtarı: (token_id, pid, pgid, start_time_ticks, session_id)."""
+        return (
+            self.token_id,
+            self.pid,
+            self.pgid,
+            self.start_time_ticks,
+            self.session_id,
+        )
 
 
 @dataclass(frozen=True)
@@ -451,6 +470,7 @@ class MockSupervisionBackend(SupervisionBackend):
         self.signal_log: List[Tuple[float, int, str]] = []
         self.fail_signals: Dict[str, str] = {}
         self.process_probe_override: Optional[ProcessProbeSnapshot] = None
+        self.group_probe_override: Optional[ProcessGroupProbeResult] = None
         self.group_probe_status_override: Optional[str] = None
         self.group_probe_error_detail: Optional[str] = None
         self.escaped_descendants_suspected: bool = False
@@ -520,6 +540,8 @@ class MockSupervisionBackend(SupervisionBackend):
 
     def probe_process_group(self, pgid: int) -> ProcessGroupProbeResult:
         self._on_clock_tick(self.clock.now())
+        if self.group_probe_override is not None:
+            return self.group_probe_override
         if self.group_probe_status_override is not None:
             return ProcessGroupProbeResult(
                 pgid=pgid,
@@ -701,6 +723,8 @@ def build_honest_boundary_summary() -> Dict[str, Any]:
             "Gerçek /proc/<pid>/stat start_time_ticks okuma ve PID reuse yarışı",
             "Gerçek RLIMIT_AS=512 MiB etkili bellek uygulaması ve OOM davranışı",
             "PGID dışına kaçan (setsid) torun süreçlerin cgroup.kill olmadan temizlenmesi",
+            "Lider süreç kaybolduğunda sayısal PGID sahipliği için pidfd/cgroup.kill gibi daha güçlü yaşam döngüsü sahipliği (lifecycle ownership) kanıtı",
+            "Önbelleklenmiş mock cleanup sonucunun gerçek işletim sisteminde zamanla değişen süreç grubu durumunu garanti etmemesi",
             "Gerçek solver (CP-SAT / Adaptive LNS) ve 108 koşuluk matris yürütmesi",
         ),
         "gates_kept_closed": (
@@ -742,9 +766,10 @@ class ExternalCleanupSupervisor:
         self.backend = backend if backend is not None else InertSupervisionBackend()
         self.clock = clock if clock is not None else FakeDeterministicClock()
 
-        self._cleanup_in_progress: Set[str] = set()
-        self._completed_cleanups: Dict[str, CleanupReport] = {}
-        self._duplicate_counts: Dict[str, int] = {}
+        self._token_bound_identity: Dict[str, Tuple[int, int, int, int]] = {}
+        self._cleanup_in_progress: Set[Tuple[str, int, int, int, int]] = set()
+        self._completed_cleanups: Dict[Tuple[str, int, int, int, int], CleanupReport] = {}
+        self._duplicate_counts: Dict[Tuple[str, int, int, int, int], int] = {}
 
     def _ensure_enabled(self) -> None:
         if not self.config.enabled:
@@ -756,36 +781,59 @@ class ExternalCleanupSupervisor:
     def _verify_worker_identity_before_signal(
         self,
         worker: ProcessIdentity,
-    ) -> Tuple[bool, Optional[str], bool, bool]:
-        """Sinyal göndermeden önce PID/start_time/PGID kimliğini doğrular.
+    ) -> Tuple[bool, bool, Optional[str], bool, bool]:
+        """Sinyal göndermeden önce PID/start_time/PGID/session_id kimliğini doğrular.
 
-        Dönüş: `(güvenli_mi, hata_nedeni, pid_reused, pgid_identity_lost)`
+        Dönüş: `(yoklama_gecerli_mi, lider_dogrulandi_mi, hata_nedeni, pid_reused, pgid_identity_lost)`
+        - Lider yoksa (`exists=False`) `lider_dogrulandi_mi=False` döner; grupta canlı
+          üye varsa sayısal PGID sahipliği kanıtlanamadığı için sinyal gönderilmez.
         """
         snap = self.backend.probe_process(worker)
         if snap.probe_error is not None or snap.exists is None:
-            return (False, REASON_CLEANUP_UNKNOWN, False, False)
+            return (False, False, REASON_CLEANUP_UNKNOWN, False, False)
         if snap.exists is True:
+            if snap.pid != worker.pid:
+                return (False, False, REASON_PGID_IDENTITY_LOST, False, True)
+            if (
+                snap.observed_start_time_ticks is None
+                or snap.observed_pgid is None
+                or snap.observed_session_id is None
+            ):
+                return (False, False, REASON_IDENTITY_PROBE_INCOMPLETE, False, True)
             if snap.observed_start_time_ticks != worker.start_time_ticks:
-                return (False, REASON_PID_REUSED, True, False)
-            if snap.observed_pgid != worker.pgid:
-                return (False, REASON_PGID_IDENTITY_LOST, False, True)
-        return (True, None, False, False)
+                return (False, False, REASON_PID_REUSED, True, False)
+            if snap.observed_pgid != worker.pgid or snap.observed_session_id != worker.session_id:
+                return (False, False, REASON_PGID_IDENTITY_LOST, False, True)
+            return (True, True, None, False, False)
+        return (True, False, None, False, False)
 
     def _check_group_members_identity(
         self,
         worker: ProcessIdentity,
         group_probe: ProcessGroupProbeResult,
     ) -> Tuple[bool, Optional[str], bool, bool]:
-        """PGID yoklama sonucunun güvenilirliğini ve PID yeniden kullanımını denetler."""
+        """PGID/session_id yoklama sonucunun güvenilirliğini ve PID yeniden kullanımını denetler."""
         if group_probe.status == GROUP_PROBE_IDENTITY_LOST:
             return (False, REASON_PGID_IDENTITY_LOST, False, True)
         if group_probe.status != GROUP_PROBE_OK:
             return (False, REASON_CLEANUP_UNKNOWN, False, False)
+        if group_probe.pgid != worker.pgid:
+            return (False, REASON_PGID_IDENTITY_LOST, False, True)
 
         for member in group_probe.alive_members:
+            if member.probe_error is not None or member.exists is not True:
+                return (False, REASON_CLEANUP_UNKNOWN, False, False)
+            if (
+                member.observed_start_time_ticks is None
+                or member.observed_pgid is None
+                or member.observed_session_id is None
+            ):
+                return (False, REASON_IDENTITY_PROBE_INCOMPLETE, False, True)
             if member.pid == worker.pid and member.observed_start_time_ticks != worker.start_time_ticks:
                 return (False, REASON_PID_REUSED, True, False)
-            if member.observed_pgid is not None and member.observed_pgid != worker.pgid:
+            if member.observed_pgid != worker.pgid:
+                return (False, REASON_PGID_IDENTITY_LOST, False, True)
+            if member.observed_session_id != worker.session_id:
                 return (False, REASON_PGID_IDENTITY_LOST, False, True)
 
         return (True, None, False, False)
@@ -798,40 +846,107 @@ class ExternalCleanupSupervisor:
     ) -> CleanupReport:
         """Doğrulanmış worker PGID için SIGTERM -> grace -> SIGKILL temizliğini yürütür.
 
-        - Çift STOP / çift cleanup yarışlarında idempotent ve sinyal-tekrarsız davranır.
-        - PID reuse veya PGID kimlik kaybında sinyal göndermeden fail-closed durur.
+        - Önbellek anahtarı tam değişmez kimliğe (`token_id, pid, pgid, start_time_ticks, session_id`)
+          bağlıdır; aynı token başka kimlikle kullanılırsa fail-closed STOP döner ve sinyal göndermez.
+        - Çift STOP / çift cleanup yarışlarında sinyal tekrarlamaz; aynı kimlikte grup durumu
+          sonradan değişmişse (drift) eski PASS'i körü körüne döndürmez.
+        - Lider kayıpsa ve grupta canlı üye varsa sahiplik kanıtlanamadığı için sinyal göndermeden
+          fail-closed durur.
+        - PID reuse, PGID/session_id uyumsuzluğu veya eksik yoklamada sinyal göndermeden durur.
         - Temizlik belirsizse veya torun süreç kalırsa `CLEANUP_UNVERIFIED` / `CLEANUP_FAILED` döner.
         """
         self._ensure_enabled()
         token = worker.token_id
+        identity_tuple = worker.identity_tuple()
+        cache_key = worker.cache_key()
 
-        # 1. Çift cleanup / tamamlanmış cleanup idempotensi
-        if token in self._completed_cleanups:
-            self._duplicate_counts[token] = self._duplicate_counts.get(token, 0) + 1
-            prior = self._completed_cleanups[token]
-            updated = replace(prior, duplicate_cleanup_calls=self._duplicate_counts[token])
-            self._completed_cleanups[token] = updated
+        # 0. Aynı token_id farklı PID/PGID/start_time_ticks/session_id ile yeniden kullanılamaz.
+        bound_identity = self._token_bound_identity.get(token)
+        if bound_identity is not None and bound_identity != identity_tuple:
+            prior_pid, prior_pgid, prior_start_ticks, prior_session_id = bound_identity
+            return CleanupReport(
+                cleanup_status=CLEANUP_UNVERIFIED,
+                stop_required=True,
+                reason=REASON_TOKEN_IDENTITY_MISMATCH,
+                signals_sent=(),
+                pid_reused_detected=(
+                    worker.pid == prior_pid and worker.start_time_ticks != prior_start_ticks
+                ),
+                pgid_identity_lost=(
+                    worker.pgid != prior_pgid or worker.session_id != prior_session_id
+                ),
+                cleanup_elapsed_seconds=0.0,
+            )
+
+        # 1. Çift cleanup / tamamlanmış cleanup idempotensi (tam kimlik eşleşmesiyle)
+        if cache_key in self._completed_cleanups:
+            self._duplicate_counts[cache_key] = self._duplicate_counts.get(cache_key, 0) + 1
+            prior = self._completed_cleanups[cache_key]
+            dup_calls = self._duplicate_counts[cache_key]
+            if prior.cleanup_status == CLEANUP_VERIFIED_MOCK:
+                # Kimlik değişmese bile gözlemlenen grup durumu zamanla değişmiş olabilir;
+                # sinyal göndermeden yeniden yokla ve sapma varsa fail-closed düşür.
+                drift_probe = self.backend.probe_process_group(worker.pgid)
+                ok_grp, grp_reason, grp_reused, grp_lost = self._check_group_members_identity(
+                    worker, drift_probe
+                )
+                if not ok_grp:
+                    drifted = CleanupReport(
+                        cleanup_status=CLEANUP_UNVERIFIED,
+                        stop_required=True,
+                        reason=grp_reason or REASON_STALE_CLEANUP_STATE_DRIFT,
+                        signals_sent=prior.signals_sent,
+                        escalated_to_sigkill=prior.escalated_to_sigkill,
+                        pid_reused_detected=grp_reused,
+                        pgid_identity_lost=grp_lost,
+                        duplicate_cleanup_calls=dup_calls,
+                        cleanup_elapsed_seconds=prior.cleanup_elapsed_seconds,
+                    )
+                    self._completed_cleanups[cache_key] = drifted
+                    return drifted
+                if drift_probe.alive_members or drift_probe.escaped_descendants_suspected:
+                    drifted = CleanupReport(
+                        cleanup_status=CLEANUP_UNVERIFIED,
+                        stop_required=True,
+                        reason=(
+                            REASON_ESCAPED_PGID
+                            if drift_probe.escaped_descendants_suspected
+                            else REASON_STALE_CLEANUP_STATE_DRIFT
+                        ),
+                        signals_sent=prior.signals_sent,
+                        escalated_to_sigkill=prior.escalated_to_sigkill,
+                        residual_member_pids=tuple(m.pid for m in drift_probe.alive_members),
+                        duplicate_cleanup_calls=dup_calls,
+                        cleanup_elapsed_seconds=prior.cleanup_elapsed_seconds,
+                    )
+                    self._completed_cleanups[cache_key] = drifted
+                    return drifted
+            updated = replace(prior, duplicate_cleanup_calls=dup_calls)
+            self._completed_cleanups[cache_key] = updated
             return updated
 
         # 2. Eşzamanlı / yeniden girişli (re-entrant) çift cleanup yarışı koruması
-        if token in self._cleanup_in_progress:
-            self._duplicate_counts[token] = self._duplicate_counts.get(token, 0) + 1
+        if cache_key in self._cleanup_in_progress:
+            self._duplicate_counts[cache_key] = self._duplicate_counts.get(cache_key, 0) + 1
             return CleanupReport(
                 cleanup_status=CLEANUP_UNVERIFIED,
                 stop_required=True,
                 reason=REASON_CLEANUP_REENTRANT_RACE,
-                duplicate_cleanup_calls=self._duplicate_counts[token],
+                duplicate_cleanup_calls=self._duplicate_counts[cache_key],
                 cleanup_elapsed_seconds=0.0,
             )
 
-        self._cleanup_in_progress.add(token)
+        self._token_bound_identity[token] = identity_tuple
+        self._cleanup_in_progress.add(cache_key)
         t_start = self.clock.now()
         signals_sent: List[str] = []
         escalated = False
 
         try:
-            # 3. Sinyal öncesi lider kimlik kontrolü (PID reuse / PGID kaybı koruması)
-            ok, err_reason, pid_reused, pgid_lost = self._verify_worker_identity_before_signal(worker)
+            # 3. Sinyal öncesi lider kimlik kontrolü (PID reuse / PGID / session_id koruması)
+            ok, leader_verified, err_reason, pid_reused, pgid_lost = (
+                self._verify_worker_identity_before_signal(worker)
+            )
             if not ok:
                 report = CleanupReport(
                     cleanup_status=CLEANUP_UNVERIFIED,
@@ -842,7 +957,7 @@ class ExternalCleanupSupervisor:
                     pgid_identity_lost=pgid_lost,
                     cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                 )
-                return self._finalize_cleanup(token, report)
+                return self._finalize_cleanup(cache_key, report)
 
             # 4. İlk PGID grup yoklaması
             group_probe = self.backend.probe_process_group(worker.pgid)
@@ -859,7 +974,7 @@ class ExternalCleanupSupervisor:
                     pgid_identity_lost=grp_lost,
                     cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                 )
-                return self._finalize_cleanup(token, report)
+                return self._finalize_cleanup(cache_key, report)
 
             if not group_probe.alive_members:
                 if group_probe.escaped_descendants_suspected:
@@ -870,7 +985,7 @@ class ExternalCleanupSupervisor:
                         signals_sent=tuple(signals_sent),
                         cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                     )
-                    return self._finalize_cleanup(token, report)
+                    return self._finalize_cleanup(cache_key, report)
                 report = CleanupReport(
                     cleanup_status=CLEANUP_VERIFIED_MOCK,
                     stop_required=False,
@@ -878,7 +993,20 @@ class ExternalCleanupSupervisor:
                     signals_sent=tuple(signals_sent),
                     cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                 )
-                return self._finalize_cleanup(token, report)
+                return self._finalize_cleanup(cache_key, report)
+
+            # 4b. Lider süreç kaybolduysa sayısal PGID sahipliği kanıtlanamaz -> sinyal göndermeden STOP
+            if not leader_verified:
+                report = CleanupReport(
+                    cleanup_status=CLEANUP_UNVERIFIED,
+                    stop_required=True,
+                    reason=REASON_LEADER_MISSING_PGID_UNVERIFIED,
+                    signals_sent=tuple(signals_sent),
+                    pgid_identity_lost=True,
+                    residual_member_pids=tuple(m.pid for m in group_probe.alive_members),
+                    cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
+                )
+                return self._finalize_cleanup(cache_key, report)
 
             # 5. Faz 1: SIGTERM gönderimi ve grace penceresi
             term_res = self.backend.send_group_signal(worker.pgid, SIGNAL_SIGTERM)
@@ -892,7 +1020,7 @@ class ExternalCleanupSupervisor:
                     residual_member_pids=tuple(m.pid for m in group_probe.alive_members),
                     cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                 )
-                return self._finalize_cleanup(token, report)
+                return self._finalize_cleanup(cache_key, report)
 
             grace_deadline = round(self.clock.now() + self.config.sigterm_grace_seconds, 9)
             while True:
@@ -910,7 +1038,7 @@ class ExternalCleanupSupervisor:
                         pgid_identity_lost=grp_lost,
                         cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                     )
-                    return self._finalize_cleanup(token, report)
+                    return self._finalize_cleanup(cache_key, report)
 
                 if not group_probe.alive_members:
                     if group_probe.escaped_descendants_suspected:
@@ -921,7 +1049,7 @@ class ExternalCleanupSupervisor:
                             signals_sent=tuple(signals_sent),
                             cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                         )
-                        return self._finalize_cleanup(token, report)
+                        return self._finalize_cleanup(cache_key, report)
                     report = CleanupReport(
                         cleanup_status=CLEANUP_VERIFIED_MOCK,
                         stop_required=False,
@@ -929,7 +1057,7 @@ class ExternalCleanupSupervisor:
                         signals_sent=tuple(signals_sent),
                         cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                     )
-                    return self._finalize_cleanup(token, report)
+                    return self._finalize_cleanup(cache_key, report)
 
                 if self.clock.now() >= grace_deadline:
                     break
@@ -942,9 +1070,13 @@ class ExternalCleanupSupervisor:
                 self.clock.advance(step)
 
             # 6. Faz 2: SIGKILL yükseltmesi öncesi yeniden kimlik doğrulaması
-            ok_pre_kill, pre_kill_reason, pre_kill_reused, pre_kill_lost = (
-                self._verify_worker_identity_before_signal(worker)
-            )
+            (
+                ok_pre_kill,
+                leader_verified_pre_kill,
+                pre_kill_reason,
+                pre_kill_reused,
+                pre_kill_lost,
+            ) = self._verify_worker_identity_before_signal(worker)
             if not ok_pre_kill:
                 report = CleanupReport(
                     cleanup_status=CLEANUP_UNVERIFIED,
@@ -955,7 +1087,20 @@ class ExternalCleanupSupervisor:
                     pgid_identity_lost=pre_kill_lost,
                     cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                 )
-                return self._finalize_cleanup(token, report)
+                return self._finalize_cleanup(cache_key, report)
+
+            if not leader_verified_pre_kill:
+                report = CleanupReport(
+                    cleanup_status=CLEANUP_UNVERIFIED,
+                    stop_required=True,
+                    reason=REASON_LEADER_MISSING_PGID_UNVERIFIED,
+                    signals_sent=tuple(signals_sent),
+                    escalated_to_sigkill=False,
+                    pgid_identity_lost=True,
+                    residual_member_pids=tuple(m.pid for m in group_probe.alive_members),
+                    cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
+                )
+                return self._finalize_cleanup(cache_key, report)
 
             escalated = True
             kill_res = self.backend.send_group_signal(worker.pgid, SIGNAL_SIGKILL)
@@ -970,7 +1115,7 @@ class ExternalCleanupSupervisor:
                     residual_member_pids=tuple(m.pid for m in group_probe.alive_members),
                     cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                 )
-                return self._finalize_cleanup(token, report)
+                return self._finalize_cleanup(cache_key, report)
 
             kill_deadline = round(self.clock.now() + self.config.sigkill_confirm_seconds, 9)
             while True:
@@ -989,7 +1134,7 @@ class ExternalCleanupSupervisor:
                         pgid_identity_lost=grp_lost,
                         cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                     )
-                    return self._finalize_cleanup(token, report)
+                    return self._finalize_cleanup(cache_key, report)
 
                 if not group_probe.alive_members:
                     if group_probe.escaped_descendants_suspected:
@@ -1001,7 +1146,7 @@ class ExternalCleanupSupervisor:
                             escalated_to_sigkill=True,
                             cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                         )
-                        return self._finalize_cleanup(token, report)
+                        return self._finalize_cleanup(cache_key, report)
                     report = CleanupReport(
                         cleanup_status=CLEANUP_VERIFIED_MOCK,
                         stop_required=False,
@@ -1010,7 +1155,7 @@ class ExternalCleanupSupervisor:
                         escalated_to_sigkill=True,
                         cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                     )
-                    return self._finalize_cleanup(token, report)
+                    return self._finalize_cleanup(cache_key, report)
 
                 if self.clock.now() >= kill_deadline:
                     break
@@ -1032,14 +1177,18 @@ class ExternalCleanupSupervisor:
                 residual_member_pids=tuple(m.pid for m in group_probe.alive_members),
                 cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
             )
-            return self._finalize_cleanup(token, report)
+            return self._finalize_cleanup(cache_key, report)
         finally:
-            self._cleanup_in_progress.discard(token)
+            self._cleanup_in_progress.discard(cache_key)
 
-    def _finalize_cleanup(self, token: str, report: CleanupReport) -> CleanupReport:
-        dup_count = self._duplicate_counts.get(token, 0)
+    def _finalize_cleanup(
+        self,
+        cache_key: Tuple[str, int, int, int, int],
+        report: CleanupReport,
+    ) -> CleanupReport:
+        dup_count = self._duplicate_counts.get(cache_key, 0)
         final_report = replace(report, duplicate_cleanup_calls=dup_count)
-        self._completed_cleanups[token] = final_report
+        self._completed_cleanups[cache_key] = final_report
         return final_report
 
     def supervise_run(
@@ -1054,8 +1203,65 @@ class ExternalCleanupSupervisor:
         Anti-terfi (anti-promotion) kuralı:
         Temizlik `CLEANUP_VERIFIED_MOCK` değilse, worker geçerli sonuç üretmiş olsa
         dahi çalıştırma kesinlikle başarıya (`COMPLETED_MOCK`) terfi ettirilmez.
+        Önceki bir çalıştırmanın cleanup önbelleği veya token'ı ikinci koşuya miras bırakılamaz.
         """
         self._ensure_enabled()
+        token = worker.token_id
+        identity_tuple = worker.identity_tuple()
+        cache_key = worker.cache_key()
+
+        bound_identity = self._token_bound_identity.get(token)
+        if bound_identity is not None:
+            if bound_identity != identity_tuple:
+                prior_pid, prior_pgid, prior_start_ticks, prior_session_id = bound_identity
+                cleanup = CleanupReport(
+                    cleanup_status=CLEANUP_UNVERIFIED,
+                    stop_required=True,
+                    reason=REASON_TOKEN_IDENTITY_MISMATCH,
+                    signals_sent=(),
+                    pid_reused_detected=(
+                        worker.pid == prior_pid and worker.start_time_ticks != prior_start_ticks
+                    ),
+                    pgid_identity_lost=(
+                        worker.pgid != prior_pgid or worker.session_id != prior_session_id
+                    ),
+                    cleanup_elapsed_seconds=0.0,
+                )
+                return SupervisionRunReport(
+                    run_index=run_index,
+                    outcome=OUTCOME_STOPPED_FAIL_CLOSED,
+                    promoted_to_success=False,
+                    can_start_next_run=False,
+                    stop_reason=REASON_TOKEN_IDENTITY_MISMATCH,
+                    parent_state_observed=PARENT_ALIVE,
+                    parent_finally_executed=False,
+                    worker_result_valid=False,
+                    cleanup=cleanup,
+                    elapsed_seconds=0.0,
+                    configured_rlimit_as_mib=self.config.rlimit_as_mib,
+                )
+            if cache_key in self._completed_cleanups or cache_key in self._cleanup_in_progress:
+                cleanup = CleanupReport(
+                    cleanup_status=CLEANUP_UNVERIFIED,
+                    stop_required=True,
+                    reason=REASON_STALE_CLEANUP_REUSE_BLOCKED,
+                    signals_sent=(),
+                    cleanup_elapsed_seconds=0.0,
+                )
+                return SupervisionRunReport(
+                    run_index=run_index,
+                    outcome=OUTCOME_STOPPED_FAIL_CLOSED,
+                    promoted_to_success=False,
+                    can_start_next_run=False,
+                    stop_reason=REASON_STALE_CLEANUP_REUSE_BLOCKED,
+                    parent_state_observed=PARENT_ALIVE,
+                    parent_finally_executed=False,
+                    worker_result_valid=False,
+                    cleanup=cleanup,
+                    elapsed_seconds=0.0,
+                    configured_rlimit_as_mib=self.config.rlimit_as_mib,
+                )
+
         t_start = self.clock.now()
         deadline = round(t_start + self.config.wall_timeout_seconds, 9)
 
