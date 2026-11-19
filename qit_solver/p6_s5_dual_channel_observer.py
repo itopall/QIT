@@ -116,6 +116,13 @@ def _require_positive_finite(name: str, value: float, *, max_value: float) -> No
         )
 
 
+def _is_finite_mono(value: Any) -> bool:
+    """`CLOCK_MONOTONIC` zaman damgasının bool olmayan, sonlu ve negatif olmayan sayı olduğunu doğrular."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return math.isfinite(value) and value >= 0.0
+
+
 def parse_cgroup_populated(raw_text: Optional[str]) -> Optional[int]:
     """`cgroup.events` ham metninden yalnızca açık `populated 0` veya `populated 1` değerini okur.
 
@@ -255,11 +262,11 @@ class DbusBarrierStatus:
 
     def is_ready(self) -> bool:
         return (
-            self.subscribed
-            and self.match_rules_installed
-            and self.listener_ready
+            self.subscribed is True
+            and self.match_rules_installed is True
+            and self.listener_ready is True
             and self.error is None
-            and self.ready_mono is not None
+            and _is_finite_mono(self.ready_mono)
         )
 
 
@@ -282,13 +289,21 @@ class DbusEvent:
 
 @dataclass(frozen=True)
 class StopUnitResponse:
-    """`StopUnit(unit_name, "replace")` D-Bus çağrısının dönüş kaydı."""
+    """`StopUnit(unit_name, "replace")` D-Bus çağrısının dönüş kaydı.
+
+    - `called_mono`: `StopUnit` çağrısının başlatıldığı `CLOCK_MONOTONIC` zamanı.
+    - `response_mono`: `StopUnit` dönüş cevabının alındığı `CLOCK_MONOTONIC` zamanı
+      (`>= called_mono`). Verildiğinde `called_mono <= t < response_mono` aralığındaki
+      `JobRemoved` olayları meşru tamponlanmış olay olarak kabul edilir; `called_mono`
+      öncesi olaylar eski kabul edilip reddedilir.
+    """
 
     ok: bool
     called_mono: float
     job_id: Optional[int] = None
     job_path: Optional[str] = None
     error: Optional[str] = None
+    response_mono: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -321,6 +336,7 @@ class DualChannelObservationReport:
     unit_removed_observed: bool
     populated_zero_observed_mono: Optional[float] = None
     stop_called_mono: Optional[float] = None
+    stop_response_mono: Optional[float] = None
     job_removed_observed_mono: Optional[float] = None
     unit_removed_observed_mono: Optional[float] = None
     configured_rlimit_as_mib: int = DEFAULT_RLIMIT_AS_MIB
@@ -504,6 +520,7 @@ class DualChannelCleanupObserver:
         unit_removed_observed: bool = False,
         populated_zero_observed_mono: Optional[float] = None,
         stop_called_mono: Optional[float] = None,
+        stop_response_mono: Optional[float] = None,
         job_removed_observed_mono: Optional[float] = None,
         unit_removed_observed_mono: Optional[float] = None,
     ) -> DualChannelObservationReport:
@@ -522,6 +539,7 @@ class DualChannelCleanupObserver:
             unit_removed_observed=unit_removed_observed,
             populated_zero_observed_mono=populated_zero_observed_mono,
             stop_called_mono=stop_called_mono,
+            stop_response_mono=stop_response_mono,
             job_removed_observed_mono=job_removed_observed_mono,
             unit_removed_observed_mono=unit_removed_observed_mono,
             configured_rlimit_as_mib=self.config.rlimit_as_mib,
@@ -551,6 +569,8 @@ class DualChannelCleanupObserver:
                 or initial_read.st_ino != fd_handle.st_ino
             ):
                 return self._fail(REASON_FD_IDENTITY_MISMATCH)
+            if not _is_finite_mono(initial_read.observed_mono):
+                return self._fail(REASON_OBSERVER_STREAM_INCOMPLETE)
             if initial_read.errno_name is not None:
                 return self._fail(REASON_PRE_STOP_NOT_POPULATED)
             if parse_cgroup_populated(initial_read.raw_text) != 1:
@@ -561,6 +581,12 @@ class DualChannelCleanupObserver:
             if not barrier.is_ready():
                 return self._fail(
                     REASON_OBSERVER_NOT_READY,
+                    pre_stop_populated_one=True,
+                )
+            assert barrier.ready_mono is not None
+            if initial_read.observed_mono > barrier.ready_mono:
+                return self._fail(
+                    REASON_OBSERVER_STREAM_INCOMPLETE,
                     pre_stop_populated_one=True,
                 )
 
@@ -601,6 +627,14 @@ class DualChannelCleanupObserver:
 
             # 4. Kontrollü StopUnit çağrısı
             stop_resp = self.backend.call_stop_unit(lock.unit_name)
+            stop_called_mono_safe = (
+                stop_resp.called_mono if _is_finite_mono(stop_resp.called_mono) else None
+            )
+            stop_response_mono_safe = (
+                stop_resp.response_mono
+                if stop_resp.response_mono is not None and _is_finite_mono(stop_resp.response_mono)
+                else None
+            )
             if (
                 not stop_resp.ok
                 or stop_resp.job_id is None
@@ -611,7 +645,30 @@ class DualChannelCleanupObserver:
                     REASON_STOP_CALL_FAILED,
                     stop_called=True,
                     pre_stop_populated_one=True,
-                    stop_called_mono=stop_resp.called_mono,
+                    stop_called_mono=stop_called_mono_safe,
+                    stop_response_mono=stop_response_mono_safe,
+                )
+
+            # DC-02: Sonlu ve monotonik zaman sırası doğrulaması
+            # initial_read.observed_mono <= barrier.ready_mono <= stop_resp.called_mono <= response_mono
+            if (
+                stop_called_mono_safe is None
+                or (
+                    stop_resp.response_mono is not None
+                    and (
+                        stop_response_mono_safe is None
+                        or stop_response_mono_safe < stop_called_mono_safe
+                    )
+                )
+                or initial_read.observed_mono > stop_called_mono_safe
+                or barrier.ready_mono > stop_called_mono_safe
+            ):
+                return self._fail(
+                    REASON_OBSERVER_STREAM_INCOMPLETE,
+                    stop_called=True,
+                    pre_stop_populated_one=True,
+                    stop_called_mono=stop_called_mono_safe,
+                    stop_response_mono=stop_response_mono_safe,
                 )
 
             window = self.config.stop_timeout_seconds + self.config.confirm_grace_seconds
@@ -626,14 +683,15 @@ class DualChannelCleanupObserver:
                 timeout_seconds=window,
             )
 
-            # 6. Kanal B D-Bus olaylarını korele et (tamponlanmış JobRemoved dahil)
+            # 6. Kanal B D-Bus olaylarını korele et (meşru tamponlanmış JobRemoved dahil)
             dbus_eval = self._evaluate_dbus_events(
                 lock=lock,
+                barrier=barrier,
                 stop_resp=stop_resp,
                 events=dbus_events,
             )
 
-            # 7. Kanal A FD kimliği ve populated 0 doğrulaması
+            # 7. Kanal A FD kimliği, zaman damgası ve populated 0 doğrulaması
             if (
                 post_cg_read.fd_id != fd_handle.fd_id
                 or post_cg_read.st_dev != fd_handle.st_dev
@@ -649,6 +707,23 @@ class DualChannelCleanupObserver:
                     invocation_id_verified=dbus_eval["invocation_ok"],
                     unit_removed_observed=dbus_eval["unit_removed"],
                     stop_called_mono=stop_resp.called_mono,
+                    stop_response_mono=stop_resp.response_mono,
+                    job_removed_observed_mono=dbus_eval["job_mono"],
+                    unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
+                )
+
+            if not _is_finite_mono(post_cg_read.observed_mono):
+                return self._fail(
+                    REASON_OBSERVER_STREAM_INCOMPLETE,
+                    stop_called=True,
+                    pre_stop_populated_one=True,
+                    job_removed_done_observed=dbus_eval["job_done"],
+                    buffered_job_removed_matched=dbus_eval["buffered_job_matched"],
+                    terminal_state_verified=dbus_eval["terminal_ok"],
+                    invocation_id_verified=dbus_eval["invocation_ok"],
+                    unit_removed_observed=dbus_eval["unit_removed"],
+                    stop_called_mono=stop_resp.called_mono,
+                    stop_response_mono=stop_resp.response_mono,
                     job_removed_observed_mono=dbus_eval["job_mono"],
                     unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
                 )
@@ -673,6 +748,7 @@ class DualChannelCleanupObserver:
                     invocation_id_verified=dbus_eval["invocation_ok"],
                     unit_removed_observed=dbus_eval["unit_removed"],
                     stop_called_mono=stop_resp.called_mono,
+                    stop_response_mono=stop_resp.response_mono,
                     job_removed_observed_mono=dbus_eval["job_mono"],
                     unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
                 )
@@ -696,6 +772,7 @@ class DualChannelCleanupObserver:
                     invocation_id_verified=dbus_eval["invocation_ok"],
                     unit_removed_observed=dbus_eval["unit_removed"],
                     stop_called_mono=stop_resp.called_mono,
+                    stop_response_mono=stop_resp.response_mono,
                     job_removed_observed_mono=dbus_eval["job_mono"],
                     unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
                 )
@@ -718,6 +795,7 @@ class DualChannelCleanupObserver:
                     invocation_id_verified=dbus_eval["invocation_ok"],
                     unit_removed_observed=dbus_eval["unit_removed"],
                     stop_called_mono=stop_resp.called_mono,
+                    stop_response_mono=stop_resp.response_mono,
                     job_removed_observed_mono=dbus_eval["job_mono"],
                     unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
                 )
@@ -736,6 +814,7 @@ class DualChannelCleanupObserver:
                     unit_removed_observed=dbus_eval["unit_removed"],
                     populated_zero_observed_mono=post_cg_read.observed_mono,
                     stop_called_mono=stop_resp.called_mono,
+                    stop_response_mono=stop_resp.response_mono,
                     job_removed_observed_mono=dbus_eval["job_mono"],
                     unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
                 )
@@ -754,6 +833,7 @@ class DualChannelCleanupObserver:
                     unit_removed_observed=dbus_eval["unit_removed"],
                     populated_zero_observed_mono=post_cg_read.observed_mono,
                     stop_called_mono=stop_resp.called_mono,
+                    stop_response_mono=stop_resp.response_mono,
                     job_removed_observed_mono=dbus_eval["job_mono"],
                     unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
                 )
@@ -774,6 +854,7 @@ class DualChannelCleanupObserver:
                     unit_removed_observed=dbus_eval["unit_removed"],
                     populated_zero_observed_mono=post_cg_read.observed_mono,
                     stop_called_mono=stop_resp.called_mono,
+                    stop_response_mono=stop_resp.response_mono,
                     job_removed_observed_mono=dbus_eval["job_mono"],
                     unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
                 )
@@ -793,6 +874,7 @@ class DualChannelCleanupObserver:
                         unit_removed_observed=dbus_eval["unit_removed"],
                         populated_zero_observed_mono=post_cg_read.observed_mono,
                         stop_called_mono=stop_resp.called_mono,
+                        stop_response_mono=stop_resp.response_mono,
                         job_removed_observed_mono=dbus_eval["job_mono"],
                         unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
                     )
@@ -811,6 +893,7 @@ class DualChannelCleanupObserver:
                         unit_removed_observed=dbus_eval["unit_removed"],
                         populated_zero_observed_mono=post_cg_read.observed_mono,
                         stop_called_mono=stop_resp.called_mono,
+                        stop_response_mono=stop_resp.response_mono,
                         job_removed_observed_mono=dbus_eval["job_mono"],
                         unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
                     )
@@ -831,6 +914,7 @@ class DualChannelCleanupObserver:
                 unit_removed_observed=dbus_eval["unit_removed"],
                 populated_zero_observed_mono=post_cg_read.observed_mono,
                 stop_called_mono=stop_resp.called_mono,
+                stop_response_mono=stop_resp.response_mono,
                 job_removed_observed_mono=dbus_eval["job_mono"],
                 unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
                 configured_rlimit_as_mib=self.config.rlimit_as_mib,
@@ -843,19 +927,41 @@ class DualChannelCleanupObserver:
         self,
         *,
         lock: UnitOwnershipLock,
+        barrier: DbusBarrierStatus,
         stop_resp: StopUnitResponse,
         events: Sequence[DbusEvent],
     ) -> Dict[str, Any]:
         """D-Bus olaylarını (`JobRemoved`, `PropertiesChanged`, `UnitRemoved`) fail-closed değerlendirir.
 
-        - `JobRemoved`, `StopUnit` cevabından önce tampona düşmüş olsa bile
-          `job_id` + `job_path` + `unit_name` eşleşmesiyle kabul edilir.
-        - `PropertiesChanged` içindeki `InvocationID` ve terminal alanlar
-          `UnitRemoved` öncesinde doğrulanmalıdır; eksikse varsayılmaz.
+        DC-01 zaman ve kimlik sınırları:
+        - Tüm olay zaman damgaları sonlu ve negatif olmayan `CLOCK_MONOTONIC` olmalıdır.
+        - `StopUnit` çağrısından (`stop_resp.called_mono`) veya `READY` bariyerinden önce
+          kaydedilmiş eski `JobRemoved`, `PropertiesChanged` ve `UnitRemoved` olayları yeni
+          `StopUnit` başarısı sayılamaz.
+        - Yalnızca `stop_resp.called_mono <= t < stop_resp.response_mono` aralığında kaydedilen
+          `JobRemoved` olayları meşru tamponlanmış olay (`buffered_job_matched=True`) sayılır.
+        - Terminal kanıtı (`inactive`/`dead`/`success` + eşleşen `InvocationID`) tekil bir
+          stop-sonrası `PropertiesChanged` olayında birlikte doğrulanmalıdır; farklı zamandaki
+          kısmi olaylar birleştirilerek sahte terminal snapshot üretilmez.
         """
-        unit_removed_mono: Optional[float] = None
-        for ev in events:
-            if ev.kind == EVENT_STREAM_ERROR:
+        if not barrier.is_ready() or not _is_finite_mono(stop_resp.called_mono):
+            return {
+                "fatal_reason": REASON_OBSERVER_STREAM_INCOMPLETE,
+                "job_done": False,
+                "buffered_job_matched": False,
+                "terminal_ok": False,
+                "invocation_ok": False,
+                "unit_removed": False,
+                "job_mono": None,
+                "unit_removed_mono": None,
+            }
+        assert barrier.ready_mono is not None
+        stop_start_mono = max(barrier.ready_mono, stop_resp.called_mono)
+        if stop_resp.response_mono is not None:
+            if (
+                not _is_finite_mono(stop_resp.response_mono)
+                or stop_resp.response_mono < stop_resp.called_mono
+            ):
                 return {
                     "fatal_reason": REASON_OBSERVER_STREAM_INCOMPLETE,
                     "job_done": False,
@@ -866,18 +972,43 @@ class DualChannelCleanupObserver:
                     "job_mono": None,
                     "unit_removed_mono": None,
                 }
-            if ev.kind == EVENT_UNIT_REMOVED and ev.unit_name == lock.unit_name:
+            effective_response_mono = stop_resp.response_mono
+        else:
+            effective_response_mono = stop_resp.called_mono
+
+        unit_removed_mono: Optional[float] = None
+        for ev in events:
+            if ev.kind == EVENT_STREAM_ERROR or not _is_finite_mono(ev.observed_mono):
+                return {
+                    "fatal_reason": REASON_OBSERVER_STREAM_INCOMPLETE,
+                    "job_done": False,
+                    "buffered_job_matched": False,
+                    "terminal_ok": False,
+                    "invocation_ok": False,
+                    "unit_removed": False,
+                    "job_mono": None,
+                    "unit_removed_mono": None,
+                }
+            if (
+                ev.kind == EVENT_UNIT_REMOVED
+                and ev.unit_name == lock.unit_name
+                and ev.observed_mono >= stop_start_mono
+            ):
                 if unit_removed_mono is None or ev.observed_mono < unit_removed_mono:
                     unit_removed_mono = ev.observed_mono
 
+        ordered_events = [
+            ev for _, ev in sorted(enumerate(events), key=lambda pair: (pair[1].observed_mono, pair[0]))
+        ]
+
         matched_job: Optional[DbusEvent] = None
         buffered_job_matched = False
-        last_active: Optional[str] = None
-        last_sub: Optional[str] = None
-        last_result: Optional[str] = None
+        stale_matching_job_seen = False
+        duplicate_job_conflict = False
+        terminal_ok = False
         invocation_verified = False
 
-        for ev in events:
+        for ev in ordered_events:
             if ev.unit_name and ev.unit_name != lock.unit_name:
                 continue
 
@@ -887,11 +1018,24 @@ class DualChannelCleanupObserver:
                     and ev.job_id == stop_resp.job_id
                     and ev.job_path == stop_resp.job_path
                 ):
+                    if ev.observed_mono < stop_start_mono:
+                        # StopUnit çağrısından önce gerçekleşmiş JobRemoved yeni stop başarısı sayılmaz
+                        stale_matching_job_seen = True
+                        continue
+                    if matched_job is not None:
+                        duplicate_job_conflict = True
+                        continue
                     matched_job = ev
-                    if ev.observed_mono < stop_resp.called_mono:
+                    if (
+                        stop_resp.response_mono is not None
+                        and ev.observed_mono < effective_response_mono
+                    ):
                         buffered_job_matched = True
 
             elif ev.kind == EVENT_PROPERTIES_CHANGED and ev.unit_name == lock.unit_name:
+                # StopUnit öncesi eski olaylar yeni stop terminal kanıtı sayılmaz
+                if ev.observed_mono < stop_start_mono:
+                    continue
                 # UnitRemoved sonrası gelen özellik olayları terminal sahiplik kanıtı sayılmaz
                 if unit_removed_mono is not None and ev.observed_mono > unit_removed_mono:
                     continue
@@ -899,7 +1043,12 @@ class DualChannelCleanupObserver:
                     if ev.invocation_id != lock.invocation_id:
                         return {
                             "fatal_reason": REASON_IDENTITY_MISMATCH_ABORT,
-                            "job_done": matched_job is not None and matched_job.job_result == "done",
+                            "job_done": (
+                                matched_job is not None
+                                and matched_job.job_result == "done"
+                                and not stale_matching_job_seen
+                                and not duplicate_job_conflict
+                            ),
                             "buffered_job_matched": buffered_job_matched,
                             "terminal_ok": False,
                             "invocation_ok": False,
@@ -908,22 +1057,34 @@ class DualChannelCleanupObserver:
                             "unit_removed_mono": unit_removed_mono,
                         }
                     invocation_verified = True
-                if ev.active_state is not None:
-                    last_active = ev.active_state
-                if ev.sub_state is not None:
-                    last_sub = ev.sub_state
-                if ev.result is not None:
-                    last_result = ev.result
 
-        job_done = matched_job is not None and matched_job.job_result == "done"
-        terminal_ok = (
-            last_active == "inactive"
-            and last_sub == "dead"
-            and last_result == "success"
+                # Tekil, tutarlı ve aynı InvocationID'ye bağlı stop-sonrası terminal snapshot zorunluluğu
+                is_complete_terminal = (
+                    ev.invocation_id == lock.invocation_id
+                    and ev.active_state == "inactive"
+                    and ev.sub_state == "dead"
+                    and ev.result == "success"
+                )
+                if is_complete_terminal:
+                    terminal_ok = True
+                elif (
+                    (ev.active_state is not None and ev.active_state != "inactive")
+                    or (ev.sub_state is not None and ev.sub_state != "dead")
+                    or (ev.result is not None and ev.result != "success")
+                ):
+                    terminal_ok = False
+
+        job_done = (
+            matched_job is not None
+            and matched_job.job_result == "done"
+            and not stale_matching_job_seen
+            and not duplicate_job_conflict
         )
 
         fatal_reason: Optional[str] = None
-        if matched_job is None:
+        if stale_matching_job_seen or duplicate_job_conflict:
+            fatal_reason = REASON_STOP_JOB_UNVERIFIED
+        elif matched_job is None:
             fatal_reason = (
                 REASON_EARLY_GC_UNVERIFIED
                 if unit_removed_mono is not None

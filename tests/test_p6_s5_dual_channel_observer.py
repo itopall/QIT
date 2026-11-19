@@ -1,16 +1,20 @@
-"""P6/S5/S2-n: Çift-kanallı pasif gözlem modülü için 12 ağsız ve süreçsiz saf bellek mock testi.
+"""P6/S5/S2-n: Çift-kanallı pasif gözlem modülü için ağsız ve süreçsiz saf bellek mock testleri.
 
 Bu test paketi:
-- `autouse=True` koruyucu fixture ile gerçek alt süreç, OS sinyali, `select.poll`,
-  ağ soketi ve HTTP çağrılarını anında engeller.
+- `autouse=True` koruyucu fixture ile gerçek alt süreç, OS sinyali, `os.open`,
+  `os.pread`, `select.poll`, D-Bus modül içe aktarmaları, ağ soketi ve HTTP
+  çağrılarını anında engeller.
 - Yalnızca saf bellek içi korelasyon durum makinesini ve fail-closed STOP kurallarını
   doğrular (`MOCK_ONLY_AGENT_REPORTED / CI_UNVERIFIED`).
 - Gerçek Linux/systemd OS kanıtı DEĞİLDİR (`REAL_OS_DUAL_CHANNEL_STATUS == "UNVERIFIED"`).
 """
 from __future__ import annotations
 
+import ast
 import asyncio
+import builtins
 import os
+from pathlib import Path
 import select
 import socket
 import subprocess
@@ -62,19 +66,45 @@ from qit_solver.p6_s5_dual_channel_observer import (
 )
 
 
+_FORBIDDEN_DBUS_MODULES = frozenset({
+    "dbus",
+    "dbus_next",
+    "dbus_fast",
+    "jeepney",
+    "sdbus",
+    "pydbus",
+    "dasbus",
+    "gi",
+})
+
+
 @pytest.fixture(autouse=True)
 def _block_real_os_and_network(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Gerçek süreç, sinyal, poll veya ağ çağrısı yapılırsa testi anında düşür."""
+    """Gerçek süreç, sinyal, os.open, poll, D-Bus veya ağ çağrısı yapılırsa testi anında düşür."""
 
     def _forbid(name: str):
         def _raiser(*args, **kwargs):
             raise AssertionError(f"NO_REAL_RUN ihlali: {name} mock testte çağrılamaz.")
         return _raiser
 
+    real_import = builtins.__import__
+
+    def _guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
+        top = name.split(".", 1)[0]
+        if top in _FORBIDDEN_DBUS_MODULES:
+            raise AssertionError(
+                f"NO_REAL_RUN ihlali: D-Bus modülü '{name}' mock testte içe aktarılamaz."
+            )
+        return real_import(name, globals, locals, fromlist, level)
+
+    monkeypatch.setattr(builtins, "__import__", _guarded_import)
     monkeypatch.setattr(asyncio, "create_subprocess_exec", _forbid("asyncio.create_subprocess_exec"))
     monkeypatch.setattr(asyncio, "create_subprocess_shell", _forbid("asyncio.create_subprocess_shell"))
     monkeypatch.setattr(subprocess, "Popen", _forbid("subprocess.Popen"))
     monkeypatch.setattr(subprocess, "run", _forbid("subprocess.run"))
+    monkeypatch.setattr(os, "open", _forbid("os.open"))
+    if hasattr(os, "pread"):
+        monkeypatch.setattr(os, "pread", _forbid("os.pread"))
     monkeypatch.setattr(os, "kill", _forbid("os.kill"))
     monkeypatch.setattr(os, "killpg", _forbid("os.killpg"))
     if hasattr(select, "poll"):
@@ -258,11 +288,19 @@ def test_t01_happy_path_dual_channel_and_buffered_job_removed() -> None:
     assert rep.evidence_provenance == EVIDENCE_PROVENANCE_MOCK
     assert len(backend_normal.closed_handles) == 1
 
-    # 1b. JobRemoved olayı StopUnit cevabından önce tampona düşmüş olsa bile eşleştirilmeli
+    # 1b. StopUnit çağrısı sonrası ama dönüş cevabı (response_mono) öncesi tamponlanan
+    # meşru JobRemoved olayı kabul edilmeli (called_mono <= t < response_mono)
+    buffered_stop_resp = StopUnitResponse(
+        ok=True,
+        called_mono=100.20,
+        response_mono=100.25,
+        job_id=77,
+        job_path="/org/freedesktop/systemd1/job/77",
+    )
     buffered_events = (
         DbusEvent(
             kind=EVENT_PROPERTIES_CHANGED,
-            observed_mono=100.18,
+            observed_mono=100.22,
             unit_name=lock.unit_name,
             invocation_id=lock.invocation_id,
             active_state="inactive",
@@ -271,17 +309,23 @@ def test_t01_happy_path_dual_channel_and_buffered_job_removed() -> None:
         ),
         DbusEvent(
             kind=EVENT_JOB_REMOVED,
-            observed_mono=100.19,  # stop_resp.called_mono=100.2 öncesi tamponda
+            observed_mono=100.23,  # called_mono=100.20 sonrası, response_mono=100.25 öncesi tamponda
             unit_name=lock.unit_name,
             job_id=77,
             job_path="/org/freedesktop/systemd1/job/77",
             job_result="done",
         ),
     )
-    backend_buf = _FakeDualChannelBackend(lock=lock, dbus_events=buffered_events)
+    backend_buf = _FakeDualChannelBackend(
+        lock=lock,
+        stop_resp=buffered_stop_resp,
+        dbus_events=buffered_events,
+    )
     rep_buf = DualChannelCleanupObserver(_enabled_config(), backend=backend_buf).observe_controlled_stop(lock)
     assert rep_buf.outcome == OUTCOME_CLEANUP_VERIFIED_MOCK
     assert rep_buf.buffered_job_removed_matched is True
+    assert rep_buf.stop_called_mono == 100.20
+    assert rep_buf.stop_response_mono == 100.25
 
 
 def test_t02_leaf_deleted_enodev_enoent_eof_pollhup_fail_closed() -> None:
@@ -620,3 +664,461 @@ def test_t12_observer_not_ready_and_inert_default_and_limit_guards() -> None:
     assert summary["real_os_dual_channel_status"] == REAL_OS_DUAL_CHANNEL_STATUS
     assert summary["stage1a_real_host_status"] == STAGE1A_REAL_HOST_STATUS
     assert summary["real_hard_kill_cleanup_status"] == REAL_HARD_KILL_CLEANUP_STATUS
+
+
+def test_t13_dc01_stale_pre_stop_dbus_events_rejected() -> None:
+    """T13 (DC-01): StopUnit öncesi eski D-Bus olayları yeni stop başarısı sayılmaz."""
+    lock = _sample_lock()
+
+    # 13a. Stop öncesi eski terminal PropertiesChanged (t=99.0 < called_mono=100.2) +
+    # yeni JobRemoved(done) -> yanlış PASS üretmemeli (STOP)
+    stale_props_events = (
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=99.0,  # StopUnit öncesi eski snapshot
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="inactive",
+            sub_state="dead",
+            result="success",
+        ),
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.34,
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+    )
+    rep_stale_props = DualChannelCleanupObserver(
+        _enabled_config(),
+        backend=_FakeDualChannelBackend(lock=lock, dbus_events=stale_props_events),
+    ).observe_controlled_stop(lock)
+    assert rep_stale_props.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_stale_props.stop_required is True
+    assert rep_stale_props.terminal_state_verified is False
+    assert rep_stale_props.invocation_id_verified is False
+    assert rep_stale_props.reason == REASON_IDENTITY_MISMATCH_ABORT
+
+    # 13b. StopUnit çağrısından önce (t=100.19 < called_mono=100.20) kaydedilmiş JobRemoved(done)
+    # meşru tampon değildir -> STOP_JOB_UNVERIFIED
+    pre_stop_job_events = (
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.19,  # called_mono=100.20 öncesi
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.32,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="inactive",
+            sub_state="dead",
+            result="success",
+        ),
+    )
+    rep_pre_job = DualChannelCleanupObserver(
+        _enabled_config(),
+        backend=_FakeDualChannelBackend(lock=lock, dbus_events=pre_stop_job_events),
+    ).observe_controlled_stop(lock)
+    assert rep_pre_job.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_pre_job.stop_required is True
+    assert rep_pre_job.job_removed_done_observed is False
+    assert rep_pre_job.buffered_job_removed_matched is False
+    assert rep_pre_job.reason == REASON_STOP_JOB_UNVERIFIED
+
+    # 13c. Aynı job_id/job_path için hem çağrı öncesi hem çağrı sonrası JobRemoved -> çakışma (STOP)
+    dup_stale_job_events = (
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.19,
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.32,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="inactive",
+            sub_state="dead",
+            result="success",
+        ),
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.34,
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+    )
+    rep_dup = DualChannelCleanupObserver(
+        _enabled_config(),
+        backend=_FakeDualChannelBackend(lock=lock, dbus_events=dup_stale_job_events),
+    ).observe_controlled_stop(lock)
+    assert rep_dup.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_dup.reason == REASON_STOP_JOB_UNVERIFIED
+
+    # 13d. Pozitif kontrol: Stop öncesi eski UnitRemoved (t=99.5) yeni stop-sonrası
+    # geçerli olayları maskelemez ve yeni unit_removed_observed=True sayılmaz
+    stale_unit_removed_with_valid_stop = (
+        DbusEvent(
+            kind=EVENT_UNIT_REMOVED,
+            observed_mono=99.5,
+            unit_name=lock.unit_name,
+        ),
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.32,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="inactive",
+            sub_state="dead",
+            result="success",
+        ),
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.34,
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+    )
+    rep_pos = DualChannelCleanupObserver(
+        _enabled_config(),
+        backend=_FakeDualChannelBackend(lock=lock, dbus_events=stale_unit_removed_with_valid_stop),
+    ).observe_controlled_stop(lock)
+    assert rep_pos.outcome == OUTCOME_CLEANUP_VERIFIED_MOCK
+    assert rep_pos.unit_removed_observed is False
+
+
+def test_t14_dc01_spliced_properties_changed_no_fake_terminal_snapshot() -> None:
+    """T14 (DC-01): Farklı zamandaki kısmi PropertiesChanged olaylarından sahte terminal snapshot üretilmez."""
+    lock = _sample_lock()
+
+    # 14a. inactive/dead (t=100.26) ve result=success (t=100.32) ayrı olaylarda -> STOP
+    spliced_fields_events = (
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.26,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="inactive",
+            sub_state="dead",
+            result=None,
+        ),
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.32,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state=None,
+            sub_state=None,
+            result="success",
+        ),
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.34,
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+    )
+    rep_spliced = DualChannelCleanupObserver(
+        _enabled_config(),
+        backend=_FakeDualChannelBackend(lock=lock, dbus_events=spliced_fields_events),
+    ).observe_controlled_stop(lock)
+    assert rep_spliced.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_spliced.terminal_state_verified is False
+    assert rep_spliced.reason == REASON_TERMINAL_STATE_CONFLICT
+
+    # 14b. InvocationID bir olayda (deactivating), terminal alanlar InvocationID=None olan
+    # başka bir olayda -> aynı invocation terminal snapshot'ı kanıtlanmadı -> STOP
+    spliced_inv_events = (
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.25,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="deactivating",
+            sub_state="stop-sigterm",
+            result=None,
+        ),
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.32,
+            unit_name=lock.unit_name,
+            invocation_id=None,
+            active_state="inactive",
+            sub_state="dead",
+            result="success",
+        ),
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.34,
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+    )
+    rep_spliced_inv = DualChannelCleanupObserver(
+        _enabled_config(),
+        backend=_FakeDualChannelBackend(lock=lock, dbus_events=spliced_inv_events),
+    ).observe_controlled_stop(lock)
+    assert rep_spliced_inv.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_spliced_inv.terminal_state_verified is False
+    assert rep_spliced_inv.reason == REASON_TERMINAL_STATE_CONFLICT
+
+    # 14c. Geçerli terminal snapshot sonrası çelişen (result="signal") olay -> STOP
+    contradicted_events = (
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.30,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="inactive",
+            sub_state="dead",
+            result="success",
+        ),
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.33,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            result="signal",
+        ),
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.34,
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+    )
+    rep_contra = DualChannelCleanupObserver(
+        _enabled_config(),
+        backend=_FakeDualChannelBackend(lock=lock, dbus_events=contradicted_events),
+    ).observe_controlled_stop(lock)
+    assert rep_contra.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_contra.terminal_state_verified is False
+    assert rep_contra.reason == REASON_TERMINAL_STATE_CONFLICT
+
+    # 14d. Pozitif kontrol: deactivating -> tekil bütünlüklü terminal snapshot -> PASS
+    valid_transition_events = (
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.25,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="deactivating",
+            sub_state="stop-sigterm",
+            result=None,
+        ),
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.32,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="inactive",
+            sub_state="dead",
+            result="success",
+        ),
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.34,
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+    )
+    rep_valid = DualChannelCleanupObserver(
+        _enabled_config(),
+        backend=_FakeDualChannelBackend(lock=lock, dbus_events=valid_transition_events),
+    ).observe_controlled_stop(lock)
+    assert rep_valid.outcome == OUTCOME_CLEANUP_VERIFIED_MOCK
+    assert rep_valid.terminal_state_verified is True
+
+
+def test_t15_dc02_barrier_and_initial_read_timeline_ordering() -> None:
+    """T15 (DC-02): READY bariyeri, başlangıç cgroup okuması ve StopUnit zaman sırası doğrulanır."""
+    lock = _sample_lock()
+
+    # 15a. READY bariyeri StopUnit çağrısından sonra (ready_mono > called_mono) -> STOP
+    backend_late_barrier = _FakeDualChannelBackend(
+        lock=lock,
+        barrier=DbusBarrierStatus(
+            subscribed=True,
+            match_rules_installed=True,
+            listener_ready=True,
+            ready_mono=100.50,  # called_mono=100.20 sonrası
+        ),
+    )
+    rep_late_barrier = DualChannelCleanupObserver(
+        _enabled_config(), backend=backend_late_barrier
+    ).observe_controlled_stop(lock)
+    assert rep_late_barrier.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_late_barrier.stop_required is True
+    assert rep_late_barrier.reason == REASON_OBSERVER_STREAM_INCOMPLETE
+
+    # 15b. Başlangıç cgroup okuması READY bariyerinden sonra (non-monotonic) -> StopUnit çağrılmadan STOP
+    backend_nonmono_init = _FakeDualChannelBackend(
+        lock=lock,
+        initial_read=CgroupEventRead(
+            fd_id=42,
+            st_dev=25,
+            st_ino=9001,
+            observed_mono=100.50,  # ready_mono=100.10 sonrası
+            raw_text="populated 1\nfrozen 0\n",
+        ),
+    )
+    rep_nonmono_init = DualChannelCleanupObserver(
+        _enabled_config(), backend=backend_nonmono_init
+    ).observe_controlled_stop(lock)
+    assert rep_nonmono_init.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_nonmono_init.stop_called is False
+    assert backend_nonmono_init.stop_calls == []
+    assert rep_nonmono_init.reason == REASON_OBSERVER_STREAM_INCOMPLETE
+
+    # 15c. Başlangıç cgroup okuması ve READY bariyeri StopUnit çağrısından sonra -> STOP
+    backend_init_after_stop = _FakeDualChannelBackend(
+        lock=lock,
+        initial_read=CgroupEventRead(
+            fd_id=42,
+            st_dev=25,
+            st_ino=9001,
+            observed_mono=100.30,
+            raw_text="populated 1\nfrozen 0\n",
+        ),
+        barrier=DbusBarrierStatus(
+            subscribed=True,
+            match_rules_installed=True,
+            listener_ready=True,
+            ready_mono=100.40,
+        ),
+        stop_resp=StopUnitResponse(
+            ok=True,
+            called_mono=100.20,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+        ),
+    )
+    rep_init_after = DualChannelCleanupObserver(
+        _enabled_config(), backend=backend_init_after_stop
+    ).observe_controlled_stop(lock)
+    assert rep_init_after.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_init_after.reason == REASON_OBSERVER_STREAM_INCOMPLETE
+
+    # 15d. Sonlu olmayan veya negatif ready_mono -> is_ready() False ve StopUnit çağrılmaz
+    for bad_mono in (float("nan"), float("inf"), float("-inf"), -1.0, True):
+        bad_barrier = DbusBarrierStatus(
+            subscribed=True,
+            match_rules_installed=True,
+            listener_ready=True,
+            ready_mono=bad_mono,  # type: ignore[arg-type]
+        )
+        assert bad_barrier.is_ready() is False
+        backend_bad_ready = _FakeDualChannelBackend(lock=lock, barrier=bad_barrier)
+        rep_bad_ready = DualChannelCleanupObserver(
+            _enabled_config(), backend=backend_bad_ready
+        ).observe_controlled_stop(lock)
+        assert rep_bad_ready.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+        assert rep_bad_ready.stop_called is False
+        assert backend_bad_ready.stop_calls == []
+        assert rep_bad_ready.reason == REASON_OBSERVER_NOT_READY
+
+    # 15e. Sonlu olmayan veya ters zaman damgaları (initial_read, response_mono, DbusEvent) -> STOP
+    backend_bad_resp_mono = _FakeDualChannelBackend(
+        lock=lock,
+        stop_resp=StopUnitResponse(
+            ok=True,
+            called_mono=100.25,
+            response_mono=100.20,  # response_mono < called_mono
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+        ),
+    )
+    rep_bad_resp = DualChannelCleanupObserver(
+        _enabled_config(), backend=backend_bad_resp_mono
+    ).observe_controlled_stop(lock)
+    assert rep_bad_resp.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_bad_resp.reason == REASON_OBSERVER_STREAM_INCOMPLETE
+
+    backend_nan_event = _FakeDualChannelBackend(
+        lock=lock,
+        dbus_events=(
+            DbusEvent(
+                kind=EVENT_PROPERTIES_CHANGED,
+                observed_mono=float("nan"),
+                unit_name=lock.unit_name,
+                invocation_id=lock.invocation_id,
+                active_state="inactive",
+                sub_state="dead",
+                result="success",
+            ),
+        ),
+    )
+    rep_nan_ev = DualChannelCleanupObserver(
+        _enabled_config(), backend=backend_nan_event
+    ).observe_controlled_stop(lock)
+    assert rep_nan_ev.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_nan_ev.reason == REASON_OBSERVER_STREAM_INCOMPLETE
+
+
+def test_t16_static_no_real_os_open_or_dbus_and_fixture_guards() -> None:
+    """T16: Gözlem modülünde gerçek os.open/D-Bus çağrısı yoktur ve test fixture'ı bunları engeller."""
+    # 16a. Statik AST denetimi: modül gerçek OS/FD/D-Bus kütüphanesi içe aktarmaz veya çağırmaz
+    mod_path = (
+        Path(__file__).resolve().parents[1] / "qit_solver" / "p6_s5_dual_channel_observer.py"
+    )
+    tree = ast.parse(mod_path.read_text(encoding="utf-8"))
+    forbidden_imports = {
+        "os",
+        "subprocess",
+        "select",
+        "socket",
+        "signal",
+        "asyncio",
+        "ctypes",
+        *_FORBIDDEN_DBUS_MODULES,
+    }
+    imported_roots = set()
+    called_names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                imported_roots.add(alias.name.split(".", 1)[0])
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported_roots.add(node.module.split(".", 1)[0])
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name):
+                called_names.add(node.func.id)
+            elif isinstance(node.func, ast.Attribute):
+                called_names.add(node.func.attr)
+
+    assert imported_roots.isdisjoint(forbidden_imports), (
+        f"Yasak OS/D-Bus import tespit edildi: {imported_roots & forbidden_imports}"
+    )
+    assert "open" not in called_names
+    assert "pread" not in called_names
+    assert "kill" not in called_names
+    assert "killpg" not in called_names
+    assert "poll" not in called_names
+
+    # 16b. Fixture aktif koruması: os.open ve D-Bus import doğrudan engellenir
+    with pytest.raises(AssertionError, match="os.open"):
+        os.open("/dev/null", os.O_RDONLY)
+    with pytest.raises(AssertionError, match="D-Bus"):
+        __import__("dbus")
