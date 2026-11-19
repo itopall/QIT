@@ -71,6 +71,9 @@ from scripts.run_p6_s5_cpsat_lns_108 import (
     CANONICAL_REAL_MD,
     REAL_NETWORK_EVIDENCE_CLASS,
     REAL_NETWORK_FAILURE_CLASS,
+    RESULT_CLASS_FAILED,
+    RESULT_CLASS_FEASIBLE,
+    RESULT_CLASS_PROVEN_OPTIMAL,
     SYNTHETIC_MOCK_EVIDENCE_CLASS,
     ExperimentAuthorizationError,
     build_108_experiment_plan,
@@ -1480,6 +1483,294 @@ def test_s2b_06_resolve_current_detects_field_mismatch_even_if_hash_spoofed(tmp_
     # Çapraz kontrolde run_id uyumsuzluğu yakalanmalıdır
     with pytest.raises(ValueError, match="İşaretçi ve manifest run_id uyumsuzluğu"):
         resolve_current_108_package(out_dir)
+
+
+# ============================================================================
+# 13. Issue #220: CP-SAT FEASIBLE/NONE Kabul ve Fail-Closed Kanıt Doğrulama Testleri
+# ============================================================================
+
+def _block_network_and_subprocess(monkeypatch):
+    """Saf ağsız mock test güvencesi: socket, urllib ve subprocess çağrılarını engeller."""
+    import urllib.request
+
+    def _blocked(*args, **kwargs):
+        raise AssertionError("Bu test saf ağsız mock testidir; gerçek ağ/süreç çağrısı yasaktır.")
+
+    monkeypatch.setattr(socket.socket, "connect", _blocked)
+    monkeypatch.setattr(urllib.request, "urlopen", _blocked)
+    monkeypatch.setattr(subprocess, "Popen", _blocked)
+
+
+def _sample_record_plan(solver_id: str = CP_SAT_SOLVER_ID) -> Dict[str, Any]:
+    label = "OR-Tools CP-SAT" if solver_id == CP_SAT_SOLVER_ID else "Adaptive LNS (Matched)"
+    return {
+        "problem_id": "cra_n20_balanced_inst101",
+        "n_tasks": 20,
+        "difficulty_profile": "balanced",
+        "instance_seed": 101,
+        "solver": solver_id,
+        "solver_label": label,
+        "solver_seed": 42,
+    }
+
+
+def test_issue220_cpsat_feasible_none_accepted_without_optimal_elevation(monkeypatch):
+    """
+    Issue #220: CP-SAT HTTP 200 + VALID + FEASIBLE + NONE + sonlu maliyet/süre
+    geçerli FEASIBLE_RESULT olarak kabul edilmeli, asla PROVEN_OPTIMAL sayılmamalıdır.
+    """
+    _block_network_and_subprocess(monkeypatch)
+    plan = _sample_record_plan(CP_SAT_SOLVER_ID)
+    prob = {"sha256": "db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1"}
+    body = {
+        "validation_status": "VALID",
+        "solver_status": "FEASIBLE",
+        "objective_value": 245.5,
+        "evidence": {"proof_status": "NONE", "solver_wall_seconds": 5.0},
+    }
+    rec = parse_solve_response(200, body, plan, prob, 5120.4, False, is_mock=False)
+    assert rec["is_feasible"] is True
+    assert rec["validation_status"] == "VALID"
+    assert rec["solver_status"] == "FEASIBLE"
+    assert rec["proof_status"] == "NONE"
+    assert rec["result_class"] == RESULT_CLASS_FEASIBLE
+    assert rec["result_class"] != RESULT_CLASS_PROVEN_OPTIMAL
+    assert rec["evidence_class"] == REAL_NETWORK_EVIDENCE_CLASS
+    assert rec["error_code"] is None
+    assert rec["cost"] == 245.5
+    assert rec["solver_wall_seconds"] == 5.0
+
+
+def test_issue220_cpsat_optimal_proven_optimal_preserved(monkeypatch):
+    """CP-SAT OPTIMAL + PROVEN_OPTIMAL eşleşmesi PROVEN_OPTIMAL_RESULT olarak korunur."""
+    _block_network_and_subprocess(monkeypatch)
+    plan = _sample_record_plan(CP_SAT_SOLVER_ID)
+    prob = {"sha256": "db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1"}
+    body = {
+        "validation_status": "VALID",
+        "solver_status": "OPTIMAL",
+        "objective_value": 201.0,
+        "evidence": {"proof_status": "PROVEN_OPTIMAL", "solver_wall_seconds": 0.08},
+    }
+    rec = parse_solve_response(200, body, plan, prob, 42.0, False, is_mock=False)
+    assert rec["is_feasible"] is True
+    assert rec["solver_status"] == "OPTIMAL"
+    assert rec["proof_status"] == "PROVEN_OPTIMAL"
+    assert rec["result_class"] == RESULT_CLASS_PROVEN_OPTIMAL
+    assert rec["evidence_class"] == REAL_NETWORK_EVIDENCE_CLASS
+    assert rec["error_code"] is None
+
+
+@pytest.mark.parametrize(
+    "solver_id,solver_status,proof_status,expected_err",
+    [
+        (CP_SAT_SOLVER_ID, "OPTIMAL", "NONE", "INVALID_PROOF_STATUS"),
+        (CP_SAT_SOLVER_ID, "FEASIBLE", "PROVEN_OPTIMAL", "INVALID_PROOF_STATUS"),
+        (CP_SAT_SOLVER_ID, "FEASIBLE", "UNKNOWN_PROOF", "INVALID_PROOF_STATUS"),
+        (CP_SAT_SOLVER_ID, "INFEASIBLE", "NONE", "INVALID_STATUS_INFEASIBLE"),
+        (ADAPTIVE_LNS_MATCHED_SOLVER_ID, "FEASIBLE", "PROVEN_OPTIMAL", "ANTI_ELEVATION_VIOLATION"),
+        (ADAPTIVE_LNS_MATCHED_SOLVER_ID, "OPTIMAL", "PROVEN_OPTIMAL", "ANTI_ELEVATION_VIOLATION"),
+        (ADAPTIVE_LNS_MATCHED_SOLVER_ID, "OPTIMAL", "NONE", "INVALID_STATUS_OPTIMAL"),
+        (ADAPTIVE_LNS_MATCHED_SOLVER_ID, "FEASIBLE", "SOMETHING", "INVALID_PROOF_STATUS"),
+    ],
+)
+def test_issue220_invalid_proof_and_status_combinations_fail_closed(
+    monkeypatch, solver_id, solver_status, proof_status, expected_err
+):
+    """Geçersiz veya tutarsız kanıt/durum kombinasyonları her durumda fail-closed reddedilmelidir."""
+    _block_network_and_subprocess(monkeypatch)
+    plan = _sample_record_plan(solver_id)
+    prob = {"sha256": "db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1"}
+    body = {
+        "validation_status": "VALID",
+        "solver_status": solver_status,
+        "objective_value": 201.0,
+        "evidence": {"proof_status": proof_status, "solver_wall_seconds": 0.1},
+    }
+    rec = parse_solve_response(200, body, plan, prob, 25.0, False, is_mock=False)
+    assert rec["is_feasible"] is False
+    assert rec["validation_status"] == "ERROR"
+    assert rec["solver_status"] == "FAILED"
+    assert rec["proof_status"] == "NONE"
+    assert rec["result_class"] == RESULT_CLASS_FAILED
+    assert rec["error_code"] == expected_err
+    assert rec["evidence_class"] == REAL_NETWORK_FAILURE_CLASS
+
+
+@pytest.mark.parametrize(
+    "bad_cost,bad_wall,expected_err",
+    [
+        (float("nan"), 0.5, "MISSING_OR_INVALID_COST"),
+        (float("inf"), 0.5, "MISSING_OR_INVALID_COST"),
+        (float("-inf"), 0.5, "MISSING_OR_INVALID_COST"),
+        (True, 0.5, "MISSING_OR_INVALID_COST"),
+        (201.0, float("nan"), "MISSING_OR_INVALID_SOLVER_WALL_SECONDS"),
+        (201.0, float("inf"), "MISSING_OR_INVALID_SOLVER_WALL_SECONDS"),
+        (201.0, -0.01, "MISSING_OR_INVALID_SOLVER_WALL_SECONDS"),
+        (201.0, False, "MISSING_OR_INVALID_SOLVER_WALL_SECONDS"),
+    ],
+)
+def test_issue220_non_finite_or_invalid_numeric_evidence_rejected(
+    monkeypatch, bad_cost, bad_wall, expected_err
+):
+    """NaN, Inf, bool veya negatif süre değerleri CP-SAT FEASIBLE/NONE için fail-closed reddedilmelidir."""
+    _block_network_and_subprocess(monkeypatch)
+    plan = _sample_record_plan(CP_SAT_SOLVER_ID)
+    prob = {"sha256": "db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1"}
+    body = {
+        "validation_status": "VALID",
+        "solver_status": "FEASIBLE",
+        "objective_value": bad_cost,
+        "evidence": {"proof_status": "NONE", "solver_wall_seconds": bad_wall},
+    }
+    rec = parse_solve_response(200, body, plan, prob, 30.0, False, is_mock=False)
+    assert rec["is_feasible"] is False
+    assert rec["validation_status"] == "ERROR"
+    assert rec["solver_status"] == "FAILED"
+    assert rec["result_class"] == RESULT_CLASS_FAILED
+    assert rec["error_code"] == expected_err
+    assert rec["evidence_class"] == REAL_NETWORK_FAILURE_CLASS
+
+
+def test_issue220_cpsat_feasible_non_valid_validation_status_rejected(monkeypatch):
+    """CP-SAT FEASIBLE/NONE yalnız validation_status == VALID iken kabul edilir."""
+    _block_network_and_subprocess(monkeypatch)
+    plan = _sample_record_plan(CP_SAT_SOLVER_ID)
+    prob = {"sha256": "db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1"}
+    body = {
+        "validation_status": "INVALID",
+        "solver_status": "FEASIBLE",
+        "objective_value": 201.0,
+        "evidence": {"proof_status": "NONE", "solver_wall_seconds": 0.5},
+    }
+    rec = parse_solve_response(200, body, plan, prob, 30.0, False, is_mock=False)
+    assert rec["is_feasible"] is False
+    assert rec["validation_status"] == "ERROR"
+    assert rec["result_class"] == RESULT_CLASS_FAILED
+    assert rec["evidence_class"] == REAL_NETWORK_FAILURE_CLASS
+
+
+def test_issue220_108_matrix_accepts_mixed_cpsat_optimal_and_feasible(monkeypatch):
+    """
+    108 koşuluk ağsız mock akışında CP-SAT n=60 örneklerinde FEASIBLE/NONE,
+    diğerlerinde OPTIMAL/PROVEN_OPTIMAL döndüğünde bütünlük kapısı geçmeli
+    ve FEASIBLE sonuçlar PROVEN_OPTIMAL olarak yükseltilmemelidir.
+    """
+    _block_network_and_subprocess(monkeypatch)
+
+    def _mixed_mock_post(url: str, payload: Dict[str, Any], timeout: float):
+        solver = payload["solver"]
+        n_tasks = len(payload["problem"]["tasks"])
+        if solver == CP_SAT_SOLVER_ID:
+            if n_tasks == 60:
+                return 200, {
+                    "validation_status": "VALID",
+                    "solver_status": "FEASIBLE",
+                    "objective_value": 2100.0,
+                    "evidence": {"proof_status": "NONE", "solver_wall_seconds": 5.0},
+                }, 5050.0, False, None
+            return 200, {
+                "validation_status": "VALID",
+                "solver_status": "OPTIMAL",
+                "objective_value": float(n_tasks * 30),
+                "evidence": {"proof_status": "PROVEN_OPTIMAL", "solver_wall_seconds": 0.05},
+            }, 60.0, False, None
+        return 200, {
+            "validation_status": "VALID",
+            "solver_status": "FEASIBLE",
+            "objective_value": float(n_tasks * 32),
+            "evidence": {"proof_status": "NONE", "solver_wall_seconds": 0.12},
+        }, 130.0, False, None
+
+    result = run_108_benchmark(
+        mock=False,
+        authorize_run=True,
+        confirm_real_run=True,
+        http_post_fn=_mixed_mock_post,
+    )
+    assert result["metadata"]["status"] == "COMPLETED"
+    assert result["metadata"]["evidence_class"] == REAL_NETWORK_EVIDENCE_CLASS
+
+    gate = validate_108_matrix_integrity(result)
+    assert gate["valid"] is True
+    assert gate["structural_valid"] is True
+    assert gate["execution_valid"] is True
+    assert gate["failed_count"] == 0
+
+    cpsat_n60 = [
+        r for r in result["records"]
+        if r["solver"] == CP_SAT_SOLVER_ID and r["n_tasks"] == 60
+    ]
+    assert len(cpsat_n60) == 18  # 3 profil x 3 instance_seed x 2 solver_seed
+    assert all(r["solver_status"] == "FEASIBLE" for r in cpsat_n60)
+    assert all(r["proof_status"] == "NONE" for r in cpsat_n60)
+    assert all(r["result_class"] == RESULT_CLASS_FEASIBLE for r in cpsat_n60)
+
+
+@pytest.mark.parametrize(
+    "mutation_name,mutator,expect_structural_fail",
+    [
+        (
+            "cpsat_feasible_with_proven_optimal_proof",
+            lambda r: r.update(solver_status="FEASIBLE", proof_status="PROVEN_OPTIMAL"),
+            False,
+        ),
+        (
+            "cpsat_optimal_with_none_proof",
+            lambda r: r.update(solver_status="OPTIMAL", proof_status="NONE"),
+            False,
+        ),
+        (
+            "cpsat_feasible_tampered_result_class",
+            lambda r: r.update(
+                solver_status="FEASIBLE",
+                proof_status="NONE",
+                result_class=RESULT_CLASS_PROVEN_OPTIMAL,
+            ),
+            False,
+        ),
+        (
+            "cpsat_nan_cost",
+            lambda r: r.update(solver_status="FEASIBLE", proof_status="NONE", cost=float("nan")),
+            False,
+        ),
+        (
+            "cpsat_inf_wall",
+            lambda r: r.update(
+                solver_status="FEASIBLE",
+                proof_status="NONE",
+                solver_wall_seconds=float("inf"),
+            ),
+            False,
+        ),
+        (
+            "lns_tampered_result_class_anti_elevation",
+            lambda r: r.update(result_class=RESULT_CLASS_PROVEN_OPTIMAL),
+            True,
+        ),
+    ],
+)
+def test_issue220_integrity_gate_rejects_tampered_records(
+    monkeypatch, mutation_name, mutator, expect_structural_fail
+):
+    """validate_108_matrix_integrity bozuk kanıt, NaN/Inf ve anti-elevation mutasyonlarını reddetmelidir."""
+    _block_network_and_subprocess(monkeypatch)
+    res = run_108_benchmark(mock=True)
+
+    target_solver = ADAPTIVE_LNS_MATCHED_SOLVER_ID if "lns" in mutation_name else CP_SAT_SOLVER_ID
+    for r in res["records"]:
+        if r["solver"] == target_solver:
+            mutator(r)
+            break
+
+    gate = validate_108_matrix_integrity(res)
+    assert gate["valid"] is False
+    if expect_structural_fail:
+        assert gate["structural_valid"] is False
+    else:
+        assert gate["execution_valid"] is False
+        assert gate["failed_count"] >= 1
+
 
 
 
