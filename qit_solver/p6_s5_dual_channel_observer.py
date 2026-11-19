@@ -34,6 +34,7 @@ import abc
 from dataclasses import dataclass
 import math
 import re
+import time
 from typing import Any, Dict, Optional, Sequence, Tuple
 
 # =============================================================================
@@ -392,6 +393,40 @@ class DualChannelBackend(abc.ABC):
     ) -> Tuple[DbusEvent, ...]:
         """`READY` bariyerinden itibaren tamponlanan ve stop sırasında gelen D-Bus olaylarını döndürür."""
 
+    def observe_post_stop_channels(
+        self,
+        handle: CgroupFdHandle,
+        unit_name: str,
+        *,
+        timeout_seconds: float,
+    ) -> Tuple[CgroupEventRead, Tuple[DbusEvent, ...]]:
+        """Tek birleşik duvar saati bütçesi (`timeout_seconds`) içinde cgroup ve D-Bus olaylarını toplar.
+
+        S2O-04: Seri `window + window` (ör. 6s + 6s = 12s) beklemesini engellemek için
+        tek toplam duvar saati deadline'ı uygular. Host adaptörü alt sınıfları bu metodu
+        dönüşümlü / eşzamanlı tek-pencere gözlem döngüsüyle geçersiz kılar.
+        """
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not math.isfinite(timeout_seconds)
+            or timeout_seconds <= 0
+        ):
+            raise DualChannelObserverConfigError(
+                f"timeout_seconds pozitif sonlu sayı olmalıdır: {timeout_seconds!r}"
+            )
+        deadline = time.monotonic() + timeout_seconds
+        post_cg_read = self.poll_and_read_cgroup_events(
+            handle,
+            timeout_seconds=timeout_seconds,
+        )
+        remaining = max(0.0, deadline - time.monotonic())
+        dbus_events = self.collect_dbus_events(
+            unit_name,
+            timeout_seconds=remaining,
+        )
+        return post_cg_read, dbus_events
+
     @abc.abstractmethod
     def close_observers(self, handle: Optional[CgroupFdHandle]) -> None:
         """Açık gözlemci kaynaklarını serbest bırakır."""
@@ -436,6 +471,15 @@ class InertDualChannelBackend(DualChannelBackend):
         timeout_seconds: float,
     ) -> Tuple[DbusEvent, ...]:
         return self._block("collect_dbus_events")
+
+    def observe_post_stop_channels(
+        self,
+        handle: CgroupFdHandle,
+        unit_name: str,
+        *,
+        timeout_seconds: float,
+    ) -> Tuple[CgroupEventRead, Tuple[DbusEvent, ...]]:
+        return self._block("observe_post_stop_channels")
 
     def close_observers(self, handle: Optional[CgroupFdHandle]) -> None:
         self._block("close_observers")
@@ -673,12 +717,9 @@ class DualChannelCleanupObserver:
 
             window = self.config.stop_timeout_seconds + self.config.confirm_grace_seconds
 
-            # 5. Kanal A & Kanal B olaylarını topla
-            post_cg_read = self.backend.poll_and_read_cgroup_events(
+            # 5. Kanal A & Kanal B olaylarını tek birleşik zaman bütçesinde topla (S2O-04)
+            post_cg_read, dbus_events = self.backend.observe_post_stop_channels(
                 fd_handle,
-                timeout_seconds=window,
-            )
-            dbus_events = self.backend.collect_dbus_events(
                 lock.unit_name,
                 timeout_seconds=window,
             )

@@ -73,10 +73,13 @@ from qit_solver.p6_s5_dual_channel_observer import (
 # =============================================================================
 
 HOST_ADAPTER_STATUS = "HOST_ADAPTER_PREPARED_NOT_EXECUTED"
+DBUS_TRANSPORT_STATUS = "TRANSPORT_NOT_IMPLEMENTED"
+HOST_TEST_READINESS_STATUS = "HOST_TEST_BLOCKED"
 ALLOW_REAL_OS_CALLS_DEFAULT = False
 
 FULL_STATUS_BANNER = (
-    "HOST_ADAPTER_PREPARED_NOT_EXECUTED / STAGE1A_NOT_PASSED / "
+    "HOST_ADAPTER_PREPARED_NOT_EXECUTED / TRANSPORT_NOT_IMPLEMENTED / "
+    "HOST_TEST_BLOCKED / STAGE1A_NOT_PASSED / "
     "HARD_KILL_CLEANUP_UNVERIFIED / ENFORCEMENT_NOT_PROVEN / "
     "NO_REAL_RUN / 512_MIB_UNCHANGED / 1152_BLOCKED / 108_RUN_NO_GO"
 )
@@ -85,6 +88,7 @@ CGROUP_EVENTS_MAX_READ_BYTES = 4096
 PROC_STAT_MAX_READ_BYTES = 4096
 MAX_POLL_ITERATIONS_DEFAULT = 64
 MAX_DBUS_PUMP_ITERATIONS_DEFAULT = 64
+DEFAULT_POLL_SLICE_SECONDS = 0.05
 
 POLLPRI_MASK = getattr(select, "POLLPRI", 0x0002)
 POLLERR_MASK = getattr(select, "POLLERR", 0x0008)
@@ -370,6 +374,7 @@ class LinuxHostAdapterConfig:
     canonical_problem_sha256: str = CANONICAL_PROBLEM_SHA256
     max_poll_iterations: int = MAX_POLL_ITERATIONS_DEFAULT
     max_dbus_pump_iterations: int = MAX_DBUS_PUMP_ITERATIONS_DEFAULT
+    poll_slice_seconds: float = DEFAULT_POLL_SLICE_SECONDS
 
     def __post_init__(self) -> None:
         if not isinstance(self.enabled, bool):
@@ -406,6 +411,17 @@ class LinuxHostAdapterConfig:
                 raise DualChannelObserverConfigError(
                     f"{fname} [1, 1000] aralığında tamsayı olmalıdır: {val!r}"
                 )
+        if (
+            isinstance(self.poll_slice_seconds, bool)
+            or not isinstance(self.poll_slice_seconds, (int, float))
+            or not math.isfinite(self.poll_slice_seconds)
+            or self.poll_slice_seconds <= 0.0
+            or self.poll_slice_seconds > 1.0
+        ):
+            raise DualChannelObserverConfigError(
+                f"poll_slice_seconds (0, 1.0] aralığında sonlu bir sayı olmalıdır: "
+                f"{self.poll_slice_seconds!r}"
+            )
 
 
 @dataclass(frozen=True)
@@ -650,15 +666,19 @@ class RealLinuxSyscallOps(LinuxHostSyscallOps):
 
 
 class UnavailableSystemdDbusTransport(SystemdDbusTransport):
-    """D-Bus bağımlılığı veya yetkili taşımacı yokken fail-closed engelleme yapan inert taşımacı."""
+    """Gerçek D-Bus taşıyıcısı henüz uygulanmadığında fail-closed engelleme yapan inert taşımacı.
 
-    def __init__(self, reason: str = "DBUS_TRANSPORT_NOT_CONFIGURED") -> None:
+    S2O-03: Bu PR gerçek `systemd --user` D-Bus `Subscribe`/signal/`StopUnit` taşıyıcısını
+    uygulamaz (`TRANSPORT_NOT_IMPLEMENTED / HOST_TEST_BLOCKED`).
+    """
+
+    def __init__(self, reason: str = DBUS_TRANSPORT_STATUS) -> None:
         self._reason = reason
 
     def _block(self, op: str) -> Any:
         raise LinuxHostAdapterDependencyError(
-            f"{self._reason}: SystemdDbusTransport.{op} engellendi "
-            "(NO_REAL_RUN / optional D-Bus transport unavailable)."
+            f"{self._reason} / {HOST_TEST_READINESS_STATUS}: SystemdDbusTransport.{op} engellendi "
+            "(NO_REAL_RUN / gerçek systemd --user D-Bus taşıyıcısı henüz uygulanmadı)."
         )
 
     def register_signal_callback(
@@ -1211,6 +1231,32 @@ class LinuxHostDualChannelAdapter(DualChannelBackend):
             error=None,
         )
 
+    def _pump_dbus_once(self, unit_name: str, timeout_seconds: float) -> Tuple[int, bool]:
+        """Tek seferlik D-Bus olay pompalaması yapar; hata durumunda `EVENT_STREAM_ERROR` kaydeder."""
+        try:
+            batch = self._dbus_transport.pump_events(max(0.0, timeout_seconds))
+        except Exception as exc:
+            with self._lock:
+                self._dbus_event_buffer.append(
+                    DbusEvent(
+                        kind=EVENT_STREAM_ERROR,
+                        observed_mono=self._syscall_ops.monotonic(),
+                        unit_name=unit_name,
+                        error=f"{type(exc).__name__}:{exc}",
+                    )
+                )
+            return 0, True
+
+        if not batch:
+            return 0, False
+
+        saw_stream_error = False
+        for sig in batch:
+            self._on_dbus_signal(sig)
+            if sig.signal_name == EVENT_STREAM_ERROR:
+                saw_stream_error = True
+        return len(batch), saw_stream_error
+
     def collect_dbus_events(
         self,
         unit_name: str,
@@ -1223,10 +1269,10 @@ class LinuxHostDualChannelAdapter(DualChannelBackend):
             isinstance(timeout_seconds, bool)
             or not isinstance(timeout_seconds, (int, float))
             or not math.isfinite(timeout_seconds)
-            or timeout_seconds <= 0
+            or timeout_seconds < 0.0
         ):
             raise DualChannelObserverConfigError(
-                f"timeout_seconds pozitif sonlu sayı olmalıdır: {timeout_seconds!r}"
+                f"timeout_seconds negatif olmayan sonlu sayı olmalıdır: {timeout_seconds!r}"
             )
 
         start_mono = self._syscall_ops.monotonic()
@@ -1259,34 +1305,222 @@ class LinuxHostDualChannelAdapter(DualChannelBackend):
                 break
 
             remaining = max(0.0, deadline - now)
-            try:
-                batch = self._dbus_transport.pump_events(remaining)
-            except Exception as exc:
-                with self._lock:
-                    self._dbus_event_buffer.append(
-                        DbusEvent(
-                            kind=EVENT_STREAM_ERROR,
-                            observed_mono=self._syscall_ops.monotonic(),
-                            unit_name=unit_name,
-                            error=f"{type(exc).__name__}:{exc}",
-                        )
-                    )
-                break
-
-            if not batch:
-                break
-
-            saw_stream_error = False
-            for sig in batch:
-                self._on_dbus_signal(sig)
-                if sig.signal_name == EVENT_STREAM_ERROR:
-                    saw_stream_error = True
-
-            if saw_stream_error or self._syscall_ops.monotonic() >= deadline:
+            count, saw_stream_error = self._pump_dbus_once(unit_name, remaining)
+            if count == 0 or saw_stream_error or remaining <= 0.0 or self._syscall_ops.monotonic() >= deadline:
                 break
 
         with self._lock:
             return tuple(self._dbus_event_buffer)
+
+    def observe_post_stop_channels(
+        self,
+        handle: CgroupFdHandle,
+        unit_name: str,
+        *,
+        timeout_seconds: float,
+    ) -> Tuple[CgroupEventRead, Tuple[DbusEvent, ...]]:
+        """Tek birleşik duvar saati bütçesi (`timeout_seconds`) içinde cgroup ve D-Bus olaylarını birlikte izler.
+
+        S2O-04:
+        - Seri `window + window` (ör. 6s + 6s = 12s) beklemesini engeller; tek toplam
+          `CLOCK_MONOTONIC` deadline (`start_mono + timeout_seconds`) uygulanır.
+        - `poll_fd` çağrıları `poll_slice_seconds` dilimleriyle sınırlanır ve öncesinde/arasında
+          non-blocking D-Bus pompalaması (`pump_events(0.0)`) yapılır; ayrıca asenkron callback
+          üzerinden gelen sinyaller iş parçacığı güvenli (`self._lock`) biçimde tamponlanır.
+        """
+        self._require_authorized(
+            "observe_post_stop_channels",
+            unit_name=unit_name,
+            control_group=handle.control_group,
+        )
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not math.isfinite(timeout_seconds)
+            or timeout_seconds <= 0.0
+        ):
+            raise DualChannelObserverConfigError(
+                f"timeout_seconds pozitif sonlu sayı olmalıdır: {timeout_seconds!r}"
+            )
+
+        start_mono = self._syscall_ops.monotonic()
+        if not _is_finite_mono(start_mono):
+            with self._lock:
+                self._dbus_event_buffer.append(
+                    DbusEvent(
+                        kind=EVENT_STREAM_ERROR,
+                        observed_mono=start_mono,
+                        unit_name=unit_name,
+                        error="INVALID_CLOCK_MONOTONIC",
+                    )
+                )
+                dbus_snap = tuple(self._dbus_event_buffer)
+            return (
+                CgroupEventRead(
+                    fd_id=handle.fd_id,
+                    st_dev=handle.st_dev,
+                    st_ino=handle.st_ino,
+                    observed_mono=start_mono,
+                    errno_name="EIO",
+                ),
+                dbus_snap,
+            )
+
+        deadline = start_mono + timeout_seconds
+        if (
+            not self._fd_open
+            or self._active_handle is None
+            or handle.fd_id < 0
+            or handle.fd_id != self._active_handle.fd_id
+        ):
+            self._pump_dbus_once(unit_name, 0.0)
+            with self._lock:
+                dbus_snap = tuple(self._dbus_event_buffer)
+            return (
+                CgroupEventRead(
+                    fd_id=handle.fd_id,
+                    st_dev=handle.st_dev,
+                    st_ino=handle.st_ino,
+                    observed_mono=start_mono,
+                    errno_name=self._open_errno_name or "EBADF",
+                ),
+                dbus_snap,
+            )
+
+        event_mask = POLLPRI_MASK | POLLERR_MASK
+        cgroup_done = False
+        last_cg_read: Optional[CgroupEventRead] = None
+        dbus_stream_failed = False
+        poll_iters = 0
+        dbus_iters = 0
+
+        # 1. İlk cgroup poll öncesi tamponlanmış/anlık D-Bus sinyallerini hemen boşalt
+        _, stream_err = self._pump_dbus_once(unit_name, 0.0)
+        dbus_iters += 1
+        if stream_err:
+            dbus_stream_failed = True
+
+        # 2. Tek duvar saati deadline'ı içinde kısa dilimli cgroup poll + dönüşümlü D-Bus pompası
+        while not cgroup_done and poll_iters < self.config.max_poll_iterations:
+            now = self._syscall_ops.monotonic()
+            if not _is_finite_mono(now):
+                with self._lock:
+                    self._dbus_event_buffer.append(
+                        DbusEvent(
+                            kind=EVENT_STREAM_ERROR,
+                            observed_mono=now,
+                            unit_name=unit_name,
+                            error="INVALID_CLOCK_MONOTONIC",
+                        )
+                    )
+                    dbus_snap = tuple(self._dbus_event_buffer)
+                return (
+                    CgroupEventRead(
+                        fd_id=handle.fd_id,
+                        st_dev=handle.st_dev,
+                        st_ino=handle.st_ino,
+                        observed_mono=now,
+                        errno_name="EIO",
+                    ),
+                    dbus_snap,
+                )
+
+            remaining = deadline - now
+            if remaining <= 0.0:
+                break
+
+            slice_sec = min(remaining, self.config.poll_slice_seconds)
+            timeout_ms = max(0, int(math.ceil(slice_sec * 1000.0)))
+
+            try:
+                raw_revents = self._syscall_ops.poll_fd(handle.fd_id, event_mask, timeout_ms)
+            except OSError as exc:
+                last_cg_read = CgroupEventRead(
+                    fd_id=handle.fd_id,
+                    st_dev=handle.st_dev,
+                    st_ino=handle.st_ino,
+                    observed_mono=self._syscall_ops.monotonic(),
+                    errno_name=errno_to_canonical_name(exc.errno),
+                )
+                cgroup_done = True
+                break
+            poll_iters += 1
+
+            revents = decode_poll_revents(raw_revents)
+            if "POLLHUP" in revents:
+                last_cg_read = CgroupEventRead(
+                    fd_id=handle.fd_id,
+                    st_dev=handle.st_dev,
+                    st_ino=handle.st_ino,
+                    observed_mono=self._syscall_ops.monotonic(),
+                    raw_text=None,
+                    errno_name=None,
+                    poll_revents=revents,
+                )
+                cgroup_done = True
+                break
+            if "POLLNVAL" in revents:
+                last_cg_read = CgroupEventRead(
+                    fd_id=handle.fd_id,
+                    st_dev=handle.st_dev,
+                    st_ino=handle.st_ino,
+                    observed_mono=self._syscall_ops.monotonic(),
+                    raw_text=None,
+                    errno_name="EBADF",
+                    poll_revents=revents,
+                )
+                cgroup_done = True
+                break
+
+            if raw_revents != 0:
+                read_result = self._read_cgroup_fd_once(handle, poll_revents=revents)
+                last_cg_read = read_result
+                if (
+                    read_result.st_dev != handle.st_dev
+                    or read_result.st_ino != handle.st_ino
+                    or read_result.errno_name is not None
+                ):
+                    cgroup_done = True
+                    break
+                pop_val = parse_cgroup_populated(read_result.raw_text)
+                if pop_val == 0 or pop_val is None:
+                    cgroup_done = True
+                    break
+
+            if not dbus_stream_failed and dbus_iters < self.config.max_dbus_pump_iterations:
+                _, stream_err = self._pump_dbus_once(unit_name, 0.0)
+                dbus_iters += 1
+                if stream_err:
+                    dbus_stream_failed = True
+
+        if last_cg_read is None:
+            last_cg_read = self._read_cgroup_fd_once(handle)
+
+        # 3. Kalan AYNI duvar saati bütçesi içinde D-Bus son tahliyesi (asla yeni 6s bütçe açılmaz)
+        while not dbus_stream_failed and dbus_iters < self.config.max_dbus_pump_iterations:
+            now = self._syscall_ops.monotonic()
+            if not _is_finite_mono(now):
+                with self._lock:
+                    self._dbus_event_buffer.append(
+                        DbusEvent(
+                            kind=EVENT_STREAM_ERROR,
+                            observed_mono=now,
+                            unit_name=unit_name,
+                            error="INVALID_CLOCK_MONOTONIC",
+                        )
+                    )
+                break
+
+            remaining = max(0.0, deadline - now)
+            pump_slice = min(remaining, self.config.poll_slice_seconds) if remaining > 0.0 else 0.0
+            count, stream_err = self._pump_dbus_once(unit_name, pump_slice)
+            dbus_iters += 1
+            if stream_err or count == 0 or remaining <= 0.0:
+                break
+
+        with self._lock:
+            dbus_snap = tuple(self._dbus_event_buffer)
+        return last_cg_read, dbus_snap
 
     # -------------------------------------------------------------------------
     # Kanal C: /proc/<pid>/stat Süreç Kimliği Yoklaması
@@ -1350,6 +1584,8 @@ def build_host_adapter_boundary_summary() -> Dict[str, Any]:
     """Linux host adaptörünün kanıt sınırlarını ve kapalı kapılarını dürüstçe özetler."""
     return {
         "adapter_status": HOST_ADAPTER_STATUS,
+        "dbus_transport_status": DBUS_TRANSPORT_STATUS,
+        "host_test_readiness_status": HOST_TEST_READINESS_STATUS,
         "full_status": FULL_STATUS_BANNER,
         "feature_enabled_by_default": FEATURE_ENABLED_DEFAULT,
         "allow_real_os_calls_by_default": ALLOW_REAL_OS_CALLS_DEFAULT,
@@ -1362,7 +1598,14 @@ def build_host_adapter_boundary_summary() -> Dict[str, Any]:
         "enforcement_status": ENFORCEMENT_STATUS,
         "evidence_provenance": EVIDENCE_PROVENANCE_MOCK,
         "optional_dbus_dependencies": check_optional_dbus_dependencies(),
+        "blockers": (
+            "TRANSPORT_NOT_IMPLEMENTED: Gerçek systemd --user D-Bus Subscribe/signal/StopUnit "
+            "taşıyıcısı bu PR'da uygulanmamıştır; bir sonraki gerçek Aşama 1A koşusu bu PR ile "
+            "uçtan uca yürütülemez (HOST_TEST_BLOCKED).",
+        ),
         "gates_kept_closed": (
+            "TRANSPORT_NOT_IMPLEMENTED",
+            "HOST_TEST_BLOCKED",
             "NO_REAL_RUN",
             "NO_SYSTEMD_RUN",
             "NO_OS_SIGNAL",

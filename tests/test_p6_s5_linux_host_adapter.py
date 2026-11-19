@@ -59,8 +59,10 @@ from qit_solver.p6_s5_dual_channel_observer import (
     UnitOwnershipLock,
 )
 from qit_solver.p6_s5_linux_host_adapter import (
+    DBUS_TRANSPORT_STATUS,
     FULL_STATUS_BANNER,
     HOST_ADAPTER_STATUS,
+    HOST_TEST_READINESS_STATUS,
     POLLERR_MASK,
     POLLHUP_MASK,
     POLLNVAL_MASK,
@@ -426,6 +428,8 @@ def test_h01_default_inert_and_authorization_gates() -> None:
     with pytest.raises(DualChannelObserverBlockedError, match="FEATURE_DISABLED_INERT"):
         default_adapter.collect_dbus_events(lock.unit_name, timeout_seconds=1.0)
     with pytest.raises(DualChannelObserverBlockedError, match="FEATURE_DISABLED_INERT"):
+        default_adapter.observe_post_stop_channels(dummy_handle, lock.unit_name, timeout_seconds=1.0)
+    with pytest.raises(DualChannelObserverBlockedError, match="FEATURE_DISABLED_INERT"):
         default_adapter.close_observers(dummy_handle)
 
     # 1b. enabled=True ama authorization=None -> engellenir
@@ -456,18 +460,24 @@ def test_h01_default_inert_and_authorization_gates() -> None:
     with pytest.raises(DualChannelObserverBlockedError, match="NO_REAL_RUN"):
         real_ops.monotonic()
 
-    # 1f. UnavailableSystemdDbusTransport ekstra bağımlılık olmadan inert kalır
+    # 1f. UnavailableSystemdDbusTransport gerçek D-Bus taşıyıcısı olmadan açık BLOCKED kalır (S2O-03)
     unavail = UnavailableSystemdDbusTransport()
-    with pytest.raises(LinuxHostAdapterDependencyError, match="DBUS_TRANSPORT_NOT_CONFIGURED"):
+    with pytest.raises(
+        LinuxHostAdapterDependencyError,
+        match="TRANSPORT_NOT_IMPLEMENTED / HOST_TEST_BLOCKED",
+    ):
         unavail.subscribe()
 
-    # 1g. 512 MiB / 1152_BLOCKED / kanonik SHA-256 koruması
+    # 1g. 512 MiB / 1152_BLOCKED / kanonik SHA-256 / poll_slice_seconds koruması
     with pytest.raises(DualChannelObserverConfigError, match="1152_BLOCKED"):
         LinuxHostAdapterConfig(rlimit_as_mib=BLOCKED_CANDIDATE_1152_MIB)
     with pytest.raises(DualChannelObserverConfigError, match="512_MIB_UNCHANGED"):
         LinuxHostAdapterConfig(rlimit_as_mib=1024)
     with pytest.raises(DualChannelObserverConfigError, match="SHA-256"):
         LinuxHostAdapterConfig(canonical_problem_sha256="0" * 64)
+    for bad_slice in (0.0, -0.1, 1.5, float("nan"), True):
+        with pytest.raises(DualChannelObserverConfigError, match="poll_slice_seconds"):
+            LinuxHostAdapterConfig(poll_slice_seconds=bad_slice)  # type: ignore[arg-type]
 
 
 def test_h02_positive_dual_channel_end_to_end_via_observer() -> None:
@@ -1136,3 +1146,193 @@ def test_h13_static_ast_guards_no_forbidden_primitives_and_honest_summary() -> N
     assert summary["real_os_dual_channel_status"] == REAL_OS_DUAL_CHANNEL_STATUS
     assert summary["stage1a_real_host_status"] == STAGE1A_REAL_HOST_STATUS
     assert summary["real_hard_kill_cleanup_status"] == REAL_HARD_KILL_CLEANUP_STATUS
+    assert summary["dbus_transport_status"] == DBUS_TRANSPORT_STATUS == "TRANSPORT_NOT_IMPLEMENTED"
+    assert summary["host_test_readiness_status"] == HOST_TEST_READINESS_STATUS == "HOST_TEST_BLOCKED"
+
+
+def test_h14_unified_wall_clock_deadline_no_serial_double_budget() -> None:
+    """H14 (S2O-04): Cgroup ve D-Bus tek 6.0s duvar saati bütçesini paylaşır; seri 6s+6s yapılmaz."""
+    lock = _sample_lock()
+
+    class _ClockAdvancingSyscalls(_FakeLinuxSyscallOps):
+        def __init__(self, *, step_on_poll: float) -> None:
+            super().__init__(
+                pread_seq=[b"populated 1\nfrozen 0\n", b"populated 1\nfrozen 0\n"],
+                poll_seq=[0],
+            )
+            self.step_on_poll = step_on_poll
+            self.now = 100.0
+
+        def monotonic(self) -> float:
+            return self.now
+
+        def poll_fd(self, fd: int, event_mask: int, timeout_ms: int) -> int:
+            self.poll_calls.append((fd, event_mask, timeout_ms))
+            # Her poll dilimi saati ileri taşır (ör. 1.5s) — tek 6.0s pencereyi doldurur
+            self.now = round(self.now + self.step_on_poll, 6)
+            return 0
+
+    class _RecordingDbusTransport(_FakeSystemdDbusTransport):
+        def __init__(self) -> None:
+            super().__init__(pump_batches=[])
+            self.pump_timeouts: List[float] = []
+
+        def pump_events(self, timeout_seconds: float) -> Sequence[RawDbusSignal]:
+            self.pump_timeouts.append(timeout_seconds)
+            return ()
+
+    syscalls = _ClockAdvancingSyscalls(step_on_poll=1.5)
+    dbus = _RecordingDbusTransport()
+    cfg = LinuxHostAdapterConfig(
+        enabled=True,
+        allow_real_os_calls=False,
+        authorization=_sample_auth(lock),
+        poll_slice_seconds=0.05,
+    )
+    adapter = LinuxHostDualChannelAdapter(cfg, syscall_ops=syscalls, dbus_transport=dbus)
+    report = DualChannelCleanupObserver(_observer_config(), backend=adapter).observe_controlled_stop(
+        lock
+    )
+
+    assert report.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert report.reason == REASON_RESIDUAL_DESCENDANTS_ALIVE
+
+    # 1) Hiçbir poll_fd çağrısı 50ms dilimini (ve asla 6000ms tam pencereyi) aşmamalı
+    assert len(syscalls.poll_calls) == 4  # 4 * 1.5s = 6.0s tek bütçe
+    assert all(0 < timeout_ms <= 50 for _, _, timeout_ms in syscalls.poll_calls)
+
+    # 2) Toplam duvar saati bütçesi tek pencere (6.0s) ile sınırlıdır (seri 12.0s yok)
+    assert syscalls.now == pytest.approx(106.0)
+
+    # 3) Bütçe tükendikten sonraki son D-Bus tahliyesi yeni 6.0s pencere açmaz (timeout == 0.0)
+    assert len(dbus.pump_timeouts) >= 2
+    assert dbus.pump_timeouts[0] == 0.0  # İlk poll öncesi anlık tahliye
+    assert dbus.pump_timeouts[-1] == 0.0  # Bütçe dolduktan sonra yalnızca non-blocking tahliye
+    assert sum(dbus.pump_timeouts) <= 0.05
+
+
+def test_h15_fast_unit_removed_race_and_concurrent_callback_buffer() -> None:
+    """H15 (S2O-04): Hızlı UnitRemoved yarışı dönüşümlü pompa ve eşzamanlı callback ile kaçırılmaz."""
+    lock = _sample_lock()
+
+    # 15a. Zaman yarışı mock'u: 1. cgroup poll'dan sonra 2. poll'dan önce D-Bus pompalanmazsa
+    #      hızlı UnitRemoved sinyalleri düşürülür (seri poll->collect olsaydı kaybolurdu).
+    race_state = {"poll_count": 0, "dropped": False, "delivered": False}
+
+    class _RaceSyscalls(_FakeLinuxSyscallOps):
+        def __init__(self) -> None:
+            super().__init__(
+                pread_seq=[
+                    b"populated 1\nfrozen 0\n",  # initial
+                    b"populated 1\nfrozen 0\n",  # 1. poll wakeup
+                    b"populated 0\nfrozen 0\n",  # 2. poll wakeup
+                ],
+                poll_seq=[POLLPRI_MASK, POLLPRI_MASK],
+            )
+
+        def poll_fd(self, fd: int, event_mask: int, timeout_ms: int) -> int:
+            race_state["poll_count"] += 1
+            if race_state["poll_count"] >= 2 and not race_state["delivered"]:
+                race_state["dropped"] = True
+            return super().poll_fd(fd, event_mask, timeout_ms)
+
+    class _RaceDbusTransport(_FakeSystemdDbusTransport):
+        def pump_events(self, timeout_seconds: float) -> Sequence[RawDbusSignal]:
+            # Sinyaller 1. cgroup poll'dan hemen sonra hazır; 2. poll'dan önce pompalanmalı
+            if race_state["poll_count"] == 1 and not race_state["delivered"] and not race_state["dropped"]:
+                race_state["delivered"] = True
+                return _happy_dbus_signals(lock)
+            return ()
+
+    syscalls_race = _RaceSyscalls()
+    dbus_race = _RaceDbusTransport()
+    rep_race = DualChannelCleanupObserver(
+        _observer_config(),
+        backend=LinuxHostDualChannelAdapter(
+            _adapter_config(lock),
+            syscall_ops=syscalls_race,
+            dbus_transport=dbus_race,
+        ),
+    ).observe_controlled_stop(lock)
+
+    assert race_state["dropped"] is False
+    assert race_state["delivered"] is True
+    assert rep_race.outcome == OUTCOME_CLEANUP_VERIFIED_MOCK
+    assert rep_race.unit_removed_observed is True
+    assert rep_race.job_removed_done_observed is True
+    assert rep_race.populated_zero_observed is True
+
+    # 15b. Eşzamanlı callback tamponu: poll_fd yürütülürken bağımsız callback üzerinden
+    #      gelen sinyaller self._lock ile güvenle tamponlanır ve korele edilir.
+    dbus_cb = _FakeSystemdDbusTransport(pump_batches=[])
+
+    class _ConcurrentCallbackSyscalls(_FakeLinuxSyscallOps):
+        def poll_fd(self, fd: int, event_mask: int, timeout_ms: int) -> int:
+            assert dbus_cb._callback is not None
+            for sig in _happy_dbus_signals(lock):
+                dbus_cb._callback(sig)
+            return super().poll_fd(fd, event_mask, timeout_ms)
+
+    rep_cb = DualChannelCleanupObserver(
+        _observer_config(),
+        backend=LinuxHostDualChannelAdapter(
+            _adapter_config(lock),
+            syscall_ops=_ConcurrentCallbackSyscalls(),
+            dbus_transport=dbus_cb,
+        ),
+    ).observe_controlled_stop(lock)
+    assert rep_cb.outcome == OUTCOME_CLEANUP_VERIFIED_MOCK
+    assert rep_cb.unit_removed_observed is True
+    assert rep_cb.job_removed_done_observed is True
+    assert rep_cb.populated_zero_observed is True
+
+
+def test_h16_s2o_01_02_03_operator_report_and_blocker_contracts() -> None:
+    """H16 (S2O-01/02/03): Operatör raporu 1A sınırlarını korur, reset-failed/|| true içermez ve blokeri beyan eder."""
+    repo_root = Path(__file__).resolve().parents[1]
+    report_path = repo_root / "docs" / "reports" / "P6_S5_S2O_LINUX_HOST_ADAPTER_NO_REAL_RUN.md"
+    text = report_path.read_text(encoding="utf-8")
+
+    # S2O-01: Tüm zorunlu Aşama 1A güvenlik sınırları ve Type=exec gerekçesi mevcut olmalı
+    for required_token in (
+        "--service-type=exec",
+        "--property=MemoryMax=64M",
+        "--property=MemorySwapMax=0",
+        "--property=TasksMax=4",
+        "--property=LimitAS=512M",
+        "--property=RuntimeMaxSec=30s",
+        "--property=TimeoutStopSec=5s",
+        "--property=KillMode=control-group",
+        "/bin/sleep 20",
+        "ZERO_TOUCH/ABORT",
+    ):
+        assert required_token in text, f"S2O-01 eksik güvenlik sınırı/kuralı: {required_token}"
+
+    # S2O-01 & S2O-02: Bash kod bloklarında '|| true' veya çalıştırılabilir 'reset-failed' kesinlikle olmamalı
+    in_bash = False
+    bash_lines: List[str] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```bash"):
+            in_bash = True
+            continue
+        if in_bash and stripped.startswith("```"):
+            in_bash = False
+            continue
+        if in_bash:
+            bash_lines.append(line)
+
+    bash_content = "\n".join(
+        line for line in bash_lines if not line.strip().startswith("#")
+    )
+    assert "|| true" not in bash_content, "S2O-01 ihlali: bash bloğunda '|| true' hata gizleyemez"
+    assert "reset-failed" not in bash_content, (
+        "S2O-02 ihlali: bash bloğunda yasaklı 'reset-failed' komutu bulunamaz"
+    )
+    assert "NO_MUTATION / OPERATOR_ALERT" in text
+
+    # S2O-03: Gerçek D-Bus taşıyıcısı eksikliği açık BLOCKED olarak raporlanmalı
+    assert "TRANSPORT_NOT_IMPLEMENTED" in text
+    assert "HOST_TEST_BLOCKED" in text
+    assert "TRANSPORT_NOT_IMPLEMENTED" in FULL_STATUS_BANNER
+    assert "HOST_TEST_BLOCKED" in FULL_STATUS_BANNER
