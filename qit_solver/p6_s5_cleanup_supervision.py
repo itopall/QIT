@@ -103,6 +103,7 @@ REASON_STALE_CLEANUP_REUSE_BLOCKED = "STALE_CLEANUP_REUSE_BLOCKED"
 REASON_STALE_CLEANUP_STATE_DRIFT = "STALE_CLEANUP_STATE_DRIFT_UNVERIFIED"
 REASON_LEADER_MISSING_PGID_UNVERIFIED = "LEADER_MISSING_PGID_UNVERIFIED"
 REASON_IDENTITY_PROBE_INCOMPLETE = "IDENTITY_PROBE_INCOMPLETE"
+REASON_LEADER_ALIVE_GROUP_EMPTY = "LEADER_ALIVE_GROUP_EMPTY_CONFLICT"
 
 
 # =============================================================================
@@ -838,6 +839,28 @@ class ExternalCleanupSupervisor:
 
         return (True, None, False, False)
 
+    def _check_leader_absent_for_empty_group(
+        self,
+        worker: ProcessIdentity,
+    ) -> Tuple[bool, Optional[str], bool, bool]:
+        """Boş PGID raporlandığında lider sürecin gerçekten yok olduğunu doğrular.
+
+        Lider canlı görünürken (`exists=True`) süreç grubu boş raporlanıyorsa bu
+        çelişki (snapshot yarışı, yoklama hatası veya kimlik değişimi) nedeniyle
+        `CLEANUP_VERIFIED_MOCK` üretilmez; fail-closed `CLEANUP_UNVERIFIED / STOP`
+        uygulanır.
+
+        Dönüş: `(tutarli_ve_bos_mu, hata_nedeni, pid_reused, pgid_identity_lost)`
+        """
+        ok, leader_alive, err_reason, pid_reused, pgid_lost = (
+            self._verify_worker_identity_before_signal(worker)
+        )
+        if not ok:
+            return (False, err_reason or REASON_CLEANUP_UNKNOWN, pid_reused, pgid_lost)
+        if leader_alive:
+            return (False, REASON_LEADER_ALIVE_GROUP_EMPTY, False, True)
+        return (True, None, False, False)
+
     def stop_and_cleanup(
         self,
         worker: ProcessIdentity,
@@ -852,6 +875,8 @@ class ExternalCleanupSupervisor:
           sonradan değişmişse (drift) eski PASS'i körü körüne döndürmez.
         - Lider kayıpsa ve grupta canlı üye varsa sahiplik kanıtlanamadığı için sinyal göndermeden
           fail-closed durur.
+        - Lider canlı görünürken süreç grubu boş raporlanıyorsa çelişkili gözlem nedeniyle
+          `CLEANUP_VERIFIED_MOCK` üretmez; sinyal göndermeden fail-closed STOP döner.
         - PID reuse, PGID/session_id uyumsuzluğu veya eksik yoklamada sinyal göndermeden durur.
         - Temizlik belirsizse veya torun süreç kalırsa `CLEANUP_UNVERIFIED` / `CLEANUP_FAILED` döner.
         """
@@ -916,6 +941,23 @@ class ExternalCleanupSupervisor:
                         signals_sent=prior.signals_sent,
                         escalated_to_sigkill=prior.escalated_to_sigkill,
                         residual_member_pids=tuple(m.pid for m in drift_probe.alive_members),
+                        duplicate_cleanup_calls=dup_calls,
+                        cleanup_elapsed_seconds=prior.cleanup_elapsed_seconds,
+                    )
+                    self._completed_cleanups[cache_key] = drifted
+                    return drifted
+                ok_leader_absent, cons_reason, cons_reused, cons_lost = (
+                    self._check_leader_absent_for_empty_group(worker)
+                )
+                if not ok_leader_absent:
+                    drifted = CleanupReport(
+                        cleanup_status=CLEANUP_UNVERIFIED,
+                        stop_required=True,
+                        reason=cons_reason or REASON_STALE_CLEANUP_STATE_DRIFT,
+                        signals_sent=prior.signals_sent,
+                        escalated_to_sigkill=prior.escalated_to_sigkill,
+                        pid_reused_detected=cons_reused,
+                        pgid_identity_lost=cons_lost,
                         duplicate_cleanup_calls=dup_calls,
                         cleanup_elapsed_seconds=prior.cleanup_elapsed_seconds,
                     )
@@ -986,6 +1028,16 @@ class ExternalCleanupSupervisor:
                         cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                     )
                     return self._finalize_cleanup(cache_key, report)
+                if leader_verified:
+                    report = CleanupReport(
+                        cleanup_status=CLEANUP_UNVERIFIED,
+                        stop_required=True,
+                        reason=REASON_LEADER_ALIVE_GROUP_EMPTY,
+                        signals_sent=tuple(signals_sent),
+                        pgid_identity_lost=True,
+                        cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
+                    )
+                    return self._finalize_cleanup(cache_key, report)
                 report = CleanupReport(
                     cleanup_status=CLEANUP_VERIFIED_MOCK,
                     stop_required=False,
@@ -1047,6 +1099,20 @@ class ExternalCleanupSupervisor:
                             stop_required=True,
                             reason=REASON_ESCAPED_PGID,
                             signals_sent=tuple(signals_sent),
+                            cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
+                        )
+                        return self._finalize_cleanup(cache_key, report)
+                    ok_leader_absent, cons_reason, cons_reused, cons_lost = (
+                        self._check_leader_absent_for_empty_group(worker)
+                    )
+                    if not ok_leader_absent:
+                        report = CleanupReport(
+                            cleanup_status=CLEANUP_UNVERIFIED,
+                            stop_required=True,
+                            reason=cons_reason or REASON_CLEANUP_UNKNOWN,
+                            signals_sent=tuple(signals_sent),
+                            pid_reused_detected=cons_reused,
+                            pgid_identity_lost=cons_lost,
                             cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                         )
                         return self._finalize_cleanup(cache_key, report)
@@ -1144,6 +1210,21 @@ class ExternalCleanupSupervisor:
                             reason=REASON_ESCAPED_PGID,
                             signals_sent=tuple(signals_sent),
                             escalated_to_sigkill=True,
+                            cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
+                        )
+                        return self._finalize_cleanup(cache_key, report)
+                    ok_leader_absent, cons_reason, cons_reused, cons_lost = (
+                        self._check_leader_absent_for_empty_group(worker)
+                    )
+                    if not ok_leader_absent:
+                        report = CleanupReport(
+                            cleanup_status=CLEANUP_UNVERIFIED,
+                            stop_required=True,
+                            reason=cons_reason or REASON_CLEANUP_UNKNOWN,
+                            signals_sent=tuple(signals_sent),
+                            escalated_to_sigkill=True,
+                            pid_reused_detected=cons_reused,
+                            pgid_identity_lost=cons_lost,
                             cleanup_elapsed_seconds=round(self.clock.now() - t_start, 9),
                         )
                         return self._finalize_cleanup(cache_key, report)
