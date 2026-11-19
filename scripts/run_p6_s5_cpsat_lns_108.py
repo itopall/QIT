@@ -584,7 +584,11 @@ def parse_solve_response(
             "primary_measurement_client": "NOT_RUN (blocked by previous failure)",
             "http_latency_source": "none (blocked execution)",
             "solver_time_source": "none (blocked execution)",
-            "memory_source": "RLIMIT_AS 512 MiB enforced; marked NOT_MEASURED",
+            "memory_source": (
+                "NOT_MEASURED (mock/synthetic mode; no isolated subprocess)"
+                if is_mock
+                else "RLIMIT_AS 512 MiB enforced; marked NOT_MEASURED"
+            ),
         }
 
     if response_status == 200:
@@ -674,6 +678,11 @@ def parse_solve_response(
         if is_mock
         else "evidence.solver_wall_seconds from isolated Linux subprocess"
     )
+    memory_source_desc = (
+        "NOT_MEASURED (mock/synthetic mode; no isolated subprocess)"
+        if is_mock
+        else "RLIMIT_AS 512 MiB enforced; HTTP response schema does not include RSS, marked NOT_MEASURED"
+    )
 
     return {
         "problem_id": prob_id,
@@ -702,7 +711,7 @@ def parse_solve_response(
         "primary_measurement_client": client_desc,
         "http_latency_source": http_source_desc,
         "solver_time_source": solver_source_desc,
-        "memory_source": "RLIMIT_AS 512 MiB enforced; HTTP response schema does not include RSS, marked NOT_MEASURED",
+        "memory_source": memory_source_desc,
     }
 
 
@@ -789,6 +798,14 @@ def run_108_benchmark(
     total_runs = len(matrix)
 
     records: List[Dict[str, Any]] = []
+    # P6S3-01: Enjekte edilen http_post_fn gerçek ağ/Uvicorn kanıtı üretmez; sentetik/mock sınıflandırılır.
+    is_injected_http = (not mock) and (http_post_fn is not None)
+    is_synthetic_run = bool(mock or is_injected_http)
+    evidence_provenance = (
+        "SYNTHETIC_MOCK"
+        if mock
+        else ("INJECTED_HTTP_POST_MOCK" if is_injected_http else "REAL_UVICORN_HTTP")
+    )
 
     if mock:
         for idx, item in enumerate(matrix, start=1):
@@ -808,7 +825,7 @@ def run_108_benchmark(
             if progress_callback:
                 progress_callback(idx, total_runs, rec)
     else:
-        # Gerçek yürütme yolu (HTTP Uvicorn)
+        # Yürütme yolu (gerçek HTTP Uvicorn veya enjekte edilen sentetik http_post_fn)
         post_fn = http_post_fn or http_post_solve_request
 
         if server_url is None and http_post_fn is None:
@@ -833,7 +850,7 @@ def run_108_benchmark(
                         latency_ms=None,
                         timed_out=False,
                         error_code="UVICORN_STARTUP_FAILED",
-                        is_mock=False,
+                        is_mock=is_synthetic_run,
                         is_blocked=True,
                     )
                     rec["run_index"] = idx
@@ -859,7 +876,7 @@ def run_108_benchmark(
                             latency_ms=None,
                             timed_out=False,
                             error_code="BLOCKED_BY_PREVIOUS_FAILURE",
-                            is_mock=False,
+                            is_mock=is_synthetic_run,
                             is_blocked=True,
                         )
                     else:
@@ -882,7 +899,7 @@ def run_108_benchmark(
                             latency_ms=lat_ms,
                             timed_out=timed_out,
                             error_code=err_code,
-                            is_mock=False,
+                            is_mock=is_synthetic_run,
                         )
                         if not rec["is_feasible"] or rec["validation_status"] != "VALID" or rec["status_code"] != 200:
                             if stop_on_scale_failure and not scale_blocked:
@@ -894,8 +911,8 @@ def run_108_benchmark(
                     if progress_callback:
                         progress_callback(idx, total_runs, rec)
 
-    # S2B-04: Gerçek ağ ve yürütme durumuna göre statü ve kanıt sınıfı ayrımı
-    if mock:
+    # S2B-04 & P6S3-01: Gerçek ağ vs sentetik/enjekte yürütme durumuna göre statü ve kanıt sınıfı ayrımı
+    if is_synthetic_run:
         has_failure = any(not r.get("is_feasible") or r.get("validation_status") != "VALID" for r in records)
         meta_status = "MOCK_FAIL" if has_failure else "MOCK_VERIFIED"
         ev_class = SYNTHETIC_MOCK_EVIDENCE_CLASS
@@ -922,12 +939,37 @@ def run_108_benchmark(
             meta_status = "FAIL"
             ev_class = REAL_NETWORK_FAILURE_CLASS
 
+    # P6S3-02: Tamamlanma statüsü (COMPLETED/MOCK_VERIFIED) ile optimalite kanıtını (PROVEN_OPTIMAL vs FEASIBLE) ayır
+    outcome_summary = {
+        "proven_optimal_count": sum(
+            1 for r in records if r.get("result_class") == RESULT_CLASS_PROVEN_OPTIMAL
+        ),
+        "cpsat_feasible_unproven_count": sum(
+            1
+            for r in records
+            if r.get("solver") == CP_SAT_SOLVER_ID and r.get("result_class") == RESULT_CLASS_FEASIBLE
+        ),
+        "lns_feasible_count": sum(
+            1
+            for r in records
+            if r.get("solver") == ADAPTIVE_LNS_MATCHED_SOLVER_ID
+            and r.get("result_class") == RESULT_CLASS_FEASIBLE
+        ),
+        "failed_or_not_run_count": sum(
+            1
+            for r in records
+            if r.get("result_class") not in (RESULT_CLASS_PROVEN_OPTIMAL, RESULT_CLASS_FEASIBLE)
+        ),
+    }
+
     return {
         "metadata": {
             "experiment_id": "P6_S5_S2_CPSAT_ADAPTIVE_LNS_108_RUNS",
             "protocol": "P6/S5/S2 Controlled Scale Benchmark",
             "status": meta_status,
             "evidence_class": ev_class,
+            "evidence_provenance": evidence_provenance,
+            "outcome_summary": outcome_summary,
             "scales": list(P6_S5_S2_SCALES),
             "difficulty_profiles": list(P6_S5_S2_PROFILES),
             "instance_seeds": list(P6_S5_S2_INSTANCE_SEEDS),
@@ -937,7 +979,7 @@ def run_108_benchmark(
             "total_runs": len(records),
             "time_limit_sec": time_limit,
             "memory_limit": "512 MiB RLIMIT_AS",
-            "is_mock": mock,
+            "is_mock": is_synthetic_run,
             "instances": {
                 k: {
                     "problem_id": v["problem_id"],
@@ -1139,17 +1181,43 @@ def validate_108_matrix_integrity(
         if len(p_runs) != 4:
             structural_errors.append(f"Problem {pid} için beklenen 4 koşu (2 tohum x 2 çözücü), bulunan: {len(p_runs)}")
 
-    # S2B-04: Metadata evidence_class ve status tutarlılık denetimi
-    if not is_mock and failed_runs:
+    # S2B-04 & P6S3-01: Metadata evidence_class, evidence_provenance ve status tutarlılık denetimi
+    if is_mock:
         if metadata.get("evidence_class") == REAL_NETWORK_EVIDENCE_CLASS:
             structural_errors.append(
-                f"Tutarsız kanıt sınıfı: {len(failed_runs)} başarısız koşu varken metadata "
+                f"P6S3-01 sahte kanıt yükseltme ihlali: is_mock=True iken metadata "
                 f"evidence_class={REAL_NETWORK_EVIDENCE_CLASS} olamaz!"
             )
         if metadata.get("status") == "COMPLETED":
             structural_errors.append(
-                f"Tutarsız durum: {len(failed_runs)} başarısız koşu varken metadata status=COMPLETED olamaz!"
+                "P6S3-01 sahte kanıt yükseltme ihlali: is_mock=True iken metadata status=COMPLETED olamaz!"
             )
+        if any(r.get("evidence_class") == REAL_NETWORK_EVIDENCE_CLASS for r in records):
+            structural_errors.append(
+                f"P6S3-01 sahte kanıt yükseltme ihlali: is_mock=True iken kayıtlarda "
+                f"evidence_class={REAL_NETWORK_EVIDENCE_CLASS} bulunamaz!"
+            )
+    else:
+        if metadata.get("evidence_provenance") == "INJECTED_HTTP_POST_MOCK":
+            structural_errors.append(
+                "P6S3-01 sahte kanıt yükseltme ihlali: INJECTED_HTTP_POST_MOCK kaynağı "
+                "gerçek ağ kanıtı (is_mock=False) olarak sınıflandırılamaz!"
+            )
+        if any(r.get("evidence_class") == SYNTHETIC_MOCK_EVIDENCE_CLASS for r in records):
+            structural_errors.append(
+                f"P6S3-01 sahte kanıt yükseltme ihlali: is_mock=False iken kayıtlarda "
+                f"evidence_class={SYNTHETIC_MOCK_EVIDENCE_CLASS} bulunamaz!"
+            )
+        if failed_runs:
+            if metadata.get("evidence_class") == REAL_NETWORK_EVIDENCE_CLASS:
+                structural_errors.append(
+                    f"Tutarsız kanıt sınıfı: {len(failed_runs)} başarısız koşu varken metadata "
+                    f"evidence_class={REAL_NETWORK_EVIDENCE_CLASS} olamaz!"
+                )
+            if metadata.get("status") == "COMPLETED":
+                structural_errors.append(
+                    f"Tutarsız durum: {len(failed_runs)} başarısız koşu varken metadata status=COMPLETED olamaz!"
+                )
 
     # Genel Hatalar ve Statü Belirleme
     if require_execution_success:
@@ -1326,12 +1394,38 @@ def save_108_reports(
 
         f.write(f"- **Durum:** {metadata.get('status')}\n")
         f.write(f"- **Kanıt Sınıfı:** {metadata.get('evidence_class', 'UNKNOWN')}\n")
+        f.write(f"- **Kanıt Kaynağı (Provenance):** {metadata.get('evidence_provenance', 'UNKNOWN')}\n")
         f.write(f"- **Toplam Koşu:** {len(records)}\n")
         f.write(f"- **Tekil Örnek Sayısı:** {metadata.get('total_instances')}\n")
         f.write(f"- **Ölçekler:** {metadata.get('scales')}\n")
         f.write(f"- **Profiller:** {metadata.get('difficulty_profiles')}\n")
         f.write(f"- **Problem Tohumları:** {metadata.get('instance_seeds')}\n")
         f.write(f"- **Çözücü Tohumları:** {metadata.get('solver_seeds')}\n\n")
+
+        # P6S3-02: Tamamlanma statüsü ile optimalite kanıtı ayrımı
+        proven_opt_cnt = sum(1 for r in records if r.get("result_class") == RESULT_CLASS_PROVEN_OPTIMAL)
+        cpsat_feas_cnt = sum(
+            1
+            for r in records
+            if r.get("solver") == CP_SAT_SOLVER_ID and r.get("result_class") == RESULT_CLASS_FEASIBLE
+        )
+        lns_feas_cnt = sum(
+            1
+            for r in records
+            if r.get("solver") == ADAPTIVE_LNS_MATCHED_SOLVER_ID
+            and r.get("result_class") == RESULT_CLASS_FEASIBLE
+        )
+        failed_cnt = len(records) - (proven_opt_cnt + cpsat_feas_cnt + lns_feas_cnt)
+        f.write("## Sonuç Kalite Sınıflandırması (Optimalite Kanıtı Ayrımı)\n\n")
+        f.write(f"- **CP-SAT `PROVEN_OPTIMAL_RESULT` (kanıtlı optimum):** {proven_opt_cnt}\n")
+        f.write(f"- **CP-SAT `FEASIBLE_RESULT` (kanıtsız olurlu — optimum referansı DEĞİL):** {cpsat_feas_cnt}\n")
+        f.write(f"- **Adaptive LNS `FEASIBLE_RESULT` (sezgisel — asla `PROVEN_OPTIMAL` değil):** {lns_feas_cnt}\n")
+        f.write(f"- **Başarısız / Çalıştırılmadı (`FAILED_RESULT` / `NOT_RUN`):** {failed_cnt}\n")
+        f.write(
+            "- **Not:** `status=COMPLETED` veya `MOCK_VERIFIED` tüm koşuların geçerli tamamlandığını belirtir; "
+            "`FEASIBLE_RESULT` kayıtları optimalite kanıtı (`PROVEN_OPTIMAL`) sayılmaz ve ayrı raporlanır.\n\n"
+        )
+
         f.write("## Örnek Özeti\n\n")
         f.write("| Problem ID | Ölçek | Profil | Tohum | SHA-256 (ilk 12) |\n")
         f.write("|---|---|---|---|---|\n")
