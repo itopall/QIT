@@ -70,19 +70,19 @@ class Stage1ACoordinator:
             if isinstance(self.backend, HarnessMockBridge):
                 self.backend.run_integrated(identity, self.ledger.inspect())
                 result = CoordinationResult("MOCK_DUAL_CHANNEL_VERIFIED", "MOCK_ONLY")
-                return result
-            self.backend.launch_once(identity)
-            barrier = self.backend.barrier(identity)
-            if barrier.identity != identity:
-                raise ContractBlocked("IDENTITY_DRIFT")
-            validate_before_stop(barrier)
-            self.backend.stop_once(barrier)
-            validate_completion(self.backend.completion(barrier), barrier.ownership)
-            # Evidence must be complete and closed before contract success is reported.
-            manifest, artifacts = self.backend.evidence(barrier)
-            validate_evidence_manifest(manifest, artifacts, barrier.ownership,
-                                       self.ledger.inspect(), identity)
-            result = CoordinationResult("MOCK_CONTRACT_VERIFIED", "CONTRACT_ONLY_NOT_INTEGRATED")
+            else:
+                self.backend.launch_once(identity)
+                barrier = self.backend.barrier(identity)
+                if barrier.identity != identity:
+                    raise ContractBlocked("IDENTITY_DRIFT")
+                validate_before_stop(barrier)
+                self.backend.stop_once(barrier)
+                validate_completion(self.backend.completion(barrier), barrier.ownership)
+                # Evidence must be complete and closed before contract success is reported.
+                manifest, artifacts = self.backend.evidence(barrier)
+                validate_evidence_manifest(manifest, artifacts, barrier.ownership,
+                                           self.ledger.inspect(), identity)
+                result = CoordinationResult("MOCK_CONTRACT_VERIFIED", "CONTRACT_ONLY_NOT_INTEGRATED")
         except Exception as exc:
             result = CoordinationResult("UNKNOWN" if launched else "ABORT",
                                         f"{'UNIT_MAY_EXIST / OPERATOR_ALERT: ' if launched else ''}{type(exc).__name__}:{exc}",
