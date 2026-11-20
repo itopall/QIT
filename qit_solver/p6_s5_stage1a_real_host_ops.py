@@ -1,0 +1,123 @@
+"""Inactive Ubuntu host API for Stage 1A (Issue #236).
+
+This module is deliberately not wired to the mock harness or product execution.
+The fixed per-UID ledger is a prerequisite for a later, separately approved live
+coordinator. No live ledger bootstrap or claim is implemented here.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+import pwd
+from pathlib import Path
+import subprocess
+import time
+from typing import Callable, Optional, Protocol, Sequence
+
+from qit_solver.p6_s5_stage1a_contract import OperationIdentity
+from qit_solver.p6_s5_stage1a_harness import Stage1AResourceProfile
+
+
+class RealHostBlocked(RuntimeError):
+    """No mutation is permitted; operator intervention may be required."""
+
+
+@dataclass(frozen=True)
+class HumanOperationApproval:
+    approval_id: str
+    operation_id: str
+    unit_name: str
+    uid: int
+    expires_monotonic: float
+    explicit_real_host_approval: bool = False
+
+
+@dataclass(frozen=True)
+class HostResult:
+    status: str
+    detail: str
+    unit_may_exist: bool = False
+    evidence_class: str = "REAL_OS_UNVERIFIED"
+    slot_release: str = "NO_SLOT_RELEASE"
+
+
+class CommandRunner(Protocol):
+    def run(self, argv: Sequence[str]) -> str: ...
+
+
+class SubprocessCommandRunner:
+    """Real command API; never constructed by the default adapter."""
+
+    def run(self, argv: Sequence[str]) -> str:
+        completed = subprocess.run(tuple(argv), check=True, capture_output=True,
+                                   text=True, timeout=5, shell=False)
+        return completed.stdout.strip()
+
+
+class Stage1ARealHostOps:
+    """Separate, opt-in host command boundary with a single operation identity.
+
+    The fixed ledger path cannot be supplied by a caller or evidence directory.
+    An absent, mismatched, or corrupt ledger blocks launch. This issue does not
+    implement the irreversible real ledger claim, so even a valid record is
+    inspection-only; a later reviewed coordinator must provide that claim.
+    """
+
+    def __init__(self, *, runner: Optional[CommandRunner] = None,
+                 enabled: bool = False, approval: Optional[HumanOperationApproval] = None,
+                 uid_fn: Callable[[], int] = os.getuid,
+                 monotonic_fn: Callable[[], float] = time.monotonic):
+        self._runner = runner
+        self.enabled = enabled
+        self.approval = approval
+        self._uid_fn = uid_fn
+        self._monotonic = monotonic_fn
+        self._attempted = False
+
+    @staticmethod
+    def fixed_ledger_root(uid: int) -> Path:
+        if isinstance(uid, bool) or not isinstance(uid, int) or uid < 0:
+            raise RealHostBlocked("invalid UID")
+        return Path(pwd.getpwuid(uid).pw_dir) / ".local/state/qit/stage1a-once"
+
+    def _authorize(self, identity: OperationIdentity) -> None:
+        if self._attempted:
+            raise RealHostBlocked("SINGLE_SHOT_ALREADY_ATTEMPTED")
+        if not self.enabled or self._runner is None:
+            raise RealHostBlocked("NO_MUTATION: adapter disabled")
+        approval = self.approval
+        if (approval is None or not approval.explicit_real_host_approval or
+                not approval.approval_id or approval.operation_id != identity.operation_id or
+                approval.unit_name != identity.unit_name or approval.uid != identity.uid or
+                identity.uid != self._uid_fn() or
+                approval.expires_monotonic <= self._monotonic()):
+            raise RealHostBlocked("NO_MUTATION: missing, mismatched or expired human approval")
+
+    def readonly_preflight(self, identity: OperationIdentity) -> HostResult:
+        self._authorize(identity)
+        assert self._runner is not None
+        try:
+            state = self._runner.run(("systemctl", "--user", "is-system-running"))
+            fs = self._runner.run(("stat", "-fc", "%T", "/sys/fs/cgroup"))
+            controllers = self._runner.run(("cat", "/sys/fs/cgroup/cgroup.controllers"))
+            load = self._runner.run(("systemctl", "--user", "show", identity.unit_name,
+                                     "--property=LoadState", "--value"))
+            units = self._runner.run(("systemctl", "--user", "list-units", "--all",
+                                      "--plain", "--no-legend", "qit-stage1a-*.service"))
+        except Exception as exc:
+            return HostResult("ABORT", f"PREFLIGHT_ERROR:{type(exc).__name__}")
+        if (state != "running" or fs != "cgroup2fs" or
+                not {"memory", "pids"}.issubset(controllers.split()) or
+                load != "not-found" or units.strip()):
+            return HostResult("ABORT", "PREFLIGHT_MISMATCH")
+        return HostResult("PREFLIGHT_OK", "READ_ONLY")
+
+    def launch(self, identity: OperationIdentity) -> HostResult:
+        """No live launch until a durable host-wide ledger claim is reviewed."""
+        self._authorize(identity)
+        self._attempted = True
+        raise RealHostBlocked("ABORT: real global ledger claim unavailable; NO_MUTATION")
+
+    @staticmethod
+    def planned_argv(identity: OperationIdentity) -> tuple[str, ...]:
+        return Stage1AResourceProfile().build_systemd_run_argv(identity.unit_name)
