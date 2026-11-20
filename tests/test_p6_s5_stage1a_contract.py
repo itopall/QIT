@@ -19,7 +19,7 @@ from qit_solver.p6_s5_dual_channel_observer import DualChannelObserverConfigErro
 def ledger(tmp_path):
     root = tmp_path / "ledger"
     root.mkdir(mode=0o700)
-    item = GlobalOperationLedger(root, os.getuid())
+    item = GlobalOperationLedger(root, os.getuid(), canonical_root=root)
     item.bootstrap_for_mock_test()
     return item
 
@@ -31,7 +31,7 @@ def test_global_claim_race_and_evidence_dirs(tmp_path):
     (tmp_path / "evidence-b").mkdir()
     def claim(_):
         try:
-            GlobalOperationLedger(item.root, os.getuid()).claim_once_for_mock_test(identity)
+            GlobalOperationLedger(item.root, os.getuid(), canonical_root=item.root).claim_once_for_mock_test(identity)
             return True
         except ContractBlocked:
             return False
@@ -47,7 +47,7 @@ def test_global_claim_race_and_evidence_dirs(tmp_path):
 def test_missing_partial_and_unsafe_ledger_fail_closed(tmp_path):
     root = tmp_path / "ledger"
     root.mkdir(mode=0o700)
-    item = GlobalOperationLedger(root, os.getuid())
+    item = GlobalOperationLedger(root, os.getuid(), canonical_root=root)
     identity = OperationIdentity("op1", "qit-stage1a.service", os.getuid())
     with pytest.raises(ContractBlocked):
         item.claim_once_for_mock_test(identity)
@@ -62,6 +62,24 @@ def test_missing_partial_and_unsafe_ledger_fail_closed(tmp_path):
     (root / "stage1a-once.json").chmod(0o644)
     with pytest.raises(ContractBlocked):
         item.inspect()
+
+
+def test_canonical_ledger_root_configuration_boundary(tmp_path):
+    first_root, second_root = tmp_path / "first", tmp_path / "second"
+    first_root.mkdir(mode=0o700)
+    second_root.mkdir(mode=0o700)
+    identity = OperationIdentity("op1", "qit-stage1a.service", os.getuid())
+    first = GlobalOperationLedger(first_root, os.getuid(), canonical_root=first_root)
+    first.bootstrap_for_mock_test()
+    first.claim_once_for_mock_test(identity)
+    with pytest.raises(ContractBlocked, match="pinned canonical root"):
+        GlobalOperationLedger(second_root, os.getuid(), canonical_root=first_root)
+    # A different operator configuration can still create a second claim.
+    # Thus uniqueness is conditional on an immutable, trusted root setting.
+    second = GlobalOperationLedger(second_root, os.getuid(), canonical_root=second_root)
+    second.bootstrap_for_mock_test()
+    second.claim_once_for_mock_test(identity)
+    assert first.inspect() == second.inspect()
 
 
 def valid_barrier():

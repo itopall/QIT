@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import ast
 from collections import deque
+from dataclasses import replace
 import errno
+import hashlib
 import json
 import os
 import stat
@@ -30,6 +32,11 @@ from qit_solver.p6_s5_dual_channel_observer import (
     REASON_PID_REUSED_ABORT,
     REASON_PRE_STOP_NOT_POPULATED,
     REASON_STOP_JOB_UNVERIFIED,
+)
+from qit_solver.p6_s5_dual_channel_observer import UnitOwnershipLock
+from qit_solver.p6_s5_stage1a_contract import (
+    ContractBlocked, EvidenceManifest, OperationIdentity, REQUIRED_ARTIFACTS,
+    validate_evidence_manifest,
 )
 from qit_solver.p6_s5_linux_host_adapter import (
     FdStatIdentity,
@@ -698,6 +705,69 @@ def test_synthetic_mock_pass_writes_all_evidence_files_and_marks_mock_only(tmp_p
     assert s_ops.fd_closed is True
     assert d_wire.close_calls == 1
     assert h_ops.close_calls == 1
+
+
+def test_contract_consumes_harness_written_mock_artifacts(tmp_path: Path) -> None:
+    harness, _, _, _ = _build_harness(tmp_path)
+    report = harness.run_once()
+    assert report.outcome == OUTCOME_STAGE1A_MOCK_PASS
+    assert report.close_errors == report.write_errors == ()
+    evidence_dir = tmp_path / "stage1a_evid"
+    artifacts = {name: (evidence_dir / name).read_bytes() for name in report.evidence_files}
+    assert REQUIRED_ARTIFACTS <= artifacts.keys()
+    fields = dict(line.split("=", 1) for line in artifacts[EVIDENCE_OWNERSHIP_LOCK].decode().splitlines())
+    identity = OperationIdentity(report.operation_id, report.unit_name, int(fields["UID"]))
+    lock = UnitOwnershipLock(fields["UNIT_NAME"], fields["INVOCATION_ID"], fields["CONTROL_GROUP"],
+                             int(fields["UID"]), int(fields["LEADER_PID"]), int(fields["LEADER_PGID"]),
+                             int(fields["LEADER_SID"]), int(fields["LEADER_STARTTIME_TICKS"]))
+    claim = {"version": 1, "operation_id": identity.operation_id, "unit_name": identity.unit_name,
+             "uid": identity.uid, "state": "CLAIMED_NO_RETRY"}
+
+    def manifest_for(files: Dict[str, bytes], **overrides: Any) -> EvidenceManifest:
+        values = dict(identity=identity, invocation_id=lock.invocation_id, evidence_class="MOCK_ONLY",
+                      artifacts_sha256={name: hashlib.sha256(data).hexdigest() for name, data in files.items()},
+                      write_complete=True, close_complete=True)
+        values.update(overrides)
+        return EvidenceManifest(**values)
+
+    manifest = manifest_for(artifacts)
+    validate_evidence_manifest(manifest, artifacts, lock, claim, identity)
+    for key, value in (("OPERATION_ID", "other-op"), ("UNIT_NAME", "other.service"),
+                       ("UID", "999999"), ("INVOCATION_ID", "other-invocation"),
+                       ("OPERATION_ID", "")):
+        changed = dict(artifacts)
+        changed[EVIDENCE_OWNERSHIP_LOCK] = artifacts[EVIDENCE_OWNERSHIP_LOCK].replace(
+            f"{key}={fields[key]}\n".encode(), f"{key}={value}\n".encode())
+        with pytest.raises(ContractBlocked):
+            validate_evidence_manifest(manifest_for(changed), changed, lock, claim, identity)
+    duplicate = dict(artifacts)
+    duplicate[EVIDENCE_OWNERSHIP_LOCK] += f"OPERATION_ID={identity.operation_id}\n".encode()
+    with pytest.raises(ContractBlocked):
+        validate_evidence_manifest(manifest_for(duplicate), duplicate, lock, claim, identity)
+    missing = dict(artifacts)
+    del missing[EVIDENCE_DBUS_EVENTS]
+    with pytest.raises(ContractBlocked):
+        validate_evidence_manifest(manifest_for(missing), missing, lock, claim, identity)
+    corrupt_hashes = dict(manifest.artifacts_sha256)
+    corrupt_hashes[EVIDENCE_DBUS_EVENTS] = "0" * 64
+    with pytest.raises(ContractBlocked):
+        validate_evidence_manifest(replace(manifest, artifacts_sha256=corrupt_hashes),
+                                   artifacts, lock, claim, identity)
+    with pytest.raises(ContractBlocked):
+        validate_evidence_manifest(replace(manifest, close_complete=False), artifacts, lock, claim, identity)
+
+    class CloseErrorWriter(Stage1AEvidenceWriter):
+        def close(self) -> None:
+            super().close()
+            raise OSError(errno.EIO, "mock close failure")
+
+    failed_root = tmp_path / "failed-close"
+    failed_writer = CloseErrorWriter(failed_root / "stage1a_evid")
+    failed_harness, _, _, _ = _build_harness(failed_root, evidence_writer=failed_writer)
+    failed_report = failed_harness.run_once()
+    assert failed_report.outcome == OUTCOME_STAGE1A_STOPPED_FAIL_CLOSED
+    assert failed_report.close_errors
+    assert not (failed_root / "stage1a_evid" / EVIDENCE_OBSERVER_REPORT).exists()
 
 
 # =============================================================================

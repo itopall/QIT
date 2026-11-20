@@ -16,8 +16,14 @@ Kullanıcı kapsamlı ledger kökü operatör tarafından önceden hazırlanmı�
 
 ## İnceleme #7034063353 sonrası sınırlar
 
-**GLOBAL_ONE_TEST_PER_UID_FOREVER:** UID başına tek kalıcı deneme vardır. Aynı işlem tekrarı, farklı `operation_id` ile aynı unit ve farklı unit için işlem engellenir. Bu bilinçli tek test kapısıdır; farklı unit'lerde bağımsız deneme desteklenmez. Gerçek host ledger kökünün oluşturulması kapsam dışıdır.
+**GLOBAL_ONE_TEST_PER_UID_FOREVER:** Aynı kanonik ledger kökü içinde UID başına tek kalıcı deneme vardır. Aynı işlem tekrarı, farklı `operation_id` ile aynı unit ve farklı unit için işlem engellenir. Bu bilinçli tek test kapısıdır; farklı unit'lerde bağımsız deneme desteklenmez. Gerçek host ledger kökünün oluşturulması kapsam dışıdır.
 
 `validate_before_stop` yalnız verilen snapshot'ları saf biçimde karşılaştırır: kanonik `cgroup2fs`, UID ile tam kullanıcı cgroup yolu ve kilitli lider PID/PGID/SID/starttime ile ayrı `pre_stop_ownership` snapshot'ı eşleşmelidir. Bu modül `/proc` okumaz ve canlı stop öncesi tekrar okumayı gerçekleştirmez; gelecekteki host entegrasyonu bu snapshot'ı taze okumalardan üretmelidir.
 
 Kanıt doğrulayıcı claim, manifest ve beklenen `OperationIdentity` eşitliğini ve `ownership_lock.env` içindeki işlem, unit, UID, InvocationID, cgroup ve lider kimliğini denetler. Hash ve bu bağ yalnız verilen mock baytların tutarlılığını kanıtlar; gerçek host kaynağını doğrulamaz. `MOCK_ONLY` gerçek `STAGE1A_PASS` değildir.
+
+## S2Q-05/06 mock entegrasyon ve ledger kökü sınırı
+
+PR #233 `Stage1ASafeHarness` mock backend'i ile `Stage1AEvidenceWriter` tarafından `tmp_path` altında gerçekten yazılan tüm sentetik dosyalar, #235 `EvidenceManifest` doğrulayıcısına SHA-256 özetleriyle verilir. Pozitif geçiş ile işlem, unit, UID ve InvocationID değişimi; eksik artefakt, bozuk hash, boş/çift alan ve başarısız kapatma negatifleri test edilir. Bunlar yalnız mock entegrasyon kanıtıdır.
+
+`GlobalOperationLedger` artık `canonical_root` bağımsız yapılandırma kimliğini zorunlu alır; seçilen kök bununla eşleşmezse engeller. `GLOBAL_ONE_TEST_PER_UID_FOREVER` yalnız **aynı UID ve değişmez, güvenilir kanonik ledger kökü içinde** sağlanır. Aynı UID için farklı bir `canonical_root` yapılandırılırsa iki bağımsız claim mümkündür; mock test bu riski açıkça gösterir. Gelecekteki canlı entegrasyon, UID başına tek kanonik kökü operatör denetiminde sabitlemeden bu tekillik garantisini veya host mutasyon iznini ileri süremez. Bu PR gerçek host kökü oluşturmaz veya işletmez.

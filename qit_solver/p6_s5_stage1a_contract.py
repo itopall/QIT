@@ -51,18 +51,22 @@ class OperationIdentity:
 
 
 class GlobalOperationLedger:
-    """GLOBAL_ONE_TEST_PER_UID_FOREVER: one claim, even for another unit.
+    """One irreversible claim per UID within the operator-pinned canonical root.
 
     Root is an operator supplied, pre-existing private directory. Bootstrap is an
     explicit test-only operation. Missing marker, partial claim, crash, retry, or
     any read/close/sync error blocks. The claim is never deleted or recycled.
+    A changed canonical_root configuration is outside this guarantee.
     """
 
-    def __init__(self, root: Path, uid: int):
+    def __init__(self, root: Path, uid: int, *, canonical_root: Path):
         self.root = Path(root)
+        canonical_root = Path(canonical_root)
         self.uid = uid
-        if not self.root.is_absolute() or ".." in self.root.parts:
-            raise ContractBlocked("ledger root must be absolute and clean")
+        if (not self.root.is_absolute() or ".." in self.root.parts
+                or not canonical_root.is_absolute() or ".." in canonical_root.parts
+                or self.root != canonical_root):
+            raise ContractBlocked("ledger root must match pinned canonical root")
         if isinstance(uid, bool) or not isinstance(uid, int) or uid != os.getuid():
             raise ContractBlocked("ledger UID must match current user")
 
