@@ -12,7 +12,9 @@ immutable limit/kimlik ve `populated 1`/READY kapısı, kilitli stop, 6 saniye
 içinde iki kanallı kapanış, zorunlu kanıt dosyalarının SHA-256 ve
 operasyon/UID/InvocationID doğrulaması. Dosyalar `Stage1AEvidenceWriter`
 ile izole test dizinine yazılıp kapatılır; ledger `inspect()` kaydı aynı
-operasyona bağlanmadan `MOCK_CLEANUP_VERIFIED` üretilemez. Claim sonrası
+operasyona bağlanmadan `MOCK_CONTRACT_VERIFIED` üretilemez. Olumlu sonuç
+`CONTRACT_ONLY_NOT_INTEGRATED / NO_SLOT_RELEASE` taşır; gerçek cleanup veya
+üretim slot serbest bırakma iddiası değildir. Claim sonrası
 veya kapanışta belirsizlik
 `UNKNOWN / UNIT_MAY_EXIST / NO_SLOT_RELEASE` verir; kör cleanup yoktur.
 Koordinatörün gözlemciyle uçtan uca bağlantısı henüz
@@ -22,7 +24,8 @@ koordinatörün olumlu `CompletionSnapshot` verisi hâlâ fake backend tarafınd
 sağlanır. Bu nedenle koordinatör sonucu gerçek çift kanal entegrasyon kanıtı
 olarak yorumlanamaz. Global kilit de yalnız mock `tmp_path` ledger içinde
 doğrulandı: `GLOBAL_HOST_CLAIM_NOT_EXECUTED/NOT_ENFORCED`. Farklı kanıt
-dizinleri ve yeniden denemeler aynı mock ledger claim'ini aşamaz; farklı
+dizinleri, yeniden denemeler ve eşzamanlı iki koordinatör aynı mock ledger
+claim'ini aşamaz; farklı
 kanonik ledger kökleri arasında host çapında kilit garanti edilmez.
 Gerçek transport, cgroup FD, servis, OS sinyali ve solver bağlantısı yoktur.
 Test sonuçları yalnız `MOCK_ONLY_AGENT_REPORTED / CI_UNVERIFIED` kapsamındadır.

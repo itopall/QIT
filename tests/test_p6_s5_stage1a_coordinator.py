@@ -1,7 +1,9 @@
 """Processless and networkless coordinator tests."""
 from dataclasses import replace
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
+from threading import Barrier
 
 import pytest
 
@@ -17,11 +19,12 @@ from test_p6_s5_stage1a_contract import valid_barrier
 class FakeBackend:
     mock_only = True
 
-    def __init__(self, barrier, *, fail=None, evidence_dir=None):
+    def __init__(self, barrier, *, fail=None, evidence_dir=None, writer_factory=Stage1AEvidenceWriter):
         self.snapshot = barrier
         self.fail = fail
         self.calls = []
         self.evidence_dir = evidence_dir
+        self.writer_factory = writer_factory
 
     def _step(self, name):
         self.calls.append(name)
@@ -51,7 +54,7 @@ class FakeBackend:
         if self.evidence_dir is None:
             raise OSError("EVIDENCE_ABSENT")
         lock = snapshot.ownership
-        writer = Stage1AEvidenceWriter(self.evidence_dir)
+        writer = self.writer_factory(self.evidence_dir)
         artifacts = {name: name.encode() for name in REQUIRED_ARTIFACTS}
         artifacts["ownership_lock.env"] = ("\n".join((
             "EVIDENCE_CLASS=MOCK_ONLY", f"OPERATION_ID={snapshot.identity.operation_id}",
@@ -60,9 +63,11 @@ class FakeBackend:
             f"LEADER_PID={lock.leader_pid}", f"LEADER_PGID={lock.leader_pgid}",
             f"LEADER_SID={lock.leader_session_id}",
             f"LEADER_STARTTIME_TICKS={lock.leader_start_time_ticks}")) + "\n").encode()
-        for name, data in artifacts.items():
-            writer.write_text(name, data.decode())
-        writer.close()
+        try:
+            for name, data in artifacts.items():
+                writer.write_text(name, data.decode())
+        finally:
+            writer.close()
         files = {name: (self.evidence_dir / name).read_bytes() for name in artifacts}
         manifest = EvidenceManifest(snapshot.identity, lock.invocation_id, "MOCK_ONLY",
                                     {name: hashlib.sha256(data).hexdigest() for name, data in files.items()},
@@ -95,8 +100,9 @@ def test_success_and_cross_instance_single_claim(tmp_path):
     item = ledger(tmp_path)
     first = FakeBackend(barrier, evidence_dir=tmp_path / "evidence-a")
     result = Stage1ACoordinator(backend=first, ledger=item, enabled=True).run_mock(barrier.identity)
-    assert result.status == "MOCK_CLEANUP_VERIFIED"
-    assert result.slot_release == "MOCK_SLOT_RELEASE"
+    assert result.status == "MOCK_CONTRACT_VERIFIED"
+    assert result.detail == "CONTRACT_ONLY_NOT_INTEGRATED"
+    assert result.slot_release == "NO_SLOT_RELEASE"
     assert first.calls == ["preflight", "launch", "barrier", "stop", "completion", "evidence", "close"]
     second = FakeBackend(barrier, evidence_dir=tmp_path / "evidence-b")
     result = Stage1ACoordinator(backend=second, ledger=item, enabled=True).run_mock(barrier.identity)
@@ -189,9 +195,70 @@ def test_evidence_dir_change_and_retry_do_not_bypass_claim(tmp_path):
     item = ledger(tmp_path)
     first = Stage1ACoordinator(backend=FakeBackend(barrier, evidence_dir=tmp_path / "first"),
                                ledger=item, enabled=True)
-    assert first.run_mock(barrier.identity).status == "MOCK_CLEANUP_VERIFIED"
+    assert first.run_mock(barrier.identity).status == "MOCK_CONTRACT_VERIFIED"
     assert first.run_mock(barrier.identity).status == "ABORT"
     second = Stage1ACoordinator(backend=FakeBackend(barrier, evidence_dir=tmp_path / "second"),
                                 ledger=item, enabled=True)
     assert second.run_mock(barrier.identity).status == "ABORT"
     assert not (tmp_path / "second").exists()
+
+
+@pytest.mark.parametrize("fault", ["write", "read", "close"])
+def test_writer_fault_closes_fd_and_blocks_contract(tmp_path, monkeypatch, fault):
+    barrier = valid_barrier()
+    captured = []
+
+    class FailingEvidenceWriter(Stage1AEvidenceWriter):
+        def write_text(self, filename, content):
+            result = super().write_text(filename, content)
+            if fault == "write":
+                raise OSError("injected write failure")
+            return result
+
+        def close(self):
+            if self._dir_fd is not None:
+                captured.append(self._dir_fd)
+            super().close()
+            if fault == "close":
+                raise OSError("injected close failure")
+
+    if fault == "read":
+        from pathlib import Path
+        original_read = Path.read_bytes
+
+        def failing_read(path):
+            if path.name == "dbus_events.jsonl":
+                raise OSError("injected read failure")
+            return original_read(path)
+
+        monkeypatch.setattr(Path, "read_bytes", failing_read)
+    backend = FakeBackend(barrier, evidence_dir=tmp_path / "fault-evidence",
+                          writer_factory=FailingEvidenceWriter)
+    result = Stage1ACoordinator(backend=backend, ledger=ledger(tmp_path), enabled=True).run_mock(barrier.identity)
+    assert result.status == "UNKNOWN" and result.slot_release == "NO_SLOT_RELEASE"
+    assert captured and backend.calls[-1] == "close"
+    for fd in captured:
+        with pytest.raises(OSError):
+            os.fstat(fd)
+
+
+def test_concurrent_coordinators_only_one_launches(tmp_path):
+    identity = valid_barrier().identity
+    item = ledger(tmp_path)
+    ready = Barrier(2)
+
+    class RacingBackend(FakeBackend):
+        def preflight(self, identity):
+            result = super().preflight(identity)
+            ready.wait(timeout=5)
+            return result
+
+    backends = [RacingBackend(valid_barrier(), evidence_dir=tmp_path / f"evidence-{n}")
+                for n in range(2)]
+    coordinators = [Stage1ACoordinator(backend=backend, ledger=item, enabled=True)
+                    for backend in backends]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda coordinator: coordinator.run_mock(identity), coordinators))
+    assert sorted(result.status for result in results) == ["ABORT", "MOCK_CONTRACT_VERIFIED"]
+    assert sum("launch" in backend.calls for backend in backends) == 1
+    assert sum("stop" in backend.calls for backend in backends) == 1

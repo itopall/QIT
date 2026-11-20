@@ -72,12 +72,11 @@ class Stage1ACoordinator:
             validate_before_stop(barrier)
             self.backend.stop_once(barrier)
             validate_completion(self.backend.completion(barrier), barrier.ownership)
-            # Evidence must be complete and closed before any mock release is reported.
+            # Evidence must be complete and closed before contract success is reported.
             manifest, artifacts = self.backend.evidence(barrier)
             validate_evidence_manifest(manifest, artifacts, barrier.ownership,
                                        self.ledger.inspect(), identity)
-            result = CoordinationResult("MOCK_CLEANUP_VERIFIED", "MOCK_ONLY",
-                                        slot_release="MOCK_SLOT_RELEASE")
+            result = CoordinationResult("MOCK_CONTRACT_VERIFIED", "CONTRACT_ONLY_NOT_INTEGRATED")
         except Exception as exc:
             result = CoordinationResult("UNKNOWN" if launched else "ABORT",
                                         f"{'UNIT_MAY_EXIST / OPERATOR_ALERT: ' if launched else ''}{type(exc).__name__}:{exc}",
