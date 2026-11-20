@@ -75,9 +75,18 @@ class GlobalOperationLedger:
         try:
             for part in self.root.parts[1:]:
                 nxt = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-                os.close(fd)
+                previous = fd
                 fd = nxt
-            meta = os.fstat(fd)
+                os.close(previous)
+                meta = os.fstat(fd)
+                # Root-owned sticky shared ancestors (for example /tmp) are
+                # safe with O_NOFOLLOW. Other writable ancestors can redirect
+                # the path between opens and must never anchor a claim.
+                shared_sticky = (meta.st_uid == 0 and meta.st_mode & stat.S_ISVTX
+                                 and meta.st_mode & stat.S_IWOTH)
+                if (meta.st_uid not in (0, self.uid) or
+                        (meta.st_mode & 0o022 and not shared_sticky)):
+                    raise ContractBlocked("ledger ancestor owner or mode invalid")
             if meta.st_uid != self.uid or meta.st_mode & 0o077:
                 raise ContractBlocked("ledger owner or mode invalid")
             return fd
