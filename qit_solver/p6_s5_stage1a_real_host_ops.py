@@ -46,6 +46,55 @@ class CommandRunner(Protocol):
     def run(self, argv: Sequence[str]) -> str: ...
 
 
+@dataclass(frozen=True)
+class HostPreflightSnapshot:
+    """Facts supplied by a fake reader; never evidence of a real Ubuntu host."""
+
+    identity: OperationIdentity
+    manager_uid: int
+    manager_running: bool
+    bus_uid: int
+    bus_available: bool
+    cgroup_v2: bool
+    root_controllers: frozenset[str]
+    delegated_controllers: frozenset[str]
+    target_load_state: str
+    conflicting_units: tuple[str, ...]
+    ledger_trusted: bool
+    limits_match_profile: bool
+    stop_observation_available: bool
+    dbus_observation_available: bool
+    cgroup_observation_available: bool
+    metrics_available: bool
+    read_error: Optional[str] = None
+
+
+class ReadonlyHostProvider(Protocol):
+    mock_only: bool
+    def read_snapshot(self, identity: OperationIdentity) -> HostPreflightSnapshot: ...
+    def close(self) -> None: ...
+
+
+def evaluate_host_preflight(snapshot: HostPreflightSnapshot,
+                            identity: OperationIdentity) -> HostResult:
+    """Pure fail-closed evaluation; a favorable fake is still not live approval."""
+    if (identity.uid == 0 or snapshot.identity != identity or
+            type(snapshot.manager_uid) is not int or snapshot.manager_uid != identity.uid or
+            type(snapshot.bus_uid) is not int or snapshot.bus_uid != identity.uid or
+            snapshot.manager_running is not True or snapshot.bus_available is not True or
+            snapshot.cgroup_v2 is not True or
+            not {"memory", "pids"}.issubset(snapshot.root_controllers) or
+            not {"memory", "pids"}.issubset(snapshot.delegated_controllers) or
+            snapshot.target_load_state != "not-found" or snapshot.conflicting_units or
+            snapshot.ledger_trusted is not True or snapshot.limits_match_profile is not True or
+            snapshot.stop_observation_available is not True or
+            snapshot.dbus_observation_available is not True or
+            snapshot.cgroup_observation_available is not True or
+            snapshot.metrics_available is not True or snapshot.read_error is not None):
+        return HostResult("ABORT", "PREFLIGHT_MISMATCH")
+    return HostResult("PREFLIGHT_PARTIAL_READONLY", "NOT_READY_FOR_LIVE")
+
+
 MAX_APPROVAL_TTL_SECONDS = 60.0
 
 
@@ -129,6 +178,23 @@ class Stage1ARealHostOps:
         # Root controllers do not prove per-UID delegation. No user bus, ledger
         # health, or complete collision inventory is checked in this probe.
         return HostResult("PREFLIGHT_PARTIAL_READONLY", "NOT_READY_FOR_LIVE")
+
+    def readonly_snapshot_preflight(self, identity: OperationIdentity,
+                                    provider: ReadonlyHostProvider) -> HostResult:
+        """Read injected mock facts only; no host or bus connection is made."""
+        self._authorize(identity)
+        if getattr(provider, "mock_only", False) is not True:
+            raise RealHostBlocked("NO_MUTATION: provider must be mock-only")
+        try:
+            snapshot = provider.read_snapshot(identity)
+            result = evaluate_host_preflight(snapshot, identity)
+        except Exception as exc:
+            result = HostResult("ABORT", f"PREFLIGHT_ERROR:{type(exc).__name__}")
+        try:
+            provider.close()
+        except Exception:
+            return HostResult("ABORT", "PREFLIGHT_ERROR:CLOSE")
+        return result
 
     def launch(self, identity: OperationIdentity) -> HostResult:
         """No live launch until a durable host-wide ledger claim is reviewed."""
