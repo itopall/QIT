@@ -35,6 +35,12 @@ HARD_KILL_CLEANUP_UNVERIFIED / 512_MIB_UNCHANGED / 1152_BLOCKED /
 
 `qit_solver.p6_s5_stage1a_real_host_ops` ayrı ve varsayılan kapalıdır. Üretim
 HTTP yürütücüsüne, `Stage1ASafeHarness` mock akışına veya CLI'ye bağlanmaz.
+`CONTRACT_ONLY_NOT_MEASURED`: olumlu `HostPreflightSnapshot` yalnız fake
+provider'ın iddialarını değerlendirir. Gerçek ledger `inspect`, exact kaynak
+dosyaları, kullanıcı alt ağacındaki controller delegation ve bus identity
+ölçülmez. Korunmuş `readonly_preflight` da yalnız fake runner kabul eder.
+Bu nedenle olumlu sonuç da `PREFLIGHT_PARTIAL_READONLY / NOT_READY_FOR_LIVE`
+ve `REAL_OS_UNVERIFIED` olarak kalır.
 Bu sürüm gerçek subprocess runner içermez; yalnız `mock_only=True` enjekte
 runner'ı kabul eder. Gerçek komut API'si ayrı inceleme ve insan onayı gerektirir.
 Bu PR'da hiçbir gerçek host komutu, D-Bus bağlantısı, cgroup FD, OS sinyali,

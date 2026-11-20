@@ -75,8 +75,9 @@ class GlobalOperationLedger:
         try:
             for part in self.root.parts[1:]:
                 nxt = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-                os.close(fd)
+                previous = fd
                 fd = nxt
+                os.close(previous)
                 meta = os.fstat(fd)
                 # Root-owned sticky shared ancestors (for example /tmp) are
                 # safe with O_NOFOLLOW. Other writable ancestors can redirect

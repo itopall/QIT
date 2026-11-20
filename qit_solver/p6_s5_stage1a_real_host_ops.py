@@ -48,7 +48,7 @@ class CommandRunner(Protocol):
 
 @dataclass(frozen=True)
 class HostPreflightSnapshot:
-    """Facts supplied by a fake reader; never evidence of a real Ubuntu host."""
+    """CONTRACT_ONLY_NOT_MEASURED: fake facts, never real Ubuntu evidence."""
 
     identity: OperationIdentity
     manager_uid: int
