@@ -34,6 +34,7 @@ import abc
 from dataclasses import dataclass
 import math
 import re
+import time
 from typing import Any, Dict, Optional, Sequence, Tuple
 
 # =============================================================================
@@ -79,6 +80,7 @@ REASON_EARLY_EXIT_OR_TIMELINE_CONFLICT = "EARLY_EXIT_OR_TIMELINE_CONFLICT"
 
 # D-Bus olay türleri
 EVENT_PROPERTIES_CHANGED = "PropertiesChanged"
+EVENT_TERMINAL_SNAPSHOT = "TerminalSnapshot"
 EVENT_JOB_REMOVED = "JobRemoved"
 EVENT_UNIT_REMOVED = "UnitRemoved"
 EVENT_STREAM_ERROR = "StreamError"
@@ -285,6 +287,7 @@ class DbusEvent:
     job_path: Optional[str] = None
     job_result: Optional[str] = None
     error: Optional[str] = None
+    snapshot_invocation_id_post: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -392,6 +395,40 @@ class DualChannelBackend(abc.ABC):
     ) -> Tuple[DbusEvent, ...]:
         """`READY` bariyerinden itibaren tamponlanan ve stop sırasında gelen D-Bus olaylarını döndürür."""
 
+    def observe_post_stop_channels(
+        self,
+        handle: CgroupFdHandle,
+        unit_name: str,
+        *,
+        timeout_seconds: float,
+    ) -> Tuple[CgroupEventRead, Tuple[DbusEvent, ...]]:
+        """Tek birleşik duvar saati bütçesi (`timeout_seconds`) içinde cgroup ve D-Bus olaylarını toplar.
+
+        S2O-04: Seri `window + window` (ör. 6s + 6s = 12s) beklemesini engellemek için
+        tek toplam duvar saati deadline'ı uygular. Host adaptörü alt sınıfları bu metodu
+        dönüşümlü / eşzamanlı tek-pencere gözlem döngüsüyle geçersiz kılar.
+        """
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not math.isfinite(timeout_seconds)
+            or timeout_seconds <= 0
+        ):
+            raise DualChannelObserverConfigError(
+                f"timeout_seconds pozitif sonlu sayı olmalıdır: {timeout_seconds!r}"
+            )
+        deadline = time.monotonic() + timeout_seconds
+        post_cg_read = self.poll_and_read_cgroup_events(
+            handle,
+            timeout_seconds=timeout_seconds,
+        )
+        remaining = max(0.0, deadline - time.monotonic())
+        dbus_events = self.collect_dbus_events(
+            unit_name,
+            timeout_seconds=remaining,
+        )
+        return post_cg_read, dbus_events
+
     @abc.abstractmethod
     def close_observers(self, handle: Optional[CgroupFdHandle]) -> None:
         """Açık gözlemci kaynaklarını serbest bırakır."""
@@ -436,6 +473,15 @@ class InertDualChannelBackend(DualChannelBackend):
         timeout_seconds: float,
     ) -> Tuple[DbusEvent, ...]:
         return self._block("collect_dbus_events")
+
+    def observe_post_stop_channels(
+        self,
+        handle: CgroupFdHandle,
+        unit_name: str,
+        *,
+        timeout_seconds: float,
+    ) -> Tuple[CgroupEventRead, Tuple[DbusEvent, ...]]:
+        return self._block("observe_post_stop_channels")
 
     def close_observers(self, handle: Optional[CgroupFdHandle]) -> None:
         self._block("close_observers")
@@ -673,12 +719,9 @@ class DualChannelCleanupObserver:
 
             window = self.config.stop_timeout_seconds + self.config.confirm_grace_seconds
 
-            # 5. Kanal A & Kanal B olaylarını topla
-            post_cg_read = self.backend.poll_and_read_cgroup_events(
+            # 5. Kanal A & Kanal B olaylarını tek birleşik zaman bütçesinde topla (S2O-04)
+            post_cg_read, dbus_events = self.backend.observe_post_stop_channels(
                 fd_handle,
-                timeout_seconds=window,
-            )
-            dbus_events = self.backend.collect_dbus_events(
                 lock.unit_name,
                 timeout_seconds=window,
             )
@@ -940,9 +983,12 @@ class DualChannelCleanupObserver:
           `StopUnit` başarısı sayılamaz.
         - Yalnızca `stop_resp.called_mono <= t < stop_resp.response_mono` aralığında kaydedilen
           `JobRemoved` olayları meşru tamponlanmış olay (`buffered_job_matched=True`) sayılır.
-        - Terminal kanıtı (`inactive`/`dead`/`success` + eşleşen `InvocationID`) tekil bir
-          stop-sonrası `PropertiesChanged` olayında birlikte doğrulanmalıdır; farklı zamandaki
-          kısmi olaylar birleştirilerek sahte terminal snapshot üretilmez.
+        - Terminal kanıtı (`inactive`/`dead`/`success` + eşleşen `InvocationID`) ya tekil bir
+          stop-sonrası `PropertiesChanged` olayında birlikte doğrulanmalı ya da `UnitRemoved`
+          öncesinde kimliği (`InvocationID` ve iki-arayüzlü `GetAll` durumunda `snapshot_invocation_id_post`)
+          doğrulanmış tekil bir `TerminalSnapshot` ile kanıtlanmalıdır. Farklı zamandaki kısmi
+          `PropertiesChanged` veya eksik `TerminalSnapshot` olayları birleştirilerek sahte terminal
+          snapshot üretilmez (DC-01 / S2O-06).
         """
         if not barrier.is_ready() or not _is_finite_mono(stop_resp.called_mono):
             return {
@@ -1066,6 +1112,52 @@ class DualChannelCleanupObserver:
                     and ev.result == "success"
                 )
                 if is_complete_terminal:
+                    terminal_ok = True
+                elif (
+                    (ev.active_state is not None and ev.active_state != "inactive")
+                    or (ev.sub_state is not None and ev.sub_state != "dead")
+                    or (ev.result is not None and ev.result != "success")
+                ):
+                    terminal_ok = False
+
+            elif ev.kind == EVENT_TERMINAL_SNAPSHOT and ev.unit_name == lock.unit_name:
+                # S2O-06 / S2O-07: StopUnit öncesi veya UnitRemoved anı/sonrası snapshot kabul edilmez
+                if ev.observed_mono < stop_start_mono:
+                    continue
+                if unit_removed_mono is not None and ev.observed_mono >= unit_removed_mono:
+                    continue
+                # S2O-07: Hem başlangıç (invocation_id) hem ikinci (snapshot_invocation_id_post)
+                # InvocationID kanıtı zorunludur; None, boş, bozuk veya uyuşmayan her değer STOP'tur.
+                if (
+                    ev.invocation_id != lock.invocation_id
+                    or ev.snapshot_invocation_id_post != lock.invocation_id
+                ):
+                    return {
+                        "fatal_reason": REASON_IDENTITY_MISMATCH_ABORT,
+                        "job_done": (
+                            matched_job is not None
+                            and matched_job.job_result == "done"
+                            and not stale_matching_job_seen
+                            and not duplicate_job_conflict
+                        ),
+                        "buffered_job_matched": buffered_job_matched,
+                        "terminal_ok": False,
+                        "invocation_ok": False,
+                        "unit_removed": unit_removed_mono is not None,
+                        "job_mono": matched_job.observed_mono if matched_job else None,
+                        "unit_removed_mono": unit_removed_mono,
+                    }
+                invocation_verified = True
+
+                # Yetkili GetAll/snapshot: tekil olayda çift kimlik kilidi + tüm terminal alanlar zorunludur
+                is_complete_snapshot = (
+                    ev.invocation_id == lock.invocation_id
+                    and ev.snapshot_invocation_id_post == lock.invocation_id
+                    and ev.active_state == "inactive"
+                    and ev.sub_state == "dead"
+                    and ev.result == "success"
+                )
+                if is_complete_snapshot:
                     terminal_ok = True
                 elif (
                     (ev.active_state is not None and ev.active_state != "inactive")

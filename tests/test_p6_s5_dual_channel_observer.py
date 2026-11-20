@@ -31,6 +31,7 @@ from qit_solver.p6_s5_dual_channel_observer import (
     EVENT_JOB_REMOVED,
     EVENT_PROPERTIES_CHANGED,
     EVENT_STREAM_ERROR,
+    EVENT_TERMINAL_SNAPSHOT,
     EVENT_UNIT_REMOVED,
     OUTCOME_CLEANUP_VERIFIED_MOCK,
     OUTCOME_STOPPED_FAIL_CLOSED,
@@ -1122,3 +1123,270 @@ def test_t16_static_no_real_os_open_or_dbus_and_fixture_guards() -> None:
         os.open("/dev/null", os.O_RDONLY)
     with pytest.raises(AssertionError, match="D-Bus"):
         __import__("dbus")
+
+
+def test_t17_s2o06_authenticated_terminal_snapshot_and_fragmented_properties() -> None:
+    """T17 (S2O-06): Parçalı PropertiesChanged + UnitRemoved öncesi kimlikli TerminalSnapshot ve negatif yarışlar."""
+    lock = _sample_lock()
+
+    # 17a. Pozitif: Unit ve Service arayüzlerinden parçalı PropertiesChanged (InvocationID/Result ayrık)
+    # + UnitRemoved öncesi kimliği (pre+post InvocationID) doğrulanmış TerminalSnapshot -> PASS
+    fragmented_plus_snapshot = (
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.25,
+            unit_name=lock.unit_name,
+            invocation_id=None,
+            active_state="inactive",
+            sub_state="dead",
+            result=None,
+        ),
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.27,
+            unit_name=lock.unit_name,
+            invocation_id=None,
+            active_state=None,
+            sub_state=None,
+            result="success",
+        ),
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.29,
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+        DbusEvent(
+            kind=EVENT_TERMINAL_SNAPSHOT,
+            observed_mono=100.31,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="inactive",
+            sub_state="dead",
+            result="success",
+            snapshot_invocation_id_post=lock.invocation_id,
+        ),
+        DbusEvent(
+            kind=EVENT_UNIT_REMOVED,
+            observed_mono=100.35,
+            unit_name=lock.unit_name,
+        ),
+    )
+    rep_ok = DualChannelCleanupObserver(
+        _enabled_config(),
+        backend=_FakeDualChannelBackend(lock=lock, dbus_events=fragmented_plus_snapshot),
+    ).observe_controlled_stop(lock)
+    assert rep_ok.outcome == OUTCOME_CLEANUP_VERIFIED_MOCK
+    assert rep_ok.terminal_state_verified is True
+    assert rep_ok.invocation_id_verified is True
+    assert rep_ok.unit_removed_observed is True
+
+    # 17b. Negatif (S2O-07 / TOCTOU): İkinci InvocationID (snapshot_invocation_id_post) eksik (None),
+    # boş, bozuk hex veya uyuşmayan ise diğer iki kanal PASS olsa bile STOP / IDENTITY_MISMATCH_ABORT!
+    for bad_post_inv in (
+        None,
+        "",
+        "   ",
+        "not-valid-hex",
+        "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+        "ffffffffffffffffffffffffffffffff",
+    ):
+        toctou_events = (
+            DbusEvent(
+                kind=EVENT_JOB_REMOVED,
+                observed_mono=100.29,
+                unit_name=lock.unit_name,
+                job_id=77,
+                job_path="/org/freedesktop/systemd1/job/77",
+                job_result="done",
+            ),
+            DbusEvent(
+                kind=EVENT_TERMINAL_SNAPSHOT,
+                observed_mono=100.31,
+                unit_name=lock.unit_name,
+                invocation_id=lock.invocation_id,
+                active_state="inactive",
+                sub_state="dead",
+                result="success",
+                snapshot_invocation_id_post=bad_post_inv,
+            ),
+        )
+        rep_toctou = DualChannelCleanupObserver(
+            _enabled_config(),
+            backend=_FakeDualChannelBackend(lock=lock, dbus_events=toctou_events),
+        ).observe_controlled_stop(lock)
+        assert rep_toctou.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+        assert rep_toctou.reason == REASON_IDENTITY_MISMATCH_ABORT
+        assert rep_toctou.populated_zero_observed is True
+        assert rep_toctou.job_removed_done_observed is True
+        assert rep_toctou.terminal_state_verified is False
+        assert rep_toctou.invocation_id_verified is False
+
+    # 17c. Negatif (S2O-07): Başlangıç InvocationID eksik, boş, bozuk veya yabancı ise
+    # (ikinci InvocationID eşleşse bile) -> IDENTITY_MISMATCH_ABORT
+    for bad_inv in ("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", None, "", "not-valid-hex"):
+        bad_inv_events = (
+            DbusEvent(
+                kind=EVENT_JOB_REMOVED,
+                observed_mono=100.29,
+                unit_name=lock.unit_name,
+                job_id=77,
+                job_path="/org/freedesktop/systemd1/job/77",
+                job_result="done",
+            ),
+            DbusEvent(
+                kind=EVENT_TERMINAL_SNAPSHOT,
+                observed_mono=100.31,
+                unit_name=lock.unit_name,
+                invocation_id=bad_inv,
+                active_state="inactive",
+                sub_state="dead",
+                result="success",
+                snapshot_invocation_id_post=lock.invocation_id,
+            ),
+        )
+        rep_bad_inv = DualChannelCleanupObserver(
+            _enabled_config(),
+            backend=_FakeDualChannelBackend(lock=lock, dbus_events=bad_inv_events),
+        ).observe_controlled_stop(lock)
+        assert rep_bad_inv.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+        assert rep_bad_inv.reason == REASON_IDENTITY_MISMATCH_ABORT
+        assert rep_bad_inv.populated_zero_observed is True
+        assert rep_bad_inv.terminal_state_verified is False
+        assert rep_bad_inv.invocation_id_verified is False
+
+    # 17d. Negatif: UnitRemoved anında (t==100.35) veya sonrasında (t==100.36) alınan TerminalSnapshot reddedilir
+    for late_mono in (100.35, 100.36):
+        late_snap_events = (
+            DbusEvent(
+                kind=EVENT_JOB_REMOVED,
+                observed_mono=100.29,
+                unit_name=lock.unit_name,
+                job_id=77,
+                job_path="/org/freedesktop/systemd1/job/77",
+                job_result="done",
+            ),
+            DbusEvent(
+                kind=EVENT_UNIT_REMOVED,
+                observed_mono=100.35,
+                unit_name=lock.unit_name,
+            ),
+            DbusEvent(
+                kind=EVENT_TERMINAL_SNAPSHOT,
+                observed_mono=late_mono,
+                unit_name=lock.unit_name,
+                invocation_id=lock.invocation_id,
+                active_state="inactive",
+                sub_state="dead",
+                result="success",
+                snapshot_invocation_id_post=lock.invocation_id,
+            ),
+        )
+        rep_late = DualChannelCleanupObserver(
+            _enabled_config(),
+            backend=_FakeDualChannelBackend(lock=lock, dbus_events=late_snap_events),
+        ).observe_controlled_stop(lock)
+        assert rep_late.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+        assert rep_late.terminal_state_verified is False
+
+    # 17e. Negatif: StopUnit öncesi eski TerminalSnapshot reddedilir
+    pre_stop_snap = (
+        DbusEvent(
+            kind=EVENT_TERMINAL_SNAPSHOT,
+            observed_mono=100.15,  # stop_called_mono=100.20 öncesi
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="inactive",
+            sub_state="dead",
+            result="success",
+            snapshot_invocation_id_post=lock.invocation_id,
+        ),
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.29,
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+    )
+    rep_pre = DualChannelCleanupObserver(
+        _enabled_config(),
+        backend=_FakeDualChannelBackend(lock=lock, dbus_events=pre_stop_snap),
+    ).observe_controlled_stop(lock)
+    assert rep_pre.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_pre.terminal_state_verified is False
+
+    # 17f. Negatif: Eksik TerminalSnapshot (result=None) ayrı PropertiesChanged (result=success) ile birleştirilmez
+    incomplete_snap_events = (
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.27,
+            unit_name=lock.unit_name,
+            invocation_id=None,
+            result="success",
+        ),
+        DbusEvent(
+            kind=EVENT_TERMINAL_SNAPSHOT,
+            observed_mono=100.31,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="inactive",
+            sub_state="dead",
+            result=None,
+            snapshot_invocation_id_post=lock.invocation_id,
+        ),
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.33,
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+    )
+    rep_inc = DualChannelCleanupObserver(
+        _enabled_config(),
+        backend=_FakeDualChannelBackend(lock=lock, dbus_events=incomplete_snap_events),
+    ).observe_controlled_stop(lock)
+    assert rep_inc.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_inc.reason == REASON_TERMINAL_STATE_CONFLICT
+    assert rep_inc.terminal_state_verified is False
+
+    # 17g. Negatif: Geçerli TerminalSnapshot sonrasında gelen çelişen PropertiesChanged (result="signal") -> STOP
+    contradicted_snap_events = (
+        DbusEvent(
+            kind=EVENT_TERMINAL_SNAPSHOT,
+            observed_mono=100.30,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            active_state="inactive",
+            sub_state="dead",
+            result="success",
+            snapshot_invocation_id_post=lock.invocation_id,
+        ),
+        DbusEvent(
+            kind=EVENT_PROPERTIES_CHANGED,
+            observed_mono=100.32,
+            unit_name=lock.unit_name,
+            invocation_id=lock.invocation_id,
+            result="signal",
+        ),
+        DbusEvent(
+            kind=EVENT_JOB_REMOVED,
+            observed_mono=100.34,
+            unit_name=lock.unit_name,
+            job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77",
+            job_result="done",
+        ),
+    )
+    rep_contra = DualChannelCleanupObserver(
+        _enabled_config(),
+        backend=_FakeDualChannelBackend(lock=lock, dbus_events=contradicted_snap_events),
+    ).observe_controlled_stop(lock)
+    assert rep_contra.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert rep_contra.reason == REASON_TERMINAL_STATE_CONFLICT
+    assert rep_contra.terminal_state_verified is False
