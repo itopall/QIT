@@ -2,11 +2,14 @@
 
 `qit_solver.p6_s5_stage1a_real_host_ops` ayrı ve varsayılan kapalıdır. Üretim
 HTTP yürütücüsüne, `Stage1ASafeHarness` mock akışına veya CLI'ye bağlanmaz.
-`SubprocessCommandRunner` gerçek subprocess API'sini sunar; otomatik kurulmaz.
+Bu sürüm gerçek subprocess runner içermez; yalnız `mock_only=True` enjekte
+runner'ı kabul eder. Gerçek komut API'si ayrı inceleme ve insan onayı gerektirir.
 Bu PR'da hiçbir gerçek host komutu, D-Bus bağlantısı, cgroup FD, OS sinyali,
 solver veya servis başlatma çalıştırılmadı. `launch` gerçek ledger claim'i
 olmadığı için `NO_MUTATION` ile kapanır. `enabled=True` yeterli değildir;
-operasyon/UID/birim/süreye bağlı açık insan onayı gerekir.
+operasyon/UID/birim/süreye bağlı açık insan onayı gerekir. Monotonic saat ve
+token bitişi sonlu, negatif olmayan sayı olmalı; token kalan süresi en fazla
+60 saniyedir. `planned_argv` da aynı exact operasyon/UID/birim onayını arar.
 
 ## Canlı koşudan önce gereken ayrı inceleme
 
@@ -19,6 +22,11 @@ operasyon/UID/birim/süreye bağlı açık insan onayı gerekir.
   onaylı profil ile başlatılmalı. Başlatma hatası veya sonrasındaki herhangi
   belirsizlik `OPERATOR_ALERT / NO_SLOT_RELEASE` üretmeli; servis kalmış
   olabilir, `ZERO_TOUCH` denmemeli ve kör cleanup yapılmamalıdır.
+- Mevcut `readonly_preflight` yalnız root cgroup controller listesini ve birkaç
+  systemd okumasını fake runner ile örnekler. UID alt cgroup delegation, user
+  bus socket, ledger sağlık/claim ve tam çakışma envanterini doğrulamaz. Bu
+  yüzden başarılı örnek bile `PREFLIGHT_PARTIAL_READONLY / NOT_READY_FOR_LIVE`
+  döner; eksik delegasyon, socket veya ledger canlı hazırlık sayılmaz.
 - Başlatma ardından `InvocationID`, `ControlGroup`, `ExecMainPID`, `/proc`
   PID/PGID/SID/starttime ve tüm kaynak sınırları birlikte kilitlenmelidir.
   Stop öncesi açık cgroup FD üzerinde `populated 1`, D-Bus

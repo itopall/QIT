@@ -7,10 +7,10 @@ coordinator. No live ledger bootstrap or claim is implemented here.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import os
 import pwd
 from pathlib import Path
-import subprocess
 import time
 from typing import Callable, Optional, Protocol, Sequence
 
@@ -42,16 +42,11 @@ class HostResult:
 
 
 class CommandRunner(Protocol):
+    mock_only: bool
     def run(self, argv: Sequence[str]) -> str: ...
 
 
-class SubprocessCommandRunner:
-    """Real command API; never constructed by the default adapter."""
-
-    def run(self, argv: Sequence[str]) -> str:
-        completed = subprocess.run(tuple(argv), check=True, capture_output=True,
-                                   text=True, timeout=5, shell=False)
-        return completed.stdout.strip()
+MAX_APPROVAL_TTL_SECONDS = 60.0
 
 
 class Stage1ARealHostOps:
@@ -83,14 +78,29 @@ class Stage1ARealHostOps:
     def _authorize(self, identity: OperationIdentity) -> None:
         if self._attempted:
             raise RealHostBlocked("SINGLE_SHOT_ALREADY_ATTEMPTED")
-        if not self.enabled or self._runner is None:
+        if not self.enabled or self._runner is None or getattr(self._runner, "mock_only", False) is not True:
             raise RealHostBlocked("NO_MUTATION: adapter disabled")
         approval = self.approval
-        if (approval is None or not approval.explicit_real_host_approval or
-                not approval.approval_id or approval.operation_id != identity.operation_id or
-                approval.unit_name != identity.unit_name or approval.uid != identity.uid or
-                identity.uid != self._uid_fn() or
-                approval.expires_monotonic <= self._monotonic()):
+        try:
+            now = self._monotonic()
+        except Exception as exc:
+            raise RealHostBlocked("NO_MUTATION: invalid monotonic clock") from exc
+        def finite_nonnegative(value: object) -> bool:
+            return (type(value) in (int, float) and math.isfinite(value) and value >= 0)
+        try:
+            actual_uid = self._uid_fn()
+        except Exception as exc:
+            raise RealHostBlocked("NO_MUTATION: UID probe failed") from exc
+        if (approval is None or approval.explicit_real_host_approval is not True or
+                not isinstance(approval.approval_id, str) or not approval.approval_id.strip() or
+                approval.operation_id != identity.operation_id or
+                approval.unit_name != identity.unit_name or type(approval.uid) is not int or
+                approval.uid != identity.uid or type(actual_uid) is not int or
+                identity.uid != actual_uid or
+                not finite_nonnegative(now) or
+                not finite_nonnegative(approval.expires_monotonic) or
+                approval.expires_monotonic <= now or
+                approval.expires_monotonic - now > MAX_APPROVAL_TTL_SECONDS):
             raise RealHostBlocked("NO_MUTATION: missing, mismatched or expired human approval")
 
     def readonly_preflight(self, identity: OperationIdentity) -> HostResult:
@@ -110,7 +120,9 @@ class Stage1ARealHostOps:
                 not {"memory", "pids"}.issubset(controllers.split()) or
                 load != "not-found" or units.strip()):
             return HostResult("ABORT", "PREFLIGHT_MISMATCH")
-        return HostResult("PREFLIGHT_OK", "READ_ONLY")
+        # Root controllers do not prove per-UID delegation. No user bus, ledger
+        # health, or complete collision inventory is checked in this probe.
+        return HostResult("PREFLIGHT_PARTIAL_READONLY", "NOT_READY_FOR_LIVE")
 
     def launch(self, identity: OperationIdentity) -> HostResult:
         """No live launch until a durable host-wide ledger claim is reviewed."""
@@ -118,6 +130,7 @@ class Stage1ARealHostOps:
         self._attempted = True
         raise RealHostBlocked("ABORT: real global ledger claim unavailable; NO_MUTATION")
 
-    @staticmethod
-    def planned_argv(identity: OperationIdentity) -> tuple[str, ...]:
+    def planned_argv(self, identity: OperationIdentity) -> tuple[str, ...]:
+        """Only a mock plan after exact approval; never an execution path."""
+        self._authorize(identity)
         return Stage1AResourceProfile().build_systemd_run_argv(identity.unit_name)
