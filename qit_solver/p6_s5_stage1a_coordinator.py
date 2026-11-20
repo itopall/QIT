@@ -6,11 +6,12 @@ authorization require a separate review; this contract never opens host I/O.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Mapping, Protocol
 
 from qit_solver.p6_s5_stage1a_contract import (
-    CompletionSnapshot, ContractBlocked, GlobalOperationLedger, HostBarrierSnapshot,
-    OperationIdentity, validate_before_stop, validate_completion,
+    CompletionSnapshot, ContractBlocked, EvidenceManifest, GlobalOperationLedger,
+    HostBarrierSnapshot, OperationIdentity, validate_before_stop, validate_completion,
+    validate_evidence_manifest,
 )
 
 
@@ -22,6 +23,7 @@ class MockBackend(Protocol):
     def barrier(self, identity: OperationIdentity) -> HostBarrierSnapshot: ...
     def stop_once(self, snapshot: HostBarrierSnapshot) -> None: ...
     def completion(self, snapshot: HostBarrierSnapshot) -> CompletionSnapshot: ...
+    def evidence(self, snapshot: HostBarrierSnapshot) -> tuple[EvidenceManifest, Mapping[str, bytes]]: ...
     def close(self) -> None: ...
 
 
@@ -70,6 +72,10 @@ class Stage1ACoordinator:
             validate_before_stop(barrier)
             self.backend.stop_once(barrier)
             validate_completion(self.backend.completion(barrier), barrier.ownership)
+            # Evidence must be complete and closed before any mock release is reported.
+            manifest, artifacts = self.backend.evidence(barrier)
+            validate_evidence_manifest(manifest, artifacts, barrier.ownership,
+                                       self.ledger.inspect(), identity)
             result = CoordinationResult("MOCK_CLEANUP_VERIFIED", "MOCK_ONLY",
                                         slot_release="MOCK_SLOT_RELEASE")
         except Exception as exc:
