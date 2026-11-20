@@ -12,17 +12,22 @@ immutable limit/kimlik ve `populated 1`/READY kapısı, kilitli stop, 6 saniye
 içinde iki kanallı kapanış, zorunlu kanıt dosyalarının SHA-256 ve
 operasyon/UID/InvocationID doğrulaması. Dosyalar `Stage1AEvidenceWriter`
 ile izole test dizinine yazılıp kapatılır; ledger `inspect()` kaydı aynı
-operasyona bağlanmadan `MOCK_CONTRACT_VERIFIED` üretilemez. Olumlu sonuç
-`CONTRACT_ONLY_NOT_INTEGRATED / NO_SLOT_RELEASE` taşır; gerçek cleanup veya
-üretim slot serbest bırakma iddiası değildir. Claim sonrası
+operasyona bağlanmadan olumlu sonuç üretilemez. Eski genel contract-only
+backend olumlu durumda `MOCK_CONTRACT_VERIFIED /
+CONTRACT_ONLY_NOT_INTEGRATED / NO_SLOT_RELEASE` taşır. PR #241 ile eklenen
+`HarnessMockBridge` ise `Stage1ASafeHarness` ile fake D-Bus/cgroup gözlem
+yolunu koordinatöre bağlar; entegre fake yolun başarısı
+`MOCK_DUAL_CHANNEL_VERIFIED / MOCK_ONLY / NO_SLOT_RELEASE` durumudur.
+Her iki sonuç da gerçek cleanup veya üretim slot serbest bırakma iddiası
+değildir. Claim sonrası
 veya kapanışta belirsizlik
 `UNKNOWN / UNIT_MAY_EXIST / NO_SLOT_RELEASE` verir; kör cleanup yoktur.
-Koordinatörün gözlemciyle uçtan uca bağlantısı henüz
-`CONTRACT_ONLY_NOT_INTEGRATED` durumundadır. Mevcut ayrı fake transport,
-Linux adapter ve `DualChannelCleanupObserver` testleri gözlem yolunu sınar;
-koordinatörün olumlu `CompletionSnapshot` verisi hâlâ fake backend tarafından
-sağlanır. Bu nedenle koordinatör sonucu gerçek çift kanal entegrasyon kanıtı
-olarak yorumlanamaz. Global kilit de yalnız mock `tmp_path` ledger içinde
+Eski genel backend'in gözlemciyle uçtan uca bağlantısı halen
+`CONTRACT_ONLY_NOT_INTEGRATED` durumundadır. `HarnessMockBridge` ise mevcut
+fake transport, Linux adapter ve `DualChannelCleanupObserver` gözlem yoluyla
+entegredir; `CompletionSnapshot` yalnız fake kaynaklardan üretilir. Bu nedenle
+`MOCK_DUAL_CHANNEL_VERIFIED` gerçek OS veya canlı çift kanal kanıtı değildir.
+Global kilit de yalnız mock `tmp_path` ledger içinde
 doğrulandı: `GLOBAL_HOST_CLAIM_NOT_EXECUTED/NOT_ENFORCED`. Farklı kanıt
 dizinleri, yeniden denemeler ve eşzamanlı iki koordinatör aynı mock ledger
 claim'ini aşamaz; farklı
