@@ -661,6 +661,7 @@ class Stage1AEvidenceWriter:
     def __init__(self, evidence_dir: Path) -> None:
         self.evidence_dir = _validate_clean_dir_path("evidence_dir", evidence_dir)
         self._written_files: List[str] = []
+        self._written_sha256: Dict[str, str] = {}
         self._dir_fd: Optional[int] = None
 
     def close(self) -> None:
@@ -740,6 +741,7 @@ class Stage1AEvidenceWriter:
         target = self.evidence_dir / filename
         if filename not in self._written_files:
             self._written_files.append(filename)
+        self._written_sha256[filename] = hashlib.sha256(content.encode("utf-8")).hexdigest()
         return target
 
 

@@ -113,7 +113,7 @@ from qit_solver.p6_s5_systemd_dbus_transport import (
 # Sentetik Deterministik Mock Backend Yardımcıları (Süreçsiz / Ağsız)
 # =============================================================================
 
-SYNTH_UID = 1000
+SYNTH_UID = os.getuid()
 SYNTH_UNIT = "qit-stage1-noop-mock-20261120T000000Z.service"
 SYNTH_INVOCATION_ID = "0123456789abcdef0123456789abcdef"
 SYNTH_INVOCATION_BYTES = bytes.fromhex(SYNTH_INVOCATION_ID)
