@@ -13,3 +13,11 @@ Kullanıcı kapsamlı ledger kökü operatör tarafından önceden hazırlanmı�
 Önce `systemd --user`, cgroup v2, `memory` ve `pids`, boş çakışma envanteri, user bus ve tek unit doğrulanır. Başlatma ancak bu preflight ile tasarlanabilir. Başlatma sonrası unit/UID/InvocationID/cgroup ve lider PID, starttime, PGID, SID kilitlenir; sabit `/bin/sleep 20`, `Type=exec`, `MemoryMax=64M`, `MemorySwapMax=0`, `TasksMax=4`, `LimitAS=512M`, `RuntimeMaxSec=30s`, `TimeoutStopSec=5s`, `KillMode=control-group` profili okunarak doğrulanır. İlk `populated 1` ve D-Bus Subscribe, AddMatch, READY tamamlanmadan StopUnit yasaktır. Stop öncesi kilitli kimlik tekrar doğrulanmalıdır. Tek 6.0 saniye içinde `populated 0`, eşleşen `JobRemoved(done)`, `inactive/dead/success`, iki InvocationID eşitliği ve lider yokluğu birlikte gerekir. GC/ENOENT/EOF/timeout ve herhangi bir yazma/kapatma hatası STOP / NO_SLOT_RELEASE üretir.
 
 `EvidenceManifest` tüm zorunlu artefaktları aynı operasyon ve InvocationID'ye bağlar, SHA-256 bütünlüğü ve yazma/kapatma tamamlanmasını denetler. Bu sürüm yalnız `MOCK_ONLY` kabul eder; sentetik veriden gerçek `STAGE1A_PASS` çıkmaz. Gelecekteki canlı yolun kanıt sınıfı ve güven kökü ayrı PR'da tanımlanmalıdır. `--collect`, `reset-failed`, SIGKILL, cgroup yazımı, tekrar, solver ve 108 koşu kapsam dışıdır.
+
+## İnceleme #7034063353 sonrası sınırlar
+
+**GLOBAL_ONE_TEST_PER_UID_FOREVER:** UID başına tek kalıcı deneme vardır. Aynı işlem tekrarı, farklı `operation_id` ile aynı unit ve farklı unit için işlem engellenir. Bu bilinçli tek test kapısıdır; farklı unit'lerde bağımsız deneme desteklenmez. Gerçek host ledger kökünün oluşturulması kapsam dışıdır.
+
+`validate_before_stop` yalnız verilen snapshot'ları saf biçimde karşılaştırır: kanonik `cgroup2fs`, UID ile tam kullanıcı cgroup yolu ve kilitli lider PID/PGID/SID/starttime ile ayrı `pre_stop_ownership` snapshot'ı eşleşmelidir. Bu modül `/proc` okumaz ve canlı stop öncesi tekrar okumayı gerçekleştirmez; gelecekteki host entegrasyonu bu snapshot'ı taze okumalardan üretmelidir.
+
+Kanıt doğrulayıcı claim, manifest ve beklenen `OperationIdentity` eşitliğini ve `ownership_lock.env` içindeki işlem, unit, UID, InvocationID, cgroup ve lider kimliğini denetler. Hash ve bu bağ yalnız verilen mock baytların tutarlılığını kanıtlar; gerçek host kaynağını doğrulamaz. `MOCK_ONLY` gerçek `STAGE1A_PASS` değildir.

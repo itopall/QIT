@@ -20,10 +20,12 @@ from qit_solver.p6_s5_stage1a_harness import (
     verify_unit_limits_against_profile,
 )
 from qit_solver.p6_s5_dual_channel_observer import UnitOwnershipLock
+from qit_solver.p6_s5_linux_host_adapter import validate_strict_cgroup_control_group
 
 MOCK_ONLY = "MOCK_ONLY"
 STOP = "STOP_NO_SLOT_RELEASE"
 LEDGER_FILE = "stage1a-once.json"
+GLOBAL_ONE_TEST_PER_UID_FOREVER = "GLOBAL_ONE_TEST_PER_UID_FOREVER"
 _MARKER = ".stage1a-ledger-v1"
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _UNIT = re.compile(r"^[A-Za-z0-9_.@:-]+\.service$")
@@ -49,7 +51,7 @@ class OperationIdentity:
 
 
 class GlobalOperationLedger:
-    """One irreversible claim per UID, independent of evidence directory.
+    """GLOBAL_ONE_TEST_PER_UID_FOREVER: one claim, even for another unit.
 
     Root is an operator supplied, pre-existing private directory. Bootstrap is an
     explicit test-only operation. Missing marker, partial claim, crash, retry, or
@@ -152,7 +154,7 @@ class GlobalOperationLedger:
             try:
                 claimfd = os.open(LEDGER_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=fd)
             except FileExistsError as exc:
-                raise ContractBlocked("global operation already claimed; no retry") from exc
+                raise ContractBlocked(GLOBAL_ONE_TEST_PER_UID_FOREVER) from exc
             try:
                 if os.write(claimfd, payload) != len(payload):
                     raise ContractBlocked("partial ledger write")
@@ -176,19 +178,22 @@ class HostBarrierSnapshot:
     dbus_ready: bool
     observed_unit_count: int
     control_group_v2: bool
+    pre_stop_ownership: UnitOwnershipLock
 
 
 def validate_before_stop(snapshot: HostBarrierSnapshot) -> None:
     """Pure validation of all start/stop barriers; raises on any ambiguity."""
     p, lock, identity = snapshot.preflight, snapshot.ownership, snapshot.identity
-    if (p.preflight_error or p.systemd_user_state != "running" or p.cgroup_fs_type != "cgroup2"
+    if (p.preflight_error or p.systemd_user_state != "running" or p.cgroup_fs_type != "cgroup2fs"
             or not {"memory", "pids"}.issubset(p.delegated_controllers)
             or p.target_unit_load_state != "not-found" or p.conflicting_units
             or p.user_bus_socket_present is not True or snapshot.observed_unit_count != 1
             or snapshot.control_group_v2 is not True):
         raise ContractBlocked("preflight or collision barrier failed")
-    if (lock.unit_name != identity.unit_name or lock.uid != identity.uid
-            or not lock.invocation_id or not lock.control_group.startswith("/user.slice/")
+    if (snapshot.pre_stop_ownership != lock or lock.unit_name != identity.unit_name or lock.uid != identity.uid
+            or not lock.invocation_id or not validate_strict_cgroup_control_group(lock.control_group, identity.uid)
+            or any(isinstance(value, bool) or not isinstance(value, int) or value <= 0
+                   for value in (lock.leader_pid, lock.leader_pgid, lock.leader_session_id))
             or lock.leader_start_time_ticks <= 0 or snapshot.initial_populated != 1):
         raise ContractBlocked("unit ownership or first populated barrier failed")
     if verify_unit_limits_against_profile(snapshot.limits, Stage1AResourceProfile()):
@@ -248,9 +253,15 @@ class EvidenceManifest:
 
 
 def validate_evidence_manifest(manifest: EvidenceManifest, artifacts: Mapping[str, bytes],
-                               lock: UnitOwnershipLock) -> None:
+                               lock: UnitOwnershipLock, claim: Mapping[str, object],
+                               expected_identity: OperationIdentity) -> None:
     """Pure integrity check. Mock evidence can never certify a real-host PASS."""
-    if (manifest.evidence_class != MOCK_ONLY or manifest.identity.unit_name != lock.unit_name
+    if (manifest.evidence_class != MOCK_ONLY or manifest.identity != expected_identity
+            or set(claim) != {"version", "operation_id", "unit_name", "uid", "state"}
+            or claim != {"version": 1, "operation_id": expected_identity.operation_id,
+                         "unit_name": expected_identity.unit_name, "uid": expected_identity.uid,
+                         "state": "CLAIMED_NO_RETRY"}
+            or manifest.identity.unit_name != lock.unit_name
             or manifest.identity.uid != lock.uid or manifest.invocation_id != lock.invocation_id
             or manifest.write_complete is not True or manifest.close_complete is not True
             or not REQUIRED_ARTIFACTS.issubset(manifest.artifacts_sha256)
@@ -262,3 +273,18 @@ def validate_evidence_manifest(manifest: EvidenceManifest, artifacts: Mapping[st
                 or not isinstance(artifacts[name], bytes)
                 or hashlib.sha256(artifacts[name]).hexdigest() != expected):
             raise ContractBlocked(STOP)
+    try:
+        ownership_lines = artifacts["ownership_lock.env"].decode("utf-8").splitlines()
+        ownership = dict(line.split("=", 1) for line in ownership_lines)
+    except (KeyError, UnicodeDecodeError, ValueError) as exc:
+        raise ContractBlocked(STOP) from exc
+    if len(ownership_lines) != len(ownership) or any(line.count("=") != 1 for line in ownership_lines):
+        raise ContractBlocked(STOP)
+    expected_fields = {"EVIDENCE_CLASS": MOCK_ONLY, "OPERATION_ID": expected_identity.operation_id,
+                       "UNIT_NAME": expected_identity.unit_name, "UID": str(expected_identity.uid),
+                       "INVOCATION_ID": lock.invocation_id, "CONTROL_GROUP": lock.control_group,
+                       "LEADER_PID": str(lock.leader_pid), "LEADER_PGID": str(lock.leader_pgid),
+                       "LEADER_SID": str(lock.leader_session_id),
+                       "LEADER_STARTTIME_TICKS": str(lock.leader_start_time_ticks)}
+    if any(ownership.get(key) != value for key, value in expected_fields.items()):
+        raise ContractBlocked(STOP)

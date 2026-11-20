@@ -9,10 +9,11 @@ import pytest
 from qit_solver.p6_s5_stage1a_contract import (
     CompletionSnapshot, ContractBlocked, GlobalOperationLedger, HostBarrierSnapshot,
     OperationIdentity, EvidenceManifest, REQUIRED_ARTIFACTS, validate_before_stop,
-    validate_completion, validate_evidence_manifest,
+    validate_completion, validate_evidence_manifest, GLOBAL_ONE_TEST_PER_UID_FOREVER,
 )
 from qit_solver.p6_s5_stage1a_harness import Stage1APreflightSnapshot, Stage1AUnitLimitSnapshot
 from qit_solver.p6_s5_dual_channel_observer import UnitOwnershipLock
+from qit_solver.p6_s5_dual_channel_observer import DualChannelObserverConfigError
 
 
 def ledger(tmp_path):
@@ -37,8 +38,10 @@ def test_global_claim_race_and_evidence_dirs(tmp_path):
     with ThreadPoolExecutor(max_workers=8) as pool:
         assert sum(pool.map(claim, range(8))) == 1
     assert item.inspect()["operation_id"] == "op1"
-    with pytest.raises(ContractBlocked):
-        item.claim_once_for_mock_test(OperationIdentity("op2", "other.service", os.getuid()))
+    for other in (identity, OperationIdentity("op2", identity.unit_name, os.getuid()),
+                  OperationIdentity("op2", "other.service", os.getuid())):
+        with pytest.raises(ContractBlocked, match=GLOBAL_ONE_TEST_PER_UID_FOREVER):
+            item.claim_once_for_mock_test(other)
 
 
 def test_missing_partial_and_unsafe_ledger_fail_closed(tmp_path):
@@ -63,13 +66,13 @@ def test_missing_partial_and_unsafe_ledger_fail_closed(tmp_path):
 
 def valid_barrier():
     identity = OperationIdentity("op1", "qit-stage1a.service", os.getuid())
-    lock = UnitOwnershipLock(identity.unit_name, "inv-1", "/user.slice/user-1000.slice/unit.service",
+    lock = UnitOwnershipLock(identity.unit_name, "inv-1", f"/user.slice/user-{identity.uid}.slice/user@{identity.uid}.service/app.slice/{identity.unit_name}",
                              identity.uid, 101, 101, 101, 900)
-    pre = Stage1APreflightSnapshot("running", "cgroup2", ("memory", "pids"), "not-found",
+    pre = Stage1APreflightSnapshot("running", "cgroup2fs", ("memory", "pids"), "not-found",
                                     (), True)
     limits = Stage1AUnitLimitSnapshot("exec", 64 * 1024**2, 0, 4, 512 * 1024**2,
                                       30, 5, "control-group")
-    return HostBarrierSnapshot(identity, pre, limits, lock, 1, True, True, True, 1, True)
+    return HostBarrierSnapshot(identity, pre, limits, lock, 1, True, True, True, 1, True, lock)
 
 
 def test_pre_stop_barriers_and_drift():
@@ -81,9 +84,20 @@ def test_pre_stop_barriers_and_drift():
            replace(good, preflight=replace(good.preflight, conflicting_units=("other.service",))),
            replace(good, limits=replace(good.limits, limit_as_bytes=1152 * 1024**2)),
            replace(good, ownership=replace(good.ownership, leader_start_time_ticks=0))]
+    bad.append(replace(good, pre_stop_ownership=replace(good.ownership, leader_start_time_ticks=901)))
+    bad += [replace(good, preflight=replace(good.preflight, cgroup_fs_type=fs))
+            for fs in ("cgroup2", "tmpfs", "", None)]
+    bad += [replace(good, ownership=replace(good.ownership, control_group=path))
+            for path in ("/user.slice/user-999999.slice/user@999999.service/app.slice/qit-stage1a.service",
+                         f"/user.slice/user-{good.identity.uid}.slice/foreign.service/app.slice/qit-stage1a.service")]
     for snapshot in bad:
         with pytest.raises(ContractBlocked):
             validate_before_stop(snapshot)
+    from qit_solver.p6_s5_linux_host_adapter import validate_strict_cgroup_control_group
+    assert validate_strict_cgroup_control_group(good.ownership.control_group, good.identity.uid)
+    for field in ("leader_pid", "leader_pgid", "leader_session_id"):
+        with pytest.raises(DualChannelObserverConfigError):
+            replace(good.ownership, **{field: 0})
 
 
 def test_completion_conjunction_and_early_gc():
@@ -100,17 +114,40 @@ def test_completion_conjunction_and_early_gc():
 
 
 def test_evidence_provenance_and_integrity():
-    lock = valid_barrier().ownership
+    barrier = valid_barrier()
+    lock = barrier.ownership
     files = {name: name.encode() for name in REQUIRED_ARTIFACTS}
+    files["ownership_lock.env"] = ("\n".join((
+        "EVIDENCE_CLASS=MOCK_ONLY", f"OPERATION_ID={barrier.identity.operation_id}",
+        f"UNIT_NAME={lock.unit_name}", f"UID={lock.uid}", f"INVOCATION_ID={lock.invocation_id}",
+        f"CONTROL_GROUP={lock.control_group}", f"LEADER_PID={lock.leader_pid}",
+        f"LEADER_PGID={lock.leader_pgid}", f"LEADER_SID={lock.leader_session_id}",
+        f"LEADER_STARTTIME_TICKS={lock.leader_start_time_ticks}")) + "\n").encode()
     hashes = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
-    manifest = EvidenceManifest(valid_barrier().identity, lock.invocation_id, "MOCK_ONLY", hashes, True, True)
-    validate_evidence_manifest(manifest, files, lock)
+    manifest = EvidenceManifest(barrier.identity, lock.invocation_id, "MOCK_ONLY", hashes, True, True)
+    claim = {"version": 1, "operation_id": barrier.identity.operation_id,
+             "unit_name": barrier.identity.unit_name, "uid": barrier.identity.uid,
+             "state": "CLAIMED_NO_RETRY"}
+    validate_evidence_manifest(manifest, files, lock, claim, barrier.identity)
     for bad in (replace(manifest, evidence_class="REAL_HOST"),
                 replace(manifest, write_complete=False), replace(manifest, close_complete=False),
                 replace(manifest, invocation_id="foreign")):
         with pytest.raises(ContractBlocked):
-            validate_evidence_manifest(bad, files, lock)
+            validate_evidence_manifest(bad, files, lock, claim, barrier.identity)
+    foreign = OperationIdentity("op-other", barrier.identity.unit_name, barrier.identity.uid)
+    for bad_manifest, bad_claim, expected in (
+        (replace(manifest, identity=foreign), claim, barrier.identity),
+        (manifest, {**claim, "operation_id": "op-other"}, barrier.identity),
+        (manifest, claim, foreign),
+    ):
+        with pytest.raises(ContractBlocked):
+            validate_evidence_manifest(bad_manifest, files, lock, bad_claim, expected)
+    wrong_files = dict(files)
+    wrong_files["ownership_lock.env"] = files["ownership_lock.env"].replace(b"OPERATION_ID=op1", b"OPERATION_ID=op2")
+    wrong_manifest = replace(manifest, artifacts_sha256={**hashes, "ownership_lock.env": hashlib.sha256(wrong_files["ownership_lock.env"]).hexdigest()})
+    with pytest.raises(ContractBlocked):
+        validate_evidence_manifest(wrong_manifest, wrong_files, lock, claim, barrier.identity)
     tampered = dict(files)
     tampered["dbus_events.jsonl"] = b"tampered"
     with pytest.raises(ContractBlocked):
-        validate_evidence_manifest(manifest, tampered, lock)
+        validate_evidence_manifest(manifest, tampered, lock, claim, barrier.identity)
