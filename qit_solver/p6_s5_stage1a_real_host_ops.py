@@ -14,7 +14,7 @@ from pathlib import Path
 import time
 from typing import Callable, Optional, Protocol, Sequence
 
-from qit_solver.p6_s5_stage1a_contract import OperationIdentity
+from qit_solver.p6_s5_stage1a_contract import GlobalOperationLedger, OperationIdentity
 from qit_solver.p6_s5_stage1a_harness import Stage1AResourceProfile
 
 
@@ -74,6 +74,12 @@ class Stage1ARealHostOps:
         if isinstance(uid, bool) or not isinstance(uid, int) or uid < 0:
             raise RealHostBlocked("invalid UID")
         return Path(pwd.getpwuid(uid).pw_dir) / ".local/state/qit/stage1a-once"
+
+    @classmethod
+    def fixed_ledger(cls, uid: int) -> GlobalOperationLedger:
+        """Pin the claim to the per-user root; never derive it from evidence."""
+        root = cls.fixed_ledger_root(uid)
+        return GlobalOperationLedger(root, uid, canonical_root=root)
 
     def _authorize(self, identity: OperationIdentity) -> None:
         if self._attempted:

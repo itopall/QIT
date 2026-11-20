@@ -1,4 +1,21 @@
-# Aşama 1A gerçek Ubuntu adaptörü: inceleme sınırı (#236)
+# Aşama 1A gerçek Ubuntu adaptörü: inceleme sınırı (#236, #238)
+
+## #238 mock koordinatör dilimi
+
+`Stage1ARealHostOps.fixed_ledger()` UID için sabit kökü
+`GlobalOperationLedger(canonical_root=...)` ile açar; kök kanıt dizininden
+alınmaz. Gerçek kullanıcı evinde dizin veya claim yaratmaz. İzole
+`tmp_path` içinde bootstrap edilmiş ledger ile çalışan ayrı
+`Stage1ACoordinator` varsayılan kapalıdır ve yalnız `mock_only=True` fake
+backend kabul eder. Sıra: preflight, tek kalıcı claim, tek mock launch,
+immutable limit/kimlik ve `populated 1`/READY kapısı, kilitli stop, 6 saniye
+içinde iki kanallı kapanış. Claim sonrası veya kapanışta belirsizlik
+`UNKNOWN / UNIT_MAY_EXIST / NO_SLOT_RELEASE` verir; kör cleanup yoktur.
+Gerçek transport, cgroup FD, servis, OS sinyali ve solver bağlantısı yoktur.
+Test sonuçları yalnız `MOCK_ONLY_AGENT_REPORTED / CI_UNVERIFIED` kapsamındadır.
+`LIVE_STAGE1A_NOT_AUTHORIZED / STAGE1A_NOT_PASSED /
+HARD_KILL_CLEANUP_UNVERIFIED / 512_MIB_UNCHANGED / 1152_BLOCKED /
+108_RUN_NO_GO / NEW_HUMAN_APPROVAL_REQUIRED` geçerlidir.
 
 `qit_solver.p6_s5_stage1a_real_host_ops` ayrı ve varsayılan kapalıdır. Üretim
 HTTP yürütücüsüne, `Stage1ASafeHarness` mock akışına veya CLI'ye bağlanmaz.
