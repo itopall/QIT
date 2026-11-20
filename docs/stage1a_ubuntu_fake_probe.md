@@ -1,0 +1,9 @@
+# Aşama 1A Ubuntu fake salt okunur ön kontrolü (#244)
+
+`UbuntuFakeReadonlyProvider`, yalnız `mock_only=True` olarak enjekte edilen `FakeReadSource` üzerinden dokuz sabit anahtarı okur. Kaynak modülü OS komutu, gerçek dosya veya soket açma yöntemi içermez. Her `FakeRead` için `fake:<anahtar>` kaynağı, operasyon kimliği, UID ve unit eşleşmesi zorunludur. Kayıt şemaları tamdır; bilinmeyen alan, eksik değer, 8192 baytı aşan kayıt, NaN/Inf, hatalı tip, kontrol karakteri, uygunsuz yol ve symlink işareti reddedilir. Kaynağın yalnız fake kayıt vermesi enjekte eden testin yükümlülüğüdür; bu modül canlı transport değildir.
+
+User manager UID/çalışma, bus UID/socket hazır olma, cgroup v2/root controller/user delegation, ledger owner/mode/claim, LoadState, namespace envanteri, tam `Stage1AResourceProfile` ve üç gözlemci ile StopUnit kullanılabilirliği ayrı alanlardan doğrulanır. Root controller görünürlüğü user delegation yerine geçmez. `manager.running` tek başına hazırlık değildir. Ledger yolu burada yalnız fake yol iddiasıdır; gerçek sabit per-UID ledger veya claim okunmaz ve yazılmaz. Envanterin eksiksizliği ayrıca gerekir.
+
+Bozuk, eksik veya çelişkili fake kayıt `ABORT / NO_SLOT_RELEASE`; olumlu fake kayıt yalnız `PREFLIGHT_PARTIAL_READONLY / NOT_READY_FOR_LIVE / REAL_OS_UNVERIFIED / NO_SLOT_RELEASE` üretir. Provider `close()` hatası mevcut üst sınırda `ABORT / PREFLIGHT_ERROR:CLOSE` olur. `Stage1ARealHostOps.launch()` hâlâ `NO_MUTATION` ile kapalıdır. HTTP yürütücüsü, CLI ve mock yaşam döngüsüne canlı bağlantı eklenmedi.
+
+Kanıt sınırı: `MOCK_ONLY / CONTRACT_ONLY_NOT_MEASURED / NO_REAL_RUN / REAL_OS_UNVERIFIED / LIVE_HOST_NOT_CONNECTED / GLOBAL_HOST_CLAIM_NOT_ENFORCED / STAGE1A_NOT_PASSED / HARD_KILL_CLEANUP_UNVERIFIED / 512_MIB_UNCHANGED / 1152_BLOCKED / 108_RUN_NO_GO / NEW_HUMAN_APPROVAL_REQUIRED`. Canlı salt okunur ölçüm ve daha sonraki transient servis denemesi ayrı kapsamlı insan onayı gerektirir.
