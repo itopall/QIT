@@ -11,6 +11,8 @@ import ast
 from collections import deque
 import errno
 import json
+import os
+import stat
 from pathlib import Path
 from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple
 
@@ -225,6 +227,7 @@ class FakeMonotonicClock:
 
 
 class FakeStage1AHostOps(Stage1AHostOps):
+    mock_only = True
     def __init__(
         self,
         *,
@@ -284,6 +287,7 @@ class FakeStage1AHostOps(Stage1AHostOps):
 
 
 class FakeLinuxSyscallOps(LinuxHostSyscallOps):
+    mock_only = True
     def __init__(
         self,
         clock: FakeMonotonicClock,
@@ -352,6 +356,7 @@ class FakeLinuxSyscallOps(LinuxHostSyscallOps):
 
 
 class FakeDbusWireClient(DbusSessionWireClient):
+    mock_only = True
     """Deterministik D-Bus tel istemcisi; gerçek soket açmaz."""
 
     def __init__(
@@ -588,7 +593,7 @@ def test_real_backend_gates_block_when_mocks_not_injected(tmp_path: Path) -> Non
         approval=_make_approval(allow_real_unit_creation=False),
         evidence_dir=str(tmp_path / "evid"),
     )
-    with pytest.raises(Stage1AHarnessBlockedError, match="allow_real_unit_creation=True"):
+    with pytest.raises(Stage1AHarnessBlockedError, match="NO_REAL_RUN"):
         Stage1ASafeHarness(config=cfg).run_once()
 
     # allow_real_unit_creation=True verilse bile InertStage1AHostOps NO_REAL_RUN ile engeller
@@ -714,6 +719,67 @@ def test_single_shot_forbids_double_execution_and_retry(tmp_path: Path) -> None:
         Stage1AResourceProfile(max_retries=1)
     with pytest.raises(Stage1AHarnessConfigError, match="unit_count"):
         Stage1AResourceProfile(unit_count=2)
+
+
+def test_claim_survives_new_instance_and_failed_first_run(tmp_path: Path) -> None:
+    first, _, _, _ = _build_harness(tmp_path, host_ops=FakeStage1AHostOps(
+        preflight=_make_good_preflight(preflight_error="synthetic failure")))
+    assert first.run_once().outcome == OUTCOME_STAGE1A_STOPPED_FAIL_CLOSED
+    second, host, _, _ = _build_harness(tmp_path)
+    with pytest.raises(Stage1AHarnessBlockedError, match=REASON_SINGLE_SHOT_ALREADY_EXECUTED):
+        second.run_once()
+    assert host.create_calls == []
+
+
+def test_evidence_writer_rejects_symlinks_and_overwrite(tmp_path: Path) -> None:
+    outside = tmp_path / "outside.txt"
+    outside.write_text("untouched")
+    (tmp_path / "linked").symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(OSError):
+        Stage1AEvidenceWriter(tmp_path / "linked" / "evidence").ensure_dir()
+    writer = Stage1AEvidenceWriter(tmp_path / "safe")
+    writer.write_text("positive.txt", "mock")
+    assert stat.S_IMODE((tmp_path / "safe").stat().st_mode) == 0o700
+    assert stat.S_IMODE((tmp_path / "safe" / "positive.txt").stat().st_mode) == 0o600
+    with pytest.raises(FileExistsError):
+        writer.write_text("positive.txt", "overwrite")
+    (tmp_path / "safe" / "linked.txt").symlink_to(outside)
+    with pytest.raises(FileExistsError):
+        writer.write_text("linked.txt", "overwrite")
+    assert outside.read_text() == "untouched"
+    with pytest.raises(OSError):
+        Stage1AEvidenceWriter(tmp_path / "safe" / "positive.txt").ensure_dir()
+    permissive = tmp_path / "permissive"
+    permissive.mkdir(mode=0o755)
+    with pytest.raises(PermissionError):
+        Stage1AEvidenceWriter(permissive).ensure_dir()
+
+
+def test_claim_conflict_and_bad_claim_permissions(tmp_path: Path) -> None:
+    path = tmp_path / "claims"
+    first = Stage1AEvidenceWriter(path)
+    first.claim("op", SYNTH_UNIT)
+    with pytest.raises(Stage1AHarnessBlockedError, match=REASON_SINGLE_SHOT_ALREADY_EXECUTED):
+        Stage1AEvidenceWriter(path).claim("op", SYNTH_UNIT)
+    assert len(list(path.glob("operation_claim_*.lock"))) == 1
+    marker = path / ".stage1a_evidence"
+    marker.chmod(0o666)
+    with pytest.raises(PermissionError):
+        Stage1AEvidenceWriter(path).claim("other", SYNTH_UNIT)
+
+
+def test_unmarked_backend_and_real_flags_are_rejected_before_touch(tmp_path: Path) -> None:
+    class UnmarkedHost(FakeStage1AHostOps):
+        mock_only = False
+    host = UnmarkedHost()
+    harness, _, _, _ = _build_harness(tmp_path, host_ops=host)
+    with pytest.raises(Stage1AHarnessBlockedError, match="NO_REAL_RUN"):
+        harness.run_once()
+    assert host.create_calls == []
+    harness, host, _, _ = _build_harness(tmp_path, approval=_make_approval(allow_real_os_calls=True))
+    with pytest.raises(Stage1AHarnessBlockedError, match="NO_REAL_RUN"):
+        harness.run_once()
+    assert host.create_calls == []
 
 
 # =============================================================================

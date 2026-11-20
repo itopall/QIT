@@ -34,8 +34,11 @@ import abc
 from dataclasses import asdict, dataclass, field
 import json
 import math
+import os
+import hashlib
 from pathlib import Path
 import re
+import stat
 import threading
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -658,20 +661,74 @@ class Stage1AEvidenceWriter:
     def __init__(self, evidence_dir: Path) -> None:
         self.evidence_dir = _validate_clean_dir_path("evidence_dir", evidence_dir)
         self._written_files: List[str] = []
+        self._dir_fd: Optional[int] = None
 
     @property
     def written_files(self) -> Tuple[str, ...]:
         return tuple(self._written_files)
 
     def ensure_dir(self) -> None:
-        self.evidence_dir.mkdir(parents=True, exist_ok=True)
+        if self._dir_fd is not None:
+            return
+        parts = self.evidence_dir.absolute().parts[1:]
+        fd = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            for part in parts[:-1]:
+                try:
+                    next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                except FileNotFoundError:
+                    os.mkdir(part, 0o700, dir_fd=fd)
+                    next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                os.close(fd)
+                fd = next_fd
+            try:
+                os.mkdir(parts[-1], 0o700, dir_fd=fd)
+                created = True
+            except FileExistsError:
+                created = False
+            self._dir_fd = os.open(parts[-1], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            info = os.fstat(self._dir_fd)
+            if info.st_uid != os.getuid() or info.st_mode & 0o077:
+                raise PermissionError("Kanıt dizini sahibi veya izinleri uygunsuz")
+            if created:
+                marker = os.open(".stage1a_evidence", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=self._dir_fd)
+                os.close(marker)
+            else:
+                marker = os.open(".stage1a_evidence", os.O_RDONLY | os.O_NOFOLLOW, dir_fd=self._dir_fd)
+                try:
+                    marker_info = os.fstat(marker)
+                    if (not stat.S_ISREG(marker_info.st_mode) or
+                            marker_info.st_uid != os.getuid() or marker_info.st_mode & 0o077):
+                        raise PermissionError("Kanıt dizini işaretçisi uygunsuz")
+                finally:
+                    os.close(marker)
+        finally:
+            os.close(fd)
+
+    def claim(self, operation_id: str, unit_name: str) -> None:
+        self.ensure_dir()
+        assert self._dir_fd is not None
+        key = hashlib.sha256(json.dumps([operation_id, unit_name]).encode("utf-8")).hexdigest()
+        name = f"operation_claim_{key}.lock"
+        try:
+            fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=self._dir_fd)
+        except FileExistsError as exc:
+            raise Stage1AHarnessBlockedError(REASON_SINGLE_SHOT_ALREADY_EXECUTED) from exc
+        else:
+            os.close(fd)
 
     def write_text(self, filename: str, content: str) -> Path:
         if not filename or "/" in filename or "\\" in filename or ".." in filename:
             raise Stage1AHarnessConfigError(f"Geçersiz kanıt dosya adı: {filename!r}")
         self.ensure_dir()
+        assert self._dir_fd is not None
+        fd = os.open(filename, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=self._dir_fd)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                stream.write(content)
+        except BaseException:
+            raise
         target = self.evidence_dir / filename
-        target.write_text(content, encoding="utf-8")
         if filename not in self._written_files:
             self._written_files.append(filename)
         return target
@@ -946,6 +1003,11 @@ class Stage1ASafeHarness:
             raise Stage1AHarnessBlockedError(
                 "UNIT_CREATION_APPROVAL_REQUIRED: ayrı unit_creation_approved=True zorunludur."
             )
+        if (approval.allow_real_unit_creation or approval.allow_real_os_calls
+                or approval.allow_real_dbus_io or
+                not all(getattr(component, "mock_only", False) is True for component in
+                        (self._host_ops, self._syscall_ops, self._dbus_wire_client))):
+            raise Stage1AHarnessBlockedError("NO_REAL_RUN: yalnız açıkça işaretli mock backend kabul edilir.")
         if self._uses_real_host_ops and not approval.allow_real_unit_creation:
             raise Stage1AHarnessBlockedError(
                 "NO_REAL_RUN: gerçek birim oluşturma için ayrı allow_real_unit_creation=True "
@@ -1106,6 +1168,7 @@ class Stage1ASafeHarness:
                 )
             approval, writer = self._require_gates_open()
             self._executed = True
+            writer.claim(approval.operation_id, approval.target_unit_name)
 
         planned_argv = self.config.profile.build_systemd_run_argv(approval.target_unit_name)
         expected_window = self.config.profile.total_observation_window_seconds
