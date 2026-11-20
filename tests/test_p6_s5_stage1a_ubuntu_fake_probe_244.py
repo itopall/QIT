@@ -6,9 +6,10 @@ import pytest
 from qit_solver.p6_s5_stage1a_contract import OperationIdentity
 from qit_solver.p6_s5_stage1a_harness import Stage1AResourceProfile
 from qit_solver.p6_s5_stage1a_real_host_ops import evaluate_host_preflight
-from qit_solver.p6_s5_stage1a_ubuntu_fake_probe import FakeProbeBlocked, FakeRead, UbuntuFakeReadonlyProvider
+from qit_solver.p6_s5_stage1a_ubuntu_fake_probe import FakeHostLayout, FakeProbeBlocked, FakeRead, UbuntuFakeReadonlyProvider
 
 IDENTITY = OperationIdentity("op244", "qit-stage1a-244.service", 1000)
+LAYOUT = FakeHostLayout(1000, "/synthetic/home/uid-1000")
 
 
 def records():
@@ -18,8 +19,8 @@ def records():
         "manager": {"uid": uid, "running": True},
         "bus": {"uid": uid, "socket": f"/run/user/{uid}/bus", "socket_ready": True, "available": True},
         "cgroup": {"v2": True, "root_controllers": ["memory", "pids"],
-                   "delegated_controllers": ["memory", "pids"], "user_path": f"/run/user/{uid}/cgroup", "symlink": False},
-        "ledger": {"root": f"/run/user/{uid}/qit/stage1a-once", "owner_uid": uid,
+                   "delegated_controllers": ["memory", "pids"], "user_path": f"/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service", "symlink": False},
+        "ledger": {"root": LAYOUT.canonical_ledger_root, "owner_uid": uid,
                    "mode": 0o700, "symlink": False, "healthy": True, "claim_state": "UNCLAIMED"},
         "target": {"unit": IDENTITY.unit_name, "load_state": "not-found"},
         "inventory": {"namespace": "qit-stage1a-", "units": [], "complete": True},
@@ -49,7 +50,7 @@ class Source:
 
 def run(values):
     source = Source(values)
-    provider = UbuntuFakeReadonlyProvider(source)
+    provider = UbuntuFakeReadonlyProvider(source, layout=LAYOUT)
     try:
         return evaluate_host_preflight(provider.read_snapshot(IDENTITY), IDENTITY)
     finally:
@@ -88,6 +89,8 @@ def test_negative_facts_abort(key, field, value):
     ("cgroup", "root_controllers", ["memory"]),
     ("ledger", "owner_uid", 1001), ("ledger", "mode", 0o777),
     ("ledger", "symlink", True), ("ledger", "claim_state", "CORRUPT"),
+    ("ledger", "root", "/run/user/1000/qit/stage1a-once"),
+    ("cgroup", "user_path", "/run/user/1000/cgroup"),
     ("target", "unit", "qit-stage1a-old.service"),
     ("inventory", "units", ["qit-stage1a-244.service"]),
     ("inventory", "units", ["bad\nunit.service"]),
@@ -122,14 +125,14 @@ def test_missing_extra_and_oversize_records_fail_closed():
 def test_read_errors_and_close_error_fail_closed(error):
     source = Source(records())
     source.error = error
-    provider = UbuntuFakeReadonlyProvider(source)
+    provider = UbuntuFakeReadonlyProvider(source, layout=LAYOUT)
     with pytest.raises(FakeProbeBlocked if isinstance(error, FileNotFoundError) else type(error)):
         provider.read_snapshot(IDENTITY)
     provider.close()
     assert source.closed
     source = Source(records())
     source.close_error = OSError("fake close")
-    provider = UbuntuFakeReadonlyProvider(source)
+    provider = UbuntuFakeReadonlyProvider(source, layout=LAYOUT)
     with pytest.raises(OSError, match="fake close"):
         provider.close()
     assert source.closed
@@ -138,13 +141,13 @@ def test_read_errors_and_close_error_fail_closed(error):
 def test_provenance_mismatch_and_live_source_rejected():
     source = Source(records())
     source.override["manager"] = FakeRead("fake:bus", 1000, IDENTITY.unit_name, IDENTITY.operation_id, source.values["manager"])
-    provider = UbuntuFakeReadonlyProvider(source)
+    provider = UbuntuFakeReadonlyProvider(source, layout=LAYOUT)
     with pytest.raises(FakeProbeBlocked):
         provider.read_snapshot(IDENTITY)
     provider.close()
     source.mock_only = False
     with pytest.raises(FakeProbeBlocked):
-        UbuntuFakeReadonlyProvider(source)
+        UbuntuFakeReadonlyProvider(source, layout=LAYOUT)
 
 
 def test_provider_integration_and_close_failure(monkeypatch):
@@ -164,22 +167,71 @@ def test_provider_integration_and_close_failure(monkeypatch):
         for name in names:
             monkeypatch.setattr(target, name, forbidden)
     source = Source(records())
-    result = ops.readonly_snapshot_preflight(IDENTITY, UbuntuFakeReadonlyProvider(source))
+    result = ops.readonly_snapshot_preflight(IDENTITY, UbuntuFakeReadonlyProvider(source, layout=LAYOUT))
     assert (result.status, result.slot_release) == ("PREFLIGHT_PARTIAL_READONLY", "NO_SLOT_RELEASE")
     assert source.closed
     source = Source(records())
     source.close_error = OSError("fake close")
-    result = ops.readonly_snapshot_preflight(IDENTITY, UbuntuFakeReadonlyProvider(source))
+    result = ops.readonly_snapshot_preflight(IDENTITY, UbuntuFakeReadonlyProvider(source, layout=LAYOUT))
     assert (result.status, result.detail, result.slot_release) == ("ABORT", "PREFLIGHT_ERROR:CLOSE", "NO_SLOT_RELEASE")
 
 
 def test_static_no_live_transport_and_launch_blocked():
-    from pathlib import Path
     from qit_solver.p6_s5_stage1a_real_host_ops import Stage1ARealHostOps, RealHostBlocked
     import inspect
     import qit_solver.p6_s5_stage1a_ubuntu_fake_probe as module
     source = inspect.getsource(module)
-    for forbidden in ("subprocess", "socket.connect", "systemd-run", "StopUnit(", "os.kill", "/proc/", "/sys/fs/cgroup"):
+    for forbidden in ("subprocess", "socket.connect", "systemd-run", "StopUnit(", "os.kill", "os.open", "pathlib.Path", "pwd.getpwuid"):
         assert forbidden not in source
     with pytest.raises(RealHostBlocked, match="NO_MUTATION"):
         Stage1ARealHostOps().launch(IDENTITY)
+
+
+def _approved_mock_ops():
+    from qit_solver.p6_s5_stage1a_real_host_ops import HumanOperationApproval, Stage1ARealHostOps
+    class NoCommandRunner:
+        mock_only = True
+        def run(self, argv):
+            raise AssertionError("command forbidden")
+    approval = HumanOperationApproval("human244", IDENTITY.operation_id, IDENTITY.unit_name, 1000, 20, True)
+    return Stage1ARealHostOps(runner=NoCommandRunner(), enabled=True, approval=approval,
+                              uid_fn=lambda: 1000, monotonic_fn=lambda: 10)
+
+
+@pytest.mark.parametrize("failure", ["timeout", "eof", "enoent", "permission", "missing_key",
+                                    "provenance", "wrong_root", "oversize", "close"])
+def test_integrated_fake_errors_abort_and_close(failure):
+    source = Source(records())
+    if failure in ("timeout", "eof", "enoent", "permission"):
+        source.error = {"timeout": TimeoutError(), "eof": EOFError(),
+                        "enoent": FileNotFoundError(), "permission": PermissionError()}[failure]
+    elif failure == "missing_key":
+        source.values.pop("bus")
+    elif failure == "provenance":
+        source.override["manager"] = FakeRead("fake:bus", 1000, IDENTITY.unit_name,
+                                               IDENTITY.operation_id, source.values["manager"])
+    elif failure == "wrong_root":
+        source.values["ledger"]["root"] = "/run/user/1000/qit/stage1a-once"
+    elif failure == "oversize":
+        source.values["inventory"]["unknown"] = "x" * 9000
+    elif failure == "close":
+        source.close_error = OSError("fake close")
+    provider = UbuntuFakeReadonlyProvider(source, layout=LAYOUT)
+    result = _approved_mock_ops().readonly_snapshot_preflight(IDENTITY, provider)
+    assert (result.status, result.slot_release, result.evidence_class) == (
+        "ABORT", "NO_SLOT_RELEASE", "REAL_OS_UNVERIFIED")
+    assert source.closed
+    with pytest.raises(FakeProbeBlocked):
+        provider.read_snapshot(IDENTITY)
+    # A second close must not access the source again, even after its first close failed.
+    provider.close()
+
+
+def test_synthetic_layout_cannot_be_redirected():
+    for home in ("/run/user/1000", "/home/real-user", "/synthetic/home/uid-1000/../other"):
+        with pytest.raises(FakeProbeBlocked):
+            FakeHostLayout(1000, home)
+    values = records()
+    values["cgroup"]["user_path"] = "/sys/fs/cgroup/user.slice/user-1001.slice/user@1001.service"
+    with pytest.raises(FakeProbeBlocked):
+        run(values)

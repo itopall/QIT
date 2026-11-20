@@ -5,7 +5,7 @@ from dataclasses import dataclass, fields
 import json
 from pathlib import PurePosixPath
 import re
-from typing import Mapping, Protocol
+from typing import Protocol
 
 from qit_solver.p6_s5_stage1a_contract import OperationIdentity
 from qit_solver.p6_s5_stage1a_harness import Stage1AResourceProfile
@@ -23,6 +23,22 @@ class FakeRead:
     unit_name: str
     operation_id: str
     value: object
+
+
+@dataclass(frozen=True)
+class FakeHostLayout:
+    """Pinned synthetic fixture paths; never discovered from the host."""
+
+    uid: int
+    canonical_home: str
+
+    def __post_init__(self) -> None:
+        if type(self.uid) is not int or self.uid <= 0 or self.canonical_home != f"/synthetic/home/uid-{self.uid}":
+            raise FakeProbeBlocked("invalid synthetic canonical home")
+
+    @property
+    def canonical_ledger_root(self) -> str:
+        return self.canonical_home + "/.local/state/qit/stage1a-once"
 
 
 class FakeReadSource(Protocol):
@@ -64,11 +80,11 @@ def _text(value: object, maximum: int = 256) -> str:
     return value
 
 
-def _path(value: object, uid: int) -> str:
+def _path(value: object) -> str:
     path = PurePosixPath(_text(value))
     if (not path.is_absolute() or ".." in value.split("/") or
             "//" in value or str(path) != value or
-            not value.startswith(f"/run/user/{uid}/")):
+            value.endswith("/") or "/./" in value):
         raise FakeProbeBlocked("fake path invalid")
     return value
 
@@ -85,10 +101,13 @@ class UbuntuFakeReadonlyProvider:
 
     mock_only = True
 
-    def __init__(self, source: FakeReadSource):
+    def __init__(self, source: FakeReadSource, *, layout: FakeHostLayout):
         if getattr(source, "mock_only", False) is not True:
             raise FakeProbeBlocked("source must be mock-only")
+        if type(layout) is not FakeHostLayout:
+            raise FakeProbeBlocked("synthetic layout required")
         self._source = source
+        self._layout = layout
         self._closed = False
 
     def _read(self, key: str, identity: OperationIdentity) -> object:
@@ -111,7 +130,7 @@ class UbuntuFakeReadonlyProvider:
         return record.value
 
     def read_snapshot(self, identity: OperationIdentity) -> HostPreflightSnapshot:
-        if self._closed or type(identity) is not OperationIdentity or identity.uid == 0 or not _UNIT.fullmatch(identity.unit_name):
+        if self._closed or type(identity) is not OperationIdentity or identity.uid == 0 or identity.uid != self._layout.uid or not _UNIT.fullmatch(identity.unit_name):
             raise FakeProbeBlocked("invalid operation or closed provider")
         ident = _record(self._read("identity", identity), {"uid"})
         _uid(ident["uid"], identity.uid)
@@ -120,7 +139,7 @@ class UbuntuFakeReadonlyProvider:
         manager_running = _bool(manager["running"])
         bus = _record(self._read("bus", identity), {"uid", "socket", "socket_ready", "available"})
         bus_uid = _uid(bus["uid"], identity.uid)
-        _path(bus["socket"], identity.uid)
+        _path(bus["socket"])
         if bus["socket"] != f"/run/user/{identity.uid}/bus":
             raise FakeProbeBlocked("wrong fake bus")
         socket_ready, bus_available = _bool(bus["socket_ready"]), _bool(bus["available"])
@@ -132,12 +151,13 @@ class UbuntuFakeReadonlyProvider:
         delegated = _controllers(cg["delegated_controllers"])
         if not delegated.issubset(root) or _bool(cg["symlink"]):
             raise FakeProbeBlocked("fake cgroup contradiction")
-        _path(cg["user_path"], identity.uid)
-        if cg["user_path"] != f"/run/user/{identity.uid}/cgroup":
-            raise FakeProbeBlocked("wrong fake user cgroup")
+        _path(cg["user_path"])
+        user_subtree = f"/sys/fs/cgroup/user.slice/user-{identity.uid}.slice/user@{identity.uid}.service"
+        if cg["user_path"] != user_subtree:
+            raise FakeProbeBlocked("wrong fake user cgroup subtree")
         ledger = _record(self._read("ledger", identity), {"root", "owner_uid", "mode", "symlink", "healthy", "claim_state"})
-        _path(ledger["root"], identity.uid)
-        if ledger["root"] != f"/run/user/{identity.uid}/qit/stage1a-once":
+        _path(ledger["root"])
+        if ledger["root"] != self._layout.canonical_ledger_root:
             raise FakeProbeBlocked("wrong fake ledger root")
         _uid(ledger["owner_uid"], identity.uid)
         if type(ledger["mode"]) is not int or ledger["mode"] != 0o700 or _bool(ledger["symlink"]):
