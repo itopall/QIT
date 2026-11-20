@@ -31,7 +31,7 @@ DEĞİŞTİRİLEMEZ GÜVENLİK VE KANIT SINIRLARI (Issue #232 / #219):
 from __future__ import annotations
 
 import abc
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 import json
 import math
 import os
@@ -663,6 +663,12 @@ class Stage1AEvidenceWriter:
         self._written_files: List[str] = []
         self._dir_fd: Optional[int] = None
 
+    def close(self) -> None:
+        """Kanıt dizini tanımlayıcısını en fazla bir kez kapatır."""
+        fd, self._dir_fd = self._dir_fd, None
+        if fd is not None:
+            os.close(fd)
+
     @property
     def written_files(self) -> Tuple[str, ...]:
         return tuple(self._written_files)
@@ -702,6 +708,9 @@ class Stage1AEvidenceWriter:
                         raise PermissionError("Kanıt dizini işaretçisi uygunsuz")
                 finally:
                     os.close(marker)
+        except BaseException:
+            self.close()
+            raise
         finally:
             os.close(fd)
 
@@ -1113,6 +1122,29 @@ class Stage1ASafeHarness:
         wrote_report = self._safe_write(
             writer, EVIDENCE_OBSERVER_REPORT, report_json, write_errors
         )
+        try:
+            writer.close()
+        except Exception as exc:
+            close_errors.append(f"evidence_writer_close:{type(exc).__name__}:{exc}")
+            # Kapatma başarısızlığında diskte başarılı görünen rapor bırakma.
+            if wrote_report:
+                try:
+                    writer.ensure_dir()
+                    assert writer._dir_fd is not None
+                    os.unlink(EVIDENCE_OBSERVER_REPORT, dir_fd=writer._dir_fd)
+                    writer._written_files.remove(EVIDENCE_OBSERVER_REPORT)
+                except Exception as cleanup_exc:
+                    close_errors.append(f"evidence_report_cleanup:{type(cleanup_exc).__name__}:{cleanup_exc}")
+                finally:
+                    try:
+                        writer.close()
+                    except Exception as cleanup_exc:
+                        close_errors.append(f"evidence_writer_reclose:{type(cleanup_exc).__name__}:{cleanup_exc}")
+            return replace(draft, outcome=OUTCOME_STAGE1A_STOPPED_FAIL_CLOSED,
+                           stop_required=True, reason=REASON_RESOURCE_CLOSE_FAILED,
+                           slot_release_status=SLOT_RELEASE_NO_RELEASE,
+                           evidence_files=writer.written_files,
+                           close_errors=tuple(close_errors), write_errors=tuple(write_errors))
         if not wrote_report:
             return Stage1AHarnessReport(
                 outcome=OUTCOME_STAGE1A_STOPPED_FAIL_CLOSED,
@@ -1168,7 +1200,11 @@ class Stage1ASafeHarness:
                 )
             approval, writer = self._require_gates_open()
             self._executed = True
-            writer.claim(approval.operation_id, approval.target_unit_name)
+            try:
+                writer.claim(approval.operation_id, approval.target_unit_name)
+            except BaseException:
+                writer.close()
+                raise
 
         planned_argv = self.config.profile.build_systemd_run_argv(approval.target_unit_name)
         expected_window = self.config.profile.total_observation_window_seconds
@@ -1803,6 +1839,10 @@ class Stage1ASafeHarness:
             )
         finally:
             _close_all()
+            try:
+                writer.close()
+            except Exception as exc:
+                close_errors.append(f"evidence_writer_finally_close:{type(exc).__name__}:{exc}")
 
 
 def build_stage1a_harness_boundary_summary() -> Dict[str, Any]:

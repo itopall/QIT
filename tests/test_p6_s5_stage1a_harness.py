@@ -768,6 +768,56 @@ def test_claim_conflict_and_bad_claim_permissions(tmp_path: Path) -> None:
         Stage1AEvidenceWriter(path).claim("other", SYNTH_UNIT)
 
 
+def test_writer_close_idempotent_and_marker_failure_does_not_leak_fd(tmp_path: Path) -> None:
+    count = lambda: len(os.listdir("/proc/self/fd"))
+    before = count()
+    writer = Stage1AEvidenceWriter(tmp_path / "evidence")
+    writer.ensure_dir()
+    assert count() == before + 1
+    writer.close()
+    writer.close()
+    assert count() == before
+    marker = tmp_path / "evidence" / ".stage1a_evidence"
+    marker.chmod(0o666)
+    with pytest.raises(PermissionError):
+        Stage1AEvidenceWriter(tmp_path / "evidence").ensure_dir()
+    assert count() == before
+
+
+def test_harness_closes_writer_on_success_early_stop_and_claim_conflict(tmp_path: Path) -> None:
+    count = lambda: len(os.listdir("/proc/self/fd"))
+    before = count()
+    success, _, _, _ = _build_harness(tmp_path / "success")
+    assert success.run_once().outcome == OUTCOME_STAGE1A_MOCK_PASS
+    assert count() == before
+    stopped, _, _, _ = _build_harness(tmp_path / "stopped", host_ops=FakeStage1AHostOps(
+        preflight=_make_good_preflight(preflight_error="mock stop")))
+    assert stopped.run_once().outcome == OUTCOME_STAGE1A_STOPPED_FAIL_CLOSED
+    assert count() == before
+    conflict, _, _, _ = _build_harness(tmp_path / "success")
+    with pytest.raises(Stage1AHarnessBlockedError, match=REASON_SINGLE_SHOT_ALREADY_EXECUTED):
+        conflict.run_once()
+    assert count() == before
+
+
+def test_writer_close_error_never_returns_pass_or_pass_json(tmp_path: Path) -> None:
+    class CloseErrorWriter(Stage1AEvidenceWriter):
+        def close(self) -> None:
+            super().close()
+            raise OSError(errno.EIO, "mock close failure")
+
+    count = lambda: len(os.listdir("/proc/self/fd"))
+    before = count()
+    writer = CloseErrorWriter(tmp_path / "evidence")
+    harness, _, _, _ = _build_harness(tmp_path, evidence_writer=writer)
+    report = harness.run_once()
+    assert report.outcome == OUTCOME_STAGE1A_STOPPED_FAIL_CLOSED
+    assert report.reason == REASON_RESOURCE_CLOSE_FAILED
+    assert report.slot_release_status == SLOT_RELEASE_NO_RELEASE
+    assert not (tmp_path / "evidence" / EVIDENCE_OBSERVER_REPORT).exists()
+    assert count() == before
+
+
 def test_unmarked_backend_and_real_flags_are_rejected_before_touch(tmp_path: Path) -> None:
     class UnmarkedHost(FakeStage1AHostOps):
         mock_only = False
