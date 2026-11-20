@@ -972,37 +972,55 @@ def test_d08_s2o06_transport_getall_terminal_snapshot_and_negative_races() -> No
         "Get",
     ]
 
-    # 8b. Negatif (TOCTOU): GetAll(Unit) ve GetAll(Service) arasında InvocationID değişmiş -> IDENTITY_MISMATCH_ABORT
-    syscalls_toctou = _MinimalFakeSyscalls(lock)
-    wire_toctou = _FakeDbusWireClient(
-        interleaved_during_stop=(_wire_job_removed(lock),),
-        recv_queue=(unit_partial_msg, service_partial_msg),
-        get_all_replies={
-            SYSTEMD_UNIT_INTERFACE: (
-                {
-                    "InvocationID": ("ay", inv_bytes),
-                    "ActiveState": ("s", "inactive"),
-                    "SubState": ("s", "dead"),
-                },
+    # 8b. Negatif (S2O-07 / TOCTOU): Get(Unit, InvocationID) eksik, boş, bozuk bayt/hex veya
+    # uyuşmayan dönerse diğer iki kanal PASS olsa bile fail-closed STOP!
+    for bad_get_reply, expected_reason in (
+        ((), None),  # eksik yanıt -> snapshot None -> fail-closed
+        ((("ay", b""),), REASON_IDENTITY_MISMATCH_ABORT),  # boş bayt -> normalize None -> STOP
+        ((("s", ""),), REASON_IDENTITY_MISMATCH_ABORT),  # boş string -> normalize None -> STOP
+        ((("ay", b"\x01\x02\x03"),), REASON_IDENTITY_MISMATCH_ABORT),  # geçersiz bayt uzunluğu -> STOP
+        ((("ay", [1, 2, 3]),), REASON_IDENTITY_MISMATCH_ABORT),  # geçersiz liste -> STOP
+        ((("s", "not-valid-hex!!"),), REASON_IDENTITY_MISMATCH_ABORT),  # bozuk hex -> STOP
+        (
+            (("ay", bytes.fromhex("ffffffffffffffffffffffffffffffff")),),
+            REASON_IDENTITY_MISMATCH_ABORT,
+        ),  # uyuşmayan InvocationID -> STOP
+    ):
+        syscalls_toctou = _MinimalFakeSyscalls(lock)
+        wire_toctou = _FakeDbusWireClient(
+            interleaved_during_stop=(_wire_job_removed(lock),),
+            recv_queue=(unit_partial_msg, service_partial_msg),
+            get_all_replies={
+                SYSTEMD_UNIT_INTERFACE: (
+                    {
+                        "InvocationID": ("ay", inv_bytes),
+                        "ActiveState": ("s", "inactive"),
+                        "SubState": ("s", "dead"),
+                    },
+                ),
+                SYSTEMD_SERVICE_INTERFACE: ({"Result": ("s", "success")},),
+            },
+            get_prop_reply=bad_get_reply,
+        )
+        rep_toctou = DualChannelCleanupObserver(
+            DualChannelObserverConfig(enabled=True),
+            backend=LinuxHostDualChannelAdapter(
+                LinuxHostAdapterConfig(enabled=True, authorization=_sample_auth(lock)),
+                syscall_ops=syscalls_toctou,
+                dbus_transport=OptInSystemdUserDbusTransport(
+                    _transport_config(lock),
+                    wire_client=wire_toctou,
+                    monotonic_fn=syscalls_toctou.monotonic,
+                ),
             ),
-            SYSTEMD_SERVICE_INTERFACE: ({"Result": ("s", "success")},),
-        },
-        get_prop_reply=(("ay", bytes.fromhex("ffffffffffffffffffffffffffffffff")),),
-    )
-    rep_toctou = DualChannelCleanupObserver(
-        DualChannelObserverConfig(enabled=True),
-        backend=LinuxHostDualChannelAdapter(
-            LinuxHostAdapterConfig(enabled=True, authorization=_sample_auth(lock)),
-            syscall_ops=syscalls_toctou,
-            dbus_transport=OptInSystemdUserDbusTransport(
-                _transport_config(lock),
-                wire_client=wire_toctou,
-                monotonic_fn=syscalls_toctou.monotonic,
-            ),
-        ),
-    ).observe_controlled_stop(lock)
-    assert rep_toctou.outcome == OUTCOME_STOPPED_FAIL_CLOSED
-    assert rep_toctou.reason == REASON_IDENTITY_MISMATCH_ABORT
+        ).observe_controlled_stop(lock)
+        assert rep_toctou.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+        assert rep_toctou.populated_zero_observed is True
+        assert rep_toctou.job_removed_done_observed is True
+        assert rep_toctou.terminal_state_verified is False
+        assert rep_toctou.invocation_id_verified is False
+        if expected_reason is not None:
+            assert rep_toctou.reason == expected_reason
 
     # 8c. Negatif: GetAll sırasında araya UnitRemoved girerse snapshot iptal edilir -> fail-closed
     syscalls_race = _MinimalFakeSyscalls(lock)

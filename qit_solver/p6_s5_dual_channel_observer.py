@@ -1121,30 +1121,16 @@ class DualChannelCleanupObserver:
                     terminal_ok = False
 
             elif ev.kind == EVENT_TERMINAL_SNAPSHOT and ev.unit_name == lock.unit_name:
-                # S2O-06: StopUnit öncesi veya UnitRemoved anı/sonrası snapshot kabul edilmez
+                # S2O-06 / S2O-07: StopUnit öncesi veya UnitRemoved anı/sonrası snapshot kabul edilmez
                 if ev.observed_mono < stop_start_mono:
                     continue
                 if unit_removed_mono is not None and ev.observed_mono >= unit_removed_mono:
                     continue
-                if ev.invocation_id is not None and ev.invocation_id != lock.invocation_id:
-                    return {
-                        "fatal_reason": REASON_IDENTITY_MISMATCH_ABORT,
-                        "job_done": (
-                            matched_job is not None
-                            and matched_job.job_result == "done"
-                            and not stale_matching_job_seen
-                            and not duplicate_job_conflict
-                        ),
-                        "buffered_job_matched": buffered_job_matched,
-                        "terminal_ok": False,
-                        "invocation_ok": False,
-                        "unit_removed": unit_removed_mono is not None,
-                        "job_mono": matched_job.observed_mono if matched_job else None,
-                        "unit_removed_mono": unit_removed_mono,
-                    }
+                # S2O-07: Hem başlangıç (invocation_id) hem ikinci (snapshot_invocation_id_post)
+                # InvocationID kanıtı zorunludur; None, boş, bozuk veya uyuşmayan her değer STOP'tur.
                 if (
-                    ev.snapshot_invocation_id_post is not None
-                    and ev.snapshot_invocation_id_post != lock.invocation_id
+                    ev.invocation_id != lock.invocation_id
+                    or ev.snapshot_invocation_id_post != lock.invocation_id
                 ):
                     return {
                         "fatal_reason": REASON_IDENTITY_MISMATCH_ABORT,
@@ -1161,16 +1147,12 @@ class DualChannelCleanupObserver:
                         "job_mono": matched_job.observed_mono if matched_job else None,
                         "unit_removed_mono": unit_removed_mono,
                     }
-                if ev.invocation_id == lock.invocation_id:
-                    invocation_verified = True
+                invocation_verified = True
 
-                # Yetkili GetAll/snapshot: tekil olayda kimlik + tüm terminal alanlar zorunludur
+                # Yetkili GetAll/snapshot: tekil olayda çift kimlik kilidi + tüm terminal alanlar zorunludur
                 is_complete_snapshot = (
                     ev.invocation_id == lock.invocation_id
-                    and (
-                        ev.snapshot_invocation_id_post is None
-                        or ev.snapshot_invocation_id_post == lock.invocation_id
-                    )
+                    and ev.snapshot_invocation_id_post == lock.invocation_id
                     and ev.active_state == "inactive"
                     and ev.sub_state == "dead"
                     and ev.result == "success"

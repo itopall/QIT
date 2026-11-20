@@ -1183,37 +1183,50 @@ def test_t17_s2o06_authenticated_terminal_snapshot_and_fragmented_properties() -
     assert rep_ok.invocation_id_verified is True
     assert rep_ok.unit_removed_observed is True
 
-    # 17b. Negatif (TOCTOU): İki arayüzlü GetAll arasında InvocationID değişmiş -> IDENTITY_MISMATCH_ABORT
-    toctou_events = (
-        DbusEvent(
-            kind=EVENT_JOB_REMOVED,
-            observed_mono=100.29,
-            unit_name=lock.unit_name,
-            job_id=77,
-            job_path="/org/freedesktop/systemd1/job/77",
-            job_result="done",
-        ),
-        DbusEvent(
-            kind=EVENT_TERMINAL_SNAPSHOT,
-            observed_mono=100.31,
-            unit_name=lock.unit_name,
-            invocation_id=lock.invocation_id,
-            active_state="inactive",
-            sub_state="dead",
-            result="success",
-            snapshot_invocation_id_post="ffffffffffffffffffffffffffffffff",
-        ),
-    )
-    rep_toctou = DualChannelCleanupObserver(
-        _enabled_config(),
-        backend=_FakeDualChannelBackend(lock=lock, dbus_events=toctou_events),
-    ).observe_controlled_stop(lock)
-    assert rep_toctou.outcome == OUTCOME_STOPPED_FAIL_CLOSED
-    assert rep_toctou.reason == REASON_IDENTITY_MISMATCH_ABORT
-    assert rep_toctou.terminal_state_verified is False
+    # 17b. Negatif (S2O-07 / TOCTOU): İkinci InvocationID (snapshot_invocation_id_post) eksik (None),
+    # boş, bozuk hex veya uyuşmayan ise diğer iki kanal PASS olsa bile STOP / IDENTITY_MISMATCH_ABORT!
+    for bad_post_inv in (
+        None,
+        "",
+        "   ",
+        "not-valid-hex",
+        "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+        "ffffffffffffffffffffffffffffffff",
+    ):
+        toctou_events = (
+            DbusEvent(
+                kind=EVENT_JOB_REMOVED,
+                observed_mono=100.29,
+                unit_name=lock.unit_name,
+                job_id=77,
+                job_path="/org/freedesktop/systemd1/job/77",
+                job_result="done",
+            ),
+            DbusEvent(
+                kind=EVENT_TERMINAL_SNAPSHOT,
+                observed_mono=100.31,
+                unit_name=lock.unit_name,
+                invocation_id=lock.invocation_id,
+                active_state="inactive",
+                sub_state="dead",
+                result="success",
+                snapshot_invocation_id_post=bad_post_inv,
+            ),
+        )
+        rep_toctou = DualChannelCleanupObserver(
+            _enabled_config(),
+            backend=_FakeDualChannelBackend(lock=lock, dbus_events=toctou_events),
+        ).observe_controlled_stop(lock)
+        assert rep_toctou.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+        assert rep_toctou.reason == REASON_IDENTITY_MISMATCH_ABORT
+        assert rep_toctou.populated_zero_observed is True
+        assert rep_toctou.job_removed_done_observed is True
+        assert rep_toctou.terminal_state_verified is False
+        assert rep_toctou.invocation_id_verified is False
 
-    # 17c. Negatif: TerminalSnapshot yabancı InvocationID veya eksik InvocationID ile -> IDENTITY_MISMATCH_ABORT
-    for bad_inv in ("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", None):
+    # 17c. Negatif (S2O-07): Başlangıç InvocationID eksik, boş, bozuk veya yabancı ise
+    # (ikinci InvocationID eşleşse bile) -> IDENTITY_MISMATCH_ABORT
+    for bad_inv in ("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", None, "", "not-valid-hex"):
         bad_inv_events = (
             DbusEvent(
                 kind=EVENT_JOB_REMOVED,
@@ -1231,6 +1244,7 @@ def test_t17_s2o06_authenticated_terminal_snapshot_and_fragmented_properties() -
                 active_state="inactive",
                 sub_state="dead",
                 result="success",
+                snapshot_invocation_id_post=lock.invocation_id,
             ),
         )
         rep_bad_inv = DualChannelCleanupObserver(
@@ -1239,6 +1253,9 @@ def test_t17_s2o06_authenticated_terminal_snapshot_and_fragmented_properties() -
         ).observe_controlled_stop(lock)
         assert rep_bad_inv.outcome == OUTCOME_STOPPED_FAIL_CLOSED
         assert rep_bad_inv.reason == REASON_IDENTITY_MISMATCH_ABORT
+        assert rep_bad_inv.populated_zero_observed is True
+        assert rep_bad_inv.terminal_state_verified is False
+        assert rep_bad_inv.invocation_id_verified is False
 
     # 17d. Negatif: UnitRemoved anında (t==100.35) veya sonrasında (t==100.36) alınan TerminalSnapshot reddedilir
     for late_mono in (100.35, 100.36):
