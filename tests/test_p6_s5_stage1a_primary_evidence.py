@@ -237,3 +237,23 @@ def test_resource_budget_blocks_before_hashing(kind, monkeypatch):
         raise AssertionError("resource limit must precede hashing")
     monkeypatch.setattr(hashlib, "sha256", forbidden)
     assert verify_primary_evidence(manifest, files)["primary_evidence"]["integrity"] == "BLOCKED"
+
+
+class SideEffectMapping(dict):
+    def __iter__(self):
+        raise AssertionError("custom mapping must not be traversed")
+
+
+@pytest.mark.parametrize("location", ["manifest", "artifacts", "entry"])
+def test_custom_mapping_rejected_before_access(location):
+    manifest, files = fixture()
+    if location == "manifest":
+        manifest = SideEffectMapping(manifest)
+    elif location == "artifacts":
+        files = SideEffectMapping(files)
+    else:
+        manifest["artifacts"][0] = SideEffectMapping(manifest["artifacts"][0])
+    report = verify_primary_evidence(manifest, files)
+    assert report["primary_evidence"]["integrity"] == "BLOCKED"
+    assert report["stage1a"] == "STAGE1A_NOT_PASSED"
+    assert report["retry"] == "NO_RETRY"
