@@ -25,7 +25,7 @@ def build_report() -> dict:
         "retry": classification["retry"],
         "cleanup": "CLEANUP_INDETERMINATE_UNKNOWN",
         "global_host_claim": "GLOBAL_HOST_CLAIM_NOT_ENFORCED",
-        "ci": "CI_NOT_RUN",
+        "historical_evidence_ci": "CI_NOT_RUN",
         "observation_scope": "HISTORICAL_ISSUE_219_ONLY",
         "primary_artifacts_verified": False,
         "sources": [

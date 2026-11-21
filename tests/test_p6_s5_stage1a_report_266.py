@@ -29,7 +29,8 @@ def test_report_is_deterministic_and_exposes_gaps(capsys, monkeypatch):
     assert report["stage1a"] == "STAGE1A_NOT_PASSED"
     assert report["historical_attempt"] == "HISTORICAL_ATTEMPT_CONSUMED"
     assert report["retry"] == "NO_RETRY"
-    assert report["ci"] == "CI_NOT_RUN"
+    assert report["historical_evidence_ci"] == "CI_NOT_RUN"
+    assert "ci" not in report
     assert report["primary_artifacts_verified"] is False
     assert list(report["checks"]) == list(CONDITIONS)
     leaf = report["checks"]["same_leaf_populated_zero"]
