@@ -11,3 +11,7 @@ Koşullar bağımsızdır: kanonik ledger root, marker, atomik gerçek claim, ta
 | Zaman sınırı ve kimlikli eksiksiz artefakt hash manifesti | [#219 raporu](https://github.com/itopall/QIT/issues/219#issuecomment-7023573111) | Kanıt bütünlüğü | `NOT_RECOVERABLE_FROM_EXISTING_EVIDENCE` | Ayrı izin; yeni host koşusu otomatik önerilmez |
 
 Raporlanan unit, limit dosyaları, normal stop ve lider PID yokluğu yalnız `AGENT_REPORTED_HOST_OUTPUT` sınıfıdır. `populated=0` doğrudan görülmedi: `UNKNOWN / NOT_OBSERVED`; leaf kaybolması karşıt gözlem veya başarı değildir. Operatörün dizin hazırlığı bildirimi root/marker/claim enforcement kanıtı değildir. Mevcut `validate_evidence_manifest` yalnız `MOCK_ONLY` artefakt doğrular; gerçek host claim veya cleanup kanıtı yerine geçmez.
+
+## Çevrimdışı durum komutu
+
+`python3 scripts/report_p6_s5_stage1a_acceptance.py` stdout'a tek satır deterministik UTF-8 JSON yazar ve 0 ile çıkar. `--fail-if-blocked` eklendiğinde aynı raporu yazar, `BLOCKED` için 3 ile çıkar. Çıktı yalnız `historical_219()` sınıflandırması ve #219 kaynak referanslarına dayanır; `CI_NOT_RUN` ile tarihsel gözlem kapsamı ayrı gösterilir. Kaynak artefaktları okunup hash/kimlik açısından doğrulanmadığından bu rapor kabul sertifikası veya canlı PASS değildir. Eksik kanıtlar `UNKNOWN / NOT_OBSERVED`, ileri sürülen birincil kanıtlar `UNVERIFIED_PRIMARY_CLAIM` kalır. Komut gerçek host, ledger veya servis verisi okumaz ve otomatik kapıya bağlanmaz.
