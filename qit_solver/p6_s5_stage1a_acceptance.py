@@ -23,6 +23,7 @@ class Evidence:
     provenance: str = MISSING
     observed: bool = False
     source: str = ""
+    contrary_observed: bool = False
 
 
 def evaluate(evidence: Mapping[str, Evidence]) -> dict:
@@ -36,10 +37,14 @@ def evaluate(evidence: Mapping[str, Evidence]) -> dict:
     checks = {}
     for name in CONDITIONS:
         item = evidence.get(name, Evidence())
-        if not isinstance(item, Evidence) or item.provenance not in (PRIMARY, OPERATOR, AGENT, MOCK, MISSING) or type(item.observed) is not bool:
+        if (not isinstance(item, Evidence) or item.provenance not in (PRIMARY, OPERATOR, AGENT, MOCK, MISSING)
+                or type(item.observed) is not bool or type(item.contrary_observed) is not bool
+                or (item.observed and item.contrary_observed)
+                or (item.contrary_observed and (item.provenance == MISSING or not item.source))):
             raise ValueError(f"invalid evidence: {name}")
-        status = "PROVEN" if item.provenance == PRIMARY and item.observed and item.source else (
-            "CONTRADICTED" if item.provenance != MISSING and item.observed is False and item.source else "UNKNOWN")
+        status = ("CONTRADICTED" if item.contrary_observed else
+                  "UNVERIFIED_PRIMARY_CLAIM" if item.provenance == PRIMARY and item.observed and item.source else
+                  "UNKNOWN")
         checks[name] = {"status": status, "provenance": item.provenance, "source": item.source}
     # Offline evaluation never mints a real-host acceptance certificate.
     return {"checks": checks, "verdict": "BLOCKED", "stage1a": STAGE1A_NOT_PASSED,
@@ -55,5 +60,5 @@ def historical_219() -> dict:
                  "stop_unit", "terminal_state", "leader_gone"):
         data[name] = Evidence(AGENT, True, url)
     data["historical_attempt"] = Evidence(AGENT, True, review)
-    data["same_leaf_populated_zero"] = Evidence(AGENT, False, review)
+    data["same_leaf_populated_zero"] = Evidence(MISSING, False, review)
     return evaluate(data)
