@@ -23,10 +23,20 @@ from qit_solver.p6_s5_dual_channel_observer import UnitOwnershipLock
 from qit_solver.p6_s5_linux_host_adapter import validate_strict_cgroup_control_group
 
 MOCK_ONLY = "MOCK_ONLY"
+MOCK_LEDGER_VALID = "MOCK_LEDGER_VALID"
+MOCK_LEDGER_INVALID = "MOCK_LEDGER_INVALID"
+HISTORICAL_ATTEMPT_CONSUMED = "HISTORICAL_ATTEMPT_CONSUMED"
+HISTORICAL_ATTEMPT_UNKNOWN = "HISTORICAL_ATTEMPT_UNKNOWN"
+GLOBAL_HOST_CLAIM_NOT_ENFORCED = "GLOBAL_HOST_CLAIM_NOT_ENFORCED"
+CLEANUP_INDETERMINATE_UNKNOWN = "CLEANUP_INDETERMINATE_UNKNOWN"
+STAGE1A_NOT_PASSED = "STAGE1A_NOT_PASSED"
+NO_LIVE_GO = "NO_LIVE_GO"
+NO_RETRY = "NO_RETRY"
 STOP = "STOP_NO_SLOT_RELEASE"
 LEDGER_FILE = "stage1a-once.json"
 GLOBAL_ONE_TEST_PER_UID_FOREVER = "GLOBAL_ONE_TEST_PER_UID_FOREVER"
 _MARKER = ".stage1a-ledger-v1"
+_MARKER_BYTES = b"stage1a-ledger-v1\n"
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _UNIT = re.compile(r"^[A-Za-z0-9_.@:-]+\.service$")
 
@@ -63,9 +73,9 @@ class GlobalOperationLedger:
         self.root = Path(root)
         canonical_root = Path(canonical_root)
         self.uid = uid
-        if (not self.root.is_absolute() or ".." in self.root.parts
-                or not canonical_root.is_absolute() or ".." in canonical_root.parts
-                or self.root != canonical_root):
+        if (not self.root.is_absolute() or len(self.root.parts) < 2 or ".." in self.root.parts
+                or not canonical_root.is_absolute() or len(canonical_root.parts) < 2
+                or ".." in canonical_root.parts or self.root != canonical_root):
             raise ContractBlocked("ledger root must match pinned canonical root")
         if isinstance(uid, bool) or not isinstance(uid, int) or uid != os.getuid():
             raise ContractBlocked("ledger UID must match current user")
@@ -73,6 +83,9 @@ class GlobalOperationLedger:
     def _open_dir(self) -> int:
         fd = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
         try:
+            meta = os.fstat(fd)
+            if meta.st_uid != 0 or meta.st_mode & 0o022:
+                raise ContractBlocked("ledger ancestor owner or mode invalid")
             for part in self.root.parts[1:]:
                 nxt = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
                 previous = fd
@@ -96,7 +109,7 @@ class GlobalOperationLedger:
 
     @staticmethod
     def _read_file(dirfd: int, name: str) -> bytes:
-        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dirfd)
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dirfd)
         try:
             meta = os.fstat(fd)
             if not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid() or meta.st_mode & 0o077 or meta.st_size > 4096:
@@ -115,7 +128,7 @@ class GlobalOperationLedger:
                 marker = self._read_file(fd, _MARKER)
             except FileNotFoundError as exc:
                 raise ContractBlocked("ledger marker absent") from exc
-            if marker != b"stage1a-ledger-v1\n":
+            if marker != _MARKER_BYTES:
                 raise ContractBlocked("ledger marker invalid")
             return fd
         except BaseException:
@@ -128,7 +141,8 @@ class GlobalOperationLedger:
         try:
             marker = os.open(_MARKER, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=fd)
             try:
-                os.write(marker, b"stage1a-ledger-v1\n")
+                if os.write(marker, _MARKER_BYTES) != len(_MARKER_BYTES):
+                    raise ContractBlocked("partial marker write")
                 os.fsync(marker)
             finally:
                 os.close(marker)
@@ -150,7 +164,8 @@ class GlobalOperationLedger:
             if not isinstance(record, dict) or set(record) != {"version", "operation_id", "unit_name", "uid", "state"}:
                 raise ContractBlocked("ledger schema invalid")
             identity = OperationIdentity(record["operation_id"], record["unit_name"], record["uid"])
-            if record["version"] != 1 or record["state"] != "CLAIMED_NO_RETRY" or identity.uid != self.uid:
+            if (type(record["version"]) is not int or record["version"] != 1
+                    or record["state"] != "CLAIMED_NO_RETRY" or identity.uid != self.uid):
                 raise ContractBlocked("ledger identity or state invalid")
             return record
         finally:
@@ -269,8 +284,10 @@ def validate_evidence_manifest(manifest: EvidenceManifest, artifacts: Mapping[st
                                lock: UnitOwnershipLock, claim: Mapping[str, object],
                                expected_identity: OperationIdentity) -> None:
     """Pure integrity check. Mock evidence can never certify a real-host PASS."""
-    if (manifest.evidence_class != MOCK_ONLY or manifest.identity != expected_identity
+    if (not isinstance(claim, Mapping)
+            or manifest.evidence_class != MOCK_ONLY or manifest.identity != expected_identity
             or set(claim) != {"version", "operation_id", "unit_name", "uid", "state"}
+            or type(claim.get("version")) is not int or type(claim.get("uid")) is not int
             or claim != {"version": 1, "operation_id": expected_identity.operation_id,
                          "unit_name": expected_identity.unit_name, "uid": expected_identity.uid,
                          "state": "CLAIMED_NO_RETRY"}
@@ -281,9 +298,10 @@ def validate_evidence_manifest(manifest: EvidenceManifest, artifacts: Mapping[st
             or set(manifest.artifacts_sha256) != set(artifacts)):
         raise ContractBlocked(STOP)
     for name, expected in manifest.artifacts_sha256.items():
-        if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", name)
+        if (not isinstance(name, str) or name in (".", "..")
+                or not re.fullmatch(r"[A-Za-z0-9_.-]+", name)
                 or not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected)
-                or not isinstance(artifacts[name], bytes)
+                or not isinstance(artifacts[name], bytes) or len(artifacts[name]) == 0
                 or hashlib.sha256(artifacts[name]).hexdigest() != expected):
             raise ContractBlocked(STOP)
     try:
@@ -301,3 +319,94 @@ def validate_evidence_manifest(manifest: EvidenceManifest, artifacts: Mapping[st
                        "LEADER_STARTTIME_TICKS": str(lock.leader_start_time_ticks)}
     if any(ownership.get(key) != value for key, value in expected_fields.items()):
         raise ContractBlocked(STOP)
+
+
+@dataclass(frozen=True)
+class HistoricalAttemptRecord:
+    """Immutable documentary record of a consumed real-host Stage 1A attempt."""
+
+    attempt_date: str
+    payload: str
+    cleanup_verdict: str
+    stage1a_status: str
+    attempt_consumed: bool
+    host_claim_proven: bool
+    source_ref: str
+
+
+CANONICAL_HISTORICAL_ATTEMPT_2026_11_19 = HistoricalAttemptRecord(
+    attempt_date="2026-11-19",
+    payload="/bin/sleep 20",
+    cleanup_verdict=CLEANUP_INDETERMINATE_UNKNOWN,
+    stage1a_status=STAGE1A_NOT_PASSED,
+    attempt_consumed=True,
+    host_claim_proven=False,
+    source_ref="Issue #219",
+)
+
+
+@dataclass(frozen=True)
+class MockReadinessVerdict:
+    """Pure mock-only verdict that can never elevate to LIVE_READY or LIVE_GO."""
+
+    mock_ledger_status: str
+    historical_attempt_status: str
+    host_claim_status: str
+    stage1a_status: str
+    cleanup_status: str
+    live_go: bool
+    retry_allowed: bool
+    verdict_tokens: tuple[str, ...]
+
+
+def evaluate_mock_ledger_with_historical_barrier(
+    mock_ledger_valid: bool,
+    historical_attempt: Optional[HistoricalAttemptRecord] = None,
+    *,
+    directory_setup_reported: bool = False,
+    marker_present: bool = False,
+    claim_present: bool = False,
+) -> MockReadinessVerdict:
+    """Pure safety barrier separating mock ledger validity from real-host readiness.
+
+    Omitting historical_attempt, passing a healthy mock ledger, or reporting
+    host directory setup can NEVER yield live_go=True, retry_allowed=True, or
+    STAGE1A_PASS. Never wired to any real-host execution path.
+    """
+    for flag_name, flag_val in (
+        ("mock_ledger_valid", mock_ledger_valid),
+        ("directory_setup_reported", directory_setup_reported),
+        ("marker_present", marker_present),
+        ("claim_present", claim_present),
+    ):
+        if type(flag_val) is not bool:
+            raise ContractBlocked(f"{flag_name} must be bool")
+    if historical_attempt is not None and not isinstance(historical_attempt, HistoricalAttemptRecord):
+        raise ContractBlocked("historical_attempt must be HistoricalAttemptRecord or None")
+
+    mock_status = MOCK_LEDGER_VALID if mock_ledger_valid else MOCK_LEDGER_INVALID
+    if historical_attempt is not None and historical_attempt.attempt_consumed is True:
+        hist_status = HISTORICAL_ATTEMPT_CONSUMED
+    else:
+        # Omitting or ignoring the historical record fails closed as UNKNOWN, never unused.
+        hist_status = HISTORICAL_ATTEMPT_UNKNOWN
+
+    return MockReadinessVerdict(
+        mock_ledger_status=mock_status,
+        historical_attempt_status=hist_status,
+        host_claim_status=GLOBAL_HOST_CLAIM_NOT_ENFORCED,
+        stage1a_status=STAGE1A_NOT_PASSED,
+        cleanup_status=CLEANUP_INDETERMINATE_UNKNOWN,
+        live_go=False,
+        retry_allowed=False,
+        verdict_tokens=(
+            MOCK_ONLY,
+            mock_status,
+            hist_status,
+            GLOBAL_HOST_CLAIM_NOT_ENFORCED,
+            CLEANUP_INDETERMINATE_UNKNOWN,
+            STAGE1A_NOT_PASSED,
+            NO_LIVE_GO,
+            NO_RETRY,
+        ),
+    )
