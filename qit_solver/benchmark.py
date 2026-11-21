@@ -29,6 +29,7 @@ from qit_solver.constants import (
     RANDOM_REPAIRED_SOLVER_ID,
     STOCHASTIC_SOLVER_IDS,
 )
+from qit_solver.evidence_classification import evidence_class
 from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.lower_bound import (GAP_INCONSISTENT_NEGATIVE, METHOD as LOWER_BOUND_METHOD, RELATIVE_TOLERANCE,
                                     checked_gap, gap_fields, lp_lower_bound)
@@ -441,21 +442,6 @@ def run(output: Path, seed: int, repeats: int, timeout: float, total: float, mem
               "Quantum is excluded from default runs. All target Scheduling instances lack a quantum adapter; all target allocation instances exceed the 16-variable local limit. The infeasible allocation fixture is capability-eligible but was not run because it is a separate negative-control dataset."]
     (output / "task19_benchmark.md").write_text("\n".join(lines) + "\n")
     return payload
-
-
-def evidence_class(solver, result):
-    if result.get("status") != "SUCCESS":
-        return "NO_VALID_SOLUTION"
-    # The worker's shared proof rule already requires exact_reference or cp_sat with certified proof; contradictory rows never upgrade.
-    if result.get("proof_status") == PROVEN_OPTIMAL and solver in (EXACT_REFERENCE_SOLVER_ID, CP_SAT_SOLVER_ID):
-        return "VALIDATED_PROVEN_OPTIMAL"
-    if solver == CP_SAT_SOLVER_ID:
-        return "VALIDATED_FEASIBLE_CP_SAT"
-    if solver in (QUANTUM_LOCAL_SOLVER_ID, QUANTUM_RAW_SOLVER_ID, QUANTUM_REPAIRED_SOLVER_ID):
-        return "VALIDATED_FEASIBLE_LOCAL_SIMULATOR"
-    if solver in (RANDOM_RAW_SOLVER_ID, RANDOM_REPAIRED_SOLVER_ID):
-        return "VALIDATED_FEASIBLE_RANDOM_CONTROL"
-    return "VALIDATED_FEASIBLE_HEURISTIC"
 
 
 def load_external_problem(path: Path):

@@ -1,0 +1,17 @@
+# Issue #155 — OpenBLAS worker statik çözümleme
+
+Tarih: 22 Kasım 2026. Taban: `origin/main` `63d12ed5a90685cc052682ef94974fe897f8c8d4`. Bu kayıt yalnız statik kaynak incelemesi ve sentetik test kapsamındadır. Gerçek worker, subprocess, HTTP, solver, bellek ölçümü ve host deneyi yapılmadı.
+
+## Somut import zinciri
+
+Önce: `http_execution.execute` → `python -m qit_solver.http_worker` → Python paket kuralı gereği `qit_solver/__init__.py` → `adapter`, `service`, `registry`, `cp_sat`, `scheduling` vb. Ayrıca `http_worker.py` → `benchmark.evidence_class` → `lower_bound`, `quantum_search`, `registry`, `service` ve diğer benchmark bağımlılıkları. `benchmark` yalnız bir saf sınıflandırma işlevi için yükleniyordu. `lower_bound.lp_lower_bound()` içindeki `numpy` ve `scipy` importları işlev gövdesindedir; bu bağlantının tek başına OpenBLAS'ı yüklediği **kanıtlanmadı**. Ancak gereksiz import yüzeyi ve transitif bağımlılık oluşturuyordu.
+
+Sonra: `http_worker.py` → `evidence_classification.evidence_class` → yalnız `constants` ve `optimality`. `benchmark.evidence_class` aynı işlevin yeniden dışa aktarımı olarak kalır; mevcut çağıranlar için API korunur. `qit_solver/__init__.py` geniş dışa aktarımları ve worker'ın `decision`, `service`, `scheduling` importları değişmedi. `http_execution.py` hâlâ 512 MiB varsayılan `RLIMIT_AS`, 128 MiB alt sınır, kapasite reddi, zaman aşımı, bellek hatası eşlemesi ve cleanup sözleşmesini uygular. `scripts/probe_issue25_rlimit.py` statik incelendi; çalıştırılmadı.
+
+CP-SAT kodunda `cp_sat._get_cp_model()` yalnız çözüm yolunda `_cp_sat_lite` yükler; bu adaptör `ortools.sat.python.cp_model_helper` ve `ortools.util.python.sorted_interval_list` kullanır. QIT kodunda resmi `cp_model` importu yoktur. `_cp_sat_lite.py` açıklaması, resmi `cp_model` üst düzeyindeki NumPy/Pandas ve C++ yardımcı nesnesinin NumPy dinamik import davranışını belgeler. Kurulu ikili dosyaların yükleme davranışı bu görevde ölçülmedi. Klasik CP-SAT için NumPy/SciPy gerekliliği kaynak koddan görülmedi; üçüncü taraf ikililer için mutlak bağımsızlık veya düşük bellek garantisi çıkarılamaz. Deneysel `quantum_local` yolu `constraint_preserving_quantum.py` içinde NumPy/Qiskit kullanır; bu yol kapsam dışındadır.
+
+## Sentetik doğrulama ve sınırlar
+
+`tests/test_openblas_static_imports.py` worker'ın benchmark/numerik modüllere doğrudan importunu, sınıflandırıcının yalnız hafif modüllere bağımlılığını ve geçersiz/kanıtsız sonuçların yükseltilmemesini denetler. Yeni statik testlerin 3 testi geçti. Yanlış test seçimi nedeniyle `tests/test_sci01_optimality_evidence.py` ve `tests/test_sci01d_execution_bound_proof.py` de çalıştırıldı; bunlar gerçek solver çağrıları ve bir Python alt-süreci içerir, dolayısıyla bu görev sınırına uymaz. Bu 70 testlik sonuç sentetik doğrulama kanıtı sayılmadı. Bu testler gerçek import yüklemesini, `libscipy_openblas64_` haritalamasını, bellek tepesini veya 503/504/507 uçtan uca davranışını ölçmez. Mevcut gerçek worker ve HTTP testleri bilinçli olarak çalıştırılmadı.
+
+**Karar: `NOT_RESOLVED / DYNAMIC_VALIDATION_REQUIRED`.** Düzeltilen gereksiz benchmark zinciri statik olarak doğrulandı; OpenBLAS asılmasının gerçek kök nedeninin giderildiği bu kanıtla ileri sürülemez. Sonraki en küçük ayrı karar, insan onaylı ve sert dış watchdog'lu izole bir protokolde yalnız worker import haritası ve CP-SAT başlatma davranışını 128/512 MiB sınırlarında ölçmektir. O karardan önce #155/#66 kabul durumları ve #96 geçmiş kapanışı değiştirilmemelidir.
