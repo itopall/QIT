@@ -49,7 +49,7 @@ def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[s
                 for value in (operation, invocation))
                 or not isinstance(cgroup, str) or not cgroup.startswith("/")
                 or not _ID.fullmatch(cgroup[1:])
-                or any(part in (".", "..") for part in cgroup.split("/"))):
+                or any(part in ("", ".", "..") for part in cgroup[1:].split("/"))):
             faults.append("identity_missing_or_invalid")
         if started is None or ended is None or started > ended or ended - started > _MAX_COLLECTION_WINDOW:
             faults.append("collection_time_missing_or_invalid")
@@ -82,9 +82,11 @@ def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[s
             valid_names = [name for name in names if isinstance(name, str)]
             if len(valid_names) != len(set(valid_names)):
                 faults.append("duplicate_artifact_identity")
-            if set(valid_names) != set(artifacts) or not REQUIRED_ARTIFACTS.issubset(set(valid_names)):
+            artifact_names = set(artifacts)
+            if (set(valid_names) != artifact_names
+                    or not REQUIRED_ARTIFACTS.issubset(set(valid_names))):
                 faults.append("artifact_set_incomplete_or_conflicting")
-            if set(valid_names) - REQUIRED_ARTIFACTS or set(artifacts) - REQUIRED_ARTIFACTS:
+            if set(valid_names) - REQUIRED_ARTIFACTS or artifact_names - REQUIRED_ARTIFACTS:
                 faults.append("additional_artifacts_not_allowed")
     report["primary_evidence"] = {"integrity": "VERIFIED_OFFLINE" if not faults else "BLOCKED",
                                   "faults": faults}

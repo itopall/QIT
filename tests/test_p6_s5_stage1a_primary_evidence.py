@@ -41,6 +41,8 @@ def test_complete_synthetic_integrity_still_blocks_stage1a():
     ("long_window", "collection_time_missing_or_invalid"),
     ("dot_cgroup", "identity_missing_or_invalid"),
     ("dotdot_cgroup", "identity_missing_or_invalid"),
+    ("double_slash_cgroup", "identity_missing_or_invalid"),
+    ("trailing_slash_cgroup", "identity_missing_or_invalid"),
     ("extra_artifact", "additional_artifacts_not_allowed"),
 ])
 def test_incomplete_or_conflicting_evidence_blocks(change, expected):
@@ -61,8 +63,11 @@ def test_incomplete_or_conflicting_evidence_blocks(change, expected):
         manifest["artifacts"].append(deepcopy(entry))
     elif change == "long_window":
         manifest["collection_ended_at"] = "2026-01-01T00:00:07Z"
-    elif change in ("dot_cgroup", "dotdot_cgroup"):
-        cgroup = "/synthetic/./leaf" if change == "dot_cgroup" else "/synthetic/../leaf"
+    elif change in ("dot_cgroup", "dotdot_cgroup", "double_slash_cgroup", "trailing_slash_cgroup"):
+        cgroup = {"dot_cgroup": "/synthetic/./leaf",
+                  "dotdot_cgroup": "/synthetic/../leaf",
+                  "double_slash_cgroup": "/synthetic//leaf",
+                  "trailing_slash_cgroup": "/synthetic/leaf/"}[change]
         manifest["control_group"] = cgroup
         for item in manifest["artifacts"]:
             item["control_group"] = cgroup
@@ -79,3 +84,39 @@ def test_incomplete_or_conflicting_evidence_blocks(change, expected):
     assert any(expected in fault for fault in report["primary_evidence"]["faults"])
     assert report["verdict"] == "BLOCKED"
     assert report["retry"] == "NO_RETRY"
+
+
+@pytest.mark.parametrize("field,value,expected", [
+    ("operation_id", None, "identity_missing_or_invalid"),
+    ("invocation_id", 42, "identity_missing_or_invalid"),
+    ("control_group", None, "identity_missing_or_invalid"),
+    ("control_group", "/", "identity_missing_or_invalid"),
+    ("collection_started_at", 123, "collection_time_missing_or_invalid"),
+    ("collection_ended_at", None, "collection_time_missing_or_invalid"),
+    ("artifacts", None, "artifact_entries_missing"),
+    ("artifacts", [None], "artifact_entry_invalid"),
+])
+def test_malformed_manifest_fields_block_without_exception(field, value, expected):
+    manifest, files = fixture()
+    manifest[field] = value
+    report = verify_primary_evidence(manifest, files)
+    assert report["primary_evidence"]["integrity"] == "BLOCKED"
+    assert expected in report["primary_evidence"]["faults"]
+    assert (report["verdict"], report["stage1a"], report["retry"]) == (
+        "BLOCKED", "STAGE1A_NOT_PASSED", "NO_RETRY")
+
+
+@pytest.mark.parametrize("manifest,artifacts", [(None, {}), ({}, None), ([], [])])
+def test_malformed_top_level_inputs_block(manifest, artifacts):
+    report = verify_primary_evidence(manifest, artifacts)
+    assert report["primary_evidence"] == {
+        "integrity": "BLOCKED", "faults": ["manifest_or_artifacts_invalid"]}
+
+
+def test_collection_window_exactly_six_seconds_is_verified_offline():
+    manifest, files = fixture()
+    manifest["artifacts"][-1]["collected_at"] = manifest["collection_ended_at"]
+    report = verify_primary_evidence(manifest, files)
+    assert report["primary_evidence"] == {"integrity": "VERIFIED_OFFLINE", "faults": []}
+    assert (report["verdict"], report["stage1a"], report["retry"]) == (
+        "BLOCKED", "STAGE1A_NOT_PASSED", "NO_RETRY")
