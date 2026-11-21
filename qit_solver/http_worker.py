@@ -19,7 +19,7 @@ for _env_key in (
 ):
     os.environ[_env_key] = "1"
 
-from qit_solver.benchmark import evidence_class
+from qit_solver.evidence_classification import evidence_class
 from qit_solver.constants import CP_SAT_SOLVER_ID, EXACT_REFERENCE_SOLVER_ID, QUANTUM_LOCAL_SOLVER_ID
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
 from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError
