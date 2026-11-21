@@ -22,6 +22,14 @@ Kanonik karar: [Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QI
 - **Issue #66 OPEN** bırakılmıştır (izlenebilirlik); kapatma ayrı insan işlemidir. Aşağıdaki `CONDITIONAL` ifadeleri **tarihsel kanıttır** ve bu karar tarafından geçersiz kılınmıştır.
 - H4.2 protokolü, kaynak limitleri, kod ve testler bu karar kapsamında değiştirilmemiştir.
 
+### Aşama 1A İzolasyon ve Ledger Durumu (21 Kasım 2026 — `MOCK_ONLY / STAGE1A_NOT_PASSED`)
+
+- **Nihai Aşama 1A durumu:** `MOCK_ONLY / HISTORICAL_ATTEMPT_CONSUMED / GLOBAL_HOST_CLAIM_NOT_ENFORCED / CLEANUP_INDETERMINATE_UNKNOWN / STAGE1A_NOT_PASSED / NO_REAL_RUN / NO_RETRY` (Issue #219, #260; bkz. [`docs/stage1a_ledger_hardening_and_mock_verification.md`](docs/stage1a_ledger_hardening_and_mock_verification.md)).
+- **Operatör bildirimi (`OPERATOR_REPORTED`, bağımsız ajan/CI ölçümü değil):** UID `1000`, `<UID_HOME>/.local/state` (`755`), `qit` (`700`), `stage1a-once` (`700`), `DIRECTORY_SETUP=SUCCESS`; `.stage1a-ledger-v1` marker ve `stage1a-once.json` claim **oluşturulmadı**.
+- **Tarihsel gerçek deneme (19 Kasım 2026, Issue #219):** `/bin/sleep 20` tek geçici `systemd --user` servisi denemesinde erken cgroup leaf GC nedeniyle `populated=0` doğrulanamadı (`CLEANUP_INDETERMINATE_UNKNOWN / HISTORICAL_ATTEMPT_CONSUMED / NO_RETRY`); geriye dönük sahte claim üretilmez.
+- **GitHub PR #259:** Hâlâ açık/taslak (birleştirilmemiştir).
+- **Korunan sınırlar:** `RLIMIT_AS=512MiB`, `1152_BLOCKED`, `108_RUN_NO_GO`, kanonik problem SHA-256 `db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1`.
+
 ---
 
 ## 1. Solver MVP Ürün Durumu (P2-A ve P2-B Hazırlığı)

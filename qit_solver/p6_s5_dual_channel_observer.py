@@ -862,6 +862,31 @@ class DualChannelCleanupObserver:
                     unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
                 )
 
+            # Gözlem penceresi üst sınırı (stop_timeout_seconds + confirm_grace_seconds) aşımı
+            if (
+                post_cg_read.observed_mono > stop_resp.called_mono + window
+                or (
+                    dbus_eval["job_mono"] is not None
+                    and dbus_eval["job_mono"] > stop_resp.called_mono + window
+                )
+            ):
+                return self._fail(
+                    REASON_CLEANUP_INDETERMINATE_UNKNOWN,
+                    stop_called=True,
+                    pre_stop_populated_one=True,
+                    populated_zero_observed=True,
+                    job_removed_done_observed=dbus_eval["job_done"],
+                    buffered_job_removed_matched=dbus_eval["buffered_job_matched"],
+                    terminal_state_verified=dbus_eval["terminal_ok"],
+                    invocation_id_verified=dbus_eval["invocation_ok"],
+                    unit_removed_observed=dbus_eval["unit_removed"],
+                    populated_zero_observed_mono=post_cg_read.observed_mono,
+                    stop_called_mono=stop_resp.called_mono,
+                    stop_response_mono=stop_resp.response_mono,
+                    job_removed_observed_mono=dbus_eval["job_mono"],
+                    unit_removed_observed_mono=dbus_eval["unit_removed_mono"],
+                )
+
             # 8. Kanal B sonuç doğrulaması (JobRemoved(done) + terminal durum + InvocationID)
             if dbus_eval["fatal_reason"] is not None:
                 return self._fail(
