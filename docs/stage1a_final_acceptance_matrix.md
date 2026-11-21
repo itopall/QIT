@@ -17,7 +17,7 @@ Taban: `6b3908f111d834e251e2323a5036068b641a995e`. Kaynak: [Issue #219](https://
 | A1-11 | Altı artefakt ve SHA bağı | `verify_primary_evidence` | MOCK_ONLY; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | C | NOT_RECOVERABLE: tarihsel tam bayt seti yok; tarihsel kabul için düşük güven |
 | A1-12 | Offline fail-closed rapor | `evaluate; report CLI` | MOCK_ONLY; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | A | Kod/test geçse de gerçek PASS vermez; tarihsel kabul için düşük güven |
 | A1-13 | Gerçek host claim / LIVE_GO | `ledger; host adapter` | NOT_OBSERVED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | C | GLOBAL_HOST_CLAIM_NOT_ENFORCED / NO_LIVE_GO; tarihsel kabul için düşük güven |
-| A1-14 | Solver/QPU/108 sınırı | `stage1a gates` | NOT_OBSERVED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | A | Kapsam dışı; 1152_BLOCKED / 108_RUN_NO_GO; tarihsel kabul için düşük güven |
+| A1-14 | Solver/QPU/108 sınırı | `stage1a gates` | NOT_APPLICABLE — Stage 1A tarihsel host kanıtı değerlendirmesinin kapsamı dışında | NOT_APPLICABLE — bu kriter için test/CI kabul iddiası yok | NOT_APPLICABLE | NOT_APPLICABLE — Stage 1A kapsamında Solver/QPU/108 kabul hükmü verilmez; `1152_BLOCKED / 108_RUN_NO_GO` kısıtları aynen korunur |
 
 A = yazılımla düzeltilebilir; B = saklı kaynakta yalnız içerik ve köken sınırıyla incelenebilir; C = geçmişte kaydedilmemiş olayı geriye dönük üretmek mümkün değildir. B/C, rapor içeriğinin incelenebildiği fakat eksik olayın geri getirilemediği ayrımıdır. Hiçbir satır Stage 1A PASS değildir.
 
