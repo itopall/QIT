@@ -38,6 +38,10 @@ def test_complete_synthetic_integrity_still_blocks_stage1a():
     ("window", "collection_time_missing_or_invalid"),
     ("duplicate", "duplicate_artifact_identity"),
     ("missing_file", "artifact_set_incomplete_or_conflicting"),
+    ("long_window", "collection_time_missing_or_invalid"),
+    ("dot_cgroup", "identity_missing_or_invalid"),
+    ("dotdot_cgroup", "identity_missing_or_invalid"),
+    ("extra_artifact", "additional_artifacts_not_allowed"),
 ])
 def test_incomplete_or_conflicting_evidence_blocks(change, expected):
     manifest, files = fixture()
@@ -55,6 +59,19 @@ def test_incomplete_or_conflicting_evidence_blocks(change, expected):
         manifest.pop("collection_ended_at")
     elif change == "duplicate":
         manifest["artifacts"].append(deepcopy(entry))
+    elif change == "long_window":
+        manifest["collection_ended_at"] = "2026-01-01T00:00:07Z"
+    elif change in ("dot_cgroup", "dotdot_cgroup"):
+        cgroup = "/synthetic/./leaf" if change == "dot_cgroup" else "/synthetic/../leaf"
+        manifest["control_group"] = cgroup
+        for item in manifest["artifacts"]:
+            item["control_group"] = cgroup
+    elif change == "extra_artifact":
+        name = "extra.txt"
+        data = b"synthetic-extra"
+        files[name] = data
+        manifest["artifacts"].append({**entry, "name": name,
+                                      "sha256": hashlib.sha256(data).hexdigest()})
     else:
         files.pop(entry["name"])
     report = verify_primary_evidence(manifest, files)

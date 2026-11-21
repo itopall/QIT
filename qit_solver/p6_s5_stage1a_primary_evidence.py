@@ -4,7 +4,7 @@ This module never reads host state and never grants Stage 1A acceptance.
 """
 import hashlib
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Mapping
 
 from qit_solver.p6_s5_stage1a_acceptance import historical_219
@@ -12,6 +12,7 @@ from qit_solver.p6_s5_stage1a_contract import REQUIRED_ARTIFACTS
 
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.@:/-]{0,255}\Z")
+_MAX_COLLECTION_WINDOW = timedelta(seconds=6)
 
 
 def _timestamp(value: object) -> datetime | None:
@@ -29,6 +30,9 @@ def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[s
 
     Each artifact entry binds its name, SHA-256, operation, invocation, cgroup
     leaf, and collection time. The caller must supply bytes independently.
+    Only REQUIRED_ARTIFACTS are allowed; additional artifacts require a separately
+    reviewed schema change. VERIFIED_OFFLINE means byte integrity only, never
+    real-host verification or Stage 1A PASS.
     """
     report = historical_219()
     faults = []
@@ -41,10 +45,13 @@ def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[s
         cgroup = manifest.get("control_group")
         started = _timestamp(manifest.get("collection_started_at"))
         ended = _timestamp(manifest.get("collection_ended_at"))
-        if any(not isinstance(value, str) or not _ID.fullmatch(value)
-               for value in (operation, invocation)) or not isinstance(cgroup, str) or not cgroup.startswith("/") or not _ID.fullmatch(cgroup[1:]):
+        if (any(not isinstance(value, str) or not _ID.fullmatch(value)
+                for value in (operation, invocation))
+                or not isinstance(cgroup, str) or not cgroup.startswith("/")
+                or not _ID.fullmatch(cgroup[1:])
+                or any(part in (".", "..") for part in cgroup.split("/"))):
             faults.append("identity_missing_or_invalid")
-        if started is None or ended is None or started > ended:
+        if started is None or ended is None or started > ended or ended - started > _MAX_COLLECTION_WINDOW:
             faults.append("collection_time_missing_or_invalid")
         if not isinstance(entries, list) or not entries:
             faults.append("artifact_entries_missing")
@@ -77,6 +84,8 @@ def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[s
                 faults.append("duplicate_artifact_identity")
             if set(valid_names) != set(artifacts) or not REQUIRED_ARTIFACTS.issubset(set(valid_names)):
                 faults.append("artifact_set_incomplete_or_conflicting")
+            if set(valid_names) - REQUIRED_ARTIFACTS or set(artifacts) - REQUIRED_ARTIFACTS:
+                faults.append("additional_artifacts_not_allowed")
     report["primary_evidence"] = {"integrity": "VERIFIED_OFFLINE" if not faults else "BLOCKED",
                                   "faults": faults}
     return report
