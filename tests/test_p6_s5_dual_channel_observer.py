@@ -264,6 +264,51 @@ def _enabled_config() -> DualChannelObserverConfig:
     return DualChannelObserverConfig(enabled=True)
 
 
+@pytest.mark.parametrize("late_field", ["terminal", "response", "unit_removed"])
+def test_262_late_evidence_cannot_create_mock_cleanup_pass(late_field: str) -> None:
+    """The shared six-second window includes terminal evidence and StopUnit response."""
+    lock = _sample_lock()
+    backend = _FakeDualChannelBackend(lock=lock)
+    if late_field == "terminal":
+        backend.dbus_events = (
+            DbusEvent(kind=EVENT_JOB_REMOVED, observed_mono=100.34,
+                      unit_name=lock.unit_name, job_id=77,
+                      job_path="/org/freedesktop/systemd1/job/77", job_result="done"),
+            DbusEvent(kind=EVENT_PROPERTIES_CHANGED, observed_mono=106.201,
+                      unit_name=lock.unit_name, invocation_id=lock.invocation_id,
+                      active_state="inactive", sub_state="dead", result="success"),
+        )
+    elif late_field == "response":
+        backend.stop_resp = StopUnitResponse(ok=True, called_mono=100.2,
+            response_mono=106.201, job_id=77,
+            job_path="/org/freedesktop/systemd1/job/77")
+    else:
+        backend.dbus_events = (*backend.dbus_events[:-1],
+            DbusEvent(kind=EVENT_UNIT_REMOVED, observed_mono=106.201,
+                      unit_name=lock.unit_name))
+    report = DualChannelCleanupObserver(_enabled_config(), backend=backend).observe_controlled_stop(lock)
+    assert report.outcome == OUTCOME_STOPPED_FAIL_CLOSED
+    assert report.reason == REASON_CLEANUP_INDETERMINATE_UNKNOWN
+
+
+def test_262_exact_window_boundary_is_inclusive_for_all_channels() -> None:
+    lock = _sample_lock()
+    backend = _FakeDualChannelBackend(lock=lock)
+    backend.post_cg_read = CgroupEventRead(42, 25, 9001, 106.2, raw_text="populated 0\n")
+    backend.dbus_events = (
+        DbusEvent(kind=EVENT_PROPERTIES_CHANGED, observed_mono=106.2,
+                  unit_name=lock.unit_name, invocation_id=lock.invocation_id,
+                  active_state="inactive", sub_state="dead", result="success"),
+        DbusEvent(kind=EVENT_JOB_REMOVED, observed_mono=106.2,
+                  unit_name=lock.unit_name, job_id=77,
+                  job_path="/org/freedesktop/systemd1/job/77", job_result="done"),
+    )
+    backend.stop_resp = StopUnitResponse(ok=True, called_mono=100.2,
+        response_mono=106.2, job_id=77, job_path="/org/freedesktop/systemd1/job/77")
+    report = DualChannelCleanupObserver(_enabled_config(), backend=backend).observe_controlled_stop(lock)
+    assert report.outcome == OUTCOME_CLEANUP_VERIFIED_MOCK
+
+
 def test_t01_happy_path_dual_channel_and_buffered_job_removed() -> None:
     """T01: Normal ve StopUnit cevabı öncesi tamponlanan JobRemoved ile CLEANUP_VERIFIED_MOCK."""
     lock = _sample_lock()
