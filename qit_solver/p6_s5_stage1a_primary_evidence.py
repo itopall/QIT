@@ -8,11 +8,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Mapping
 
 from qit_solver.p6_s5_stage1a_acceptance import historical_219
-from qit_solver.p6_s5_stage1a_contract import REQUIRED_ARTIFACTS
+from qit_solver.p6_s5_stage1a_contract import REQUIRED_ARTIFACTS, is_valid_operation_id
 
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
-_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.@:/-]{0,255}\Z")
+_INVOCATION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.@:/-]{0,255}\Z")
+_CGROUP_SUFFIX = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.@:/-]{0,255}\Z")
 _MAX_COLLECTION_WINDOW = timedelta(seconds=6)
+_MAX_ARTIFACT_BYTES = 8 * 1024 * 1024
+_MAX_TOTAL_BYTES = 32 * 1024 * 1024
 _MANIFEST_FIELDS = frozenset({"operation_id", "invocation_id", "control_group",
                               "collection_started_at", "collection_ended_at", "artifacts"})
 _ENTRY_FIELDS = frozenset({"name", "sha256", "operation_id", "invocation_id",
@@ -36,7 +39,9 @@ def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[s
     leaf, and collection time. The caller must supply bytes independently.
     Only REQUIRED_ARTIFACTS are allowed; additional artifacts require a separately
     reviewed schema change. VERIFIED_OFFLINE means byte integrity only, never
-    real-host verification or Stage 1A PASS.
+    real-host verification or Stage 1A PASS. Invocation IDs use one leading ASCII
+    alphanumeric and up to 255 more ASCII alphanumeric/_.@:/- characters.
+    Supplied bytes are capped at 8 MiB per artifact and 32 MiB in total.
     """
     report = historical_219()
     faults = []
@@ -51,10 +56,10 @@ def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[s
         cgroup = manifest.get("control_group")
         started = _timestamp(manifest.get("collection_started_at"))
         ended = _timestamp(manifest.get("collection_ended_at"))
-        if (any(not isinstance(value, str) or not _ID.fullmatch(value)
-                for value in (operation, invocation))
+        if (not is_valid_operation_id(operation)
+                or not isinstance(invocation, str) or not _INVOCATION_ID.fullmatch(invocation)
                 or not isinstance(cgroup, str) or not cgroup.startswith("/")
-                or not _ID.fullmatch(cgroup[1:])
+                or not _CGROUP_SUFFIX.fullmatch(cgroup[1:])
                 or any(part in ("", ".", "..") for part in cgroup[1:].split("/"))):
             faults.append("identity_missing_or_invalid")
         if started is None or ended is None or started > ended or ended - started > _MAX_COLLECTION_WINDOW:
@@ -62,6 +67,25 @@ def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[s
         if not isinstance(entries, list) or not entries:
             faults.append("artifact_entries_missing")
         else:
+            if len(entries) != len(REQUIRED_ARTIFACTS):
+                faults.append("artifact_count_invalid")
+            if len(entries) > len(REQUIRED_ARTIFACTS) * 2:
+                report["primary_evidence"] = {"integrity": "BLOCKED", "faults": faults}
+                return report
+            if len(artifacts) > len(REQUIRED_ARTIFACTS) * 2:
+                faults.append("artifact_count_invalid")
+                report["primary_evidence"] = {"integrity": "BLOCKED", "faults": faults}
+                return report
+            total_bytes = 0
+            for data in artifacts.values():
+                if isinstance(data, bytes):
+                    total_bytes += len(data)
+                    if len(data) > _MAX_ARTIFACT_BYTES or total_bytes > _MAX_TOTAL_BYTES:
+                        faults.append("artifact_bytes_limit_exceeded")
+                        break
+            if faults and "artifact_bytes_limit_exceeded" in faults:
+                report["primary_evidence"] = {"integrity": "BLOCKED", "faults": faults}
+                return report
             names = []
             for entry in entries:
                 if not isinstance(entry, Mapping):

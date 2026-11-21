@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from qit_solver.p6_s5_stage1a_contract import REQUIRED_ARTIFACTS
+from qit_solver.p6_s5_stage1a_contract import REQUIRED_ARTIFACTS, OperationIdentity, ContractBlocked
 from qit_solver.p6_s5_stage1a_primary_evidence import verify_primary_evidence
 
 
@@ -188,3 +188,52 @@ def test_equivalent_timezone_offsets_compare_in_utc():
     manifest["collection_started_at"] = "2026-01-01T03:00:00+03:00"
     manifest["collection_ended_at"] = "2025-12-31T19:00:06-05:00"
     assert verify_primary_evidence(manifest, files)["primary_evidence"]["integrity"] == "VERIFIED_OFFLINE"
+
+
+@pytest.mark.parametrize("operation", ["A", "op_1.2-3", "a" * 128])
+def test_canonical_operation_ids_are_accepted(operation):
+    OperationIdentity(operation, "qit.service", 1000)
+    manifest, files = fixture()
+    manifest["operation_id"] = operation
+    for entry in manifest["artifacts"]:
+        entry["operation_id"] = operation
+    assert verify_primary_evidence(manifest, files)["primary_evidence"]["integrity"] == "VERIFIED_OFFLINE"
+
+
+@pytest.mark.parametrize("operation", ["op/test", "op@host", "a" * 129, "", 3])
+def test_noncanonical_operation_ids_are_rejected(operation):
+    with pytest.raises(ContractBlocked):
+        OperationIdentity(operation, "qit.service", 1000)
+    manifest, files = fixture()
+    manifest["operation_id"] = operation
+    for entry in manifest["artifacts"]:
+        entry["operation_id"] = operation
+    assert verify_primary_evidence(manifest, files)["primary_evidence"]["integrity"] == "BLOCKED"
+
+
+@pytest.mark.parametrize("invocation,accepted", [
+    ("inv@host/part:1", True), ("i" * 256, True),
+    ("i" * 257, False), ("inv é", False), ([], False),
+])
+def test_invocation_id_has_its_own_rule(invocation, accepted):
+    manifest, files = fixture()
+    manifest["invocation_id"] = invocation
+    for entry in manifest["artifacts"]:
+        entry["invocation_id"] = invocation
+    result = verify_primary_evidence(manifest, files)["primary_evidence"]["integrity"]
+    assert (result == "VERIFIED_OFFLINE") is accepted
+
+
+@pytest.mark.parametrize("kind", ["many_entries", "many_artifacts", "large_artifact"])
+def test_resource_budget_blocks_before_hashing(kind, monkeypatch):
+    manifest, files = fixture()
+    if kind == "many_entries":
+        manifest["artifacts"] *= 100
+    elif kind == "many_artifacts":
+        files.update({f"extra{i}": b"x" for i in range(100)})
+    else:
+        files[next(iter(files))] = b"x" * (8 * 1024 * 1024 + 1)
+    def forbidden(*args, **kwargs):
+        raise AssertionError("resource limit must precede hashing")
+    monkeypatch.setattr(hashlib, "sha256", forbidden)
+    assert verify_primary_evidence(manifest, files)["primary_evidence"]["integrity"] == "BLOCKED"

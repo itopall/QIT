@@ -10,6 +10,8 @@
 | S1A-04 | HIGH | Gerçek marker ve atomik global host claim oluşturulmadı; hazırlanan dizinler tek deneme garantisi değildir. | Açık host yönetişim engeli; sahte claim oluşturulmaz. |
 | S1A-05 | MEDIUM | `verify_primary_evidence` SHA eşleşmesi, girdinin host üzerinde üretildiğini veya olay zamanının doğru olduğunu doğrulamaz. | Bilinçli sözleşme sınırı; yalnız `VERIFIED_OFFLINE`, genel karar `BLOCKED`. |
 | S1A-06 | MEDIUM | Issue #219 unit/limit/StopUnit/terminal/lider gözlemleri ajan raporu; `JobRemoved(done)`, artefakt tamlığı ve hash zinciri bağımsız doğrulanamadı. | Bağımsız denetim için açık kanıt boşluğu. |
+| S1A-08 | MEDIUM | PR #272 incelemesinde çevrimdışı `operation_id` kuralının `OperationIdentity` sözleşmesinden geniş olduğu doğrulandı; `op/test`, `op@host` ve 129 karakterlik değerler yanlışlıkla `VERIFIED_OFFLINE` olabiliyordu. | Ortak saf validator kullanıldı; kabul/ret regresyonları eklendi. |
+| S1A-09 | LOW | Sınırsız kayıt ve bayt girdisi gereksiz hash/CPU tüketimine yol açabiliyordu. | 12 kayıt erken ret; 8 MiB/artefakt ve 32 MiB toplam bayt hash öncesi ret. Çağıranın önceden ayırdığı bellek ayrıca sınırlandırılmalıdır. |
 | S1A-07 | INFORMATIONAL | `SESSION_HANDOFF.md` Stage 1A'ya göre eski görev anlatır; `PROJECT_STATE.md` ve Issue #219 daha güncel durum kaydıdır. | Kanonik öncelik sırası uygulanır. |
 
 ## Girdi sınıfları ve nihai sorular

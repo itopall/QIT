@@ -41,6 +41,11 @@ _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _UNIT = re.compile(r"^[A-Za-z0-9_.@:-]+\.service$")
 
 
+def is_valid_operation_id(value: object) -> bool:
+    """The canonical Stage 1A operation identity syntax."""
+    return isinstance(value, str) and _ID.fullmatch(value) is not None
+
+
 class ContractBlocked(RuntimeError):
     """Untrusted, ambiguous, or incomplete state; no live operation permitted."""
 
@@ -52,7 +57,7 @@ class OperationIdentity:
     uid: int
 
     def __post_init__(self) -> None:
-        if not isinstance(self.operation_id, str) or not _ID.fullmatch(self.operation_id):
+        if not is_valid_operation_id(self.operation_id):
             raise ContractBlocked("invalid operation_id")
         if not isinstance(self.unit_name, str) or not _UNIT.fullmatch(self.unit_name):
             raise ContractBlocked("invalid unit_name")
