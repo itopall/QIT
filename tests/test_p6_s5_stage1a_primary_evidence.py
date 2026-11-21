@@ -120,3 +120,71 @@ def test_collection_window_exactly_six_seconds_is_verified_offline():
     assert report["primary_evidence"] == {"integrity": "VERIFIED_OFFLINE", "faults": []}
     assert (report["verdict"], report["stage1a"], report["retry"]) == (
         "BLOCKED", "STAGE1A_NOT_PASSED", "NO_RETRY")
+
+
+@pytest.mark.parametrize("value", ["0001-01-01T00:00:00+14:00", "9999-12-31T23:59:59-12:00"])
+def test_out_of_range_utc_conversion_blocks_without_exception(value):
+    manifest, files = fixture()
+    manifest["collection_started_at"] = value
+    report = verify_primary_evidence(manifest, files)
+    assert report["primary_evidence"]["integrity"] == "BLOCKED"
+    assert "collection_time_missing_or_invalid" in report["primary_evidence"]["faults"]
+    assert report["stage1a"] == "STAGE1A_NOT_PASSED"
+
+
+@pytest.mark.parametrize("location", ["manifest", "entry"])
+def test_unknown_fields_block(location):
+    manifest, files = fixture()
+    target = manifest if location == "manifest" else manifest["artifacts"][0]
+    target["unreviewed_claim"] = {"host_verified": True}
+    report = verify_primary_evidence(manifest, files)
+    assert report["primary_evidence"]["integrity"] == "BLOCKED"
+    assert ("unknown_manifest_fields" if location == "manifest" else "unknown_artifact_fields") in report["primary_evidence"]["faults"]
+
+
+@pytest.mark.parametrize("digest", [None, "A" * 64, "a" * 63, [], "0" * 64])
+def test_invalid_or_mismatched_digest_blocks(digest):
+    manifest, files = fixture()
+    manifest["artifacts"][0]["sha256"] = digest
+    assert verify_primary_evidence(manifest, files)["primary_evidence"]["integrity"] == "BLOCKED"
+
+
+@pytest.mark.parametrize("field,value", [
+    ("operation_id", []), ("invocation_id", "other"),
+    ("control_group", "/synthetic/other"), ("name", "other.txt"),
+])
+def test_entry_identity_conflicts_block(field, value):
+    manifest, files = fixture()
+    manifest["artifacts"][0][field] = value
+    assert verify_primary_evidence(manifest, files)["primary_evidence"]["integrity"] == "BLOCKED"
+
+
+@pytest.mark.parametrize("value", [
+    "/synthetic//leaf", "/synthetic/./leaf", "/synthetic/../leaf",
+    "/synthetic/leaf/", "/", "", "/synthetic/é", "/synthetic/leaf\n", [],
+])
+def test_malformed_cgroup_path_blocks(value):
+    manifest, files = fixture()
+    manifest["control_group"] = value
+    for entry in manifest["artifacts"]:
+        entry["control_group"] = value
+    assert verify_primary_evidence(manifest, files)["primary_evidence"]["integrity"] == "BLOCKED"
+
+
+@pytest.mark.parametrize("start,end", [
+    ("2026-01-01T00:00:01Z", "2026-01-01T00:00:00Z"),
+    ("2026-01-01T00:00:00Z", "2026-01-01T00:00:06.000001Z"),
+    ("bad", "2026-01-01T00:00:06Z"),
+])
+def test_invalid_collection_windows_block(start, end):
+    manifest, files = fixture()
+    manifest["collection_started_at"] = start
+    manifest["collection_ended_at"] = end
+    assert verify_primary_evidence(manifest, files)["primary_evidence"]["integrity"] == "BLOCKED"
+
+
+def test_equivalent_timezone_offsets_compare_in_utc():
+    manifest, files = fixture()
+    manifest["collection_started_at"] = "2026-01-01T03:00:00+03:00"
+    manifest["collection_ended_at"] = "2025-12-31T19:00:06-05:00"
+    assert verify_primary_evidence(manifest, files)["primary_evidence"]["integrity"] == "VERIFIED_OFFLINE"

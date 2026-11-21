@@ -13,6 +13,10 @@ from qit_solver.p6_s5_stage1a_contract import REQUIRED_ARTIFACTS
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.@:/-]{0,255}\Z")
 _MAX_COLLECTION_WINDOW = timedelta(seconds=6)
+_MANIFEST_FIELDS = frozenset({"operation_id", "invocation_id", "control_group",
+                              "collection_started_at", "collection_ended_at", "artifacts"})
+_ENTRY_FIELDS = frozenset({"name", "sha256", "operation_id", "invocation_id",
+                           "control_group", "collected_at"})
 
 
 def _timestamp(value: object) -> datetime | None:
@@ -20,9 +24,9 @@ def _timestamp(value: object) -> datetime | None:
         return None
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+        return parsed.astimezone(timezone.utc) if parsed.tzinfo is not None else None
+    except (ValueError, OverflowError):
         return None
-    return parsed.astimezone(timezone.utc) if parsed.tzinfo is not None else None
 
 
 def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[str, bytes]) -> dict:
@@ -39,6 +43,8 @@ def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[s
     if not isinstance(manifest, Mapping) or not isinstance(artifacts, Mapping):
         faults.append("manifest_or_artifacts_invalid")
     else:
+        if set(manifest) - _MANIFEST_FIELDS:
+            faults.append("unknown_manifest_fields")
         entries = manifest.get("artifacts")
         operation = manifest.get("operation_id")
         invocation = manifest.get("invocation_id")
@@ -61,6 +67,8 @@ def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[s
                 if not isinstance(entry, Mapping):
                     faults.append("artifact_entry_invalid")
                     continue
+                if set(entry) - _ENTRY_FIELDS:
+                    faults.append("unknown_artifact_fields")
                 name = entry.get("name")
                 names.append(name)
                 if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
