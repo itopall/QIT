@@ -28,12 +28,36 @@ from qit_solver.cp_sat import is_ortools_available, solve_cp_sat
 from qit_solver.exact_reference import solve_exact_reference
 from qit_solver.exceptions import InfeasibleAllocationError, SolverExecutionError
 from qit_solver.model import ResourceAllocationProblem
-from qit_solver.random_search import random_candidate
 from qit_solver.scheduling import (EXACT_SAFETY_BOUND, SchedulingProblem,
                                    estimate_exact_complexity, solve_scheduling_exact,
                                    solve_scheduling_heuristic, solve_scheduling_cp_sat)
-from qit_solver.quantum_search import quantum_candidate
 from qit_solver.validator import CandidateAssignment
+
+
+def _get_quantum_candidate() -> Any:
+    """Lazily load quantum_candidate only when QuantumLocalAdapter.solve runs."""
+    fn = globals().get("quantum_candidate")
+    if fn is None:
+        from qit_solver.quantum_search import quantum_candidate as _quantum_candidate
+        return _quantum_candidate
+    return fn
+
+
+def _get_random_candidate() -> Any:
+    """Lazily load random_candidate only when RandomRaw/RandomRepairedAdapter.solve runs."""
+    fn = globals().get("random_candidate")
+    if fn is None:
+        from qit_solver.random_search import random_candidate as _random_candidate
+        return _random_candidate
+    return fn
+
+
+def __getattr__(name: str) -> Any:
+    if name == "quantum_candidate":
+        return _get_quantum_candidate()
+    if name == "random_candidate":
+        return _get_random_candidate()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 
@@ -233,7 +257,7 @@ class QuantumLocalAdapter(SolverAdapter):
         cfg = dict(config or {})
         if self._enable_repair is not None:
             cfg.setdefault("enable_classical_repair", self._enable_repair)
-        result = quantum_candidate(problem, cfg)
+        result = _get_quantum_candidate()(problem, cfg)
         if result.solver_id != self._solver_id:
             return CandidateAssignment(
                 assignment=result.assignment,
@@ -294,7 +318,7 @@ class RandomRawAdapter(SolverAdapter):
 
         cfg = dict(config or {})
         cfg.setdefault("enable_classical_repair", False)
-        return random_candidate(problem, config=cfg, solver_id=self.solver_id)
+        return _get_random_candidate()(problem, config=cfg, solver_id=self.solver_id)
 
 
 class RandomRepairedAdapter(SolverAdapter):
@@ -346,7 +370,7 @@ class RandomRepairedAdapter(SolverAdapter):
 
         cfg = dict(config or {})
         cfg.setdefault("enable_classical_repair", True)
-        return random_candidate(problem, config=cfg, solver_id=self.solver_id)
+        return _get_random_candidate()(problem, config=cfg, solver_id=self.solver_id)
 
 
 class CPSATSolverAdapter(SolverAdapter):
