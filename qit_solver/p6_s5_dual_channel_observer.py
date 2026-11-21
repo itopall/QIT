@@ -734,6 +734,24 @@ class DualChannelCleanupObserver:
                 events=dbus_events,
             )
 
+            # Every piece of accepted stop evidence must fit the same observation
+            # window. A timely JobRemoved cannot launder a late terminal snapshot.
+            deadline_mono = stop_resp.called_mono + window
+            if (
+                (stop_resp.response_mono is not None and stop_resp.response_mono > deadline_mono)
+                or any(
+                    ev.unit_name == lock.unit_name and ev.observed_mono > deadline_mono
+                    for ev in dbus_events
+                )
+            ):
+                return self._fail(
+                    REASON_CLEANUP_INDETERMINATE_UNKNOWN,
+                    stop_called=True,
+                    pre_stop_populated_one=True,
+                    stop_called_mono=stop_resp.called_mono,
+                    stop_response_mono=stop_resp.response_mono,
+                )
+
             # 7. Kanal A FD kimliği, zaman damgası ve populated 0 doğrulaması
             if (
                 post_cg_read.fd_id != fd_handle.fd_id
