@@ -5,7 +5,6 @@ This module never reads host state and never grants Stage 1A acceptance.
 import hashlib
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Mapping
 
 from qit_solver.p6_s5_stage1a_acceptance import historical_219
 from qit_solver.p6_s5_stage1a_contract import REQUIRED_ARTIFACTS, is_valid_operation_id
@@ -32,9 +31,11 @@ def _timestamp(value: object) -> datetime | None:
         return None
 
 
-def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[str, bytes]) -> dict:
+def verify_primary_evidence(manifest: dict[str, object], artifacts: dict[str, bytes]) -> dict:
     """Check a supplied manifest and bytes; return the existing blocked JSON report shape.
 
+    Inputs must be plain dictionaries and a plain list of plain entry dictionaries;
+    custom Mapping implementations are outside the offline JSON contract.
     Each artifact entry binds its name, SHA-256, operation, invocation, cgroup
     leaf, and collection time. The caller must supply bytes independently.
     Only REQUIRED_ARTIFACTS are allowed; additional artifacts require a separately
@@ -45,7 +46,7 @@ def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[s
     """
     report = historical_219()
     faults = []
-    if not isinstance(manifest, Mapping) or not isinstance(artifacts, Mapping):
+    if type(manifest) is not dict or type(artifacts) is not dict:
         faults.append("manifest_or_artifacts_invalid")
     else:
         if set(manifest) - _MANIFEST_FIELDS:
@@ -88,7 +89,7 @@ def verify_primary_evidence(manifest: Mapping[str, object], artifacts: Mapping[s
                 return report
             names = []
             for entry in entries:
-                if not isinstance(entry, Mapping):
+                if type(entry) is not dict:
                     faults.append("artifact_entry_invalid")
                     continue
                 if set(entry) - _ENTRY_FIELDS:

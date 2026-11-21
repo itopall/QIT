@@ -1,0 +1,24 @@
+# Stage 1A nihai kabul matrisi — Issue #273
+
+Taban: `6b3908f111d834e251e2323a5036068b641a995e`. Kaynak: [Issue #219](https://github.com/itopall/QIT/issues/219), [PR #259](https://github.com/itopall/QIT/pull/259), [PR #272](https://github.com/itopall/QIT/pull/272), `PROJECT_STATE.md`, `docs/stage1a_security_evidence_audit.md`, `docs/stage1a_findings.md`. Kod ve sentetik testler yalnız çevrimdışı sözleşmeyi doğrular; tarihsel host olayı için CI veya korunmuş birincil bayt kanıtı değildir. `PROVEN_FROM_PRESERVED_PRIMARY_BYTES` sınıfına yükseltilebilen kriter bulunmadı.
+
+| Kriter | Kapsam | Kod | Korunmuş gerçek artefakt / köken | Test/CI | Engel sınıfı | Hüküm ve güven |
+|---|---|---|---|---|---|---|
+| A1-01 | Ledger root/marker | `GlobalOperationLedger` | OPERATOR_REPORTED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | C | NOT_RECOVERABLE: kök hazırlığı bildirimi marker değildir; tarihsel kabul için düşük güven |
+| A1-02 | Atomik global claim | `GlobalOperationLedger` | NOT_OBSERVED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | C | NOT_RECOVERABLE: claim üretilmedi; tarihsel kabul için düşük güven |
+| A1-03 | Tarihsel deneme ve NO_RETRY | `historical_219` | AGENT_REPORTED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | B | Deneme raporlandı; hak tüketildi, NO_RETRY; tarihsel kabul için düşük güven |
+| A1-04 | Unit adı ve UID | `OperationIdentity` | AGENT_REPORTED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | B | Bağımsız birincil kimlik bağı yok; tarihsel kabul için düşük güven |
+| A1-05 | InvocationID / ControlGroup / same leaf | `UnitOwnershipLock` | AGENT_REPORTED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | B/C | Tarihsel aynı leaf zinciri kanıtlanmadı; tarihsel kabul için düşük güven |
+| A1-06 | Limit dosyaları | `verify_unit_limits_against_profile` | AGENT_REPORTED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | B | Değerler raporlandı; host enforcement kanıtı değil; tarihsel kabul için düşük güven |
+| A1-07 | Stop job / JobRemoved(done) | `validate_completion` | NOT_OBSERVED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | C | NOT_RECOVERABLE: eşleşmiş sinyal kaydı yok; tarihsel kabul için düşük güven |
+| A1-08 | Terminal durum / lider yokluğu | `validate_completion` | AGENT_REPORTED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | B | stop rc=0 ve PID yokluğu raporu yeterli değil; tarihsel kabul için düşük güven |
+| A1-09 | GC öncesi same-leaf populated=0 | `dual_channel_observer` | NOT_OBSERVED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | C | NOT_RECOVERABLE: leaf kayboldu; cleanup UNKNOWN; tarihsel kabul için düşük güven |
+| A1-10 | Altı saniye ve UTC zamanları | `verify_primary_evidence` | MOCK_ONLY; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | C | NOT_RECOVERABLE: tarihsel kimlikli zaman paketi yok; tarihsel kabul için düşük güven |
+| A1-11 | Altı artefakt ve SHA bağı | `verify_primary_evidence` | MOCK_ONLY; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | C | NOT_RECOVERABLE: tarihsel tam bayt seti yok; tarihsel kabul için düşük güven |
+| A1-12 | Offline fail-closed rapor | `evaluate; report CLI` | MOCK_ONLY; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | A | Kod/test geçse de gerçek PASS vermez; tarihsel kabul için düşük güven |
+| A1-13 | Gerçek host claim / LIVE_GO | `ledger; host adapter` | NOT_OBSERVED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | C | GLOBAL_HOST_CLAIM_NOT_ENFORCED / NO_LIVE_GO; tarihsel kabul için düşük güven |
+| A1-14 | Solver/QPU/108 sınırı | `stage1a gates` | NOT_OBSERVED; Issue #219 veya operatör bildirimi, kimlikli hash zinciri yok | Sentetik test; CI host kanıtı yok | A | Kapsam dışı; 1152_BLOCKED / 108_RUN_NO_GO; tarihsel kabul için düşük güven |
+
+A = yazılımla düzeltilebilir; B = saklı kaynakta yalnız içerik ve köken sınırıyla incelenebilir; C = geçmişte kaydedilmemiş olayı geriye dönük üretmek mümkün değildir. B/C, rapor içeriğinin incelenebildiği fakat eksik olayın geri getirilemediği ayrımıdır. Hiçbir satır Stage 1A PASS değildir.
+
+**Genel hüküm:** `STAGE1A_NOT_PASSED / HISTORICAL_ATTEMPT_CONSUMED / GLOBAL_HOST_CLAIM_NOT_ENFORCED / CLEANUP_INDETERMINATE_UNKNOWN / BLOCKED / NO_RETRY / NO_LIVE_GO`; `RLIMIT_AS=512MiB`, `1152_BLOCKED`, `108_RUN_NO_GO`.
