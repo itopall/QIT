@@ -1,10 +1,11 @@
 # Issue #155 — OpenBLAS Dinamik Doğrulama `MOCK_ONLY` Ölçüm Altyapısı Devir Raporu
 
-- **Tarih:** 2026-11-22
-- **Taban Commit:** `origin/main` `ea7e2ec484c319c2a4e844e37ff45bea17c1bd80` (PR #277 merge commit'i)
-- **Görev Referansı:** Issue #155, Yorum `#7076144878`
+- **Tarih:** 2026-11-23
+- **Taban Commit:** `origin/main` `9b9ed37c2d78d4e68d8c72a3b7fa1afc99e14b40` (PR #278 merge commit'i)
+- **Görev Referansı:** Issue #155, Yorum `#7076144878` + REWORK `#7085983426` (Denetim `#7085425416` B1/B2/B3 kapanışı)
 - **İlişkili Kayıtlar:** Issue #155 (**OPEN**), Issue #66 (**OPEN**), Issue #96 (**CLOSED**)
 - **Protokol Durumu:** `docs/openblas_dynamic_validation_protocol_NO_RUN.md` — **`NO_RUN / PREPARED_NOT_EXECUTED / AWAITING_EXPLICIT_HUMAN_APPROVAL`**
+- **Ön Hazırlık İncelemesi:** `docs/openblas_preexecution_readiness_review.md` (B1/B2/B3 kapanış matrisi)
 
 ---
 
@@ -49,9 +50,9 @@
 
 Çalıştırılan tüm test dosyaları çalıştırma öncesinde satır satır denetlenmiş; gerçek subprocess, solver, worker, HTTP sunucusu, `TestClient`, bellek probu veya host `/proc`/sinyal işlemi içermedikleri doğrulanmıştır.
 
-- **Komut:** `python3 -m pytest -v -p no:cacheprovider tests/test_openblas_mock_validation.py tests/test_openblas_static_imports.py`
-- **Sonuç:** **185 passed, 0 failed, 0 skipped** (`0.59s`)
-  - `tests/test_openblas_mock_validation.py`: **58/58 PASS** (`MOCK_ONLY` altyapı, durum makinesi, statik AST tarama ve negatif regresyonlar)
+- **Komut:** `python3 -m pytest -q -p no:cacheprovider tests/test_openblas_mock_validation.py tests/test_openblas_static_imports.py`
+- **Sonuç:** **204 passed, 0 failed, 0 skipped** (`1.44s`)
+  - `tests/test_openblas_mock_validation.py`: **77/77 PASS** (`MOCK_ONLY` altyapı, durum makinesi, statik AST tarama, negatif regresyonlar ve B1/B2/B3 kapanış testleri)
   - `tests/test_openblas_static_imports.py`: **127/127 PASS** (PR #277 statik import kapanışı ve sözleşme regresyonu)
 - **Biçim Kontrolü:** `git diff --check origin/main` — **PASS (0 hata)**
 

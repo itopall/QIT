@@ -107,11 +107,76 @@ ALLOWED_VM_METRICS_STATUSES = frozenset({
 })
 
 RESOURCE_LIMIT_MARKERS = (
-    "MemoryError",
-    "ENOMEM",
+    "memoryerror",
+    "enomem",
     "failed to map segment",
-    "Cannot allocate memory",
+    "cannot allocate memory",
+    "out of memory",
     "std::bad_alloc",
+)
+
+# Canonical B2 / B3 protocol invariants (pure constants; never execute OS calls)
+LD_DEBUG_OUTPUT_PREFIX_TEMPLATE = "<run_dir>/ld_debug.log"
+LD_DEBUG_OUTPUT_FILE_PATTERN = "<run_dir>/ld_debug.log.<pid>"
+LD_DEBUG_MAX_TRACE_BYTES = 16 * 1024 * 1024  # 16 MiB per-run trace ceiling
+LD_DEBUG_COMPLETENESS_EVENT_NORMAL = "calling fini:"
+LD_DEBUG_COMPLETENESS_EVENT_EARLY_ENOMEM = "ENOMEM_WITH_BINDER_INIT_AND_NO_TRUNCATION"
+MALLOC_ARENA_MAX_REQUIRED = 2
+
+FORBIDDEN_LIBRARY_PATTERNS = (
+    "libscipy_openblas",
+    "libopenblas",
+    "libblas",
+    "numpy",
+    "scipy",
+    "pandas",
+)
+
+_BENIGN_LOG_LINE_RE = re.compile(
+    r"^\s*(?:userwarning|deprecationwarning|runtimewarning|futurewarning|warning|info|debug|note)\s*:",
+    re.IGNORECASE,
+)
+_FATAL_ALLOC_OVERRIDE_RE = re.compile(
+    r"(?:fatal python error|terminate called|abort\b|segmentation fault)",
+    re.IGNORECASE,
+)
+_RESOURCE_LIMIT_LINE_PATTERNS = (
+    re.compile(r"\bmemoryerror\b", re.IGNORECASE),
+    re.compile(r"\benomem\b", re.IGNORECASE),
+    re.compile(r"\[errno\s+12\]", re.IGNORECASE),
+    re.compile(r"failed to map segment", re.IGNORECASE),
+    re.compile(r"cannot allocate memory", re.IGNORECASE),
+    re.compile(r"out of memory", re.IGNORECASE),
+    re.compile(r"std::bad_alloc", re.IGNORECASE),
+)
+
+# Pure redaction rules for stderr_tail_redacted (B3)
+_REDACTION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(/home/)[^/\s:'\";,)\]]+"), r"\1<REDACTED_USER>"),
+    (re.compile(r"(/Users/)[^/\s:'\";,)\]]+"), r"\1<REDACTED_USER>"),
+    (re.compile(r"([A-Za-z]:\\Users\\)[^\\\s:'\";,)\]]+"), r"\1<REDACTED_USER>"),
+    (re.compile(r"(/root/)[^\s:'\";,)\]]+"), r"\1<REDACTED_PATH>"),
+    (re.compile(r"\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}", re.IGNORECASE), r"\1<REDACTED_TOKEN>"),
+    (re.compile(r"\b(?:sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{10,}|github_pat_[A-Za-z0-9_]{10,}|gho_[A-Za-z0-9]{10,}|AKIA[0-9A-Z]{16})\b"), "<REDACTED_SECRET>"),
+    (
+        re.compile(
+            r"\b((?:api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password|passwd|authorization|user(?:name)?)\s*[:=]\s*['\"]?)([^\s'\",;}{]+)",
+            re.IGNORECASE,
+        ),
+        r"\1<REDACTED>",
+    ),
+)
+
+_UNREDACTED_SENSITIVE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"/home/(?!<REDACTED_USER>)[^/\s:'\";,)\]]+"),
+    re.compile(r"/Users/(?!<REDACTED_USER>)[^/\s:'\";,)\]]+"),
+    re.compile(r"[A-Za-z]:\\Users\\(?!<REDACTED_USER>)[^\\\s:'\";,)\]]+"),
+    re.compile(r"\bBearer\s+(?!<REDACTED_TOKEN>)[A-Za-z0-9._~+/=-]{8,}", re.IGNORECASE),
+    re.compile(r"\b(?:sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{10,}|github_pat_[A-Za-z0-9_]{10,}|gho_[A-Za-z0-9]{10,}|AKIA[0-9A-Z]{16})\b"),
+    re.compile(
+        r"\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password|passwd|authorization)\s*[:=]\s*['\"]?(?!<REDACTED>)[^\s'\",;}{]+",
+        re.IGNORECASE,
+    ),
 )
 
 UNTRACEABLE_LIBRARY_PLACEHOLDERS = frozenset({
@@ -241,26 +306,74 @@ CANONICAL_CELLS_BY_ID: Mapping[str, ProtocolCell] = {
 
 
 def get_p2_cpsat_minimal_problem_spec() -> dict[str, Any]:
-    """Return a fresh copy of the deterministic 2-task / 2-resource synthetic P2 data spec."""
+    """Return a fresh copy of the deterministic 2-task / 2-resource synthetic P2 worker request envelope.
+
+    Aligned as pure data with `qit_solver.http_worker.run(request)` and
+    `qit_solver.model.parse_problem_dict(request["problem"])`.
+    """
     return {
-        "problem_family": "constrained_resource_allocation",
+        "kind": "solve",
         "solver": "cp_sat",
-        "drop_enabled": False,
-        "time_limit": 2.0,
-        "resources": [
-            {"id": "R1", "capacity": 1},
-            {"id": "R2", "capacity": 1},
-        ],
-        "tasks": [
-            {"id": "T1", "demand": 1},
-            {"id": "T2", "demand": 1},
-        ],
-        "costs": {
-            "T1": {"R1": 1.0, "R2": 5.0},
-            "T2": {"R1": 4.0, "R2": 2.0},
+        "problem": {
+            "problem_id": "SYNTHETIC_ANONYMIZED_P2_MINIMAL",
+            "problem_type": "constrained_resource_allocation",
+            "tasks": ["T1", "T2"],
+            "resources": ["R1", "R2"],
+            "capacities": {"R1": 1, "R2": 1},
+            "cost_matrix": {
+                "T1": {"R1": 1.0, "R2": 5.0},
+                "T2": {"R1": 4.0, "R2": 2.0},
+            },
+            "drop_enabled": False,
+            "metadata": {
+                "synthetic_tag": "SYNTHETIC_ANONYMIZED_P2_MINIMAL",
+            },
         },
-        "synthetic_tag": "SYNTHETIC_ANONYMIZED_P2_MINIMAL",
+        "cp_sat": {
+            "time_limit": 2.0,
+        },
     }
+
+
+def validate_p2_request_envelope(spec: Any) -> tuple[bool, str]:
+    """Validate that a P2 request spec matches `http_worker.run()` canonical schema (pure data)."""
+    if not isinstance(spec, dict):
+        return False, "P2_SPEC_NOT_DICT"
+    if spec.get("kind") != "solve":
+        return False, "P2_SPEC_INVALID_KIND"
+    if spec.get("solver") != "cp_sat":
+        return False, "P2_SPEC_INVALID_SOLVER"
+    problem = spec.get("problem")
+    if not isinstance(problem, dict):
+        return False, "P2_SPEC_MISSING_PROBLEM"
+    if problem.get("problem_type") != "constrained_resource_allocation":
+        return False, "P2_SPEC_INVALID_PROBLEM_TYPE"
+    if problem.get("drop_enabled") is not False:
+        return False, "P2_SPEC_DROP_MUST_BE_FALSE"
+    tasks = problem.get("tasks")
+    resources = problem.get("resources")
+    capacities = problem.get("capacities")
+    cost_matrix = problem.get("cost_matrix")
+    if not (isinstance(tasks, list) and len(tasks) == 2 and all(isinstance(t, str) and t for t in tasks)):
+        return False, "P2_SPEC_INVALID_TASKS"
+    if not (isinstance(resources, list) and len(resources) == 2 and all(isinstance(r, str) and r for r in resources)):
+        return False, "P2_SPEC_INVALID_RESOURCES"
+    if not isinstance(capacities, dict) or set(capacities.keys()) != set(resources):
+        return False, "P2_SPEC_INVALID_CAPACITIES"
+    if not all(_is_real_int(v) and v >= 1 for v in capacities.values()):
+        return False, "P2_SPEC_INVALID_CAPACITY_VALUES"
+    if not isinstance(cost_matrix, dict) or set(cost_matrix.keys()) != set(tasks):
+        return False, "P2_SPEC_INVALID_COST_MATRIX"
+    for task in tasks:
+        row = cost_matrix.get(task)
+        if not isinstance(row, dict) or set(row.keys()) != set(resources):
+            return False, "P2_SPEC_INVALID_COST_ROW"
+        if not all(_is_finite_non_negative_number(v) for v in row.values()):
+            return False, "P2_SPEC_INVALID_COST_VALUE"
+    cp_sat = spec.get("cp_sat")
+    if not isinstance(cp_sat, dict) or not _is_finite_non_negative_number(cp_sat.get("time_limit")) or float(cp_sat["time_limit"]) <= 0:
+        return False, "P2_SPEC_INVALID_CPSAT_CONFIG"
+    return True, "P2_REQUEST_ENVELOPE_OK"
 
 
 def build_inert_protocol_plan() -> dict[str, Any]:
@@ -280,6 +393,13 @@ def build_inert_protocol_plan() -> dict[str, Any]:
         "allowed_rlimit_as_bytes": sorted(ALLOWED_RLIMIT_AS_BYTES),
         "allowed_parent_openblas_num_threads": sorted(ALLOWED_PARENT_OPENBLAS_THREADS),
         "allowed_targets": sorted(ALLOWED_TARGETS),
+        "malloc_arena_max": MALLOC_ARENA_MAX_REQUIRED,
+        "ld_debug_output_prefix_template": LD_DEBUG_OUTPUT_PREFIX_TEMPLATE,
+        "ld_debug_output_file_pattern": LD_DEBUG_OUTPUT_FILE_PATTERN,
+        "ld_debug_max_trace_bytes": LD_DEBUG_MAX_TRACE_BYTES,
+        "pdeathsig_required": True,
+        "reap_before_proc_stat_forbidden": True,
+        "pgid_escape_boundary_documented": True,
         "openblas_runtime_resolution_default": OPENBLAS_RUNTIME_RESOLUTION_DEFAULT,
         "openblas_runtime_resolution_detail": OPENBLAS_RUNTIME_RESOLUTION_DETAIL,
         "p2_problem_spec": get_p2_cpsat_minimal_problem_spec(),
@@ -345,6 +465,9 @@ class FakeRunTelemetry:
     sigterm_permission_denied: bool = False
     sigkill_permission_denied: bool = False
     exited_after_sigterm: bool = False
+    pdeathsig_configured: bool = True
+    proc_stat_read_before_reap: bool = True
+    malloc_arena_max: int | None = MALLOC_ARENA_MAX_REQUIRED
 
 
 class MockTelemetryBackend(Protocol):
@@ -449,11 +572,185 @@ def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def redact_sensitive_text(text: str) -> str:
+    """Redact local home paths, usernames, bearer tokens, and secret key-value pairs (pure)."""
+    redacted = text
+    for pattern, replacement in _REDACTION_RULES:
+        redacted = pattern.sub(replacement, redacted)
+    return redacted
+
+
+def has_unredacted_sensitive_data(text: str) -> bool:
+    """Return True if unredacted local home paths, tokens, or secrets remain in text."""
+    return any(pattern.search(text) is not None for pattern in _UNREDACTED_SENSITIVE_PATTERNS)
+
+
 def bounded_stderr_tail(stderr_text: str, max_bytes: int = STDERR_TAIL_MAX_BYTES) -> str:
-    raw = stderr_text.encode("utf-8")
+    """Redact sensitive data first, then return at most the last `max_bytes` UTF-8 bytes."""
+    redacted = redact_sensitive_text(stderr_text)
+    raw = redacted.encode("utf-8")
     if len(raw) <= max_bytes:
-        return stderr_text
+        return redacted
     return raw[-max_bytes:].decode("utf-8", errors="ignore")
+
+
+def parse_proc_stat_line(stat_line: str) -> FakeProcStatSample:
+    """Safely parse a simulated `/proc/<pid>/stat` line using `rfind(')')` (pure; never reads host `/proc`)."""
+    if not isinstance(stat_line, str) or not stat_line.strip():
+        return FakeProcStatSample(pid=0, pgid=0, starttime_ticks=0, read_ok=False)
+    open_idx = stat_line.find("(")
+    close_idx = stat_line.rfind(")")
+    if open_idx <= 0 or close_idx <= open_idx:
+        return FakeProcStatSample(pid=0, pgid=0, starttime_ticks=0, read_ok=False)
+    pid_str = stat_line[:open_idx].strip()
+    rest = stat_line[close_idx + 1 :].split()
+    # After `(comm)`, fields start at field 3 (`state`):
+    # index 0 = field 3 (state), index 1 = field 4 (ppid), index 2 = field 5 (pgrp/pgid),
+    # index 19 = field 22 (starttime).
+    if len(rest) < 20:
+        return FakeProcStatSample(pid=0, pgid=0, starttime_ticks=0, read_ok=False)
+    try:
+        pid = int(pid_str)
+        pgid = int(rest[2])
+        starttime_ticks = int(rest[19])
+    except ValueError:
+        return FakeProcStatSample(pid=0, pgid=0, starttime_ticks=0, read_ok=False)
+    if pid <= 0 or pgid <= 0 or starttime_ticks <= 0:
+        return FakeProcStatSample(pid=0, pgid=0, starttime_ticks=0, read_ok=False)
+    return FakeProcStatSample(pid=pid, pgid=pgid, starttime_ticks=starttime_ticks, read_ok=True)
+
+
+def evaluate_ld_debug_trace_bundle(
+    worker_pid: int,
+    trace_files_by_name: Mapping[str, str],
+    *,
+    prefix: str = "ld_debug.log",
+    truncated: bool = False,
+    max_bytes: int = LD_DEBUG_MAX_TRACE_BYTES,
+    allow_early_enomem_completion: bool = False,
+) -> dict[str, Any]:
+    """Evaluate simulated `LD_DEBUG_OUTPUT=<prefix>.<pid>` files purely in memory (B2).
+
+    Invariants:
+    - Expects `<prefix>.<worker_pid>` plus inspects ALL `<prefix>.<pid>` files (including child PIDs).
+    - Truncated or oversized (> max_bytes) traces ALWAYS fail closed to `NOT_OBSERVED`.
+    - Normal runs require `calling fini:` in `<prefix>.<worker_pid>` (and every observed child trace).
+    - Early 128 MiB RESOURCE_LIMIT runs may also satisfy completeness iff untruncated binder init/file
+      events AND explicit binder ENOMEM/failed-to-map-segment/cannot-allocate-memory lines are present;
+      otherwise strictly `NOT_OBSERVED` (NEVER coerced to 0).
+    """
+    if not _is_real_int(worker_pid) or worker_pid <= 0 or not isinstance(trace_files_by_name, Mapping):
+        return {
+            **classify_openblas_trace(TRACE_SOURCE_LD_DEBUG, False, None),
+            "completeness_event": None,
+            "inspected_trace_files": [],
+            "total_trace_bytes": 0,
+            "trace_truncated": True,
+        }
+
+    expected_worker_file = f"{prefix}.{worker_pid}"
+    matching_files = sorted(
+        name
+        for name in trace_files_by_name
+        if isinstance(name, str) and name.startswith(f"{prefix}.") and name[len(prefix) + 1 :].isdigit()
+    )
+
+    if expected_worker_file not in matching_files:
+        return {
+            **classify_openblas_trace(TRACE_SOURCE_LD_DEBUG, False, None),
+            "completeness_event": None,
+            "inspected_trace_files": matching_files,
+            "total_trace_bytes": 0,
+            "trace_truncated": truncated,
+        }
+
+    total_bytes = 0
+    matched_libs: list[str] = []
+    seen_libs: set[str] = set()
+    all_have_fini = True
+    worker_has_early_enomem_complete = False
+
+    for fname in matching_files:
+        content = trace_files_by_name.get(fname)
+        if not isinstance(content, str) or not content.strip():
+            return {
+                **classify_openblas_trace(TRACE_SOURCE_LD_DEBUG, False, None),
+                "completeness_event": None,
+                "inspected_trace_files": matching_files,
+                "total_trace_bytes": total_bytes,
+                "trace_truncated": truncated,
+            }
+        total_bytes += len(content.encode("utf-8"))
+        if truncated or total_bytes > max_bytes:
+            return {
+                **classify_openblas_trace(TRACE_SOURCE_LD_DEBUG, False, None),
+                "completeness_event": None,
+                "inspected_trace_files": matching_files,
+                "total_trace_bytes": total_bytes,
+                "trace_truncated": True,
+            }
+
+        lower_content = content.lower()
+        has_fini = LD_DEBUG_COMPLETENESS_EVENT_NORMAL in lower_content
+        if not has_fini:
+            all_have_fini = False
+
+        if fname == expected_worker_file and allow_early_enomem_completion:
+            has_binder_activity = (
+                "calling init:" in lower_content
+                or "find library=" in lower_content
+                or "file=" in lower_content
+            )
+            has_binder_enomem = (
+                "failed to map segment" in lower_content
+                or "cannot allocate memory" in lower_content
+                or "enomem" in lower_content
+            )
+            worker_has_early_enomem_complete = has_binder_activity and has_binder_enomem
+
+        for line in content.splitlines():
+            line_lower = line.lower()
+            for pat in FORBIDDEN_LIBRARY_PATTERNS:
+                if pat in line_lower:
+                    token = _extract_traceable_lib_token(line, pat)
+                    if token not in seen_libs:
+                        seen_libs.add(token)
+                        matched_libs.append(token)
+
+    if all_have_fini:
+        completeness_event: str | None = LD_DEBUG_COMPLETENESS_EVENT_NORMAL
+        trace_complete = True
+    elif allow_early_enomem_completion and worker_has_early_enomem_complete:
+        completeness_event = LD_DEBUG_COMPLETENESS_EVENT_EARLY_ENOMEM
+        trace_complete = True
+    else:
+        completeness_event = None
+        trace_complete = False
+
+    # If a forbidden library was observed even before completion, preserve OBSERVED_MATCH
+    # only when trace_complete is True; otherwise classify_openblas_trace enforces NOT_OBSERVED
+    # unless we explicitly flag match. Per strict schema, incomplete trace is NOT_OBSERVED
+    # and never counts as 0.
+    base = classify_openblas_trace(
+        TRACE_SOURCE_LD_DEBUG,
+        trace_complete,
+        matched_libs if trace_complete else None,
+    )
+    return {
+        **base,
+        "completeness_event": completeness_event,
+        "inspected_trace_files": matching_files,
+        "total_trace_bytes": total_bytes,
+        "trace_truncated": False,
+    }
+
+
+def _extract_traceable_lib_token(line: str, fallback_pattern: str) -> str:
+    """Extract a concrete `.so`/library filename from an `LD_DEBUG=libs` line."""
+    so_match = re.search(r"([A-Za-z0-9_.+-]+\.so(?:\.[0-9]+)*)", line)
+    if so_match:
+        return so_match.group(1)
+    return fallback_pattern
 
 
 def verify_pgid_ownership(
@@ -553,14 +850,25 @@ def _parse_stdout_json_object(stdout_text: str) -> dict[str, Any] | None:
     return parsed if isinstance(parsed, dict) else None
 
 
+def _extract_nested_result_validation_status(payload: dict[str, Any] | None) -> str | None:
+    if not isinstance(payload, dict):
+        return None
+    res = payload.get("result")
+    if isinstance(res, dict) and isinstance(res.get("validation_status"), str):
+        return res["validation_status"]
+    return None
+
+
 def _is_success_stdout_json(payload: dict[str, Any] | None) -> bool:
     if not isinstance(payload, dict):
         return False
-    return (
+    if (
         payload.get("status") == "ok"
         or payload.get("ok") is True
         or payload.get("validation_status") == "VALID"
-    )
+    ):
+        return True
+    return _extract_nested_result_validation_status(payload) == "VALID"
 
 
 def _is_resource_limit_error_json(payload: dict[str, Any] | None) -> bool:
@@ -583,10 +891,26 @@ def _is_resource_limit_error_json(payload: dict[str, Any] | None) -> bool:
     return False
 
 
+def _stderr_line_is_contextual_resource_limit(line: str) -> bool:
+    """Return True iff a single stderr line is a genuine memory/RLIMIT_AS failure (case-insensitive).
+
+    Aligned with `qit_solver/http_execution.py:130-140` (`memoryerror`, `failed to map segment`,
+    `cannot allocate memory`, `out of memory`, `std::bad_alloc`, plus `enomem`/`errno 12`),
+    while rejecting benign `WARNING:` / `UserWarning:` / `INFO:` / `DEBUG:` / `NOTE:` lines
+    that do not carry a fatal allocation/abort indicator.
+    """
+    stripped = line.strip()
+    if not stripped:
+        return False
+    if _BENIGN_LOG_LINE_RE.match(stripped) and not _FATAL_ALLOC_OVERRIDE_RE.search(stripped):
+        return False
+    return any(pat.search(stripped) is not None for pat in _RESOURCE_LIMIT_LINE_PATTERNS)
+
+
 def has_explicit_resource_limit_evidence(stdout_text: str, stderr_text: str) -> bool:
-    """Return True iff explicit memory/RLIMIT_AS failure evidence is present."""
-    for marker in RESOURCE_LIMIT_MARKERS:
-        if marker in stderr_text or marker in stdout_text:
+    """Return True iff explicit, context-valid memory/RLIMIT_AS failure evidence is present."""
+    for line in stderr_text.splitlines():
+        if _stderr_line_is_contextual_resource_limit(line):
             return True
     parsed = _parse_stdout_json_object(stdout_text)
     if isinstance(parsed, dict):
@@ -658,9 +982,19 @@ def validate_target_stdout_json(target_path: str, stdout_text: str) -> tuple[boo
         return False, "P1_EXPECTED_FAILCLOSED_JSON_ERROR"
 
     if target_path == TARGET_P2:
-        if payload.get("status") == "ok" and payload.get("validation_status") == "VALID":
-            return True, "P2_VALID_SOLUTION_JSON_OK"
-        return False, "P2_EXPECTED_OK_AND_VALID"
+        if payload.get("status") != "ok":
+            return False, "P2_EXPECTED_STATUS_OK"
+        result = payload.get("result")
+        if not isinstance(result, dict):
+            return False, "P2_EXPECTED_NESTED_RESULT_OBJECT"
+        if result.get("validation_status") != "VALID":
+            return False, "P2_EXPECTED_NESTED_RESULT_VALID"
+        if result.get("is_feasible") is False:
+            return False, "P2_RESULT_NOT_FEASIBLE"
+        obj_integrity = result.get("objective_integrity_status")
+        if obj_integrity is not None and obj_integrity != "MATCH":
+            return False, "P2_RESULT_OBJECTIVE_INTEGRITY_MISMATCH"
+        return True, "P2_VALID_SOLUTION_JSON_OK"
 
     return False, "UNKNOWN_TARGET_PATH"
 
@@ -706,9 +1040,21 @@ def evaluate_simulated_run(
     residual_valid = _is_real_int(telemetry.residual_children_count) and telemetry.residual_children_count >= 0
     residual_count: int | None = telemetry.residual_children_count if residual_valid else None
 
-    # 1. Watchdog integrity must hold across the entire run.
+    # 1. Watchdog integrity & B3 pre-execution safety invariants must hold.
     if telemetry.watchdog_status != WATCHDOG_ACTIVE:
         reason_codes.append(f"WATCHDOG_FAILURE:{telemetry.watchdog_status}")
+        operator_alert = True
+        no_next_run = True
+        classification = CLASSIFICATION_UNKNOWN
+        disposition = DISPOSITION_UNKNOWN_ALERT
+    elif telemetry.pdeathsig_configured is not True:
+        reason_codes.append("PDEATHSIG_NOT_CONFIGURED")
+        operator_alert = True
+        no_next_run = True
+        classification = CLASSIFICATION_UNKNOWN
+        disposition = DISPOSITION_UNKNOWN_ALERT
+    elif telemetry.proc_stat_read_before_reap is not True:
+        reason_codes.append("PROC_STAT_READ_AFTER_REAP_UNSAFE")
         operator_alert = True
         no_next_run = True
         classification = CLASSIFICATION_UNKNOWN
@@ -844,6 +1190,7 @@ def evaluate_simulated_run(
 
     stdout_payload = _parse_stdout_json_object(telemetry.stdout_text)
     stdout_json_status = stdout_payload.get("status") if isinstance(stdout_payload, dict) else None
+    stdout_json_result_validation_status = _extract_nested_result_validation_status(stdout_payload)
     stdout_json_kind: str | None = None
     if isinstance(stdout_payload, dict):
         if isinstance(stdout_payload.get("kind"), str):
@@ -864,11 +1211,15 @@ def evaluate_simulated_run(
         "signal": telemetry.termination_signal,
         "stdout_json_status": stdout_json_status,
         "stdout_json_kind": stdout_json_kind,
+        "stdout_json_result_validation_status": stdout_json_result_validation_status,
         "classification": classification,
         "disposition": disposition,
         "operator_alert": operator_alert,
         "no_next_run": no_next_run,
         "watchdog_status": telemetry.watchdog_status,
+        "pdeathsig_configured": telemetry.pdeathsig_configured,
+        "proc_stat_read_before_reap": telemetry.proc_stat_read_before_reap,
+        "malloc_arena_max": telemetry.malloc_arena_max,
         "VmPeak_kB": vm_peak_kb,
         "VmSize_kB": vm_size_kb,
         "VmRSS_kB": vm_rss_kb,
@@ -1199,8 +1550,12 @@ def validate_evidence_bundle(
                 allowed_ok_exits = (0, 1) if cell.target_path == TARGET_P1 else (0,)
                 if exit_code not in allowed_ok_exits:
                     schema_violations.append(f"{prefix}:OK_INVALID_EXIT_CODE")
+            if cell.target_path == TARGET_P2:
+                res_val_status = run.get("stdout_json_result_validation_status")
+                if res_val_status != "VALID":
+                    schema_violations.append(f"{prefix}:P2_OK_MISSING_NESTED_RESULT_VALID")
 
-        # Watchdog status
+        # Watchdog status & B3 pre-execution safety invariants
         wd_status = run.get("watchdog_status")
         if wd_status not in ALLOWED_WATCHDOG_STATUSES:
             schema_violations.append(f"{prefix}:INVALID_WATCHDOG_STATUS")
@@ -1208,6 +1563,16 @@ def validate_evidence_bundle(
             acceptance_violations.append(f"{prefix}:WATCHDOG_LOST_EARLY:{wd_status}")
             if classification != CLASSIFICATION_UNKNOWN or op_alert is not True or no_next is not True:
                 schema_violations.append(f"{prefix}:WATCHDOG_LOSS_MUST_BE_UNKNOWN_ALERT")
+
+        if "pdeathsig_configured" in run and run.get("pdeathsig_configured") is not True:
+            acceptance_violations.append(f"{prefix}:PDEATHSIG_NOT_CONFIGURED")
+            if classification != CLASSIFICATION_UNKNOWN or op_alert is not True or no_next is not True:
+                schema_violations.append(f"{prefix}:PDEATHSIG_MISSING_MUST_BE_UNKNOWN_ALERT")
+
+        if "proc_stat_read_before_reap" in run and run.get("proc_stat_read_before_reap") is not True:
+            acceptance_violations.append(f"{prefix}:PROC_STAT_READ_AFTER_REAP_UNSAFE")
+            if classification != CLASSIFICATION_UNKNOWN or op_alert is not True or no_next is not True:
+                schema_violations.append(f"{prefix}:PROC_STAT_REAP_RACE_MUST_BE_UNKNOWN_ALERT")
 
         # PGID ownership
         pgid_ok = run.get("pgid_ownership_verified")
@@ -1310,6 +1675,8 @@ def validate_evidence_bundle(
             schema_violations.append(f"{prefix}:INVALID_STDERR_TAIL_TYPE")
         elif len(stderr_tail.encode("utf-8")) > STDERR_TAIL_MAX_BYTES:
             schema_violations.append(f"{prefix}:STDERR_TAIL_EXCEEDS_1024_BYTES")
+        elif has_unredacted_sensitive_data(stderr_tail):
+            schema_violations.append(f"{prefix}:STDERR_TAIL_UNREDACTED_SENSITIVE_DATA")
 
         if raw_io_mapping_valid:
             if run_id not in raw_io_by_run_id:

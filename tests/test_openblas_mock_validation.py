@@ -20,7 +20,18 @@ MODULE_PATH = ROOT / "qit_solver" / "openblas_mock_validation.py"
 TEST_PATH = Path(__file__).resolve()
 
 P1_OK_STDOUT = json.dumps({"status": "error", "kind": "invalid_input", "error": "empty_payload"})
-P2_OK_STDOUT = json.dumps({"status": "ok", "validation_status": "VALID", "solver": "cp_sat", "objective": 3.0})
+P2_OK_STDOUT = json.dumps(
+    {
+        "status": "ok",
+        "result": {
+            "validation_status": "VALID",
+            "selected_solver": "cp_sat",
+            "objective_value": 3.0,
+            "is_feasible": True,
+            "objective_integrity_status": "MATCH",
+        },
+    }
+)
 
 
 def _extract_all_imports(py_path: Path) -> set[str]:
@@ -701,7 +712,7 @@ def test_negative_contradictory_resource_limit_exit_zero_success_json_triggers_u
         exit_code=0,
         termination_signal=None,
         stdout_text=P2_OK_STDOUT,
-        stderr_text="warning: ENOMEM during transient probe",
+        stderr_text="OSError: [Errno 12] ENOMEM during transient probe",
         openblas_trace_source=mv.TRACE_SOURCE_LD_DEBUG,
         openblas_trace_complete=True,
         observed_matched_libraries=(),
@@ -919,3 +930,290 @@ def test_omitted_raw_io_marks_raw_io_verified_false_and_never_resolves_runtime()
     assert res_with_raw.raw_io_verified is True
     assert res_with_raw.openblas_runtime_resolution == "NOT_RESOLVED"
     assert res_with_raw.real_runtime_resolved is False
+
+
+# ---------------------------------------------------------------------------
+# 7. B1 / B2 / B3 Closure Regression Tests (Pure / MOCK_ONLY)
+# ---------------------------------------------------------------------------
+
+
+def test_b1_p2_request_envelope_matches_http_worker_canonical_schema():
+    spec = mv.get_p2_cpsat_minimal_problem_spec()
+    ok, reason = mv.validate_p2_request_envelope(spec)
+    assert ok is True
+    assert reason == "P2_REQUEST_ENVELOPE_OK"
+    assert spec["kind"] == "solve"
+    assert spec["solver"] == "cp_sat"
+    assert spec["cp_sat"]["time_limit"] == 2.0
+    problem = spec["problem"]
+    assert problem["problem_type"] == "constrained_resource_allocation"
+    assert problem["tasks"] == ["T1", "T2"]
+    assert problem["resources"] == ["R1", "R2"]
+    assert problem["capacities"] == {"R1": 1, "R2": 1}
+    assert problem["cost_matrix"] == {"T1": {"R1": 1.0, "R2": 5.0}, "T2": {"R1": 4.0, "R2": 2.0}}
+    assert problem["drop_enabled"] is False
+
+    # Mutated/invalid envelope must fail closed
+    bad_spec = copy.deepcopy(spec)
+    bad_spec["problem"]["drop_enabled"] = True
+    ok_bad, reason_bad = mv.validate_p2_request_envelope(bad_spec)
+    assert ok_bad is False
+    assert reason_bad == "P2_SPEC_DROP_MUST_BE_FALSE"
+
+
+@pytest.mark.parametrize(
+    "bad_p2_stdout,expected_reason",
+    [
+        (
+            json.dumps({"status": "ok", "validation_status": "VALID"}),
+            "P2_EXPECTED_NESTED_RESULT_OBJECT",
+        ),
+        (
+            json.dumps({"status": "ok", "result": {"validation_status": "INVALID"}}),
+            "P2_EXPECTED_NESTED_RESULT_VALID",
+        ),
+        (
+            json.dumps({"status": "ok", "result": {"validation_status": "VALID", "is_feasible": False}}),
+            "P2_RESULT_NOT_FEASIBLE",
+        ),
+        (
+            json.dumps(
+                {
+                    "status": "ok",
+                    "result": {
+                        "validation_status": "VALID",
+                        "objective_integrity_status": "MISMATCH",
+                    },
+                }
+            ),
+            "P2_RESULT_OBJECTIVE_INTEGRITY_MISMATCH",
+        ),
+        (
+            json.dumps({"status": "error", "result": {"validation_status": "VALID"}}),
+            "P2_EXPECTED_STATUS_OK",
+        ),
+    ],
+)
+def test_b1_p2_stdout_rejects_flat_legacy_and_contradictory_nested_payloads(
+    bad_p2_stdout, expected_reason
+):
+    ok, reason = mv.validate_target_stdout_json(mv.TARGET_P2, bad_p2_stdout)
+    assert ok is False
+    assert reason == expected_reason
+
+
+@pytest.mark.parametrize(
+    "stderr_msg,exit_code",
+    [
+        ("cannot allocate memory for thread-local data: ABORT", 127),
+        ("Fatal Python error: init_interp_main: out of memory", 1),
+        ("terminate called after throwing an instance of 'std::bad_alloc'", 134),
+        ("ImportError: libfoo.so: failed to map segment from shared object", 1),
+    ],
+)
+def test_b1_case_insensitive_resource_limit_markers_aligned_with_http_execution(
+    stderr_msg, exit_code
+):
+    cell = mv.CANONICAL_CELLS_BY_ID["DYN-07"]
+    base = _make_ok_telemetry(cell, pid=51001)
+    tel = mv.FakeRunTelemetry(
+        spawn_stat=base.spawn_stat,
+        pre_signal_stat=base.pre_signal_stat,
+        wall_seconds=0.11,
+        exit_code=exit_code,
+        stdout_text="",
+        stderr_text=stderr_msg,
+        openblas_trace_source=mv.TRACE_SOURCE_LD_DEBUG,
+        openblas_trace_complete=True,
+        observed_matched_libraries=(),
+        residual_children_count=0,
+    )
+    record = mv.evaluate_simulated_run(cell, tel, mv.ScriptedFakeBackend({"DYN-07": tel}))
+    assert record["classification"] == mv.CLASSIFICATION_RESOURCE_LIMIT
+    assert record["disposition"] == mv.DISPOSITION_RESOURCE_LIMIT
+
+
+@pytest.mark.parametrize(
+    "benign_warning",
+    [
+        "WARNING: transient probe mentioned ENOMEM in comment",
+        "UserWarning: documentation references MemoryError under low RAM",
+        "INFO: skipping out of memory simulation branch",
+        "DEBUG: checking std::bad_alloc handler registration",
+    ],
+)
+def test_b1_benign_warning_lines_do_not_produce_false_positive_resource_limit(benign_warning):
+    assert mv.has_explicit_resource_limit_evidence("", benign_warning) is False
+    cell = mv.CANONICAL_CELLS_BY_ID["DYN-07"]
+    base = _make_ok_telemetry(cell, pid=51002)
+    tel = mv.FakeRunTelemetry(
+        spawn_stat=base.spawn_stat,
+        pre_signal_stat=base.pre_signal_stat,
+        wall_seconds=0.14,
+        exit_code=1,
+        stdout_text="",
+        stderr_text=benign_warning,
+        openblas_trace_source=mv.TRACE_SOURCE_LD_DEBUG,
+        openblas_trace_complete=True,
+        observed_matched_libraries=(),
+        residual_children_count=0,
+    )
+    record = mv.evaluate_simulated_run(cell, tel, mv.ScriptedFakeBackend({"DYN-07": tel}))
+    assert record["classification"] == mv.CLASSIFICATION_UNKNOWN
+    assert record["operator_alert"] is True
+    assert record["no_next_run"] is True
+
+
+def test_b2_ld_debug_trace_bundle_checks_pid_suffix_child_pids_truncation_and_completeness():
+    # 1. Clean worker trace with calling fini: -> OBSERVED_ZERO
+    clean = mv.evaluate_ld_debug_trace_bundle(
+        20001,
+        {
+            "ld_debug.log.20001": (
+                "     20001:\tfind library=libc.so.6 [0]; searching\n"
+                "     20001:\tcalling init: /lib/x86_64-linux-gnu/libc.so.6\n"
+                "     20001:\ttransferring control: /usr/bin/python3\n"
+                "     20001:\tcalling fini: /usr/bin/python3 [0]\n"
+            )
+        },
+    )
+    assert clean["openblas_maps_status"] == mv.MAPS_OBSERVED_ZERO
+    assert clean["openblas_maps_match_count"] == 0
+    assert clean["openblas_trace_complete"] is True
+    assert clean["completeness_event"] == mv.LD_DEBUG_COMPLETENESS_EVENT_NORMAL
+
+    # 2. Clean worker + child PID that loads OpenBLAS -> OBSERVED_MATCH
+    child_match = mv.evaluate_ld_debug_trace_bundle(
+        20001,
+        {
+            "ld_debug.log.20001": "20001:\tcalling init: libc.so.6\n20001:\tcalling fini: python3\n",
+            "ld_debug.log.20002": (
+                "20002:\tfind library=libscipy_openblas64_-56d6093b.so [0]\n"
+                "20002:\tcalling fini: python3\n"
+            ),
+        },
+    )
+    assert child_match["openblas_maps_status"] == mv.MAPS_OBSERVED_MATCH
+    assert child_match["openblas_maps_match_count"] == 1
+    assert "libscipy_openblas64_-56d6093b.so" in child_match["matched_libraries"]
+
+    # 3. Missing calling fini: on normal run -> NOT_OBSERVED (never 0)
+    no_fini = mv.evaluate_ld_debug_trace_bundle(
+        20001,
+        {"ld_debug.log.20001": "20001:\ttransferring control: /usr/bin/python3\n"},
+        allow_early_enomem_completion=False,
+    )
+    assert no_fini["openblas_maps_status"] == mv.MAPS_NOT_OBSERVED
+    assert no_fini["openblas_maps_match_count"] is None
+    assert no_fini["openblas_trace_complete"] is False
+
+    # 4. Oversized or truncated trace -> NOT_OBSERVED
+    oversized = mv.evaluate_ld_debug_trace_bundle(
+        20001,
+        {"ld_debug.log.20001": "20001:\tcalling fini: python3\n" + ("x" * 200)},
+        max_bytes=64,
+    )
+    assert oversized["openblas_maps_status"] == mv.MAPS_NOT_OBSERVED
+    assert oversized["openblas_maps_match_count"] is None
+    assert oversized["trace_truncated"] is True
+
+    # 5. Early 128 MiB ENOMEM with binder init + failed to map segment (untruncated) -> OBSERVED_ZERO
+    early_ok = mv.evaluate_ld_debug_trace_bundle(
+        20001,
+        {
+            "ld_debug.log.20001": (
+                "20001:\tcalling init: /lib/x86_64-linux-gnu/libc.so.6\n"
+                "20001:\tfile=libortools.so.9; failed to map segment from shared object\n"
+            )
+        },
+        allow_early_enomem_completion=True,
+    )
+    assert early_ok["openblas_maps_status"] == mv.MAPS_OBSERVED_ZERO
+    assert early_ok["openblas_trace_complete"] is True
+    assert early_ok["completeness_event"] == mv.LD_DEBUG_COMPLETENESS_EVENT_EARLY_ENOMEM
+
+    # 6. Missing worker.<pid> file -> NOT_OBSERVED
+    missing_worker = mv.evaluate_ld_debug_trace_bundle(20001, {"ld_debug.log": "calling fini:\n"})
+    assert missing_worker["openblas_maps_status"] == mv.MAPS_NOT_OBSERVED
+    assert missing_worker["openblas_maps_match_count"] is None
+
+
+def test_b3_parse_proc_stat_line_handles_spaces_and_parentheses_in_comm():
+    # Field 1=pid, 2=(comm), 3=state, 4=ppid, 5=pgid, ..., 22=starttime
+    fields_after_comm = ["S", "1000", "24567"] + ["0"] * 16 + ["987654321", "0"]
+    stat_line = f"24567 (python3 (qit worker)) {' '.join(fields_after_comm)}"
+    sample = mv.parse_proc_stat_line(stat_line)
+    assert sample.read_ok is True
+    assert sample.pid == 24567
+    assert sample.pgid == 24567
+    assert sample.starttime_ticks == 987654321
+
+    bad = mv.parse_proc_stat_line("malformed-stat-line")
+    assert bad.read_ok is False
+
+
+@pytest.mark.parametrize(
+    "missing_flag,expected_reason",
+    [
+        ("pdeathsig_configured", "PDEATHSIG_NOT_CONFIGURED"),
+        ("proc_stat_read_before_reap", "PROC_STAT_READ_AFTER_REAP_UNSAFE"),
+    ],
+)
+def test_b3_missing_pdeathsig_or_post_reap_proc_stat_fails_closed(missing_flag, expected_reason):
+    telemetry_map = _make_clean_8_cell_telemetry()
+    base = telemetry_map["DYN-01"]
+    kwargs = {
+        "spawn_stat": base.spawn_stat,
+        "pre_signal_stat": base.pre_signal_stat,
+        "wall_seconds": 0.2,
+        "exit_code": 1,
+        "stdout_text": P1_OK_STDOUT,
+        missing_flag: False,
+    }
+    telemetry_map["DYN-01"] = mv.FakeRunTelemetry(**kwargs)
+    backend = mv.ScriptedFakeBackend(telemetry_map)
+    bundle = mv.run_mock_validation_session(backend, environment=mv.build_default_mock_environment("7" * 40))
+
+    assert bundle["halted_early"] is True
+    assert backend.executed_run_ids == ["DYN-01"]
+    run1 = bundle["runs"][0]
+    assert run1["classification"] == mv.CLASSIFICATION_UNKNOWN
+    assert run1["operator_alert"] is True
+    assert run1["no_next_run"] is True
+    assert expected_reason in run1["reason_codes"]
+
+
+def test_b3_bounded_stderr_tail_redacts_paths_usernames_and_secrets_and_validator_blocks_leaks():
+    raw_stderr = (
+        "Traceback (most recent call last):\n"
+        '  File "/home/alice/QIT/qit_solver/http_worker.py", line 10\n'
+        '  File "/Users/bob/project/run.py", line 2\n'
+        "  Path C:\\Users\\carol\\secret\\file.txt\n"
+        "  Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.supersecretpayload\n"
+        "  OPENAI_API_KEY=sk-testSecretKey1234567890\n"
+        "  GH_TOKEN=ghp_1234567890abcdef123456\n"
+        "  password=mySuperSecretPassword123 username=alice\n"
+    )
+    redacted = mv.bounded_stderr_tail(raw_stderr)
+    assert len(redacted.encode("utf-8")) <= mv.STDERR_TAIL_MAX_BYTES
+    assert "/home/alice" not in redacted
+    assert "/Users/bob" not in redacted
+    assert "C:\\Users\\carol" not in redacted
+    assert "supersecretpayload" not in redacted
+    assert "sk-testSecretKey1234567890" not in redacted
+    assert "ghp_1234567890abcdef123456" not in redacted
+    assert "mySuperSecretPassword123" not in redacted
+    assert "username=alice" not in redacted
+    assert "<REDACTED_USER>" in redacted
+    assert "<REDACTED_TOKEN>" in redacted
+    assert "<REDACTED_SECRET>" in redacted
+    assert "<REDACTED>" in redacted
+    assert mv.has_unredacted_sensitive_data(redacted) is False
+
+    # Validator MUST reject unredacted sensitive data if tampered into stderr_tail_redacted
+    bundle, _ = _make_clean_bundle()
+    bundle["runs"][0]["stderr_tail_redacted"] = 'File "/home/alice/QIT/worker.py", token=ghp_1234567890abcdef'
+    res = mv.validate_evidence_bundle(bundle)
+    assert res.schema_valid is False
+    assert res.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert "DYN-01:STDERR_TAIL_UNREDACTED_SENSITIVE_DATA" in res.schema_violations
