@@ -7,6 +7,17 @@ import sys
 import types
 from typing import Any
 
+# Legacy decomposition dataclasses that were imported at top level in the
+# original eager __init__.py (for backward `from qit_solver import ...`
+# compatibility) even though they were not listed in __all__.
+_LEGACY_NON_ALL_EXPORTS: frozenset[str] = frozenset({
+    "NeighborhoodSubproblem",
+    "NeighborhoodSolveResult",
+    "ReintegrationResult",
+    "DecompositionStepRecord",
+    "DecompositionCampaignResult",
+})
+
 # PEP 562 lazy package exports: running `python -m qit_solver.http_worker`
 # executes this package __init__.py before http_worker.py starts. Keeping
 # top-level exports lazy prevents worker startup from eagerly importing

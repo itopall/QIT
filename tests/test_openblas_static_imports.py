@@ -4,6 +4,8 @@ from __future__ import annotations
 import ast
 import asyncio
 import importlib
+import sys
+import types
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -200,17 +202,85 @@ def test_evidence_classifier_has_no_benchmark_or_numerical_imports():
 # ---------------------------------------------------------------------------
 
 
-def test_package_lazy_exports_preserve_all_symbols_and_intake_callable():
-    assert set(qit_solver.__all__).issubset(set(qit_solver._LAZY_EXPORTS))
-    assert isinstance(qit_solver.__version__, str)
-    assert callable(qit_solver.solve)
-    assert qit_solver.CP_SAT_SOLVER_ID == CP_SAT_SOLVER_ID
-    assert qit_solver.EXACT_REFERENCE_SOLVER_ID == EXACT_REFERENCE_SOLVER_ID
-    # Importing submodule qit_solver.intake must not shadow callable qit_solver.intake
-    importlib.import_module("qit_solver.intake")
-    assert callable(qit_solver.intake)
+def test_package_lazy_exports_match_all_and_documented_legacy_set():
+    all_set = set(qit_solver.__all__)
+    lazy_set = set(qit_solver._LAZY_EXPORTS)
+    legacy_set = set(qit_solver._LEGACY_NON_ALL_EXPORTS)
+    assert all_set.issubset(lazy_set)
+    assert lazy_set - all_set == legacy_set
+    assert len(qit_solver.__all__) == len(all_set), "Duplicate entries in qit_solver.__all__"
+    assert all_set.issubset(set(dir(qit_solver)))
     with pytest.raises(AttributeError):
         getattr(qit_solver, "_definitely_nonexistent_symbol_155")
+
+
+@pytest.mark.parametrize("symbol", sorted(qit_solver._LAZY_EXPORTS.keys()))
+def test_package_lazy_export_resolves_to_exact_canonical_target(symbol):
+    """Pure import/attribute contract for every exported symbol in __all__ and legacy non-__all__."""
+    module_name, attr_name = qit_solver._LAZY_EXPORTS[symbol]
+    resolved_first = getattr(qit_solver, symbol)
+    resolved_second = getattr(qit_solver, symbol)
+    canonical = getattr(importlib.import_module(module_name), attr_name)
+    assert resolved_first is canonical
+    assert resolved_second is resolved_first
+
+
+def test_package_star_import_resolves_every_all_symbol():
+    ns: dict[str, object] = {}
+    exec("from qit_solver import *", ns)
+    for symbol in qit_solver.__all__:
+        assert symbol in ns, f"Missing symbol in `from qit_solver import *`: {symbol}"
+        module_name, attr_name = qit_solver._LAZY_EXPORTS[symbol]
+        canonical = getattr(importlib.import_module(module_name), attr_name)
+        assert ns[symbol] is canonical
+    assert callable(ns["intake"])
+
+
+def test_intake_collision_both_import_orders_and_idempotence():
+    """Verify `qit_solver.intake` stays callable under both import orders without losing submodule access."""
+    saved_attr = qit_solver.__dict__.get("intake")
+    saved_has_attr = "intake" in qit_solver.__dict__
+    saved_submod = sys.modules.get("qit_solver.intake")
+
+    def _reset_intake_state() -> None:
+        qit_solver.__dict__.pop("intake", None)
+        sys.modules.pop("qit_solver.intake", None)
+
+    try:
+        # Order A: `from qit_solver import intake` BEFORE importing submodule `qit_solver.intake`
+        _reset_intake_state()
+        ns_a: dict[str, object] = {}
+        exec("from qit_solver import intake as fn1", ns_a)
+        submod_a = importlib.import_module("qit_solver.intake")
+        exec("from qit_solver import intake as fn2", ns_a)
+        exec("from qit_solver.intake import IntakeError", ns_a)
+        assert isinstance(submod_a, types.ModuleType)
+        assert callable(ns_a["fn1"])
+        assert ns_a["fn1"] is ns_a["fn2"]
+        assert ns_a["fn1"] is submod_a.intake
+        assert ns_a["IntakeError"] is submod_a.IntakeError
+        assert getattr(qit_solver, "intake") is submod_a.intake
+
+        # Order B: importing submodule `qit_solver.intake` BEFORE `from qit_solver import intake`
+        _reset_intake_state()
+        submod_b = importlib.import_module("qit_solver.intake")
+        assert isinstance(submod_b, types.ModuleType)
+        assert "intake" not in qit_solver.__dict__
+        ns_b: dict[str, object] = {}
+        exec("from qit_solver import intake as fn1", ns_b)
+        exec("from qit_solver import intake as fn2", ns_b)
+        exec("from qit_solver.intake import solve_intake", ns_b)
+        assert callable(ns_b["fn1"])
+        assert ns_b["fn1"] is ns_b["fn2"]
+        assert ns_b["fn1"] is submod_b.intake
+        assert ns_b["solve_intake"] is submod_b.solve_intake
+        assert sys.modules["qit_solver.intake"] is submod_b
+    finally:
+        _reset_intake_state()
+        if saved_submod is not None:
+            sys.modules["qit_solver.intake"] = saved_submod
+        if saved_has_attr:
+            qit_solver.__dict__["intake"] = saved_attr
 
 
 def test_adapter_lazy_compat_getattr():

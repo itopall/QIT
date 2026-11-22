@@ -11,7 +11,7 @@
 
 | Değerlendirme Ekseni | Statü | Gerekçe |
 | :--- | :--- | :--- |
-| **Kod ve Statik Import Düzeltmesi** | **`STATIC_CODE_REMEDIATION_PASS`** | `qit_solver/__init__.py`, `qit_solver/adapter.py` ve `qit_solver/http_worker.py` üzerindeki kalan tüm gereksiz eager importlar kapatıldı; klasik worker açılış kapanışı 30 → 18 modüle indirildi; 28/28 saf/mock regresyon testi PASS. |
+| **Kod ve Statik Import Düzeltmesi** | **`STATIC_CODE_REMEDIATION_PASS`** | `qit_solver/__init__.py`, `qit_solver/adapter.py` ve `qit_solver/http_worker.py` üzerindeki kalan tüm gereksiz eager importlar kapatıldı; klasik worker açılış kapanışı 30 → 18 modüle indirildi; 127/127 saf/mock regresyon testi PASS. |
 | **OpenBLAS Çalışma Zamanı Çözümü** | **`OPENBLAS_RUNTIME_RESOLUTION=NOT_RESOLVED / DYNAMIC_VALIDATION_REQUIRED`** | Gerçek dinamik ölçüm (`128/512 MiB` `RLIMIT_AS`, `OPENBLAS_NUM_THREADS=1/4`, `VmPeak` ve `.so` bellek haritası) bu görevde çalıştırılmamıştır. Dinamik kanıt olmadan `RESOLVED` ilan edilemez. |
 
 > **Değişmeyen Sistem Kısıtları ve Kararlar:** `RLIMIT_AS=512MiB`, `1152_BLOCKED`, `108_RUN_NO_GO`, `STAGE1A_NOT_PASSED / HISTORICAL_ATTEMPT_CONSUMED / CLEANUP_INDETERMINATE_UNKNOWN / GLOBAL_HOST_CLAIM_NOT_ENFORCED / BLOCKED / NO_RETRY / NO_LIVE_GO` ve Issue #155 (OPEN), Issue #66 (OPEN/CONDITIONAL), Issue #96 (CLOSED) statüleri bu değişiklikle değişmez.
@@ -94,14 +94,14 @@ Statik AST incelemesi yalnızca QIT'in Python kaynak dosyalarındaki `import` de
 ## 4. Saf ve Mock Regresyon Doğrulaması
 
 - **Çalıştırılan tek test dosyası:** `tests/test_openblas_static_imports.py`
-- **Komut:** `python3 -m pytest -v -p no:cacheprovider tests/test_openblas_static_imports.py`
-- **Sonuç:** **28 passed, 0 failed, 0 skipped** (0.70s)
+- **Komut:** `python3 -m pytest -q -p no:cacheprovider tests/test_openblas_static_imports.py`
+- **Sonuç:** **127 passed, 0 failed, 0 skipped** (0.93s)
 - **Güvenlik denetimi:** Test dosyası çalıştırılmadan önce satır satır incelendi; hiçbir test gerçek çözücü, gerçek alt-süreç, HTTP sunucusu, `TestClient` veya gerçek worker başlatmaz. Önceki yanlış `sci01` test seçimi tekrarlanmadı.
 - **Kapsanan sözleşmeler:**
   1. `qit_solver/__init__.py` sıfır eager alt-modül sözleşmesi ve `http_worker` 18 modüllük klasik-only transitif AST kapanışı.
   2. `http_worker.py` thread-guard env bloğunun ilk `qit_solver.*` importundan önce gelmesi.
   3. `cp_sat.py` ve `_cp_sat_lite.py` içinde resmi `cp_model` / `numpy` / `scipy` / `pandas` bulunmaması.
-  4. Eski API uyumluluğu (`qit_solver.__all__`, `qit_solver.intake` callable koruması, `adapter.__getattr__`, `benchmark.evidence_class is evidence_class` — 14 parametrik kanıt sınıflandırma vakası).
+  4. Eski API uyumluluğu: `qit_solver.__all__` ile `_LAZY_EXPORTS` + belgelenmiş 5 `_LEGACY_NON_ALL_EXPORTS` tam uzlaştırması; `_LAZY_EXPORTS` içindeki **tüm 97 sembol** için parametrik kanonik hedef çözümleme ve idempotence; `from qit_solver import *` sözleşmesi; `qit_solver.intake` vs `qit_solver.intake` alt-modülü çakışmasında **iki import sırası** ve idempotence; `adapter.__getattr__`; `benchmark.evidence_class is evidence_class` (14 parametrik kanıt sınıflandırma vakası).
   5. Geçersiz sonuç / sahte veya mint edilmemiş kanıtın `PROVEN_OPTIMAL` seviyesine terfi edememesi (`optimality.proof_status`, `http_worker._verify`).
   6. Sınırlı bellek (`>=128 MiB`, varsayılan `512 MiB`), zaman aşımı (`30s`/`120s`), eşzamanlılık (`max_active=2`), `503/504/507/500` HTTP hata eşleme ve mock süreç temizliği (`ExecutionConfig`, `SolverCapacity`, mock `http_execution.execute`, `api._execution_error`).
 - **Sınırlamalar:** Bu testler gerçek C uzantısı yüklemesini, `libscipy_openblas64_` bellek haritalamasını, gerçek `RLIMIT_AS` çekirdek davranışını veya uçtan uca HTTP ağ bağlantısını ölçmez.

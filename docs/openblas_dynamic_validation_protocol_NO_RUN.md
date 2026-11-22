@@ -24,39 +24,40 @@
 - **`RLIMIT_AS` sınırları (yalnız 2 değer):** `128 MiB` (`134217728` bayt) ve `512 MiB` (`536870912` bayt).
 - **Ebeveyn `OPENBLAS_NUM_THREADS` değerleri (yalnız 2 değer):** `1` ve `4` (worker'ın kendi iç/dış thread-guard davranışını test etmek için ebeveyn ortamında açıkça verilir).
 - **Test edilen iki dar hedef yol:**
-  1. **`P1_IMPORT_ONLY`:** `python -m qit_solver.http_worker` import yüzeyi + geçersiz/boş minimal stdin ile fail-closed çıkış (çözücü motorunu çağırmadan yalnızca worker açılış import haritası).
+  1. **`P1_WORKER_STARTUP_AND_FAILCLOSED_EXIT`:** `python -m qit_solver.http_worker` süreç başlangıcı + paket/modül import yüzeyi + geçersiz/boş minimal stdin ile fail-closed JSON hata çıkışını birlikte sınar (çözücü motorunu çağırmaz, ancak yalnızca salt import değil, worker'ın başlangıç ve fail-closed giriş/çıkış döngüsünü de kapsar).
   2. **`P2_CPSAT_MINIMAL`:** `python -m qit_solver.http_worker` üzerinden 2 görev / 2 kaynaklı tek deterministik sentetik `constrained_resource_allocation` problemi (`solver="cp_sat"`, `drop_enabled=False`, `time_limit=2.0`).
 
 ### 2.2. Hücre Matrisi (Toplam 8 Koşu, Tekrar = 1, İlk Başarısızlıkta DUR)
 
 | Koşu ID | Hedef Yol | `RLIMIT_AS` | Ebeveyn `OPENBLAS_NUM_THREADS` | Beklenen İzinli Sonuç |
 | :--- | :--- | :---: | :---: | :--- |
-| `DYN-01` | `P1_IMPORT_ONLY` | `512 MiB` | `1` | `OK` (0 OpenBLAS haritası) |
-| `DYN-02` | `P1_IMPORT_ONLY` | `512 MiB` | `4` | `OK` (0 OpenBLAS haritası) |
-| `DYN-03` | `P1_IMPORT_ONLY` | `128 MiB` | `1` | `OK` veya fail-closed `RESOURCE_LIMIT` |
-| `DYN-04` | `P1_IMPORT_ONLY` | `128 MiB` | `4` | `OK` veya fail-closed `RESOURCE_LIMIT` |
-| `DYN-05` | `P2_CPSAT_MINIMAL` | `512 MiB` | `1` | `OK` (`VALID`, 0 OpenBLAS haritası) |
-| `DYN-06` | `P2_CPSAT_MINIMAL` | `512 MiB` | `4` | `OK` (`VALID`, 0 OpenBLAS haritası) |
+| `DYN-01` | `P1_WORKER_STARTUP_AND_FAILCLOSED_EXIT` | `512 MiB` | `1` | `OK` (`openblas_maps_status == OBSERVED_ZERO`) |
+| `DYN-02` | `P1_WORKER_STARTUP_AND_FAILCLOSED_EXIT` | `512 MiB` | `4` | `OK` (`openblas_maps_status == OBSERVED_ZERO`) |
+| `DYN-03` | `P1_WORKER_STARTUP_AND_FAILCLOSED_EXIT` | `128 MiB` | `1` | `OK` veya fail-closed `RESOURCE_LIMIT` |
+| `DYN-04` | `P1_WORKER_STARTUP_AND_FAILCLOSED_EXIT` | `128 MiB` | `4` | `OK` veya fail-closed `RESOURCE_LIMIT` |
+| `DYN-05` | `P2_CPSAT_MINIMAL` | `512 MiB` | `1` | `OK` (`VALID`, `openblas_maps_status == OBSERVED_ZERO`) |
+| `DYN-06` | `P2_CPSAT_MINIMAL` | `512 MiB` | `4` | `OK` (`VALID`, `openblas_maps_status == OBSERVED_ZERO`) |
 | `DYN-07` | `P2_CPSAT_MINIMAL` | `128 MiB` | `1` | `OK` veya fail-closed `RESOURCE_LIMIT` |
 | `DYN-08` | `P2_CPSAT_MINIMAL` | `128 MiB` | `4` | `OK` veya fail-closed `RESOURCE_LIMIT` |
 
-- **Fail-Fast / `NO_RETRY` Kuralı:** Herhangi bir koşuda `HUNG_KILLED`, `UNKNOWN`, `libscipy_openblas64_` haritalama tespiti veya residual child saptanırsa oturum **ilk başarısızlıkta derhal DURUR**. Otomatik yeniden deneme (`retry`) kesinlikle yapılmaz.
+- **Fail-Fast / `NO_RETRY` Kuralı:** Herhangi bir koşuda `HUNG_KILLED`, `UNKNOWN`, `OPERATOR_ALERT / NO_NEXT_RUN`, `openblas_maps_status == OBSERVED_MATCH` veya residual child saptanırsa oturum **ilk başarısızlıkta derhal DURUR**. Otomatik yeniden deneme (`retry`) kesinlikle yapılmaz.
 
 ---
 
-## 3. Dış Watchdog, Süre Sınırı ve Süreç Sahipliği Kontrolü
+## 3. Dış Watchdog, Süre Sınırı ve Süreç Sahipliği Güvenlik Kuralı
 
 1. **Ayrı Dış Watchdog:** Her koşu, hedef worker sürecinden ayrı bir üst gözetmen (watchdog) süreci tarafından `start_new_session=True` (kendine ait yeni `PGID = child.pid`) ile başlatılır.
 2. **Kesin Süre Sınırları:**
-   - Koşu başına sert duvar saati sınırı: **`15.0 s`** (`P1_IMPORT_ONLY` için `10.0 s`, `P2_CPSAT_MINIMAL` için `15.0 s`).
+   - Koşu başına sert duvar saati sınırı: **`10.0 s`** (`P1_WORKER_STARTUP_AND_FAILCLOSED_EXIT`) ve **`15.0 s`** (`P2_CPSAT_MINIMAL`).
    - Tüm 8 koşuluk oturum için toplam üst sınır: **`120.0 s`**.
-3. **PID / PGID Sahiplik Doğrulaması:**
-   - Süreç başlatıldığı anda `/proc/<pid>/stat` üzerinden `pid`, `pgid` ve `starttime` (field 22) kaydedilir.
-   - Zaman aşımı veya temizlikte `SIGTERM` / `SIGKILL` göndermeden **önce** `/proc/<pid>/stat` tekrar okunarak `pgid == pid` ve `starttime` eşleşmesi doğrulanır (PID reuse koruması).
-   - Yalnız sahipliği doğrulanan süreç grubuna (`os.killpg(pgid, SIGTERM)` → `0.5 s` bekleme → `os.killpg(pgid, SIGKILL)`) sinyal gönderilir.
-4. **Residual Child Kontrolü:**
+3. **PID / PGID Sahiplik Doğrulaması (Fail-Closed Sinyal Yasağı):**
+   - Süreç başlatıldığı anda `/proc/<pid>/stat` üzerinden `pid`, `pgid` ve `starttime` (alan 22) kaydedilir.
+   - Zaman aşımı veya temizlikte `SIGTERM` / `SIGKILL` göndermeden **önce** `/proc/<pid>/stat` tekrar okunarak `pgid == pid` ve `starttime` eşleşmesi doğrulanır (PID yeniden kullanımı koruması).
+   - **Sahiplik belirsizse veya doğrulanamazsa sinyal GÖNDERİLMEZ** (ilgisiz süreçleri sonlandırma riskine karşı fail-closed). Bu durumda koşu derhal **`UNKNOWN / OPERATOR_ALERT / NO_NEXT_RUN`** durumuna alınır, kalan matris iptal edilir (`NO_RETRY`) ve gözlenen `pid`/`pgid`/`starttime` bilgileri insan operatör incelemesi için kaydedilir.
+   - Yalnız sahipliği kesin doğrulanan süreç grubuna (`os.killpg(pgid, SIGTERM)` → `0.5 s` bekleme → `os.killpg(pgid, SIGKILL)`) sinyal gönderilir.
+4. **Residual Child Kontrolü ve Zorunlu Durdurma:**
    - Her koşu bitiminde `pgid` altında yaşayan süreç kalmadığı (`/proc/*/stat` taraması ile `pgid` eşleşmesi = 0) doğrulanır ve kaydedilir.
-   - Residual süreç kalırsa koşu durumu `UNKNOWN` olarak işaretlenir ve oturum derhal durdurulur.
+   - Olası canlı residual süreç saptanırsa (veya yokluğu kesin doğrulanamazsa) koşu derhal **`UNKNOWN / OPERATOR_ALERT / NO_NEXT_RUN`** olarak işaretlenir, oturum hemen durdurulur ve insan operatör müdahalesi ile ayrı yeni onay olmadan bir sonraki koşu başlatılmaz.
 
 ---
 
@@ -64,36 +65,47 @@
 
 | Durum | Kesin Tanım |
 | :--- | :--- |
-| **`OK`** | Süreç zaman aşımına uğramadan çıktı; beklenen geçerli JSON yanıtı (`P1` için kontrollü hata/çıkış, `P2` için `status=="ok"` + `validation_status=="VALID"`) alındı; 0 OpenBLAS kütüphane haritası; 0 residual child. |
-| **`RESOURCE_LIMIT`** | Süreç zaman aşımına uğramadan fail-closed sonlandı ve açık bellek sınırı kanıtı (`MemoryError`, `ENOMEM`, `failed to map segment`, `Cannot allocate memory`, `std::bad_alloc` veya worker `kind=="resource_limit"`) gözlendi; 0 residual child. |
-| **`HUNG_KILLED`** | Süreç sert watchdog süre sınırını (`10s`/`15s`) aştı ve dış watchdog tarafından sonlandırıldı. (OpenBLAS veya alt-süreç kilitlenmesi göstergesi → derhal DUR). |
-| **`UNKNOWN`** | Yukarıdaki üç sınıfa girmeyen beklenmedik çökme, bozuk/eksik JSON, doğrulanamayan PID/PGID sahipliği veya temizlenemeyen residual child durumu (fail-closed → derhal DUR). |
+| **`OK`** | Süreç zaman aşımına uğramadan çıktı; beklenen geçerli JSON yanıtı (`P1` için kontrollü fail-closed JSON hata çıkışı, `P2` için `status=="ok"` + `validation_status=="VALID"`) alındı; `pgid_ownership_verified == true`; `residual_children_count == 0`. *(Not: `OK` tek başına OpenBLAS yokluğunu kanıtlamaz; bunun için ayrıca `openblas_maps_status == OBSERVED_ZERO` gerekir.)* |
+| **`RESOURCE_LIMIT`** | Süreç zaman aşımına uğramadan fail-closed sonlandı ve açık bellek sınırı kanıtı (`MemoryError`, `ENOMEM`, `failed to map segment`, `Cannot allocate memory`, `std::bad_alloc` veya worker `kind=="resource_limit"`) gözlendi; `residual_children_count == 0`. *(Not: Bu durumda kütüphane izi eksik/kesikse `openblas_maps_status` zorunlu olarak `NOT_OBSERVED` yazılır; asla `0` eşleşme olarak sunulmaz.)* |
+| **`HUNG_KILLED`** | Süreç sert watchdog süre sınırını (`10s`/`15s`) aştı ve sahipliği doğrulanmış dış watchdog tarafından sonlandırıldı (asılma göstergesi → derhal DUR, `NO_RETRY`). |
+| **`UNKNOWN`** *(gerekirse `UNKNOWN / OPERATOR_ALERT / NO_NEXT_RUN`)* | Yukarıdaki üç sınıfa girmeyen beklenmedik çökme, bozuk/eksik JSON, doğrulanamayan PID/PGID sahipliği (sinyal gönderilmeden) veya canlı/belirsiz residual süreç durumu (fail-closed → derhal DUR, `OPERATOR_ALERT`, `NO_NEXT_RUN`). |
 
 ---
 
-## 5. Toplanacak Zorunlu Kanıt ve Telemetri Alanları
+## 5. Kütüphane Haritalama Gözlemlenebilirliği ve Kanıt Sınırları
 
-Her onaylı yürütme tek bir zaman damgalı JSON rapor dosyasına (hassas veri, token veya kişisel bilgi olmadan) aşağıdaki alanları yazar:
+### 5.1. `/proc/<pid>/maps` ve `LD_DEBUG=libs` Kapsam Sınırı
+- **`/proc/<pid>/maps` sınırı:** `/proc/<pid>/maps` yalnızca sürecin canlı olduğu örnekleme anındaki bellek haritasını gösterir. Hızlı çıkan veya `RLIMIT_AS` altında erken sonlanan bir süreçte dış gözetmen `/proc/<pid>/maps` okuyamadan süreç sonlanabilir; bu durum **gözlem yokluğudur (`NOT_OBSERVED`)**, "0 eşleşme" değildir.
+- **`LD_DEBUG=libs` kapsamı ve sınırları:**
+  - Koşu başına izole, boyut-sınırlı geçici dosyaya (`LD_DEBUG=libs`, `LD_DEBUG_OUTPUT=<tmp_run_file>`) yazılan dinamik bağlayıcı (`ld-linux`) izi, süreç başından itibaren tüm dinamik paylaşımlı nesne (`DT_NEEDED` ve `dlopen`) yüklemelerini kaydeder.
+  - **Sınırlar:** (a) Statik olarak bağlanmış kodu kapsamaz (OpenBLAS/NumPy/SciPy Linux tekerleklerinde dinamik `.so` olarak yüklendiğinden `LD_DEBUG=libs` ile yakalanır); (b) Süreç `SIGKILL` veya erken `ENOMEM`/`RLIMIT_AS` nedeniyle bağlayıcı çıktısı tamamlanmadan kesilirse iz dosyası eksik kalabilir; (c) Eksik, boş veya tam çıkış/sonlandırma işaretinden yoksun `LD_DEBUG` izleri **kesinlikle `NOT_OBSERVED`** olarak sınıflandırılır, asla `OBSERVED_ZERO` sayılmaz.
+- **Sıfır Sayma Yasağı:** Ölçülemeyen veya eksik kalan hiçbir kütüphane/bellek izi `0` olarak yazılmaz:
+  - `openblas_maps_status`: **`"OBSERVED_ZERO"` | `"OBSERVED_MATCH"` | `"NOT_OBSERVED"`**
+  - `openblas_maps_match_count`: `OBSERVED_ZERO` için `0`, `OBSERVED_MATCH` için `>= 1`, `NOT_OBSERVED` için **`null`** (asla `0` değil).
+  - `openblas_trace_source`: `"ld_debug_libs_verified" | "proc_maps_verified" | "none"`
+  - `openblas_trace_complete`: `bool` (`false` ise `openblas_maps_status` zorunlu olarak `"NOT_OBSERVED"` olur).
 
+### 5.2. Toplanacak Zorunlu Kanıt ve Telemetri Alanları
+Her onaylı yürütme tek bir zaman damgalı JSON rapor dosyasına (hassas veri, token veya kişisel bilgi olmadan) şu alanları yazar:
 - **Ortam ve Sürüm İzleri:** `git_head_sha`, `python_version`, `platform`, `glibc_version`, `ortools_version`, `numpy_version` (kuruluysa, yalnızca metadata), `scipy_version` (kuruluysa, yalnızca metadata).
 - **Koşu Parametreleri:** `run_id`, `target_path`, `rlimit_as_bytes`, `parent_openblas_num_threads`, `watchdog_timeout_seconds`.
-- **Çalışma ve Bellek İzleri:** `wall_seconds`, `exit_code`, `signal`, `classification` (`OK | RESOURCE_LIMIT | HUNG_KILLED | UNKNOWN`), `/proc/<pid>/status` kaynaklı `VmPeak_kB`, `VmSize_kB`, `VmRSS_kB` (okunabildiyse; erken çıkışta `NOT_OBSERVED` olarak açıkça işaretlenir).
-- **Haritalanan Kütüphane İzleri:** Süreç çıkışından hemen önce (veya `LD_DEBUG=libs` / `/proc/<pid>/maps` yakalamasıyla) `libscipy_openblas`, `libopenblas`, `libblas`, `numpy`, `scipy`, `pandas` eşleşme listesi ve eşleşme sayısı.
-- **Bütünlük ve Temizlik:** `stdout_sha256`, `stderr_sha256`, `stderr_tail_redacted` (en fazla 1024 bayt), `pgid_ownership_verified` (`bool`), `residual_children_count` (`int`).
+- **Çalışma ve Bellek İzleri:** `wall_seconds`, `exit_code`, `signal`, `classification` (`OK | RESOURCE_LIMIT | HUNG_KILLED | UNKNOWN`), `operator_alert` (`bool`), `no_next_run` (`bool`), `/proc/<pid>/status` kaynaklı `VmPeak_kB`, `VmSize_kB`, `VmRSS_kB` (okunamadıysa `null` + `vm_metrics_status: "NOT_OBSERVED"`).
+- **Haritalanan Kütüphane İzleri:** `openblas_maps_status`, `openblas_maps_match_count`, `openblas_trace_source`, `openblas_trace_complete`, `matched_libraries` (`libscipy_openblas`, `libopenblas`, `libblas`, `numpy`, `scipy`, `pandas` eşleşmeleri; `NOT_OBSERVED` durumunda `null`).
+- **Bütünlük ve Temizlik:** `stdout_sha256`, `stderr_sha256`, `stderr_tail_redacted` (en fazla 1024 bayt), `pgid_ownership_verified` (`bool`), `residual_children_count` (`int | null`; doğrulanamadıysa `null` + `OPERATOR_ALERT`).
 
 ---
 
-## 6. Karar Kapısı (`OPENBLAS_RUNTIME_RESOLUTION` Geçiş Kriteri)
+## 6. Katı Karar Kapısı (`OPENBLAS_RUNTIME_RESOLUTION` Geçiş Kriteri)
 
-Dinamik protokol insan onayıyla yürütüldükten sonra `OPENBLAS_RUNTIME_RESOLUTION` yalnızca şu koşulların **tümü** sağlanırsa `RESOLVED` olarak önerilebilir:
+Dinamik protokol insan onayıyla yürütüldükten sonra `OPENBLAS_RUNTIME_RESOLUTION` **yalnızca** aşağıdaki koşulların **tümü eksiksiz** sağlanırsa `RESOLVED` olarak önerilebilir:
 
-1. `DYN-01`..`DYN-08` koşularında `HUNG_KILLED = 0` ve `UNKNOWN = 0`.
-2. Tüm `P1_IMPORT_ONLY` ve `P2_CPSAT_MINIMAL` koşularında `libscipy_openblas` / `libopenblas` eşleşme sayısı = `0`.
+1. `DYN-01`..`DYN-08` koşularında `HUNG_KILLED = 0`, `UNKNOWN = 0`, `operator_alert = false` ve `no_next_run = false`.
+2. **Tüm 8 koşuda** `openblas_trace_complete == true` ve `openblas_maps_status == "OBSERVED_ZERO"` (`openblas_maps_match_count == 0`). Herhangi bir koşuda (özellikle `128 MiB` `RESOURCE_LIMIT` sırasında) `openblas_maps_status == "NOT_OBSERVED"` oluşursa OpenBLAS yokluğu **kanıtlanmış sayılmaz** ve statü `NOT_RESOLVED` kalır.
 3. `512 MiB` koşularının tamamı (`DYN-01`, `DYN-02`, `DYN-05`, `DYN-06`) `OK`.
-4. `128 MiB` koşularının tamamı (`DYN-03`, `DYN-04`, `DYN-07`, `DYN-08`) `OK` veya fail-closed `RESOURCE_LIMIT` (asılma yok).
-5. Tüm koşularda `residual_children_count == 0` ve `pgid_ownership_verified == True`.
+4. `128 MiB` koşularının tamamı (`DYN-03`, `DYN-04`, `DYN-07`, `DYN-08`) `OK` veya fail-closed `RESOURCE_LIMIT` (asılma yok, doğrulanmış `OBSERVED_ZERO` izi ile).
+5. Tüm koşularda `pgid_ownership_verified == true` ve `residual_children_count == 0`.
 
-Herhangi bir koşul sağlanmazsa statü `NOT_RESOLVED` kalır ve Issue #155 kapatılmaz.
+Herhangi bir koşul sağlanmazsa (veya tek bir `NOT_OBSERVED` bile varsa) statü `NOT_RESOLVED` kalır ve Issue #155 kapatılmaz.
 
 ---
 
