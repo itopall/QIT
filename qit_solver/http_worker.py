@@ -21,7 +21,6 @@ for _env_key in (
 
 from qit_solver.evidence_classification import evidence_class
 from qit_solver.constants import CP_SAT_SOLVER_ID, EXACT_REFERENCE_SOLVER_ID, QUANTUM_LOCAL_SOLVER_ID
-from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
 from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import parse_problem_dict
 from qit_solver.optimality import optimality_scope, proof_status, reported_solver_status
@@ -125,15 +124,18 @@ def run(request):
             data["evidence"] = _evidence(problem, result, report, seconds)
         return data
     if kind == "decision_solve":
+        from qit_solver.decision import solve_and_analyze
         data = solve_and_analyze(problem, request["solver"])
         _verify(problem, data["result"])
         return data
     if kind == "decision_compare":
+        from qit_solver.decision import compare_solvers
         data = compare_solvers(problem)
         if data["winner_solver"] is None or data["best_valid_objective"] is None:
             raise SolutionValidationError("No validated comparison winner")
         return data
     if kind == "decision_scenario":
+        from qit_solver.decision import scenario
         data = scenario(problem, request["operation"], request["solver"])
         _verify(problem, data["baseline"]["result"])
         if data["scenario"] is not None:
