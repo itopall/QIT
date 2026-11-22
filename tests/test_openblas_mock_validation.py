@@ -206,6 +206,7 @@ def test_clean_8_of_8_mock_session_passes_simulated_logic_but_never_resolves_run
     assert res.schema_valid is True
     assert res.acceptance_logic_passed is True
     assert res.verdict == mv.VERDICT_SIMULATED_ACCEPTANCE_PASS
+    assert res.raw_io_verified is True
     assert res.openblas_runtime_resolution == "NOT_RESOLVED"
     assert res.real_runtime_resolved is False
     assert res.violations == ()
@@ -650,3 +651,271 @@ def test_negative_fake_approval_or_resolved_claim_rejected_fail_closed(
     assert expected_violation in res.schema_violations
     assert res.openblas_runtime_resolution == "NOT_RESOLVED"
     assert res.real_runtime_resolved is False
+
+
+# ---------------------------------------------------------------------------
+# 6. REWORK Regression Tests: Contradictory RESOURCE_LIMIT & Raw IO Integrity
+# ---------------------------------------------------------------------------
+
+
+def test_128mib_worker_resource_limit_json_contract_with_exit_zero_is_consistent():
+    telemetry_map = _make_clean_8_cell_telemetry()
+    base = telemetry_map["DYN-07"]
+    telemetry_map["DYN-07"] = mv.FakeRunTelemetry(
+        spawn_stat=base.spawn_stat,
+        pre_signal_stat=base.pre_signal_stat,
+        wall_seconds=0.15,
+        exit_code=0,
+        termination_signal=None,
+        stdout_text=json.dumps({"status": "error", "kind": "resource_limit"}),
+        stderr_text="",
+        openblas_trace_source=mv.TRACE_SOURCE_LD_DEBUG,
+        openblas_trace_complete=True,
+        observed_matched_libraries=(),
+        residual_children_count=0,
+    )
+    backend = mv.ScriptedFakeBackend(telemetry_map)
+    bundle = mv.run_mock_validation_session(backend, environment=mv.build_default_mock_environment("5" * 40))
+
+    assert bundle["halted_early"] is False
+    run7 = bundle["runs"][6]
+    assert run7["classification"] == mv.CLASSIFICATION_RESOURCE_LIMIT
+    assert run7["disposition"] == mv.DISPOSITION_RESOURCE_LIMIT
+    assert run7["stdout_json_status"] == "error"
+    assert run7["stdout_json_kind"] == "resource_limit"
+    assert "WORKER_RESOURCE_LIMIT_JSON_OK" in run7["reason_codes"]
+    assert bundle["validation"]["verdict"] == mv.VERDICT_SIMULATED_ACCEPTANCE_PASS
+    assert bundle["validation"]["raw_io_verified"] is True
+    assert bundle["openblas_runtime_resolution"] == "NOT_RESOLVED"
+    assert bundle["real_runtime_resolved"] is False
+
+
+def test_negative_contradictory_resource_limit_exit_zero_success_json_triggers_unknown_alert_and_halts():
+    # Contradiction on 128 MiB cell: exit=0 + success JSON + stderr 'ENOMEM' must NEVER pass.
+    telemetry_map = _make_clean_8_cell_telemetry()
+    base = telemetry_map["DYN-07"]
+    telemetry_map["DYN-07"] = mv.FakeRunTelemetry(
+        spawn_stat=base.spawn_stat,
+        pre_signal_stat=base.pre_signal_stat,
+        wall_seconds=0.2,
+        exit_code=0,
+        termination_signal=None,
+        stdout_text=P2_OK_STDOUT,
+        stderr_text="warning: ENOMEM during transient probe",
+        openblas_trace_source=mv.TRACE_SOURCE_LD_DEBUG,
+        openblas_trace_complete=True,
+        observed_matched_libraries=(),
+        residual_children_count=0,
+    )
+    backend = mv.ScriptedFakeBackend(telemetry_map)
+    bundle = mv.run_mock_validation_session(backend, environment=mv.build_default_mock_environment("6" * 40))
+
+    assert bundle["halted_early"] is True
+    assert bundle["skipped_run_ids"] == ["DYN-08"]
+    run7 = bundle["runs"][6]
+    assert run7["classification"] == mv.CLASSIFICATION_UNKNOWN
+    assert run7["disposition"] == mv.DISPOSITION_UNKNOWN_ALERT
+    assert run7["operator_alert"] is True
+    assert run7["no_next_run"] is True
+    assert "CONTRADICTORY_RESOURCE_LIMIT_EVIDENCE:SUCCESS_JSON_CONTRADICTS_RESOURCE_LIMIT" in run7["reason_codes"]
+    assert bundle["validation"]["acceptance_logic_passed"] is False
+    assert bundle["validation"]["verdict"] == mv.VERDICT_NOT_RESOLVED_FAIL_CLOSED
+    assert bundle["openblas_runtime_resolution"] == "NOT_RESOLVED"
+    assert bundle["real_runtime_resolved"] is False
+
+
+@pytest.mark.parametrize(
+    "exit_code,sig,stdout_text,stderr_text,expected_reason",
+    [
+        (0, None, "", "MemoryError: ENOMEM", "EXIT_ZERO_WITHOUT_RESOURCE_LIMIT_JSON"),
+        (1, None, P2_OK_STDOUT, "MemoryError", "SUCCESS_JSON_CONTRADICTS_RESOURCE_LIMIT"),
+        (0, None, P1_OK_STDOUT, "ENOMEM", "NON_RESOURCE_LIMIT_JSON_CONTRADICTS_RESOURCE_LIMIT"),
+        (
+            0,
+            "SIGKILL",
+            json.dumps({"status": "error", "kind": "resource_limit"}),
+            "ENOMEM",
+            "CONTRADICTORY_EXIT_ZERO_WITH_SIGNAL",
+        ),
+        (None, None, "", "ENOMEM", "MISSING_EXIT_CODE_AND_SIGNAL"),
+        (
+            0,
+            None,
+            json.dumps({"status": "ok", "kind": "resource_limit"}),
+            "",
+            "SUCCESS_JSON_CONTRADICTS_RESOURCE_LIMIT",
+        ),
+    ],
+)
+def test_negative_contradictory_resource_limit_variants_classify_unknown_alert(
+    exit_code, sig, stdout_text, stderr_text, expected_reason
+):
+    cell = mv.CANONICAL_CELLS_BY_ID["DYN-07"]
+    base = _make_ok_telemetry(cell, pid=41001)
+    tel = mv.FakeRunTelemetry(
+        spawn_stat=base.spawn_stat,
+        pre_signal_stat=base.pre_signal_stat,
+        wall_seconds=0.18,
+        exit_code=exit_code,
+        termination_signal=sig,
+        stdout_text=stdout_text,
+        stderr_text=stderr_text,
+        openblas_trace_source=mv.TRACE_SOURCE_LD_DEBUG,
+        openblas_trace_complete=True,
+        observed_matched_libraries=(),
+        residual_children_count=0,
+    )
+    backend = mv.ScriptedFakeBackend({"DYN-07": tel})
+    record = mv.evaluate_simulated_run(cell, tel, backend)
+    assert record["classification"] == mv.CLASSIFICATION_UNKNOWN
+    assert record["disposition"] == mv.DISPOSITION_UNKNOWN_ALERT
+    assert record["operator_alert"] is True
+    assert record["no_next_run"] is True
+    assert f"CONTRADICTORY_RESOURCE_LIMIT_EVIDENCE:{expected_reason}" in record["reason_codes"]
+
+
+def test_negative_validator_rejects_contradictory_resource_limit_exit_status_signal():
+    # A. Forged RESOURCE_LIMIT over an OK exit=0 + status="ok" run
+    b_ok, _ = _make_clean_bundle()
+    b_ok["runs"][6]["classification"] = mv.CLASSIFICATION_RESOURCE_LIMIT
+    b_ok["runs"][6]["disposition"] = mv.DISPOSITION_RESOURCE_LIMIT
+    r_ok = mv.validate_evidence_bundle(b_ok)
+    assert r_ok.schema_valid is False
+    assert r_ok.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert "DYN-07:RESOURCE_LIMIT_WITH_SUCCESS_JSON_STATUS" in r_ok.schema_violations
+    assert "DYN-07:RESOURCE_LIMIT_EXIT_ZERO_CONTRADICTION" in r_ok.schema_violations
+
+    # B. Forged RESOURCE_LIMIT with exit=0 and no resource_limit JSON contract
+    b_empty, _ = _make_clean_bundle()
+    b_empty["runs"][6]["classification"] = mv.CLASSIFICATION_RESOURCE_LIMIT
+    b_empty["runs"][6]["disposition"] = mv.DISPOSITION_RESOURCE_LIMIT
+    b_empty["runs"][6]["exit_code"] = 0
+    b_empty["runs"][6]["signal"] = None
+    b_empty["runs"][6]["stdout_json_status"] = None
+    b_empty["runs"][6]["stdout_json_kind"] = None
+    r_empty = mv.validate_evidence_bundle(b_empty)
+    assert r_empty.schema_valid is False
+    assert r_empty.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert "DYN-07:RESOURCE_LIMIT_EXIT_ZERO_CONTRADICTION" in r_empty.schema_violations
+
+    # C. Forged RESOURCE_LIMIT with exit=0 AND signal present
+    b_sig, _ = _make_clean_bundle()
+    b_sig["runs"][6]["classification"] = mv.CLASSIFICATION_RESOURCE_LIMIT
+    b_sig["runs"][6]["disposition"] = mv.DISPOSITION_RESOURCE_LIMIT
+    b_sig["runs"][6]["exit_code"] = 0
+    b_sig["runs"][6]["signal"] = "SIGABRT"
+    b_sig["runs"][6]["stdout_json_status"] = "error"
+    b_sig["runs"][6]["stdout_json_kind"] = "resource_limit"
+    r_sig = mv.validate_evidence_bundle(b_sig)
+    assert r_sig.schema_valid is False
+    assert r_sig.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert "DYN-07:CONTRADICTORY_EXIT_ZERO_WITH_SIGNAL" in r_sig.schema_violations
+
+    # D. Forged RESOURCE_LIMIT with neither exit_code nor signal
+    b_none, _ = _make_clean_bundle()
+    b_none["runs"][6]["classification"] = mv.CLASSIFICATION_RESOURCE_LIMIT
+    b_none["runs"][6]["disposition"] = mv.DISPOSITION_RESOURCE_LIMIT
+    b_none["runs"][6]["exit_code"] = None
+    b_none["runs"][6]["signal"] = None
+    b_none["runs"][6]["stdout_json_status"] = None
+    b_none["runs"][6]["stdout_json_kind"] = None
+    r_none = mv.validate_evidence_bundle(b_none)
+    assert r_none.schema_valid is False
+    assert r_none.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert "DYN-07:RESOURCE_LIMIT_MISSING_EXIT_AND_SIGNAL" in r_none.schema_violations
+
+    # E. Forged RESOURCE_LIMIT with raw_io proving success JSON + ENOMEM
+    b_raw, raw_io = _make_clean_bundle()
+    b_raw["runs"][6]["classification"] = mv.CLASSIFICATION_RESOURCE_LIMIT
+    b_raw["runs"][6]["disposition"] = mv.DISPOSITION_RESOURCE_LIMIT
+    b_raw["runs"][6]["exit_code"] = 1
+    b_raw["runs"][6]["stdout_json_status"] = None
+    b_raw["runs"][6]["stdout_json_kind"] = None
+    raw_io["DYN-07"] = (P2_OK_STDOUT, "ENOMEM")
+    b_raw["runs"][6]["stdout_sha256"] = mv.sha256_text(P2_OK_STDOUT)
+    b_raw["runs"][6]["stderr_sha256"] = mv.sha256_text("ENOMEM")
+    r_raw = mv.validate_evidence_bundle(b_raw, raw_io_by_run_id=raw_io)
+    assert r_raw.schema_valid is False
+    assert r_raw.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert r_raw.raw_io_verified is False
+    assert (
+        "DYN-07:RAW_IO_CONTRADICTS_RESOURCE_LIMIT:SUCCESS_JSON_CONTRADICTS_RESOURCE_LIMIT"
+        in r_raw.schema_violations
+    )
+
+
+def test_negative_raw_io_missing_single_or_all_runs_rejected_fail_closed():
+    bundle, raw_io = _make_clean_bundle()
+
+    # Missing a single run's raw IO must NOT be silently skipped.
+    partial_raw_io = dict(raw_io)
+    del partial_raw_io["DYN-08"]
+    res_partial = mv.validate_evidence_bundle(bundle, raw_io_by_run_id=partial_raw_io)
+    assert res_partial.schema_valid is False
+    assert res_partial.acceptance_logic_passed is False
+    assert res_partial.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert res_partial.raw_io_verified is False
+    assert "DYN-08:MISSING_RAW_IO_PAIR" in res_partial.schema_violations
+
+    # Empty raw_io mapping must reject all 8 runs.
+    res_empty = mv.validate_evidence_bundle(bundle, raw_io_by_run_id={})
+    assert res_empty.schema_valid is False
+    assert res_empty.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert res_empty.raw_io_verified is False
+    for rid in mv.CANONICAL_CELLS_BY_ID:
+        assert f"{rid}:MISSING_RAW_IO_PAIR" in res_empty.schema_violations
+
+
+@pytest.mark.parametrize(
+    "bad_mapping",
+    ["not-a-mapping", ["DYN-01"], 123],
+)
+def test_negative_raw_io_invalid_mapping_type_rejected_fail_closed(bad_mapping):
+    bundle, _ = _make_clean_bundle()
+    res = mv.validate_evidence_bundle(bundle, raw_io_by_run_id=bad_mapping)
+    assert res.schema_valid is False
+    assert res.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert res.raw_io_verified is False
+    assert "INVALID_RAW_IO_MAPPING_TYPE" in res.schema_violations
+
+
+@pytest.mark.parametrize(
+    "bad_pair",
+    [
+        None,
+        "ab",  # 2-char str must NOT unpack as (stdout, stderr)
+        ("only_one",),
+        ("out", "err", "extra"),
+        ("out", b"bytes_err"),
+        (123, "err"),
+        {"stdout": "", "stderr": ""},
+    ],
+)
+def test_negative_raw_io_invalid_pair_type_rejected_fail_closed(bad_pair):
+    bundle, raw_io = _make_clean_bundle()
+    bad_raw_io = dict(raw_io)
+    bad_raw_io["DYN-03"] = bad_pair  # type: ignore[assignment]
+    res = mv.validate_evidence_bundle(bundle, raw_io_by_run_id=bad_raw_io)
+    assert res.schema_valid is False
+    assert res.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert res.raw_io_verified is False
+    assert "DYN-03:INVALID_RAW_IO_PAIR_TYPE" in res.schema_violations
+
+
+def test_omitted_raw_io_marks_raw_io_verified_false_and_never_resolves_runtime():
+    bundle, raw_io = _make_clean_bundle()
+    res_no_raw = mv.validate_evidence_bundle(bundle)
+    assert res_no_raw.schema_valid is True
+    assert res_no_raw.acceptance_logic_passed is True
+    assert res_no_raw.verdict == mv.VERDICT_SIMULATED_ACCEPTANCE_PASS
+    assert res_no_raw.raw_io_verified is False
+    assert res_no_raw.openblas_runtime_resolution == "NOT_RESOLVED"
+    assert res_no_raw.real_runtime_resolved is False
+
+    res_with_raw = mv.validate_evidence_bundle(bundle, raw_io_by_run_id=raw_io)
+    assert res_with_raw.schema_valid is True
+    assert res_with_raw.acceptance_logic_passed is True
+    assert res_with_raw.verdict == mv.VERDICT_SIMULATED_ACCEPTANCE_PASS
+    assert res_with_raw.raw_io_verified is True
+    assert res_with_raw.openblas_runtime_resolution == "NOT_RESOLVED"
+    assert res_with_raw.real_runtime_resolved is False

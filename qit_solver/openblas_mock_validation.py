@@ -545,15 +545,50 @@ def classify_openblas_trace(
     }
 
 
+def _parse_stdout_json_object(stdout_text: str) -> dict[str, Any] | None:
+    try:
+        parsed = json.loads(stdout_text)
+    except (ValueError, TypeError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _is_success_stdout_json(payload: dict[str, Any] | None) -> bool:
+    if not isinstance(payload, dict):
+        return False
+    return (
+        payload.get("status") == "ok"
+        or payload.get("ok") is True
+        or payload.get("validation_status") == "VALID"
+    )
+
+
+def _is_resource_limit_error_json(payload: dict[str, Any] | None) -> bool:
+    if not isinstance(payload, dict):
+        return False
+    if _is_success_stdout_json(payload):
+        return False
+    is_error_envelope = (
+        payload.get("status") == "error"
+        or payload.get("ok") is False
+        or isinstance(payload.get("error"), dict)
+    )
+    if not is_error_envelope:
+        return False
+    if payload.get("kind") == "resource_limit":
+        return True
+    err = payload.get("error")
+    if isinstance(err, dict) and err.get("kind") == "resource_limit":
+        return True
+    return False
+
+
 def has_explicit_resource_limit_evidence(stdout_text: str, stderr_text: str) -> bool:
     """Return True iff explicit memory/RLIMIT_AS failure evidence is present."""
     for marker in RESOURCE_LIMIT_MARKERS:
         if marker in stderr_text or marker in stdout_text:
             return True
-    try:
-        parsed = json.loads(stdout_text)
-    except (ValueError, TypeError):
-        return False
+    parsed = _parse_stdout_json_object(stdout_text)
     if isinstance(parsed, dict):
         if parsed.get("kind") == "resource_limit":
             return True
@@ -561,6 +596,46 @@ def has_explicit_resource_limit_evidence(stdout_text: str, stderr_text: str) -> 
         if isinstance(err, dict) and err.get("kind") == "resource_limit":
             return True
     return False
+
+
+def is_consistent_resource_limit_outcome(
+    exit_code: Any,
+    termination_signal: Any,
+    stdout_text: str,
+    stderr_text: str,
+) -> tuple[bool, str]:
+    """Verify that exit/signal/stdout/stderr form a coherent fail-closed RESOURCE_LIMIT."""
+    if not has_explicit_resource_limit_evidence(stdout_text, stderr_text):
+        return False, "MISSING_EXPLICIT_RESOURCE_LIMIT_MARKER"
+
+    has_valid_exit = _is_real_int(exit_code)
+    if exit_code is not None and not has_valid_exit:
+        return False, "INVALID_EXIT_CODE_TYPE"
+
+    has_signal = isinstance(termination_signal, str) and bool(termination_signal.strip())
+    if termination_signal is not None and not has_signal:
+        return False, "INVALID_SIGNAL_TYPE"
+
+    if not has_valid_exit and not has_signal:
+        return False, "MISSING_EXIT_CODE_AND_SIGNAL"
+
+    if has_valid_exit and exit_code == 0 and has_signal:
+        return False, "CONTRADICTORY_EXIT_ZERO_WITH_SIGNAL"
+
+    payload = _parse_stdout_json_object(stdout_text)
+    if _is_success_stdout_json(payload):
+        return False, "SUCCESS_JSON_CONTRADICTS_RESOURCE_LIMIT"
+
+    is_res_limit_json = _is_resource_limit_error_json(payload)
+    if payload is not None and not is_res_limit_json:
+        return False, "NON_RESOURCE_LIMIT_JSON_CONTRADICTS_RESOURCE_LIMIT"
+
+    if has_valid_exit and exit_code == 0:
+        if is_res_limit_json and not has_signal:
+            return True, "WORKER_RESOURCE_LIMIT_JSON_OK"
+        return False, "EXIT_ZERO_WITHOUT_RESOURCE_LIMIT_JSON"
+
+    return True, "FAILCLOSED_RESOURCE_LIMIT_TERMINATION_OK"
 
 
 def validate_target_stdout_json(target_path: str, stdout_text: str) -> tuple[bool, str]:
@@ -724,12 +799,26 @@ def evaluate_simulated_run(
                     telemetry.stdout_text, telemetry.stderr_text
                 )
                 if has_res_limit:
-                    classification = CLASSIFICATION_RESOURCE_LIMIT
-                    disposition = DISPOSITION_RESOURCE_LIMIT
-                    reason_codes.append("EXPLICIT_RESOURCE_LIMIT_OBSERVED")
-                    if CLASSIFICATION_RESOURCE_LIMIT not in cell.allowed_classifications:
-                        reason_codes.append("DISALLOWED_RESOURCE_LIMIT_FOR_CELL")
+                    res_consistent, res_reason = is_consistent_resource_limit_outcome(
+                        telemetry.exit_code,
+                        telemetry.termination_signal,
+                        telemetry.stdout_text,
+                        telemetry.stderr_text,
+                    )
+                    if res_consistent:
+                        classification = CLASSIFICATION_RESOURCE_LIMIT
+                        disposition = DISPOSITION_RESOURCE_LIMIT
+                        reason_codes.append("EXPLICIT_RESOURCE_LIMIT_OBSERVED")
+                        reason_codes.append(res_reason)
+                        if CLASSIFICATION_RESOURCE_LIMIT not in cell.allowed_classifications:
+                            reason_codes.append("DISALLOWED_RESOURCE_LIMIT_FOR_CELL")
+                            no_next_run = True
+                    else:
+                        reason_codes.append(f"CONTRADICTORY_RESOURCE_LIMIT_EVIDENCE:{res_reason}")
+                        classification = CLASSIFICATION_UNKNOWN
+                        operator_alert = True
                         no_next_run = True
+                        disposition = DISPOSITION_UNKNOWN_ALERT
                 elif (
                     stdout_ok
                     and telemetry.termination_signal is None
@@ -753,6 +842,17 @@ def evaluate_simulated_run(
         reason_codes.append("OPENBLAS_LIBRARY_MAPPED")
         no_next_run = True
 
+    stdout_payload = _parse_stdout_json_object(telemetry.stdout_text)
+    stdout_json_status = stdout_payload.get("status") if isinstance(stdout_payload, dict) else None
+    stdout_json_kind: str | None = None
+    if isinstance(stdout_payload, dict):
+        if isinstance(stdout_payload.get("kind"), str):
+            stdout_json_kind = stdout_payload["kind"]
+        elif isinstance(stdout_payload.get("error"), dict) and isinstance(
+            stdout_payload["error"].get("kind"), str
+        ):
+            stdout_json_kind = stdout_payload["error"]["kind"]
+
     return {
         "run_id": cell.run_id,
         "target_path": cell.target_path,
@@ -762,6 +862,8 @@ def evaluate_simulated_run(
         "wall_seconds": telemetry.wall_seconds,
         "exit_code": telemetry.exit_code,
         "signal": telemetry.termination_signal,
+        "stdout_json_status": stdout_json_status,
+        "stdout_json_kind": stdout_json_kind,
         "classification": classification,
         "disposition": disposition,
         "operator_alert": operator_alert,
@@ -813,6 +915,7 @@ def run_mock_validation_session(
     env_meta = dict(environment) if environment is not None else build_default_mock_environment()
 
     runs: list[dict[str, Any]] = []
+    raw_io_by_run_id: dict[str, tuple[str, str]] = {}
     skipped_run_ids: list[str] = []
     halted_early = False
     halt_reason: str | None = None
@@ -822,6 +925,7 @@ def run_mock_validation_session(
         telemetry = active_backend.simulate_cell(cell)
         record = evaluate_simulated_run(cell, telemetry, active_backend)
         runs.append(record)
+        raw_io_by_run_id[cell.run_id] = (telemetry.stdout_text, telemetry.stderr_text)
 
         if _is_finite_non_negative_number(record["wall_seconds"]):
             total_wall_seconds += float(record["wall_seconds"])
@@ -858,7 +962,7 @@ def run_mock_validation_session(
         "skipped_run_ids": skipped_run_ids,
         "runs": runs,
     }
-    validation = validate_evidence_bundle(bundle)
+    validation = validate_evidence_bundle(bundle, raw_io_by_run_id=raw_io_by_run_id)
     bundle["validation"] = validation.to_dict()
     bundle["openblas_runtime_resolution"] = validation.openblas_runtime_resolution
     bundle["openblas_runtime_resolution_detail"] = validation.openblas_runtime_resolution_detail
@@ -880,6 +984,7 @@ class EvidenceValidationResult:
     openblas_runtime_resolution: str
     openblas_runtime_resolution_detail: str
     real_runtime_resolved: bool
+    raw_io_verified: bool
     violations: tuple[str, ...]
     schema_violations: tuple[str, ...]
     acceptance_violations: tuple[str, ...]
@@ -893,6 +998,7 @@ class EvidenceValidationResult:
             "openblas_runtime_resolution": self.openblas_runtime_resolution,
             "openblas_runtime_resolution_detail": self.openblas_runtime_resolution_detail,
             "real_runtime_resolved": self.real_runtime_resolved,
+            "raw_io_verified": self.raw_io_verified,
             "violations": list(self.violations),
             "schema_violations": list(self.schema_violations),
             "acceptance_violations": list(self.acceptance_violations),
@@ -909,8 +1015,14 @@ def validate_evidence_bundle(
 
     Invariants:
     - Missing, forged, contradictory, duplicate, or untraceable fields fail closed.
-    - `MOCK_ONLY` data can at best yield `SIMULATED_ACCEPTANCE_LOGIC_PASS` and
-      NEVER yields real runtime `RESOLVED`.
+    - When `raw_io_by_run_id` is provided, EVERY run in the bundle MUST have a valid
+      `(stdout_text: str, stderr_text: str)` pair whose SHA-256 hashes and exit/JSON
+      semantics match the run record; missing or mistyped entries fail closed.
+    - When `raw_io_by_run_id` is omitted (`None`), `MOCK_ONLY` schema/logic validation
+      may still yield `SIMULATED_ACCEPTANCE_LOGIC_PASS` with `raw_io_verified=False`,
+      which is ONLY a simulated logic check and NOT raw-evidence or real-runtime
+      verification.
+    - `MOCK_ONLY` data NEVER yields real runtime `RESOLVED`.
     - Any claim of `RESOLVED`, `real_runtime_resolved=True`, `human_approval_granted=True`,
       or non-`MOCK_ONLY` execution mode in this mock validator is rejected fail-closed.
     """
@@ -918,9 +1030,23 @@ def validate_evidence_bundle(
     acceptance_violations: list[str] = []
     checked_run_ids: list[str] = []
 
+    raw_io_mapping_valid = False
+    raw_io_all_verified = False
+    if raw_io_by_run_id is not None:
+        if not isinstance(raw_io_by_run_id, Mapping):
+            schema_violations.append("INVALID_RAW_IO_MAPPING_TYPE")
+        else:
+            raw_io_mapping_valid = True
+            raw_io_all_verified = True
+
     if not isinstance(bundle, dict):
         schema_violations.append("BUNDLE_NOT_DICT")
-        return _finalize_validation(schema_violations, acceptance_violations, checked_run_ids)
+        return _finalize_validation(
+            schema_violations,
+            acceptance_violations,
+            checked_run_ids,
+            raw_io_verified=False,
+        )
 
     # 1. Schema version, provenance, and anti-fake-approval checks
     if bundle.get("schema_version") != EVIDENCE_SCHEMA_VERSION:
@@ -969,7 +1095,12 @@ def validate_evidence_bundle(
     runs = bundle.get("runs")
     if not isinstance(runs, list):
         schema_violations.append("MISSING_OR_INVALID_RUNS_LIST")
-        return _finalize_validation(schema_violations, acceptance_violations, checked_run_ids)
+        return _finalize_validation(
+            schema_violations,
+            acceptance_violations,
+            checked_run_ids,
+            raw_io_verified=False,
+        )
 
     seen_ids: set[str] = set()
     total_wall = 0.0
@@ -1031,6 +1162,43 @@ def validate_evidence_bundle(
             schema_violations.append(f"{prefix}:INVALID_OPERATOR_ALERT_TYPE")
         if not isinstance(no_next, bool):
             schema_violations.append(f"{prefix}:INVALID_NO_NEXT_RUN_TYPE")
+
+        # Exit code, signal, and classification/status consistency
+        exit_code = run.get("exit_code")
+        sig = run.get("signal")
+        exit_code_valid = exit_code is None or _is_real_int(exit_code)
+        sig_valid = sig is None or (isinstance(sig, str) and bool(sig.strip()))
+        if not exit_code_valid:
+            schema_violations.append(f"{prefix}:INVALID_EXIT_CODE_TYPE")
+        if not sig_valid:
+            schema_violations.append(f"{prefix}:INVALID_SIGNAL_TYPE")
+        if exit_code_valid and sig_valid and exit_code == 0 and sig is not None:
+            schema_violations.append(f"{prefix}:CONTRADICTORY_EXIT_ZERO_WITH_SIGNAL")
+
+        stdout_json_status = run.get("stdout_json_status")
+        stdout_json_kind = run.get("stdout_json_kind")
+        disposition = run.get("disposition")
+
+        if classification == CLASSIFICATION_RESOURCE_LIMIT:
+            if disposition is not None and disposition != DISPOSITION_RESOURCE_LIMIT:
+                schema_violations.append(f"{prefix}:RESOURCE_LIMIT_DISPOSITION_MISMATCH")
+            if stdout_json_status == "ok":
+                schema_violations.append(f"{prefix}:RESOURCE_LIMIT_WITH_SUCCESS_JSON_STATUS")
+            if stdout_json_kind is not None and stdout_json_kind != "resource_limit":
+                schema_violations.append(f"{prefix}:RESOURCE_LIMIT_WITH_NON_RESOURCE_LIMIT_JSON_KIND")
+            if exit_code_valid and sig_valid:
+                if exit_code is None and sig is None:
+                    schema_violations.append(f"{prefix}:RESOURCE_LIMIT_MISSING_EXIT_AND_SIGNAL")
+                elif exit_code == 0 and sig is None:
+                    if not (stdout_json_status == "error" and stdout_json_kind == "resource_limit"):
+                        schema_violations.append(f"{prefix}:RESOURCE_LIMIT_EXIT_ZERO_CONTRADICTION")
+        elif classification == CLASSIFICATION_OK:
+            if sig_valid and sig is not None:
+                schema_violations.append(f"{prefix}:OK_WITH_TERMINATION_SIGNAL")
+            if exit_code_valid:
+                allowed_ok_exits = (0, 1) if cell.target_path == TARGET_P1 else (0,)
+                if exit_code not in allowed_ok_exits:
+                    schema_violations.append(f"{prefix}:OK_INVALID_EXIT_CODE")
 
         # Watchdog status
         wd_status = run.get("watchdog_status")
@@ -1143,12 +1311,45 @@ def validate_evidence_bundle(
         elif len(stderr_tail.encode("utf-8")) > STDERR_TAIL_MAX_BYTES:
             schema_violations.append(f"{prefix}:STDERR_TAIL_EXCEEDS_1024_BYTES")
 
-        if raw_io_by_run_id is not None and run_id in raw_io_by_run_id:
-            raw_out, raw_err = raw_io_by_run_id[run_id]
-            if stdout_sha != sha256_text(raw_out):
-                schema_violations.append(f"{prefix}:STDOUT_SHA256_MISMATCH")
-            if stderr_sha != sha256_text(raw_err):
-                schema_violations.append(f"{prefix}:STDERR_SHA256_MISMATCH")
+        if raw_io_mapping_valid:
+            if run_id not in raw_io_by_run_id:
+                schema_violations.append(f"{prefix}:MISSING_RAW_IO_PAIR")
+                raw_io_all_verified = False
+            else:
+                raw_pair = raw_io_by_run_id[run_id]
+                if (
+                    not isinstance(raw_pair, (tuple, list))
+                    or len(raw_pair) != 2
+                    or not isinstance(raw_pair[0], str)
+                    or not isinstance(raw_pair[1], str)
+                ):
+                    schema_violations.append(f"{prefix}:INVALID_RAW_IO_PAIR_TYPE")
+                    raw_io_all_verified = False
+                else:
+                    raw_out, raw_err = raw_pair
+                    if stdout_sha != sha256_text(raw_out):
+                        schema_violations.append(f"{prefix}:STDOUT_SHA256_MISMATCH")
+                        raw_io_all_verified = False
+                    if stderr_sha != sha256_text(raw_err):
+                        schema_violations.append(f"{prefix}:STDERR_SHA256_MISMATCH")
+                        raw_io_all_verified = False
+                    if classification == CLASSIFICATION_RESOURCE_LIMIT:
+                        res_ok, res_reason = is_consistent_resource_limit_outcome(
+                            exit_code, sig, raw_out, raw_err
+                        )
+                        if not res_ok:
+                            schema_violations.append(
+                                f"{prefix}:RAW_IO_CONTRADICTS_RESOURCE_LIMIT:{res_reason}"
+                            )
+                            raw_io_all_verified = False
+                    elif classification == CLASSIFICATION_OK:
+                        ok_json, ok_reason = validate_target_stdout_json(cell.target_path, raw_out)
+                        if not ok_json:
+                            schema_violations.append(f"{prefix}:RAW_IO_CONTRADICTS_OK:{ok_reason}")
+                            raw_io_all_verified = False
+                        elif has_explicit_resource_limit_evidence(raw_out, raw_err):
+                            schema_violations.append(f"{prefix}:RAW_IO_OK_HAS_RESOURCE_LIMIT_MARKER")
+                            raw_io_all_verified = False
 
         # Classification-level acceptance gates
         if classification == CLASSIFICATION_HUNG_KILLED:
@@ -1173,13 +1374,21 @@ def validate_evidence_bundle(
     if total_wall > SESSION_MAX_WALL_SECONDS:
         acceptance_violations.append("SESSION_WALL_TIME_EXCEEDED_120S")
 
-    return _finalize_validation(schema_violations, acceptance_violations, checked_run_ids)
+    raw_io_verified = raw_io_mapping_valid and raw_io_all_verified and not missing_ids
+    return _finalize_validation(
+        schema_violations,
+        acceptance_violations,
+        checked_run_ids,
+        raw_io_verified=raw_io_verified,
+    )
 
 
 def _finalize_validation(
     schema_violations: list[str],
     acceptance_violations: list[str],
     checked_run_ids: list[str],
+    *,
+    raw_io_verified: bool = False,
 ) -> EvidenceValidationResult:
     all_violations = tuple(schema_violations + acceptance_violations)
     schema_valid = len(schema_violations) == 0
@@ -1199,6 +1408,7 @@ def _finalize_validation(
         openblas_runtime_resolution=OPENBLAS_RUNTIME_RESOLUTION_DEFAULT,
         openblas_runtime_resolution_detail=OPENBLAS_RUNTIME_RESOLUTION_DETAIL,
         real_runtime_resolved=False,
+        raw_io_verified=raw_io_verified,
         violations=all_violations,
         schema_violations=tuple(schema_violations),
         acceptance_violations=tuple(acceptance_violations),
