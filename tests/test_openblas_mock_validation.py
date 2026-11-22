@@ -1217,3 +1217,143 @@ def test_b3_bounded_stderr_tail_redacts_paths_usernames_and_secrets_and_validato
     assert res.schema_valid is False
     assert res.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
     assert "DYN-01:STDERR_TAIL_UNREDACTED_SENSITIVE_DATA" in res.schema_violations
+
+
+# ---------------------------------------------------------------------------
+# 8. PR #279 REWORK Negative Tests: Child Trace Completeness & Mandatory B3 Provenance
+# ---------------------------------------------------------------------------
+
+
+def test_b2_negative_worker_early_enomem_cannot_mask_incomplete_child_trace():
+    # Worker has early ENOMEM binder evidence, but child trace lacks `calling fini:`
+    # and lacks its own independent ENOMEM evidence (with zero OpenBLAS lines).
+    # Must fail closed to NOT_OBSERVED — NEVER OBSERVED_ZERO.
+    res = mv.evaluate_ld_debug_trace_bundle(
+        20001,
+        {
+            "ld_debug.log.20001": (
+                "20001:\tcalling init: /lib/x86_64-linux-gnu/libc.so.6\n"
+                "20001:\tfile=libortools.so.9; failed to map segment from shared object\n"
+            ),
+            "ld_debug.log.20002": (
+                "20002:\tfind library=libc.so.6 [0]; searching\n"
+                "20002:\tcalling init: /lib/x86_64-linux-gnu/libc.so.6\n"
+            ),
+        },
+        allow_early_enomem_completion=True,
+    )
+    assert res["openblas_maps_status"] == mv.MAPS_NOT_OBSERVED
+    assert res["openblas_maps_status"] != mv.MAPS_OBSERVED_ZERO
+    assert res["openblas_maps_match_count"] is None
+    assert res["matched_libraries"] is None
+    assert res["openblas_trace_complete"] is False
+    assert res["completeness_event"] is None
+
+    # Worker has normal `calling fini:`, but child trace is still incomplete -> NOT_OBSERVED
+    # even when allow_early_enomem_completion=True.
+    res_worker_fini_child_incomplete = mv.evaluate_ld_debug_trace_bundle(
+        20001,
+        {
+            "ld_debug.log.20001": (
+                "20001:\tcalling init: /lib/x86_64-linux-gnu/libc.so.6\n"
+                "20001:\tcalling fini: /usr/bin/python3 [0]\n"
+            ),
+            "ld_debug.log.20002": "20002:\tcalling init: /lib/x86_64-linux-gnu/libc.so.6\n",
+        },
+        allow_early_enomem_completion=True,
+    )
+    assert res_worker_fini_child_incomplete["openblas_maps_status"] == mv.MAPS_NOT_OBSERVED
+    assert res_worker_fini_child_incomplete["openblas_maps_match_count"] is None
+    assert res_worker_fini_child_incomplete["openblas_trace_complete"] is False
+
+    # Control: when child ALSO has independent objective completeness (`calling fini:` or
+    # its own binder ENOMEM), early ENOMEM completion succeeds cleanly as OBSERVED_ZERO.
+    res_child_fini = mv.evaluate_ld_debug_trace_bundle(
+        20001,
+        {
+            "ld_debug.log.20001": (
+                "20001:\tcalling init: /lib/x86_64-linux-gnu/libc.so.6\n"
+                "20001:\tfile=libortools.so.9; failed to map segment from shared object\n"
+            ),
+            "ld_debug.log.20002": (
+                "20002:\tcalling init: /lib/x86_64-linux-gnu/libc.so.6\n"
+                "20002:\tcalling fini: /usr/bin/python3 [0]\n"
+            ),
+        },
+        allow_early_enomem_completion=True,
+    )
+    assert res_child_fini["openblas_maps_status"] == mv.MAPS_OBSERVED_ZERO
+    assert res_child_fini["openblas_maps_match_count"] == 0
+    assert res_child_fini["openblas_trace_complete"] is True
+    assert res_child_fini["completeness_event"] == mv.LD_DEBUG_COMPLETENESS_EVENT_EARLY_ENOMEM
+
+
+@pytest.mark.parametrize(
+    "deleted_key,expected_schema_violation,expected_acceptance_violation",
+    [
+        (
+            "pdeathsig_configured",
+            "DYN-01:MISSING_PDEATHSIG_CONFIGURED",
+            "DYN-01:PDEATHSIG_NOT_CONFIGURED",
+        ),
+        (
+            "proc_stat_read_before_reap",
+            "DYN-01:MISSING_PROC_STAT_READ_BEFORE_REAP",
+            "DYN-01:PROC_STAT_READ_AFTER_REAP_UNSAFE",
+        ),
+    ],
+)
+def test_b3_negative_deleted_mandatory_provenance_field_rejected_fail_closed(
+    deleted_key, expected_schema_violation, expected_acceptance_violation
+):
+    bundle, raw_io = _make_clean_bundle()
+    del bundle["runs"][0][deleted_key]
+
+    res = mv.validate_evidence_bundle(bundle, raw_io_by_run_id=raw_io)
+    assert res.schema_valid is False
+    assert res.acceptance_logic_passed is False
+    assert res.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert expected_schema_violation in res.schema_violations
+    assert expected_acceptance_violation in res.acceptance_violations
+    assert res.openblas_runtime_resolution == "NOT_RESOLVED"
+    assert res.real_runtime_resolved is False
+
+
+def test_b3_negative_legacy_bundle_missing_both_provenance_keys_in_all_cells_rejected_fail_closed():
+    bundle, raw_io = _make_clean_bundle()
+    for run in bundle["runs"]:
+        del run["pdeathsig_configured"]
+        del run["proc_stat_read_before_reap"]
+
+    res = mv.validate_evidence_bundle(bundle, raw_io_by_run_id=raw_io)
+    assert res.schema_valid is False
+    assert res.acceptance_logic_passed is False
+    assert res.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    for rid in mv.CANONICAL_CELLS_BY_ID:
+        assert f"{rid}:MISSING_PDEATHSIG_CONFIGURED" in res.schema_violations
+        assert f"{rid}:MISSING_PROC_STAT_READ_BEFORE_REAP" in res.schema_violations
+
+
+@pytest.mark.parametrize(
+    "field_name,bad_value,expected_schema_violation",
+    [
+        ("pdeathsig_configured", None, "DYN-02:INVALID_PDEATHSIG_CONFIGURED_TYPE"),
+        ("pdeathsig_configured", "true", "DYN-02:INVALID_PDEATHSIG_CONFIGURED_TYPE"),
+        ("pdeathsig_configured", 1, "DYN-02:INVALID_PDEATHSIG_CONFIGURED_TYPE"),
+        ("pdeathsig_configured", False, "DYN-02:PDEATHSIG_MISSING_MUST_BE_UNKNOWN_ALERT"),
+        ("proc_stat_read_before_reap", None, "DYN-02:INVALID_PROC_STAT_READ_BEFORE_REAP_TYPE"),
+        ("proc_stat_read_before_reap", "true", "DYN-02:INVALID_PROC_STAT_READ_BEFORE_REAP_TYPE"),
+        ("proc_stat_read_before_reap", 1, "DYN-02:INVALID_PROC_STAT_READ_BEFORE_REAP_TYPE"),
+        ("proc_stat_read_before_reap", False, "DYN-02:PROC_STAT_REAP_RACE_MUST_BE_UNKNOWN_ALERT"),
+    ],
+)
+def test_b3_negative_invalid_type_or_masked_false_provenance_fields_rejected_fail_closed(
+    field_name, bad_value, expected_schema_violation
+):
+    bundle, _ = _make_clean_bundle()
+    bundle["runs"][1][field_name] = bad_value
+    res = mv.validate_evidence_bundle(bundle)
+    assert res.schema_valid is False
+    assert res.acceptance_logic_passed is False
+    assert res.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert expected_schema_violation in res.schema_violations

@@ -51,8 +51,8 @@
 Çalıştırılan tüm test dosyaları çalıştırma öncesinde satır satır denetlenmiş; gerçek subprocess, solver, worker, HTTP sunucusu, `TestClient`, bellek probu veya host `/proc`/sinyal işlemi içermedikleri doğrulanmıştır.
 
 - **Komut:** `python3 -m pytest -q -p no:cacheprovider tests/test_openblas_mock_validation.py tests/test_openblas_static_imports.py`
-- **Sonuç:** **204 passed, 0 failed, 0 skipped** (`1.44s`)
-  - `tests/test_openblas_mock_validation.py`: **77/77 PASS** (`MOCK_ONLY` altyapı, durum makinesi, statik AST tarama, negatif regresyonlar ve B1/B2/B3 kapanış testleri)
+- **Sonuç:** **216 passed, 0 failed, 0 skipped**
+  - `tests/test_openblas_mock_validation.py`: **89/89 PASS** (`MOCK_ONLY` altyapı, durum makinesi, statik AST tarama, negatif regresyonlar, B1/B2/B3 kapanış ve PR #279 `#7086188101` REWORK fail-closed çocuk iz/provenance testleri)
   - `tests/test_openblas_static_imports.py`: **127/127 PASS** (PR #277 statik import kapanışı ve sözleşme regresyonu)
 - **Biçim Kontrolü:** `git diff --check origin/main` — **PASS (0 hata)**
 

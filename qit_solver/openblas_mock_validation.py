@@ -620,6 +620,21 @@ def parse_proc_stat_line(stat_line: str) -> FakeProcStatSample:
     return FakeProcStatSample(pid=pid, pgid=pgid, starttime_ticks=starttime_ticks, read_ok=True)
 
 
+def _has_early_enomem_completeness(lower_content: str) -> bool:
+    """Return True iff a single untruncated trace has binder activity and explicit ENOMEM."""
+    has_binder_activity = (
+        "calling init:" in lower_content
+        or "find library=" in lower_content
+        or "file=" in lower_content
+    )
+    has_binder_enomem = (
+        "failed to map segment" in lower_content
+        or "cannot allocate memory" in lower_content
+        or "enomem" in lower_content
+    )
+    return has_binder_activity and has_binder_enomem
+
+
 def evaluate_ld_debug_trace_bundle(
     worker_pid: int,
     trace_files_by_name: Mapping[str, str],
@@ -634,10 +649,12 @@ def evaluate_ld_debug_trace_bundle(
     Invariants:
     - Expects `<prefix>.<worker_pid>` plus inspects ALL `<prefix>.<pid>` files (including child PIDs).
     - Truncated or oversized (> max_bytes) traces ALWAYS fail closed to `NOT_OBSERVED`.
-    - Normal runs require `calling fini:` in `<prefix>.<worker_pid>` (and every observed child trace).
-    - Early 128 MiB RESOURCE_LIMIT runs may also satisfy completeness iff untruncated binder init/file
-      events AND explicit binder ENOMEM/failed-to-map-segment/cannot-allocate-memory lines are present;
-      otherwise strictly `NOT_OBSERVED` (NEVER coerced to 0).
+    - Normal runs require `calling fini:` in `<prefix>.<worker_pid>` AND every observed child trace.
+    - Early 128 MiB RESOURCE_LIMIT runs require EVERY observed trace file (worker AND every child
+      `<prefix>.<child_pid>`) to carry independent objective completeness evidence (`calling fini:`
+      OR its own untruncated binder init/file + explicit ENOMEM/failed-to-map-segment/cannot-allocate-memory
+      lines). A worker-only ENOMEM NEVER vouches for an incomplete child trace; otherwise strictly
+      `NOT_OBSERVED` (NEVER coerced to 0).
     """
     if not _is_real_int(worker_pid) or worker_pid <= 0 or not isinstance(trace_files_by_name, Mapping):
         return {
@@ -668,7 +685,7 @@ def evaluate_ld_debug_trace_bundle(
     matched_libs: list[str] = []
     seen_libs: set[str] = set()
     all_have_fini = True
-    worker_has_early_enomem_complete = False
+    all_files_have_independent_completeness = True
 
     for fname in matching_files:
         content = trace_files_by_name.get(fname)
@@ -695,18 +712,11 @@ def evaluate_ld_debug_trace_bundle(
         if not has_fini:
             all_have_fini = False
 
-        if fname == expected_worker_file and allow_early_enomem_completion:
-            has_binder_activity = (
-                "calling init:" in lower_content
-                or "find library=" in lower_content
-                or "file=" in lower_content
-            )
-            has_binder_enomem = (
-                "failed to map segment" in lower_content
-                or "cannot allocate memory" in lower_content
-                or "enomem" in lower_content
-            )
-            worker_has_early_enomem_complete = has_binder_activity and has_binder_enomem
+        file_early_enomem = (
+            allow_early_enomem_completion and _has_early_enomem_completeness(lower_content)
+        )
+        if not (has_fini or file_early_enomem):
+            all_files_have_independent_completeness = False
 
         for line in content.splitlines():
             line_lower = line.lower()
@@ -720,7 +730,7 @@ def evaluate_ld_debug_trace_bundle(
     if all_have_fini:
         completeness_event: str | None = LD_DEBUG_COMPLETENESS_EVENT_NORMAL
         trace_complete = True
-    elif allow_early_enomem_completion and worker_has_early_enomem_complete:
+    elif allow_early_enomem_completion and all_files_have_independent_completeness:
         completeness_event = LD_DEBUG_COMPLETENESS_EVENT_EARLY_ENOMEM
         trace_complete = True
     else:
@@ -1564,15 +1574,31 @@ def validate_evidence_bundle(
             if classification != CLASSIFICATION_UNKNOWN or op_alert is not True or no_next is not True:
                 schema_violations.append(f"{prefix}:WATCHDOG_LOSS_MUST_BE_UNKNOWN_ALERT")
 
-        if "pdeathsig_configured" in run and run.get("pdeathsig_configured") is not True:
+        if "pdeathsig_configured" not in run:
+            schema_violations.append(f"{prefix}:MISSING_PDEATHSIG_CONFIGURED")
             acceptance_violations.append(f"{prefix}:PDEATHSIG_NOT_CONFIGURED")
-            if classification != CLASSIFICATION_UNKNOWN or op_alert is not True or no_next is not True:
-                schema_violations.append(f"{prefix}:PDEATHSIG_MISSING_MUST_BE_UNKNOWN_ALERT")
+        else:
+            pdeathsig_val = run.get("pdeathsig_configured")
+            if not isinstance(pdeathsig_val, bool):
+                schema_violations.append(f"{prefix}:INVALID_PDEATHSIG_CONFIGURED_TYPE")
+                acceptance_violations.append(f"{prefix}:PDEATHSIG_NOT_CONFIGURED")
+            elif pdeathsig_val is not True:
+                acceptance_violations.append(f"{prefix}:PDEATHSIG_NOT_CONFIGURED")
+                if classification != CLASSIFICATION_UNKNOWN or op_alert is not True or no_next is not True:
+                    schema_violations.append(f"{prefix}:PDEATHSIG_MISSING_MUST_BE_UNKNOWN_ALERT")
 
-        if "proc_stat_read_before_reap" in run and run.get("proc_stat_read_before_reap") is not True:
+        if "proc_stat_read_before_reap" not in run:
+            schema_violations.append(f"{prefix}:MISSING_PROC_STAT_READ_BEFORE_REAP")
             acceptance_violations.append(f"{prefix}:PROC_STAT_READ_AFTER_REAP_UNSAFE")
-            if classification != CLASSIFICATION_UNKNOWN or op_alert is not True or no_next is not True:
-                schema_violations.append(f"{prefix}:PROC_STAT_REAP_RACE_MUST_BE_UNKNOWN_ALERT")
+        else:
+            proc_stat_val = run.get("proc_stat_read_before_reap")
+            if not isinstance(proc_stat_val, bool):
+                schema_violations.append(f"{prefix}:INVALID_PROC_STAT_READ_BEFORE_REAP_TYPE")
+                acceptance_violations.append(f"{prefix}:PROC_STAT_READ_AFTER_REAP_UNSAFE")
+            elif proc_stat_val is not True:
+                acceptance_violations.append(f"{prefix}:PROC_STAT_READ_AFTER_REAP_UNSAFE")
+                if classification != CLASSIFICATION_UNKNOWN or op_alert is not True or no_next is not True:
+                    schema_violations.append(f"{prefix}:PROC_STAT_REAP_RACE_MUST_BE_UNKNOWN_ALERT")
 
         # PGID ownership
         pgid_ok = run.get("pgid_ownership_verified")
