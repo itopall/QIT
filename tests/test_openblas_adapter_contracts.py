@@ -759,6 +759,90 @@ def test_a1_5_runtime_checkable_protocol_is_not_security_boundary_and_rejects_sp
     ac.validate_package_a_backend_boundary(default_backend)
 
 
+def test_a1_5_inert_backend_subclass_override_is_rejected_fail_closed():
+    class _NonInertSubclass(ac.InertExecutionBackend):
+        # Inherits backend_id="inert_mock_only_default" and execution_mode="MOCK_ONLY"
+        # but overrides inert execution/signaling methods with non-inert behavior.
+        def execute_cell(self, cell, contract):
+            return ac.AdapterCellExecutionResult(
+                run_id=cell.run_id,
+                telemetry=_make_pure_fake_telemetry(),
+            )
+
+        def send_signal(self, pgid, signal_name, telemetry):
+            return mv.FakeSignalOutcome(
+                signal_name=signal_name,
+                pgid=pgid,
+                delivered=False,
+                error_code="SUBCLASS_OVERRIDE_MOCK",
+            )
+
+    subclass_backend = _NonInertSubclass()
+    assert isinstance(subclass_backend, ac.InertExecutionBackend) is True
+    assert type(subclass_backend) is not ac.InertExecutionBackend
+    assert subclass_backend.backend_id == "inert_mock_only_default"
+    assert subclass_backend.execution_mode == mv.EXECUTION_MODE_MOCK_ONLY
+
+    with pytest.raises(ac.ContractValidationError, match=ac.REAL_BACKEND_INJECTION_FORBIDDEN):
+        ac.validate_package_a_backend_boundary(subclass_backend)
+
+    # Instance-level method shadowing on an InertExecutionBackend instance is also rejected
+    patched_inert = ac.InertExecutionBackend()
+    patched_inert.execute_cell = lambda cell, contract: None  # type: ignore[method-assign]
+    with pytest.raises(ac.ContractValidationError, match=ac.REAL_BACKEND_INJECTION_FORBIDDEN):
+        ac.validate_package_a_backend_boundary(patched_inert)
+
+    # Pure test-only escape hatch still allows explicit mock injection (never a security guarantee)
+    ac.validate_package_a_backend_boundary(subclass_backend, allow_non_inert_mock=True)
+
+
+def test_partial_trace_single_line_selects_matching_forbidden_so_or_safe_fallback():
+    # Unrelated earlier `.so` token (`libpython3.10.so`) must NOT shadow `libopenblas.so.0`
+    note_ordered = ac.build_partial_trace_diagnostic_note(
+        worker_pid=20004,
+        trace_files_by_name={
+            "ld_debug.log.20004": (
+                "20004: needed by /usr/lib/libpython3.10.so -> /usr/lib/libopenblas.so.0\n"
+            ),
+        },
+        truncated=True,
+    )
+    assert note_ordered.openblas_maps_status == mv.MAPS_NOT_OBSERVED
+    assert note_ordered.openblas_trace_complete is False
+    assert note_ordered.partial_trace_diagnostic_matches == ("libopenblas.so.0",)
+    assert "libpython3.10.so" not in note_ordered.partial_trace_diagnostic_matches
+
+    # When no `.so` token matches the forbidden pattern, preserve the safe pattern name
+    note_no_matching_so = ac.build_partial_trace_diagnostic_note(
+        worker_pid=20005,
+        trace_files_by_name={
+            "ld_debug.log.20005": (
+                "20005: calling init: /usr/lib/libpython3.10.so; "
+                "search path=/venv/site-packages/numpy/core\n"
+            ),
+        },
+        truncated=True,
+    )
+    assert note_no_matching_so.openblas_maps_status == mv.MAPS_NOT_OBSERVED
+    assert note_no_matching_so.openblas_trace_complete is False
+    assert note_no_matching_so.partial_trace_diagnostic_matches == ("numpy",)
+    assert "libpython3.10.so" not in note_no_matching_so.partial_trace_diagnostic_matches
+
+    # When multiple distinct `.so` tokens match ambiguously on one line, fall back to pattern name
+    note_ambiguous = ac.build_partial_trace_diagnostic_note(
+        worker_pid=20006,
+        trace_files_by_name={
+            "ld_debug.log.20006": (
+                "20006: trying /opt/a/libopenblas_a.so and /opt/b/libopenblas_b.so\n"
+            ),
+        },
+        truncated=True,
+    )
+    assert note_ambiguous.openblas_maps_status == mv.MAPS_NOT_OBSERVED
+    assert note_ambiguous.openblas_trace_complete is False
+    assert note_ambiguous.partial_trace_diagnostic_matches == ("libopenblas",)
+
+
 def test_a1_6_stage1a_in_tier_appears_in_both_blocking_gates_and_violations():
     profile = ac.IsolationProfile(tier="systemd-run")
     ev = ac.AdapterPreflightContract(isolation_profile=profile).evaluate_contract()

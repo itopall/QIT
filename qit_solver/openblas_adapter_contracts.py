@@ -176,10 +176,23 @@ def _dedupe_preserve_order(items: Sequence[str]) -> tuple[str, ...]:
 
 
 def _extract_partial_trace_lib_token(line: str, fallback_pattern: str) -> str:
-    """Extract a concrete `.so` filename from an in-memory trace line (pure string helper)."""
-    match = _PARTIAL_TRACE_LIB_TOKEN_RE.search(line)
-    if match:
-        return match.group(1)
+    """Extract a concrete `.so` filename associated with `fallback_pattern` from a trace line.
+
+    Pure string helper: selects a `.so` token ONLY when it matches `fallback_pattern`
+    unambiguously (ignoring unrelated earlier `.so` tokens such as `libpython.so`).
+    Falls back to `fallback_pattern` when no `.so` token matches or when multiple distinct
+    `.so` tokens match ambiguously on the same line.
+    """
+    pattern_lower = fallback_pattern.lower()
+    matching_tokens = _dedupe_preserve_order(
+        [
+            token
+            for token in _PARTIAL_TRACE_LIB_TOKEN_RE.findall(line)
+            if pattern_lower in token.lower()
+        ]
+    )
+    if len(matching_tokens) == 1:
+        return matching_tokens[0]
     return fallback_pattern
 
 
@@ -1069,8 +1082,14 @@ def validate_package_a_backend_boundary(
 ) -> None:
     """Fail-closed Package A backend boundary check (never trusts `isinstance(..., ExecutionBackend)`).
 
-    By default (`allow_non_inert_mock=False`), ONLY `InertExecutionBackend` is accepted so that
-    structurally spoofed or real-backend injections are rejected fail-closed.
+    By default (`allow_non_inert_mock=False`), ONLY an exact `InertExecutionBackend` instance
+    (`type(backend) is InertExecutionBackend` with no instance-level attribute overrides) is
+    accepted so that structurally spoofed backends, `InertExecutionBackend` subclasses overriding
+    `execute_cell()`/`send_signal()`, or real-backend injections are rejected fail-closed.
+
+    `allow_non_inert_mock=True` is strictly an explicit pure in-memory test-injection escape hatch
+    for synthetic unit tests; it provides NO security, isolation, or live-execution authorization
+    guarantee.
     """
     _require_bool(allow_non_inert_mock, "allow_non_inert_mock")
     if backend is None:
@@ -1086,7 +1105,10 @@ def validate_package_a_backend_boundary(
     _require_non_empty_str(execution_mode, "backend.execution_mode")
     if execution_mode != DEFAULT_EXECUTION_MODE:
         raise ContractValidationError(REAL_EXECUTION_MODE_NOT_AUTHORIZED)
-    if not allow_non_inert_mock and not isinstance(backend, InertExecutionBackend):
+    if not allow_non_inert_mock and (
+        type(backend) is not InertExecutionBackend
+        or bool(getattr(backend, "__dict__", None))
+    ):
         raise ContractValidationError(REAL_BACKEND_INJECTION_FORBIDDEN)
 
 
