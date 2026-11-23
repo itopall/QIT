@@ -171,10 +171,11 @@ _UNREDACTED_SENSITIVE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"/home/(?!<REDACTED_USER>)[^/\s:'\";,)\]]+"),
     re.compile(r"/Users/(?!<REDACTED_USER>)[^/\s:'\";,)\]]+"),
     re.compile(r"[A-Za-z]:\\Users\\(?!<REDACTED_USER>)[^\\\s:'\";,)\]]+"),
+    re.compile(r"/root/(?!<REDACTED_PATH>(?:[\s:'\";,)\]]|$))[^\s:'\";,)\]]+"),
     re.compile(r"\bBearer\s+(?!<REDACTED_TOKEN>)[A-Za-z0-9._~+/=-]{8,}", re.IGNORECASE),
     re.compile(r"\b(?:sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{10,}|github_pat_[A-Za-z0-9_]{10,}|gho_[A-Za-z0-9]{10,}|AKIA[0-9A-Z]{16})\b"),
     re.compile(
-        r"\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password|passwd|authorization)\s*[:=]\s*['\"]?(?!<REDACTED>)[^\s'\",;}{]+",
+        r"\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password|passwd|authorization|user(?:name)?)\s*[:=]\s*['\"]?(?!<REDACTED>)[^\s'\",;}{]+",
         re.IGNORECASE,
     ),
 )
@@ -647,8 +648,12 @@ def evaluate_ld_debug_trace_bundle(
     """Evaluate simulated `LD_DEBUG_OUTPUT=<prefix>.<pid>` files purely in memory (B2).
 
     Invariants:
-    - Expects `<prefix>.<worker_pid>` plus inspects ALL `<prefix>.<pid>` files (including child PIDs).
-    - Truncated or oversized (> max_bytes) traces ALWAYS fail closed to `NOT_OBSERVED`.
+    - Expects `<prefix>.<worker_pid>` plus inspects ALL `<prefix>.<pid>` files (including child PIDs)
+      where `<pid>` is a canonical positive decimal PID.
+    - Any unexpected `<prefix>*` filename (suffixless `<prefix>`, non-numeric suffix, zero/leading-zero
+      PID, or extra suffix like `<prefix>.123.tmp`) ALWAYS fails closed to `NOT_OBSERVED`.
+    - Truncated or oversized (cumulative total across all `.PID` files > `max_bytes`, default 16 MiB)
+      traces ALWAYS fail closed to `NOT_OBSERVED`.
     - Normal runs require `calling fini:` in `<prefix>.<worker_pid>` AND every observed child trace.
     - Early 128 MiB RESOURCE_LIMIT runs require EVERY observed trace file (worker AND every child
       `<prefix>.<child_pid>`) to carry independent objective completeness evidence (`calling fini:`
@@ -661,22 +666,38 @@ def evaluate_ld_debug_trace_bundle(
             **classify_openblas_trace(TRACE_SOURCE_LD_DEBUG, False, None),
             "completeness_event": None,
             "inspected_trace_files": [],
+            "unexpected_trace_files": [],
             "total_trace_bytes": 0,
             "trace_truncated": True,
         }
 
     expected_worker_file = f"{prefix}.{worker_pid}"
-    matching_files = sorted(
-        name
-        for name in trace_files_by_name
-        if isinstance(name, str) and name.startswith(f"{prefix}.") and name[len(prefix) + 1 :].isdigit()
-    )
+    matching_files: list[str] = []
+    unexpected_files: list[str] = []
+    for name in trace_files_by_name:
+        if not isinstance(name, str):
+            unexpected_files.append(repr(name))
+            continue
+        if not name.startswith(prefix):
+            continue
+        if name.startswith(f"{prefix}."):
+            suffix = name[len(prefix) + 1 :]
+            if suffix.isascii() and suffix.isdigit() and not suffix.startswith("0"):
+                matching_files.append(name)
+            else:
+                unexpected_files.append(name)
+        else:
+            unexpected_files.append(name)
 
-    if expected_worker_file not in matching_files:
+    matching_files.sort()
+    unexpected_files.sort()
+
+    if unexpected_files or expected_worker_file not in matching_files:
         return {
             **classify_openblas_trace(TRACE_SOURCE_LD_DEBUG, False, None),
             "completeness_event": None,
             "inspected_trace_files": matching_files,
+            "unexpected_trace_files": unexpected_files,
             "total_trace_bytes": 0,
             "trace_truncated": truncated,
         }
@@ -694,6 +715,7 @@ def evaluate_ld_debug_trace_bundle(
                 **classify_openblas_trace(TRACE_SOURCE_LD_DEBUG, False, None),
                 "completeness_event": None,
                 "inspected_trace_files": matching_files,
+                "unexpected_trace_files": [],
                 "total_trace_bytes": total_bytes,
                 "trace_truncated": truncated,
             }
@@ -703,6 +725,7 @@ def evaluate_ld_debug_trace_bundle(
                 **classify_openblas_trace(TRACE_SOURCE_LD_DEBUG, False, None),
                 "completeness_event": None,
                 "inspected_trace_files": matching_files,
+                "unexpected_trace_files": [],
                 "total_trace_bytes": total_bytes,
                 "trace_truncated": True,
             }
@@ -750,6 +773,7 @@ def evaluate_ld_debug_trace_bundle(
         **base,
         "completeness_event": completeness_event,
         "inspected_trace_files": matching_files,
+        "unexpected_trace_files": [],
         "total_trace_bytes": total_bytes,
         "trace_truncated": False,
     }
@@ -1599,6 +1623,13 @@ def validate_evidence_bundle(
                 acceptance_violations.append(f"{prefix}:PROC_STAT_READ_AFTER_REAP_UNSAFE")
                 if classification != CLASSIFICATION_UNKNOWN or op_alert is not True or no_next is not True:
                     schema_violations.append(f"{prefix}:PROC_STAT_REAP_RACE_MUST_BE_UNKNOWN_ALERT")
+
+        if "malloc_arena_max" not in run:
+            schema_violations.append(f"{prefix}:MISSING_MALLOC_ARENA_MAX")
+        else:
+            arena_val = run.get("malloc_arena_max")
+            if not _is_real_int(arena_val) or arena_val != MALLOC_ARENA_MAX_REQUIRED:
+                schema_violations.append(f"{prefix}:INVALID_MALLOC_ARENA_MAX")
 
         # PGID ownership
         pgid_ok = run.get("pgid_ownership_verified")
