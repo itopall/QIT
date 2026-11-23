@@ -1357,3 +1357,180 @@ def test_b3_negative_invalid_type_or_masked_false_provenance_fields_rejected_fai
     assert res.acceptance_logic_passed is False
     assert res.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
     assert expected_schema_violation in res.schema_violations
+
+
+# ---------------------------------------------------------------------------
+# 9. Audit #7086943899 / Rework #7101319759: B2 Unexpected Filenames & B3 Schema/Redaction
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "unexpected_name",
+    [
+        "ld_debug.log",
+        "ld_debug.log.",
+        "ld_debug.log.abc",
+        "ld_debug.log.20002.tmp",
+        "ld_debug.log.0",
+        "ld_debug.log.01",
+        "ld_debug.log_extra",
+    ],
+)
+def test_b2_negative_unexpected_ld_debug_filename_or_non_numeric_suffix_fails_closed(unexpected_name):
+    res = mv.evaluate_ld_debug_trace_bundle(
+        20001,
+        {
+            "ld_debug.log.20001": (
+                "20001:\tcalling init: /lib/x86_64-linux-gnu/libc.so.6\n"
+                "20001:\tcalling fini: /usr/bin/python3 [0]\n"
+            ),
+            unexpected_name: "20002:\tfind library=libscipy_openblas64_.so [0]\n",
+        },
+    )
+    assert res["openblas_maps_status"] == mv.MAPS_NOT_OBSERVED
+    assert res["openblas_maps_status"] != mv.MAPS_OBSERVED_ZERO
+    assert res["openblas_maps_match_count"] is None
+    assert res["matched_libraries"] is None
+    assert res["openblas_trace_complete"] is False
+    assert res["completeness_event"] is None
+    assert unexpected_name in res["unexpected_trace_files"]
+
+
+def test_b2_cumulative_16mib_ceiling_applies_across_worker_and_child_pid_files():
+    worker_content = "20001:\tcalling fini: python3\n" + ("a" * 20)
+    child_content = "20002:\tcalling fini: python3\n" + ("b" * 20)
+    assert len(worker_content.encode("utf-8")) <= 64
+    assert len(child_content.encode("utf-8")) <= 64
+    assert len(worker_content.encode("utf-8")) + len(child_content.encode("utf-8")) > 64
+
+    res = mv.evaluate_ld_debug_trace_bundle(
+        20001,
+        {
+            "ld_debug.log.20001": worker_content,
+            "ld_debug.log.20002": child_content,
+        },
+        max_bytes=64,
+    )
+    assert res["openblas_maps_status"] == mv.MAPS_NOT_OBSERVED
+    assert res["openblas_maps_match_count"] is None
+    assert res["matched_libraries"] is None
+    assert res["openblas_trace_complete"] is False
+    assert res["trace_truncated"] is True
+
+
+def test_b2_early_enomem_succeeds_only_when_both_worker_and_child_have_independent_enomem():
+    res = mv.evaluate_ld_debug_trace_bundle(
+        20001,
+        {
+            "ld_debug.log.20001": (
+                "20001:\tcalling init: /lib/x86_64-linux-gnu/libc.so.6\n"
+                "20001:\tfile=libortools.so.9; failed to map segment from shared object\n"
+            ),
+            "ld_debug.log.20002": (
+                "20002:\tfind library=libc.so.6 [0]; searching\n"
+                "20002:\tcannot allocate memory\n"
+            ),
+        },
+        allow_early_enomem_completion=True,
+    )
+    assert res["openblas_maps_status"] == mv.MAPS_OBSERVED_ZERO
+    assert res["openblas_maps_match_count"] == 0
+    assert res["openblas_trace_complete"] is True
+    assert res["completeness_event"] == mv.LD_DEBUG_COMPLETENESS_EVENT_EARLY_ENOMEM
+    assert res["unexpected_trace_files"] == []
+
+
+def test_b3_positive_malloc_arena_max_int_2_present_in_all_clean_cells():
+    bundle, raw_io = _make_clean_bundle()
+    assert len(bundle["runs"]) == 8
+    for run in bundle["runs"]:
+        assert type(run["malloc_arena_max"]) is int
+        assert run["malloc_arena_max"] == 2
+    res = mv.validate_evidence_bundle(bundle, raw_io_by_run_id=raw_io)
+    assert res.schema_valid is True
+    assert res.acceptance_logic_passed is True
+    assert res.verdict == mv.VERDICT_SIMULATED_ACCEPTANCE_PASS
+    assert res.openblas_runtime_resolution == "NOT_RESOLVED"
+    assert res.real_runtime_resolved is False
+
+
+def test_b3_negative_missing_malloc_arena_max_rejected_fail_closed():
+    bundle, raw_io = _make_clean_bundle()
+    del bundle["runs"][0]["malloc_arena_max"]
+    res = mv.validate_evidence_bundle(bundle, raw_io_by_run_id=raw_io)
+    assert res.schema_valid is False
+    assert res.acceptance_logic_passed is False
+    assert res.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert "DYN-01:MISSING_MALLOC_ARENA_MAX" in res.schema_violations
+    assert res.openblas_runtime_resolution == "NOT_RESOLVED"
+    assert res.real_runtime_resolved is False
+
+    # Missing in all DYN-01..08 cells -> every cell flagged
+    bundle_all, raw_io_all = _make_clean_bundle()
+    for run in bundle_all["runs"]:
+        del run["malloc_arena_max"]
+    res_all = mv.validate_evidence_bundle(bundle_all, raw_io_by_run_id=raw_io_all)
+    assert res_all.schema_valid is False
+    assert res_all.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    for rid in mv.CANONICAL_CELLS_BY_ID:
+        assert f"{rid}:MISSING_MALLOC_ARENA_MAX" in res_all.schema_violations
+
+
+@pytest.mark.parametrize("bad_value", [None, True, False, 0, 1, 3, "2", 2.0])
+def test_b3_negative_invalid_malloc_arena_max_values_rejected_fail_closed(bad_value):
+    bundle, raw_io = _make_clean_bundle()
+    bundle["runs"][2]["malloc_arena_max"] = bad_value
+    res = mv.validate_evidence_bundle(bundle, raw_io_by_run_id=raw_io)
+    assert res.schema_valid is False
+    assert res.acceptance_logic_passed is False
+    assert res.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert "DYN-03:INVALID_MALLOC_ARENA_MAX" in res.schema_violations
+    assert res.openblas_runtime_resolution == "NOT_RESOLVED"
+    assert res.real_runtime_resolved is False
+
+
+def test_b3_positive_redacted_root_path_and_user_username_accepted():
+    raw = (
+        'File "/root/.ssh/id_rsa", line 1\n'
+        "context user=alice username=bob user: carol username=\"dave\"\n"
+    )
+    redacted = mv.bounded_stderr_tail(raw)
+    assert "/root/.ssh/id_rsa" not in redacted
+    assert "alice" not in redacted
+    assert "bob" not in redacted
+    assert "carol" not in redacted
+    assert "dave" not in redacted
+    assert "/root/<REDACTED_PATH>" in redacted
+    assert "user=<REDACTED>" in redacted
+    assert "username=<REDACTED>" in redacted
+    assert mv.has_unredacted_sensitive_data(redacted) is False
+
+    bundle, _ = _make_clean_bundle()
+    bundle["runs"][0]["stderr_tail_redacted"] = redacted
+    res = mv.validate_evidence_bundle(bundle)
+    assert res.schema_valid is True
+    assert res.verdict == mv.VERDICT_SIMULATED_ACCEPTANCE_PASS
+
+
+@pytest.mark.parametrize(
+    "unredacted_tail",
+    [
+        'File "/root/.ssh/id_rsa", line 1',
+        "path=/root/private/key.pem",
+        "auth failed for user=alice",
+        "auth failed for username=bob",
+        "context user: carol",
+        'context username="dave"',
+        "USER=admin",
+        "USERNAME=root_operator",
+    ],
+)
+def test_b3_negative_unredacted_root_path_or_user_username_rejected_fail_closed(unredacted_tail):
+    assert mv.has_unredacted_sensitive_data(unredacted_tail) is True
+    bundle, _ = _make_clean_bundle()
+    bundle["runs"][0]["stderr_tail_redacted"] = unredacted_tail
+    res = mv.validate_evidence_bundle(bundle)
+    assert res.schema_valid is False
+    assert res.acceptance_logic_passed is False
+    assert res.verdict == mv.VERDICT_REJECTED_FAIL_CLOSED
+    assert "DYN-01:STDERR_TAIL_UNREDACTED_SENSITIVE_DATA" in res.schema_violations
