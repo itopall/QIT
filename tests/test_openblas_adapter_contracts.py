@@ -293,8 +293,30 @@ def test_mock_result_and_contract_cannot_elevate_runtime_resolution_to_resolved(
 
 
 def test_package_a_never_grants_live_go_even_when_all_mock_flags_are_true():
+    bare_boolean_l4 = ac.IsolationProfile(
+        tier=ac.ISOLATION_TIER_4_SEPARATE_LINUX_HOST,
+        pidfd_waitid_supported=True,
+        pdeathsig_child_only_supported=True,
+        remote_env_parity_proven=True,
+        remote_zero_shared_fs_and_net_proven=True,
+        pilot_host_shared=False,
+    )
+    bare_ev = ac.AdapterPreflightContract(
+        isolation_profile=bare_boolean_l4,
+        human_design_review_approved=True,
+        human_adapter_code_approved=True,
+        human_static_audit_passed=True,
+        human_live_run_approved=True,
+    ).evaluate_contract()
+    assert bare_ev.contract_valid is False
+    assert bare_ev.gate_status == ac.DESIGN_NOT_READY
+    assert bare_ev.live_go_allowed is False
+    assert ac.EVIDENCE_REFERENCE_MISSING in bare_ev.blocking_gates
+    assert ac.HUMAN_APPROVAL_REFERENCE_MISSING in bare_ev.blocking_gates
+
     proven_l4 = ac.IsolationProfile(
         tier=ac.ISOLATION_TIER_4_SEPARATE_LINUX_HOST,
+        evidence_references=("issue-155#mock-env-parity-ref",),
         pidfd_waitid_supported=True,
         pdeathsig_child_only_supported=True,
         remote_env_parity_proven=True,
@@ -307,6 +329,7 @@ def test_package_a_never_grants_live_go_even_when_all_mock_flags_are_true():
         human_adapter_code_approved=True,
         human_static_audit_passed=True,
         human_live_run_approved=True,
+        human_approval_references=("issue-155#mock-human-approval-ref",),
     )
     ev = contract.evaluate_contract()
     assert ev.contract_valid is True
@@ -522,3 +545,403 @@ def test_stage1a_reused_flag_on_profile_or_contract_blocks_fail_closed():
     assert ac.STAGE1A_REUSE_FORBIDDEN in ev_contract.violations
     assert ac.DESIGN_NOT_READY in ev_contract.blocking_gates
     assert ac.NO_LIVE_GO in ev_contract.blocking_gates
+
+
+# ---------------------------------------------------------------------------
+# 8. Package A2 Hardening Negative Contract Tests (A1-1 .. A1-9, MOCK_ONLY)
+# ---------------------------------------------------------------------------
+
+
+def test_a1_1_missing_human_flags_or_references_keep_contract_design_not_ready():
+    proven_l4 = ac.IsolationProfile(
+        tier=ac.ISOLATION_TIER_4_SEPARATE_LINUX_HOST,
+        evidence_references=("issue-155#mock-ref-1",),
+        pidfd_waitid_supported=True,
+        pdeathsig_child_only_supported=True,
+        remote_env_parity_proven=True,
+        remote_zero_shared_fs_and_net_proven=True,
+        pilot_host_shared=False,
+    )
+    ev_no_human_flags = ac.AdapterPreflightContract(
+        isolation_profile=proven_l4,
+        human_design_review_approved=False,
+        human_adapter_code_approved=False,
+        human_static_audit_passed=False,
+        human_live_run_approved=False,
+        human_approval_references=("issue-155#mock-approval-1",),
+    ).evaluate_contract()
+    assert ev_no_human_flags.contract_valid is False
+    assert ev_no_human_flags.gate_status == ac.DESIGN_NOT_READY
+    assert ev_no_human_flags.live_go_allowed is False
+    assert ac.HUMAN_APPROVAL_MISSING in ev_no_human_flags.blocking_gates
+    assert ac.DESIGN_NOT_READY in ev_no_human_flags.blocking_gates
+    assert ac.NO_LIVE_GO in ev_no_human_flags.blocking_gates
+
+    ev_missing_approval_ref = ac.AdapterPreflightContract(
+        isolation_profile=proven_l4,
+        human_design_review_approved=True,
+        human_adapter_code_approved=True,
+        human_static_audit_passed=True,
+        human_live_run_approved=True,
+        human_approval_references=(),
+    ).evaluate_contract()
+    assert ev_missing_approval_ref.contract_valid is False
+    assert ev_missing_approval_ref.gate_status == ac.DESIGN_NOT_READY
+    assert ev_missing_approval_ref.live_go_allowed is False
+    assert ac.HUMAN_APPROVAL_REFERENCE_MISSING in ev_missing_approval_ref.blocking_gates
+
+    unreferenced_l2 = ac.IsolationProfile(
+        tier=ac.ISOLATION_TIER_2_ROOTLESS_CONTAINER,
+        pidfd_waitid_supported=True,
+        pdeathsig_child_only_supported=True,
+        container_direct_pid1_chain_proven=True,
+        container_non_stage1a_resource_limits_proven=True,
+        pilot_host_shared=True,
+    )
+    l2_gates = unreferenced_l2.blocking_gates()
+    assert ac.EVIDENCE_REFERENCE_MISSING in l2_gates
+    assert ac.DESIGN_NOT_READY in l2_gates
+    assert ac.NO_LIVE_GO in l2_gates
+
+
+def test_a1_2_same_host_tiers_reject_unshared_pilot_host_claim_and_document_semantics():
+    l2_unshared = ac.IsolationProfile(
+        tier=ac.ISOLATION_TIER_2_ROOTLESS_CONTAINER,
+        evidence_references=("issue-155#mock-l2-ref",),
+        pidfd_waitid_supported=True,
+        pdeathsig_child_only_supported=True,
+        container_direct_pid1_chain_proven=True,
+        container_non_stage1a_resource_limits_proven=True,
+        pilot_host_shared=False,
+    )
+    l2_gates = l2_unshared.blocking_gates()
+    assert ac.SAME_HOST_TIER_CANNOT_CLAIM_UNSHARED_PILOT_HOST in l2_gates
+    assert ac.PILOT_RESOURCE_ISOLATION_UNPROVEN in l2_gates
+    assert ac.DESIGN_NOT_READY in l2_gates
+    assert ac.NO_LIVE_GO in l2_gates
+
+    l3_unshared = ac.IsolationProfile(
+        tier=ac.ISOLATION_TIER_3_SAME_HOST_VM,
+        evidence_references=("issue-155#mock-l3-ref",),
+        pidfd_waitid_supported=True,
+        pdeathsig_child_only_supported=True,
+        vm_resource_quota_and_host_reserve_proven=True,
+        vm_hypervisor_cleanup_proven=True,
+        pilot_host_shared=False,
+    )
+    l3_gates = l3_unshared.blocking_gates()
+    assert ac.SAME_HOST_TIER_CANNOT_CLAIM_UNSHARED_PILOT_HOST in l3_gates
+    assert ac.PILOT_RESOURCE_ISOLATION_UNPROVEN in l3_gates
+    assert ac.DESIGN_NOT_READY in l3_gates
+    assert ac.NO_LIVE_GO in l3_gates
+
+    l3_shared = ac.IsolationProfile(
+        tier=ac.ISOLATION_TIER_3_SAME_HOST_VM,
+        evidence_references=("issue-155#mock-l3-ref",),
+        pidfd_waitid_supported=True,
+        pdeathsig_child_only_supported=True,
+        vm_resource_quota_and_host_reserve_proven=True,
+        vm_hypervisor_cleanup_proven=True,
+        pilot_host_shared=True,
+    )
+    assert "SAME_PHYSICAL_HOST_SHARED" in l3_shared.pilot_host_sharing_semantics()
+    assert "zero pilot impact cannot be claimed" in l3_shared.to_dict()["pilot_host_sharing_semantics"]
+
+
+def test_a1_3_partial_trace_diagnostic_matches_rejected_on_observed_zero_and_complete_trace():
+    with pytest.raises(
+        ac.ContractValidationError,
+        match="OBSERVED_ZERO_CONTRADICTS_PARTIAL_DIAGNOSTIC_MATCHES",
+    ):
+        ac.PartialTraceDiagnosticNote(
+            openblas_maps_status=mv.MAPS_OBSERVED_ZERO,
+            openblas_maps_match_count=0,
+            matched_libraries=(),
+            openblas_trace_source=mv.TRACE_SOURCE_LD_DEBUG,
+            openblas_trace_complete=True,
+            partial_trace_diagnostic_matches=("libscipy_openblas64_.so",),
+        )
+
+    with pytest.raises(
+        ac.ContractValidationError,
+        match="COMPLETE_TRACE_MUST_NOT_CARRY_PARTIAL_DIAGNOSTIC_MATCHES",
+    ):
+        ac.PartialTraceDiagnosticNote(
+            openblas_maps_status=mv.MAPS_OBSERVED_MATCH,
+            openblas_maps_match_count=1,
+            matched_libraries=("libscipy_openblas64_.so",),
+            openblas_trace_source=mv.TRACE_SOURCE_LD_DEBUG,
+            openblas_trace_complete=True,
+            partial_trace_diagnostic_matches=("libscipy_openblas64_.so",),
+        )
+
+
+@pytest.mark.parametrize(
+    ("bad_max_bytes", "error_pattern"),
+    [
+        (mv.LD_DEBUG_MAX_TRACE_BYTES + 1, "must_be_between_1_and_16_mib"),
+        (0, "must_be_between_1_and_16_mib"),
+        (-1024, "must_be_between_1_and_16_mib"),
+        (True, "INVALID_TYPE:max_bytes"),
+        ("16MiB", "INVALID_TYPE:max_bytes"),
+        (1024.5, "INVALID_TYPE:max_bytes"),
+        (None, "INVALID_TYPE:max_bytes"),
+    ],
+)
+def test_a1_4_build_partial_trace_diagnostic_note_enforces_max_bytes_bounds_and_types(
+    bad_max_bytes,
+    error_pattern,
+):
+    with pytest.raises(ac.ContractValidationError, match=error_pattern):
+        ac.build_partial_trace_diagnostic_note(
+            worker_pid=20003,
+            trace_files_by_name={"ld_debug.log.20003": "20003: calling fini:\n"},
+            max_bytes=bad_max_bytes,  # type: ignore[arg-type]
+        )
+
+
+def test_a1_5_runtime_checkable_protocol_is_not_security_boundary_and_rejects_spoofed_backend():
+    class _SpoofedRealModeBackend:
+        backend_id = "spoofed_real_backend"
+        execution_mode = "REAL_PRIMARY"
+
+        def preflight(self, contract):
+            return contract.evaluate_contract()
+
+        def execute_cell(self, cell, contract):
+            return None
+
+        def send_signal(self, pgid, signal_name, telemetry):
+            return None
+
+    spoofed = _SpoofedRealModeBackend()
+    # Demonstrates why `@runtime_checkable` `isinstance()` alone is NOT a security boundary
+    assert isinstance(spoofed, ac.ExecutionBackend) is True
+    with pytest.raises(ac.ContractValidationError, match=ac.REAL_EXECUTION_MODE_NOT_AUTHORIZED):
+        ac.validate_package_a_backend_boundary(spoofed)
+
+    class _NonInertMockBackend:
+        backend_id = "non_inert_in_memory_mock"
+        execution_mode = mv.EXECUTION_MODE_MOCK_ONLY
+
+        def preflight(self, contract):
+            return contract.evaluate_contract()
+
+        def execute_cell(self, cell, contract):
+            return None
+
+        def send_signal(self, pgid, signal_name, telemetry):
+            return None
+
+    non_inert = _NonInertMockBackend()
+    assert isinstance(non_inert, ac.ExecutionBackend) is True
+    with pytest.raises(ac.ContractValidationError, match=ac.REAL_BACKEND_INJECTION_FORBIDDEN):
+        ac.validate_package_a_backend_boundary(non_inert)
+    ac.validate_package_a_backend_boundary(non_inert, allow_non_inert_mock=True)
+
+    class _Stage1ABackend:
+        backend_id = "systemd-run-backend"
+        execution_mode = mv.EXECUTION_MODE_MOCK_ONLY
+
+        def preflight(self, contract):
+            return contract.evaluate_contract()
+
+        def execute_cell(self, cell, contract):
+            return None
+
+        def send_signal(self, pgid, signal_name, telemetry):
+            return None
+
+    with pytest.raises(ac.ContractValidationError, match=ac.STAGE1A_REUSE_FORBIDDEN):
+        ac.validate_package_a_backend_boundary(_Stage1ABackend(), allow_non_inert_mock=True)
+
+    default_backend = ac.get_default_execution_backend()
+    ac.validate_package_a_backend_boundary(default_backend)
+
+
+def test_a1_6_stage1a_in_tier_appears_in_both_blocking_gates_and_violations():
+    profile = ac.IsolationProfile(tier="systemd-run")
+    ev = ac.AdapterPreflightContract(isolation_profile=profile).evaluate_contract()
+    assert ev.contract_valid is False
+    assert ev.live_go_allowed is False
+    assert ac.STAGE1A_REUSE_FORBIDDEN in ev.blocking_gates
+    assert ac.STAGE1A_REUSE_FORBIDDEN in ev.violations
+    assert ac.DESIGN_NOT_READY in ev.blocking_gates
+    assert ac.NO_LIVE_GO in ev.blocking_gates
+
+
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "/sys/fs//cgroup",
+        "\\sys\\fs\\\\cgroup",
+        "org.freedesktop.systemd1",
+        "/run/systemd",
+        "/run//systemd/user",
+        "systemd_run",
+        "cgroup.procs",
+        "cgroup.kill",
+        "memory.max",
+        "stage1a",
+        "stage_1a",
+        "stage-1a",
+        "host_claim",
+        "host-claim",
+    ],
+)
+def test_a1_7_stage1a_variant_detection_catches_blind_spots(variant):
+    assert ac.has_forbidden_stage1a_reference(variant) is True
+
+
+@pytest.mark.parametrize("bad_input", [None, 123, True, ["systemd-run"]])
+def test_a1_7_stage1a_reference_check_fails_closed_on_non_str(bad_input):
+    with pytest.raises(ac.ContractValidationError, match="INVALID_TYPE:text:expected_str"):
+        ac.has_forbidden_stage1a_reference(bad_input)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "legitimate_value",
+    [
+        ac.ISOLATION_TIER_UNSELECTED,
+        ac.ISOLATION_TIER_1_BARE_HOST,
+        ac.ISOLATION_TIER_2_ROOTLESS_CONTAINER,
+        ac.ISOLATION_TIER_3_SAME_HOST_VM,
+        ac.ISOLATION_TIER_4_SEPARATE_LINUX_HOST,
+        ac.ADAPTER_DESIGN_DOC_PATH,
+        mv.PROTOCOL_DOC_PATH,
+        "inert_mock_only_default",
+        "issue-155#comment-7108574935",
+    ],
+)
+def test_a1_7_stage1a_reference_check_has_no_false_positives_on_legitimate_constants(
+    legitimate_value,
+):
+    assert ac.has_forbidden_stage1a_reference(legitimate_value) is False
+
+
+def test_a1_8_cell_execution_result_rejects_invalid_fake_telemetry_and_trace_mismatch():
+    spawn = mv.FakeProcStatSample(pid=21010, pgid=21010, starttime_ticks=81010)
+
+    bad_negative_wall = mv.FakeRunTelemetry(spawn_stat=spawn, wall_seconds=-0.5)
+    with pytest.raises(ac.ContractValidationError, match="INVALID_TELEMETRY:wall_seconds"):
+        ac.AdapterCellExecutionResult(run_id="DYN-01", telemetry=bad_negative_wall)
+
+    bad_arena = mv.FakeRunTelemetry(spawn_stat=spawn, wall_seconds=0.2, malloc_arena_max=4)
+    with pytest.raises(ac.ContractValidationError, match="INVALID_TELEMETRY:malloc_arena_max"):
+        ac.AdapterCellExecutionResult(run_id="DYN-01", telemetry=bad_arena)
+
+    bad_arena_bool = mv.FakeRunTelemetry(
+        spawn_stat=spawn,
+        wall_seconds=0.2,
+        malloc_arena_max=True,  # type: ignore[arg-type]
+    )
+    with pytest.raises(ac.ContractValidationError, match="INVALID_TELEMETRY:malloc_arena_max"):
+        ac.AdapterCellExecutionResult(run_id="DYN-01", telemetry=bad_arena_bool)
+
+    bad_watchdog = mv.FakeRunTelemetry(
+        spawn_stat=spawn,
+        wall_seconds=0.2,
+        watchdog_status="UNKNOWN_WATCHDOG",
+    )
+    with pytest.raises(ac.ContractValidationError, match="INVALID_TELEMETRY:watchdog_status"):
+        ac.AdapterCellExecutionResult(run_id="DYN-01", telemetry=bad_watchdog)
+
+    bad_residual = mv.FakeRunTelemetry(
+        spawn_stat=spawn,
+        wall_seconds=0.2,
+        residual_children_count=-1,
+    )
+    with pytest.raises(
+        ac.ContractValidationError,
+        match="INVALID_TELEMETRY:residual_children_count",
+    ):
+        ac.AdapterCellExecutionResult(run_id="DYN-01", telemetry=bad_residual)
+
+    # Contradictory trace_diagnostic: telemetry is incomplete (NOT_OBSERVED) vs OBSERVED_ZERO note
+    incomplete_tel = mv.FakeRunTelemetry(
+        spawn_stat=spawn,
+        wall_seconds=0.2,
+        openblas_trace_source=mv.TRACE_SOURCE_LD_DEBUG,
+        openblas_trace_complete=False,
+        observed_matched_libraries=None,
+    )
+    contradicting_zero_note = ac.PartialTraceDiagnosticNote(
+        openblas_maps_status=mv.MAPS_OBSERVED_ZERO,
+        openblas_maps_match_count=0,
+        matched_libraries=(),
+        openblas_trace_source=mv.TRACE_SOURCE_LD_DEBUG,
+        openblas_trace_complete=True,
+    )
+    with pytest.raises(ac.ContractValidationError, match="TRACE_DIAGNOSTIC_MISMATCH"):
+        ac.AdapterCellExecutionResult(
+            run_id="DYN-01",
+            telemetry=incomplete_tel,
+            trace_diagnostic=contradicting_zero_note,
+        )
+
+    # Consistent incomplete telemetry + partial trace note stays NOT_RESOLVED / MOCK_ONLY
+    consistent_partial_note = ac.PartialTraceDiagnosticNote(
+        openblas_maps_status=mv.MAPS_NOT_OBSERVED,
+        openblas_maps_match_count=None,
+        matched_libraries=None,
+        openblas_trace_source=mv.TRACE_SOURCE_LD_DEBUG,
+        openblas_trace_complete=False,
+        partial_trace_diagnostic_matches=("libscipy_openblas64_.so",),
+        diagnostic_note="PARTIAL_TRACE_FORBIDDEN_LIBRARY_SIGNAL_PRESERVED",
+    )
+    valid_res = ac.AdapterCellExecutionResult(
+        run_id="DYN-01",
+        telemetry=incomplete_tel,
+        trace_diagnostic=consistent_partial_note,
+    )
+    assert valid_res.execution_mode == mv.EXECUTION_MODE_MOCK_ONLY
+    assert valid_res.claimed_runtime_resolution == "NOT_RESOLVED"
+
+
+def test_a1_9_preflight_contract_rejects_duplicate_sets_and_enforces_design_bounds():
+    dup_rlimit = ac.AdapterPreflightContract(
+        rlimit_as_bytes_allowed=(
+            mv.RLIMIT_128_MIB_BYTES,
+            mv.RLIMIT_128_MIB_BYTES,
+            mv.RLIMIT_512_MIB_BYTES,
+        ),
+    ).evaluate_contract()
+    assert dup_rlimit.contract_valid is False
+    assert "INVALID_RLIMIT_AS_ALLOWED_SET" in dup_rlimit.violations
+
+    dup_threads = ac.AdapterPreflightContract(
+        parent_openblas_threads_allowed=(1, 1, 4),
+    ).evaluate_contract()
+    assert dup_threads.contract_valid is False
+    assert "INVALID_PARENT_OPENBLAS_THREADS_SET" in dup_threads.violations
+
+    bad_p1 = ac.AdapterPreflightContract(p1_watchdog_timeout_seconds=10.1).evaluate_contract()
+    assert bad_p1.contract_valid is False
+    assert "P1_WATCHDOG_TIMEOUT_EXCEEDS_10S" in bad_p1.violations
+
+    bad_p2 = ac.AdapterPreflightContract(p2_watchdog_timeout_seconds=15.1).evaluate_contract()
+    assert bad_p2.contract_valid is False
+    assert "P2_WATCHDOG_TIMEOUT_EXCEEDS_15S" in bad_p2.violations
+
+    bad_cells = ac.AdapterPreflightContract(matrix_cell_count=9).evaluate_contract()
+    assert bad_cells.contract_valid is False
+    assert "INVALID_MATRIX_CELL_COUNT_MUST_BE_8" in bad_cells.violations
+
+    bad_repeats = ac.AdapterPreflightContract(repeats_per_cell=2).evaluate_contract()
+    assert bad_repeats.contract_valid is False
+    assert "INVALID_REPEATS_PER_CELL_MUST_BE_1" in bad_repeats.violations
+
+    bad_stream_over = ac.AdapterPreflightContract(
+        stdout_stderr_max_bytes=ac.STREAM_CAPTURE_MAX_BYTES + 1,
+    ).evaluate_contract()
+    assert bad_stream_over.contract_valid is False
+    assert "INVALID_STDOUT_STDERR_MAX_BYTES" in bad_stream_over.violations
+
+    bad_stream_zero = ac.AdapterPreflightContract(
+        stdout_stderr_max_bytes=0,
+    ).evaluate_contract()
+    assert bad_stream_zero.contract_valid is False
+    assert "INVALID_STDOUT_STDERR_MAX_BYTES" in bad_stream_zero.violations
+
+    # Existing 512 MiB production limit constant remains unchanged
+    assert mv.RLIMIT_512_MIB_BYTES == 512 * 1024 * 1024

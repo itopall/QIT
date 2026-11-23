@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
+import re
 from typing import Any, Mapping, Protocol, Sequence, runtime_checkable
 
 from qit_solver import openblas_mock_validation as mv
@@ -47,6 +48,20 @@ ADAPTER_CODING_NOT_AUTHORIZED = "ADAPTER_CODING_NOT_AUTHORIZED"
 LIVE_RUN_NOT_AUTHORIZED = "LIVE_RUN_NOT_AUTHORIZED"
 MOCK_CANNOT_CLAIM_RUNTIME_RESOLVED = "MOCK_CANNOT_CLAIM_RUNTIME_RESOLVED"
 REAL_EXECUTION_MODE_NOT_AUTHORIZED = "REAL_EXECUTION_MODE_NOT_AUTHORIZED_IN_PACKAGE_A"
+REAL_BACKEND_INJECTION_FORBIDDEN = "REAL_BACKEND_INJECTION_FORBIDDEN"
+EVIDENCE_REFERENCE_MISSING = "EVIDENCE_REFERENCE_MISSING"
+HUMAN_APPROVAL_MISSING = "HUMAN_APPROVAL_MISSING"
+HUMAN_APPROVAL_REFERENCE_MISSING = "HUMAN_APPROVAL_REFERENCE_MISSING"
+SAME_HOST_TIER_CANNOT_CLAIM_UNSHARED_PILOT_HOST = (
+    "SAME_HOST_TIER_CANNOT_CLAIM_UNSHARED_PILOT_HOST"
+)
+
+# Canonical protocol/design contract bounds (pure data; production 512 MiB limit unchanged)
+P1_WATCHDOG_TIMEOUT_SECONDS_MAX: float = float(mv.TARGET_WATCHDOG_TIMEOUTS[mv.TARGET_P1])
+P2_WATCHDOG_TIMEOUT_SECONDS_MAX: float = float(mv.TARGET_WATCHDOG_TIMEOUTS[mv.TARGET_P2])
+MATRIX_CELL_COUNT_REQUIRED: int = len(mv.CANONICAL_MATRIX)
+REPEATS_PER_CELL_REQUIRED: int = 1
+STREAM_CAPTURE_MAX_BYTES: int = 4 * 1024 * 1024  # 4 MiB per-stream stdout/stderr cap
 
 PREFLIGHT_STATUS_DESIGN_NOT_READY = DESIGN_NOT_READY
 PREFLIGHT_STATUS_CONTRACT_SATISFIED_MOCK_ONLY = "CONTRACT_SATISFIED_MOCK_ONLY"
@@ -70,18 +85,32 @@ ALLOWED_ISOLATION_TIERS = frozenset({
     ISOLATION_TIER_4_SEPARATE_LINUX_HOST,
 })
 
-# Stage 1A identifiers strictly forbidden across all adapter contracts and implementations
+# Stage 1A identifiers strictly forbidden across all adapter contracts and implementations.
+# Note: pure lexical/normalized string list only; NOT a substitute for AST or OS-level audit.
 FORBIDDEN_STAGE1A_IDENTIFIERS: tuple[str, ...] = (
     "systemd-run",
+    "systemd_run",
     "systemctl",
     "busctl",
     "dbus",
+    "org.freedesktop.systemd1",
+    "/run/systemd",
     "/sys/fs/cgroup",
+    "cgroup.procs",
+    "cgroup.kill",
+    "memory.max",
     "smoke_systemd_adapter",
     "smoke_cgroup_adapter",
     ".stage1a-ledger-v1",
     "stage1a-once.json",
+    "stage1a",
+    "stage_1a",
+    "stage-1a",
+    "host_claim",
+    "host-claim",
 )
+
+_PARTIAL_TRACE_LIB_TOKEN_RE = re.compile(r"([A-Za-z0-9_.+-]+\.so(?:\.[0-9]+)*)")
 
 
 class ContractValidationError(ValueError):
@@ -146,12 +175,25 @@ def _dedupe_preserve_order(items: Sequence[str]) -> tuple[str, ...]:
     return tuple(ordered)
 
 
+def _extract_partial_trace_lib_token(line: str, fallback_pattern: str) -> str:
+    """Extract a concrete `.so` filename from an in-memory trace line (pure string helper)."""
+    match = _PARTIAL_TRACE_LIB_TOKEN_RE.search(line)
+    if match:
+        return match.group(1)
+    return fallback_pattern
+
+
 def has_forbidden_stage1a_reference(text: str) -> bool:
-    """Return True if text references any forbidden Stage 1A mechanism (pure string check)."""
+    """Return True if text references any forbidden Stage 1A mechanism (pure string check).
+
+    Fail-closed on non-`str` inputs (`ContractValidationError`). Performs slash and case
+    normalization on pure strings only; this is NOT a real AST, static-analysis, or OS-level
+    enforcement check.
+    """
     if not isinstance(text, str):
-        return False
-    lowered = text.lower()
-    return any(token in lowered for token in FORBIDDEN_STAGE1A_IDENTIFIERS)
+        raise ContractValidationError("INVALID_TYPE:text:expected_str")
+    normalized = re.sub(r"/+", "/", text.strip().lower().replace("\\", "/"))
+    return any(token in normalized for token in FORBIDDEN_STAGE1A_IDENTIFIERS)
 
 
 def assert_mock_cannot_resolve_runtime(
@@ -178,12 +220,22 @@ class IsolationProfile:
     """Pure-data isolation declaration for a future execution adapter (fail-closed defaults).
 
     All defaults are fail-closed (`UNSELECTED`, unproven prerequisites, `pilot_host_shared=True`),
-    yielding `DESIGN_NOT_READY` and `NO_LIVE_GO`. This dataclass performs NO host inspection.
+    yielding `DESIGN_NOT_READY` and `NO_LIVE_GO`.
+
+    Security boundary note (A1-1 / A1-2):
+    - `*_proven` booleans and `evidence_references` are pure in-memory declarations ONLY; this
+      dataclass performs NO host inspection, does NOT verify the real environment, and NEVER
+      authorizes live execution.
+    - L1 (`LEVEL_1_BARE_HOST`), L2 (`LEVEL_2_ROOTLESS_CONTAINER`), and L3 (`LEVEL_3_SAME_HOST_VM`)
+      share the same physical host as the desktop pilot (`pilot_host_shared` MUST remain `True`);
+      claiming `pilot_host_shared=False` on L1/L2/L3 is rejected fail-closed and zero pilot impact
+      is NEVER claimed without separate independent proof.
     """
 
     tier: str = ISOLATION_TIER_UNSELECTED
     stage1a_reused: bool = False
     stage1a_references: tuple[str, ...] = ()
+    evidence_references: tuple[str, ...] = ()
     pidfd_waitid_supported: bool = False
     pdeathsig_child_only_supported: bool = False
     bare_host_residual_risk_exception_approved: bool = False
@@ -199,6 +251,7 @@ class IsolationProfile:
         _require_non_empty_str(self.tier, "tier")
         _require_bool(self.stage1a_reused, "stage1a_reused")
         _require_str_tuple(self.stage1a_references, "stage1a_references")
+        _require_str_tuple(self.evidence_references, "evidence_references")
         _require_bool(self.pidfd_waitid_supported, "pidfd_waitid_supported")
         _require_bool(self.pdeathsig_child_only_supported, "pdeathsig_child_only_supported")
         _require_bool(
@@ -225,11 +278,45 @@ class IsolationProfile:
         )
         _require_bool(self.pilot_host_shared, "pilot_host_shared")
 
+    def pilot_host_sharing_semantics(self) -> str:
+        """Return explicit pure-data semantics for `pilot_host_shared` under this tier."""
+        if self.tier == ISOLATION_TIER_1_BARE_HOST:
+            return (
+                "SAME_PHYSICAL_HOST_SHARED: bare-host shares kernel/RAM/CPU/disk with pilot; "
+                "zero pilot impact cannot be claimed."
+            )
+        if self.tier == ISOLATION_TIER_2_ROOTLESS_CONTAINER:
+            return (
+                "SAME_PHYSICAL_HOST_SHARED: rootless container shares host kernel/RAM/CPU with "
+                "pilot; zero pilot impact cannot be claimed without independent non-Stage1A proof."
+            )
+        if self.tier == ISOLATION_TIER_3_SAME_HOST_VM:
+            return (
+                "SAME_PHYSICAL_HOST_SHARED: same-host VM shares physical host RAM/CPU/disk with "
+                "pilot; zero pilot impact cannot be claimed even with quota/cleanup proofs."
+            )
+        if self.tier == ISOLATION_TIER_4_SEPARATE_LINUX_HOST:
+            if self.pilot_host_shared:
+                return (
+                    "PILOT_HOST_SHARED_CONTRADICTS_L4: separate Linux host tier requires "
+                    "pilot_host_shared=False."
+                )
+            return (
+                "SEPARATE_PHYSICAL_HOST_DECLARED: requires pilot_host_shared=False plus "
+                "env-parity and zero-shared-fs/net evidence references."
+            )
+        return "UNSELECTED_OR_UNSUPPORTED_TIER: pilot host resource isolation unproven."
+
     def blocking_gates(self) -> tuple[str, ...]:
         """Return deterministic fail-closed blocking gates for this isolation declaration."""
         gates: list[str] = []
 
-        if self.stage1a_reused or self.stage1a_references or has_forbidden_stage1a_reference(self.tier):
+        if (
+            self.stage1a_reused
+            or self.stage1a_references
+            or has_forbidden_stage1a_reference(self.tier)
+            or any(has_forbidden_stage1a_reference(ref) for ref in self.evidence_references)
+        ):
             gates.extend((STAGE1A_REUSE_FORBIDDEN, DESIGN_NOT_READY, NO_LIVE_GO))
 
         if self.tier not in ALLOWED_ISOLATION_TIERS:
@@ -240,6 +327,8 @@ class IsolationProfile:
             gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
 
         if self.tier == ISOLATION_TIER_1_BARE_HOST:
+            if not self.pilot_host_shared:
+                gates.append(SAME_HOST_TIER_CANNOT_CLAIM_UNSHARED_PILOT_HOST)
             gates.extend((
                 BARE_HOST_LIFECYCLE_UNMITIGATED,
                 PILOT_RESOURCE_ISOLATION_UNPROVEN,
@@ -247,6 +336,13 @@ class IsolationProfile:
                 NO_LIVE_GO,
             ))
         elif self.tier == ISOLATION_TIER_2_ROOTLESS_CONTAINER:
+            if not self.pilot_host_shared:
+                gates.extend((
+                    SAME_HOST_TIER_CANNOT_CLAIM_UNSHARED_PILOT_HOST,
+                    PILOT_RESOURCE_ISOLATION_UNPROVEN,
+                    DESIGN_NOT_READY,
+                    NO_LIVE_GO,
+                ))
             if not self.container_direct_pid1_chain_proven:
                 gates.append(CONTAINER_LIFECYCLE_UNPROVEN)
             if not self.container_non_stage1a_resource_limits_proven:
@@ -256,12 +352,23 @@ class IsolationProfile:
                 or not self.container_non_stage1a_resource_limits_proven
             ):
                 gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
+            if not self.evidence_references:
+                gates.extend((EVIDENCE_REFERENCE_MISSING, DESIGN_NOT_READY, NO_LIVE_GO))
         elif self.tier == ISOLATION_TIER_3_SAME_HOST_VM:
+            if not self.pilot_host_shared:
+                gates.extend((
+                    SAME_HOST_TIER_CANNOT_CLAIM_UNSHARED_PILOT_HOST,
+                    PILOT_RESOURCE_ISOLATION_UNPROVEN,
+                    DESIGN_NOT_READY,
+                    NO_LIVE_GO,
+                ))
             if (
                 not self.vm_resource_quota_and_host_reserve_proven
                 or not self.vm_hypervisor_cleanup_proven
             ):
                 gates.extend((PILOT_RESOURCE_ISOLATION_UNPROVEN, DESIGN_NOT_READY, NO_LIVE_GO))
+            if not self.evidence_references:
+                gates.extend((EVIDENCE_REFERENCE_MISSING, DESIGN_NOT_READY, NO_LIVE_GO))
         elif self.tier == ISOLATION_TIER_4_SEPARATE_LINUX_HOST:
             if not self.remote_env_parity_proven:
                 gates.append(ENV_PARITY_UNPROVEN)
@@ -273,6 +380,8 @@ class IsolationProfile:
                 or self.pilot_host_shared
             ):
                 gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
+            if not self.evidence_references:
+                gates.extend((EVIDENCE_REFERENCE_MISSING, DESIGN_NOT_READY, NO_LIVE_GO))
 
         return _dedupe_preserve_order(gates)
 
@@ -281,6 +390,7 @@ class IsolationProfile:
             "tier": self.tier,
             "stage1a_reused": self.stage1a_reused,
             "stage1a_references": list(self.stage1a_references),
+            "evidence_references": list(self.evidence_references),
             "pidfd_waitid_supported": self.pidfd_waitid_supported,
             "pdeathsig_child_only_supported": self.pdeathsig_child_only_supported,
             "bare_host_residual_risk_exception_approved": (
@@ -297,6 +407,7 @@ class IsolationProfile:
             "remote_env_parity_proven": self.remote_env_parity_proven,
             "remote_zero_shared_fs_and_net_proven": self.remote_zero_shared_fs_and_net_proven,
             "pilot_host_shared": self.pilot_host_shared,
+            "pilot_host_sharing_semantics": self.pilot_host_sharing_semantics(),
             "blocking_gates": list(self.blocking_gates()),
         }
 
@@ -363,6 +474,10 @@ class PartialTraceDiagnosticNote:
         elif self.openblas_maps_status == mv.MAPS_OBSERVED_ZERO:
             if self.openblas_maps_match_count != 0 or self.matched_libraries != ():
                 raise ContractValidationError("OBSERVED_ZERO_SCHEMA_MISMATCH")
+            if self.partial_trace_diagnostic_matches:
+                raise ContractValidationError(
+                    "OBSERVED_ZERO_CONTRADICTS_PARTIAL_DIAGNOSTIC_MATCHES"
+                )
         elif self.openblas_maps_status == mv.MAPS_OBSERVED_MATCH:
             if (
                 self.openblas_maps_match_count is None
@@ -371,6 +486,11 @@ class PartialTraceDiagnosticNote:
                 or len(self.matched_libraries) != self.openblas_maps_match_count
             ):
                 raise ContractValidationError("OBSERVED_MATCH_SCHEMA_MISMATCH")
+
+        if self.openblas_trace_complete and self.partial_trace_diagnostic_matches:
+            raise ContractValidationError(
+                "COMPLETE_TRACE_MUST_NOT_CARRY_PARTIAL_DIAGNOSTIC_MATCHES"
+            )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -407,8 +527,8 @@ def build_partial_trace_diagnostic_note(
     _require_non_empty_str(prefix, "prefix")
     _require_bool(truncated, "truncated")
     _require_real_int(max_bytes, "max_bytes")
-    if max_bytes <= 0:
-        raise ContractValidationError("INVALID_VALUE:max_bytes:must_be_positive")
+    if max_bytes <= 0 or max_bytes > mv.LD_DEBUG_MAX_TRACE_BYTES:
+        raise ContractValidationError("INVALID_VALUE:max_bytes:must_be_between_1_and_16_mib")
     _require_bool(allow_early_enomem_completion, "allow_early_enomem_completion")
 
     evaluated = mv.evaluate_ld_debug_trace_bundle(
@@ -430,7 +550,7 @@ def build_partial_trace_diagnostic_note(
                 lower_line = line.lower()
                 for pattern in mv.FORBIDDEN_LIBRARY_PATTERNS:
                     if pattern in lower_line:
-                        partial_matches.append(mv._extract_traceable_lib_token(line, pattern))
+                        partial_matches.append(_extract_partial_trace_lib_token(line, pattern))
 
     deduped_partial = _dedupe_preserve_order(partial_matches)
     diagnostic_note: str | None = None
@@ -507,12 +627,18 @@ class AdapterPreflightContract:
     malloc_arena_max: int = mv.MALLOC_ARENA_MAX_REQUIRED
     ld_debug_max_trace_bytes: int = mv.LD_DEBUG_MAX_TRACE_BYTES
     session_max_wall_seconds: float = mv.SESSION_MAX_WALL_SECONDS
+    p1_watchdog_timeout_seconds: float = P1_WATCHDOG_TIMEOUT_SECONDS_MAX
+    p2_watchdog_timeout_seconds: float = P2_WATCHDOG_TIMEOUT_SECONDS_MAX
+    matrix_cell_count: int = MATRIX_CELL_COUNT_REQUIRED
+    repeats_per_cell: int = REPEATS_PER_CELL_REQUIRED
+    stdout_stderr_max_bytes: int = STREAM_CAPTURE_MAX_BYTES
     retry_policy: str = mv.RETRY_POLICY_NO_RETRY
     stage1a_reused: bool = False
     human_design_review_approved: bool = False
     human_adapter_code_approved: bool = False
     human_static_audit_passed: bool = False
     human_live_run_approved: bool = False
+    human_approval_references: tuple[str, ...] = ()
     claimed_runtime_resolution: str = OPENBLAS_RUNTIME_RESOLUTION_DEFAULT
 
     def __post_init__(self) -> None:
@@ -526,12 +652,24 @@ class AdapterPreflightContract:
         _require_real_int(self.malloc_arena_max, "malloc_arena_max")
         _require_real_int(self.ld_debug_max_trace_bytes, "ld_debug_max_trace_bytes")
         _require_finite_positive_float(self.session_max_wall_seconds, "session_max_wall_seconds")
+        _require_finite_positive_float(
+            self.p1_watchdog_timeout_seconds,
+            "p1_watchdog_timeout_seconds",
+        )
+        _require_finite_positive_float(
+            self.p2_watchdog_timeout_seconds,
+            "p2_watchdog_timeout_seconds",
+        )
+        _require_real_int(self.matrix_cell_count, "matrix_cell_count")
+        _require_real_int(self.repeats_per_cell, "repeats_per_cell")
+        _require_real_int(self.stdout_stderr_max_bytes, "stdout_stderr_max_bytes")
         _require_non_empty_str(self.retry_policy, "retry_policy")
         _require_bool(self.stage1a_reused, "stage1a_reused")
         _require_bool(self.human_design_review_approved, "human_design_review_approved")
         _require_bool(self.human_adapter_code_approved, "human_adapter_code_approved")
         _require_bool(self.human_static_audit_passed, "human_static_audit_passed")
         _require_bool(self.human_live_run_approved, "human_live_run_approved")
+        _require_str_tuple(self.human_approval_references, "human_approval_references")
         _require_non_empty_str(self.claimed_runtime_resolution, "claimed_runtime_resolution")
 
     def evaluate_contract(self) -> AdapterPreflightEvaluation:
@@ -539,7 +677,21 @@ class AdapterPreflightContract:
         gates: list[str] = list(self.isolation_profile.blocking_gates())
         violations: list[str] = []
 
-        if self.stage1a_reused or self.isolation_profile.stage1a_reused or self.isolation_profile.stage1a_references:
+        if (
+            self.stage1a_reused
+            or self.isolation_profile.stage1a_reused
+            or self.isolation_profile.stage1a_references
+            or has_forbidden_stage1a_reference(self.isolation_profile.tier)
+            or any(
+                has_forbidden_stage1a_reference(ref)
+                for ref in self.isolation_profile.evidence_references
+            )
+            or any(
+                has_forbidden_stage1a_reference(ref)
+                for ref in self.human_approval_references
+            )
+            or STAGE1A_REUSE_FORBIDDEN in gates
+        ):
             violations.append(STAGE1A_REUSE_FORBIDDEN)
             gates.extend((STAGE1A_REUSE_FORBIDDEN, DESIGN_NOT_READY, NO_LIVE_GO))
 
@@ -559,11 +711,19 @@ class AdapterPreflightContract:
             violations.append("ADAPTER_DESIGN_DOC_PATH_MISMATCH")
             gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
 
-        if frozenset(self.rlimit_as_bytes_allowed) != mv.ALLOWED_RLIMIT_AS_BYTES:
+        if (
+            len(self.rlimit_as_bytes_allowed) != len(set(self.rlimit_as_bytes_allowed))
+            or frozenset(self.rlimit_as_bytes_allowed) != mv.ALLOWED_RLIMIT_AS_BYTES
+        ):
             violations.append("INVALID_RLIMIT_AS_ALLOWED_SET")
             gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
 
-        if frozenset(self.parent_openblas_threads_allowed) != mv.ALLOWED_PARENT_OPENBLAS_THREADS:
+        if (
+            len(self.parent_openblas_threads_allowed)
+            != len(set(self.parent_openblas_threads_allowed))
+            or frozenset(self.parent_openblas_threads_allowed)
+            != mv.ALLOWED_PARENT_OPENBLAS_THREADS
+        ):
             violations.append("INVALID_PARENT_OPENBLAS_THREADS_SET")
             gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
 
@@ -582,6 +742,29 @@ class AdapterPreflightContract:
             violations.append("SESSION_MAX_WALL_SECONDS_EXCEEDS_120S")
             gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
 
+        if self.p1_watchdog_timeout_seconds > P1_WATCHDOG_TIMEOUT_SECONDS_MAX:
+            violations.append("P1_WATCHDOG_TIMEOUT_EXCEEDS_10S")
+            gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
+
+        if self.p2_watchdog_timeout_seconds > P2_WATCHDOG_TIMEOUT_SECONDS_MAX:
+            violations.append("P2_WATCHDOG_TIMEOUT_EXCEEDS_15S")
+            gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
+
+        if self.matrix_cell_count != MATRIX_CELL_COUNT_REQUIRED:
+            violations.append("INVALID_MATRIX_CELL_COUNT_MUST_BE_8")
+            gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
+
+        if self.repeats_per_cell != REPEATS_PER_CELL_REQUIRED:
+            violations.append("INVALID_REPEATS_PER_CELL_MUST_BE_1")
+            gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
+
+        if (
+            self.stdout_stderr_max_bytes <= 0
+            or self.stdout_stderr_max_bytes > STREAM_CAPTURE_MAX_BYTES
+        ):
+            violations.append("INVALID_STDOUT_STDERR_MAX_BYTES")
+            gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
+
         if self.retry_policy != mv.RETRY_POLICY_NO_RETRY:
             violations.append("INVALID_RETRY_POLICY_MUST_BE_NO_RETRY")
             gates.extend((DESIGN_NOT_READY, NO_LIVE_GO))
@@ -592,7 +775,14 @@ class AdapterPreflightContract:
             and self.human_static_audit_passed
             and self.human_live_run_approved
         ):
-            gates.append(LIVE_RUN_NOT_AUTHORIZED)
+            gates.extend((HUMAN_APPROVAL_MISSING, DESIGN_NOT_READY, LIVE_RUN_NOT_AUTHORIZED, NO_LIVE_GO))
+        elif not self.human_approval_references:
+            gates.extend((
+                HUMAN_APPROVAL_REFERENCE_MISSING,
+                DESIGN_NOT_READY,
+                LIVE_RUN_NOT_AUTHORIZED,
+                NO_LIVE_GO,
+            ))
 
         # Package A is strictly MOCK_ONLY / NO_REAL_BACKEND: live go is unconditionally blocked.
         gates.extend((LIVE_RUN_NOT_AUTHORIZED, NO_LIVE_GO))
@@ -633,14 +823,121 @@ class AdapterPreflightContract:
             "malloc_arena_max": self.malloc_arena_max,
             "ld_debug_max_trace_bytes": self.ld_debug_max_trace_bytes,
             "session_max_wall_seconds": self.session_max_wall_seconds,
+            "p1_watchdog_timeout_seconds": self.p1_watchdog_timeout_seconds,
+            "p2_watchdog_timeout_seconds": self.p2_watchdog_timeout_seconds,
+            "matrix_cell_count": self.matrix_cell_count,
+            "repeats_per_cell": self.repeats_per_cell,
+            "stdout_stderr_max_bytes": self.stdout_stderr_max_bytes,
             "retry_policy": self.retry_policy,
             "stage1a_reused": self.stage1a_reused,
             "human_design_review_approved": self.human_design_review_approved,
             "human_adapter_code_approved": self.human_adapter_code_approved,
             "human_static_audit_passed": self.human_static_audit_passed,
             "human_live_run_approved": self.human_live_run_approved,
+            "human_approval_references": list(self.human_approval_references),
             "claimed_runtime_resolution": self.claimed_runtime_resolution,
         }
+
+
+def _validate_fake_run_telemetry(telemetry: mv.FakeRunTelemetry) -> None:
+    """Pure in-memory fail-closed schema checks for `FakeRunTelemetry` (A1-8)."""
+    if not isinstance(telemetry.spawn_stat, mv.FakeProcStatSample):
+        raise ContractValidationError("INVALID_TELEMETRY:spawn_stat:expected_FakeProcStatSample")
+    if telemetry.pre_signal_stat is not None and not isinstance(
+        telemetry.pre_signal_stat, mv.FakeProcStatSample
+    ):
+        raise ContractValidationError(
+            "INVALID_TELEMETRY:pre_signal_stat:expected_FakeProcStatSample_or_none"
+        )
+    if isinstance(telemetry.wall_seconds, bool) or not isinstance(
+        telemetry.wall_seconds, (int, float)
+    ):
+        raise ContractValidationError("INVALID_TELEMETRY:wall_seconds:expected_number")
+    wall = float(telemetry.wall_seconds)
+    if not math.isfinite(wall) or wall < 0.0:
+        raise ContractValidationError("INVALID_TELEMETRY:wall_seconds:must_be_finite_non_negative")
+
+    _require_bool(telemetry.timed_out, "telemetry.timed_out")
+    _require_non_empty_str(telemetry.watchdog_status, "telemetry.watchdog_status")
+    if telemetry.watchdog_status not in mv.ALLOWED_WATCHDOG_STATUSES:
+        raise ContractValidationError("INVALID_TELEMETRY:watchdog_status")
+
+    if telemetry.exit_code is not None:
+        _require_real_int(telemetry.exit_code, "telemetry.exit_code")
+    if telemetry.termination_signal is not None:
+        _require_non_empty_str(telemetry.termination_signal, "telemetry.termination_signal")
+    if not isinstance(telemetry.stdout_text, str):
+        raise ContractValidationError("INVALID_TELEMETRY:stdout_text:expected_str")
+    if not isinstance(telemetry.stderr_text, str):
+        raise ContractValidationError("INVALID_TELEMETRY:stderr_text:expected_str")
+
+    for vm_field_name in ("vm_peak_kb", "vm_size_kb", "vm_rss_kb"):
+        vm_value = getattr(telemetry, vm_field_name)
+        if vm_value is not None:
+            vm_int = _require_real_int(vm_value, f"telemetry.{vm_field_name}")
+            if vm_int < 0:
+                raise ContractValidationError(
+                    f"INVALID_TELEMETRY:{vm_field_name}:must_be_non_negative"
+                )
+
+    _require_non_empty_str(telemetry.openblas_trace_source, "telemetry.openblas_trace_source")
+    if telemetry.openblas_trace_source not in mv.ALLOWED_TRACE_SOURCES:
+        raise ContractValidationError("INVALID_TELEMETRY:openblas_trace_source")
+    _require_bool(telemetry.openblas_trace_complete, "telemetry.openblas_trace_complete")
+    if telemetry.observed_matched_libraries is not None:
+        _require_str_tuple(
+            telemetry.observed_matched_libraries,
+            "telemetry.observed_matched_libraries",
+        )
+    if telemetry.residual_children_count is not None:
+        residual = _require_real_int(
+            telemetry.residual_children_count,
+            "telemetry.residual_children_count",
+        )
+        if residual < 0:
+            raise ContractValidationError(
+                "INVALID_TELEMETRY:residual_children_count:must_be_non_negative"
+            )
+
+    _require_bool(telemetry.sigterm_permission_denied, "telemetry.sigterm_permission_denied")
+    _require_bool(telemetry.sigkill_permission_denied, "telemetry.sigkill_permission_denied")
+    _require_bool(telemetry.exited_after_sigterm, "telemetry.exited_after_sigterm")
+    _require_bool(telemetry.pdeathsig_configured, "telemetry.pdeathsig_configured")
+    _require_bool(telemetry.proc_stat_read_before_reap, "telemetry.proc_stat_read_before_reap")
+
+    if (
+        isinstance(telemetry.malloc_arena_max, bool)
+        or not isinstance(telemetry.malloc_arena_max, int)
+        or telemetry.malloc_arena_max != mv.MALLOC_ARENA_MAX_REQUIRED
+    ):
+        raise ContractValidationError("INVALID_TELEMETRY:malloc_arena_max_must_be_2")
+
+
+def _validate_trace_diagnostic_consistency(
+    telemetry: mv.FakeRunTelemetry,
+    trace_diagnostic: PartialTraceDiagnosticNote,
+) -> None:
+    """Verify pure-data consistency between `telemetry` and `trace_diagnostic` (A1-8)."""
+    expected = mv.classify_openblas_trace(
+        telemetry.openblas_trace_source,
+        telemetry.openblas_trace_complete,
+        telemetry.observed_matched_libraries,
+    )
+    if trace_diagnostic.openblas_trace_source != expected["openblas_trace_source"]:
+        raise ContractValidationError("TRACE_DIAGNOSTIC_MISMATCH:openblas_trace_source")
+    if trace_diagnostic.openblas_trace_complete != expected["openblas_trace_complete"]:
+        raise ContractValidationError("TRACE_DIAGNOSTIC_MISMATCH:openblas_trace_complete")
+    if trace_diagnostic.openblas_maps_status != expected["openblas_maps_status"]:
+        raise ContractValidationError("TRACE_DIAGNOSTIC_MISMATCH:openblas_maps_status")
+    if trace_diagnostic.openblas_maps_match_count != expected["openblas_maps_match_count"]:
+        raise ContractValidationError("TRACE_DIAGNOSTIC_MISMATCH:openblas_maps_match_count")
+    expected_libs = (
+        tuple(expected["matched_libraries"])
+        if expected["matched_libraries"] is not None
+        else None
+    )
+    if trace_diagnostic.matched_libraries != expected_libs:
+        raise ContractValidationError("TRACE_DIAGNOSTIC_MISMATCH:matched_libraries")
 
 
 @dataclass(frozen=True)
@@ -659,12 +956,13 @@ class AdapterCellExecutionResult:
             raise ContractValidationError(f"UNKNOWN_RUN_ID:{self.run_id}")
         if not isinstance(self.telemetry, mv.FakeRunTelemetry):
             raise ContractValidationError("INVALID_TYPE:telemetry:expected_FakeRunTelemetry")
-        if self.trace_diagnostic is not None and not isinstance(
-            self.trace_diagnostic, PartialTraceDiagnosticNote
-        ):
-            raise ContractValidationError(
-                "INVALID_TYPE:trace_diagnostic:expected_PartialTraceDiagnosticNote_or_none"
-            )
+        _validate_fake_run_telemetry(self.telemetry)
+        if self.trace_diagnostic is not None:
+            if not isinstance(self.trace_diagnostic, PartialTraceDiagnosticNote):
+                raise ContractValidationError(
+                    "INVALID_TYPE:trace_diagnostic:expected_PartialTraceDiagnosticNote_or_none"
+                )
+            _validate_trace_diagnostic_consistency(self.telemetry, self.trace_diagnostic)
         assert_mock_cannot_resolve_runtime(
             self.claimed_runtime_resolution,
             execution_mode=self.execution_mode,
@@ -681,6 +979,14 @@ class ExecutionBackend(Protocol):
 
     Package A defines ONLY this Protocol and an inert mock default; NO real OS,
     subprocess, pidfd, signal, container, VM, or Stage 1A backend is implemented.
+
+    Security boundary note (A1-5):
+    - `@runtime_checkable` / `isinstance(obj, ExecutionBackend)` checks ONLY attribute
+      and method names structurally in Python. It does NOT verify signatures, return types,
+      `execution_mode == "MOCK_ONLY"`, or safety invariants, and MUST NEVER be treated as
+      a security authorization or backend attestation boundary.
+    - Use `validate_package_a_backend_boundary()` to enforce the inert Package A default
+      and reject injected or spoofed non-inert backends fail-closed.
     """
 
     @property
@@ -754,6 +1060,34 @@ class InertExecutionBackend:
             f"INERT_ADAPTER_BACKEND_NO_SIGNAL: cannot signal pgid={pgid} ({signal_name}); "
             "real OS signaling is forbidden in Package A."
         )
+
+
+def validate_package_a_backend_boundary(
+    backend: Any,
+    *,
+    allow_non_inert_mock: bool = False,
+) -> None:
+    """Fail-closed Package A backend boundary check (never trusts `isinstance(..., ExecutionBackend)`).
+
+    By default (`allow_non_inert_mock=False`), ONLY `InertExecutionBackend` is accepted so that
+    structurally spoofed or real-backend injections are rejected fail-closed.
+    """
+    _require_bool(allow_non_inert_mock, "allow_non_inert_mock")
+    if backend is None:
+        raise ContractValidationError("INVALID_BACKEND:expected_ExecutionBackend")
+    for method_name in ("preflight", "execute_cell", "send_signal"):
+        if not callable(getattr(backend, method_name, None)):
+            raise ContractValidationError(f"INVALID_BACKEND:missing_callable:{method_name}")
+    backend_id = getattr(backend, "backend_id", None)
+    _require_non_empty_str(backend_id, "backend.backend_id")
+    if has_forbidden_stage1a_reference(backend_id):
+        raise ContractValidationError(STAGE1A_REUSE_FORBIDDEN)
+    execution_mode = getattr(backend, "execution_mode", None)
+    _require_non_empty_str(execution_mode, "backend.execution_mode")
+    if execution_mode != DEFAULT_EXECUTION_MODE:
+        raise ContractValidationError(REAL_EXECUTION_MODE_NOT_AUTHORIZED)
+    if not allow_non_inert_mock and not isinstance(backend, InertExecutionBackend):
+        raise ContractValidationError(REAL_BACKEND_INJECTION_FORBIDDEN)
 
 
 def get_default_execution_backend() -> ExecutionBackend:
