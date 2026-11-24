@@ -80,3 +80,12 @@ Bu dosya Codex, Claude Code ve Antigravity için ortak ajan giriş noktasıdır.
 - **GitHub Issues veya Wayfinder:** `docs/agents/issue-tracker.md` dosyasını oku.
 - **Triage etiketi:** `docs/agents/triage-labels.md` eşlemesini kullan.
 - **Alan terimi veya mühendislik kararı:** `docs/agents/domain.md` dosyasındaki kanonik kaynaklara başvur.
+
+---
+
+## 6. Yerel Kanıt ve Yedek Arşivleri
+
+Repoda bulunmayan tarihsel QIT yedekleri, UAT kanıt dizinleri veya gelecekteki `.tar.zst` kanıt arşivleri gerektiğinde önce `/home/vest/qit_archives/ARCHIVE_INDEX.md` kataloğunu oku.
+
+- Katalog `/home/vest/QIT-secure-backups` altındaki mevcut yedekleri, `/home/vest/qit_p4_*` UAT kanıt dizinlerini ve gelecekteki `/home/vest/qit_archives/` arşiv standardını kapsar.
+- Arşivleri açmadan listele/oku (`tar -tzf`, `tar --zstd -tf`, `tar --zstd -xOf`); çıkarma gerekiyorsa yalnızca geçici `/tmp` dizinine çıkar ve işlem sonunda geçici dizini temizle. Şifreli `.gpg` yedeği yalnız insan operatör yetkisiyle çözülür.
