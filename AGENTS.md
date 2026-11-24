@@ -69,3 +69,14 @@ Ajanlar, kuantum hesaplama ve Ar-Ge çalışmalarında onaylanmış harici refer
    - Referans depolarındaki kodlar doğrudan QIT üretim çekirdeğine kopyalanamaz veya `requirements.txt` içine doğrudan zorunlu bağımlılık olarak eklenemez.
    - QIT'in Linux alt-süreç `RLIMIT_AS` 512 MiB sanal bellek tavanı ve hafif yerel mimarisi katı şekilde korunur.
 5. **Üretim Çizelgeleme Önceliği:** QIT Solver MVP'nin birincil operasyonel odağı klasik paralel makine çizelgelemedir. Kuantum Ar-Ge referansları bu operasyonel önceliği hiçbir şekilde değiştiremez veya gölgeleyemez.
+
+---
+
+## 5. Ajan Skill ve İş Takibi Yönlendirmesi
+
+Bu dosya Codex, Claude Code ve Antigravity için ortak ajan giriş noktasıdır. Yetki ve belge önceliği `PROJECT_INSTRUCTIONS.md` bölüm 2–5'te, teknik gerçeklik `PROJECT_STATE.md` içinde kalır. Skill yönergeleri verilen görev kapsamını, tek yürütücü kuralını, bilimsel doğrulama sınırlarını veya insanın kabul ve merge yetkisini değiştirmez; bağımsız görev seçme yetkisi vermez.
+
+- **Skill çağrısı:** Aynı Matt Pocock Skill'i hem `mattpocock-skills:<ad>` hem yerel `<ad>` olarak görürsen görev için yalnız birini kullan. Plugin sürümü erişilebilirse onu, değilse yerel eşdeğeri seç; iki kopyayı art arda çağırma. Skill veya plugin kurulumunu bu yönlendirmeden çıkarma.
+- **GitHub Issues veya Wayfinder:** `docs/agents/issue-tracker.md` dosyasını oku.
+- **Triage etiketi:** `docs/agents/triage-labels.md` eşlemesini kullan.
+- **Alan terimi veya mühendislik kararı:** `docs/agents/domain.md` dosyasındaki kanonik kaynaklara başvur.
