@@ -21,7 +21,7 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 - **P6/S5/S1:** İki eksenli deterministik problem üreteci ve 8 koşuluk başlangıç doğrulaması (`qit_solver/p6_s5_generator.py`, `docs/reports/P6_S5_S1_GENERATOR_SMOKE_REPORT.md`) tamamlandı.
 - **P6/S5/S2 hazırlık hattı (hepsi `NO_RUN`, yalnız kod ve mock test):** 108 koşuluk karşılaştırma altyapısı, HTTP yürütücü, iki koşuluk smoke yürütücü ve operatör ön kontrol/onay kapısı, başlangıç tanılaması (S2-g, PR #208), smoke-only cgroup v2 adaptörü (S2-j, PR #214, Issue #213) ve transient systemd adaptörü (S2-l, PR #217, Issue #216) birleşti. Kanıt sınıfı `AGENT_REPORTED / CI_UNVERIFIED`; gerçek cgroup yazımı, `systemd-run` veya canlı HTTP smoke kanıtı yoktur.
 - **Issue #155 (OpenBLAS):** Eager import açıkları kapatıldı (PR #277), `MOCK_ONLY` doğrulama altyapısı ve denetim düzeltmeleri birleşti (PR #278–#280), güvenli yürütme adaptörü tasarımı ve inert veri sözleşmeleri eklendi (PR #281–#283). Gerçek dinamik doğrulama çalıştırılmadı (`NO_RUN`, `OPENBLAS_RUNTIME_RESOLUTION=NOT_RESOLVED`).
-- **Stage 1A (gerçek Ubuntu izolasyon kapısı):** Geçilmedi (`STAGE1A_NOT_PASSED / BLOCKED / NO_RETRY / NO_LIVE_GO`); geçmiş deneme tüketildi, operatör bildirimi tek başına kanıt değildir. [PR #259](https://github.com/itopall/QIT/pull/259) açık/taslak; gerçek host kanıtı yoktur.
+- **Stage 1A (gerçek Ubuntu izolasyon kapısı):** Geçilmedi (`STAGE1A_NOT_PASSED / BLOCKED / NO_RETRY / NO_LIVE_GO`); geçmiş deneme tüketildi, operatör bildirimi tek başına kanıt değildir. [PR #259](https://github.com/itopall/QIT/pull/259) birleşti (`392e358`; yalnız `NO_MUTATION` karar belgesi, kapıyı geçirmez); gerçek host kanıtı yoktur.
 
 ## 2. Güncel Pilot Durumu
 
