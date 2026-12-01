@@ -6,6 +6,9 @@ qiskit>=2.5,<3
 qiskit-aer>=0.17,<1
 # Direct use: qit_solver/lower_bound.py (HiGHS linprog). Already required by Qiskit; floor is the tested version.
 scipy>=1.15,<2
+# Direct use: qit_solver/_cp_sat_lite.py, qit_solver/cp_sat.py (CP-SAT, primary solver). Without it the
+# adapter reports CP-SAT as unavailable. Floor is the locally tested version (9.15.6755).
+ortools>=9.15,<10
 openai>=2,<3
 openpyxl>=3.1,<4
 python-multipart>=0.0.20,<1

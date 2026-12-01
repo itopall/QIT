@@ -913,8 +913,15 @@ def test_direct_http_worker_low_rlimit_never_hangs_across_80_to_512_mib():
                 else:
                     if proc.returncode == 0:
                         out_payload = json.loads(stdout.decode("utf-8"))
-                        assert out_payload["status"] == "error"
-                        assert out_payload["kind"] in ("resource_limit", "solver_error")
+                        # min_ok_mb altındaki bellek uçurumu makineye özgüdür (yerelde 80-104 MiB,
+                        # PROJECT_STATE "HYPOTHESIS"); GitHub runner'ında CP-SAT 80/96 MiB'de de
+                        # çözdü. Güvenlik özelliği asılmamak ve doğru sonuçtur: başarı kabul edilir
+                        # ama VALID olmak zorundadır; hata ise kontrollü bir hata olmalıdır.
+                        assert out_payload["status"] in ("ok", "error"), (case_name, mb, threads, out_payload)
+                        if out_payload["status"] == "ok":
+                            assert out_payload["result"]["validation_status"] == "VALID", (case_name, mb, threads)
+                        else:
+                            assert out_payload["kind"] in ("resource_limit", "solver_error")
                     else:
                         err_lower = stderr.lower()
                         if err_lower.strip():

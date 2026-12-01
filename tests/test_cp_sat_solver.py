@@ -23,6 +23,8 @@ import pytest
 
 from qit_solver.adapter import CPSATSolverAdapter, ExactReferenceAdapter
 from qit_solver.constants import (
+    ADAPTIVE_LNS_MATCHED_SOLVER_ID,
+    ADAPTIVE_LNS_SOLVER_ID,
     AUTO_SOLVER_ID,
     CLASSICAL_HEURISTIC_SOLVER_ID,
     CP_SAT_SOLVER_ID,
@@ -329,7 +331,8 @@ def test_exact_integer_scaling_and_unrepresentable_costs():
 def test_solver_integration_and_defaults_preservation():
     prob = make_sample_problem("test_integration")
 
-    # Registration check: default registry includes CP-SAT
+    # Registration check: default registry includes CP-SAT and, since P6/S2
+    # (7f3274d), both Adaptive LNS adapters.
     reg_default = create_default_registry()
     assert reg_default.has(CP_SAT_SOLVER_ID)
     assert set(reg_default.list_solver_ids()) == {
@@ -337,10 +340,17 @@ def test_solver_integration_and_defaults_preservation():
         CLASSICAL_HEURISTIC_SOLVER_ID,
         "quantum_local",
         CP_SAT_SOLVER_ID,
+        ADAPTIVE_LNS_SOLVER_ID,
+        ADAPTIVE_LNS_MATCHED_SOLVER_ID,
     }
 
     reg_optout = create_default_registry(include_cp_sat=False)
     assert not reg_optout.has(CP_SAT_SOLVER_ID)
+
+    reg_no_lns = create_default_registry(include_adaptive_lns=False)
+    assert not reg_no_lns.has(ADAPTIVE_LNS_SOLVER_ID)
+    assert not reg_no_lns.has(ADAPTIVE_LNS_MATCHED_SOLVER_ID)
+    assert reg_no_lns.has(CP_SAT_SOLVER_ID)
 
     # Manual registration check
     reg_manual = SolverRegistry()
