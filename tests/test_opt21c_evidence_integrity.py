@@ -27,6 +27,21 @@ def report_text():
         return f.read()
 
 
+INSTANCES_REL = os.path.join("experiments", "p1", "task_opt_21a", "instances")
+
+
+def _resolve_manifest_path(recorded: str) -> str:
+    """Manifest, örnek dosyaları üretildiği makinedeki mutlak yolla kaydeder
+    (ör. /home/<kullanıcı>/QIT/experiments/...). Kanıt dosyası değiştirilmez; kayıtlı
+    yol manifestin kendi dizinini gösteriyorsa dosya bu repo köküne göre çözülür.
+    Böylece test CI'da ve başka worktree'lerde de doğru dosyayı okur."""
+    if not os.path.isabs(recorded):
+        return os.path.join(ROOT, recorded)
+    if os.path.dirname(recorded).endswith(os.sep + INSTANCES_REL):
+        return os.path.join(ROOT, INSTANCES_REL, os.path.basename(recorded))
+    return recorded
+
+
 def test_pilot_results_and_manifest_hash_integrity():
     assert os.path.exists(MANIFEST_PATH)
     with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
@@ -34,7 +49,7 @@ def test_pilot_results_and_manifest_hash_integrity():
     assert len(manifest) == 36
 
     for item in manifest:
-        filepath = os.path.join(ROOT, item["filepath"]) if not os.path.isabs(item["filepath"]) else item["filepath"]
+        filepath = _resolve_manifest_path(item["filepath"])
         assert os.path.exists(filepath), f"Instance file missing: {filepath}"
         with open(filepath, "rb") as fp:
             digest = hashlib.sha256(fp.read()).hexdigest()
