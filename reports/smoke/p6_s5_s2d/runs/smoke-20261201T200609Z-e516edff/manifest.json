@@ -1,0 +1,19 @@
+{
+  "evidence_class": "REAL_NETWORK_EVIDENCE",
+  "files": {
+    "p6_s5_s2d_two_run_smoke.csv": {
+      "sha256": "70a9c232b08b18842c4d038849cae19027543489fe6d71fcd6dbe962a0dcd64b",
+      "size_bytes": 1001
+    },
+    "p6_s5_s2d_two_run_smoke.json": {
+      "sha256": "db6020b53e81ab4590361ab027a3c61c660ae9f66387a23c21c96edcef84396c",
+      "size_bytes": 2598
+    },
+    "p6_s5_s2d_two_run_smoke.md": {
+      "sha256": "bbe8dc38eea7e855a21e08f9a68ae70e362cfc11bc291d8957c2a92a63a8135c",
+      "size_bytes": 585
+    }
+  },
+  "run_id": "smoke-20261201T200609Z-e516edff",
+  "status": "PASS"
+}
