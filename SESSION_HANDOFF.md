@@ -7,8 +7,8 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 ## 1. Aktif Görev ve Kapsam
 
 - **Aktif Görev:** Yalnızca dokümantasyon senkronizasyonu — `SESSION_HANDOFF.md` ve `PROJECT_STATUS.md` güncel duruma hizalanıyor (kod/test değişikliği yok).
-- **Taban:** `origin/main` `c4f251e` (PR #286 merge commit'i), 1 Aralık 2026 itibarıyla.
-- **Açık PR:** [PR #287](https://github.com/itopall/QIT/pull/287) — `PROJECT_STATUS.md` içinde P6/S5/S2-j, S2-l ve S2-g satırlarını `[x]` yapar (PR #214, #217 ve #208 MERGED). İnsan incelemesi bekliyor; ajan merge etmez.
+- **Taban:** `origin/main` `5c73628` (PR #287 merge commit'i), 1 Aralık 2026 itibarıyla.
+- **Son birleşen PR:** [PR #287](https://github.com/itopall/QIT/pull/287) (`5c73628`, 1 Aralık 2026) — `PROJECT_STATUS.md` içinde P6/S5/S2-j, S2-l ve S2-g satırlarını `[x]` yaptı (PR #214, #217 ve #208 MERGED). Bu belgenin PR'ı (#288) insan incelemesi bekliyor; ajan merge etmez.
 - **İlişkili kayıtlar:** [Issue #66](https://github.com/itopall/QIT/issues/66), [Issue #166](https://github.com/itopall/QIT/issues/166), [Issue #195](https://github.com/itopall/QIT/issues/195), [Issue #155](https://github.com/itopall/QIT/issues/155) ve [Issue #205](https://github.com/itopall/QIT/issues/205) — hepsi **OPEN**; kapatma ayrı insan işlemidir.
 
 ### Şu ana kadar tamamlananlar (özet)
@@ -33,7 +33,7 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 3. Sıradaki Somut Adım
 
-1. İnsan operatör [PR #287](https://github.com/itopall/QIT/pull/287)'yi inceler ve merge eder (ajan merge etmez); ardından bu devir belgesi için açılacak dokümantasyon PR'ı da aynı şekilde incelenir.
+1. İnsan operatör bu devir belgesinin PR'ını ([PR #288](https://github.com/itopall/QIT/pull/288)) inceler ve merge eder (ajan merge etmez).
 2. P6/S5/S2 108 koşuluk gerçek deney ve iki koşuluk gerçek HTTP smoke **başlatılmaz** (`108_RUN_NO_GO`); bunlar için ayrı insan onayı (`AWAITING_HUMAN_APPROVAL`) ve ayrı onay kapısı gerekir. Issue #205 bu nedenle açık kalır.
 3. Issue #155 için gerçek dinamik doğrulama ve Stage 1A için gerçek host kanıtı ayrı insan onayı gerektirir; mock sonuçları bunların yerine geçmez.
 4. Issue #66, #166 ve #195'in kapatılması ayrı insan kararıdır; üretim hazırlığı veya 128 MiB kapsamı için ayrı onay ve ayrı issue gerekir.
