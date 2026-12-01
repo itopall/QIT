@@ -276,23 +276,45 @@ def test_startup_failure_rlimit_fail_closed_blocks_everything(trusted):
     assert res["records"][1]["error_code"] == "BLOCKED_BY_PREVIOUS_FAILURE"
 
 
-def test_rlimit_setter_failure_is_fail_closed_no_server(monkeypatch):
-    """S2B-03/G3: RLIMIT uygulanamazsa (preexec hatası) sunucu yok -> base_url None -> koşu bloklanır."""
-    def fake_popen(cmd, preexec_fn=None, **kw):
-        preexec_fn()  # gerçek süreç açılmaz; setter hatası Popen hatasını taklit eder
-        raise AssertionError("ulaşılmamalı")
+def test_g3_worker_only_rlimit_no_uvicorn_preexec(monkeypatch):
+    """#205 G3 pilot modeli: Uvicorn'a preexec RLIMIT_AS uygulanmaz; worker sınırı ortamdan
+    bağımsız olarak açıkça 512 MiB yazılır. Popen başarısızsa sunucu yok -> koşu bloklanır."""
+    captured = []
 
-    def bad_setter():
-        raise RuntimeError("RLIMIT_AS uygulanamadı")
+    def fake_popen(cmd, **kw):
+        captured.append(kw)
+        raise OSError("test: gerçek süreç açılmaz")
 
+    monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "1152")  # miras alınan değer ezilmeli
     monkeypatch.setattr(subprocess, "Popen", fake_popen)
-    with smoke.start_isolated_smoke_uvicorn_server(rlimit_setter=bad_setter) as url:
+    with smoke.start_isolated_smoke_uvicorn_server(port=19993) as url:
         assert url is None
+    assert len(captured) == 1
+    kw = captured[0]
+    assert kw.get("preexec_fn") is None
+    assert kw["start_new_session"] is True
+    assert kw["env"]["QIT_HTTP_SOLVER_MEMORY_MB"] == "512"
+    assert kw["env"]["QIT_HTTP_SOLVER_MAX_ACTIVE"] == "1"
+
     rec = Recorder(GOOD)
     res = smoke.run_two_run_smoke(
         mock=False, authorize_smoke=True, confirm_smoke_run=True, env=APPROVAL_ENV, git_status_runner=lambda: "", expected_head_sha=HEAD, git_head_runner=lambda: HEAD,
-        server_ctx_factory=lambda: smoke.start_isolated_smoke_uvicorn_server(rlimit_setter=bad_setter), http_post_fn=rec)
+        server_ctx_factory=lambda: smoke.start_isolated_smoke_uvicorn_server(port=19993), http_post_fn=rec)
     assert rec.payloads == [] and res["records"][0]["result_class"] == "SERVER_STARTUP_FAILED"
+
+
+@pytest.mark.parametrize("rlimit_mib,worker_mb", [(1152, None), (1152, 1152), (512, 1152), (256, None)])
+def test_g3_non_512_worker_limit_blocked_before_popen(monkeypatch, rlimit_mib, worker_mb):
+    """#205 G3: worker sınırı 512 MiB değilse veya uyuşmazsa Popen hiç çağrılmadan fail-closed."""
+    def fake_popen(cmd, **kw):
+        raise AssertionError("Popen çağrılmamalı")
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    with pytest.raises(smoke.SmokeGateError):
+        with smoke.start_isolated_smoke_uvicorn_server(
+            port=19993, rlimit_as_bytes=rlimit_mib * 1024 * 1024, worker_memory_mb=worker_mb,
+        ):
+            pass
 
 
 def test_non_loopback_url_rejected():

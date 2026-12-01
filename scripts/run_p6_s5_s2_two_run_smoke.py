@@ -388,7 +388,6 @@ def start_isolated_smoke_uvicorn_server(
     worktree_root: Optional[Path] = None,
     startup_timeout_sec: float = 6.0,
     rlimit_as_bytes: int = RLIMIT_AS_BYTES,
-    rlimit_setter: Optional[Callable[[], None]] = None,
     tcp_probe_fn: Optional[Callable[[str, int, float], bool]] = None,
     diagnostics_collector: Optional[Dict[str, Any]] = None,
     worker_memory_mb: Optional[int] = None,
@@ -398,7 +397,12 @@ def start_isolated_smoke_uvicorn_server(
 
     Güvenlik ve İki-Koşuluk İstek Bütçesi Sözleşmesi (G2, G3, G4, G8):
     - localhost literal 127.0.0.1 zorunlu; dış ağ veya alternatif host adresleri fail-closed reddedilir.
-    - RLIMIT_AS 512 MiB sanal bellek tavanı fail-closed uygulanır.
+    - G3 (#205, pilot modeli): RLIMIT_AS 512 MiB sanal bellek tavanı çözücü worker alt-sürecine
+      uygulanır (`qit_solver/http_execution.py`, `QIT_HTTP_SOLVER_MEMORY_MB`). Uvicorn sürecinin
+      kendisine RLIMIT_AS uygulanmaz: OR-Tools import'u ~944 MiB sanal adres alanı ister ve 512 MiB
+      altında sunucu başlayamaz (ilk smoke `SERVER_STARTUP_FAILED`). Bu, P6/S1 ve P6/S4 gerçek HTTP
+      koşularının ve kontrollü yerel pilotun kullandığı yapılandırmadır. `rlimit_as_bytes` worker
+      sınırıdır; 512 MiB dışındaki her değer Popen öncesinde fail-closed reddedilir.
     - Hazır olma kontrolü (readiness) YALNIZCA TCP bağlanabilirlik testi (socket.create_connection)
       ile yapılır. HTTP GET /health veya başka bir HTTP isteği KESİNLİKLE GÖNDERİLMEZ (çözüm öncesi HTTP istek sayısı = 0).
     - ÖNEMLİ KISITLAMA: TCP readiness yalnız soketin dinlediğini (port bağlanabilirliğini) gösterir;
@@ -509,20 +513,11 @@ def start_isolated_smoke_uvicorn_server(
 
         env = os.environ.copy()
         env["PYTHONPATH"] = str(worktree_root) + ":" + env.get("PYTHONPATH", "")
+        # G3: worker sınırı yukarıdaki ortak kapıda 512 MiB olarak doğrulandı; miras alınan ortam
+        # değerinden bağımsız olarak açıkça yazılır. Uvicorn'a preexec RLIMIT_AS uygulanmaz.
         worker_mem = worker_memory_mb if worker_memory_mb is not None else (rlimit_as_bytes // (1024 * 1024))
         env["QIT_HTTP_SOLVER_MEMORY_MB"] = str(worker_mem)
         env["QIT_HTTP_SOLVER_MAX_ACTIVE"] = "1"
-
-        def _set_rlimit():
-            try:
-                import resource
-                resource.setrlimit(resource.RLIMIT_AS, (rlimit_as_bytes, rlimit_as_bytes))
-            except Exception as exc:
-                sys.stderr.write(f"[FAIL-CLOSED G3] RLIMIT_AS {rlimit_as_bytes} uygulanamadı: {exc}\n")
-                sys.stderr.flush()
-                raise RuntimeError(f"RLIMIT_AS {rlimit_as_bytes} uygulanamadı: {exc}") from exc
-
-        effective_preexec = rlimit_setter or _set_rlimit
 
         try:
             stderr_file = tempfile.TemporaryFile(mode="w+b")
@@ -548,7 +543,6 @@ def start_isolated_smoke_uvicorn_server(
                 stdout=subprocess.DEVNULL,
                 stderr=stderr_file if stderr_file is not None else subprocess.DEVNULL,
                 env=env,
-                preexec_fn=effective_preexec,
                 start_new_session=True,
             )
         except Exception as exc:

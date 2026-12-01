@@ -280,6 +280,10 @@ def validate_server_execution_guard(
 ) -> None:
     """Sunucu başlatma yolunda bellek sınırlarının fail-closed denetimi (S2I-01).
 
+    #205 pilot modeli: `rlimit_as_bytes`, çözücü worker alt-sürecine
+    (`QIT_HTTP_SOLVER_MEMORY_MB`) uygulanacak RLIMIT_AS değeridir; Uvicorn sürecine
+    RLIMIT_AS uygulanmaz. `worker_memory_mb` verilirse bu değerle birebir eşleşmelidir.
+
     Eşleşmeyen sınırlar veya 1152 canlı aktivasyon girişimi işlem başlatılmadan
     reddedilir; Popen asla çağrılmaz.
     """
@@ -288,8 +292,8 @@ def validate_server_execution_guard(
 
     if actual_mb != expected_mb:
         raise SmokeResourceGuardError(
-            f"Bellek sınırı uyumsuzluğu: Uvicorn RLIMIT_AS ({expected_mb} MiB) "
-            f"ile Worker ({actual_mb} MiB) eşleşmiyor; işlem başlatılmadan reddedildi."
+            f"Bellek sınırı uyumsuzluğu: worker RLIMIT_AS ({expected_mb} MiB) "
+            f"ile QIT_HTTP_SOLVER_MEMORY_MB ({actual_mb} MiB) eşleşmiyor; işlem başlatılmadan reddedildi."
         )
 
     if actual_mb != DEFAULT_SMOKE_MEMORY_MIB or rlimit_as_bytes != (DEFAULT_SMOKE_MEMORY_MIB * MIB):

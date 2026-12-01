@@ -54,6 +54,10 @@ from qit_solver.constants import (
     ADAPTIVE_LNS_MATCHED_SOLVER_ID,
     CP_SAT_SOLVER_ID,
 )
+from qit_solver.smoke_resource_guard import (
+    SmokeResourceGuardError,
+    validate_server_execution_guard,
+)
 from qit_solver.p6_s5_generator import (
     P6_S5_S2_INSTANCE_SEEDS,
     P6_S5_S2_PROFILES,
@@ -380,18 +384,27 @@ def start_isolated_uvicorn_server(
     worktree_root: Optional[Path] = None,
     startup_timeout_sec: float = 6.0,
     rlimit_as_bytes: int = 512 * 1024 * 1024,
-    rlimit_setter: Optional[Callable[[], None]] = None,
 ) -> Generator[Optional[str], None, None]:
     """
     127.0.0.1 üzerinde tek worker Uvicorn HTTP sunucusunu izole bir alt-süreçte başlatır.
 
-    Güvenlik ve Yürütücü Sözleşmesi (S2B-03):
+    Güvenlik ve Yürütücü Sözleşmesi (S2B-03, #205 pilot modeli):
     - localhost 127.0.0.1, tek worker, izole subprocess.
-    - RLIMIT_AS 512 MiB sanal bellek tavanı fail-closed olarak alt-süreçte uygulanır.
-    - POSIX desteği veya RLIMIT uygulanamazsa pass geçilmez, fail-closed hata fırlatılır.
+    - RLIMIT_AS 512 MiB sanal bellek tavanı çözücü worker alt-sürecine uygulanır
+      (`qit_solver/http_execution.py`, `QIT_HTTP_SOLVER_MEMORY_MB`); değer miras alınan ortamdan
+      bağımsız olarak açıkça 512 yazılır. Uvicorn sürecine RLIMIT_AS uygulanmaz: OR-Tools import'u
+      ~944 MiB sanal adres alanı ister ve 512 MiB altında sunucu başlayamaz. Bu, P6/S1 ve P6/S4
+      gerçek HTTP koşularının ve kontrollü yerel pilotun yapılandırmasıdır.
+    - `rlimit_as_bytes` worker sınırıdır; ortak bellek kapısı (`validate_server_execution_guard`)
+      512 MiB dışındaki her değeri Popen öncesinde fail-closed reddeder.
     - Port readiness (/health) denetimi, startup timeout ve crash tespiti.
     - İşlem bitiminde veya hata anında fail-closed güvenli sonlandırma (terminate -> kill).
     """
+    try:
+        validate_server_execution_guard(rlimit_as_bytes, None)
+    except SmokeResourceGuardError as exc:
+        raise RuntimeError(f"[FAIL-CLOSED S2B-03] {exc}") from exc
+
     if worktree_root is None:
         worktree_root = REPO_ROOT
 
@@ -402,17 +415,7 @@ def start_isolated_uvicorn_server(
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(worktree_root) + ":" + env.get("PYTHONPATH", "")
-
-    def _set_rlimit():
-        try:
-            import resource
-            resource.setrlimit(resource.RLIMIT_AS, (rlimit_as_bytes, rlimit_as_bytes))
-        except Exception as exc:
-            sys.stderr.write(f"[FAIL-CLOSED S2B-03] RLIMIT_AS {rlimit_as_bytes} uygulanamadı: {exc}\n")
-            sys.stderr.flush()
-            raise RuntimeError(f"RLIMIT_AS {rlimit_as_bytes} uygulanamadı: {exc}") from exc
-
-    effective_preexec = rlimit_setter or _set_rlimit
+    env["QIT_HTTP_SOLVER_MEMORY_MB"] = str(rlimit_as_bytes // (1024 * 1024))
 
     try:
         proc = subprocess.Popen(
@@ -433,7 +436,6 @@ def start_isolated_uvicorn_server(
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             env=env,
-            preexec_fn=effective_preexec,
         )
     except Exception as exc:
         sys.stderr.write(f"[FAIL-CLOSED] Uvicorn alt-süreci başlatılamadı: {exc}\n")
