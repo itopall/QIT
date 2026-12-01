@@ -77,7 +77,7 @@ Adaptive LNS kriteri değişmez: `FEASIBLE` + `proof_status=NONE` + validator `V
 | G0 | Açık insan onayı (chat/Issue yorumu) + `QIT_ALLOW_REAL_EXPERIMENT_*` ortam değişkeni + `--authorize-run` + `--confirm-real-run` | 108 yolunda var; smoke modunda yeniden yazılacak |
 | G1 | Temiz git ağacı, doğru HEAD SHA, golden SHA'lar değişmemiş | test + elle kontrol |
 | G2 | Yalnız `127.0.0.1`, tek worker, dinamik port | `start_isolated_uvicorn_server` |
-| G3 | `RLIMIT_AS` 512 MiB, uygulanamazsa **fail-closed** | S2B-03 (`RuntimeError`) |
+| G3 | `RLIMIT_AS` 512 MiB, uygulanamazsa **fail-closed** (#205 güncellemesi: sınır yalnız çözücü worker'a uygulanır, Uvicorn'a uygulanmaz; bkz. S2-e G3) | S2B-03 (`RuntimeError`, worker ≠ 512 MiB ise `Popen` öncesi) |
 | G4 | Çözücü bütçesi 5 s; startup timeout, socket timeout (≥ bütçe + pay) ve `terminate→wait→kill` cleanup | mevcut |
 | G5 | Problem SHA'sı golden ile eşit (§2) ve iki istek aynı SHA'yı taşıyor | `build_solve_payload` + SHA karşılaştırma |
 | G6 | **Durdurma ölçütleri:** geçersiz JSON (502), HTTP 422, 5xx, 504/timeout, bağlantı hatası, sunucu çökmesi (süreç çıkışı), bellek baskısı (`MemoryError`/OOM/137/`-9`), validator `INVALID`, LNS `PROVEN_OPTIMAL` | `parse_solve_response`, ölçek bloklaması |

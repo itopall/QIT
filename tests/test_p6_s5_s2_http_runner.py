@@ -1011,23 +1011,39 @@ def test_s2b_02_atomic_promotion_rollback_on_failure_injection(tmp_path: Path, m
     assert p_md.read_text(encoding="utf-8") == "# Golden 1\n"
 
 
-def test_s2b_03_rlimit_fail_closed_on_exception(monkeypatch):
+def test_s2b_03_worker_only_rlimit_no_uvicorn_preexec(monkeypatch):
     """
-    S2B-03: resource.setrlimit istisna fırlatırsa fail-open olunmamalı,
-    fail-closed RuntimeError yükseltilmelidir ve sunucu başlamamalıdır.
+    S2B-03 / #205 pilot modeli: Uvicorn'a preexec RLIMIT_AS uygulanmaz; worker sınırı
+    (QIT_HTTP_SOLVER_MEMORY_MB) miras alınan ortamdan bağımsız olarak açıkça 512 yazılır.
+    Popen başarısızsa base_url None yield edilir.
     """
-    def faulty_set_rlimit():
-        raise OSError("POSIX RLIMIT_AS not supported in this environment")
+    captured = []
 
-    # start_isolated_uvicorn_server faulty_set_rlimit ile çağrıldığında
-    # subprocess fail etmeli ve base_url None yield etmelidir.
-    with start_isolated_uvicorn_server(
-        host="127.0.0.1",
-        port=19991,
-        startup_timeout_sec=0.5,
-        rlimit_setter=faulty_set_rlimit,
-    ) as base_url:
+    def fake_popen(cmd, **kw):
+        captured.append(kw)
+        raise OSError("test: gerçek süreç açılmaz")
+
+    monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "1152")
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    with start_isolated_uvicorn_server(host="127.0.0.1", port=19991, startup_timeout_sec=0.5) as base_url:
         assert base_url is None
+    assert len(captured) == 1
+    assert captured[0].get("preexec_fn") is None
+    assert captured[0]["env"]["QIT_HTTP_SOLVER_MEMORY_MB"] == "512"
+
+
+@pytest.mark.parametrize("rlimit_mib", [1152, 256])
+def test_s2b_03_non_512_worker_limit_blocked_before_popen(monkeypatch, rlimit_mib):
+    """S2B-03 / #205: worker sınırı 512 MiB değilse Popen çağrılmadan fail-closed RuntimeError."""
+    def fake_popen(cmd, **kw):
+        raise AssertionError("Popen çağrılmamalı")
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    with pytest.raises(RuntimeError, match="FAIL-CLOSED S2B-03"):
+        with start_isolated_uvicorn_server(
+            host="127.0.0.1", port=19991, startup_timeout_sec=0.5, rlimit_as_bytes=rlimit_mib * 1024 * 1024,
+        ):
+            pass
 
 
 def test_s2b_03_http_rtt_measures_after_body_read(monkeypatch):

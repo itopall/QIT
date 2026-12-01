@@ -78,7 +78,7 @@ Yürütücü (`scripts/run_p6_s5_s2_two_run_smoke.py`), aşağıdaki 9 kapının
 flowchart TD
     G0["G0: Üçlü Yetki Onayı (ENV + 2 CLI Bayrağı)"] --> G1["G1: Temiz Git Ağacı & 40-hex HEAD SHA Eşleşmesi"]
     G1 --> G2["G2: Loopback (127.0.0.1) Doğrulaması"]
-    G2 --> G3["G3: Tek Worker & RLIMIT_AS 512 MiB Tavanı"]
+    G2 --> G3["G3: Tek Worker & Worker RLIMIT_AS 512 MiB Tavanı"]
     G3 --> G4["G4: Zaman Aşımı ve Temiz Kapanış (terminate->wait->kill)"]
     G4 --> G5["G5: Problem Golden SHA-256 Eşleşmesi (db9d6844...)"]
     G5 --> RUN1["Koşu 1: CP-SAT Çözümü"]
@@ -100,7 +100,9 @@ flowchart TD
    - Sunucu adresi kesinlikle `http://127.0.0.1:<dinamik-port>` olmalıdır; dış ağ yasaktır. Dinamik port `(host, 0)` ile tahsis edilir (sabit port 8000 şartı yoktur).
    - Sunucu hazırlığı (`readiness`), HTTP `/health` çağrısı yapılmadan salt TCP bağlanabilirlik testi (`socket.create_connection`) ile doğrulanır. İlk solve öncesi HTTP istek sayısı tam 0'dır.
 4. **G3 (Kaynak Sınırları & Uvicorn İzolasyonu):**
-   - Tek Uvicorn worker süreci; Linux `RLIMIT_AS = 512 MiB` fail-closed sanal bellek sınırı.
+   - Tek Uvicorn worker süreci; çözücü worker alt-sürecinde Linux `RLIMIT_AS = 512 MiB` fail-closed sanal bellek sınırı (`QIT_HTTP_SOLVER_MEMORY_MB=512`, `qit_solver/http_execution.py`).
+   - **#205 güncellemesi (pilot modeli):** Uvicorn sürecinin kendisine `RLIMIT_AS` uygulanmaz. İlk gerçek smoke (`smoke-20261117T113929Z-fca49661`) Uvicorn'a 512 MiB uygulandığı için `SERVER_STARTUP_FAILED` ile durdu (OR-Tools import'u ~944 MiB sanal adres alanı ister, `AGENT_REPORTED`). P6/S1 (8/8) ve P6/S4 (32/32) gerçek HTTP koşuları ve kontrollü yerel pilot, Uvicorn sınırsız ve worker 512 MiB ile çalışmıştır. Worker değeri 512 MiB değilse sunucu `Popen` çağrılmadan reddedilir; miras alınan ortam değeri açıkça 512 ile ezilir. 1152 MiB adayı `BLOCKED` kalır.
+   - **Kabul edilen risk:** Uvicorn sürecinin kendi sanal bellek tüketimine üst sınır yoktur; çözücü yükü worker'dadır.
 5. **G4 (Zaman Aşımı ve Süreç Temizliği):**
    - Solver süresi: 5.0s, soket süresi: 15.0s, Uvicorn startup: 6.0s.
    - Sunucu kapanırken `terminate -> wait(3.0s) -> kill` garantisi uygulanır.
@@ -122,7 +124,7 @@ Operatörün koşu öncesinde ve sırasında her bir kapıyı denetlemesi için 
 | **G0** | Açık İnsan Onayı & Ortam Değişkeni | `QIT_ALLOW_REAL_SMOKE_P6_S5_S2D` tam değer + `--authorize-smoke` + `--confirm-smoke-run` | `NOT_VERIFIED` | `PASS` (İnsan onayı girildiğinde) |
 | **G1** | Temiz Git Ağacı & 40-hex HEAD SHA | `git status --porcelain` boş & anlık `git rev-parse HEAD` == `--expected-head-sha` | `NOT_VERIFIED` | `PASS` |
 | **G2** | Yalnız 127.0.0.1 Dinamik Loopback | `start_isolated_smoke_uvicorn_server` dinamik port & TCP-only readiness | `NOT_VERIFIED` | `PASS` |
-| **G3** | Tek Worker & RLIMIT_AS 512 MiB | Alt-süreç `resource.setrlimit` 512 MiB sanal adres tavanı | `NOT_VERIFIED` | `PASS` |
+| **G3** | Tek Worker & Worker RLIMIT_AS 512 MiB | `validate_server_execution_guard` worker=512 MiB; `QIT_HTTP_SOLVER_MEMORY_MB=512` ile worker alt-süreçte `resource.setrlimit`; Uvicorn'a sınır uygulanmaz (#205) | `NOT_VERIFIED` | `PASS` |
 | **G4** | Zaman Aşımı ve Temiz Kapanış | 5.0s solver, 15.0s soket, 6.0s startup; `terminate->wait->kill` garantisi | `NOT_VERIFIED` | `PASS` |
 | **G5** | Problem Golden SHA-256 Eşleşmesi | `cra_n20_balanced_inst101` (`db9d6844...`); iki istekte aynı baytlar | `NOT_VERIFIED` | `PASS` |
 | **G6** | Fail-Closed Hata Sınıflandırması | 422, 5xx, timeout, crash, memory pressure, nonfinite/negatif süre | `NOT_VERIFIED` | `PASS` |
