@@ -7,8 +7,8 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 ## 1. Aktif Görev ve Kapsam
 
 - **Aktif Görev:** Yalnızca dokümantasyon senkronizasyonu — `SESSION_HANDOFF.md` ve `PROJECT_STATUS.md` güncel duruma hizalanıyor (kod/test değişikliği yok).
-- **Taban:** `origin/main` `5c73628` (PR #287 merge commit'i), 1 Aralık 2026 itibarıyla.
-- **Son birleşen PR:** [PR #287](https://github.com/itopall/QIT/pull/287) (`5c73628`, 1 Aralık 2026) — `PROJECT_STATUS.md` içinde P6/S5/S2-j, S2-l ve S2-g satırlarını `[x]` yaptı (PR #214, #217 ve #208 MERGED). Bu belgenin PR'ı (#288) insan incelemesi bekliyor; ajan merge etmez.
+- **Taban:** `origin/main` `64091e7` (PR #290 merge commit'i), 1 Aralık 2026 itibarıyla.
+- **Son birleşen PR:** [PR #290](https://github.com/itopall/QIT/pull/290) (`64091e7`, 1 Aralık 2026, #205) — smoke ve 108 yürütücülerinde `RLIMIT_AS` yalnız çözücü worker'a (512 MiB) uygulanır, Uvicorn'a sınır yok. Öncesinde yalnız belge PR'ları birleşti: #287, #288, #259 (Stage 1A `NO_MUTATION` karar belgesi) ve #289. Issue #213 ve #216 kapatıldı.
 - **İlişkili kayıtlar:** [Issue #66](https://github.com/itopall/QIT/issues/66), [Issue #166](https://github.com/itopall/QIT/issues/166), [Issue #195](https://github.com/itopall/QIT/issues/195), [Issue #155](https://github.com/itopall/QIT/issues/155) ve [Issue #205](https://github.com/itopall/QIT/issues/205) — hepsi **OPEN**; kapatma ayrı insan işlemidir.
 
 ### Şu ana kadar tamamlananlar (özet)
@@ -19,9 +19,9 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
   - **`lns_qaoa` (yerel CPU durum-vektörü simülatörü, QPU değil):** pilot ve üretim için `NO_GO`; yalnızca kontrollü yerel Ar-Ge için `CONDITIONAL_GO`.
 - **P6/S1–S4:** Pilot hazırlık denetimi, Adaptive LNS HTTP/Web UI entegrasyonu, HTTP üzerinden CP-SAT / Adaptive LNS karşılaştırması ve ölçek karşılaştırması tamamlandı.
 - **P6/S5/S1:** İki eksenli deterministik problem üreteci ve 8 koşuluk başlangıç doğrulaması (`qit_solver/p6_s5_generator.py`, `docs/reports/P6_S5_S1_GENERATOR_SMOKE_REPORT.md`) tamamlandı.
-- **P6/S5/S2 hazırlık hattı (hepsi `NO_RUN`, yalnız kod ve mock test):** 108 koşuluk karşılaştırma altyapısı, HTTP yürütücü, iki koşuluk smoke yürütücü ve operatör ön kontrol/onay kapısı, başlangıç tanılaması (S2-g, PR #208), smoke-only cgroup v2 adaptörü (S2-j, PR #214, Issue #213) ve transient systemd adaptörü (S2-l, PR #217, Issue #216) birleşti. Kanıt sınıfı `AGENT_REPORTED / CI_UNVERIFIED`; gerçek cgroup yazımı, `systemd-run` veya canlı HTTP smoke kanıtı yoktur.
+- **P6/S5/S2 hazırlık hattı (hepsi `NO_RUN`, yalnız kod ve mock test):** 108 koşuluk karşılaştırma altyapısı, HTTP yürütücü, iki koşuluk smoke yürütücü ve operatör ön kontrol/onay kapısı, başlangıç tanılaması (S2-g, PR #208), smoke-only cgroup v2 adaptörü (S2-j, PR #214, Issue #213) ve transient systemd adaptörü (S2-l, PR #217, Issue #216) birleşti. Kanıt sınıfı `AGENT_REPORTED / CI_UNVERIFIED`; gerçek cgroup yazımı, `systemd-run` veya canlı HTTP smoke kanıtı yoktur. **PR #290 (#205):** İlk gerçek smoke (`SERVER_STARTUP_FAILED`) yürütücünün 512 MiB'i Uvicorn'a uygulamasından kaynaklanıyordu (OR-Tools import'u ~944 MiB sanal adres ister, `AGENT_REPORTED`). Yürütücüler pilot ve P6/S1–S4 modeline hizalandı: worker 512 MiB, Uvicorn sınırsız (kabul edilen risk). Böylece iki koşuluk smoke 1152 MiB adayına, cgroup/systemd adaptörlerine veya Stage 1A'ya bağlı değildir; 1152 MiB `BLOCKED` kalır. Rapor: `docs/reports/P6_S5_205_WORKER_ONLY_RLIMIT_NO_RUN.md`.
 - **Issue #155 (OpenBLAS):** Eager import açıkları kapatıldı (PR #277), `MOCK_ONLY` doğrulama altyapısı ve denetim düzeltmeleri birleşti (PR #278–#280), güvenli yürütme adaptörü tasarımı ve inert veri sözleşmeleri eklendi (PR #281–#283). Gerçek dinamik doğrulama çalıştırılmadı (`NO_RUN`, `OPENBLAS_RUNTIME_RESOLUTION=NOT_RESOLVED`).
-- **Stage 1A (gerçek Ubuntu izolasyon kapısı):** Geçilmedi (`STAGE1A_NOT_PASSED / BLOCKED / NO_RETRY / NO_LIVE_GO`); geçmiş deneme tüketildi, operatör bildirimi tek başına kanıt değildir. [PR #259](https://github.com/itopall/QIT/pull/259) birleşti (`392e358`; yalnız `NO_MUTATION` karar belgesi, kapıyı geçirmez); gerçek host kanıtı yoktur.
+- **Stage 1A (gerçek Ubuntu izolasyon kapısı):** Geçilmedi (`STAGE1A_NOT_PASSED / BLOCKED / NO_RETRY / NO_LIVE_GO`); geçmiş deneme tüketildi, operatör bildirimi tek başına kanıt değildir. [PR #259](https://github.com/itopall/QIT/pull/259) birleşti (`392e358`; yalnız `NO_MUTATION` karar belgesi, kapıyı geçirmez); gerçek host kanıtı yoktur. 22 Kasım insan kararı `MAINTAIN_BLOCKED_AND_ARCHIVE` (`docs/stage1a_human_decision_record.md`); PR #290 sonrası smoke çalıştırma yolu için ön koşul değildir.
 
 ## 2. Güncel Pilot Durumu
 
@@ -33,7 +33,7 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 3. Sıradaki Somut Adım
 
-1. İnsan operatör bu devir belgesinin PR'ını ([PR #288](https://github.com/itopall/QIT/pull/288)) inceler ve merge eder (ajan merge etmez).
-2. P6/S5/S2 108 koşuluk gerçek deney ve iki koşuluk gerçek HTTP smoke **başlatılmaz** (`108_RUN_NO_GO`); bunlar için ayrı insan onayı (`AWAITING_HUMAN_APPROVAL`) ve ayrı onay kapısı gerekir. Issue #205 bu nedenle açık kalır.
+1. İnsan operatör iki koşuluk gerçek HTTP smoke için G0 onayını verip vermeyeceğine karar verir (`docs/reports/P6_S5_S2E_OPERATOR_SMOKE_CHECKLIST_AND_APPROVAL_GATE.md`). PR #290 sonrası smoke yalnız onaylı pilot yapılandırmasını kullanır; ajan onaysız başlatmaz. PR #290 ChatGPT kod incelemesi olmadan birleşti; "sunucu sınırı bilinçli bir güvenlik tercihi miydi?" sorusu açıktır.
+2. İki koşuluk gerçek HTTP smoke onaysız **başlatılmaz**; P6/S5/S2 108 koşuluk gerçek deney smoke PASS olsa dahi ayrı kapsam, kaynak bütçesi ve insan onayı ister (`108_RUN_NO_GO`). Issue #205 gerçek smoke yapılana kadar açık kalır.
 3. Issue #155 için gerçek dinamik doğrulama ve Stage 1A için gerçek host kanıtı ayrı insan onayı gerektirir; mock sonuçları bunların yerine geçmez.
 4. Issue #66, #166 ve #195'in kapatılması ayrı insan kararıdır; üretim hazırlığı veya 128 MiB kapsamı için ayrı onay ve ayrı issue gerekir.
