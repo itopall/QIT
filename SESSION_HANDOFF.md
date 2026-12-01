@@ -1,60 +1,39 @@
 # QIT Oturum Devir Kaydı (SESSION_HANDOFF)
 
-Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan mühendisler arasında oturum ve bağlam devrini sağlamak amacıyla oluşturulan anlık durum devir belgesidir.
+Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan mühendisler arasında oturum ve bağlam devrini sağlamak amacıyla oluşturulan anlık durum devir belgesidir. Ayrıntılı madde durumu için `PROJECT_STATUS.md` kanoniktir; bu belge yalnızca devir özetidir.
 
 ---
 
 ## 1. Aktif Görev ve Kapsam
 
-- **Aktif Görev:** P6/S5/S1 — CP-SAT ve Adaptive LNS (Matched) İki Eksenli Problem Üreteci Geliştirme ve 8 Koşuluk Başlangıç Doğrulaması (Smoke).
-- **Taban:** `origin/main` `55103d2f79f52847e120c4d6f78dee79bf3997ab` (PR #194 merge commit'i).
-- **Dal (Branch):** `task/p6-s5-s1-generator-smoke` (İzole worktree: `/home/vest/QIT-worktrees/task-p6-s5-s1-generator-smoke`).
-- **İlişkili Kayıtlar:** [Issue #195](https://github.com/itopall/QIT/issues/195) — **OPEN** (P6/S5 Bilimsel Karşılaştırma Protokolü), [Issue #66](https://github.com/itopall/QIT/issues/66) — **OPEN** (Solver MVP pilot kapısı), [Issue #166](https://github.com/itopall/QIT/issues/166) — **OPEN** (P5 Hibrit Karşılaştırma).
-- **Gerçekleştirilen Geliştirmeler ve Doğrulamalar:**
-  1. **İki Eksenli Deterministik Problem Üreteci (`qit_solver/p6_s5_generator.py`):**
-     - Eksen 1: $S_{\text{instance}} \in \{101, 102\}$ problem matrislerini (maliyet, kapasite, uygunluk) deterministik olarak üretir.
-     - Eksen 2: $S_{\text{solver}} = 42$ çözücü dahili arama tohumu olarak iletilir.
-     - Aynı $(n, \text{profil}, S_{\text{instance}})$ üçlüsü birebir aynı sözlüğü ve aynı kanonik SHA-256 özetini üretir (Determinizm).
-     - Farklı tohumlar gerçekten farklı maliyet matrisleri ve uygunluk kısıtları oluşturur (Çeşitlilik).
-  2. **Matched Instance İlkesi:**
-     - Her $(n, \text{profil}, S_{\text{instance}})$ problem örneği tekil olarak üretilip dondurulur; CP-SAT ve Adaptive LNS birebir aynı girdiyi çözer.
-  3. **8 Koşuluk Karşılaştırma ve Gerçek Ağ Kanıtı (`scripts/run_p6_s5_cpsat_lns_smoke.py`):**
-     - $n=20$, 2 zorluk profili (`balanced`, `tight_constrained`), 2 instance tohumu (`101`, `102`), 2 çözücü (`cp_sat`, `adaptive_lns_matched`) $\to$ **8 koşu**.
-     - `127.0.0.1` izole tek worker Uvicorn sunucusu üzerinden gerçek TCP loopback HTTP ölçümü yapıldı.
-     - TestClient bellek-içi simülasyonu ikincil olarak ayrı ölçüldü (`testclient_latency_ms`); ağ kanıtı yerine konulmadı (R-01/R-02/R-05 güvenceleri).
-     - Sonuçlar: 8/8 %100 `VALID`, 0 timeout_crash.
-     - CP-SAT: `OPTIMAL` / `PROVEN_OPTIMAL`.
-     - Adaptive LNS: `FEASIBLE` / `NONE` (Anti-elevation güvencesi korundu).
-     - `cra_n20_tight_constrained_inst101` örneğinde CP-SAT 647.0 (optimal) bulurken LNS 648.0 bularak gerçek sezgisel arama farkını kanıtlamıştır.
-  4. **Fail-Closed Negatif Testler:**
-     - PMS problemi Adaptive LNS için 422 `UNSUPPORTED_CAPABILITY` (PASS).
-     - Küçük CRA ($n=3 \le 4$) Adaptive LNS için 422 `UNSUPPORTED_CAPABILITY` (PASS).
-  5. **Hedef ve Regresyon Testleri (`tests/test_p6_s5_generator_smoke.py`):**
-     - 27 deterministik hedefli test (27/27 PASS; S1-01 4/4 SHA eşitliği, S1-02/S1-04 sunucu başlatılamama ve kanonik dizin R-05 koruması, S1-03/S1-05 kabul kapısı, benzersiz matris ve HTTP 422 negatif kanıt doğrulaması).
-     - Tüm P6 test paketi: 86/86 PASS.
-  6. **ChatGPT İnceleme Bulguları Giderildi (S1-01, S1-02, S1-03, S1-04, S1-05):**
-     - S1-01: `P6_S5_S1_GENERATOR_SMOKE_REPORT.md` içindeki hardcoded SHA-256 değerleri kanonik üreteç/JSON/CSV özetleriyle senkronize edildi.
-     - S1-02: `scripts/run_p6_s5_cpsat_lns_smoke.py` `main()` içine sunucu başlatılamama durumunda fail-closed nonzero (1) çıkışı ve R-05 artefakt koruması eklendi.
-     - S1-03: `validate_smoke_acceptance_gate` fonksiyonu ile 8/8 VALID, 0 crash, %100 negatif test başarı kapısı fail-closed bağlandı.
-     - S1-04: `save_smoke_reports` kanonik `reports/` dizinine `force_non_network=True` dahil hiçbir non-network verinin yazılmasını kabul etmeyecek şekilde fail-closed kilitlendi (R-05).
-     - S1-05: Kabul kapısına 8 benzersiz (profil, tohum, çözücü) kombinasyon denetimi ile tam 2 ayrı PMS ve n<=4 küçük CRA için HTTP 422 `UNSUPPORTED_CAPABILITY` kanıt eşleşmesi eklendi.
-- **Kanıt ve Raporlar:**
-  - Rapor Belgesi: `docs/reports/P6_S5_S1_GENERATOR_SMOKE_REPORT.md`
-  - Veri Artefaktları: `reports/p6_s5_s1_generator_smoke.json`, `reports/p6_s5_s1_generator_smoke.csv`, `reports/p6_s5_s1_generator_smoke.md`
-  - Üreteç Modülü: `qit_solver/p6_s5_generator.py`
-  - Yürütme Betiği: `scripts/run_p6_s5_cpsat_lns_smoke.py`
-  - Test Paketi: `tests/test_p6_s5_generator_smoke.py`
+- **Aktif Görev:** Yalnızca dokümantasyon senkronizasyonu — `SESSION_HANDOFF.md` ve `PROJECT_STATUS.md` güncel duruma hizalanıyor (kod/test değişikliği yok).
+- **Taban:** `origin/main` `c4f251e` (PR #286 merge commit'i), 1 Aralık 2026 itibarıyla.
+- **Açık PR:** [PR #287](https://github.com/itopall/QIT/pull/287) — `PROJECT_STATUS.md` içinde P6/S5/S2-j, S2-l ve S2-g satırlarını `[x]` yapar (PR #214, #217 ve #208 MERGED). İnsan incelemesi bekliyor; ajan merge etmez.
+- **İlişkili kayıtlar:** [Issue #66](https://github.com/itopall/QIT/issues/66), [Issue #166](https://github.com/itopall/QIT/issues/166), [Issue #195](https://github.com/itopall/QIT/issues/195), [Issue #155](https://github.com/itopall/QIT/issues/155) ve [Issue #205](https://github.com/itopall/QIT/issues/205) — hepsi **OPEN**; kapatma ayrı insan işlemidir.
+
+### Şu ana kadar tamamlananlar (özet)
+
+- **P5 (Issue #166):** S1–S4-m ve S5-a/S5-b tamamlandı; 828 koşuluk düzeltilmiş ana deney (S4-h) ve bağımsız denetimler yapıldı. Karar raporu: `docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md`.
+  - **OR-Tools CP-SAT:** `GO` (çözücü seçimi; üretim dağıtım onayı değildir).
+  - **Adaptive LNS (Matched):** büyük ölçek/fallback için `CONDITIONAL_GO`.
+  - **`lns_qaoa` (yerel CPU durum-vektörü simülatörü, QPU değil):** pilot ve üretim için `NO_GO`; yalnızca kontrollü yerel Ar-Ge için `CONDITIONAL_GO`.
+- **P6/S1–S4:** Pilot hazırlık denetimi, Adaptive LNS HTTP/Web UI entegrasyonu, HTTP üzerinden CP-SAT / Adaptive LNS karşılaştırması ve ölçek karşılaştırması tamamlandı.
+- **P6/S5/S1:** İki eksenli deterministik problem üreteci ve 8 koşuluk başlangıç doğrulaması (`qit_solver/p6_s5_generator.py`, `docs/reports/P6_S5_S1_GENERATOR_SMOKE_REPORT.md`) tamamlandı.
+- **P6/S5/S2 hazırlık hattı (hepsi `NO_RUN`, yalnız kod ve mock test):** 108 koşuluk karşılaştırma altyapısı, HTTP yürütücü, iki koşuluk smoke yürütücü ve operatör ön kontrol/onay kapısı, başlangıç tanılaması (S2-g, PR #208), smoke-only cgroup v2 adaptörü (S2-j, PR #214, Issue #213) ve transient systemd adaptörü (S2-l, PR #217, Issue #216) birleşti. Kanıt sınıfı `AGENT_REPORTED / CI_UNVERIFIED`; gerçek cgroup yazımı, `systemd-run` veya canlı HTTP smoke kanıtı yoktur.
+- **Issue #155 (OpenBLAS):** Eager import açıkları kapatıldı (PR #277), `MOCK_ONLY` doğrulama altyapısı ve denetim düzeltmeleri birleşti (PR #278–#280), güvenli yürütme adaptörü tasarımı ve inert veri sözleşmeleri eklendi (PR #281–#283). Gerçek dinamik doğrulama çalıştırılmadı (`NO_RUN`, `OPENBLAS_RUNTIME_RESOLUTION=NOT_RESOLVED`).
+- **Stage 1A (gerçek Ubuntu izolasyon kapısı):** Geçilmedi (`STAGE1A_NOT_PASSED / BLOCKED / NO_RETRY / NO_LIVE_GO`); geçmiş deneme tüketildi, operatör bildirimi tek başına kanıt değildir. [PR #259](https://github.com/itopall/QIT/pull/259) açık/taslak; gerçek host kanıtı yoktur.
 
 ## 2. Güncel Pilot Durumu
 
 - **Kontrollü yerel pilot: `READY`.** **Üretim hazırlığı onaylanmadı**; çok kullanıcılı/uzak dağıtım ve kuantum avantajı iddiası yoktur.
 - **UAT-17:** 12 Kasım tarihli geçmiş rollback kayıt dosyasının eksikliği için proje sahibi **açık kanıt istisnası** verdi. `uat_17_rollback.log` geçmiş rollback kanıtı değildir.
 - **UAT-07:** İnsan `PASS` (`HUMAN_PASS / OPERATOR_REPORTED`) — Gantt mavi klavye odak çerçevesi görüldü.
-- **Bilinen sınırlar:** yalnız `127.0.0.1`, tek worker, 512 MiB / 30 s (120 s üst sınır), en fazla 2 alt-süreç; UAT-10 CSV kanıtı ajan oturumuna ait; UAT-14 `96 MiB → 507` worker eşlemesi düzeyinde (128 MiB / Issue #25 kapsamı genişletilmedi); bazı insan oturum artefaktları yok (`OPERATOR_REPORTED`). Ayrıntı: `PROJECT_STATE.md` «Güncel Pilot Kararı».
+- **Bilinen sınırlar:** yalnız `127.0.0.1`, tek worker, 512 MiB / 30 s (120 s üst sınır), en fazla 2 alt-süreç; 1152 MiB profili `BLOCKED`; UAT-10 CSV kanıtı ajan oturumuna ait; UAT-14 `96 MiB → 507` worker eşlemesi düzeyinde (128 MiB / Issue #25 kapsamı genişletilmedi); bazı insan oturum artefaktları yok (`OPERATOR_REPORTED`). Ayrıntı: `PROJECT_STATE.md` «Güncel Pilot Kararı».
 - Eski `CONDITIONAL` kayıtları (Issue #66 2 Kasım denetimi, P4/R3, P4/R4, #158, #162 belgeleri) **tarihsel kanıttır**.
 
 ## 3. Sıradaki Somut Adım
 
-1. İnsan operatör P6/S5/S1 PR'ını inceler ve merge eder (ajan doğrudan main'e push yapmaz, merge etmez).
-2. Issue #195, Issue #66 ve Issue #166 açık (**OPEN**) kalmaya devam eder; kapatılması ayrı insan işlemidir.
-3. Sonraki aşamaya (`P6/S5/S2` düşük bütçeli pilot) insan onayı olmadan geçilmez (`AWAITING_HUMAN_APPROVAL`).
+1. İnsan operatör [PR #287](https://github.com/itopall/QIT/pull/287)'yi inceler ve merge eder (ajan merge etmez); ardından bu devir belgesi için açılacak dokümantasyon PR'ı da aynı şekilde incelenir.
+2. P6/S5/S2 108 koşuluk gerçek deney ve iki koşuluk gerçek HTTP smoke **başlatılmaz** (`108_RUN_NO_GO`); bunlar için ayrı insan onayı (`AWAITING_HUMAN_APPROVAL`) ve ayrı onay kapısı gerekir. Issue #205 bu nedenle açık kalır.
+3. Issue #155 için gerçek dinamik doğrulama ve Stage 1A için gerçek host kanıtı ayrı insan onayı gerektirir; mock sonuçları bunların yerine geçmez.
+4. Issue #66, #166 ve #195'in kapatılması ayrı insan kararıdır; üretim hazırlığı veya 128 MiB kapsamı için ayrı onay ve ayrı issue gerekir.
