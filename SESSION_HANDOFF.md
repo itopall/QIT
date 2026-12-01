@@ -7,8 +7,9 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 ## 1. Aktif Görev ve Kapsam
 
 - **Aktif Görev:** Yalnızca dokümantasyon senkronizasyonu — `SESSION_HANDOFF.md` ve `PROJECT_STATUS.md` güncel duruma hizalanıyor (kod/test değişikliği yok).
-- **Taban:** `origin/main` `64091e7` (PR #290 merge commit'i), 1 Aralık 2026 itibarıyla.
-- **Son birleşen PR:** [PR #290](https://github.com/itopall/QIT/pull/290) (`64091e7`, 1 Aralık 2026, #205) — smoke ve 108 yürütücülerinde `RLIMIT_AS` yalnız çözücü worker'a (512 MiB) uygulanır, Uvicorn'a sınır yok. Öncesinde yalnız belge PR'ları birleşti: #287, #288, #259 (Stage 1A `NO_MUTATION` karar belgesi) ve #289. Issue #213 ve #216 kapatıldı.
+- **Taban:** `origin/main` `74e5cba` (PR #292 merge commit'i), 1 Aralık 2026 itibarıyla.
+- **Son birleşen PR:** [PR #292](https://github.com/itopall/QIT/pull/292) (`74e5cba`, 1 Aralık 2026, #205) — iki koşuluk gerçek HTTP smoke kanıt paketi, **PASS**. Öncesinde [PR #290](https://github.com/itopall/QIT/pull/290) (`64091e7`) smoke ve 108 yürütücülerinde `RLIMIT_AS`'i yalnız çözücü worker'a (512 MiB) uyguladı, Uvicorn'a sınır yok. Belge PR'ları: #287, #288, #259 (Stage 1A `NO_MUTATION` karar belgesi), #289, #291. Issue #213 ve #216 kapatıldı.
+- **Ajan rolü notu:** Proje `CLAUDE.md`'si Claude'u salt okunur inceleyici yapar. 1 Aralık oturumunda Claude, proje sahibinin yazılı teyidiyle yürütücü olarak çalıştı (PR #287–#292, merge'ler, smoke koşusu); kural değişmedi ve sonraki oturumlar için geçerlidir.
 - **İlişkili kayıtlar:** [Issue #66](https://github.com/itopall/QIT/issues/66), [Issue #166](https://github.com/itopall/QIT/issues/166), [Issue #195](https://github.com/itopall/QIT/issues/195), [Issue #155](https://github.com/itopall/QIT/issues/155) ve [Issue #205](https://github.com/itopall/QIT/issues/205) — hepsi **OPEN**; kapatma ayrı insan işlemidir.
 
 ### Şu ana kadar tamamlananlar (özet)
@@ -33,7 +34,7 @@ Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan m
 
 ## 3. Sıradaki Somut Adım
 
-1. İnsan operatör iki koşuluk gerçek HTTP smoke için G0 onayını verip vermeyeceğine karar verir (`docs/reports/P6_S5_S2E_OPERATOR_SMOKE_CHECKLIST_AND_APPROVAL_GATE.md`). PR #290 sonrası smoke yalnız onaylı pilot yapılandırmasını kullanır; ajan onaysız başlatmaz. PR #290 ChatGPT kod incelemesi olmadan birleşti; "sunucu sınırı bilinçli bir güvenlik tercihi miydi?" sorusu açıktır.
-2. İki koşuluk gerçek HTTP smoke onaysız **başlatılmaz**; P6/S5/S2 108 koşuluk gerçek deney smoke PASS olsa dahi ayrı kapsam, kaynak bütçesi ve insan onayı ister (`108_RUN_NO_GO`). Issue #205 gerçek smoke yapılana kadar açık kalır.
-3. Issue #155 için gerçek dinamik doğrulama ve Stage 1A için gerçek host kanıtı ayrı insan onayı gerektirir; mock sonuçları bunların yerine geçmez.
+1. İki koşuluk gerçek HTTP smoke **PASS** (`smoke-20261201T200609Z-e516edff`, PR #292; onay kaydı ve sonuç Issue #205 yorumunda). Kalan insan kararları: smoke sonucunun incelenmesi (`EXECUTED_AWAITING_HUMAN_REVIEW`) ve Issue #205'in kapatılması. PR #290 ChatGPT kod incelemesi olmadan birleşti; "sunucu sınırı bilinçli bir güvenlik tercihi miydi?" sorusu açıktır.
+2. P6/S5/S2 108 koşuluk gerçek deney smoke PASS'e rağmen ayrı kapsam, kaynak bütçesi ve insan onayı ister (`108_RUN_NO_GO`). Uzun yük altında ek fiziksel bellek yalıtımı gerekip gerekmediği incelenmedi.
+3. Issue #155 için gerçek dinamik doğrulama ve Stage 1A için gerçek host kanıtı ayrı insan onayı gerektirir; mock sonuçları bunların yerine geçmez. 1 Aralık'ta bir yan oturum, Stage 1A'nın bugün hiçbir çalışan yolu engellemediğini kodla gösterdi ve "kapsam dışı / arşivde kalır" kararını önerdi; #155 için 512 ve 128 MiB tanı sondaları yan oturumda koşuldu, sonuçları (yan oturum raporu, bağımsız doğrulanmadı) henüz repoya veya Issue #155'e işlenmedi.
 4. Issue #66, #166 ve #195'in kapatılması ayrı insan kararıdır; üretim hazırlığı veya 128 MiB kapsamı için ayrı onay ve ayrı issue gerekir.
