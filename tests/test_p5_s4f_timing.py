@@ -16,8 +16,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import subprocess
-import time
-import pytest
 
 from qit_solver.decomposition import (
     run_adaptive_decomposition_harness,
@@ -31,15 +29,18 @@ import qit_solver.p5_s4f_timing as s4f
 ROOT = Path(__file__).resolve().parent.parent
 
 
-@pytest.mark.wallclock
-def test_warn01_active_wall_time_control_stops_adaptive_lns():
-    """WARN-01: adaptive_lns_matched döngüsü her adım öncesi monotonic perf_counter ile aktif durur."""
+def test_warn01_active_wall_time_control_stops_adaptive_lns(fake_clock):
+    """WARN-01: adaptive_lns_matched döngüsü her adım öncesi monotonic perf_counter ile aktif durur.
+
+    CP-SAT gerçek çalışır; saat sahte, her adım 0.01 s sürer (Issue #302). 24 adım sonra
+    kalan 0.01 < tahmin 0.0115 olduğundan döngü 10000 adımı beklemeden durur.
+    """
     prob_dict = s4c.generate_scaling_instance(60, "LOW", s4f.SEED_BASE, "warn01_test")
     problem = s4c.parse_problem_dict(prob_dict)
     init_cand = s4c.construct_weak_initial_solution(problem, strategy="all_drop")
 
     # 10000 adım bütçesi verilmesine rağmen wall_budget=0.25s ile durmalıdır
-    t0 = time.perf_counter()
+    fake_clock.inject_step_delay(0.01)
     res = run_adaptive_decomposition_harness(
         problem=problem,
         initial_incumbent=dict(init_cand.assignment),
@@ -51,14 +52,13 @@ def test_warn01_active_wall_time_control_stops_adaptive_lns():
         solver_config={"time_limit": ext.LNS_SUBSOLVER_TIME_LIMIT, "num_workers": 1, "seed": s4f.SEED_BASE},
         wall_budget=0.25,
     )
-    elapsed = time.perf_counter() - t0
 
-    # 10000 adımı çalıştırmayıp ~0.25s civarında güvenli durmuş olmalı
-    assert elapsed < 1.0, f"Döngü bütçe dolunca hemen durmalı, geçen süre: {elapsed}s"
+    # 10000 adımı çalıştırmayıp 0.25 s bütçesinin içinde güvenli durmuş olmalı
+    assert res.total_wall_clock_seconds <= 0.25, f"Döngü bütçe dolunca hemen durmalı, geçen süre: {res.total_wall_clock_seconds}s"
     assert res.stopped_by_wall_budget is True
     assert res.step_budget_exhausted is False
-    assert len(res.steps) < 10000
-    assert len(res.steps) > 0
+    assert len(res.steps) == 24
+    assert res.budget_overshoot_seconds == 0.0
 
 
 def test_warn02_qaoa_step_cap_removed_and_runs_full_budget():

@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import time
 import pytest
 
 from qit_solver.decomposition import (
@@ -40,13 +39,13 @@ def _build_test_problem(n: int = 60, seed: int = 20261200):
     return problem, init_cand
 
 
-@pytest.mark.wallclock
-def test_qaoa_conservative_guard_stops_before_overshoot():
+def test_qaoa_conservative_guard_stops_before_overshoot(fake_clock):
     """lns_qaoa döngüsü, kalan süre muhafazakâr adım tahmininden az olduğunda yeni adıma başlamadan durur."""
     problem, init_cand = _build_test_problem(n=60)
 
-    # 3.0s bütçe ve muhafazakâr durdurma koruması devrede
-    t0 = time.perf_counter()
+    # 3.0s bütçe (sahte saat) ve muhafazakâr durdurma koruması devrede. QAOA gerçek çalışır,
+    # her adım sahte saatte 0.25 s sürer: 11 adım sonra kalan 0.25 < tahmin 0.2875.
+    fake_clock.inject_step_delay(0.25)
     res = run_decomposition_harness(
         problem=problem,
         initial_incumbent=dict(init_cand.assignment),
@@ -59,20 +58,18 @@ def test_qaoa_conservative_guard_stops_before_overshoot():
         conservative_step_guard=True,
         safety_margin=1.15,
     )
-    elapsed = time.perf_counter() - t0
 
-    # Adım atılmış olmalı
-    assert len(res.steps) >= 1
+    assert len(res.steps) == 11
     # Güvenli durdurma tetiklenmiş olmalı
     assert res.stopped_by_wall_budget is True
     assert res.stopped_by_conservative_guard is True
-    assert res.last_step_estimate_seconds > 0.0
+    assert res.last_step_estimate_seconds == pytest.approx(0.2875)
 
-    # Bütçe aşımı sıfır olmalı (veya adım içi varyasyon olsa dahi mikrosaniye seviyesinde kalmalı)
-    assert res.budget_overshoot_seconds <= 0.05, (
-        f"Muhafazakâr koruma ile bütçe aşımı minimal olmalı, ölçülen aşım: {res.budget_overshoot_seconds}s"
+    # Bütçe aşımı sıfır olmalı
+    assert res.budget_overshoot_seconds == 0.0, (
+        f"Muhafazakâr koruma ile bütçe aşımı olmamalı, ölçülen aşım: {res.budget_overshoot_seconds}s"
     )
-    assert res.total_wall_clock_seconds <= 3.05
+    assert res.total_wall_clock_seconds == pytest.approx(2.75)
 
     # Çözüm geçerli olmalı
     cand = CandidateAssignment(
@@ -86,8 +83,7 @@ def test_qaoa_conservative_guard_stops_before_overshoot():
     assert rep.validation_status == "VALID"
 
 
-@pytest.mark.wallclock
-def test_qaoa_overshoot_comparison_with_and_without_guard():
+def test_qaoa_overshoot_comparison_with_and_without_guard(fake_clock):
     """Korumasız (guard=False) vs Korumalı (guard=True) QAOA bütçe aşımı doğrudan karşılaştırılır.
 
     WARN-04 Düzeltmesi: CPU jitter dalgalanmalarından etkilenmemek için deterministik
@@ -96,43 +92,39 @@ def test_qaoa_overshoot_comparison_with_and_without_guard():
     """
     problem, init_cand = _build_test_problem(n=60, seed=20261205)
 
-    from unittest.mock import patch
-    import qit_solver.decomposition as decomp
+    # Deterministik adım süresi enjeksiyonu: sahte saatte her adım tam 0.05 s
+    fake_clock.inject_step_delay(0.05)
 
-    # Deterministik adım süresi enjeksiyonu (her adım en az 0.05s)
-    orig_extract = decomp.extract_neighborhood
-    with patch(
-        "qit_solver.decomposition.extract_neighborhood",
-        side_effect=lambda *a, **k: (time.sleep(0.05), orig_extract(*a, **k))[1],
-    ):
-        # 1. Korumasız çalıştırma: elapsed < budget olduğu sürece son adıma da başlar ve son adım simülasyonu bütçeyi aşar
-        res_no_guard = run_decomposition_harness(
-            problem=problem,
-            initial_incumbent=dict(init_cand.assignment),
-            solver_type="enumeration",
-            policy=ext.LNS_QAOA_POLICY,
-            budget=10,
-            seed=20261205,
-            wall_budget=0.08,
-            conservative_step_guard=False,
-        )
+    # 1. Korumasız çalıştırma: elapsed < budget olduğu sürece 2. adıma da başlar ve 0.10 s'de biter
+    res_no_guard = run_decomposition_harness(
+        problem=problem,
+        initial_incumbent=dict(init_cand.assignment),
+        solver_type="enumeration",
+        policy=ext.LNS_QAOA_POLICY,
+        budget=10,
+        seed=20261205,
+        wall_budget=0.08,
+        conservative_step_guard=False,
+    )
 
-        # 2. Korumalı çalıştırma: Geçmiş adım süresi (~0.05s) * 1.15 = ~0.0575s > kalan bütçe (~0.03s), 2. adıma başlamaz
-        res_with_guard = run_decomposition_harness(
-            problem=problem,
-            initial_incumbent=dict(init_cand.assignment),
-            solver_type="enumeration",
-            policy=ext.LNS_QAOA_POLICY,
-            budget=10,
-            seed=20261205,
-            wall_budget=0.08,
-            conservative_step_guard=True,
-            safety_margin=1.15,
-        )
+    # 2. Korumalı çalıştırma: adım süresi 0.05s * 1.15 = 0.0575s > kalan bütçe 0.03s, 2. adıma başlamaz
+    res_with_guard = run_decomposition_harness(
+        problem=problem,
+        initial_incumbent=dict(init_cand.assignment),
+        solver_type="enumeration",
+        policy=ext.LNS_QAOA_POLICY,
+        budget=10,
+        seed=20261205,
+        wall_budget=0.08,
+        conservative_step_guard=True,
+        safety_margin=1.15,
+    )
 
     # Doğrulama 1: Bütçe aşılmaması ve karşılaştırma
-    assert res_with_guard.budget_overshoot_seconds <= 0.01
-    assert res_no_guard.budget_overshoot_seconds > 0.01
+    assert len(res_no_guard.steps) == 2
+    assert len(res_with_guard.steps) == 1
+    assert res_with_guard.budget_overshoot_seconds == 0.0
+    assert res_no_guard.budget_overshoot_seconds == pytest.approx(0.02)
     assert res_with_guard.budget_overshoot_seconds < res_no_guard.budget_overshoot_seconds
 
     # Doğrulama 2: Guard tetiklenmesi ayrımı
@@ -140,11 +132,15 @@ def test_qaoa_overshoot_comparison_with_and_without_guard():
     assert res_no_guard.stopped_by_conservative_guard is False
 
 
-@pytest.mark.wallclock
-def test_adaptive_lns_matched_conservative_guard():
-    """adaptive_lns_matched için de muhafazakâr koruma hatasız çalışır ve bütçe sınırına tam uyar."""
+def test_adaptive_lns_matched_conservative_guard(fake_clock):
+    """adaptive_lns_matched için de muhafazakâr koruma hatasız çalışır ve bütçe sınırına tam uyar.
+
+    CP-SAT gerçek çalışır; her adım sahte saatte 0.01 s sürer. 99 adım sonra kalan
+    0.01 < tahmin 0.0115 olduğundan guard 100. adımı başlatmaz.
+    """
     problem, init_cand = _build_test_problem(n=60)
 
+    fake_clock.inject_step_delay(0.01)
     res = run_adaptive_decomposition_harness(
         problem=problem,
         initial_incumbent=dict(init_cand.assignment),
@@ -160,8 +156,9 @@ def test_adaptive_lns_matched_conservative_guard():
     )
 
     assert res.stopped_by_wall_budget is True
-    assert res.budget_overshoot_seconds < 0.01, f"Adaptive LNS aşımı: {res.budget_overshoot_seconds}s"
-    assert len(res.steps) > 50
+    assert res.stopped_by_conservative_guard is True
+    assert res.budget_overshoot_seconds == 0.0, f"Adaptive LNS aşımı: {res.budget_overshoot_seconds}s"
+    assert len(res.steps) == 99
 
 
 def test_telemetry_separation_proc_wall_solve_seconds_startup_overhead():
@@ -238,36 +235,48 @@ def test_wall_budget_none_backward_compatibility():
     assert len(res.steps) == 3
 
 
-@pytest.mark.wallclock
-def test_deterministic_3s_and_10s_budget_smoke():
-    """3s ve 10s bütçelerinde lns_qaoa deterministik çalışır ve geçerli sonuç üretir."""
+@pytest.mark.parametrize(
+    "budget, step_seconds, expected_steps, expected_total",
+    [
+        # 3 s: 11 adım sonra kalan 0.25 < tahmin 0.2875
+        (3.0, 0.25, 11, 2.75),
+        # 10 s: 9 adım sonra kalan 1.0 < tahmin 1.15
+        (10.0, 1.0, 9, 9.0),
+    ],
+)
+def test_deterministic_3s_and_10s_budget_smoke(fake_clock, budget, step_seconds, expected_steps, expected_total):
+    """3s ve 10s bütçelerinde lns_qaoa deterministik çalışır ve geçerli sonuç üretir.
+
+    QAOA gerçek çalışır; bütçe ve adım süreleri sahte saattedir (Issue #302).
+    """
     problem, init_cand = _build_test_problem(n=60, seed=20261210)
 
-    for budget in (3.0, 10.0):
-        res = run_decomposition_harness(
-            problem=problem,
-            initial_incumbent=dict(init_cand.assignment),
-            solver_type="qaoa",
-            policy=ext.LNS_QAOA_POLICY,
-            budget=500,
-            seed=20261210,
-            solver_config={"seed": 20261210},
-            wall_budget=budget,
-            conservative_step_guard=True,
-            safety_margin=1.15,
-        )
+    fake_clock.inject_step_delay(step_seconds)
+    res = run_decomposition_harness(
+        problem=problem,
+        initial_incumbent=dict(init_cand.assignment),
+        solver_type="qaoa",
+        policy=ext.LNS_QAOA_POLICY,
+        budget=500,
+        seed=20261210,
+        solver_config={"seed": 20261210},
+        wall_budget=budget,
+        conservative_step_guard=True,
+        safety_margin=1.15,
+    )
 
-        assert res.stopped_by_wall_budget is True
-        assert res.stopped_by_conservative_guard is True
-        assert res.budget_overshoot_seconds <= 0.05
-        assert len(res.steps) >= 1
+    assert res.stopped_by_wall_budget is True
+    assert res.stopped_by_conservative_guard is True
+    assert res.budget_overshoot_seconds == 0.0
+    assert len(res.steps) == expected_steps
+    assert res.total_wall_clock_seconds == pytest.approx(expected_total)
 
-        cand = CandidateAssignment(
-            assignment=dict(res.final_assignment),
-            solver_reported_objective=res.final_objective,
-            solver_id="lns_qaoa",
-            solver_status="FEASIBLE",
-        )
-        rep = validate_candidate_solution(problem, cand)
-        assert rep.validation_status == "VALID"
-        assert rep.is_feasible is True
+    cand = CandidateAssignment(
+        assignment=dict(res.final_assignment),
+        solver_reported_objective=res.final_objective,
+        solver_id="lns_qaoa",
+        solver_status="FEASIBLE",
+    )
+    rep = validate_candidate_solution(problem, cand)
+    assert rep.validation_status == "VALID"
+    assert rep.is_feasible is True
