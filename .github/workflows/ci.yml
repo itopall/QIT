@@ -39,19 +39,17 @@ jobs:
       # Python düzeyinde os.fstat çağırır; tests/test_p6_s5_jeepney_wire_compat.py'nin
       # autouse koruması os.fstat'ı engellediği için kurulumda ERROR verir.
       - run: python -m pip install -r requirements.txt "pytest==6.2.5"
-      # P5 gerçek duvar saati testleri paylaşımlı runner CPU'sunda kararsızdır: run
-      # 46747923682'de QAOA bütçe aşımı 0.156 s (eşik 0.05 s), önceki koşuda geçti.
-      # Bunlar P5 süre koruması iddiasını sınar; eşik gevşetilmez, yalnız CI'da hariç
-      # tutulur ve yerelde çalışmaya devam eder (bulgu: Issue #166).
-      - name: Hızlı paket (HTTP/Uvicorn, tarayıcı e2e ve P5 duvar saati testleri hariç)
+      # `wallclock` işaretli testler gerçek duvar saati veya işlem hızı eşiğine bağlıdır
+      # (pytest.ini). Run 46747923682'deki QAOA bütçe aşımı (0.156 s > 0.05 s) dar bir
+      # yavaşlık bandında (yaklaşık 1.14–1.20×) yeniden üretildi; eşik gevşetilmez, bu
+      # testler yalnız CI'da hariç tutulur ve yerelde çalışır. P5 dosyalarının saatten
+      # bağımsız testleri CI'da çalışır (Issue #302).
+      - name: Hızlı paket (HTTP/Uvicorn, tarayıcı e2e ve wallclock testleri hariç)
         run: >
           python -m pytest -q -x
           --ignore=tests/test_p2a_s3_browser_e2e.py
           --ignore=tests/test_p2b_s2_whatif_behavior_e2e.py
-          --ignore=tests/test_p5_s4f_timing.py
-          --ignore=tests/test_p5_s4j_timing_guard.py
-          --ignore=tests/test_p5_s4l_guard_fixes.py
-          --ignore=tests/test_p5_s4m_final_audit.py
+          -m "not wallclock"
           -k "not http_success_paths"
 
   pytest-full:
@@ -66,10 +64,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
       - run: python -m pip install -r requirements.txt "pytest==6.2.5"   # yukarıdaki pytest-fast notuna bakın
-      - name: Tam paket (P5 duvar saati testleri hariç; yukarıdaki nota bakın)
+      - name: Tam paket (wallclock testleri hariç; yukarıdaki nota bakın)
         run: >
           python -m pytest -q
-          --ignore=tests/test_p5_s4f_timing.py
-          --ignore=tests/test_p5_s4j_timing_guard.py
-          --ignore=tests/test_p5_s4l_guard_fixes.py
-          --ignore=tests/test_p5_s4m_final_audit.py
+          -m "not wallclock"

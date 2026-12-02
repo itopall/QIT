@@ -31,6 +31,7 @@ import qit_solver.p5_s4f_timing as s4f
 ROOT = Path(__file__).resolve().parent.parent
 
 
+@pytest.mark.wallclock
 def test_warn01_active_wall_time_control_stops_adaptive_lns():
     """WARN-01: adaptive_lns_matched döngüsü her adım öncesi monotonic perf_counter ile aktif durur."""
     prob_dict = s4c.generate_scaling_instance(60, "LOW", s4f.SEED_BASE, "warn01_test")
