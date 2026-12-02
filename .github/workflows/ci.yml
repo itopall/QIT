@@ -46,7 +46,7 @@ jobs:
       # enjeksiyonuyla deterministiktir ve CI'da çalışır; eşikler gevşetilmedi (Issue #302).
       - name: Hızlı paket (HTTP/Uvicorn, tarayıcı e2e ve wallclock testleri hariç)
         run: >
-          python -m pytest -q -x
+          python -m pytest -q -x -rs
           --ignore=tests/test_p2a_s3_browser_e2e.py
           --ignore=tests/test_p2b_s2_whatif_behavior_e2e.py
           -m "not wallclock"
@@ -66,5 +66,5 @@ jobs:
       - run: python -m pip install -r requirements.txt "pytest==6.2.5"   # yukarıdaki pytest-fast notuna bakın
       - name: Tam paket (wallclock testleri hariç; yukarıdaki nota bakın)
         run: >
-          python -m pytest -q
+          python -m pytest -q -rs
           -m "not wallclock"
