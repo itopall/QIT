@@ -162,6 +162,32 @@ def test_cpsat_optimal_vs_feasible_classes():
     assert res["records"][1]["smoke_result"] == "PASS"
 
 
+# --- optimum_claim kayıtlardan türetilir (#328) -----------------------------
+def test_optimum_claim_reflects_proven_cpsat_only():
+    res, _ = run_mock(GOOD)
+    claim = res["optimum_claim"]
+    assert claim.startswith(f"{CPSAT} PROVEN_OPTIMAL cost=201.0")
+    assert "INSTANCE_ONLY" in claim and smoke.SMOKE_PROBLEM_ID in claim
+    assert f"{LNS} PROVEN_OPTIMAL" not in claim
+
+
+def test_optimum_claim_none_when_cpsat_feasible():
+    feas = {**GOOD, CPSAT: (200, ok_body(CPSAT, "FEASIBLE", "NONE", 205.0), 3.0, False, None)}
+    res, _ = run_mock(feas)
+    assert res["optimum_claim"].startswith("none (")
+
+
+def test_optimum_claim_ignores_lns_anti_elevation():
+    res, _ = run_mock({**GOOD, LNS: (200, ok_body(LNS, "OPTIMAL", "PROVEN_OPTIMAL"), 3.0, False, None)})
+    assert f"{LNS} PROVEN_OPTIMAL" not in res["optimum_claim"]
+
+
+def test_optimum_claim_none_when_cpsat_invalid():
+    bad = {**GOOD, CPSAT: (200, ok_body(CPSAT, val="INVALID"), 3.0, False, None)}
+    res, _ = run_mock(bad)
+    assert res["optimum_claim"].startswith("none (")
+
+
 @pytest.mark.parametrize("status,proof", [("OPTIMAL", "NONE"), ("FEASIBLE", "PROVEN_OPTIMAL")])
 def test_cpsat_inconsistent_proof_fails(status, proof):
     res, rec = run_mock({**GOOD, CPSAT: (200, ok_body(CPSAT, status, proof), 3.0, False, None)})
