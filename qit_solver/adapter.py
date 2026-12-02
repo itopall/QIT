@@ -418,6 +418,31 @@ class CPSATSolverAdapter(SolverAdapter):
         return solve_cp_sat(problem, config=config)
 
 
+ADAPTIVE_LNS_STOP_STEP_BUDGET = "STEP_BUDGET"
+ADAPTIVE_LNS_STOP_WALL_BUDGET = "WALL_BUDGET"
+ADAPTIVE_LNS_STOP_CONSERVATIVE_GUARD = "CONSERVATIVE_GUARD"
+
+
+def adaptive_lns_stop_reason(result: Any) -> str:
+    """Derive why an adaptive LNS campaign stopped from its result flags.
+
+    STEP_BUDGET means the step budget ran out before the wall budget (issue #330);
+    CONSERVATIVE_GUARD means the next step was predicted not to fit in the remaining wall budget.
+    Inconsistent or missing flags raise instead of guessing.
+    """
+    step = bool(getattr(result, "step_budget_exhausted", False))
+    wall = bool(getattr(result, "stopped_by_wall_budget", False))
+    guard = bool(getattr(result, "stopped_by_conservative_guard", False))
+    if step and not wall and not guard:
+        return ADAPTIVE_LNS_STOP_STEP_BUDGET
+    if wall and not step:
+        return ADAPTIVE_LNS_STOP_CONSERVATIVE_GUARD if guard else ADAPTIVE_LNS_STOP_WALL_BUDGET
+    raise ValueError(
+        f"Inconsistent adaptive LNS stop flags: step_budget_exhausted={step}, "
+        f"stopped_by_wall_budget={wall}, stopped_by_conservative_guard={guard}"
+    )
+
+
 class AdaptiveLNSAdapter(SolverAdapter):
     """Adapter wrapping Google OR-Tools CP-SAT powered Adaptive LNS (Matched)."""
 
@@ -471,7 +496,12 @@ class AdaptiveLNSAdapter(SolverAdapter):
 
         cfg = dict(config or {})
         mode = cfg.get("mode", DEFAULT_ADAPTIVE_LNS_MODE)
-        base_policy = cfg.get("base_policy", DEFAULT_ADAPTIVE_LNS_POLICY)
+        # The API accepts both `policy` and `base_policy`; `policy` used to be ignored silently (issue #330).
+        if "policy" in cfg and "base_policy" in cfg and cfg["policy"] != cfg["base_policy"]:
+            raise ValueError(
+                f"Conflicting Adaptive LNS policy keys: policy={cfg['policy']!r}, base_policy={cfg['base_policy']!r}"
+            )
+        base_policy = cfg.get("base_policy", cfg.get("policy", DEFAULT_ADAPTIVE_LNS_POLICY))
         seed = cfg.get("seed", cfg.get("random_seed", DEFAULT_ADAPTIVE_LNS_SEED))
         wall_budget = cfg.get("time_limit", DEFAULT_ADAPTIVE_LNS_TIME_LIMIT)
         if wall_budget is not None:
@@ -519,6 +549,11 @@ class AdaptiveLNSAdapter(SolverAdapter):
                 "moves_accepted": res.moves_accepted,
                 "moves_rejected": res.moves_rejected,
                 "stopped_by_wall_budget": res.stopped_by_wall_budget,
+                "stopped_by_conservative_guard": res.stopped_by_conservative_guard,
+                "step_budget_exhausted": res.step_budget_exhausted,
+                "stop_reason": adaptive_lns_stop_reason(res),
+                "step_budget": budget,
+                "wall_budget_seconds": wall_budget,
                 "total_wall_clock_seconds": res.total_wall_clock_seconds,
                 "mode": mode,
                 "base_policy": base_policy,
