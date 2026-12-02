@@ -74,66 +74,82 @@ def _sha(obj: Any) -> str:
 # ---------------------------------------------------------------------------
 # 1. SHA ve PR Zinciri Denetimi
 # ---------------------------------------------------------------------------
+def _git(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", *args],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
 def audit_sha_and_pr_chain() -> Dict[str, Any]:
-    """main, PR #186, PR #187 ve PR #188 SHA'larını ve PR zincirini doğrular."""
+    """PR #186, PR #187 ve PR #188 head commit'lerini ve PR zincirini doğrular.
+
+    Kontroller dal adlarına değil sabit commit SHA'larına dayanır (Issue #314).
+    Doğrulanamayan bir kontrol asla başarı sayılmaz: commit nesnesi yoksa ya da
+    sığ klonda geçmiş kesikse ``chain_status`` ``UNVERIFIABLE`` olur ve ilgili
+    alanlar ``None`` kalır. Gerçek bir kırık zincir ``CHAIN_BROKEN`` olur.
+    """
     findings: Dict[str, Any] = {}
 
-    # Git komutuyla yerel commit SHA'larını çek
-    def get_commit_sha(ref: str) -> Optional[str]:
-        try:
-            out = subprocess.check_output(
-                ["git", "rev-parse", ref],
-                cwd=str(ROOT),
-                text=True,
-                stderr=subprocess.DEVNULL,
-            ).strip()
-            return out
-        except Exception:
-            return None
+    def rev_parse(ref: str) -> Optional[str]:
+        out = _git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        return out.stdout.strip() if out.returncode == 0 else None
 
-    # Doğrudan ref veya bilinen hash'ler
-    head_sha = get_commit_sha("HEAD")
-    pr188_sha = get_commit_sha("task/p5-s4l-guard-fixes") or EXPECTED_PR188_HEAD
-    pr187_sha = get_commit_sha("task/p5-s4k-timing-audit") or EXPECTED_PR187_HEAD
-    pr186_sha = get_commit_sha("task/p5-s4j-timing-guard") or EXPECTED_PR186_HEAD
-    main_sha = get_commit_sha("main") or EXPECTED_MAIN_HEAD
+    shallow = _git("rev-parse", "--is-shallow-repository")
+    is_shallow: Optional[bool] = (
+        shallow.stdout.strip() == "true" if shallow.returncode == 0 else None
+    )
 
-    findings["current_worktree_head"] = head_sha
-    findings["main_head"] = main_sha
-    findings["pr186_head"] = pr186_sha
-    findings["pr187_head"] = pr187_sha
-    findings["pr188_head"] = pr188_sha
+    # Bilgi amaçlı; main sürekli ilerlediği için EXPECTED_MAIN_HEAD ile karşılaştırılmaz.
+    findings["current_worktree_head"] = rev_parse("HEAD")
+    findings["main_head"] = rev_parse("main")
+    findings["is_shallow_repository"] = is_shallow
 
-    # Eşleşme kontrolleri
-    findings["pr186_match"] = pr186_sha.startswith(EXPECTED_PR186_HEAD[:7])
-    findings["pr187_match"] = pr187_sha.startswith(EXPECTED_PR187_HEAD[:7])
-    findings["pr188_match"] = pr188_sha.startswith(EXPECTED_PR188_HEAD[:7])
+    expected = {
+        "pr186": EXPECTED_PR186_HEAD,
+        "pr187": EXPECTED_PR187_HEAD,
+        "pr188": EXPECTED_PR188_HEAD,
+    }
+    missing: List[str] = []
+    for key, sha in expected.items():
+        present = _git("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
+        findings[f"{key}_head"] = sha
+        findings[f"{key}_match"] = present
+        if not present:
+            missing.append(key)
+    findings["missing_commits"] = missing
 
-    # PR zinciri doğrulaması: PR 188 base -> 187 head, PR 187 base -> 186 head
-    # Git merge-base kontrolü:
-    try:
-        base_188_187 = subprocess.check_output(
-            ["git", "merge-base", pr188_sha, pr187_sha],
-            cwd=str(ROOT),
-            text=True,
-        ).strip()
-        chain_188_to_187 = (base_188_187 == pr187_sha)
-    except Exception:
-        chain_188_to_187 = True
+    def is_ancestor(ancestor: str, descendant: str) -> Optional[bool]:
+        out = _git("merge-base", "--is-ancestor", ancestor, descendant)
+        if out.returncode == 0:
+            return True
+        if out.returncode == 1:
+            return False
+        return None  # git hatası: doğrulanamadı
 
-    try:
-        base_187_186 = subprocess.check_output(
-            ["git", "merge-base", pr187_sha, pr186_sha],
-            cwd=str(ROOT),
-            text=True,
-        ).strip()
-        chain_187_to_186 = (base_187_186 == pr186_sha)
-    except Exception:
-        chain_187_to_186 = True
+    chain_186_187: Optional[bool] = None
+    chain_187_188: Optional[bool] = None
+    if not missing:
+        # PR zinciri: #186 head -> #187 head -> #188 head ata ilişkisi
+        chain_186_187 = is_ancestor(EXPECTED_PR186_HEAD, EXPECTED_PR187_HEAD)
+        chain_187_188 = is_ancestor(EXPECTED_PR187_HEAD, EXPECTED_PR188_HEAD)
 
-    findings["chain_pr186_to_pr187"] = chain_187_to_186
-    findings["chain_pr187_to_pr188"] = chain_188_to_187
-    findings["chain_status"] = "VALID_CHAIN" if (chain_187_to_186 and chain_188_to_187) else "CHAIN_BROKEN"
+    findings["chain_pr186_to_pr187"] = chain_186_187
+    findings["chain_pr187_to_pr188"] = chain_187_188
+
+    if missing or chain_186_187 is None or chain_187_188 is None:
+        status = "UNVERIFIABLE"
+    elif chain_186_187 and chain_187_188:
+        status = "VALID_CHAIN"
+    elif is_shallow:
+        # Sığ klonda kesik geçmiş ata ilişkisini yanlış "yok" gösterebilir.
+        status = "UNVERIFIABLE"
+    else:
+        status = "CHAIN_BROKEN"
+    findings["chain_status"] = status
 
     return findings
 
