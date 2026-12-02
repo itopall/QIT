@@ -3,7 +3,7 @@
 - **Issue:** #335 (önceki: #330, ön koşul: #334)
 - **Tarih:** 2026-12-02
 - **Taslak tabanı:** `origin/main` `78804ae` (PR #333 sonrası). Mühür anında test edilen kodun SHA'sı buraya yazılır (§8).
-- **Durum:** `DRAFT / NOT_SEALED / NO_REAL_RUN`. Bu belge çalıştırma yetkisi vermez. §0'daki kararlar verilmeden ve §8 kapıları geçilmeden mühürlenmez.
+- **Durum:** `DRAFT / NOT_SEALED / NO_REAL_RUN`. Bu belge çalıştırma yetkisi vermez. §0'daki K1–K6 kararları onaylandı (2026-12-02); belge §8 kapıları geçilmeden mühürlenmez.
 - **Koşucu:** `scripts/run_p6_s5_335_lns_wall_binding.py`. Testler: `tests/test_p6_s5_335_lns_wall_binding.py` (yalnız enjekte HTTP; gerçek çözücü çalışmaz).
 - **Önceki deney:** P6/S5/S2 108 koşu, `docs/reports/P6_S5_S2_108_RUN_PROTOCOL.md` ve `docs/reports/P6_S5_S2_108_RESULT_AND_CLAIM_AUDIT.md`. O deneyin `NOT_SUPPORTED` sonucu, koşucusu ve raporları **değişmez**; bu belge onlara geriye dönük hiçbir şey eklemez.
 
@@ -11,17 +11,19 @@
 
 ## 0. Proje sahibinin kararı gereken noktalar
 
-Taslak her madde için bir öneri içerir. Öneriler mühürden önce onaylanır ya da değiştirilir.
+Taslak her madde için bir öneri içerir.
 
-| # | Karar | Öneri (taslakta uygulanan) | Seçenekler |
-|---|---|---|---|
-| K1 | LNS adım bütçesi | **Üst sınır 1 000 000** (§3.3) | (a) 1 000 000 · (b) adapter varsayılanı 5000 · (c) başka bir değer |
-| K2 | Örnek kümesi | **Yeni ve ayrık tohumlar 104, 105, 106** (§3.1) | (a) 104–106 · (b) 101–103 yeniden (önerilmez, §6) |
-| K3 | Çözücü tohum ekseni | **42 ve 52 korunur; LNS için "tekrar" olarak okunur** (§3.5) | (a) koru · (b) LNS'i tek tohumla koş · (c) politika değiştir (#336 alanı) |
-| K4 | Non-inferiority marjı | **%1 (108 ile aynı)** (§3.4) | (a) %1 · (b) başka bir marj |
-| K5 | #336 (komşuluk havuzu yenileme) ile sıra | **Bu deney #336'nın davranış değişikliğinden önce koşar** (§6) | (a) önce bu deney · (b) #336 sonrası; iddia "havuz yenilemeli LNS" olur |
-| K6 | Ek kol: aynı örneklerde LNS `budget=50` | **Eklenmez** (§3.9) | (a) ekleme · (b) betimleyici üçüncü kol olarak ekle (+54 koşu, koşucu değişir) |
-| K7 | Çalıştırma | **Ayrı ve açık onay** (§8, adım 5) | — |
+**Onay:** Proje sahibi 2026-12-02'de sohbette K1–K6 önerilerinin tamamını olduğu gibi kabul etti ("Önerileri onayla"). Bu kararlar koşudan sonra değiştirilemez. K7 (çalıştırma) bu onayın kapsamında değildir ve ayrı onay bekler.
+
+| # | Karar | Seçilen | Değerlendirilen seçenekler | Durum |
+|---|---|---|---|---|
+| K1 | LNS adım bütçesi | **Üst sınır 1 000 000** (§3.3) | (a) 1 000 000 · (b) adapter varsayılanı 5000 · (c) başka bir değer | onaylandı |
+| K2 | Örnek kümesi | **Yeni ve ayrık tohumlar 104, 105, 106** (§3.1) | (a) 104–106 · (b) 101–103 yeniden (önerilmez, §6) | onaylandı |
+| K3 | Çözücü tohum ekseni | **42 ve 52 korunur; LNS için "tekrar" olarak okunur** (§3.5) | (a) koru · (b) LNS'i tek tohumla koş · (c) politika değiştir (#336 alanı) | onaylandı |
+| K4 | Non-inferiority marjı | **%1 (108 ile aynı)** (§3.4) | (a) %1 · (b) başka bir marj | onaylandı |
+| K5 | #336 (komşuluk havuzu yenileme) ile sıra | **Bu deney #336'nın davranış değişikliğinden önce koşar** (§6) | (a) önce bu deney · (b) #336 sonrası; iddia "havuz yenilemeli LNS" olur | onaylandı |
+| K6 | Ek kol: aynı örneklerde LNS `budget=50` | **Eklenmez** (§3.9) | (a) ekleme · (b) betimleyici üçüncü kol olarak ekle (+54 koşu, koşucu değişir) | onaylandı |
+| K7 | Çalıştırma | **Ayrı ve açık onay** (§8, adım 5) | — | bekliyor |
 
 ## 1. İddia
 
@@ -107,7 +109,7 @@ Her örnek *i* için, 108 koşuyla aynı tanım:
 `gap_i = (mean_seed(cost_LNS,i) − mean_seed(cost_CPSAT,i)) / mean_seed(cost_CPSAT,i)`
 
 - Maliyetler yalnız `validation_status == VALID` ise sayılır. Pozitif `gap_i`, LNS'in daha kötü olduğunu gösterir.
-- **Eşik:** non-inferiority marjı %1. Ortalama `gap` için üst 95% sınır ≤ 0.01 ise `SUPPORTED`, değilse `NOT_SUPPORTED`. Marj mühürden önce onaylanır, koşudan sonra değişmez.
+- **Eşik:** non-inferiority marjı %1. Ortalama `gap` için üst 95% sınır ≤ 0.01 ise `SUPPORTED`, değilse `NOT_SUPPORTED`. Marj 2026-12-02'de onaylandı (K4); koşudan sonra değişmez.
 - Hesap, değiştirilmeden `scripts/analyze_p6_s5_s2_108_primary.py` ile yapılır: `python3 scripts/analyze_p6_s5_s2_108_primary.py reports/p6_s5_335/<run_id>/p6_s5_335_benchmark.json`.
 
 ### 3.5 Belirsizlik ve tohum ekseni (K3)
@@ -195,8 +197,8 @@ RSS ölçülmez (`NOT_MEASURED`).
 
 ## 8. Onay kapısı ve yürütme adımları
 
-1. §0'daki K1–K6 kararları (proje sahibi).
-2. #334'ün birleşmesi; gerekiyorsa `extract_lns_stop_evidence` güncellemesi ve odak testleri.
+1. §0'daki K1–K6 kararları (proje sahibi): **tamam** (2026-12-02, "Önerileri onayla").
+2. #334'ün birleşmesi (taslak PR #337); gerekiyorsa `extract_lns_stop_evidence` güncellemesi ve odak testleri.
 3. Bu protokolün PR ile birleşmesi: ön kayıt mühürlenir, "Test edilen kod" SHA'sı yazılır.
 4. Temiz worktree ön kontrolleri: `git status --porcelain` 0 satır, HEAD mühür SHA'sı, `--dry-run` 27 SHA eşleşmesi.
 5. **Ayrı ve açık çalıştırma onayı (K7).** Ardından:
