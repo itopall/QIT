@@ -529,6 +529,12 @@ def _adaptive_lns_config(value: Any) -> dict[str, Any]:
                     f"adaptive_lns.{p_key} must be one of {sorted(allowed_policies)}, got {p!r}",
                     400,
                 )
+    if "policy" in value and "base_policy" in value and value["policy"] != value["base_policy"]:
+        raise APIError(
+            "INVALID_REQUEST",
+            "adaptive_lns.policy and adaptive_lns.base_policy conflict; send one of them",
+            400,
+        )
     return dict(value)
 
 
