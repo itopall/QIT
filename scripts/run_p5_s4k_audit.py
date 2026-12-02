@@ -5,7 +5,7 @@ Bu betik:
 - PR #186 (HEAD SHA: 2260b4e847ad9f83979a6dfca54806d0c0c5080f) süre koruması mekanizmasını bağımsız denetler.
 - conservative_step_guard mekanizmasını sınır durumları, karşı örnekler, telemetri ayrımı ve determinizm açısından test eder.
 - Çıktıları reports/p5_s4k_timing_audit.json ve reports/p5_s4k_timing_audit.md olarak kaydeder.
-- Nihai bilimsel kararı (PASS_WITH_WARNINGS) raporlar.
+- Nihai bilimsel kararı ve gerekçelerini raporlar; karar FAIL ise 1 çıkış koduyla biter.
 
 Kullanım:
     python3 scripts/run_p5_s4k_audit.py
@@ -27,7 +27,7 @@ JSON_OUT = REPO_ROOT / "reports" / "p5_s4k_timing_audit.json"
 MD_OUT = REPO_ROOT / "reports" / "p5_s4k_timing_audit.md"
 
 
-def main():
+def main() -> int:
     print("=" * 70)
     print("QIT P5/S4-k: Bağımsız Süre Koruması Denetimi Yürütülüyor...")
     print("=" * 70)
@@ -47,6 +47,7 @@ def main():
         f"- **HEAD SHA:** `{res['head_sha_audited']}`",
         f"- **Taban SHA (main):** `{res['base_sha_audited']}`",
         f"- **Nihai Karar:** **`{res['final_verdict']}`**",
+        *[f"  - {reason}" for reason in res.get("verdict_reasons", [])],
         f"- **Denetim Süresi:** {res['audit_wall_seconds']:.3f} saniye",
         "",
         "## Alt Kararlar",
@@ -86,9 +87,13 @@ def main():
     for k, v in res["verdicts"].items():
         print(f"  - {k}: {v}")
     print(f"\nNihai Bilimsel Karar: {res['final_verdict']}")
+    for reason in res.get("verdict_reasons", []):
+        print(f"  - {reason}")
     print(f"Uyarı Sayısı: {len(res['warnings'])}")
     print("=" * 70)
 
+    return 1 if res["final_verdict"] == "FAIL" else 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

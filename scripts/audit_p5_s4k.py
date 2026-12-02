@@ -509,6 +509,110 @@ def audit_seed_determinism_and_fallback() -> Dict[str, Any]:
     }
 
 
+VERDICT_PASS = "PASS"
+VERDICT_PASS_WITH_WARNINGS = "PASS_WITH_WARNINGS"
+VERDICT_FAIL = "FAIL"
+VERDICT_NOT_REPRODUCED = "NOT_REPRODUCED"
+
+EDGE_CASE_PASS_KEYS = (
+    "edge_case_initial_estimate_blocks",
+    "safety_margin_clamping",
+    "initial_step_estimate_negative_ignored",
+    "zero_wall_budget",
+)
+COUNTER_EXAMPLE_KEYS = (
+    "counter_example_1_initial_step_overshoot",
+    "counter_example_2_step_spike_overshoot",
+)
+
+
+def derive_edge_case_verdict(edge_cases: Dict[str, Any]) -> str:
+    """Dört sınır durumu ``pass`` bayrağının hepsi ``True`` ise ``PASS``, değilse ``FAIL`` döner.
+
+    Eksik bir sınır durumu kaydı veya bayrağı başarısızlık sayılır.
+    """
+    all_pass = all(
+        (edge_cases.get(key) or {}).get("pass") is True for key in EDGE_CASE_PASS_KEYS
+    )
+    return VERDICT_PASS if all_pass else VERDICT_FAIL
+
+
+def evaluate_counter_examples(edge_cases: Dict[str, Any]) -> Dict[str, Any]:
+    """Karşı örneklerin yeniden üretilip üretilmediğini değerlendirir.
+
+    İki karşı örnekte de ``is_overshoot_present`` ``True`` ise ``PASS``; en az birinde
+    değilse ``NOT_REPRODUCED`` döner. ``NOT_REPRODUCED`` bir uyarıdır, ``FAIL`` değildir.
+    Eksik bir karşı örnek kaydı yeniden üretilemedi sayılır.
+    """
+    not_reproduced = [
+        key for key in COUNTER_EXAMPLE_KEYS
+        if (edge_cases.get(key) or {}).get("is_overshoot_present") is not True
+    ]
+    return {
+        "verdict": VERDICT_NOT_REPRODUCED if not_reproduced else VERDICT_PASS,
+        "not_reproduced": not_reproduced,
+    }
+
+
+def summarize_pr186_guard_results(results: List[Dict[str, Any]]) -> Dict[str, float]:
+    """PR #186 (``p5_s4j_timing_guard.json``) kayıtlarından özet değerleri hesaplar.
+
+    - ``max_observed_overshoot_in_pr186_guarded``: ``guard_enabled`` ``True`` kayıtların
+      en yüksek ``budget_overshoot_seconds`` değeri.
+    - ``max_observed_overshoot_in_pr186_unguarded``: ``guard_enabled`` ``True`` olmayan
+      kayıtların en yüksek değeri.
+    - ``solution_validity_rate``: ``validation_status == "VALID"`` kayıtların oranı.
+
+    Boş bir grup için aşım ``0.0``; kayıt yoksa geçerlilik oranı ``0.0`` döner.
+    """
+    guarded = [float(r.get("budget_overshoot_seconds", 0.0)) for r in results if r.get("guard_enabled") is True]
+    unguarded = [float(r.get("budget_overshoot_seconds", 0.0)) for r in results if r.get("guard_enabled") is not True]
+    valid = sum(1 for r in results if r.get("validation_status") == "VALID")
+    return {
+        "max_observed_overshoot_in_pr186_guarded": max(guarded, default=0.0),
+        "max_observed_overshoot_in_pr186_unguarded": max(unguarded, default=0.0),
+        "solution_validity_rate": valid / len(results) if results else 0.0,
+    }
+
+
+def derive_s4k_verdict(
+    verdicts: Dict[str, str],
+    warnings: List[Dict[str, Any]],
+    not_reproduced: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Nihai kararı alt kararlardan ve uyarılardan türetir.
+
+    - Herhangi bir alt karar ``FAIL`` ise ``FAIL``.
+    - Değilse, ``NOT_REPRODUCED`` alt karar veya en az bir uyarı varsa ``PASS_WITH_WARNINGS``.
+    - Hiçbiri yoksa ``PASS``.
+
+    ``not_reproduced`` yeniden üretilemeyen karşı örneklerin adlarıdır; gerekçeye yazılır.
+    """
+    reasons: List[str] = []
+
+    failed = [name for name, v in verdicts.items() if v == VERDICT_FAIL]
+    if failed:
+        reasons.append("FAIL alt kararlar: " + ", ".join(failed))
+        return {"verdict": VERDICT_FAIL, "verdict_reasons": reasons}
+
+    unreproduced_checks = [name for name, v in verdicts.items() if v == VERDICT_NOT_REPRODUCED]
+    for name in unreproduced_checks:
+        detail = f"{name}={VERDICT_NOT_REPRODUCED}"
+        if not_reproduced:
+            detail += " (yeniden üretilemeyen karşı örnekler: " + ", ".join(not_reproduced) + ")"
+        reasons.append(detail)
+
+    if warnings:
+        reasons.append("Uyarılar: " + ", ".join(str(w.get("id")) for w in warnings))
+
+    if unreproduced_checks or warnings:
+        reasons.insert(0, "FAIL alt karar yok")
+        return {"verdict": VERDICT_PASS_WITH_WARNINGS, "verdict_reasons": reasons}
+
+    reasons.append("Tüm alt kararlar PASS; uyarı yok")
+    return {"verdict": VERDICT_PASS, "verdict_reasons": reasons}
+
+
 def audit() -> Dict[str, Any]:
     """Tüm P5/S4-k bağımsız denetim kontrollerini yürütür ve birleşik denetim raporu üretir."""
     t_start = time.perf_counter()
@@ -518,11 +622,6 @@ def audit() -> Dict[str, Any]:
     deterministic_qaoa = audit_deterministic_qaoa_and_guard_comparison()
     telemetry = audit_telemetry_and_solver_separation()
     determinism = audit_seed_determinism_and_fallback()
-
-    # Bilimsel Karar ve Uyarı Değerlendirmesi
-    # 1. conservative_step_guard kodu çalışıyor, doğru ve telemetri ayrımı eksiksiz -> PASS
-    # 2. Tahmin tabanlı yaklaşım kesin süre garantisi veremez (Karşı örnek 1 ve 2 kanıtlanmıştır) -> WARN (PASS_WITH_WARNINGS)
-    verdict = "PASS_WITH_WARNINGS"
 
     warnings = [
         {
@@ -574,6 +673,22 @@ def audit() -> Dict[str, Any]:
         },
     ]
 
+    counter_examples = evaluate_counter_examples(edge_cases)
+    verdicts = {
+        "artifacts_integrity": artifacts_check["verdict"],
+        "edge_cases_and_boundaries": derive_edge_case_verdict(edge_cases),
+        "counter_examples_reproduced": counter_examples["verdict"],
+        "deterministic_qaoa_guard_comparison": "PASS" if deterministic_qaoa["overshoot_eliminated"] else "FAIL",
+        "telemetry_and_solver_separation": telemetry["verdict"],
+        "seed_determinism_and_fallback": determinism["verdict"],
+    }
+    verdict_info = derive_s4k_verdict(
+        verdicts, warnings, not_reproduced=counter_examples["not_reproduced"]
+    )
+
+    with open(PR186_JSON_FILE, "r", encoding="utf-8") as f:
+        pr186_summary = summarize_pr186_guard_results(json.load(f).get("results", []))
+
     total_wall = time.perf_counter() - t_start
 
     return {
@@ -583,15 +698,9 @@ def audit() -> Dict[str, Any]:
         "pr_audited": AUDITED_PR_NUMBER,
         "head_sha_audited": AUDITED_HEAD_SHA,
         "base_sha_audited": AUDITED_BASE_SHA,
-        "final_verdict": verdict,
-        "verdicts": {
-            "artifacts_integrity": artifacts_check["verdict"],
-            "edge_cases_and_boundaries": "PASS",
-            "counter_examples_reproduced": "PASS",
-            "deterministic_qaoa_guard_comparison": "PASS" if deterministic_qaoa["overshoot_eliminated"] else "FAIL",
-            "telemetry_and_solver_separation": telemetry["verdict"],
-            "seed_determinism_and_fallback": determinism["verdict"],
-        },
+        "final_verdict": verdict_info["verdict"],
+        "verdict_reasons": verdict_info["verdict_reasons"],
+        "verdicts": verdicts,
         "evidence": {
             "artifacts_check": artifacts_check,
             "edge_cases": edge_cases,
@@ -600,7 +709,5 @@ def audit() -> Dict[str, Any]:
             "determinism": determinism,
         },
         "warnings": warnings,
-        "max_observed_overshoot_in_pr186_guarded": 0.0000,
-        "max_observed_overshoot_in_pr186_unguarded": 0.7409,
-        "solution_validity_rate": 1.0,
+        **pr186_summary,
     }
