@@ -507,6 +507,10 @@ class AdaptiveLNSAdapter(SolverAdapter):
         if wall_budget is not None:
             wall_budget = float(wall_budget)
         budget = cfg.get("budget", cfg.get("steps", DEFAULT_ADAPTIVE_LNS_BUDGET))
+        # Issue #336: opt-in; off keeps the original static neighborhood pool.
+        pool_refresh = cfg.get("pool_refresh", False)
+        if type(pool_refresh) is not bool:
+            raise ValueError(f"Adaptive LNS pool_refresh must be a boolean, got {pool_refresh!r}")
         subsolver_time_limit = min(1.0, wall_budget if wall_budget is not None else 1.0)
 
         # Initial incumbent: try solve_classical_heuristic; if infeasible/empty and drop_enabled, try all_drop
@@ -534,6 +538,7 @@ class AdaptiveLNSAdapter(SolverAdapter):
             solver_config={"time_limit": subsolver_time_limit, "num_workers": 1, "seed": seed},
             wall_budget=wall_budget,
             conservative_step_guard=True,
+            pool_refresh=pool_refresh,
         )
 
         return CandidateAssignment(
@@ -558,5 +563,7 @@ class AdaptiveLNSAdapter(SolverAdapter):
                 "mode": mode,
                 "base_policy": base_policy,
                 "seed": seed,
+                "pool_refresh": pool_refresh,
+                "pool_refreshes": res.pool_refreshes,
             },
         )

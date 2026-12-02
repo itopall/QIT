@@ -45,7 +45,10 @@ SUPPORTED_SELECTION_POLICIES = (
     "consecutive_sliding_window",
     "deterministic_lexicographical",
     "pseudo_random_sample",
+    "high_cost_anchored_random",
 )
+# Issue #336: step between the seeds of successive pool regenerations (opt-in pool_refresh).
+POOL_REFRESH_SEED_STRIDE = 1_000_003
 SUPPORTED_ADAPTIVE_MODES = (
     "fixed_k4",
     "fixed_k6",
@@ -153,6 +156,7 @@ class DecompositionCampaignResult:
     budget_overshoot_seconds: float = 0.0
     stopped_by_conservative_guard: bool = False
     last_step_estimate_seconds: float = 0.0
+    pool_refreshes: int = 0
 
 
 def extract_neighborhood(
@@ -514,6 +518,9 @@ def select_neighborhoods(
     - deterministic_lexicographical: Lexicographical combination order up to budget.
     - pseudo_random_sample: Deterministic pseudo-random sampling using seed.
     - cross_resource_diverse: Maximizes distribution across active resource assignment groups.
+    - high_cost_anchored_random: Seeded; each neighborhood holds one anchor drawn from the
+      highest-cost tasks (same top pool as high_cost_priority) plus k-1 uniformly drawn tasks
+      (issue #336, opt-in).
 
     Guarantees:
     - Never queries or uses knowledge of the global optimum.
@@ -531,6 +538,18 @@ def select_neighborhoods(
 
     neighborhoods: List[Tuple[str, ...]] = []
     seen: Set[Tuple[str, ...]] = set()
+
+    if policy == "high_cost_anchored_random":
+        top_k = 12 if neighborhood_size == 4 else max(14, neighborhood_size * 2)
+        return _select_high_cost_anchored_random(
+            problem,
+            incumbent_assignment,
+            tasks,
+            budget=budget,
+            seed=seed,
+            neighborhood_size=neighborhood_size,
+            top_k=top_k,
+        )
 
     if neighborhood_size == 4:
         # Canonical k=4 selection logic (100% backward-compatible with TASK_OPT_15A)
@@ -768,6 +787,49 @@ def select_neighborhoods(
     return neighborhoods[:budget]
 
 
+def _select_high_cost_anchored_random(
+    problem: ResourceAllocationProblem,
+    incumbent_assignment: Mapping[str, str],
+    tasks: Sequence[str],
+    budget: int,
+    seed: Optional[int],
+    neighborhood_size: int,
+    top_k: int,
+) -> List[Tuple[str, ...]]:
+    """Seeded neighborhoods: one high-cost anchor plus k-1 uniformly drawn tasks (issue #336).
+
+    The anchor comes from the same top-cost pool as ``high_cost_priority``; the remaining tasks
+    are drawn from all other tasks, so moves that free capacity on low-cost tasks are reachable.
+    Deterministic for a fixed seed and incumbent.
+    """
+    ranked_tasks = sorted(
+        tasks,
+        key=lambda t: (-problem.get_cost(t, incumbent_assignment[t]), t),
+    )
+    top_pool = ranked_tasks[: min(len(ranked_tasks), top_k)]
+    rng = random.Random(seed if seed is not None else 20261701)
+    neighborhoods: List[Tuple[str, ...]] = []
+    seen: Set[Tuple[str, ...]] = set()
+    max_attempts = budget * 20
+    attempts = 0
+    while len(neighborhoods) < budget and attempts < max_attempts:
+        attempts += 1
+        anchor = rng.choice(top_pool)
+        rest = rng.sample([t for t in tasks if t != anchor], neighborhood_size - 1)
+        sample = tuple(sorted([anchor, *rest]))
+        if sample not in seen:
+            seen.add(sample)
+            neighborhoods.append(sample)
+    return neighborhoods
+
+
+def pool_refresh_seed(seed: Optional[int], refresh_index: int) -> Optional[int]:
+    """Seed of the ``refresh_index``-th pool generation; index 0 keeps the original seed."""
+    if refresh_index == 0:
+        return seed
+    return (seed if seed is not None else 0) + POOL_REFRESH_SEED_STRIDE * refresh_index
+
+
 DEFAULT_QAOA_INITIAL_STEP_ESTIMATE: float = 0.5
 
 
@@ -830,6 +892,7 @@ def run_adaptive_decomposition_harness(
     conservative_step_guard: bool = True,
     safety_margin: float = 1.15,
     initial_step_estimate: Optional[float] = None,
+    pool_refresh: bool = False,
 ) -> DecompositionCampaignResult:
     """Run classical large-neighborhood search with fixed or adaptive neighborhood size (k in {4, 6}).
 
@@ -838,6 +901,14 @@ def run_adaptive_decomposition_harness(
     - fixed_k6: Every evaluated neighborhood has size k=6.
     - adaptive_k4_k6: Starts at k=4. If patience consecutive steps yield no improvement,
                       expands to k=6. When an improving move is accepted, resets to k=4.
+
+    Neighborhood pools (issue #336):
+    - pool_refresh=False (default): pools are generated once from the initial incumbent and
+      cycled with ``idx % len(pool)``; behaviour is identical to the original harness.
+    - pool_refresh=True: after an accepted move both pools are regenerated from the current
+      incumbent, and a pool that has been fully consumed is regenerated before reuse. Each
+      regeneration uses ``pool_refresh_seed(seed, i)``; until the first refresh the trajectory
+      is identical to pool_refresh=False.
 
     Guarantees:
     - Never uses or inspects certified_global_optimum during search.
@@ -895,6 +966,19 @@ def run_adaptive_decomposition_harness(
             neighborhood_size=6,
         )
     selection_time_total = time.perf_counter() - t_sel_0
+
+    # Opt-in pool regeneration (issue #336); never reached when pool_refresh is False.
+    pool_refreshes = 0
+
+    def _regenerate_pool(k_size: int) -> List[Tuple[str, ...]]:
+        return select_neighborhoods(
+            problem=problem,
+            incumbent_assignment=current_assignment,
+            policy=base_policy,
+            budget=budget,
+            seed=pool_refresh_seed(seed, pool_refreshes),
+            neighborhood_size=k_size,
+        )
 
     # Search loop
     current_k = 4 if mode != "fixed_k6" else 6
@@ -960,6 +1044,15 @@ def run_adaptive_decomposition_harness(
 
         # 2. Select tasks
         t_s0 = time.perf_counter()
+        if pool_refresh:
+            if k == 4 and idx_4 >= len(pool_4):
+                pool_refreshes += 1
+                pool_4 = _regenerate_pool(4)
+                idx_4 = 0
+            elif k == 6 and idx_6 >= len(pool_6):
+                pool_refreshes += 1
+                pool_6 = _regenerate_pool(6)
+                idx_6 = 0
         if k == 4:
             sel_tasks = pool_4[idx_4 % len(pool_4)]
             idx_4 += 1
@@ -1025,6 +1118,16 @@ def run_adaptive_decomposition_harness(
             consecutive_non_improving = 0
             if mode == "adaptive_k4_k6" and current_k == 6:
                 current_k = 4
+            if pool_refresh:
+                t_ref_0 = time.perf_counter()
+                pool_refreshes += 1
+                if pool_4:
+                    pool_4 = _regenerate_pool(4)
+                    idx_4 = 0
+                if pool_6:
+                    pool_6 = _regenerate_pool(6)
+                    idx_6 = 0
+                selection_time_total += time.perf_counter() - t_ref_0
         else:
             moves_rejected += 1
             consecutive_non_improving += 1
@@ -1070,6 +1173,7 @@ def run_adaptive_decomposition_harness(
         budget_overshoot_seconds=budget_overshoot_seconds,
         stopped_by_conservative_guard=stopped_by_conservative_guard,
         last_step_estimate_seconds=last_step_estimate_seconds,
+        pool_refreshes=pool_refreshes,
     )
 
 

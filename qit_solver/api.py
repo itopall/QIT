@@ -491,7 +491,9 @@ def _cp_sat_config(value: Any) -> dict[str, Any]:
 
 
 def _adaptive_lns_config(value: Any) -> dict[str, Any]:
-    allowed_keys = {"time_limit", "budget", "steps", "seed", "random_seed", "mode", "policy", "base_policy"}
+    allowed_keys = {
+        "time_limit", "budget", "steps", "seed", "random_seed", "mode", "policy", "base_policy", "pool_refresh",
+    }
     if not isinstance(value, dict) or set(value) - allowed_keys:
         unknown = sorted(set(value) - allowed_keys) if isinstance(value, dict) else []
         raise APIError("INVALID_REQUEST", f"Malformed Adaptive LNS configuration: unknown or invalid keys {unknown}", 400)
@@ -509,6 +511,8 @@ def _adaptive_lns_config(value: Any) -> dict[str, Any]:
             v = value[key]
             if type(v) is not int or v < 0:
                 raise APIError("INVALID_REQUEST", f"adaptive_lns.{key} must be an integer >= 0", 400)
+    if "pool_refresh" in value and type(value["pool_refresh"]) is not bool:
+        raise APIError("INVALID_REQUEST", "adaptive_lns.pool_refresh must be a boolean", 400)
     if "mode" in value:
         m = value["mode"]
         if m not in ("fixed_k4", "fixed_k6", "adaptive_k4_k6"):
@@ -522,6 +526,7 @@ def _adaptive_lns_config(value: Any) -> dict[str, Any]:
                 "deterministic_lexicographical",
                 "pseudo_random_sample",
                 "cross_resource_diverse",
+                "high_cost_anchored_random",
             }
             if not isinstance(p, str) or p not in allowed_policies:
                 raise APIError(
