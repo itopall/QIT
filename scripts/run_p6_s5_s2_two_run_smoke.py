@@ -714,6 +714,24 @@ def generate_run_id() -> str:
     return f"smoke-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{secrets.token_hex(4)}"
 
 
+def _optimum_claim(records: List[Dict[str, Any]]) -> str:
+    """Optimum iddiasını kayıtlardan türetir (#328).
+
+    Yalnız VALID, PROVEN_OPTIMAL_RESULT ve optimality_proven=True kayıt optimum sayılır;
+    iddia bu tek örnekle sınırlıdır (INSTANCE_ONLY). FEASIBLE ve proof_status=NONE sonuçlar
+    optimum sayılmaz.
+    """
+    proven = [r for r in records
+              if r.get("result_class") == "PROVEN_OPTIMAL_RESULT"
+              and r.get("optimality_proven") is True
+              and r.get("validation_status") == "VALID"]
+    if not proven:
+        return "none (kanıtlanmış optimum yok; FEASIBLE ve proof_status=NONE sonuçlar optimum sayılmaz)"
+    parts = ", ".join(f"{r['solver']} PROVEN_OPTIMAL cost={r['cost']}" for r in proven)
+    return (f"{parts} (INSTANCE_ONLY: yalnız {SMOKE_PROBLEM_ID}; "
+            "FEASIBLE ve proof_status=NONE sonuçlar optimum sayılmaz)")
+
+
 def _result_envelope(records: List[Dict[str, Any]], is_mock: bool, requests_sent: int, run_id: Optional[str],
                      git_head_sha: Optional[str] = None, network_provenance: str = "NONE") -> Dict[str, Any]:
     ok = len(records) == 2 and all(r["smoke_result"] == "PASS" for r in records)
@@ -733,7 +751,7 @@ def _result_envelope(records: List[Dict[str, Any]], is_mock: bool, requests_sent
         "network_provenance": network_provenance,
         "problem_id": SMOKE_PROBLEM_ID,
         "problem_sha256": GOLDEN_PROBLEM_SHA256,
-        "optimum_claim": "none (CP-SAT FEASIBLE optimum sayılmaz; LNS proof_status=NONE)",
+        "optimum_claim": _optimum_claim(records),
         "records": records,
         "agent_test_label": "AGENT_REPORTED / CI_UNVERIFIED",
     }
