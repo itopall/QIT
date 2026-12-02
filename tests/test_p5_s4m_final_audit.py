@@ -46,10 +46,21 @@ def shared_test_problem():
 
 
 def test_s4m_sha_and_pr_chain_integrity():
-    """main, PR #186, PR #187 ve PR #188 SHA'ları ve PR zinciri bütünlüğü test edilir."""
+    """PR #186, PR #187 ve PR #188 head commit'leri ve PR zinciri bütünlüğü test edilir.
+
+    Yalnız sığ klonda (ör. CI checkout'u, fetch-depth: 1) geçmiş olmadığı için
+    gerekçeli olarak atlanır; tam klonda doğrulanamayan zincir hatadır (Issue #314).
+    """
     from scripts.audit_p5_s4m import audit_sha_and_pr_chain
 
     res = audit_sha_and_pr_chain()
+    if res["chain_status"] == "UNVERIFIABLE":
+        if res["is_shallow_repository"] is True:
+            pytest.skip(
+                "Sığ klonda PR zinciri doğrulanamaz; eksik commit'ler: "
+                f"{res['missing_commits']} (Issue #314)"
+            )
+        pytest.fail(f"Tam klonda PR zinciri doğrulanamadı: {res}")
     assert res["pr186_match"] is True, f"PR186 SHA eşleşmedi: {res['pr186_head']}"
     assert res["pr187_match"] is True, f"PR187 SHA eşleşmedi: {res['pr187_head']}"
     assert res["pr188_match"] is True, f"PR188 SHA eşleşmedi: {res['pr188_head']}"
@@ -275,3 +286,72 @@ def test_s4m_artifacts_and_verdict_consistency():
     assert warns["WARN-02"]["status"] == "MITIGATED"
     assert warns["WARN-03"]["status"] == "MITIGATED"
     assert warns["WARN-04"]["status"] == "RESOLVED"
+
+
+# ---------------------------------------------------------------------------
+# Issue #317: nihai karar ölçümlerden türetilir (sentetik girdiler, wallclock değil)
+# ---------------------------------------------------------------------------
+import runpy
+
+import scripts.audit_p5_s4m as s4m_audit
+
+
+def _warn_audit(statuses: Dict[str, str]) -> Dict[str, Any]:
+    return {"warnings": {code: {"title": code, "status": st, "justification": ""} for code, st in statuses.items()}}
+
+
+_WARN_CURRENT = {"WARN-01": "RESOLVED", "WARN-02": "MITIGATED", "WARN-03": "MITIGATED", "WARN-04": "RESOLVED"}
+_WARN_ALL_RESOLVED = {code: "RESOLVED" for code in _WARN_CURRENT}
+
+
+def _inputs(chain_status="VALID_CHAIN", deterministic_pass=True, invalid_index=None, warn=None):
+    sha = {"chain_status": chain_status, "missing_commits": ["pr187"] if chain_status == "UNVERIFIABLE" else []}
+    det = {"deterministic_pass": deterministic_pass}
+    records = [(f"rec_{i}", {"is_valid": i != invalid_index}) for i in range(4)]
+    return sha, det, records, _warn_audit(warn if warn is not None else _WARN_CURRENT)
+
+
+@pytest.mark.parametrize(
+    "kwargs, expected",
+    [
+        ({}, "PASS_WITH_WARNINGS"),
+        ({"warn": _WARN_ALL_RESOLVED}, "PASS"),
+        ({"chain_status": "CHAIN_BROKEN"}, "FAIL"),
+        ({"chain_status": "UNVERIFIABLE"}, "FAIL"),
+        ({"deterministic_pass": False}, "FAIL"),
+        ({"invalid_index": 2}, "FAIL"),
+        ({"invalid_index": 0, "warn": _WARN_ALL_RESOLVED}, "FAIL"),
+    ],
+    ids=["all_valid_mitigated", "all_resolved", "chain_broken", "unverifiable", "nondeterministic", "one_invalid", "invalid_overrides_resolved"],
+)
+def test_s4m_derive_verdict_from_results(kwargs, expected):
+    """Karar sabit değil; zincir, determinizm ve geçerlilik sonuçlarından türetilir (Issue #317)."""
+    info = s4m_audit.derive_verdict(*_inputs(**kwargs))
+    assert info["verdict"] == expected
+    assert info["verdict_reasons"], "Karar gerekçesiz olmamalı"
+    if kwargs.get("chain_status") == "UNVERIFIABLE":
+        assert any("UNVERIFIABLE" in r and "pr187" in r for r in info["verdict_reasons"])
+    if "invalid_index" in kwargs:
+        assert info["invalid_records"] == [f"rec_{kwargs['invalid_index']}"]
+
+
+def test_s4m_derive_verdict_matches_committed_report():
+    """Depodaki tarihsel rapor, yeni karar mantığıyla da PASS_WITH_WARNINGS verir."""
+    with open(ROOT / "reports" / "p5_s4m_final_audit.json", "r", encoding="utf-8") as f:
+        data = json.load(f)
+    records = s4m_audit.collect_validity_records(
+        data["initial_step_and_qubit_audit"], data["counter_examples_audit"], data["real_benchmarks_audit"]
+    )
+    assert len(records) == 19
+    info = s4m_audit.derive_verdict(data["sha_and_pr_chain"], data["determinism_audit"], records, data["warnings_evaluation"])
+    assert info["verdict"] == data["verdict"] == "PASS_WITH_WARNINGS"
+    assert info["invalid_records"] == []
+
+
+@pytest.mark.parametrize("verdict, exit_code", [("PASS_WITH_WARNINGS", 0), ("PASS", 0), ("FAIL", 1)])
+def test_s4m_runner_exit_code_follows_verdict(verdict, exit_code):
+    """run_p5_s4m_final_audit.py başarısız kararda exit 1 döner; gerçek denetim çalıştırılmaz."""
+    with patch.object(s4m_audit, "run_full_audit", return_value={"verdict": verdict}):
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_path(str(ROOT / "scripts" / "run_p5_s4m_final_audit.py"), run_name="__main__")
+    assert exc.value.code == exit_code
