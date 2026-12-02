@@ -229,9 +229,13 @@ def test_s4m_deterministic_clock_zero_overshoot(shared_test_problem):
     assert validate_candidate_solution(problem, res_steady.final_assignment).validation_status == "VALID"
 
 
-@pytest.mark.wallclock
 def test_s4m_seed_determinism_and_objective_consistency(shared_test_problem):
-    """Aynı rastgele tohumla 2 çalıştırmanın bit-tam aynı adımları ve tutarlı objective ürettiği doğrulanır."""
+    """Aynı rastgele tohumla 2 çalıştırmanın bit-tam aynı adımları ve tutarlı objective ürettiği doğrulanır.
+
+    Determinizm duvar saatinden ayrı sınanır: wall_budget=None ile koşu yalnız adım
+    bütçesiyle (4 adım) biter. Önceki wall_budget=2.0 ayarında adım sayısı (3 veya 4)
+    makine hızına bağlıydı ve test yerelde kararsızdı (Issue #312).
+    """
     problem, cand = shared_test_problem
 
     res_a = run_decomposition_harness(
@@ -240,8 +244,7 @@ def test_s4m_seed_determinism_and_objective_consistency(shared_test_problem):
         solver_type="qaoa",
         budget=4,
         seed=424242,
-        wall_budget=2.0,
-        conservative_step_guard=True,
+        wall_budget=None,
     )
     res_b = run_decomposition_harness(
         problem=problem,
@@ -249,11 +252,14 @@ def test_s4m_seed_determinism_and_objective_consistency(shared_test_problem):
         solver_type="qaoa",
         budget=4,
         seed=424242,
-        wall_budget=2.0,
-        conservative_step_guard=True,
+        wall_budget=None,
     )
 
-    assert len(res_a.steps) == len(res_b.steps)
+    for res in (res_a, res_b):
+        assert res.stopped_by_wall_budget is False
+        assert res.step_budget_exhausted is True
+        assert len(res.steps) == 4
+    assert [s.neighborhood_id for s in res_a.steps] == [s.neighborhood_id for s in res_b.steps]
     assert abs(res_a.final_objective - res_b.final_objective) < 1e-9
     assert res_a.final_assignment == res_b.final_assignment
 
