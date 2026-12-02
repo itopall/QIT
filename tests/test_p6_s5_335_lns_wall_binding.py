@@ -3,8 +3,10 @@ QIT P6/S5 #335 — süre bütçesi bağlayıcı CP-SAT / Adaptive LNS koşucusu 
 
 Ön kayıt taslağı: docs/reports/P6_S5_335_LNS_WALL_BINDING_PROTOCOL.md.
 
-Bu testler hiçbir gerçek çözücü, Uvicorn sunucusu veya ağ isteği ÇALIŞTIRMAZ; HTTP yanıtları
-enjekte edilen sahte `http_post_fn` ile üretilir.
+Testlerin çoğu gerçek çözücü, Uvicorn sunucusu veya ağ isteği ÇALIŞTIRMAZ; HTTP yanıtları enjekte
+edilen sahte `http_post_fn` ile üretilir. Tek istisna #334 uyum testidir: FastAPI TestClient ve izole
+worker ile `budget=3` olan küçük bir LNS çözümü yapar. Bu bir deney koşusu değildir; değerlendirme
+örneklerini (104–106) kullanmaz.
 """
 
 from __future__ import annotations
@@ -261,6 +263,55 @@ def test_primary_analysis_runs_on_package_unchanged():
     assert out["units"] == 27 and out["excluded"] == []
     assert out["mean_gap"] > 0  # sahte LNS her örnekte +1 maliyetli
     assert out["verdict"] in ("SUPPORTED", "NOT_SUPPORTED")
+
+
+# --- #334 uyumu (PR #337) ---------------------------------------------------------------------------
+
+
+def test_stop_evidence_keys_match_http_worker():
+    from qit_solver.http_worker import ADAPTIVE_LNS_STOP_EVIDENCE_KEYS
+
+    assert tuple(r335.LNS_STOP_EVIDENCE_KEYS) == tuple(ADAPTIVE_LNS_STOP_EVIDENCE_KEYS)
+
+
+def test_real_http_evidence_is_parsed_into_stop_fields():
+    """Gerçek /v1/solve yanıtı koşucunun ayrıştırıcısından geçer; durma nedeni kayda yazılır."""
+    from fastapi.testclient import TestClient
+
+    from qit_solver.api import app
+    from qit_solver.p6_s5_generator import make_cra_two_axis_problem
+    from scripts.run_p6_s5_cpsat_lns_108 import parse_solve_response
+
+    problem = make_cra_two_axis_problem(num_tasks=20, profile="tight_constrained", instance_seed=101)
+    assert problem["instance_seed"] not in r335.INSTANCE_SEEDS_335
+    payload = r335.build_solve_payload_335(problem, ADAPTIVE_LNS_MATCHED_SOLVER_ID, 42)
+    payload["adaptive_lns"].update({"budget": 3, "time_limit": 30.0})
+
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        resp = client.post("/v1/solve", json=payload)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+
+    plan = {
+        "problem_id": problem["problem_id"],
+        "n_tasks": 20,
+        "difficulty_profile": "tight_constrained",
+        "instance_seed": 101,
+        "solver": ADAPTIVE_LNS_MATCHED_SOLVER_ID,
+        "solver_label": "Adaptive LNS (Matched)",
+        "solver_seed": 42,
+    }
+    rec = parse_solve_response(200, body, plan, problem, latency_ms=1.0, timed_out=False, is_mock=True)
+    rec = r335.attach_lns_stop_evidence(rec, body)
+
+    assert rec["validation_status"] == "VALID" and rec["is_feasible"] is True
+    assert rec["proof_status"] == "NONE"
+    assert rec["lns_stop_reason"] == r335.STOP_REASON_STEP_BUDGET
+    assert rec["lns_steps_evaluated"] == 3
+    assert rec["lns_step_budget"] == 3
+    assert rec["lns_wall_budget_seconds"] == 30.0
+    assert rec["lns_step_budget_exhausted"] is True
+    assert r335.summarize_wall_binding([rec])["wall_binding_holds"] is False
 
 
 # --- Paket yazımı -------------------------------------------------------------------------------

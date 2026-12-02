@@ -1,8 +1,8 @@
 # P6/S5 #335 — Süre Bütçesi Bağlayıcı CP-SAT / Adaptive LNS (Matched) Deneyi: Ön Kayıt Taslağı
 
-- **Issue:** #335 (önceki: #330, ön koşul: #334)
+- **Issue:** #335 (önceki: #330; ön koşul #334, PR #337 ile `33edbe1`'de birleşti)
 - **Tarih:** 2026-12-02
-- **Taslak tabanı:** `origin/main` `78804ae` (PR #333 sonrası). Mühür anında test edilen kodun SHA'sı buraya yazılır (§8).
+- **Taslak tabanı:** `origin/main` `78804ae` (PR #333 sonrası); dal 2026-12-02'de `33edbe1` (PR #337 sonrası) ile güncellendi. Mühür anında test edilen kodun SHA'sı buraya yazılır (§8).
 - **Durum:** `DRAFT / NOT_SEALED / NO_REAL_RUN`. Bu belge çalıştırma yetkisi vermez. §0'daki K1–K6 kararları onaylandı (2026-12-02); belge §8 kapıları geçilmeden mühürlenmez.
 - **Koşucu:** `scripts/run_p6_s5_335_lns_wall_binding.py`. Testler: `tests/test_p6_s5_335_lns_wall_binding.py` (yalnız enjekte HTTP; gerçek çözücü çalışmaz).
 - **Önceki deney:** P6/S5/S2 108 koşu, `docs/reports/P6_S5_S2_108_RUN_PROTOCOL.md` ve `docs/reports/P6_S5_S2_108_RESULT_AND_CLAIM_AUDIT.md`. O deneyin `NOT_SUPPORTED` sonucu, koşucusu ve raporları **değişmez**; bu belge onlara geriye dönük hiçbir şey eklemez.
@@ -135,7 +135,7 @@ RSS ölçülmez (`NOT_MEASURED`).
 ### 3.7 Durma nedeni kaydı ve manipülasyon kontrolü
 
 - Her LNS koşusunda HTTP `evidence` içindeki `stop_reason`, `steps_evaluated`, `step_budget`, `wall_budget_seconds`, `step_budget_exhausted` ve `stopped_by_conservative_guard` kayda `lns_` önekiyle yazılır. CP-SAT kayıtlarında `lns_stop_reason = NOT_APPLICABLE`.
-- **Bağımlılık (#334):** Bu alanlar bugün HTTP yanıtında yoktur; yalnız adapter metadata'sındadır (#330/PR #333). Koşucu, #334 issue metnindeki sözleşmeyi (alanlar `evidence` altında düz anahtarlar) okur. #334 farklı bir biçimle birleşirse koşucunun `extract_lns_stop_evidence` işlevi mühürden önce güncellenir. #334 birleşmeden bu deney mühürlenmez ve koşmaz.
+- **Bağımlılık (#334): karşılandı.** Alanlar PR #337 ile (`33edbe1`) `qit_solver/http_worker.py` `_evidence` içinde, yalnız iki LNS çözücüsü için `evidence` altına düz anahtarlar olarak eklendi (`ADAPTIVE_LNS_STOP_EVIDENCE_KEYS`). Koşucunun okuduğu altı anahtar bu kümeyle aynıdır. Bir odak testi, gerçek `/v1/solve` yanıtını (küçük `budget`, 108 koşudaki bir örnek; 104–106 kullanılmaz) koşucunun ayrıştırıcısından geçirerek uyumu doğrular.
 - **Fail-closed:** Başarılı bir LNS yanıtında `stop_reason` yoksa koşu `LNS_STOP_REASON_MISSING`, tanınmayan bir değerse `LNS_STOP_REASON_INVALID` ile başarısız sayılır ve §4 ölçek durdurma kuralı işler. Kayıt atılmaz.
 - **Manipülasyon kontrolü (`metadata.wall_binding`):** Geçerli her LNS koşusu `WALL_BUDGET` ya da `CONSERVATIVE_GUARD` ile durmalıdır. Bir koşu bile `STEP_BUDGET` ile durursa:
   - koşu geçerli kalır ve birincil analize girer;
@@ -187,18 +187,19 @@ RSS ölçülmez (`NOT_MEASURED`).
 | Başarısız koşuların düşmesi | Temiz: paket her durumda yazılır (§4). |
 | Koşu sonrası metrik / eşik değişikliği | Temiz, bu belge koşudan önce mühürlenirse. |
 | Algoritmanın deney sırasında değişmesi (#336) | **Risk.** #336 komşuluk havuzunu güncel çözümden yeniden üretir; birleşirse LNS sonuçları değişir. Mühür, test edilen kodun SHA'sını sabitler. Öneri (K5): bütçe etkisini yalıtmak için bu deney #336'nın davranış değişikliğinden önceki kodla koşar; aksi hâlde iddia "havuz yenilemeli LNS" diye adlandırılır. |
-| Durma nedeninin okunması (#334) | **Bağımlılık.** #334 birleşmeden mühür ve koşu yok (§3.7). |
+| Durma nedeninin okunması (#334) | **Temiz.** PR #337 (`33edbe1`) birleşti; uyum odak testle doğrulandı (§3.7). |
 
 ## 7. Koşucu değişikliği
 
 - Yeni dosya: `scripts/run_p6_s5_335_lns_wall_binding.py`. 108 koşucusu kütüphane olarak kullanılır (plan, HTTP istemcisi, yanıt ayrıştırıcı, sunucu başlatma, köken, dengelenmiş sıra); **108 koşucusu, analiz betiği ve raporları değişmez.** Bir test, 108 koşucusunun LNS'e hâlâ `budget: 50` gönderdiğini sabitler.
 - Gerçek koşu kapıları: `--authorize-run`, `--confirm-real-run` ve `QIT_ALLOW_REAL_EXPERIMENT_335=EXPLICIT_HUMAN_OPERATOR_AUTHORIZED` birlikte. Yalnız `--dry-run` serbesttir (çözücü çalıştırmaz).
-- Odak testleri enjekte HTTP ile: LNS yükünde tavan, CP-SAT yükünün 108 ile aynılığı, SHA kapısı, dengelenmiş sıra, durma alanlarının kaydı, `STEP_BUDGET` ile manipülasyon kontrolünün düşmesi, `stop_reason` eksikken fail-closed ve ölçek durdurma, anti-elevation, paketin üzerine yazılmaması, birincil analizin pakete değiştirilmeden uygulanması.
+- #334 uyum testi: gerçek `/v1/solve` yanıtı (TestClient, izole worker, `budget=3`, `cra_n20_tight_constrained_inst101`) koşucunun ayrıştırıcısından geçer ve `lns_stop_reason == STEP_BUDGET` olarak kaydedilir. Bu bir deney koşusu değildir ve değerlendirme örneklerine dokunmaz.
+- Diğer odak testleri enjekte HTTP ile: LNS yükünde tavan, CP-SAT yükünün 108 ile aynılığı, SHA kapısı, dengelenmiş sıra, durma alanlarının kaydı, `STEP_BUDGET` ile manipülasyon kontrolünün düşmesi, `stop_reason` eksikken fail-closed ve ölçek durdurma, anti-elevation, paketin üzerine yazılmaması, birincil analizin pakete değiştirilmeden uygulanması.
 
 ## 8. Onay kapısı ve yürütme adımları
 
 1. §0'daki K1–K6 kararları (proje sahibi): **tamam** (2026-12-02, "Önerileri onayla").
-2. #334'ün birleşmesi (taslak PR #337); gerekiyorsa `extract_lns_stop_evidence` güncellemesi ve odak testleri.
+2. #334'ün birleşmesi: **tamam** (PR #337, `33edbe1`, 2026-12-02). `extract_lns_stop_evidence` değişiklik gerektirmedi; uyum testi eklendi.
 3. Bu protokolün PR ile birleşmesi: ön kayıt mühürlenir, "Test edilen kod" SHA'sı yazılır.
 4. Temiz worktree ön kontrolleri: `git status --porcelain` 0 satır, HEAD mühür SHA'sı, `--dry-run` 27 SHA eşleşmesi.
 5. **Ayrı ve açık çalıştırma onayı (K7).** Ardından:

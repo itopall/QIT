@@ -10,8 +10,9 @@ P6/S5/S2 108 koşucusundan (`scripts/run_p6_s5_cpsat_lns_108.py`) farkları:
 2. Yeni ve ayrık örnek tohumları (104, 105, 106). 101–103 örnekleri 108 koşusunda ve keşif amaçlı
    `budget=5000` ölçümünde görüldü; bu deneyde kullanılmaz.
 3. Her LNS koşusunda HTTP `evidence` içindeki durma alanları (`stop_reason`, `steps_evaluated`, ...)
-   kayda yazılır. Bu alanlar #334 birleşmeden HTTP yanıtında yoktur; alan eksikse koşu
-   `LNS_STOP_REASON_MISSING` ile başarısız sayılır (fail-closed) ve ölçek durdurma kuralı işler.
+   kayda yazılır. Alanlar #334 (PR #337) ile `qit_solver/http_worker.py` `_evidence` içine eklendi;
+   alan eksikse koşu `LNS_STOP_REASON_MISSING` ile başarısız sayılır (fail-closed) ve ölçek durdurma
+   kuralı işler.
 4. Süre bütçesinin bağlayıcılığı (manipülasyon kontrolü) koşu sonunda `wall_binding` özetinde
    raporlanır: her geçerli LNS koşusu `WALL_BUDGET` veya `CONSERVATIVE_GUARD` ile durmalıdır.
 5. Paket her durumda (başarılı, kısmi, başarısız) tekil `run_id` dizinine yazılır; kayıt atılmaz.
@@ -72,7 +73,8 @@ LNS_POLICY = "high_cost_priority"
 REAL_RUN_ENV_KEY = "QIT_ALLOW_REAL_EXPERIMENT_335"
 REAL_RUN_ENV_VALUE = "EXPLICIT_HUMAN_OPERATOR_AUTHORIZED"
 
-# HTTP evidence durma alanları (#334 sözleşmesi; issue metni). Kayıtta `lns_` önekiyle tutulur.
+# HTTP evidence durma alanları (#334; `qit_solver.http_worker.ADAPTIVE_LNS_STOP_EVIDENCE_KEYS` ile aynı
+# olduğu testle sabitlenir). Kayıtta `lns_` önekiyle tutulur.
 LNS_STOP_EVIDENCE_KEYS: Tuple[str, ...] = (
     "stop_reason",
     "steps_evaluated",
