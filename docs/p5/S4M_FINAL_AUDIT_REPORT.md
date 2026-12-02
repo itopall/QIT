@@ -2,6 +2,8 @@
 
 > **BİLİMSEL FERAGAT VE KAPSAM SINIRI:** Bu çalışma kontrollü yerel bir Ar-Ge süreci için bağımsız son bilimsel ve teknik süre denetim raporudur. **KUANTUM AVANTAJI, KUANTUM ÜSTÜNLÜĞÜ VEYA ÜRETİME HAZIRLIK İDDİASI KESİNLİKLE YOKTUR.** İncelenen `lns_qaoa` yöntemi fiziksel bir kuantum işlemci (QPU) üzerinde değil, yerel CPU üzerinde çalışan durum-vektörü simülatörüdür (`qaoa_statevector_cpu_1024shots`, 1024 shot, $p=1$); ölçülen tüm süreler yerel klasik simülasyon hesaplama maliyetidir. H4.2 protokolü, `experiments/m3`, S3-c, S4-a..l dondurulmuş kayıtları ve önceki 828 koşuluk deney ham verileri (`reports/p5_s4d_raw.jsonl`, `reports/p5_s4g_raw.jsonl`) bit düzeyinde korunmuştur. Yeni 828 koşuluk bir deney başlatılmamıştır. PR #186, PR #187 ve PR #188 merge edilmemiş ve değiştirilmemiştir. Issue #166 ve Issue #66 açık (`OPEN`) bırakılmıştır.
 
+> **Sonradan düzeltme (Issue #321):** Bu raporda WARN-01 için verilen `RESOLVED` kararı raporun kendi verisiyle çelişir. Ayrıntı için bölüm 7'nin sonundaki nota bakın. Raporun özgün metni ve sayıları değiştirilmemiştir.
+
 ---
 
 ## 1. Yönetici Özeti ve Nihai Bilimsel Karar
@@ -153,6 +155,13 @@ Ampirik geçmiş adımlara dayanan tahmin modelleri ($\max(D) \times \gamma$), a
 | **WARN-02** | Ani CPU Yavaşlaması ve Değişken Komşuluk Maliyetleri | **MITIGATED** | `compute_conservative_step_estimate` fonksiyonuna büyüme trendi ($\le 1.5$) ve varyans yayılım payı entegre edildi. Durağan koşullarda aşım engellenmektedir; ancak 5x/10x ani CPU yavaşlamasında veya öngörülemeyen karmaşıklık patlamalarında aşım matematiksel olarak engellenemez. Bu nedenle tam çözülemez, hafifletilmiştir (**MITIGATED**). |
 | **WARN-03** | Tahmin Tabanlı Guard'ın Hard Real-Time Garantisi Vermemesi | **MITIGATED** | Kuantum durum-vektörü simülasyonu C++ çekirdeğinde atomik olarak yürütülür. Dışarıdan zorla kesme (`SIGKILL`) incumbent veri kaybına ve fail-closed çökmelere yol açtığından uygulanmamıştır. Sistem soft real-time en iyi çaba muhafazakâr korumasıdır; hard real-time iddiası kesinlikle yoktur. |
 | **WARN-04** | CPU Jitter Kaynaklı Kırılgan Testler (Flaky Tests) | **RESOLVED** | Deterministik sahte saat ve kontrollü gecikme enjeksiyonu entegre edilmiş; guard tetiklenmesi ile bütçe aşımı birbirinden bağımsız assert edilmiştir. Tüm regresyon testleri 35/35 yeşil ve kararlıdır. |
+
+> **Sonradan düzeltme notu (Issue #321, PR ile eklendi):**
+>
+> - **Çelişki:** Bölüm 3.1 tablosunda $W = 0.60s$ bütçede 1 adım atılmış ve **+0.0844s** aşım ölçülmüştür. Bu aşım WARN-01 gerekçesindeki "+0.0000s" ifadesiyle çelişir; ifade yalnız $W \le 0.5s$ için doğrudur. Bu nedenle WARN-01, `RESOLVED` değil **`PARTIALLY_RESOLVED`** sayılmalıdır.
+> - **Kanonik kayıt:** Sonraki P5/S5-a karar raporu (`reports/p5_s5a_decision_report.json`) WARN-01'i `PARTIALLY_RESOLVED` olarak kaydeder; kanonik durum odur.
+> - **Kodun durumu:** `scripts/audit_p5_s4m.py` içindeki `evaluate_warnings()` artık WARN-01 ve WARN-02 durumlarını ölçümlerden türetir. Bu raporun verisiyle WARN-01 `PARTIALLY_RESOLVED` sonucunu verir. Nihai karar değişmez ve `PASS_WITH_WARNINGS` kalır.
+> - **Değişmeyenler:** `reports/p5_s4m_final_audit.*` yeniden üretilmemiştir; bu belgedeki özgün tablolar ve sayılar tarihsel kayıt olarak korunmuştur.
 
 ---
 

@@ -368,3 +368,97 @@ def test_s4m_runner_exit_code_follows_verdict(verdict, exit_code):
         with pytest.raises(SystemExit) as exc:
             runpy.run_path(str(ROOT / "scripts" / "run_p5_s4m_final_audit.py"), run_name="__main__")
     assert exc.value.code == exit_code
+
+
+# ---------------------------------------------------------------------------
+# Issue #321: WARN-01/02 durumları ölçümden türetilir (sentetik girdiler, wallclock değil)
+# ---------------------------------------------------------------------------
+def _qubit_audit(fallback_overshoots=None, uncovered=()):
+    budgets = [0.01, 0.1, 0.5, 0.6, 1.0]
+    overs = fallback_overshoots or {}
+    fallback = [
+        {"wall_budget": b, "budget_overshoot_seconds": overs.get(b, 0.0), "steps_executed": 0, "is_valid": True}
+        for b in budgets
+    ]
+    qubits = [
+        {
+            "config_name": name,
+            "max_duration_s": 0.68 if name in uncovered else 0.01,
+            "is_covered_by_default_0_5s_estimate": name not in uncovered,
+            "worst_case_first_step_overshoot_at_0_5s": 0.18 if name in uncovered else 0.0,
+        }
+        for name in ("4_qubits", "16_qubits")
+    ]
+    return {"zero_step_fallback_tests": fallback, "qubit_benchmarks": qubits}
+
+
+def _slowdown_audit(reproduces=True):
+    over = 0.24 if reproduces else 0.0
+    return {
+        "slowdown_tests": [{"slowdown_factor": "10x", "budget_overshoot_seconds": over, "overshoot_occurred": reproduces}],
+        "spike_tests": [{"scenario": "spike", "budget_overshoot_seconds": over, "overshoot_occurred": reproduces}],
+    }
+
+
+_REAL = {"benchmarks": [{"budget_overshoot_seconds": 0.0}]}
+
+
+@pytest.mark.parametrize(
+    "qubit_kwargs, expected",
+    [
+        ({}, "RESOLVED"),
+        ({"fallback_overshoots": {0.6: 0.084402}}, "PARTIALLY_RESOLVED"),
+        ({"fallback_overshoots": {0.6: 0.0005}}, "RESOLVED"),  # eşik altı (<= 1 ms) aşım sayılmaz
+        ({"uncovered": ("16_qubits",)}, "PARTIALLY_RESOLVED"),
+    ],
+    ids=["no_overshoot", "fallback_overshoot_0_6s", "below_threshold", "16_qubit_uncovered"],
+)
+def test_s4m_warn01_status_from_measurements(qubit_kwargs, expected):
+    """WARN-01 fallback aşımına ve 0.5s tahmin kapsamasına göre belirlenir (Issue #321)."""
+    w = s4m_audit.evaluate_warnings(_qubit_audit(**qubit_kwargs), _slowdown_audit(), _REAL)
+    warn01 = w["warnings"]["WARN-01"]
+    assert warn01["status"] == expected
+    assert warn01["basis"] == "measured"
+    if "fallback_overshoots" in qubit_kwargs and expected != "RESOLVED":
+        assert "W=0.6s" in warn01["justification"] and "+0.0844s" in warn01["justification"]
+    if "uncovered" in qubit_kwargs:
+        assert "16_qubits" in warn01["justification"]
+
+
+@pytest.mark.parametrize("reproduces, expected", [(True, "MITIGATED"), (False, "OPEN")])
+def test_s4m_warn02_status_from_counter_examples(reproduces, expected):
+    """WARN-02, karşı örnek aşımı yeniden üretmezse OPEN olur (Issue #321)."""
+    w = s4m_audit.evaluate_warnings(_qubit_audit(), _slowdown_audit(reproduces), _REAL)
+    assert w["warnings"]["WARN-02"]["status"] == expected
+    assert w["warnings"]["WARN-02"]["basis"] == "measured"
+
+
+def test_s4m_warn03_warn04_basis_and_fallback_field():
+    """WARN-03/04 ölçülmeyen durumlar olarak işaretlenir; fallback aşımı rapora girer."""
+    w = s4m_audit.evaluate_warnings(_qubit_audit({0.6: 0.084402}), _slowdown_audit(), _REAL)
+    assert w["warnings"]["WARN-03"]["status"] == "MITIGATED"
+    assert w["warnings"]["WARN-03"]["basis"] == "design"
+    assert w["warnings"]["WARN-04"]["status"] == "RESOLVED"
+    assert w["warnings"]["WARN-04"]["basis"] == "external"
+    assert "27/27" not in w["warnings"]["WARN-04"]["justification"]
+    assert w["max_fallback_budget_overshoot_s"] == pytest.approx(0.084402)
+    assert w["overshoot_threshold_s"] == pytest.approx(0.001)
+
+
+def test_s4m_warnings_from_committed_report_data():
+    """Tarihsel rapor verisiyle WARN-01 PARTIALLY_RESOLVED, nihai karar PASS_WITH_WARNINGS (Issue #321)."""
+    with open(ROOT / "reports" / "p5_s4m_final_audit.json", "r", encoding="utf-8") as f:
+        data = json.load(f)
+    q, s, r = data["initial_step_and_qubit_audit"], data["counter_examples_audit"], data["real_benchmarks_audit"]
+    w = s4m_audit.evaluate_warnings(q, s, r)
+    statuses = {code: info["status"] for code, info in w["warnings"].items()}
+    assert statuses == {
+        "WARN-01": "PARTIALLY_RESOLVED",
+        "WARN-02": "MITIGATED",
+        "WARN-03": "MITIGATED",
+        "WARN-04": "RESOLVED",
+    }
+    assert w["max_fallback_budget_overshoot_s"] == pytest.approx(0.084402)
+    records = s4m_audit.collect_validity_records(q, s, r)
+    info = s4m_audit.derive_verdict(data["sha_and_pr_chain"], data["determinism_audit"], records, w)
+    assert info["verdict"] == "PASS_WITH_WARNINGS"
