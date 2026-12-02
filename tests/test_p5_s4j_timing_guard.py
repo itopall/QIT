@@ -40,6 +40,7 @@ def _build_test_problem(n: int = 60, seed: int = 20261200):
     return problem, init_cand
 
 
+@pytest.mark.wallclock
 def test_qaoa_conservative_guard_stops_before_overshoot():
     """lns_qaoa döngüsü, kalan süre muhafazakâr adım tahmininden az olduğunda yeni adıma başlamadan durur."""
     problem, init_cand = _build_test_problem(n=60)
@@ -85,6 +86,7 @@ def test_qaoa_conservative_guard_stops_before_overshoot():
     assert rep.validation_status == "VALID"
 
 
+@pytest.mark.wallclock
 def test_qaoa_overshoot_comparison_with_and_without_guard():
     """Korumasız (guard=False) vs Korumalı (guard=True) QAOA bütçe aşımı doğrudan karşılaştırılır.
 
@@ -138,6 +140,7 @@ def test_qaoa_overshoot_comparison_with_and_without_guard():
     assert res_no_guard.stopped_by_conservative_guard is False
 
 
+@pytest.mark.wallclock
 def test_adaptive_lns_matched_conservative_guard():
     """adaptive_lns_matched için de muhafazakâr koruma hatasız çalışır ve bütçe sınırına tam uyar."""
     problem, init_cand = _build_test_problem(n=60)
@@ -235,6 +238,7 @@ def test_wall_budget_none_backward_compatibility():
     assert len(res.steps) == 3
 
 
+@pytest.mark.wallclock
 def test_deterministic_3s_and_10s_budget_smoke():
     """3s ve 10s bütçelerinde lns_qaoa deterministik çalışır ve geçerli sonuç üretir."""
     problem, init_cand = _build_test_problem(n=60, seed=20261210)

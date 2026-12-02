@@ -223,6 +223,7 @@ def test_warn02_counter_example_2_regression_mitigated():
 # WARN-04 Testleri: Deterministik Sahte Saat, Guard Tetiklenmesi ve Aşım Ayrımı
 # --------------------------------------------------------------------------------------
 
+@pytest.mark.wallclock
 def test_warn04_deterministic_clock_guard_trigger_and_zero_overshoot():
     """Deterministik sahte saat altında guard tetiklenmesi ve bütçe aşılmaması ayrı ayrı doğrulanır.
 
@@ -259,6 +260,7 @@ def test_warn04_deterministic_clock_guard_trigger_and_zero_overshoot():
     assert res.total_wall_clock_seconds <= 0.08
 
 
+@pytest.mark.wallclock
 def test_warn04_no_false_pass_when_guard_disabled():
     """Guard devre dışı bırakıldığında aynı koşulda bütçe kesinlikle aşılır (yanlış PASS olmadığını kanıtlar)."""
     problem, init_cand = _build_test_problem(n=60, seed=20261204)
@@ -285,6 +287,7 @@ def test_warn04_no_false_pass_when_guard_disabled():
 # Çözüm Geçerliliği, Tohum Determinizmi ve Süre Telemetrisi Testleri
 # --------------------------------------------------------------------------------------
 
+@pytest.mark.wallclock
 def test_qaoa_3s_small_smoke_validity_and_overshoot():
     """3s bütçeli küçük QAOA duman testi: Çözüm %100 VALID ve aşım sıfır seviyesinde."""
     problem, init_cand = _build_test_problem(n=60, seed=20261206)

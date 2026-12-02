@@ -80,6 +80,7 @@ def test_s4m_warn01_tight_budgets_zero_step_fallback(shared_test_problem):
         assert val.validation_status == "VALID"
 
 
+@pytest.mark.wallclock
 def test_s4m_qubit_configurations_and_timing_scaling():
     """4, 6, 8, 12, 16 qubit komşuluklarında logical variable sayıları ve ölçekleme test edilir."""
     tasks = ["t0", "t1", "t2", "t3"]
@@ -120,6 +121,7 @@ def test_s4m_qubit_configurations_and_timing_scaling():
             assert dur <= DEFAULT_QAOA_INITIAL_STEP_ESTIMATE, f"{expected_q} qubit 0.5s tahminini aştı: {dur:.4f}s"
 
 
+@pytest.mark.wallclock
 def test_s4m_counter_example_slowdown_2x_5x_10x(shared_test_problem):
     """Deterministik gecikme enjeksiyonuyla 2x, 5x, 10x ani CPU yavaşlamasında aşım karşı örnekleri doğrulanır."""
     problem, cand = shared_test_problem
@@ -161,6 +163,7 @@ def test_s4m_counter_example_slowdown_2x_5x_10x(shared_test_problem):
     assert validate_candidate_solution(problem, res_10x.final_assignment).validation_status == "VALID"
 
 
+@pytest.mark.wallclock
 def test_s4m_counter_example_complexity_spike(shared_test_problem):
     """Komşuluk karmaşıklığı sıçraması durumunda guard'ın aşımı önleyemediği karşı örnek doğrulanır."""
     problem, cand = shared_test_problem
@@ -197,6 +200,7 @@ def test_s4m_counter_example_complexity_spike(shared_test_problem):
     assert validate_candidate_solution(problem, res_spike.final_assignment).validation_status == "VALID"
 
 
+@pytest.mark.wallclock
 def test_s4m_deterministic_clock_zero_overshoot(shared_test_problem):
     """Durağan koşullarda muhafazakâr korumanın aşımı +0.000s'de tuttuğu doğrulanır."""
     problem, cand = shared_test_problem
@@ -225,6 +229,7 @@ def test_s4m_deterministic_clock_zero_overshoot(shared_test_problem):
     assert validate_candidate_solution(problem, res_steady.final_assignment).validation_status == "VALID"
 
 
+@pytest.mark.wallclock
 def test_s4m_seed_determinism_and_objective_consistency(shared_test_problem):
     """Aynı rastgele tohumla 2 çalıştırmanın bit-tam aynı adımları ve tutarlı objective ürettiği doğrulanır."""
     problem, cand = shared_test_problem
