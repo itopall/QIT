@@ -28,7 +28,7 @@ Kanonik karar: [Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QI
 - **Operatör bildirimi (`OPERATOR_REPORTED`, bağımsız ajan/CI ölçümü değil):** UID `1000`, `<UID_HOME>/.local/state` (`755`), `qit` (`700`), `stage1a-once` (`700`), `DIRECTORY_SETUP=SUCCESS`; `.stage1a-ledger-v1` marker ve `stage1a-once.json` claim **oluşturulmadı**.
 - **Tarihsel gerçek deneme (19 Kasım 2026, Issue #219):** `/bin/sleep 20` tek geçici `systemd --user` servisi denemesinde erken cgroup leaf GC nedeniyle `populated=0` doğrulanamadı (`CLEANUP_INDETERMINATE_UNKNOWN / HISTORICAL_ATTEMPT_CONSUMED / NO_RETRY`); geriye dönük sahte claim üretilmez.
 - **GitHub PR #259:** Hâlâ açık/taslak (birleştirilmemiştir).
-- **Korunan sınırlar:** `RLIMIT_AS=512MiB`, `1152_BLOCKED`, `108_RUN_NO_GO`, kanonik problem SHA-256 `db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1`.
+- **Korunan sınırlar:** `RLIMIT_AS=512MiB`, `1152_BLOCKED`, kanonik problem SHA-256 `db9d68444ca2c202d05b9aa93c4008a4fbc822f16cbb885a4a437a27d75269a1`. `108_RUN_NO_GO` kilidi 2 Aralık 2026'da proje sahibinin açık onayıyla kaldırıldı; 108 koşu ön kayıtlı protokolle yürütüldü (PR #304–#306, Issue #197 CLOSED; `docs/reports/P6_S5_S2_108_RESULT_AND_CLAIM_AUDIT.md`). Yeni bir 108 benzeri koşu yine ayrı protokol ve onay ister.
 
 ---
 
