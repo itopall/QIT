@@ -1,6 +1,6 @@
 # QIT — Kanonik Proje Durumu (PROJECT_STATE)
 
-- **Durum:** QIT Solver MVP v0.1.0 (Kontrollü Yerel Pilot — **READY**, yalnız kontrollü yerel pilot kapsamı; **üretim hazırlığı onaylanmadı**; Issue #66 OPEN) ve Hibrit Optimizasyon Platformu
+- **Durum:** QIT Solver MVP v0.1.0 (Kontrollü Yerel Pilot — **READY**, yalnız kontrollü yerel pilot kapsamı; **üretim hazırlığı onaylanmadı**; Issue #66 CLOSED 2 Aralık 2026) ve Hibrit Optimizasyon Platformu
 - **Kanonik Tarih:** 2026-11-13
 - **Otorite:** Tek kanonik çapraz-workstream gerçek durumu.
 - **origin/main HEAD SHA (bu senkronizasyonun tabanı):** `111ad67` (PR #164 merge commit'i). Önceki kayıtlardaki SHA'lar tarihsel kanıttır.
@@ -19,7 +19,7 @@ Kanonik karar: [Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QI
   - UAT-14 düşük bellek `96 MiB → 507` kanıtı gerçek HTTP yanıtı değil worker eşlemesi düzeyindedir; 128 MiB (Issue #25) kapsamı genişletilmemiştir.
   - Bazı insan oturumlarına ait PNG/log artefaktları yoktur; ilgili sonuçlar `OPERATOR_REPORTED` kabul edilmiştir, bağımsız kanıt gibi sunulmaz.
   - Canlı API/QPU, üretim güvenliği, yük/ölçek ve kuantum hızlanması iddiası yoktur.
-- **Issue #66 OPEN** bırakılmıştır (izlenebilirlik); kapatma ayrı insan işlemidir. Aşağıdaki `CONDITIONAL` ifadeleri **tarihsel kanıttır** ve bu karar tarafından geçersiz kılınmıştır.
+- **Issue #66** 13 Kasım kararından sonra izlenebilirlik için açık bırakılmıştı; 2 Aralık 2026'da proje sahibi onayıyla `COMPLETED` olarak kapatıldı. Aşağıdaki `CONDITIONAL` ifadeleri **tarihsel kanıttır** ve bu karar tarafından geçersiz kılınmıştır.
 - H4.2 protokolü, kaynak limitleri, kod ve testler bu karar kapsamında değiştirilmemiştir.
 
 ### Aşama 1A İzolasyon ve Ledger Durumu (21 Kasım 2026 — `MOCK_ONLY / STAGE1A_NOT_PASSED`)
@@ -395,4 +395,4 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
    - [Issue #25](https://github.com/itopall/QIT/issues/25): 128 MiB HTTP worker 504 timeout kusuru (**CLOSED** — [PR #95](https://github.com/itopall/QIT/pull/95), Commit `d32ea9520240f83f0d42c64c174acd7afc0c790a`; kök neden PROVEN, 128 MiB → 507; G3b INTEGRATION_PASS (gerçek TCP, mock worker süreç ağacı); kanıt: [`docs/reports/P4_R1_ISSUE25_ROOT_CAUSE_AND_DISCONNECT_CLOSURE.md`](docs/reports/P4_R1_ISSUE25_ROOT_CAUSE_AND_DISCONNECT_CLOSURE.md)).
    - [Issue #96](https://github.com/itopall/QIT/issues/96): OpenBLAS düşük `RLIMIT_AS` ENOMEM döngüsü artık riski (**CLOSED** — PR #156; bu ortamda uçurum 80–104 MiB; sürüm etkisi HYPOTHESIS). Kalan takip [Issue #155](https://github.com/itopall/QIT/issues/155)'te yapıldı; #155 1 Aralık 2026'da tanı sondası sonrası kapsam daraltılarak kapatıldı (`OPERATOR_REPORTED`, `RESOLVED` iddia edilmez).
    - [Issue #97](https://github.com/itopall/QIT/issues/97) (P4/R3, tarihsel — o tarihte insan UAT `NOT_RUN`; sonraki insan UAT ve kabul kararı için bkz. «Güncel Pilot Kararı»): Tek operatör pilot UAT rehberi [`docs/PILOT_SINGLE_OPERATOR_UAT_TR.md`](docs/PILOT_SINGLE_OPERATOR_UAT_TR.md) ve ajan smoke kanıtı [`reports/p4_r3_pilot_uat_smoke_evidence.json`](reports/p4_r3_pilot_uat_smoke_evidence.json) Draft PR'da; insan UAT (G11) **NOT_RUN**.
-   - [Issue #66](https://github.com/itopall/QIT/issues/66): Kontrollü yerel pilot **READY** ([Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QIT/issues/66#issuecomment-6849523822); **Issue OPEN**; yalnızca yerel Linux, tek Uvicorn worker, 512 MiB RLIMIT_AS, 2 alt-süreç, 30s/120s limitlerinde; **üretim hazırlığı onaylanmadı**). Eski `CONDITIONAL` kayıtları tarihsel kanıttır.
+   - [Issue #66](https://github.com/itopall/QIT/issues/66): Kontrollü yerel pilot **READY** ([Issue #66 kabul yorumu 6849523822](https://github.com/itopall/QIT/issues/66#issuecomment-6849523822); **Issue CLOSED 2 Aralık 2026**; yalnızca yerel Linux, tek Uvicorn worker, 512 MiB RLIMIT_AS, 2 alt-süreç, 30s/120s limitlerinde; **üretim hazırlığı onaylanmadı**). Eski `CONDITIONAL` kayıtları tarihsel kanıttır.
