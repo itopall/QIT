@@ -921,6 +921,9 @@ def test_s2b_01_main_aborts_without_saving_on_failed_gate(monkeypatch, tmp_path:
     """
     S2B-01: main() gate['valid'] False olduğunda save_108_reports çağrılmadan
     fail-closed olarak nonzero (1) dönmelidir.
+
+    #197 B1: Başarısız sonuç kanonik dosyalara yazılmaz ama atılmaz da; yalnız
+    save_108_failure_package ile ayrı pakete yazılır (burada tmp_path'e yönlendirilir).
     """
     import scripts.run_p6_s5_cpsat_lns_108 as runner_mod
 
@@ -945,15 +948,32 @@ def test_s2b_01_main_aborts_without_saving_on_failed_gate(monkeypatch, tmp_path:
         save_called = True
 
     monkeypatch.setattr(runner_mod, "save_108_reports", fake_save)
+    failure_calls = []
+
+    def fake_failure_save(result, gate, output_dir, run_id=None):
+        failure_calls.append((result, gate, Path(output_dir)))
+        return Path(output_dir) / "failed_runs" / "run_fake"
+
+    monkeypatch.setattr(runner_mod, "save_108_failure_package", fake_failure_save)
     monkeypatch.setenv("QIT_ALLOW_REAL_EXPERIMENT_108", "EXPLICIT_HUMAN_OPERATOR_AUTHORIZED")
 
     # CLI argümanlarını simüle et
-    test_args = ["run_p6_s5_cpsat_lns_108.py", "--authorize-run", "--confirm-real-run"]
+    test_args = [
+        "run_p6_s5_cpsat_lns_108.py",
+        "--authorize-run",
+        "--confirm-real-run",
+        "--output-dir",
+        str(tmp_path),
+    ]
     monkeypatch.setattr(sys, "argv", test_args)
 
     ret = runner_mod.main()
     assert ret == 1
     assert save_called is False  # save_108_reports ASLA çağrılmamalıdır!
+    assert len(failure_calls) == 1
+    assert failure_calls[0][0] is failing_result
+    assert failure_calls[0][1]["valid"] is False
+    assert failure_calls[0][2] == tmp_path
 
 
 def test_s2b_02_atomic_promotion_rollback_on_failure_injection(tmp_path: Path, monkeypatch):

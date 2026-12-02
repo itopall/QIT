@@ -32,15 +32,18 @@ import argparse
 import contextlib
 import csv
 import hashlib
+from importlib import metadata as importlib_metadata
 import json
 import math
 import os
 from pathlib import Path
+import platform
 import re
 import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
 import urllib.error
@@ -79,6 +82,19 @@ CANONICAL_REAL_MD = "p6_s5_s2_108_benchmark.md"
 CANONICAL_REAL_FILENAMES = (CANONICAL_REAL_JSON, CANONICAL_REAL_CSV, CANONICAL_REAL_MD)
 
 CANONICAL_CURRENT_MANIFEST = "current_108_manifest.json"
+
+# #197 B1: Başarısız / kısmi gerçek koşu paketleri kanonik dosyalardan ayrı, değiştirilemez dizinde tutulur.
+FAILED_RUNS_DIRNAME = "failed_runs"
+FAILURE_PACKAGE_JSON = "p6_s5_s2_108_failure.json"
+FAILURE_PACKAGE_CSV = "p6_s5_s2_108_failure.csv"
+FAILURE_PACKAGE_MD = "p6_s5_s2_108_failure.md"
+
+# #197 B3: Gerçek koşuda çözücü sırası çözücü tohumuna göre dengelenir.
+EXECUTION_ORDER_PLAN = "PLAN_ORDER_CPSAT_FIRST"
+EXECUTION_ORDER_COUNTERBALANCED = "COUNTERBALANCED_BY_SOLVER_SEED"
+
+# #197 B4: Uvicorn başlangıç tanılamasında okunacak en fazla stderr baytı.
+STARTUP_STDERR_TAIL_BYTES = 2048
 
 RUN_ID_REGEX = re.compile(r"^[A-Za-z0-9_-]+$")
 
@@ -384,6 +400,7 @@ def start_isolated_uvicorn_server(
     worktree_root: Optional[Path] = None,
     startup_timeout_sec: float = 6.0,
     rlimit_as_bytes: int = 512 * 1024 * 1024,
+    diagnostics_collector: Optional[Dict[str, Any]] = None,
 ) -> Generator[Optional[str], None, None]:
     """
     127.0.0.1 üzerinde tek worker Uvicorn HTTP sunucusunu izole bir alt-süreçte başlatır.
@@ -399,11 +416,27 @@ def start_isolated_uvicorn_server(
       512 MiB dışındaki her değeri Popen öncesinde fail-closed reddeder.
     - Port readiness (/health) denetimi, startup timeout ve crash tespiti.
     - İşlem bitiminde veya hata anında fail-closed güvenli sonlandırma (terminate -> kill).
+    - #197 B4: Uvicorn stderr'i DEVNULL yerine geçici dosyaya yazılır. Açılış sonucu (`ready`,
+      `early_crash`, `timed_out`, `exit_code`, `startup_elapsed_sec`) ve stderr'in yalnız son
+      2048 baytı `diagnostics_collector` sözlüğüne yazılır; dosyanın tamamı belleğe okunmaz.
     """
     try:
         validate_server_execution_guard(rlimit_as_bytes, None)
     except SmokeResourceGuardError as exc:
         raise RuntimeError(f"[FAIL-CLOSED S2B-03] {exc}") from exc
+
+    diag: Dict[str, Any] = diagnostics_collector if diagnostics_collector is not None else {}
+    diag.clear()
+    diag.update(
+        {
+            "ready": False,
+            "early_crash": False,
+            "timed_out": False,
+            "exit_code": None,
+            "startup_elapsed_sec": 0.0,
+            "stderr_tail": "",
+        }
+    )
 
     if worktree_root is None:
         worktree_root = REPO_ROOT
@@ -416,6 +449,20 @@ def start_isolated_uvicorn_server(
     env = os.environ.copy()
     env["PYTHONPATH"] = str(worktree_root) + ":" + env.get("PYTHONPATH", "")
     env["QIT_HTTP_SOLVER_MEMORY_MB"] = str(rlimit_as_bytes // (1024 * 1024))
+
+    stderr_file = tempfile.TemporaryFile()
+    start_time = time.monotonic()
+
+    def _stderr_tail() -> str:
+        try:
+            stderr_file.flush()
+            stderr_file.seek(0, os.SEEK_END)
+            size = stderr_file.tell()
+            stderr_file.seek(max(0, size - STARTUP_STDERR_TAIL_BYTES))
+            raw = stderr_file.read(STARTUP_STDERR_TAIL_BYTES)
+            return raw.decode("utf-8", errors="replace").strip()
+        except Exception:
+            return ""
 
     try:
         proc = subprocess.Popen(
@@ -434,22 +481,26 @@ def start_isolated_uvicorn_server(
                 "warning",
             ],
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=stderr_file,
             env=env,
         )
     except Exception as exc:
         sys.stderr.write(f"[FAIL-CLOSED] Uvicorn alt-süreci başlatılamadı: {exc}\n")
+        diag["popen_error"] = f"{type(exc).__name__}: {exc}"
+        stderr_file.close()
         yield None
         return
 
     base_url = f"http://{host}:{port}"
     ready = False
-    deadline = time.monotonic() + startup_timeout_sec
+    early_crash = False
+    deadline = start_time + startup_timeout_sec
 
     try:
         while time.monotonic() < deadline:
             if proc.poll() is not None:
                 # Alt süreç erken çöktü
+                early_crash = True
                 break
             try:
                 with urllib.request.urlopen(f"{base_url}/health", timeout=0.5) as resp:
@@ -459,6 +510,17 @@ def start_isolated_uvicorn_server(
             except Exception:
                 pass
             time.sleep(0.1)
+
+        diag.update(
+            {
+                "ready": ready,
+                "early_crash": early_crash,
+                "timed_out": bool(not ready and not early_crash),
+                "exit_code": proc.poll(),
+                "startup_elapsed_sec": round(time.monotonic() - start_time, 3),
+                "stderr_tail": "" if ready else _stderr_tail(),
+            }
+        )
 
         if not ready:
             yield None
@@ -471,6 +533,12 @@ def start_isolated_uvicorn_server(
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
+        # Koşu süresince sunucunun yazdığı son uyarılar da (en fazla 2048 bayt) kayda geçer.
+        diag["stderr_tail_at_shutdown"] = _stderr_tail()
+        try:
+            stderr_file.close()
+        except Exception:
+            pass
 
 
 def http_post_solve_request(
@@ -768,6 +836,111 @@ def verify_mock_negative_capabilities_contract(
     }
 
 
+PROVENANCE_PACKAGES = ("ortools", "fastapi", "uvicorn", "pydantic", "numpy")
+
+
+def _read_first_matching_line(path: str, prefix: str) -> Optional[str]:
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith(prefix):
+                    return line.split(":", 1)[1].strip()
+    except OSError:
+        return None
+    return None
+
+
+def collect_run_provenance(repo_root: Optional[Path] = None) -> Dict[str, Any]:
+    """#197 B2: Gerçek koşunun kod, ortam ve donanım kökenini toplar.
+
+    Ağ erişimi yapmaz; yalnız yerel git, `importlib.metadata`, `platform` ve `/proc` okur.
+    Okunamayan her alan tahmin edilmez, `"UNKNOWN"` olarak kaydedilir.
+    """
+    root = repo_root or REPO_ROOT
+
+    def _git(*args: str) -> Optional[str]:
+        try:
+            res = subprocess.run(
+                ["git", "-C", str(root), *args],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return res.stdout.strip() if res.returncode == 0 else None
+
+    head = _git("rev-parse", "HEAD")
+    porcelain = _git("status", "--porcelain")
+
+    packages: Dict[str, str] = {}
+    for name in PROVENANCE_PACKAGES:
+        try:
+            packages[name] = importlib_metadata.version(name)
+        except importlib_metadata.PackageNotFoundError:
+            packages[name] = "NOT_INSTALLED"
+        except Exception:
+            packages[name] = "UNKNOWN"
+
+    mem_kb = _read_first_matching_line("/proc/meminfo", "MemTotal")
+    mem_total_mib: Any = "UNKNOWN"
+    if mem_kb:
+        try:
+            mem_total_mib = int(mem_kb.split()[0]) // 1024
+        except (ValueError, IndexError):
+            mem_total_mib = "UNKNOWN"
+
+    return {
+        "git_head_sha": head or "UNKNOWN",
+        "git_worktree_clean": (porcelain == "") if porcelain is not None else "UNKNOWN",
+        "git_dirty_paths": (len(porcelain.splitlines()) if porcelain else 0) if porcelain is not None else "UNKNOWN",
+        "python_version": platform.python_version(),
+        "python_executable": sys.executable,
+        "packages": packages,
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "cpu_model": _read_first_matching_line("/proc/cpuinfo", "model name") or "UNKNOWN",
+        "cpu_count_logical": os.cpu_count() or "UNKNOWN",
+        "mem_total_mib": mem_total_mib,
+        "started_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+
+
+def build_execution_order(
+    matrix: List[Dict[str, Any]],
+    counterbalance: bool,
+    solver_seeds: Tuple[int, ...] = P6_S5_S2_SOLVER_SEEDS,
+) -> List[int]:
+    """#197 B3: Matristeki koşuların yürütme sırasını (0 tabanlı matris indeksleri) döndürür.
+
+    - counterbalance=False: plan sırası (her eşleşmede CP-SAT önce).
+    - counterbalance=True: aynı (problem_id, solver_seed) grubundaki iki çözücü, çözücü tohumunun
+      `solver_seeds` içindeki sırası tek ise ters çevrilir (ör. 42 → CP-SAT önce, 52 → LNS önce).
+      Ölçek sırası korunur; bu yüzden ölçek durdurma kuralı değişmez. `run_index` plan indeksidir
+      ve değişmez; yürütme konumu kayıtlarda ayrıca `execution_position` olarak tutulur.
+    """
+    order = list(range(len(matrix)))
+    if not counterbalance:
+        return order
+
+    seed_rank = {s: i for i, s in enumerate(solver_seeds)}
+    result: List[int] = []
+    i = 0
+    while i < len(matrix):
+        key = (matrix[i]["problem_id"], matrix[i]["solver_seed"])
+        j = i
+        while j < len(matrix) and (matrix[j]["problem_id"], matrix[j]["solver_seed"]) == key:
+            j += 1
+        group = list(range(i, j))
+        if seed_rank.get(matrix[i]["solver_seed"], 0) % 2 == 1:
+            group.reverse()
+        result.extend(group)
+        i = j
+    return result
+
+
 def run_108_benchmark(
     mock: bool = False,
     authorize_run: bool = False,
@@ -778,6 +951,8 @@ def run_108_benchmark(
     fail_injection_map: Optional[Dict[int, str]] = None,
     stop_on_scale_failure: bool = True,
     progress_callback: Optional[Callable[[int, int, Dict[str, Any]], None]] = None,
+    counterbalance_order: bool = False,
+    provenance_fn: Optional[Callable[[], Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
     108 koşuluk deney matrisini çalıştırır.
@@ -809,6 +984,20 @@ def run_108_benchmark(
         else ("INJECTED_HTTP_POST_MOCK" if is_injected_http else "REAL_UVICORN_HTTP")
     )
 
+    # #197 B2: Yürütme yolunda kod/ortam/donanım kökeni koşu başında toplanır (mock çıktısı değişmez).
+    provenance: Optional[Dict[str, Any]] = None
+    if not mock:
+        try:
+            provenance = (provenance_fn or collect_run_provenance)()
+        except Exception as exc:  # köken toplanamazsa koşu durmaz ama hata kayda geçer
+            provenance = {"collection_error": f"{type(exc).__name__}: {exc}"}
+
+    # #197 B3: Yürütme sırası (plan sırası veya çözücü tohumuna göre dengelenmiş)
+    use_counterbalance = bool(counterbalance_order and not mock)
+    execution_order = build_execution_order(matrix, use_counterbalance)
+    # #197 B4: Bu çağrı sunucuyu kendisi başlattıysa açılış tanılaması
+    server_startup: Optional[Dict[str, Any]] = None
+
     if mock:
         for idx, item in enumerate(matrix, start=1):
             prob_id = item["problem_id"]
@@ -831,7 +1020,8 @@ def run_108_benchmark(
         post_fn = http_post_fn or http_post_solve_request
 
         if server_url is None and http_post_fn is None:
-            server_cm = start_isolated_uvicorn_server()
+            server_startup = {}
+            server_cm = start_isolated_uvicorn_server(diagnostics_collector=server_startup)
         else:
             @contextlib.contextmanager
             def _dummy_server_cm():
@@ -856,6 +1046,7 @@ def run_108_benchmark(
                         is_blocked=True,
                     )
                     rec["run_index"] = idx
+                    rec["execution_position"] = None
                     records.append(rec)
                     if progress_callback:
                         progress_callback(idx, total_runs, rec)
@@ -863,7 +1054,9 @@ def run_108_benchmark(
                 scale_blocked = False
                 blocked_at_scale: Optional[int] = None
 
-                for idx, item in enumerate(matrix, start=1):
+                for pos, matrix_idx in enumerate(execution_order, start=1):
+                    item = matrix[matrix_idx]
+                    idx = matrix_idx + 1
                     prob_id = item["problem_id"]
                     prob_entry = instances[prob_id]
                     problem_dict = prob_entry["problem_dict"]
@@ -909,9 +1102,13 @@ def run_108_benchmark(
                                 blocked_at_scale = n_tasks
 
                     rec["run_index"] = idx
+                    rec["execution_position"] = pos
                     records.append(rec)
                     if progress_callback:
-                        progress_callback(idx, total_runs, rec)
+                        progress_callback(pos, total_runs, rec)
+
+        # #197 B3: Kayıtlar her zaman plan sırasıyla (run_index) raporlanır; yürütme konumu alanda kalır.
+        records.sort(key=lambda r: r["run_index"])
 
     # S2B-04 & P6S3-01: Gerçek ağ vs sentetik/enjekte yürütme durumuna göre statü ve kanıt sınıfı ayrımı
     if is_synthetic_run:
@@ -964,8 +1161,20 @@ def run_108_benchmark(
         ),
     }
 
+    run_metadata_extra: Dict[str, Any] = {}
+    if not mock:
+        if provenance is not None:
+            provenance = dict(provenance)
+            provenance["finished_at_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        run_metadata_extra = {
+            "execution_order": EXECUTION_ORDER_COUNTERBALANCED if use_counterbalance else EXECUTION_ORDER_PLAN,
+            "provenance": provenance,
+            "server_startup": server_startup if server_startup is not None else "NOT_APPLICABLE_EXTERNAL_OR_INJECTED",
+        }
+
     return {
         "metadata": {
+            **run_metadata_extra,
             "experiment_id": "P6_S5_S2_CPSAT_ADAPTIVE_LNS_108_RUNS",
             "protocol": "P6/S5/S2 Controlled Scale Benchmark",
             "status": meta_status,
@@ -1520,6 +1729,122 @@ def save_108_reports(
     return json_path, csv_path, md_path
 
 
+def save_108_failure_package(
+    benchmark_result: Dict[str, Any],
+    gate: Dict[str, Any],
+    output_dir: Path,
+    run_id: Optional[str] = None,
+) -> Path:
+    """#197 B1: Bütünlük kapısından geçemeyen gerçek koşu sonucunu kayıt altına alır.
+
+    Kanonik gerçek dosyalar yalnız `COMPLETED / REAL_NETWORK_EVIDENCE` paketlerini taşır
+    (`save_108_reports`). Başarısız, kısmi veya bloklanmış bir koşu ise ön kayıtlı protokol
+    (`docs/reports/P6_S5_S2_108_RUN_PROTOCOL.md` §4) gereği raporlanmalıdır; bu fonksiyon onu
+    kanonik dosyalardan ayrı tutar:
+
+    - Yalnız gerçek (is_mock=False) sonuç kabul edilir; mock sonuç ValueError ile reddedilir.
+    - Paket `output_dir / failed_runs / run_<id>` altında exist_ok=False ile oluşturulur
+      (değiştirilemez; aynı run_id ikinci kez FileExistsError verir).
+    - Kanonik dosyalara, `current_108_manifest.json` işaretçisine ve `runs/` dizinine dokunulmaz.
+    - JSON, bütünlük kapısı kararını (`integrity_gate`) da taşır; 108 kaydın hiçbiri atılmaz.
+    - manifest.json üç dosyanın SHA-256 ve boyutunu içerir.
+    """
+    metadata = benchmark_result.get("metadata", {})
+    if metadata.get("is_mock", False):
+        raise ValueError(
+            "Güvenlik İhlali (#197 B1): Başarısızlık paketi yalnız gerçek koşular içindir; "
+            "mock sonuçlar failed_runs dizinine yazılamaz."
+        )
+
+    if not run_id:
+        run_id = f"run_{int(time.time() * 1000)}_{os.getpid()}"
+    else:
+        if not RUN_ID_REGEX.fullmatch(run_id):
+            raise ValueError(
+                f"Güvenlik İhlali (S2B-06): Geçersiz veya güvensiz run_id '{run_id}'. "
+                f"Yalnızca [A-Za-z0-9_-] karakterlerine izin verilir (path traversal engellenmiştir)."
+            )
+        if not run_id.startswith("run_"):
+            run_id = f"run_{run_id}"
+
+    failed_root = output_dir / FAILED_RUNS_DIRNAME
+    failed_root.mkdir(parents=True, exist_ok=True)
+    run_dir = failed_root / run_id
+    try:
+        run_dir.mkdir(parents=False, exist_ok=False)
+    except FileExistsError as exc:
+        raise FileExistsError(
+            f"Güvenlik İhlali (#197 B1): Başarısızlık paketi '{run_id}' zaten mevcut; "
+            f"üzerine yazılamaz (fail-closed)."
+        ) from exc
+
+    records = benchmark_result.get("records", [])
+    payload = dict(benchmark_result)
+    payload["integrity_gate"] = gate
+
+    json_path = run_dir / FAILURE_PACKAGE_JSON
+    csv_path = run_dir / FAILURE_PACKAGE_CSV
+    md_path = run_dir / FAILURE_PACKAGE_MD
+
+    with open(json_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False, default=str)
+
+    fieldnames: List[str] = []
+    for r in records:
+        for k in r.keys():
+            if k not in fieldnames:
+                fieldnames.append(k)
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, restval="")
+        writer.writeheader()
+        for r in records:
+            writer.writerow(r)
+
+    status_counts: Dict[str, int] = {}
+    for r in records:
+        key = str(r.get("error_code") or r.get("validation_status") or "UNKNOWN")
+        status_counts[key] = status_counts.get(key, 0) + 1
+
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write("# QIT P6/S5/S2 — 108 Koşuluk Deney: Başarısız / Kısmi Koşu Paketi\n\n")
+        f.write("> [!WARNING] Bu paket kanonik sonuç DEĞİLDİR. Bütünlük kapısından geçemeyen gerçek koşu,\n")
+        f.write("> ön kayıtlı protokol §4 gereği atılmadan burada saklanır.\n\n")
+        f.write(f"- **run_id:** `{run_id}`\n")
+        f.write(f"- **Meta durum:** {metadata.get('status')}\n")
+        f.write(f"- **Kanıt sınıfı:** {metadata.get('evidence_class', 'UNKNOWN')}\n")
+        f.write(f"- **Kapı kararı:** {gate.get('status')}\n")
+        f.write(f"- **Toplam kayıt:** {len(records)}\n")
+        f.write(f"- **Başarılı / başarısız:** {gate.get('success_count')} / {gate.get('failed_count')}\n\n")
+        f.write("## Kayıt durumu dağılımı\n\n")
+        f.write("| Durum | Sayı |\n|---|---|\n")
+        for key in sorted(status_counts):
+            f.write(f"| `{key}` | {status_counts[key]} |\n")
+        f.write("\n## Kapı hataları\n\n")
+        for err in gate.get("errors", []):
+            f.write(f"- {err}\n")
+
+    files = {}
+    for p in (json_path, csv_path, md_path):
+        files[p.name] = {
+            "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+            "size_bytes": p.stat().st_size,
+        }
+    manifest = {
+        "run_id": run_id,
+        "package_kind": "FAILED_OR_PARTIAL_REAL_RUN",
+        "created_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "status": metadata.get("status"),
+        "evidence_class": metadata.get("evidence_class"),
+        "gate_status": gate.get("status"),
+        "total_runs": len(records),
+        "files": files,
+    }
+    with open(run_dir / "manifest.json", "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2, ensure_ascii=False)
+
+    return run_dir
+
+
 def resolve_current_108_package(output_dir: Path) -> Dict[str, Any]:
     """
     S2B-05 & S2B-06: Tek atomik pointer dosyasını (current_108_manifest.json) okur,
@@ -1696,14 +2021,21 @@ def main() -> int:
         authorize_run=args.authorize_run,
         confirm_real_run=args.confirm_real_run,
         time_limit=args.time_limit,
+        counterbalance_order=True,
     )
+    out_dir = Path(args.output_dir) if args.output_dir else (REPO_ROOT / "reports")
     gate = validate_108_matrix_integrity(result)
     if not gate["valid"]:
         print(f"[HATA] S2B-01: Deney matrisi bütünlük kapısından geçemedi: {gate['errors']}", file=sys.stderr)
         print("[GÜVENLİK] Kanonik raporların üzerine yazılmadı; mevcut kanıt hash'leri korundu.", file=sys.stderr)
+        # #197 B1: Başarısız / kısmi koşu atılmaz; kanonik dosyalardan ayrı paket olarak saklanır.
+        try:
+            failed_dir = save_108_failure_package(result, gate, out_dir)
+            print(f"[KAYIT] Başarısız / kısmi koşu paketi: {failed_dir}", file=sys.stderr)
+        except Exception as exc:  # kayıt hatası da görünür olmalı, sessizce yutulmaz
+            print(f"[HATA] #197 B1: Başarısızlık paketi yazılamadı: {exc}", file=sys.stderr)
         return 1
 
-    out_dir = Path(args.output_dir) if args.output_dir else (REPO_ROOT / "reports")
     save_108_reports(result, out_dir, validate_integrity=True)
     return 0
 
