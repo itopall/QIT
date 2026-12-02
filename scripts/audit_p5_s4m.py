@@ -538,6 +538,94 @@ def evaluate_warnings(
 
 
 # ---------------------------------------------------------------------------
+# 6b. Nihai Karar Türetimi (Issue #317)
+# ---------------------------------------------------------------------------
+VERDICT_PASS = "PASS"
+VERDICT_PASS_WITH_WARNINGS = "PASS_WITH_WARNINGS"
+VERDICT_FAIL = "FAIL"
+
+
+def collect_validity_records(
+    qubit_audit: Dict[str, Any],
+    slowdown_audit: Dict[str, Any],
+    real_benchmarks: Dict[str, Any],
+) -> List[Tuple[str, Dict[str, Any]]]:
+    """``is_valid`` alanı taşıyan bütün çözüm kayıtlarını (kategori, kayıt) olarak toplar."""
+    records: List[Tuple[str, Dict[str, Any]]] = []
+    for rec in qubit_audit.get("zero_step_fallback_tests", []):
+        records.append((f"fallback_budget_{rec.get('wall_budget')}s", rec))
+    for rec in slowdown_audit.get("slowdown_tests", []):
+        records.append((f"slowdown_{rec.get('slowdown_factor')}", rec))
+    for rec in slowdown_audit.get("spike_tests", []):
+        records.append((f"spike_{rec.get('scenario')}", rec))
+    for rec in real_benchmarks.get("benchmarks", []):
+        records.append((f"real_{rec.get('scenario')}", rec))
+    return records
+
+
+def derive_verdict(
+    sha_audit: Dict[str, Any],
+    det_audit: Dict[str, Any],
+    validity_records: List[Tuple[str, Dict[str, Any]]],
+    warn_audit: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Nihai kararı ölçüm sonuçlarından türetir.
+
+    Başarısızlık koşulları (herhangi biri ``FAIL`` verir):
+    - ``chain_status`` ``VALID_CHAIN`` değil (``UNVERIFIABLE`` dahil; rapor tam klonda üretilir),
+    - ``deterministic_pass`` ``True`` değil,
+    - herhangi bir çözüm kaydında ``is_valid`` ``True`` değil.
+
+    Başarısızlık yoksa en az bir WARN ``RESOLVED`` dışındaysa ``PASS_WITH_WARNINGS``,
+    aksi halde ``PASS``. WARN durumları ``evaluate_warnings`` çıktısından olduğu gibi okunur.
+    """
+    reasons: List[str] = []
+    failed = False
+
+    chain_status = sha_audit.get("chain_status")
+    if chain_status != "VALID_CHAIN":
+        failed = True
+        detail = f"chain_status={chain_status}"
+        missing = sha_audit.get("missing_commits")
+        if missing:
+            detail += f" (eksik commit'ler: {missing})"
+        reasons.append(detail)
+
+    if det_audit.get("deterministic_pass") is not True:
+        failed = True
+        reasons.append(f"deterministic_pass={det_audit.get('deterministic_pass')}")
+
+    invalid = [label for label, rec in validity_records if rec.get("is_valid") is not True]
+    if invalid:
+        failed = True
+        reasons.append(f"is_valid=False: {invalid}")
+
+    open_warnings = [
+        code for code, info in warn_audit.get("warnings", {}).items()
+        if info.get("status") != "RESOLVED"
+    ]
+
+    if failed:
+        verdict = VERDICT_FAIL
+    elif open_warnings:
+        verdict = VERDICT_PASS_WITH_WARNINGS
+        reasons.append(
+            "Tüm teknik kontroller geçti; RESOLVED olmayan uyarılar: "
+            + ", ".join(f"{c}={warn_audit['warnings'][c]['status']}" for c in open_warnings)
+        )
+    else:
+        verdict = VERDICT_PASS
+        reasons.append("Tüm teknik kontroller geçti; bütün uyarılar RESOLVED")
+
+    return {
+        "verdict": verdict,
+        "verdict_reasons": reasons,
+        "validity_records_checked": len(validity_records),
+        "invalid_records": invalid,
+    }
+
+
+# ---------------------------------------------------------------------------
 # 7. Ana Denetim Yürütücü ve Raporlayıcı
 # ---------------------------------------------------------------------------
 def run_full_audit() -> Dict[str, Any]:
@@ -570,15 +658,17 @@ def run_full_audit() -> Dict[str, Any]:
 
     dur = time.time() - t0
 
-    # Nihai Karar Belirleme
-    # Bütün teknik testler başarılı, determinizm tam, VALID tam -> PASS_WITH_WARNINGS (çünkü WARN-02 ve 03 MITIGATED)
-    verdict = "PASS_WITH_WARNINGS"
+    # Nihai Karar Belirleme: ölçümlerden türetilir (Issue #317)
+    validity_records = collect_validity_records(qubit_audit, slowdown_audit, real_benchmarks)
+    verdict_info = derive_verdict(sha_audit, det_audit, validity_records, warn_audit)
+    verdict = verdict_info["verdict"]
 
     summary: Dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "timestamp_iso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "audit_duration_seconds": round(dur, 2),
         "verdict": verdict,
+        "verdict_reasons": verdict_info["verdict_reasons"],
         "sha_and_pr_chain": sha_audit,
         "initial_step_and_qubit_audit": qubit_audit,
         "counter_examples_audit": slowdown_audit,
@@ -649,13 +739,17 @@ def run_full_audit() -> Dict[str, Any]:
     with open(md_path, "w", encoding="utf-8") as f:
         f.write("# P5/S4-m Bağımsız Son Denetim Özeti\n\n")
         f.write(f"- **Nihai Karar:** `{verdict}`\n")
+        for reason in verdict_info["verdict_reasons"]:
+            f.write(f"  - {reason}\n")
         f.write(f"- **Tarih:** `{summary['timestamp_iso']}`\n")
         f.write(f"- **Denetlenen PR Zinciri:** PR #186 (`{EXPECTED_PR186_HEAD[:7]}`) -> PR #187 (`{EXPECTED_PR187_HEAD[:7]}`) -> PR #188 (`{EXPECTED_PR188_HEAD[:7]}`)\n")
         f.write(f"- **Zincir Durumu:** `{sha_audit['chain_status']}`\n")
         f.write(f"- **En Yüksek Gerçek Test Aşımı:** `+{warn_audit['max_real_benchmark_overshoot_s']:.4f}s`\n")
         f.write(f"- **En Yüksek Karşı Örnek Aşımı (10x yavaşlama):** `+{warn_audit['max_counter_example_slowdown_overshoot_s']:.4f}s`\n")
         f.write(f"- **16-Qubit Potansiyel İlk Adım Aşımı:** `+{warn_audit['max_qubit_16_potential_first_step_overshoot_s']:.4f}s`\n")
-        f.write(f"- **Çözüm Geçerliliği:** %100 VALID (0 INVALID)\n\n")
+        n_checked = verdict_info["validity_records_checked"]
+        n_invalid = len(verdict_info["invalid_records"])
+        f.write(f"- **Çözüm Geçerliliği:** {n_checked - n_invalid}/{n_checked} VALID ({n_invalid} INVALID)\n\n")
         f.write("## Bilimsel Uyarılar (WARN-01..04) Durumu\n\n")
         for w_code, w_info in warn_audit["warnings"].items():
             f.write(f"- **[{w_code}] {w_info['title']}:** `{w_info['status']}`\n  - {w_info['justification']}\n")
