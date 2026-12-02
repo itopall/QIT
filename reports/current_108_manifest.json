@@ -1,0 +1,25 @@
+{
+  "run_id": "run_1796196896879_3250828",
+  "promoted_at_utc": "2026-12-02T07:34:56Z",
+  "run_dir_rel": "runs/run_1796196896879_3250828",
+  "manifest_sha256": "5d5aca04a861dde3ea5c78f045a8ff7a9a51731462b696c7801c8a1a1570b294",
+  "evidence_class": "REAL_NETWORK_EVIDENCE",
+  "status": "COMPLETED",
+  "files": {
+    "json": {
+      "filename": "p6_s5_s2_108_benchmark.json",
+      "sha256": "3077ad72310bbdc2c03b5b9afe65f37fa831e9c5da7b163368ca083f0141fb0a",
+      "path": "runs/run_1796196896879_3250828/p6_s5_s2_108_benchmark.json"
+    },
+    "csv": {
+      "filename": "p6_s5_s2_108_benchmark.csv",
+      "sha256": "f1265234f627efaf20cf7d3fece9ad72cfb240fd4e7f4866a4b5dd6f617e8d75",
+      "path": "runs/run_1796196896879_3250828/p6_s5_s2_108_benchmark.csv"
+    },
+    "md": {
+      "filename": "p6_s5_s2_108_benchmark.md",
+      "sha256": "fcbaf68e7a34d69a082775449eb284615e5064873980e1c9a9973b24492f1e91",
+      "path": "runs/run_1796196896879_3250828/p6_s5_s2_108_benchmark.md"
+    }
+  }
+}
