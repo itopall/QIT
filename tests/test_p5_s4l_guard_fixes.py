@@ -223,8 +223,7 @@ def test_warn02_counter_example_2_regression_mitigated():
 # WARN-04 Testleri: Deterministik Sahte Saat, Guard Tetiklenmesi ve Aşım Ayrımı
 # --------------------------------------------------------------------------------------
 
-@pytest.mark.wallclock
-def test_warn04_deterministic_clock_guard_trigger_and_zero_overshoot():
+def test_warn04_deterministic_clock_guard_trigger_and_zero_overshoot(fake_clock):
     """Deterministik sahte saat altında guard tetiklenmesi ve bütçe aşılmaması ayrı ayrı doğrulanır.
 
     Yanlış PASS üretilmez:
@@ -233,65 +232,68 @@ def test_warn04_deterministic_clock_guard_trigger_and_zero_overshoot():
     """
     problem, init_cand = _build_test_problem(n=60, seed=20261204)
 
-    # 100 ms'lik deterministik adımlar ve 220 ms duvar bütçesi:
-    # Adım 1: 100 ms biter. Kalan 120 ms. Tahmin: 100 * 1.15 = 115 ms. 120 > 115 -> Adım 2 başlar.
-    # Adım 2: 100 ms biter (toplam 200 ms). Kalan 20 ms. Tahmin: 115 ms. 20 < 115 -> Guard tetiklenir!
-    orig = decomp.extract_neighborhood
-    with patch("qit_solver.decomposition.extract_neighborhood", side_effect=lambda *a, **k: (time.sleep(0.04), orig(*a, **k))[1]):
-        res = run_decomposition_harness(
-            problem=problem,
-            initial_incumbent=dict(init_cand.assignment),
-            solver_type="enumeration",
-            budget=10,
-            seed=20261204,
-            wall_budget=0.07,  # 1. adımdan (~0.04s) sonra kalan (~0.03s) < tahmin (~0.046s)
-            conservative_step_guard=True,
-            safety_margin=1.15,
-            initial_step_estimate=0.03,
-        )
+    # Sahte saatte her adım tam 0.04 s sürer, bütçe 0.07 s:
+    # Adım 1 öncesi: kalan 0.07 >= ilk tahmin 0.03 -> başlar, 0.04'te biter.
+    # Adım 2 öncesi: kalan 0.03 < tahmin 0.04 * 1.15 = 0.046 -> guard tetiklenir.
+    fake_clock.inject_step_delay(0.04)
+    res = run_decomposition_harness(
+        problem=problem,
+        initial_incumbent=dict(init_cand.assignment),
+        solver_type="enumeration",
+        budget=10,
+        seed=20261204,
+        wall_budget=0.07,
+        conservative_step_guard=True,
+        safety_margin=1.15,
+        initial_step_estimate=0.03,
+    )
 
     # A) Guard tetiklenmesi doğrulaması
     assert res.stopped_by_conservative_guard is True, "Guard tahmin eşiğinde tetiklenmeli"
     assert res.stopped_by_wall_budget is True
     assert len(res.steps) == 1
+    assert res.last_step_estimate_seconds == pytest.approx(0.046)
 
     # B) Bütçe aşılmaması doğrulaması (ayrı kontrol)
-    assert res.budget_overshoot_seconds <= 0.01, f"Bütçe aşımı olmamalı: {res.budget_overshoot_seconds}"
-    assert res.total_wall_clock_seconds <= 0.08
+    assert res.budget_overshoot_seconds == 0.0, f"Bütçe aşımı olmamalı: {res.budget_overshoot_seconds}"
+    assert res.total_wall_clock_seconds == pytest.approx(0.04)
 
 
-@pytest.mark.wallclock
-def test_warn04_no_false_pass_when_guard_disabled():
+def test_warn04_no_false_pass_when_guard_disabled(fake_clock):
     """Guard devre dışı bırakıldığında aynı koşulda bütçe kesinlikle aşılır (yanlış PASS olmadığını kanıtlar)."""
     problem, init_cand = _build_test_problem(n=60, seed=20261204)
 
-    orig = decomp.extract_neighborhood
-    with patch("qit_solver.decomposition.extract_neighborhood", side_effect=lambda *a, **k: (time.sleep(0.04), orig(*a, **k))[1]):
-        res = run_decomposition_harness(
-            problem=problem,
-            initial_incumbent=dict(init_cand.assignment),
-            solver_type="enumeration",
-            budget=10,
-            seed=20261204,
-            wall_budget=0.07,
-            conservative_step_guard=False,  # Koruma kapalı
-        )
+    fake_clock.inject_step_delay(0.04)
+    res = run_decomposition_harness(
+        problem=problem,
+        initial_incumbent=dict(init_cand.assignment),
+        solver_type="enumeration",
+        budget=10,
+        seed=20261204,
+        wall_budget=0.07,
+        conservative_step_guard=False,  # Koruma kapalı
+    )
 
-    # Guard kapalıyken 2. adım başlatılır ve bütçe kesinlikle aşılır (~0.08s > 0.07s)
+    # Guard kapalıyken 2. adım başlatılır ve bütçe kesinlikle aşılır (0.08 s > 0.07 s)
     assert res.stopped_by_conservative_guard is False
-    assert res.budget_overshoot_seconds > 0.005, "Guard yokken aşım oluşmalı"
+    assert res.stopped_by_wall_budget is True
     assert len(res.steps) == 2
+    assert res.budget_overshoot_seconds == pytest.approx(0.01), "Guard yokken aşım oluşmalı"
 
 
 # --------------------------------------------------------------------------------------
 # Çözüm Geçerliliği, Tohum Determinizmi ve Süre Telemetrisi Testleri
 # --------------------------------------------------------------------------------------
 
-@pytest.mark.wallclock
-def test_qaoa_3s_small_smoke_validity_and_overshoot():
-    """3s bütçeli küçük QAOA duman testi: Çözüm %100 VALID ve aşım sıfır seviyesinde."""
+def test_qaoa_3s_small_smoke_validity_and_overshoot(fake_clock):
+    """3s bütçeli küçük QAOA duman testi: Çözüm %100 VALID ve aşım sıfır seviyesinde.
+
+    QAOA simülasyonu gerçek çalışır; adım süresi sahte saatte sabit 0.25 s'dir.
+    Adım k sonrası kalan 3.0 - 0.25k, tahmin 0.2875: k = 11'de kalan 0.25 < 0.2875.
+    """
     problem, init_cand = _build_test_problem(n=60, seed=20261206)
 
+    fake_clock.inject_step_delay(0.25)
     res = run_decomposition_harness(
         problem=problem,
         initial_incumbent=dict(init_cand.assignment),
@@ -306,8 +308,9 @@ def test_qaoa_3s_small_smoke_validity_and_overshoot():
     )
 
     assert res.stopped_by_wall_budget is True
-    assert res.budget_overshoot_seconds <= 0.05
-    assert len(res.steps) >= 1
+    assert res.stopped_by_conservative_guard is True
+    assert res.budget_overshoot_seconds == 0.0
+    assert len(res.steps) == 11
 
     cand = CandidateAssignment(
         assignment=dict(res.final_assignment),
