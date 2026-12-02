@@ -20,7 +20,13 @@ for _env_key in (
     os.environ[_env_key] = "1"
 
 from qit_solver.evidence_classification import evidence_class
-from qit_solver.constants import CP_SAT_SOLVER_ID, EXACT_REFERENCE_SOLVER_ID, QUANTUM_LOCAL_SOLVER_ID
+from qit_solver.constants import (
+    ADAPTIVE_LNS_MATCHED_SOLVER_ID,
+    ADAPTIVE_LNS_SOLVER_ID,
+    CP_SAT_SOLVER_ID,
+    EXACT_REFERENCE_SOLVER_ID,
+    QUANTUM_LOCAL_SOLVER_ID,
+)
 from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import parse_problem_dict
 from qit_solver.optimality import optimality_scope, proof_status, reported_solver_status
@@ -65,6 +71,17 @@ LIMITATIONS = {
 }
 
 
+ADAPTIVE_LNS_EVIDENCE_SOLVERS = frozenset({ADAPTIVE_LNS_SOLVER_ID, ADAPTIVE_LNS_MATCHED_SOLVER_ID})
+ADAPTIVE_LNS_STOP_EVIDENCE_KEYS = (
+    "stop_reason",
+    "steps_evaluated",
+    "step_budget",
+    "wall_budget_seconds",
+    "step_budget_exhausted",
+    "stopped_by_conservative_guard",
+)
+
+
 def _evidence(problem, result, report, seconds):
     """Summary built only after the worker's own independent revalidation succeeded."""
     data = result.to_dict()
@@ -96,6 +113,10 @@ def _evidence(problem, result, report, seconds):
         ev["best_objective_bound"] = meta.get("best_objective_bound")
         ev["optimality_gap"] = meta.get("optimality_gap")
         ev["optimality_gap_percent"] = meta.get("optimality_gap_percent")
+    elif solver in ADAPTIVE_LNS_EVIDENCE_SOLVERS:
+        # Yalnız durma nedeni alanları; optimality iddiası eklenmez (anti-elevation).
+        for key in ADAPTIVE_LNS_STOP_EVIDENCE_KEYS:
+            ev[key] = meta.get(key)
     elif solver == EXACT_REFERENCE_SOLVER_ID and proof == "PROVEN_OPTIMAL":
         ev["best_objective_bound"] = report.recalculated_objective
         ev["optimality_gap"] = 0.0
