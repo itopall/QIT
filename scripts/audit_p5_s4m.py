@@ -307,7 +307,7 @@ def audit_counter_examples_and_slowdown() -> Dict[str, Any]:
             "wall_budget": 0.12,
             "total_wall_clock_seconds": round(res.total_wall_clock_seconds, 6),
             "budget_overshoot_seconds": round(res.budget_overshoot_seconds, 6),
-            "overshoot_occurred": (res.budget_overshoot_seconds > 0.001),
+            "overshoot_occurred": (res.budget_overshoot_seconds > OVERSHOOT_THRESHOLD_S),
             "stopped_by_conservative_guard": res.stopped_by_conservative_guard,
             "stopped_by_wall_budget": res.stopped_by_wall_budget,
             "is_valid": (validate_candidate_solution(problem, res.final_assignment).validation_status == "VALID"),
@@ -349,7 +349,7 @@ def audit_counter_examples_and_slowdown() -> Dict[str, Any]:
         "wall_budget": 0.09,
         "total_wall_clock_seconds": round(res_spike.total_wall_clock_seconds, 6),
         "budget_overshoot_seconds": round(res_spike.budget_overshoot_seconds, 6),
-        "overshoot_occurred": (res_spike.budget_overshoot_seconds > 0.001),
+        "overshoot_occurred": (res_spike.budget_overshoot_seconds > OVERSHOOT_THRESHOLD_S),
         "stopped_by_conservative_guard": res_spike.stopped_by_conservative_guard,
         "stopped_by_wall_budget": res_spike.stopped_by_wall_budget,
         "is_valid": (validate_candidate_solution(problem, res_spike.final_assignment).validation_status == "VALID"),
@@ -468,49 +468,128 @@ def audit_determinism_and_objective() -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# 6. WARN-01..04 Nihai Kararları
+# 6. WARN-01..04 Nihai Kararları (Issue #321: WARN-01/02 ölçümden türetilir)
 # ---------------------------------------------------------------------------
+# Aşım eşiği: overshoot_occurred tanımıyla aynı (> 1 ms).
+OVERSHOOT_THRESHOLD_S = 0.001
+
+WARN_BASIS_MEASURED = "measured"  # Bu koşunun ölçümlerinden türetildi
+WARN_BASIS_DESIGN = "design"      # Tasarım özelliği; ölçümle değişmez
+WARN_BASIS_EXTERNAL = "external"  # Bu denetimin dışında doğrulanan iddia
+
+
+def _evaluate_warn01(qubit_audit: Dict[str, Any]) -> Dict[str, Any]:
+    """WARN-01: dar bütçede fallback aşımı ve 0.5s ilk adım tahmininin qubit kapsaması."""
+    overshoots = [
+        (fb["wall_budget"], fb["budget_overshoot_seconds"])
+        for fb in qubit_audit.get("zero_step_fallback_tests", [])
+        if fb["budget_overshoot_seconds"] > OVERSHOOT_THRESHOLD_S
+    ]
+    uncovered = [
+        (q["config_name"], q["max_duration_s"])
+        for q in qubit_audit.get("qubit_benchmarks", [])
+        if q.get("is_covered_by_default_0_5s_estimate") is not True
+    ]
+    base = (
+        f"DEFAULT_QAOA_INITIAL_STEP_ESTIMATE = {DEFAULT_QAOA_INITIAL_STEP_ESTIMATE}s varsayılan başlangıç tahmini "
+        "ile tahminden küçük bütçelerde döngüye başlanmadan 0 adımda geçerli fallback incumbent döndürülür. "
+    )
+    if not overshoots and not uncovered:
+        return {
+            "status": "RESOLVED",
+            "justification": base + (
+                "Bu koşuda hiçbir fallback bütçesinde aşım ölçülmedi ve tüm qubit yapılandırmalarının ilk adımı "
+                f"{DEFAULT_QAOA_INITIAL_STEP_ESTIMATE}s tahmininin içinde kaldı."
+            ),
+        }
+    details = []
+    if overshoots:
+        details.append(
+            "ölçülen fallback bütçe aşımları: "
+            + ", ".join(f"W={b}s -> +{o:.4f}s" for b, o in overshoots)
+        )
+    if uncovered:
+        details.append(
+            f"{DEFAULT_QAOA_INITIAL_STEP_ESTIMATE}s tahminini aşan ilk adım: "
+            + ", ".join(f"{n} ({d:.4f}s)" for n, d in uncovered)
+        )
+    return {
+        "status": "PARTIALLY_RESOLVED",
+        "justification": base + "Ancak " + "; ".join(details) + ". İlk adım süresi koşudan koşuya değişir.",
+    }
+
+
+def _evaluate_warn02(slowdown_audit: Dict[str, Any]) -> Dict[str, Any]:
+    """WARN-02: yavaşlama/sıçrama karşı örnekleri aşımı yeniden üretiyor mu?"""
+    reproduced = [
+        f"slowdown_{s['slowdown_factor']} (+{s['budget_overshoot_seconds']:.4f}s)"
+        for s in slowdown_audit.get("slowdown_tests", [])
+        if s.get("overshoot_occurred") is True
+    ] + [
+        f"spike_{s['scenario']} (+{s['budget_overshoot_seconds']:.4f}s)"
+        for s in slowdown_audit.get("spike_tests", [])
+        if s.get("overshoot_occurred") is True
+    ]
+    base = (
+        "compute_conservative_step_estimate fonksiyonuna büyüme trendi (trend_ratio <= 1.5) ve yayılım payı eklendi. "
+        "Tahmin tabanlı koruma, ani CPU yavaşlamasında veya komşuluk karmaşıklığı sıçramasında bütçe aşımını "
+        "matematiksel olarak önleyemez. "
+    )
+    if reproduced:
+        return {
+            "status": "MITIGATED",
+            "justification": base + "Bu koşuda karşı örnekler aşımı yeniden üretti: " + ", ".join(reproduced) + ".",
+        }
+    return {
+        "status": "OPEN",
+        "justification": base + (
+            "Bu koşuda hiçbir karşı örnek aşım üretmedi; bu sorunun çözüldüğünü değil, karşı örneğin "
+            "bu koşuda çalışmadığını gösterir. Karşı örnek yeniden üretilmeden MITIGATED denemez."
+        ),
+    }
+
+
 def evaluate_warnings(
     qubit_audit: Dict[str, Any],
     slowdown_audit: Dict[str, Any],
     real_benchmarks: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """WARN-01..04 kararlarını bilimsel verilere dayanarak belirler."""
-    
-    # Maksimum ölçülen aşım:
-    # 1. Gerçek benchmarklarda aşım:
+    """WARN-01..04 durumlarını belirler.
+
+    WARN-01 ve WARN-02 bu koşunun ölçümlerinden türetilir (``basis = measured``).
+    WARN-03 bir tasarım özelliğidir (``design``); WARN-04 bu denetimin dışında doğrulanan
+    test kararlılığı iddiasıdır (``external``). İkisi ölçümle değişmez.
+    """
     real_max_overshoot = max(b["budget_overshoot_seconds"] for b in real_benchmarks["benchmarks"])
-    # 2. Yavaşlama karşı örneklerinde aşım:
     slowdown_max_overshoot = max(s["budget_overshoot_seconds"] for s in slowdown_audit["slowdown_tests"])
-    # 3. Sıçrama karşı örneğinde aşım:
     spike_max_overshoot = max(s["budget_overshoot_seconds"] for s in slowdown_audit["spike_tests"])
-    # 4. Qubit benchmarklarında potansiyel 0.5s aşımı:
+    # Ad tarihsel şema için korunur; değer yalnız 16 qubit değil, tüm qubit yapılandırmalarının maksimumudur.
     qubit_max_overshoot = max(q["worst_case_first_step_overshoot_at_0_5s"] for q in qubit_audit["qubit_benchmarks"])
+    fallback_max_overshoot = max(
+        (fb["budget_overshoot_seconds"] for fb in qubit_audit.get("zero_step_fallback_tests", [])),
+        default=0.0,
+    )
+
+    warn01 = _evaluate_warn01(qubit_audit)
+    warn02 = _evaluate_warn02(slowdown_audit)
 
     warnings_disposition = {
         "WARN-01": {
             "title": "İlk QAOA Adımı Aşımı Riski (Initial Step Overshoot)",
-            "status": "RESOLVED",
-            "justification": (
-                "DEFAULT_QAOA_INITIAL_STEP_ESTIMATE = 0.5s varsayılan başlangıç tahmini eklendi. "
-                "Bütçe 0.5s'nin altındayken (0.01s - 0.49s) döngüye hiç başlanmadan 0 adımda geçerli fallback incumbent "
-                "döndürülerek bütçe aşımı +0.0000s'ye indirilmiştir. Ancak 16-qubit gibi geniş durum uzayında "
-                "ilk adımın 0.5s'yi aşabilmesi durumu bilimsel sınır olarak belgelenmiştir."
-            ),
+            "status": warn01["status"],
+            "basis": WARN_BASIS_MEASURED,
+            "justification": warn01["justification"],
         },
         "WARN-02": {
             "title": "Ani CPU Yavaşlaması ve Değişken Komşuluk Maliyetleri",
-            "status": "MITIGATED",
-            "justification": (
-                "compute_conservative_step_estimate fonksiyonuna büyüme trendi (trend_ratio <= 1.5) ve yayılım payı eklendi. "
-                "Durağan koşullarda aşım engellense de, deterministik karşı örneklerle kanıtlandığı üzere "
-                "ani 5x/10x CPU düşüşlerinde veya komşuluk karmaşıklığı sıçramalarında tahmin tabanlı koruma "
-                "bütçe aşımını matematiksel olarak önleyemez. Bu nedenle çözülemez (unresolvable), hafifletilmiştir (MITIGATED)."
-            ),
+            "status": warn02["status"],
+            "basis": WARN_BASIS_MEASURED,
+            "justification": warn02["justification"],
         },
         "WARN-03": {
             "title": "Tahmin Tabanlı Guard'ın Hard Real-Time Garantisi Vermemesi",
             "status": "MITIGATED",
+            "basis": WARN_BASIS_DESIGN,
             "justification": (
                 "Kuantum durum-vektörü simülasyonu C++ çekirdeğinde atomik olarak yürütülür. Dışarıdan zorla kesme "
                 "(forceful kill / SIGKILL) incumbent veri kaybına ve fail-closed çökmelere yol açtığından "
@@ -520,20 +599,23 @@ def evaluate_warnings(
         "WARN-04": {
             "title": "CPU Jitter Kaynaklı Kırılgan Testler (Flaky Tests)",
             "status": "RESOLVED",
+            "basis": WARN_BASIS_EXTERNAL,
             "justification": (
                 "Deterministik sahte saat ve kontrollü gecikme enjeksiyonu entegre edilmiş; "
                 "guard tetiklenmesi ile bütçe aşımı birbirinden bağımsız assert edilmiştir. "
-                "Tüm S4-j/k/l regresyon testleri 27/27 yeşil ve kararlıdır."
+                "Bu durum test paketinin kararlılığına dayanır ve bu denetim çalıştırmasında ölçülmez."
             ),
         },
     }
 
     return {
         "warnings": warnings_disposition,
+        "overshoot_threshold_s": OVERSHOOT_THRESHOLD_S,
         "max_real_benchmark_overshoot_s": real_max_overshoot,
         "max_counter_example_slowdown_overshoot_s": slowdown_max_overshoot,
         "max_counter_example_spike_overshoot_s": spike_max_overshoot,
         "max_qubit_16_potential_first_step_overshoot_s": qubit_max_overshoot,
+        "max_fallback_budget_overshoot_s": fallback_max_overshoot,
     }
 
 
@@ -746,13 +828,17 @@ def run_full_audit() -> Dict[str, Any]:
         f.write(f"- **Zincir Durumu:** `{sha_audit['chain_status']}`\n")
         f.write(f"- **En Yüksek Gerçek Test Aşımı:** `+{warn_audit['max_real_benchmark_overshoot_s']:.4f}s`\n")
         f.write(f"- **En Yüksek Karşı Örnek Aşımı (10x yavaşlama):** `+{warn_audit['max_counter_example_slowdown_overshoot_s']:.4f}s`\n")
-        f.write(f"- **16-Qubit Potansiyel İlk Adım Aşımı:** `+{warn_audit['max_qubit_16_potential_first_step_overshoot_s']:.4f}s`\n")
+        f.write(f"- **En Yüksek Fallback Bütçe Aşımı (0.01-1.0s):** `+{warn_audit['max_fallback_budget_overshoot_s']:.4f}s`\n")
+        f.write(f"- **Qubit Yapılandırmalarında Potansiyel İlk Adım Aşımı (en yüksek):** `+{warn_audit['max_qubit_16_potential_first_step_overshoot_s']:.4f}s`\n")
         n_checked = verdict_info["validity_records_checked"]
         n_invalid = len(verdict_info["invalid_records"])
         f.write(f"- **Çözüm Geçerliliği:** {n_checked - n_invalid}/{n_checked} VALID ({n_invalid} INVALID)\n\n")
         f.write("## Bilimsel Uyarılar (WARN-01..04) Durumu\n\n")
         for w_code, w_info in warn_audit["warnings"].items():
-            f.write(f"- **[{w_code}] {w_info['title']}:** `{w_info['status']}`\n  - {w_info['justification']}\n")
+            f.write(
+                f"- **[{w_code}] {w_info['title']}:** `{w_info['status']}` (dayanak: `{w_info['basis']}`)\n"
+                f"  - {w_info['justification']}\n"
+            )
     print(f"-> MD özeti kaydedildi: {md_path}")
 
     return summary
