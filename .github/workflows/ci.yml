@@ -16,8 +16,12 @@ on:
 permissions:
   contents: read
 
+# Grup taslak durumunu da içerir: geç teslim edilen taslak yüklü bir olay (ör. `opened`) hiçbir
+# işi çalıştırmadığı halde aynı gruba girip ready_for_review run'ındaki pytest-fast'ı iptal
+# ediyordu (run 46953118264 ← 46953293214, 46947382149 ← 46947404467; Issue #331).
+# Taslak run'lar yalnız birbirini iptal eder; PR dışı olaylarda draft boştur → `live`.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event.pull_request.draft && 'draft' || 'live' }}
   cancel-in-progress: true
 
 jobs:
