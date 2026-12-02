@@ -12,7 +12,8 @@ Bu test paketi:
 4. Deterministik QAOA karşılaştırmasında korumanın aşımı sıfıra indirdiğini,
 5. Telemetri ayrımını (proc_wall == solve_seconds + startup_overhead_seconds),
 6. Çözüm geçerliliğini (%100 VALID), tohum determinizmini ve 0 adım fallback incumbent korunumunu,
-7. Bilimsel kararın (PASS_WITH_WARNINGS) ve WARN-01..03 uyarılarının doğruluğunu
+7. Bilimsel kararın (PASS_WITH_WARNINGS) ve WARN-01..04 uyarılarının doğruluğunu,
+8. Nihai karar, alt kararlar ve özet değerlerin sonuçlardan türetilmesini (#323)
 otomatik olarak doğrular.
 """
 from __future__ import annotations
@@ -124,6 +125,168 @@ def test_audit_verdict_and_warnings(audit_result):
     assert "WARN-02" in warn_ids
     assert "WARN-03" in warn_ids
     assert "WARN-04" in warn_ids
+    assert audit_result["verdict_reasons"]
+    # Özet değerler artık reports/p5_s4j_timing_guard.json'dan hesaplanır (#323).
+    expected = audit_mod.summarize_pr186_guard_results(_load_pr186_results())
+    for key, value in expected.items():
+        assert audit_result[key] == value
     assert audit_result["max_observed_overshoot_in_pr186_guarded"] == 0.0
     assert audit_result["max_observed_overshoot_in_pr186_unguarded"] > 0.70
     assert audit_result["solution_validity_rate"] == 1.0
+
+
+# --- #323: kararların sonuçlardan türetilmesi (wallclock olmayan, sentetik girdili) ---
+
+ALL_PASS_VERDICTS = {
+    "artifacts_integrity": "PASS",
+    "edge_cases_and_boundaries": "PASS",
+    "counter_examples_reproduced": "PASS",
+    "deterministic_qaoa_guard_comparison": "PASS",
+    "telemetry_and_solver_separation": "PASS",
+    "seed_determinism_and_fallback": "PASS",
+}
+SYNTHETIC_WARNINGS = [{"id": "WARN-01"}, {"id": "WARN-02"}]
+
+
+def _load_pr186_results():
+    with open(ROOT / "reports" / "p5_s4j_timing_guard.json", "r", encoding="utf-8") as f:
+        return json.load(f)["results"]
+
+
+def _synthetic_edge_cases(**overrides):
+    edge_cases = {key: {"pass": True} for key in audit_mod.EDGE_CASE_PASS_KEYS}
+    for key in audit_mod.COUNTER_EXAMPLE_KEYS:
+        edge_cases[key] = {"is_overshoot_present": True}
+    for key, value in overrides.items():
+        edge_cases[key] = value
+    return edge_cases
+
+
+def test_derive_s4k_verdict_all_pass_with_warnings():
+    res = audit_mod.derive_s4k_verdict(dict(ALL_PASS_VERDICTS), SYNTHETIC_WARNINGS)
+    assert res["verdict"] == "PASS_WITH_WARNINGS"
+    assert any("WARN-01" in r and "WARN-02" in r for r in res["verdict_reasons"])
+
+
+def test_derive_s4k_verdict_all_pass_no_warnings():
+    res = audit_mod.derive_s4k_verdict(dict(ALL_PASS_VERDICTS), [])
+    assert res["verdict"] == "PASS"
+    assert res["verdict_reasons"]
+
+
+@pytest.mark.parametrize("failing_key", sorted(ALL_PASS_VERDICTS))
+def test_derive_s4k_verdict_any_fail_is_fail(failing_key):
+    verdicts = dict(ALL_PASS_VERDICTS, **{failing_key: "FAIL"})
+    res = audit_mod.derive_s4k_verdict(verdicts, SYNTHETIC_WARNINGS)
+    assert res["verdict"] == "FAIL"
+    assert any(failing_key in r for r in res["verdict_reasons"])
+
+
+def test_derive_s4k_verdict_fail_wins_over_not_reproduced():
+    verdicts = dict(
+        ALL_PASS_VERDICTS,
+        counter_examples_reproduced="NOT_REPRODUCED",
+        telemetry_and_solver_separation="FAIL",
+    )
+    res = audit_mod.derive_s4k_verdict(verdicts, [])
+    assert res["verdict"] == "FAIL"
+
+
+def test_derive_s4k_verdict_not_reproduced_is_warning_with_name():
+    verdicts = dict(ALL_PASS_VERDICTS, counter_examples_reproduced="NOT_REPRODUCED")
+    name = "counter_example_2_step_spike_overshoot"
+    res = audit_mod.derive_s4k_verdict(verdicts, [], not_reproduced=[name])
+    assert res["verdict"] == "PASS_WITH_WARNINGS"
+    assert any("counter_examples_reproduced=NOT_REPRODUCED" in r and name in r for r in res["verdict_reasons"])
+
+
+def test_derive_edge_case_verdict_all_pass():
+    assert audit_mod.derive_edge_case_verdict(_synthetic_edge_cases()) == "PASS"
+
+
+@pytest.mark.parametrize("failing_key", audit_mod.EDGE_CASE_PASS_KEYS)
+def test_derive_edge_case_verdict_one_false_is_fail(failing_key):
+    edge_cases = _synthetic_edge_cases(**{failing_key: {"pass": False}})
+    assert audit_mod.derive_edge_case_verdict(edge_cases) == "FAIL"
+
+
+def test_derive_edge_case_verdict_missing_flag_is_fail():
+    edge_cases = _synthetic_edge_cases()
+    del edge_cases["zero_wall_budget"]
+    assert audit_mod.derive_edge_case_verdict(edge_cases) == "FAIL"
+
+
+def test_evaluate_counter_examples_both_reproduced():
+    res = audit_mod.evaluate_counter_examples(_synthetic_edge_cases())
+    assert res == {"verdict": "PASS", "not_reproduced": []}
+
+
+@pytest.mark.parametrize("missing_key", audit_mod.COUNTER_EXAMPLE_KEYS)
+def test_evaluate_counter_examples_one_not_reproduced(missing_key):
+    edge_cases = _synthetic_edge_cases(**{missing_key: {"is_overshoot_present": False}})
+    res = audit_mod.evaluate_counter_examples(edge_cases)
+    assert res["verdict"] == "NOT_REPRODUCED"
+    assert res["not_reproduced"] == [missing_key]
+
+
+def test_summarize_pr186_guard_results_synthetic():
+    records = [
+        {"guard_enabled": True, "budget_overshoot_seconds": 0.002, "validation_status": "VALID"},
+        {"guard_enabled": True, "budget_overshoot_seconds": 0.010, "validation_status": "VALID"},
+        {"guard_enabled": False, "budget_overshoot_seconds": 0.300, "validation_status": "VALID"},
+        {"guard_enabled": False, "budget_overshoot_seconds": 0.900, "validation_status": "INVALID"},
+    ]
+    res = audit_mod.summarize_pr186_guard_results(records)
+    assert res["max_observed_overshoot_in_pr186_guarded"] == pytest.approx(0.010)
+    assert res["max_observed_overshoot_in_pr186_unguarded"] == pytest.approx(0.900)
+    assert res["solution_validity_rate"] == pytest.approx(0.75)
+
+
+def test_summarize_pr186_guard_results_empty():
+    res = audit_mod.summarize_pr186_guard_results([])
+    assert res == {
+        "max_observed_overshoot_in_pr186_guarded": 0.0,
+        "max_observed_overshoot_in_pr186_unguarded": 0.0,
+        "solution_validity_rate": 0.0,
+    }
+
+
+def test_summarize_pr186_guard_results_historical_data():
+    res = audit_mod.summarize_pr186_guard_results(_load_pr186_results())
+    assert res["max_observed_overshoot_in_pr186_guarded"] == 0.0
+    assert res["max_observed_overshoot_in_pr186_unguarded"] == pytest.approx(0.7409, abs=1e-4)
+    assert res["solution_validity_rate"] == 1.0
+
+
+def _fake_audit_result(final_verdict):
+    return {
+        "pr_audited": 186,
+        "head_sha_audited": "h" * 40,
+        "base_sha_audited": "b" * 40,
+        "final_verdict": final_verdict,
+        "verdict_reasons": [f"sentetik gerekçe {final_verdict}"],
+        "audit_wall_seconds": 0.0,
+        "verdicts": dict(ALL_PASS_VERDICTS),
+        "warnings": [{"id": "WARN-01", "title": "t", "finding": "f", "recommendation": "r"}],
+        "max_observed_overshoot_in_pr186_guarded": 0.0,
+        "max_observed_overshoot_in_pr186_unguarded": 0.7409,
+        "solution_validity_rate": 1.0,
+    }
+
+
+@pytest.mark.parametrize(
+    "final_verdict, expected_code",
+    [("FAIL", 1), ("PASS_WITH_WARNINGS", 0), ("PASS", 0)],
+)
+def test_runner_exit_code(monkeypatch, tmp_path, final_verdict, expected_code):
+    from scripts import run_p5_s4k_audit as run_mod
+
+    json_out = tmp_path / "audit.json"
+    md_out = tmp_path / "audit.md"
+    monkeypatch.setattr(run_mod, "audit", lambda: _fake_audit_result(final_verdict))
+    monkeypatch.setattr(run_mod, "JSON_OUT", json_out)
+    monkeypatch.setattr(run_mod, "MD_OUT", md_out)
+
+    assert run_mod.main() == expected_code
+    assert json.loads(json_out.read_text(encoding="utf-8"))["final_verdict"] == final_verdict
+    assert f"sentetik gerekçe {final_verdict}" in md_out.read_text(encoding="utf-8")
