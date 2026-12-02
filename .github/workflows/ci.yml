@@ -29,7 +29,12 @@ jobs:
     runs-on: ubuntu-22.04          # yerel ortamla aynı Python 3.10
     timeout-minutes: 30
     steps:
+      # Tam geçmiş (~65 MB): `origin/main` PR'da da bulunur. Böylece
+      # test_protected_artifacts_untouched (s4a/s4b/s4c) PR farkını gerçekten sınar ve
+      # #314 zincir testi sığ klon nedeniyle atlanmaz (Issue #331).
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.10"
@@ -58,6 +63,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0   # yukarıdaki pytest-fast notuna bakın (Issue #331)
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.10"
@@ -68,3 +75,25 @@ jobs:
         run: >
           python -m pytest -q -rs
           -m "not wallclock"
+      # Gözlem modu (Issue #331, WARN-02/03): `wallclock` testleri runner hızında ayrı bir
+      # süreçte (QAOA soğuk başlangıcı dahil) koşar. Eşikler değişmez; aşım işi kırmızıya
+      # çevirmez, sonuç ve süreler iş özetinde görünür. Yalnız haftalık/elle tam koşuda çalışır.
+      - name: Wallclock gözlem (eşik aşımı işi düşürmez)
+        id: wallclock
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python -m pytest -q -rs -m wallclock --durations=0 | tee wallclock.log
+      - name: Wallclock gözlem özeti
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ steps.wallclock.outcome }}
+        run: |
+          {
+            echo "### Wallclock gözlemi (Issue #331)"
+            echo "Sonuç: \`${OUTCOME}\` (eşik aşımı işi düşürmez)"
+            echo '```'
+            tail -n 40 wallclock.log 2>/dev/null || echo "wallclock.log yok"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
