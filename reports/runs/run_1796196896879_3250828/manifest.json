@@ -1,0 +1,21 @@
+{
+  "run_id": "run_1796196896879_3250828",
+  "created_at_utc": "2026-12-02T07:34:56Z",
+  "status": "COMPLETED",
+  "evidence_class": "REAL_NETWORK_EVIDENCE",
+  "total_runs": 108,
+  "files": {
+    "p6_s5_s2_108_benchmark.json": {
+      "sha256": "3077ad72310bbdc2c03b5b9afe65f37fa831e9c5da7b163368ca083f0141fb0a",
+      "size_bytes": 151108
+    },
+    "p6_s5_s2_108_benchmark.csv": {
+      "sha256": "f1265234f627efaf20cf7d3fece9ad72cfb240fd4e7f4866a4b5dd6f617e8d75",
+      "size_bytes": 59464
+    },
+    "p6_s5_s2_108_benchmark.md": {
+      "sha256": "fcbaf68e7a34d69a082775449eb284615e5064873980e1c9a9973b24492f1e91",
+      "size_bytes": 3534
+    }
+  }
+}
