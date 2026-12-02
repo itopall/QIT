@@ -47,10 +47,21 @@ def shared_test_problem():
 
 
 def test_s4m_sha_and_pr_chain_integrity():
-    """main, PR #186, PR #187 ve PR #188 SHA'ları ve PR zinciri bütünlüğü test edilir."""
+    """PR #186, PR #187 ve PR #188 head commit'leri ve PR zinciri bütünlüğü test edilir.
+
+    Yalnız sığ klonda (ör. CI checkout'u, fetch-depth: 1) geçmiş olmadığı için
+    gerekçeli olarak atlanır; tam klonda doğrulanamayan zincir hatadır (Issue #314).
+    """
     from scripts.audit_p5_s4m import audit_sha_and_pr_chain
 
     res = audit_sha_and_pr_chain()
+    if res["chain_status"] == "UNVERIFIABLE":
+        if res["is_shallow_repository"] is True:
+            pytest.skip(
+                "Sığ klonda PR zinciri doğrulanamaz; eksik commit'ler: "
+                f"{res['missing_commits']} (Issue #314)"
+            )
+        pytest.fail(f"Tam klonda PR zinciri doğrulanamadı: {res}")
     assert res["pr186_match"] is True, f"PR186 SHA eşleşmedi: {res['pr186_head']}"
     assert res["pr187_match"] is True, f"PR187 SHA eşleşmedi: {res['pr187_head']}"
     assert res["pr188_match"] is True, f"PR188 SHA eşleşmedi: {res['pr188_head']}"
