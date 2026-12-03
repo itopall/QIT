@@ -4,7 +4,7 @@
 - **Tarih:** 2026-12-02
 - **Taslak tabanı:** `origin/main` `78804ae` (PR #333 sonrası); dal 2026-12-02'de `33edbe1` (PR #337 sonrası) ile güncellendi.
 - **Mühür:** `0b682265b01240a13179759b1faef7942433b08a` (PR #338 merge commit'i, 2026-12-03). Test edilen kod budur; ayrıntı §11.
-- **Durum:** `SEALED / NO_REAL_RUN`. Bu belge çalıştırma yetkisi vermez; koşu K7 onayını bekler (§8 adım 5). §0'daki K1–K6 kararları 2026-12-02'de onaylandı ve mühürle sabitlendi.
+- **Durum:** `SEALED / EXECUTED`. Koşu 2026-12-03'te K7 onayıyla mühür SHA'sında yapıldı; sonuç ve iddia denetimi `docs/reports/P6_S5_335_RESULT_AND_CLAIM_AUDIT.md` (§12). §0'daki K1–K6 kararları 2026-12-02'de onaylandı ve mühürle sabitlendi.
 - **Koşucu:** `scripts/run_p6_s5_335_lns_wall_binding.py`. Testler: `tests/test_p6_s5_335_lns_wall_binding.py` (yalnız enjekte HTTP; gerçek çözücü çalışmaz).
 - **Önceki deney:** P6/S5/S2 108 koşu, `docs/reports/P6_S5_S2_108_RUN_PROTOCOL.md` ve `docs/reports/P6_S5_S2_108_RESULT_AND_CLAIM_AUDIT.md`. O deneyin `NOT_SUPPORTED` sonucu, koşucusu ve raporları **değişmez**; bu belge onlara geriye dönük hiçbir şey eklemez.
 
@@ -202,8 +202,8 @@ RSS ölçülmez (`NOT_MEASURED`).
 1. §0'daki K1–K6 kararları (proje sahibi): **tamam** (2026-12-02, "Önerileri onayla").
 2. #334'ün birleşmesi: **tamam** (PR #337, `33edbe1`, 2026-12-02). `extract_lns_stop_evidence` değişiklik gerektirmedi; uyum testi eklendi.
 3. Bu protokolün PR ile birleşmesi: ön kayıt mühürlenir, "Test edilen kod" SHA'sı yazılır. **Tamam** (PR #338, `0b68226`, 2026-12-03; §11).
-4. Temiz worktree ön kontrolleri: `git status --porcelain` 0 satır, HEAD mühür SHA'sı, `--dry-run` 27 SHA eşleşmesi.
-5. **Ayrı ve açık çalıştırma onayı (K7).** Ardından:
+4. Temiz worktree ön kontrolleri: `git status --porcelain` 0 satır, HEAD mühür SHA'sı, `--dry-run` 27 SHA eşleşmesi. **Tamam** (2026-12-03; §12).
+5. **Ayrı ve açık çalıştırma onayı (K7).** **Tamam** (2026-12-03, `run_1796285199718_687855`; §12). Komut:
    `QIT_ALLOW_REAL_EXPERIMENT_335=EXPLICIT_HUMAN_OPERATOR_AUTHORIZED python3 scripts/run_p6_s5_335_lns_wall_binding.py --authorize-run --confirm-real-run`
 6. Kanıt paketi ve iddia denetimi (§9) için ayrı PR.
 
@@ -227,4 +227,12 @@ Keşif ölçümü (101–103, `budget=5000`, ön kayıtsız) toplam açığın a
 - **§8 adım 4 nasıl karşılanır:** Koşu, mühür SHA'sında ayrılmış (detached) temiz bir worktree'de yapılır; `git rev-parse HEAD` çıktısı mühür SHA'sına eşit olmalıdır. Bu mühür kaydı o ağaçta bulunmaz; mühürlenen protokol metni §0–§10'dur.
 - **Koşucudaki not:** `scripts/run_p6_s5_335_lns_wall_binding.py` belge dizesinde hâlâ "taslak, mühürlenmedi" yazar. Mühürlenen kodu değiştirmemek için bu dize düzeltilmedi; geçerli durum bu bölümdür.
 - **Değişmeyenler:** K1–K6 kararları, matris, örnek SHA'ları, birincil metrik, eşik, durma ve dışlama kuralları. Bu bölüm yalnız mühür bilgisini kaydeder; ön kaydın hiçbir kuralını değiştirmez.
-- **Durum:** `SEALED / NO_REAL_RUN`. Gerçek koşu K7 onayını bekler.
+- **Durum (mühür anında):** `SEALED / NO_REAL_RUN`. Koşu sonrası durum için bkz. §12.
+
+## 12. Koşu kaydı (2026-12-03)
+
+- **K7 onayı:** Proje sahibi 2026-12-03'te sohbette "#335 deneyini çalıştır" dedi.
+- **Koşu:** `run_1796285199718_687855`, 2026-12-03T08:01:37Z → 08:06:39Z, mühür SHA'sında ayrılmış temiz worktree, çıkış kodu 0.
+- **Kanıt paketi:** `reports/p6_s5_335/run_1796285199718_687855/p6_s5_335_benchmark.json`.
+- **Sonuç ve iddia denetimi:** `docs/reports/P6_S5_335_RESULT_AND_CLAIM_AUDIT.md`. Birincil hüküm `NOT_SUPPORTED`; manipülasyon kontrolü 54/54 geçti.
+- **Değişmeyenler:** Bu bölüm yalnız koşuyu kaydeder; ön kaydın hiçbir kuralını değiştirmez.
