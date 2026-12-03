@@ -49,6 +49,8 @@ SUPPORTED_SELECTION_POLICIES = (
 )
 # Issue #336: step between the seeds of successive pool regenerations (opt-in pool_refresh).
 POOL_REFRESH_SEED_STRIDE = 1_000_003
+# Issue #336: upper bound on one high_cost_anchored_random pool, independent of the step budget.
+ANCHORED_RANDOM_POOL_CAP = 1000
 SUPPORTED_ADAPTIVE_MODES = (
     "fixed_k4",
     "fixed_k6",
@@ -801,21 +803,30 @@ def _select_high_cost_anchored_random(
     The anchor comes from the same top-cost pool as ``high_cost_priority``; the remaining tasks
     are drawn from all other tasks, so moves that free capacity on low-cost tasks are reachable.
     Deterministic for a fixed seed and incumbent.
+
+    The pool size is decoupled from the step budget: it is at most
+    ``ANCHORED_RANDOM_POOL_CAP`` and at most the number of distinct anchored neighborhoods, and
+    sampling stops after ``20 * target`` draws. Generation cost is therefore bounded however
+    large the step budget is; with ``pool_refresh`` a consumed pool is regenerated with a new seed.
     """
     ranked_tasks = sorted(
         tasks,
         key=lambda t: (-problem.get_cost(t, incumbent_assignment[t]), t),
     )
     top_pool = ranked_tasks[: min(len(ranked_tasks), top_k)]
+    num_tasks = len(ranked_tasks)
+    reachable = math.comb(num_tasks, neighborhood_size) - math.comb(num_tasks - len(top_pool), neighborhood_size)
+    target = min(budget, ANCHORED_RANDOM_POOL_CAP, reachable)
+    others = {anchor: [t for t in tasks if t != anchor] for anchor in top_pool}
     rng = random.Random(seed if seed is not None else 20261701)
     neighborhoods: List[Tuple[str, ...]] = []
     seen: Set[Tuple[str, ...]] = set()
-    max_attempts = budget * 20
+    max_attempts = target * 20
     attempts = 0
-    while len(neighborhoods) < budget and attempts < max_attempts:
+    while len(neighborhoods) < target and attempts < max_attempts:
         attempts += 1
         anchor = rng.choice(top_pool)
-        rest = rng.sample([t for t in tasks if t != anchor], neighborhood_size - 1)
+        rest = rng.sample(others[anchor], neighborhood_size - 1)
         sample = tuple(sorted([anchor, *rest]))
         if sample not in seen:
             seen.add(sample)

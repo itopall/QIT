@@ -20,12 +20,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from qit_solver import decomposition
-from qit_solver.adapter import AdaptiveLNSAdapter
+from qit_solver.adapter import ADAPTIVE_LNS_STOP_STEP_BUDGET, AdaptiveLNSAdapter
 from qit_solver.api import app
 from qit_solver.classical_heuristic import solve_classical_heuristic
 from qit_solver.constants import ADAPTIVE_LNS_MATCHED_SOLVER_ID
 from qit_solver.decomposition import (
+    ANCHORED_RANDOM_POOL_CAP,
     POOL_REFRESH_SEED_STRIDE,
+    _select_high_cost_anchored_random,
     pool_refresh_seed,
     run_adaptive_decomposition_harness,
     select_neighborhoods,
@@ -221,6 +223,52 @@ def test_anchored_random_policy_is_seeded_and_deterministic():
     hc = [select_neighborhoods(problem, init, policy="high_cost_priority", budget=50, seed=s, neighborhood_size=4)
           for s in (42, 52)]
     assert hc[0] == hc[1]
+
+
+@pytest.mark.parametrize("k", [4, 6])
+def test_anchored_random_pool_size_is_decoupled_from_step_budget(k):
+    """PR #339 REWORK: havuz boyutu adım bütçesiyle büyümez; budget >= üst sınır ise havuz aynıdır."""
+    problem = _problem()
+    init = dict(solve_classical_heuristic(problem).assignment)
+
+    def pool(budget):
+        return select_neighborhoods(problem, init, policy="high_cost_anchored_random", budget=budget, seed=42,
+                                    neighborhood_size=k)
+
+    big = pool(1_000_000)
+    assert len(big) == ANCHORED_RANDOM_POOL_CAP
+    assert big == pool(5000) == pool(ANCHORED_RANDOM_POOL_CAP)
+    # Üst sınırın altındaki bütçe hâlâ bağlayıcıdır.
+    assert len(pool(50)) == 50
+
+
+def test_anchored_random_pool_stops_at_reachable_neighborhoods():
+    """Erişilebilir farklı komşuluk sayısı üst sınırdan küçükse deneme döngüsü orada kesilir."""
+    problem = _problem()
+    init = dict(solve_classical_heuristic(problem).assignment)
+    tasks = list(problem.tasks)[:8]  # 8 görevin hepsi çapa havuzunda: C(8, 4) = 70 farklı komşuluk
+    pool = _select_high_cost_anchored_random(problem, init, tasks, budget=1_000_000, seed=42, neighborhood_size=4,
+                                             top_k=12)
+    assert len(pool) == len(set(pool)) == 70
+
+
+@pytest.mark.parametrize("pool_refresh", [False, True])
+def test_anchored_random_with_huge_step_budget_respects_short_time_limit(pool_refresh):
+    """PR #339 REWORK: budget=1 000 000 ve kısa time_limit ile arama adım değerlendirir ve süre bütçesinde durur.
+
+    Önceki sürümde havuz üretimi budget*20 denemeye kadar dönüyor, ilk adımdan önce süre bütçesini tüketiyordu.
+    """
+    adapter = AdaptiveLNSAdapter(solver_id=ADAPTIVE_LNS_MATCHED_SOLVER_ID)
+    md = adapter.solve(
+        _problem(),
+        config={"budget": 1_000_000, "time_limit": 2.0, "mode": "adaptive_k4_k6",
+                "policy": "high_cost_anchored_random", "seed": 42, "pool_refresh": pool_refresh},
+    ).metadata
+    assert md["steps_evaluated"] >= 1
+    assert md["stop_reason"] != ADAPTIVE_LNS_STOP_STEP_BUDGET
+    assert md["step_budget_exhausted"] is False
+    # Cömert sınır: zamanlama ölçümü değil, havuz üretiminin süre bütçesini aşmadığının kaba kontrolü.
+    assert md["total_wall_clock_seconds"] < 2.0 + 8.0
 
 
 # --- 4. Adapter / API --------------------------------------------------------------------------
