@@ -17,6 +17,8 @@ import json
 from pathlib import Path
 import subprocess
 
+import pytest
+
 from qit_solver.decomposition import (
     run_adaptive_decomposition_harness,
     run_decomposition_harness,
@@ -76,13 +78,18 @@ def test_warn02_qaoa_step_cap_removed_and_runs_full_budget():
     assert s4f.calculate_s_max_fair(s4f.SOLVER_LNS_MATCHED, 10.0) >= 20000
 
 
-def test_active_wall_time_overshoot_measurement_and_no_concealment():
-    """Tek bir adım bütçeyi aşarsa bu aşım budget_overshoot_seconds ile açıkça raporlanır; gizlenmez."""
+def test_active_wall_time_overshoot_measurement_and_no_concealment(fake_clock):
+    """Tek bir adım bütçeyi aşarsa bu aşım budget_overshoot_seconds ile açıkça raporlanır; gizlenmez.
+
+    CP-SAT gerçek çalışır; saat sahte, tek adım 0.01 s sürer (Issue #350). Bütçe 0.001 s
+    olduğundan ilk adım bütçeyi 0.009 s aşar. Sonuç makine hızından bağımsızdır.
+    """
     prob_dict = s4c.generate_scaling_instance(60, "LOW", s4f.SEED_BASE, "overshoot_test")
     problem = s4c.parse_problem_dict(prob_dict)
     init_cand = s4c.construct_weak_initial_solution(problem, strategy="all_drop")
 
-    # Çok dar bir duvar saati bütçesi (0.001 saniye)
+    # Çok dar bir duvar saati bütçesi (0.001 saniye); her adım sahte saatte 0.01 s sürer
+    fake_clock.inject_step_delay(0.01)
     res = run_adaptive_decomposition_harness(
         problem=problem,
         initial_incumbent=dict(init_cand.assignment),
@@ -94,12 +101,12 @@ def test_active_wall_time_overshoot_measurement_and_no_concealment():
         solver_config={"time_limit": ext.LNS_SUBSOLVER_TIME_LIMIT, "num_workers": 1, "seed": s4f.SEED_BASE},
         wall_budget=0.001,
     )
-    # İlk adım bütçeyi kaçınılmaz olarak aşacaktır (adım süresi ~1 ms)
-    # Bu aşım budget_overshoot_seconds alanında açıkça görünmeli ve adım atılmamış gibi silinmemelidir
-    assert res.total_wall_clock_seconds >= 0.001
+    # İlk adım (0.01 s) bütçeyi (0.001 s) aşar; döngü bir sonraki adım öncesi durur.
+    # Bu aşım budget_overshoot_seconds alanında açıkça görünmeli ve adım silinmemelidir
+    assert res.total_wall_clock_seconds == pytest.approx(0.01, abs=1e-9)
     assert res.stopped_by_wall_budget is True
-    assert res.budget_overshoot_seconds >= 0.0
-    assert len(res.steps) >= 1
+    assert res.budget_overshoot_seconds == pytest.approx(0.009, abs=1e-9)
+    assert len(res.steps) == 1
 
 
 def test_telemetry_separation_proc_wall_solve_seconds_startup():
