@@ -2,8 +2,9 @@
 
 - **Issue:** #335 (önceki: #330; ön koşul #334, PR #337 ile `33edbe1`'de birleşti)
 - **Tarih:** 2026-12-02
-- **Taslak tabanı:** `origin/main` `78804ae` (PR #333 sonrası); dal 2026-12-02'de `33edbe1` (PR #337 sonrası) ile güncellendi. Mühür anında test edilen kodun SHA'sı buraya yazılır (§8).
-- **Durum:** `DRAFT / NOT_SEALED / NO_REAL_RUN`. Bu belge çalıştırma yetkisi vermez. §0'daki K1–K6 kararları onaylandı (2026-12-02); belge §8 kapıları geçilmeden mühürlenmez.
+- **Taslak tabanı:** `origin/main` `78804ae` (PR #333 sonrası); dal 2026-12-02'de `33edbe1` (PR #337 sonrası) ile güncellendi.
+- **Mühür:** `0b682265b01240a13179759b1faef7942433b08a` (PR #338 merge commit'i, 2026-12-03). Test edilen kod budur; ayrıntı §11.
+- **Durum:** `SEALED / NO_REAL_RUN`. Bu belge çalıştırma yetkisi vermez; koşu K7 onayını bekler (§8 adım 5). §0'daki K1–K6 kararları 2026-12-02'de onaylandı ve mühürle sabitlendi.
 - **Koşucu:** `scripts/run_p6_s5_335_lns_wall_binding.py`. Testler: `tests/test_p6_s5_335_lns_wall_binding.py` (yalnız enjekte HTTP; gerçek çözücü çalışmaz).
 - **Önceki deney:** P6/S5/S2 108 koşu, `docs/reports/P6_S5_S2_108_RUN_PROTOCOL.md` ve `docs/reports/P6_S5_S2_108_RESULT_AND_CLAIM_AUDIT.md`. O deneyin `NOT_SUPPORTED` sonucu, koşucusu ve raporları **değişmez**; bu belge onlara geriye dönük hiçbir şey eklemez.
 
@@ -186,7 +187,7 @@ RSS ölçülmez (`NOT_MEASURED`).
 | Farklı donanım / makine yükü | Tek makine, tek oturum. Yük ortalaması kaydedilir; koşu sırasındaki diğer yük **`UNKNOWN`**, operatör kuralıyla sınırlanır (§4). |
 | Başarısız koşuların düşmesi | Temiz: paket her durumda yazılır (§4). |
 | Koşu sonrası metrik / eşik değişikliği | Temiz, bu belge koşudan önce mühürlenirse. |
-| Algoritmanın deney sırasında değişmesi (#336) | **Risk.** #336 komşuluk havuzunu güncel çözümden yeniden üretir; birleşirse LNS sonuçları değişir. Mühür, test edilen kodun SHA'sını sabitler. Öneri (K5): bütçe etkisini yalıtmak için bu deney #336'nın davranış değişikliğinden önceki kodla koşar; aksi hâlde iddia "havuz yenilemeli LNS" diye adlandırılır. |
+| Algoritmanın deney sırasında değişmesi (#336) | **Risk.** #336 komşuluk havuzunu güncel çözümden yeniden üretir; birleşirse LNS sonuçları değişir. Mühür, test edilen kodun SHA'sını sabitler. Öneri (K5): bütçe etkisini yalıtmak için bu deney #336'nın davranış değişikliğinden önceki kodla koşar; aksi hâlde iddia "havuz yenilemeli LNS" diye adlandırılır. Mühür sonrası durum için bkz. §11. |
 | Durma nedeninin okunması (#334) | **Temiz.** PR #337 (`33edbe1`) birleşti; uyum odak testle doğrulandı (§3.7). |
 
 ## 7. Koşucu değişikliği
@@ -200,7 +201,7 @@ RSS ölçülmez (`NOT_MEASURED`).
 
 1. §0'daki K1–K6 kararları (proje sahibi): **tamam** (2026-12-02, "Önerileri onayla").
 2. #334'ün birleşmesi: **tamam** (PR #337, `33edbe1`, 2026-12-02). `extract_lns_stop_evidence` değişiklik gerektirmedi; uyum testi eklendi.
-3. Bu protokolün PR ile birleşmesi: ön kayıt mühürlenir, "Test edilen kod" SHA'sı yazılır.
+3. Bu protokolün PR ile birleşmesi: ön kayıt mühürlenir, "Test edilen kod" SHA'sı yazılır. **Tamam** (PR #338, `0b68226`, 2026-12-03; §11).
 4. Temiz worktree ön kontrolleri: `git status --porcelain` 0 satır, HEAD mühür SHA'sı, `--dry-run` 27 SHA eşleşmesi.
 5. **Ayrı ve açık çalıştırma onayı (K7).** Ardından:
    `QIT_ALLOW_REAL_EXPERIMENT_335=EXPLICIT_HUMAN_OPERATOR_AUTHORIZED python3 scripts/run_p6_s5_335_lns_wall_binding.py --authorize-run --confirm-real-run`
@@ -218,3 +219,12 @@ RSS ölçülmez (`NOT_MEASURED`).
 ## 10. Beklenti notu (sonucu belirlemez)
 
 Keşif ölçümü (101–103, `budget=5000`, ön kayıtsız) toplam açığın azaldığını ama sıfıra inmediğini gösterdi (+%3.54). Ayrıca `high_cost_priority` havuzu bir kez üretilip döngüyle tekrarlandığından (#336) süre artışı her örnekte yeni iyileşme getirmeyebilir. Olası sonuç, %1 marjın yine aşılmasıdır. Bu not yalnız bütçe ve beklenti içindir; eşiği veya metriği belirlemez.
+
+## 11. Mühür kaydı (2026-12-03)
+
+- **Mühür SHA'sı (test edilen kod):** `0b682265b01240a13179759b1faef7942433b08a`. PR #338'in merge commit'idir. Ağacı, PR #338'de incelenen ve CI `pytest-fast` ile doğrulanan head `1bdc93c` ile birebir aynıdır (`git diff 1bdc93c 0b68226` boş).
+- **Mühürden sonra değişen kod:** PR #339 (#336, merge `6103699`) `qit_solver/adapter.py`, `qit_solver/api.py`, `qit_solver/decomposition.py` dosyalarına isteğe bağlı `pool_refresh` seçeneğini ve `high_cost_anchored_random` politikasını ekledi. İkisi de varsayılan olarak kapalıdır ve bu protokolün LNS yükü (§3.3) onları göndermez. Yine de K5 kararına bağlı kalmak için koşu mühür SHA'sındaki kodla yapılır.
+- **§8 adım 4 nasıl karşılanır:** Koşu, mühür SHA'sında ayrılmış (detached) temiz bir worktree'de yapılır; `git rev-parse HEAD` çıktısı mühür SHA'sına eşit olmalıdır. Bu mühür kaydı o ağaçta bulunmaz; mühürlenen protokol metni §0–§10'dur.
+- **Koşucudaki not:** `scripts/run_p6_s5_335_lns_wall_binding.py` belge dizesinde hâlâ "taslak, mühürlenmedi" yazar. Mühürlenen kodu değiştirmemek için bu dize düzeltilmedi; geçerli durum bu bölümdür.
+- **Değişmeyenler:** K1–K6 kararları, matris, örnek SHA'ları, birincil metrik, eşik, durma ve dışlama kuralları. Bu bölüm yalnız mühür bilgisini kaydeder; ön kaydın hiçbir kuralını değiştirmez.
+- **Durum:** `SEALED / NO_REAL_RUN`. Gerçek koşu K7 onayını bekler.
