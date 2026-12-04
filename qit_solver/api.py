@@ -33,7 +33,7 @@ from qit_solver.service import solve
 from qit_solver.draft import DeterministicProblemInterpreter, DraftError, preview as draft_preview, draft_to_intake
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure, configured_llm_providers
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
-from qit_solver.http_execution import execute, ExecutionFailure
+from qit_solver.http_execution import execute, ExecutionFailure, SolverCapacity
 from qit_solver.business.workforce import WorkforceInputError, build_workforce_model
 from qit_solver.business.import_files import ImportError as WorkforceImportError, MAX_FILE_BYTES, import_workforce, template_bytes
 from qit_solver.business.production_import import import_production, template_bytes as production_template_bytes
@@ -68,17 +68,21 @@ def web_app() -> FileResponse:
 
 
 class APIError(Exception):
-    def __init__(self, code: str, message: str, status: int, details: dict[str, Any] | None = None):
+    def __init__(self, code: str, message: str, status: int, details: dict[str, Any] | None = None,
+                 headers: dict[str, str] | None = None):
         self.code, self.message, self.status, self.details = code, message, status, details or {}
+        self.headers = headers
 
 
-def _error(code: str, message: str, status: int, details: dict[str, Any] | None = None) -> JSONResponse:
-    return JSONResponse({"error": {"code": code, "message": message, "details": details or {}}}, status_code=status)
+def _error(code: str, message: str, status: int, details: dict[str, Any] | None = None,
+           headers: dict[str, str] | None = None) -> JSONResponse:
+    return JSONResponse({"error": {"code": code, "message": message, "details": details or {}}}, status_code=status,
+                        headers=headers)
 
 
 @app.exception_handler(APIError)
 async def api_error_handler(_request: Request, exc: APIError) -> JSONResponse:
-    return _error(exc.code, exc.message, exc.status, exc.details)
+    return _error(exc.code, exc.message, exc.status, exc.details, exc.headers)
 
 
 logger = logging.getLogger("qit_solver.api")
@@ -1189,6 +1193,34 @@ async def production_v2_export(request: Request) -> JSONResponse:
         raise _v2_exception(exc) from exc
 
 
+LLM_DEFAULT_MAX_ACTIVE = 2
+LLM_RETRY_AFTER_SECONDS = "5"
+# Çözüm slotlarından (http_execution.capacity) bağımsız, yalnız LLM yorumlama çağrıları için tavan.
+llm_capacity = SolverCapacity()
+
+
+def _llm_max_active() -> int:
+    try:
+        value = int(os.getenv("QIT_HTTP_LLM_MAX_ACTIVE", str(LLM_DEFAULT_MAX_ACTIVE)))
+    except ValueError:
+        return LLM_DEFAULT_MAX_ACTIVE
+    return value if value >= 1 else LLM_DEFAULT_MAX_ACTIVE
+
+
+def _interpret_deterministic(text: Any, data: Any) -> dict[str, Any]:
+    draft = DeterministicProblemInterpreter().interpret(text, data)
+    return {"draft": draft.to_dict(), "preview": draft_preview(draft)}
+
+
+def _interpret_llm_slot(provider: str, text: Any, data: Any) -> dict[str, Any]:
+    # Slot, çağıran görev iptal olsa bile iş parçacığı bitince bırakılır.
+    try:
+        draft = LLMProblemInterpreter(provider).interpret(text, data)
+        return {"draft": draft.to_dict(), "preview": draft_preview(draft)}
+    finally:
+        llm_capacity.release()
+
+
 @app.post("/v1/interpret")
 async def interpret_request(request: Request) -> JSONResponse:
     raw = await _json_body(request)
@@ -1200,14 +1232,17 @@ async def interpret_request(request: Request) -> JSONResponse:
         if interpreter == "deterministic":
             if "provider" in body:
                 raise ValueError("provider requires llm interpreter")
-            draft = DeterministicProblemInterpreter().interpret(body.get("text"), body.get("data"))
+            payload = await run_in_threadpool(_interpret_deterministic, body.get("text"), body.get("data"))
         elif interpreter == "llm":
             if not isinstance(body.get("provider"), str):
                 raise APIError("INTERPRETER_UNAVAILABLE", "An available provider must be selected", 422)
-            draft = LLMProblemInterpreter(body["provider"]).interpret(body.get("text"), body.get("data"))
+            if not llm_capacity.acquire(_llm_max_active()):
+                raise APIError("LLM_BUSY", "LLM interpretation capacity is busy; retry shortly", 503,
+                               headers={"Retry-After": LLM_RETRY_AFTER_SECONDS})
+            payload = await run_in_threadpool(_interpret_llm_slot, body["provider"], body.get("text"), body.get("data"))
         else:
             raise APIError("INTERPRETER_UNAVAILABLE", "Requested interpreter is unavailable", 422)
-        return JSONResponse({"draft": draft.to_dict(), "preview": draft_preview(draft)})
+        return JSONResponse(payload)
     except InterpretationFailure as exc:
         raise APIError(exc.code, str(exc), 422 if exc.code != "PROVIDER_FAILURE" else 502) from exc
     except (ValueError, UnicodeDecodeError, DraftError) as exc:
