@@ -8,7 +8,8 @@ from typing import Any
 from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import ResourceAllocationProblem, is_finite_number, parse_problem_dict
 from qit_solver.optimality import PROVEN_OPTIMAL, optimality_scope, proof_status
-from qit_solver.scheduling import SchedulingProblem, ScheduledJob, SchedulingCandidate, validate_scheduling_candidate
+from qit_solver.scheduling import (SchedulingProblem, ScheduledJob, SchedulingCandidate, tardy_jobs_optimality_scope,
+                                   validate_scheduling_candidate)
 from qit_solver.service import solve
 from qit_solver.validator import CandidateAssignment, validate_candidate_solution
 
@@ -157,7 +158,9 @@ def analyze(problem: ResourceAllocationProblem | SchedulingProblem, result: Any)
         objective_name = getattr(report, 'objective_name', 'makespan') or 'makespan'
         summary = [f"Çözüm geçerli. Tüm işler {_fmt(makespan)} zaman biriminde tamamlanmaktadır."]
         summary += [f"{m['machine']} kullanım oranı %{_fmt(m['utilization_percent'])}." for m in machines]
-        if objective_name != 'makespan':
+        if objective_name == 'min_tardy_jobs':
+            summary.append(f"Seçili amaç fonksiyonu (min_tardy_jobs): {_fmt(report.recalculated_objective)} iş teslim tarihinden sonra bitiyor; eşit sayıda geciken iş veren planlar arasında toplam gecikmesi küçük olan seçilir.")
+        elif objective_name != 'makespan':
             summary.append(f"Seçili amaç fonksiyonu ({objective_name}): {_fmt(report.recalculated_objective)}.")
         if metrics.get('total_tardiness') is not None and metrics['total_tardiness'] > 0:
             summary.append(f"Toplam gecikme: {_fmt(metrics['total_tardiness'])} zaman birimi ({metrics['tardy_jobs_count']} iş teslim tarihini aşıyor).")
@@ -165,9 +168,13 @@ def analyze(problem: ResourceAllocationProblem | SchedulingProblem, result: Any)
             summary.append(f"Toplam hazırlık/setup süresi: {_fmt(metrics['total_setup_time'])} zaman birimi.")
     # Shared proof rule: a caller supplied candidate or a bare solver name never proves optimality.
     proven = proof_status(problem, result, report) == PROVEN_OPTIMAL
-    scope = optimality_scope(problem)
+    scope = optimality_scope(problem, objective_name)
     optimality = 'PROVEN_MODEL_OPTIMUM' if proven else 'NOT_PROVEN'
     summary.append('Bu çözüm mevcut matematiksel model için optimaldir.' if proven else 'Geçerli bir çözüm bulundu; global optimum olduğu kanıtlanmamıştır.')
+    if proven and objective_name == 'min_tardy_jobs':
+        # The proof covers the tardy-job count; the tie-breaker only when the solver proved that stage too.
+        tie_proven = (data.get('metadata') or {}).get('tie_breaker_status') == 'PROVEN_OPTIMAL'
+        summary.append(tardy_jobs_optimality_scope(True, tie_proven)['proven_optimality_scope_tr'])
     if scope['not_enforced_input_fields']:
         summary.append(scope['statement_tr'])
     return {'problem_id': problem.problem_id, 'problem_type': problem.problem_type, 'solver': solver,

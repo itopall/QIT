@@ -125,6 +125,10 @@ function renderAnalysis(container,packet){
  }else if(a.objective_name==='min_weighted_tardiness'){
   pair(dl,'Amaç Değeri (Ağırlıklı Gecikme)',displayNumber(a.objective_value)+' '+unit(SCHED));
   pair(dl,'Planın Toplam Süresi / Tamamlanma Süresi (Makespan)',displayNumber(m.makespan)+' '+unit(SCHED));
+ }else if(a.objective_name==='min_tardy_jobs'){
+  pair(dl,'Amaç Değeri (Geciken İş Sayısı)',displayNumber(a.objective_value)+' iş');
+  pair(dl,'Toplam Gecikme (Eşitlik Bozucu)',displayNumber(m.total_tardiness??0)+' '+unit(SCHED));
+  pair(dl,'Planın Toplam Süresi / Tamamlanma Süresi (Makespan)',displayNumber(m.makespan)+' '+unit(SCHED));
  }else{
   pair(dl,'Planın Toplam Süresi / Tamamlanma Süresi (Makespan)',displayNumber(m.makespan)+' '+unit(SCHED));
  }
@@ -752,7 +756,9 @@ async function runScenario(){
         ? 'Toplam Gecikme (Amaç)'
         : (impact.objective_name === 'min_weighted_tardiness'
           ? 'Ağırlıklı Gecikme (Amaç)'
-          : 'Amaç Değeri'));
+          : (impact.objective_name === 'min_tardy_jobs'
+            ? 'Geciken İş Sayısı (Amaç)'
+            : 'Amaç Değeri')));
       addMetricRow(objLabel, impact.objective_before, impact.objective_after, impact.delta, labels[impact.direction], dirClass);
       addMetricRow('Tamamlanma Süresi (Makespan)', impact.makespan_before, impact.makespan_after, (impact.makespan_after !== undefined && impact.makespan_before !== undefined) ? (impact.makespan_after - impact.makespan_before) : null);
       if(impact.total_tardiness_before !== undefined && impact.total_tardiness_before !== null && impact.objective_name !== 'min_total_tardiness'){

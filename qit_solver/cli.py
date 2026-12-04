@@ -85,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     solve_parser.add_argument("--cp-sat-time-limit", type=float, default=None, help="CP-SAT time limit in seconds")
     solve_parser.add_argument("--cp-sat-workers", type=int, default=None, help="CP-SAT worker thread count")
     solve_parser.add_argument("--cp-sat-seed", type=int, default=None, help="CP-SAT random seed")
-    solve_parser.add_argument("--objective", default=None, help="Explicit scheduling objective (e.g. makespan, min_total_tardiness, min_weighted_tardiness)")
+    solve_parser.add_argument("--objective", default=None, help="Explicit scheduling objective (e.g. makespan, min_total_tardiness, min_weighted_tardiness, min_tardy_jobs)")
 
     model_parser = subparsers.add_parser("model", help="Classify and construct a canonical problem without solving")
     model_parser.add_argument("problem_file")

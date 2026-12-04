@@ -178,12 +178,20 @@ def optimality_scope(problem: Any, objective: str = "makespan") -> Dict[str, Any
         enforced = ["processing_times", "job_eligibility", "release_times", "machine_no_overlap"]
         if problem.machine_calendars is not None:
             enforced += ["machine_calendars", "horizon"]
-        if eff_obj in ("min_total_tardiness", "min_weighted_tardiness"):
+        if eff_obj in ("min_total_tardiness", "min_weighted_tardiness", "min_tardy_jobs"):
             enforced.append("due_dates")
             if eff_obj == "min_weighted_tardiness":
                 enforced.append("priority_weights")
             statement = f"Optimality, when proven, applies only to {eff_obj} under the enforced constraints."
             statement_tr = f"Optimumluk kanıtlandığında yalnızca zorunlu kısıtlar altında {eff_obj} için geçerlidir."
+            if eff_obj == "min_tardy_jobs":
+                statement = ("Optimality, when proven, applies to the number of tardy jobs (min_tardy_jobs) under the"
+                             " enforced constraints. Total tardiness is only a tie-breaker among plans with that count;"
+                             " it is proven optimal only when the result's tie_breaker_status is PROVEN_OPTIMAL.")
+                statement_tr = ("Optimumluk kanıtlandığında zorunlu kısıtlar altında geciken iş sayısı (min_tardy_jobs)"
+                                " için geçerlidir. Toplam gecikme yalnız bu sayıyı veren planlar arasında eşitlik"
+                                " bozucudur; sonucun tie_breaker_status alanı PROVEN_OPTIMAL değilse eşitlik bozucu"
+                                " için optimumluk kanıtlanmamıştır.")
             return {"objective": eff_obj, "enforced_constraints": enforced, "not_enforced_input_fields": [],
                     "statement": statement, "statement_tr": statement_tr}
         ignored = ["due_dates"] if problem.due_dates else []
