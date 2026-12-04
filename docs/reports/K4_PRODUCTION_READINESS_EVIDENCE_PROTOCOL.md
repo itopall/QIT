@@ -16,17 +16,17 @@
 | D1 | Pilot kullanıcı sayısı | verildi | **10 kullanıcı** |
 | D2 | İş yükü problem tipleri | verildi | **İkisi:** üretim çizelgeleme (iş × makine) ve kaynak atama (görev × kaynak, CRA) |
 | D3 | Problem boyutu varsayımı | verildi | Tipik **50 iş × 5 makine** (çizelgeleme), **50 görev × 10 kaynak** (atama); üst sınır 100 satır (`MAX_ROWS`, `business/import_files.py:34`); stres **120 × 8** (`fixtures/pilot_uat/pilot_large_feasible_120x8.json`) ve **500 × 100 CRA** (`experiments/p1/task_opt_21a/instances/PILOT_LARGE_*`, 12 örnek) |
-| D4 | Yüksek erişilebilirlik | verildi (gerekli) | Düzey: **SAHİP KARARI BEKLİYOR** (D7) |
+| D4 | Yüksek erişilebilirlik | verildi (gerekli) | Düzey verildi (D7) |
 | D5 | LLM yorumlama | verildi | **Açık** (S11 koşulur) |
-| D6 | Kullanıcı davranış modeli: kişi başına saatte çözüm, düşünme süresi, tepe saatte eşzamanlı "Çöz" oranı, iki tip arasındaki oran, LLM kullanım oranı | **SAHİP KARARI BEKLİYOR** | Öneri (§2): döngü başına 1 çözüm, düşünme süresi 60–180 s, tip oranı 50/50, LLM %20 |
-| D7 | HA düzeyi ve hedef RTO, kabul edilen oturum kaybı | **SAHİP KARARI BEKLİYOR** | `s10_rto_s`, `s10_expected_lost_sessions_max` boş; S10 `INCONCLUSIVE` kalır |
-| D8 | Gerçek veriyle yük/UAT izni | **SAHİP KARARI BEKLİYOR** | Varsayılan: yalnız sentetik/anonim; gerçek veri iddiası kurulmaz (§3) |
-| D9 | Test sunucusu: üretim makinesinin kendisi mi, eş makine mi | **SAHİP KARARI BEKLİYOR** | Her iki durumda §8 ortam eşitliği zorunlu |
-| D10 | UAT katılımcıları ve "imza" biçimi (GitHub yorumu yeter mi) | **SAHİP KARARI BEKLİYOR** | Öneri: ≥ 3 kişi (≥ 2 gerçek son kullanıcı), imza = katılımcının kendi hesabıyla #372 yorumu |
-| D11 | `MAX_ACTIVE` 3 ve 4 iki ayrı koşuyla karşılaştırılsın mı | **SAHİP KARARI BEKLİYOR** | K1 notu 4'ü öneriyor, K4'te 3/4 karşılaştırmasını öneriyor; evet ise iki ayrı `run_id` ve iki ayrı eşik dosyası |
-| D12 | S7(b) bilinçli cgroup OOM provası test sunucusunda kabul mü | **SAHİP KARARI BEKLİYOR** | `s7b_required` boş → S7 `INCONCLUSIVE`; "hayır" ise `false` + denetim belgesine sapma kaydı |
-| D13 | `INCONCLUSIVE` durumunda aynı mühürle yeniden koşuya önceden izin | **SAHİP KARARI BEKLİYOR** | Öneri: yalnız eksik ölçüm aracı/erişim kaynaklıysa, yeni `run_id` ile, önceki koşu `failed_runs/` altında kalarak |
-| D14 | Ham günlüklerin yeri (depoda redakte mi, yalnız arşivde mi) | **SAHİP KARARI BEKLİYOR** | Öneri: depoda redakte özet + SHA; ham hâli `/home/vest/qit_archives/` altında `.tar.zst` |
+| D6 | Kullanıcı davranış modeli: kişi başına saatte çözüm, düşünme süresi, tepe saatte eşzamanlı "Çöz" oranı, iki tip arasındaki oran, LLM kullanım oranı | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | §2 önerisi olduğu gibi kabul: döngü başına 1 çözüm, düşünme süresi 60–180 s, tip oranı 50/50, LLM %20, tepe yükünde 10 kullanıcının hepsi aynı anda aktif. Değerler ajan tahminidir [V]; gerçek kullanım verisi yoktur, iddia bu modelle sınırlıdır |
+| D7 | HA düzeyi ve hedef RTO, kabul edilen oturum kaybı | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | süreç arızası; tek makinede 2 ayrı Uvicorn örneği (ayrı systemd birimi, ayrı `127.0.0.1` portu); nginx yapışkan yönlendirme `hash $remote_user consistent`; oturum imza anahtarı süreç başına; örnek başına `QIT_HTTP_SOLVER_MAX_ACTIVE=2` (toplam 4); RTO ≤ 30 s; çöken örnekteki oturumların kaybı kabul. Makine arızası kapsam dışı. `s10_rto_s` = 30. RTO ölçütü: örnek `kill -9` ile öldürüldükten sonra yeni bir çözüm isteğinin 30 s içinde başarılı olması. `s10_expected_lost_sessions_max` boş: değer, S10'da öldürülen örnekte açık olan oturum sayısına bağlıdır ve iş yükü planıyla birlikte mühürde belirlenir |
+| D8 | Gerçek veriyle yük/UAT izni | **verildi: hayır (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Yük testi ve UAT yalnız sentetik/anonim veriyle; gerçek veri iddiası kurulmaz (§3). Üretim çizelgeleme tarafında 500 × 100 örnek olmadığı için o tipte iddia 120 × 8 ile sınırlıdır (§2) |
+| D9 | Test sunucusu: üretim makinesinin kendisi mi, eş makine mi | **verildi: üretim makinesinin kendisi, canlıya geçmeden önce (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | K4 sonrası test hesapları silinir, test günlükleri arşivlenip makineden temizlenir; temizlik kontrol listesiyle kayda geçer. Canlı sonrası yeniden test ayrı karar ister. §8 ortam eşitliği yine kaydedilir |
+| D10 | UAT katılımcıları ve "imza" biçimi (GitHub yorumu yeter mi) | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | ≥ 3 kişi (≥ 2 gerçek son kullanıcı). İmza: (a) GitHub erişimi olan katılımcı kendi hesabıyla #372 yorumu; (b) erişimi olmayan katılımcı adı ve tarihiyle doldurduğu sonuç dosyasını proje sahibine teslim eder, sahip dosyanın SHA-256'sıyla #372'ye kendi yorumunu yazar, ham dosya arşive girer. Ajan hiçbir katılımcı adına imza atmaz. Katılımcı adları sonra belirlenir |
+| D11 | Örnek başına `MAX_ACTIVE` 2 ile 3 iki ayrı koşuyla karşılaştırılsın mı | **verildi: hayır (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Tek koşu, örnek başına 2 (toplam 4). S2'de `503 solver_busy` oranı `s2_503_ratio_max`'ı aşarsa hüküm `REWORK` olur; 3 yalnız yeni sahip kararı, yeni eşik dosyası ve yeni `run_id` ile denenir. Bu kural sonuç görülmeden önce yazılmıştır |
+| D12 | S7(b) bilinçli cgroup OOM provası test sunucusunda kabul mü | **verildi: evet (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | `s7b_required` = `true`. Prova canlıya geçmeden önce yapılır; ardından `MemoryMax` drop-in kaldırılır ve birimin `MemoryMax=2G` değerine döndüğü (`systemctl show -p MemoryMax`) kayda geçer |
+| D13 | `INCONCLUSIVE` durumunda aynı mühürle yeniden koşuya önceden izin | **verildi: koşullu evet (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Koşullar §7'de |
+| D14 | Ham günlüklerin yeri (depoda redakte mi, yalnız arşivde mi) | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Depoda redakte özet + her ham dosyanın SHA-256 manifesti; ham hâli `/home/vest/qit_archives/` altında `.tar.zst` + `ARCHIVE_INDEX.md` satırı. Arşivin şifreli kopyası `QIT-secure-backups` altına proje sahibince alınır (tek kopya riski; D9 gereği ham günlükler sunucudan silinir) |
 | D15 | Çalıştırma | **ayrı ve açık onay** | Mühürden sonra, §9 kapısıyla |
 
 Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
@@ -43,7 +43,7 @@ Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
 
 - **Problem tipleri (D2):** `production_scheduling` (iş × makine) ve `constrained_resource_allocation` (görev × kaynak). Her senaryo kaydında `problem_type` alanı bulunur; S9 hükmü tip başına ayrıdır.
 - **Boyut (D3):** temsilî yük 50 × 5 (çizelgeleme) ve 50 × 10 (atama); içe aktarma üst sınırı 100 satır. Stres kolu: 120 × 8 çizelgeleme ve 500 × 100 CRA (12 örnek). Üretim çizelgeleme tarafında 500 × 100 örnek **yoktur**; gerçek boyutlu üretim örnek seti D8 kararına bağlı olarak hazırlanır, hazırlanmazsa iddia 120 × 8 ile sınırlı kalır.
-- **Kullanıcı döngüsü (öneri, D6 bekliyor):** sayfa yükü (`/`, statik) → içe aktarma (şablon CSV/XLSX, döngülerin %20'si) → v2 önizleme/onay → çözüm (`decision/solve` %50, `compare` %10, `scenario` %10) → dışa aktarma; düşünme süresi kullanıcı başına plan dosyasında sabit. LLM `/v1/interpret` döngülerin %20'si.
+- **Kullanıcı döngüsü (D6 verildi; tepe yükünde 10 kullanıcının hepsi aynı anda aktif):** sayfa yükü (`/`, statik) → içe aktarma (şablon CSV/XLSX, döngülerin %20'si) → v2 önizleme/onay → çözüm (`decision/solve` %50, `compare` %10, `scenario` %10) → dışa aktarma; düşünme süresi kullanıcı başına plan dosyasında sabit. LLM `/v1/interpret` döngülerin %20'si.
 - **Süre sınırı:** yük isteklerinde `cp_sat.time_limit` `QIT_HTTP_SOLVER_TIMEOUT_SECONDS`'ın altında sabitlenir (öneri: 20 s, TIMEOUT 30 s; K1 kararı).
 - **Plan biçimi:** `qit.k4.plan.v1` (`docs/reports/k4/plan.example.json`): kullanıcı takma adı, `start_at_s`, `repeat_until_s`, `think_time_s`, eylem listesi (`label`, `method`, `path`, `payload`, `phase`, `concurrency`, `problem_type`, `auth`, `origin_override`, `cookie_from`, `abort_after_s`). Her yük dosyasının SHA-256'sı planda dondurulur.
 
@@ -71,7 +71,7 @@ Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
 
 | Eksen | Değer |
 |---|---|
-| Veri kaynağı | `synthetic` / anonim (D8 aksini söylemedikçe). Sunucu, nginx, TLS, VPN ve HTTP yığını gerçektir. |
+| Veri kaynağı | `synthetic` / anonim (D8: gerçek veri yok). Sunucu, nginx, TLS, VPN ve HTTP yığını gerçektir. |
 | Döngü | `open` (eşikler koşudan önce sabit) |
 | `sealed` | Hedef: evet (§11). Bu taslak: **hayır**. |
 
@@ -105,10 +105,13 @@ Ortak kurallar: her senaryo boşta ve `oom_kill` = 0 iken başlar (`--snapshot s
 | S7 | Bellek ucu: (a) `RLIMIT_AS` aşımı; (b) düşük `MemoryMax` drop-in ile cgroup OOM | (a) 507, diğer çözüm 200 `VALID`; (b) `oom_kill` artar, ana PID ve `NRestarts` sabit, diğer oturum 200 | `s7b_required` (D12); K1/K3 `OOMPolicy=continue` + OOM önceliği |
 | S8 | Çözüm sürerken istemci bağlantıyı keser | `ABORTED_BY_CLIENT` kaydı; bitişte çocuk yok; sonraki 200 | — |
 | S9 | Gerçek boyut belleği, iki problem tipi, sıralı | Her çocuk VmHWM < 384 MiB; hepsi 200 `VALID` (veya ön kayıtlı `FEASIBLE`); tip başına ayrı hüküm | çocuk VmHWM raporu (K1, §5) |
-| S10 | HA geçişi: yük altında bir örnek/makine `kill -9` veya kapatma | `/health` 200 dönüşü ≤ RTO; kaybolan oturum ≤ kabul; alarm üretildi; diğer örnek 200 | `s10_rto_s`, `s10_expected_lost_sessions_max` (D7) |
+| S10 | HA geçişi: yük altında iki örnekten biri `kill -9` (makine arızası kapsam dışı, D7) | `/health` 200 dönüşü ≤ RTO; kaybolan oturum ≤ kabul; alarm üretildi; diğer örnek 200 | `s10_rto_s`, `s10_expected_lost_sessions_max` (D7) |
 | S11 | LLM: çözüm yükü altında `/v1/interpret`; sağlayıcı kesintisi; LLM tavanı | `/health` p95 < 500 ms; kesintide 502 `PROVIDER_FAILURE` ve çözümler 200 `VALID`; tavan aşılınca belirlenen ret kodu | `s11_llm_cap_reject_status` (K1) |
 
 **Hüküm (`analyze_k4.py`):** senaryo başına `PASS` / `FAIL` / `INCONCLUSIVE` / `NOT_RUN`. Genel: S0–S11 hepsi `PASS` → `PASS`; herhangi bir `FAIL` → `REWORK`; aksi hâlde `INCONCLUSIVE`. Hükümler yalnız ham kayıtlardan, değiştirilmemiş analiz betiğiyle türetilir; elle hüküm yazılmaz.
+
+> [!NOTE]
+> **D7 sonrası mühürde çözülecek iki uyum maddesi.** (1) `analyze_k4.py` S10'da RTO'yu ilk `/health` 200 dönüşüyle ölçüyor; D7 ölçütü yeni bir çözüm isteğinin başarılı olmasıdır. İki örnekte nginx `/health`'i sağlam örnekten hemen yanıtlayabileceği için mühürde ölçüm çözüm isteğine bağlanır. (2) Yönlendirme kullanıcı adına yapışkan olduğu için S1 ve S5'teki `max_active` sınırı örnek başınadır; yük planı bu senaryolarda tek örneğe giden istekler üretmelidir (tek kullanıcı veya doğrudan örnek portu).
 
 ### 4.1 Eşikler
 
@@ -116,12 +119,13 @@ Eşikler `docs/reports/k4/thresholds.draft.json` dosyasındadır. K1'e (ve K2/sa
 
 | Eşik | Taslak değeri | Kaynak |
 |---|---|---|
-| `max_active` | _boş_ | K1 (#361); öneri 4, D11'e göre 3/4 |
+| `max_active` | 2 (örnek başına) | D7 (#361); D11: tek koşu |
 | `solver_timeout_s` | _boş_ | K1; öneri 30 |
 | `solve_time_limit_s` | _boş_ | K1; öneri 20 |
 | `s4_reject_statuses` | _boş_ | K2 (#366) kabul ölçütü |
-| `s7b_required` | _boş_ | D12 |
-| `s10_rto_s`, `s10_expected_lost_sessions_max` | _boş_ | D7 |
+| `s7b_required` | `true` | D12 |
+| `s10_rto_s` | 30 | D7 |
+| `s10_expected_lost_sessions_max` | _boş_ | D7 + iş yükü planı (mühürde) |
 | `s11_llm_cap_reject_status` | _boş_ | K1 LLM tavanı (#365) |
 | `health_p95_ms`, `non_solve_p95_ms` | 500 | #372 |
 | `memory_peak_ratio_max` / `pids_peak_ratio_max` | 0,75 / 0,70 | #372 |
@@ -155,14 +159,20 @@ Mühürde dosyanın kendisi dondurulur; `analyze_k4.py` çıktısı eşik dosyas
 
 - S0 `PASS` değilse S1–S11 koşulmaz (`NOT_RUN`).
 - Beklenmeyen 5xx, çökme, servis yeniden başlaması veya ana süreç kaybı: operatör senaryoyu durdurur, `manual_stop` kaydeder → `FAIL`; sonraki senaryolara ancak sistem boşta ve `oom_kill` = 0 iken geçilir.
-- Yeniden koşu yoktur; D13 izin verirse yalnız `INCONCLUSIVE` senaryo, yeni `run_id` ile, önceki koşu `reports/k4/failed_runs/<run_id>/` altında kalarak.
+- Yeniden koşu (D13) yalnız şu koşulların hepsiyle yapılır:
+  1. Yalnız `INCONCLUSIVE` senaryo yeniden koşulur; `FAIL` asla yeniden koşulmaz (`FAIL` → `REWORK`).
+  2. Neden yalnız ölçüm aracı veya erişimdir (örnekleyici, ağ/VPN, eksik operatör olgusu); sistem davranışından doğan belirsizlik sayılmaz.
+  3. Neden, yeniden koşudan **önce** #372'ye yazılır.
+  4. Aynı mühür: eşik dosyası, iş yükü planları ve test edilen SHA değişmez.
+  5. Yeni `run_id`; önceki koşu `reports/k4/failed_runs/<run_id>/` altında silinmeden kalır.
+  6. Senaryo başına en çok 2 yeniden koşu; sonra da `INCONCLUSIVE` ise K4 `INCONCLUSIVE` kalır ve karar proje sahibinindir.
 - Hiçbir kayıt veya senaryo dışlanmaz; aykırı değer temizliği yapılmaz.
 - Koşu sırasında sunucuda başka ağır iş çalışmaz; yük istemcisi sunucuda değil, VPN arkasındaki ayrı makinededir.
 - Kanıt dizini (`--out-dir`) var ise koşu başlamaz; `derived/` çıktısı ezilmez.
 
 ## 8. Ortam
 
-Test sunucusu üretimle aynıdır (D9): OS/çekirdek (cgroup v2, `memory.peak` destekli), vCPU/RAM (K1 asgarisi: 4 vCPU / 6 GiB), systemd unit ve güvenlik seçenekleri, nginx, TLS, Basic Auth, VPN yolu ve NAT davranışı, env değerleri; başka iş yükü yok. **Test edilen SHA** = K1+K2+K3'ün birleştiği `origin/main` SHA'sı; sunucudaki `RELEASE` dosyası bununla eşleşir. Protokol mühür SHA'sı ayrı kaydedilir.
+Test sunucusu, canlıya geçmeden önce üretim makinesinin kendisidir (D9); kayda geçecek ortam: OS/çekirdek (cgroup v2, `memory.peak` destekli), vCPU/RAM (K1 asgarisi: 4 vCPU / 6 GiB), systemd unit ve güvenlik seçenekleri, nginx, TLS, Basic Auth, VPN yolu ve NAT davranışı, env değerleri; başka iş yükü yok. **Test edilen SHA** = K1+K2+K3'ün birleştiği `origin/main` SHA'sı; sunucudaki `RELEASE` dosyası bununla eşleşir. Protokol mühür SHA'sı ayrı kaydedilir.
 
 ## 9. Çalıştırma kapısı ve yürütme adımları
 
@@ -234,4 +244,4 @@ reports/k4_rollback/<UTC>/         # timeline.json, commands.log, poll.jsonl, ma
 docs/reports/K4_RESULT_AND_CLAIM_AUDIT.md
 ```
 
-Büyük ham günlükler (D14) `/home/vest/qit_archives/` altında `.tar.zst` + `ARCHIVE_INDEX.md` satırı; depoda özet + SHA. Sır, parola, çerez veya kişisel veri pakete girmez.
+Ham günlükler (D14) `/home/vest/qit_archives/` altında `.tar.zst` + `ARCHIVE_INDEX.md` satırı; şifreli kopyası `QIT-secure-backups` altında (proje sahibi alır); depoda redakte özet + SHA. Sır, parola, çerez veya kişisel veri pakete girmez.

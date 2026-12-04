@@ -19,10 +19,19 @@
 | SK-0 | A1 üretime ön koşul, **tam kapanış** gerekir | Sahip kararı verildi (4 Aralık 2026, sohbette) — #357'ye sahibin kendisi henüz yazmadı | #367 gövdesi "Bağlam" |
 | SK-1 | K5a ve K5b'nin ikisi de K6'yı engeller | Sahip kararı verildi (aynı kaynak) | #367 gövdesi "Yapılacak" |
 | SK-2 | LLM sağlayıcısı (`/v1/interpret`) üretimde açık kalır | Sahip kararı verildi | #357 |
-| SK-3 | Yüksek erişilebilirlik gerekli | Verildi; **düzey: SAHİP KARARI BEKLİYOR** | #357, #361 |
+| SK-3 | Yüksek erişilebilirlik gerekli | Verildi; düzey de verildi (SK-13, 4 Aralık 2026, sohbette): süreç arızası; tek makinede 2 ayrı Uvicorn örneği (ayrı systemd birimi, ayrı `127.0.0.1` portu); nginx yapışkan yönlendirme `hash $remote_user consistent`; oturum imza anahtarı süreç başına; örnek başına `QIT_HTTP_SOLVER_MAX_ACTIVE=2` (toplam 4); RTO ≤ 30 s; çöken örnekteki oturumların kaybı kabul — sahibin kendi kaydı bekleniyor; tehdit modeli §7 | #357, #361 |
 | SK-4 | Pilot 10 kullanıcı; iki problem tipi (üretim çizelgeleme, kaynak atama) | Verildi | #357 |
 | SK-5 | "Tam kapanış" tanımı | **Verildi (4 Aralık 2026, sohbette): A1 düzeyi** — sahibin kendi kaydı bekleniyor; tanım §2 | Proje sahibi, sohbet (ajan aktarımı) |
-| SK-6 … SK-15 | Bkz. §7 | **SAHİP KARARI BEKLİYOR** | — |
+| SK-6 | A1 ön koşulunun DEC-0034 gerekçesi | **Verildi (4 Aralık 2026, sohbette) — sahibin kendi kaydı bekleniyor**: Gerekçe **kurumsal güvence**dir: projenin güvenlik olgunluğu, üretime geçmeden önce iki alanda da (K5a üretim servisi, K5b M3/WP7 A1) bağımsız dış denetimle gösterilmelidir. Teknik bağımlılık gerekçesi değildir: `qit_solver` M3/WP7 koduna bağlı değildir ve A1'in en iyi sonucu yalnız A2 sentetik ortamını yetkilendirir. İddia tavanı: A1 kapanışı M3/WP7 çalışma zamanının güvenli olduğunu veya A2–A5'i yetkilendirdiğini iddia etmez (SK-5). | Proje sahibi, sohbet (ajan aktarımı) |
+| SK-7 | A1 reddi veya uzun `REWORK` durumunda üretim kapısı | **Verildi (4 Aralık 2026, sohbette)** — kural §3; sahibin kendi kaydı bekleniyor | Proje sahibi, sohbet (ajan aktarımı) |
+| SK-8 | K5a uygulamalı test | **Verildi (4 Aralık 2026, sohbette) — sahibin kendi kaydı bekleniyor**: tasarım/yapılandırma/kod incelemesi + canlı öncesi test sunucusunda (D9) VPN üzerinden kimlikli sınırlı uygulamalı test (kullanıcılar arası erişim, kimlik başlığı taklidi, çerez kurcalama, hız/kota aşımı, LLM istem enjeksiyonuyla veri sızdırma); tam sızma testi yok; yetki §4 madde 9 | Proje sahibi, sohbet (ajan aktarımı) |
+| SK-9 | K5a bağımsızlık ölçütü | **Verildi (4 Aralık 2026, sohbette) — sahibin kendi kaydı bekleniyor**: §4 olduğu gibi + madde 9 (test yetkisi) | Proje sahibi, sohbet (ajan aktarımı) |
+| SK-10 | Aynı denetçi K5a ve K5b | **Verildi (4 Aralık 2026, sohbette) — sahibin kendi kaydı bekleniyor**: izinli, zorunlu değil; aynı denetçi ise iki ayrı rapor, ayrı hüküm ve SHA-256. Denetçinin kimliği: **SAHİP KARARI BEKLİYOR** (§7) | Proje sahibi, sohbet (ajan aktarımı) |
+| SK-11 | `BLOCKER_FOR_K6` nihai sınıfı | **Verildi (4 Aralık 2026, sohbette) — sahibin kendi kaydı bekleniyor**: kural §5. Bütçe: **SAHİP KARARI BEKLİYOR** (§7) | Proje sahibi, sohbet (ajan aktarımı) |
+| SK-12 | K5b dondurma ve teslim | **Verildi (4 Aralık 2026, sohbette) — sahibin kendi kaydı bekleniyor**: kural §6 | Proje sahibi, sohbet (ajan aktarımı) |
+| SK-13 | HA düzeyi | Verildi; bkz. SK-3 | — |
+| SK-14 | LLM veri çıkışı, bildirim, sözleşme, anahtar | **Verildi** — Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor. (1) Veri: varsayılan yalnız kullanıcının metni; yapılandırılmış `data` yalnız kullanıcının her seferinde açık onayıyla; sağlayıcı yalnız sunucu izin listesiyle (`QIT_LLM_PROVIDER`) açılır, anahtar varlığı yetmez; istekte kullanıcı adı, çerez, oturum kimliği yok. (2) Bildirim: hesap açılışında tek seferlik yazılı bildirim (LLM çıkışı, günlükte kullanıcı adı 30 gün, erişim yalnız yönetici) + arayüzde LLM düğmesi yanında sürekli uyarı ve `data` için onay kutusu; hukuki yeterlilik kurumun ilgili birimince değerlendirilir. (3) Sözleşme: canlıya geçmeden önce imzalı veri işleme sözleşmesi veya sağlayıcının standart koşullarının kurumca yazılı kabulü K6 ön koşuludur; yetişmezse üretim LLM kapalı (izin listesi boş) başlar, onayla açılır. (4) Anahtar: yalnız `/etc/qit/pilot.env` (`root`, `0600`, `EnvironmentFile`), iki örnek aynı dosya; depo, günlük ve hata gövdesine girmez, alt süreçlere aktarımı #381; hizmete özel ayrı anahtar + sağlayıcıda harcama sınırı; 90 günde bir ve şüphe/personel ayrılışında hemen rotasyon; rotasyonda örnekler birer birer yeniden başlatılır, eski anahtar iptal edilir, kayıt K3 işletim günlüğüne. | Proje sahibi, sohbet (ajan aktarımı); tehdit modeli T-08, T-10 |
+| SK-15 | T-06 / T-10 kaydı | Verildi: T-06 #366'ya bağlandı, T-10 #381 | Proje sahibi, sohbet (ajan aktarımı) |
 
 ## 1. Kapsam: K5a ve K5b
 
@@ -36,7 +45,7 @@
   3. Kullanıcılar arası veri ayrımı (K2 #366 sonrası) kimlikli kötü niyetli kullanıcıya karşı yeterli mi?
   4. LLM veri çıkışı ve istem enjeksiyonu kontrolleri (T-08, T-09) yeterli mi?
   5. Seçilen HA modeli (K1 kararı sonrası) yeni hangi tehditleri ekliyor (tehdit modeli §7)?
-  6. Yöntem: tasarım ve yapılandırma incelemesi + kaynak kod incelemesi; **uygulamalı sızma testi: SAHİP KARARI BEKLİYOR** (§7, SK-8).
+  6. Yöntem: tasarım ve yapılandırma incelemesi + kaynak kod incelemesi; **sınırlı uygulamalı test** (SK-8: canlı öncesi test sunucusunda, VPN üzerinden kimlikli; tam sızma testi yok; yetki §4 madde 9).
 - **Kapsam dışı:** M3/WP7 araştırma çalışma zamanı (K5b'ye aittir); çekirdek sıfır-gün, donanım yan kanalı; VPN altyapısının kendisi [V: VPN sahibi kurumsa ayrı denetlenebilir].
 
 ### 1.2 K5b — M3/WP7 A1 güvenlik mimarisi denetimi
@@ -71,26 +80,28 @@ A1, ancak aşağıdaki **üç koşulun tamamı** sağlandığında üretim kapı
 > [!NOTE]
 > **Çelişki notu — çözüldü (SK-5, A1 düzeyi).** Önceki öneride 35 testin koşulmuş ve `PASS` olması koşuldu (eski C2). Bu, A1 aşama tanımıyla çelişiyordu: depodaki M3/WP7 planına göre 35 test "A1 aşamasında koşturulamaz" (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:15`); tam `PASS` koşulu A4 aşamasına bırakılmıştır (`docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md:69`) ve aşamalar katı sıralıdır, her biri ayrı insan onayı ister (`:17-18`; `docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:13`). Testleri koşul yapmak, üretimi **A2 → A3 → A4 aşamalarının tamamlanmasına**, yani M3/WP7 çalışma zamanının uygulanmasına bağlardı [D: belge zinciri; süre tahmini yapılmadı]. Sahip, önerilen seçenekler arasından A1 düzeyindeki okumayı seçti (eski seçenek (ii)); testler koşu koşulu olmaktan çıktı, A4'e ait kaldı.
 
-**A1 statüsünün kaydı:** A1 statüsü yalnız insan karar kaydıyla değişir (ör. `A1_ACCEPTED_A2_NOT_AUTHORIZED`; #367 kabul ölçütü). Gerekçe DEC-0034'e yazılır; A1'in üretime neden ön koşul olduğu metni **SAHİP KARARI BEKLİYOR** (#367 sorusu 1b; §7 SK-6).
+**A1 statüsünün kaydı:** A1 statüsü yalnız insan karar kaydıyla değişir (ör. `A1_ACCEPTED_A2_NOT_AUTHORIZED`; #367 kabul ölçütü). Gerekçe DEC-0034'e yazılır: kurumsal güvence (SK-6, §0).
 
 ## 3. A1 reddi veya uzun `REWORK` durumunda üretim kapısı
 
-**Statü: SAHİP KARARI BEKLİYOR** (#367 sorusu 1a, ikinci yarı; §7 SK-7). Bu ön kayıt, karar verilmeden önce yazılır ki sonuç görüldükten sonra kural değiştirilmesin.
+**Statü: VERİLDİ (SK-7).** Proje sahibi, 4 Aralık 2026, sohbette; ajan önerisi üzerine satır satır kabul edildi. Sahibin kendi yazılı kaydı bekleniyor (ajan aktarımı onay sayılmaz; `K6_PRODUCTION_APPROVAL_PREPARATION.md` §8 S2). Bu ön kayıt A1 sonucu görülmeden önce yazılmıştır; sonuç görüldükten sonra kural değiştirilmez, değişiklik yalnız yeni ve gerekçeli bir sahip kararıyla (DEC) yapılır.
 
-Sahibin doldurması için boş kayıt (ajan seçenek işaretlemez):
+**İlke:** A1 tam kapanışı üretime ön koşuldur (SK-0). Bu yüzden hiçbir satır otomatik bir "A1'siz üretime geçiş" yolu açmaz; A1 kapanmadan üretim kapısı açılmaz. Bekleme süresince K1–K4 işleri paralel sürebilir.
 
-| Durum | Üretim kapısına etkisi | Süre sınırı / yeniden değerlendirme tarihi | Karar veren |
+| Durum | Üretim kapısına etkisi | Süre sınırı / yeniden değerlendirme | Karar veren |
 |---|---|---|---|
-| `RECOMMEND_REJECTION` | `SAHİP KARARI BEKLİYOR` | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
-| `RECOMMEND_REWORK`, süre ≤ ___ | `SAHİP KARARI BEKLİYOR` | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
-| `RECOMMEND_REWORK`, süre > ___ | `SAHİP KARARI BEKLİYOR` | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
-| Bulgu düzeyinde `CONDITIONAL` (genel `APPROVAL` ile) veya genel `CONDITIONAL` | Tam kapanış sayılmaz (§2) | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
+| `RECOMMEND_REJECTION` | Kapı kapalı kalır. Bulgular düzeltilir, A1 yeni denetim turuna girer. | Sonuç tarihinden **30 gün** sonra sahip karar verir: düzelt ve yeniden denetle, ya da yeni DEC ile kapsam değişikliği. | Proje sahibi |
+| `RECOMMEND_REWORK`, süre ≤ **4 hafta** | Kapı bekler. Yalnız `REWORK` alan bulgular yeniden denetlenir. | 4 haftanın sonunda yeniden denetim sonucu değerlendirilir. | Proje sahibi |
+| `RECOMMEND_REWORK`, süre > **4 hafta** | Kapı bekler; otomatik geçiş yok. | 4. haftada sahip karar verir: beklemeye devam, ya da yeni DEC ile kapsam değişikliği. Beklemeye devam edilirse her 4 haftada bir yeniden karar. | Proje sahibi |
+| Bulgu düzeyinde `CONDITIONAL` (genel `APPROVAL` ile) veya genel `CONDITIONAL` | Tam kapanış sayılmaz (§2). Koşullar karşılanır, yalnız o bulgular yeniden denetlenir. | **2 hafta** | Proje sahibi |
+
+Süre gerekçesi [V]: depoda üretim hedef tarihi yok; 4 hafta, 30 gün ve 2 hafta, 10 kullanıcılık pilot için ajanın önerdiği ve sahibin kabul ettiği değerlerdir. Hedef tarih belirlenirse süreler yeni sahip kararıyla gözden geçirilir.
 
 Bilgi notu [D]: #367 analizine göre A1 üretim servisinin değil M3/WP7 çalışma zamanının tasarım kapısıdır ve `qit_solver` o koda bağlı değildir; bu not kararı yönlendirmez, yalnız kayda geçer.
 
 ## 4. K5a bağımsızlık ve rapor kabul ölçütü — öneri
 
-**Statü:** A1 ölçütünden (`docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md:130-158`, `:180-190`) uyarlanmış ajan önerisi; **onay: SAHİP KARARI BEKLİYOR** (#367 sorusu 4; §7 SK-9).
+**Statü:** A1 ölçütünden (`docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md:130-158`, `:180-190`) uyarlanmış ajan önerisi; **onaylandı** (SK-9, 4 Aralık 2026, sohbette; madde 9 eklendi; sahibin kendi kaydı bekleniyor).
 
 1. **Rol ayrımı:** Denetçi QIT kodunun, dağıtım yapılandırmasının veya bu tehdit modelinin tasarımında, geliştirilmesinde veya yazımında rol almamıştır.
 2. **Çıkar çatışması beyanı:** A1 §3.3 şablonu, "M3/WP7 A1 Güvenlik Mimarisi Karar Paketi" yerine "QIT Solver üretim servisi (K5a)" ifadesiyle doldurulur; incelenen commit SHA'sı §6'da dondurulan SHA ile aynıdır.
@@ -98,8 +109,9 @@ Bilgi notu [D]: #367 analizine göre A1 üretim servisinin değil M3/WP7 çalı�
 4. **Kapsam tamlığı:** Tehdit modelindeki T-01 … T-12 ve §7 (HA) satırlarının her biri değerlendirilir; §1.1'deki asgari sorular gerekçeyle yanıtlanır. Tehdit modelinin dışında bulunan bulgular ayrıca listelenir.
 5. **Net hüküm:** Genel tavsiye `RECOMMEND_APPROVAL` / `RECOMMEND_REWORK` / `RECOMMEND_REJECTION` değerlerinden biri; her bulgu §5 biçiminde.
 6. **Yapay zekâ yasağı:** Hiçbir yapay zekâ çıktısı veya ajan incelemesi (Claude, Codex, Antigravity, ChatGPT dahil) denetçi raporu yerine sayılmaz. Depodaki önceki "bağımsız" incelemeler ajan veya betik çapraz kontrolüdür ve dış denetim değildir (#367 gövdesi).
-7. **Aynı denetçi K5a ve K5b'yi yapabilir mi:** **SAHİP KARARI BEKLİYOR** (#367 sorusu 2; §7 SK-10).
+7. **Aynı denetçi K5a ve K5b'yi yapabilir mi:** İzinli, zorunlu değil (SK-10). Aynı denetçi ise iki ayrı rapor verir; her birinin kendi hükmü ve SHA-256'sı olur (SK-1).
 8. **Rapor bütünlüğü:** Teslim edilen rapor dosyasının SHA-256'sı alınır ve K6 DEC kaydına yazılır.
+9. **Test yetkisi (SK-8, SK-9):** Uygulamalı test, proje sahibinin imzaladığı yazılı yetki belgesiyle yapılır: tarih aralığı, hedef, kapsam. Yetki dışı test raporda sayılmaz.
 
 ## 5. Bulgu biçimi (K5a ve K5b ortak)
 
@@ -109,7 +121,7 @@ Her bulgu aşağıdaki alanlarla raporlanır. K5b'de A1 şablonundaki `ADEQUATE`
 |---|---|---|
 | Kimlik | `K5A-F-NNN` / `A1-F-NNN` (K5b mevcut kimlikleri korur) | Benzersiz |
 | Önem | `CRITICAL` / `HIGH` / `MEDIUM` / `LOW` | Denetçi belirler |
-| Engelleyicilik | `BLOCKER_FOR_K6` / `NON_BLOCKING` | Denetçi önerir; nihai sınıf **SAHİP KARARI BEKLİYOR** (§7 SK-11) |
+| Engelleyicilik | `BLOCKER_FOR_K6` / `NON_BLOCKING` | Denetçi önerir; nihai sınıfı proje sahibi belirler (SK-11). Düşürme (`BLOCKER_FOR_K6` → `NON_BLOCKING`) yalnız sahibin kendi hesabıyla bulgunun issue'suna yazdığı gerekçeyle ve K6'da açık risk olarak; `CRITICAL` bulgu düşürülemez, yalnız düzeltme + denetçinin yeniden doğrulamasıyla kapanır. Yükseltme gerekçe istemez |
 | Tehdit atfı | T-NN veya "model dışı" | Tehdit modeli §5 |
 | Kanıt | `yol:satır` + dondurulmuş SHA | Denetçinin gözlemi |
 | Sahip | Kişi veya rol | Kapatmadan sorumlu |
@@ -121,7 +133,7 @@ Kural: `BLOCKER_FOR_K6` bir bulgu açıkken K6 onayı verilemez (#367 kabul öl�
 ## 6. Denetim paketi
 
 **Denetlenecek SHA:**
-- **K5b:** A1 paketi değişmediği sürece bugünkü değerlerle verilebilir; verildiği commit SHA'sı denetçi beyanına yazılır. Dondurma kararı: **SAHİP KARARI BEKLİYOR** (§7 SK-12).
+- **K5b:** A1 paketi değişmediği sürece bugünkü değerlerle verilebilir; verildiği commit SHA'sı denetçi beyanına yazılır. Dondurma kuralı (SK-12): paket, denetçiyle sözleşme imzalandığı gün verilir (K1–K3 beklenmez); o anki `origin/main` SHA'sı dondurulur, paket dosyalarının SHA-256 manifesti o SHA'da yeniden hesaplanıp denetçi beyanına ve #367'ye yazılır. Denetim sürerken A1 paketinde değişiklik olursa denetçiye yazılı bildirim + `git diff` + yeni dondurma kaydı; bildirilmeyen değişiklik raporu geçersiz kılar. Paketi ve manifesti ajan hazırlar, teslimi proje sahibi yapar.
 - **K5a:** **K1–K3 merge sonrası dondurulacak.** Dondurma anında aşağıdaki "K1–K3 merge sonrası" ve "K4 sonrası" satırlarının SHA-256'ları yeniden hesaplanır; aradaki her değişiklik paketi geçersiz kılar.
 
 SHA-256 değerleri `origin/main` `f10af4d` ağacında `sha256sum` ile 2026-12-04'te hesaplandı. "Hazır" = bugünkü içerik denetçiye verilebilir; "K1–K3 merge sonrası" = içerik K1/K2/K3 değişiklikleriyle değişmesi beklenir, değer yalnız bilgi amaçlıdır.
@@ -169,20 +181,12 @@ Pakete girmeyenler: `DEC-0025` yerel hassas girdisi; şifreli `.gpg` yedekleri; 
 
 ## 7. Açık sahip kararları
 
-Tümü **SAHİP KARARI BEKLİYOR**. Ajan hiçbirini tahminle doldurmaz. (SK-5 verildi, §0 ve §2; açık liste SK-6'dan başlar.)
+Tümü **SAHİP KARARI BEKLİYOR**. Ajan hiçbirini tahminle doldurmaz. (SK-5 … SK-15 verildi, §0; yalnız SK-10 ve SK-11'in aşağıdaki parçaları açık.)
 
 | # | Karar | Kaynak |
 |---|---|---|
-| SK-6 | A1'in üretime ön koşul olmasının gerekçesi DEC-0034'e nasıl yazılacak (A1'in en iyi sonucu yalnız A2'yi yetkilendirir) | #367 soru 1b |
-| SK-7 | A1 `RECOMMEND_REJECTION` veya uzun `REWORK` çıkarsa üretim kapısı ne olur; "uzun"un süresi | #367 soru 1a; §3 |
-| SK-8 | K5a'da uygulamalı sızma testi olacak mı, yoksa yalnız tasarım/yapılandırma/kod incelemesi mi | #367 soru 3 |
-| SK-9 | K5a bağımsızlık ölçütü §4 önerisiyle (A1'deki antet veya PGP/SSH imzası) aynı mı | #367 soru 4 |
-| SK-10 | Denetçi kim (kurum / bireysel uzman); K5a ve K5b aynı denetçiye mi | #367 soru 2 |
-| SK-11 | Bütçe; `BLOCKER_FOR_K6` sınıfının nihai kararını kim verir (denetçi önerisi + sahip) | #367 soru 2; §5 |
-| SK-12 | K5b paketinin hangi SHA'da dondurulacağı ve denetçiye ne zaman verileceği | §6 |
-| SK-13 | Yüksek erişilebilirlik düzeyi (K1 HA modeli); tehdit modeli §7 buna bağlı | #357, #361 |
-| SK-14 | LLM veri çıkışı: sağlayıcıyla veri işleme sözleşmesi, saklama, kullanıcı bildirimi; `OPENAI_API_KEY`'in üretimde konumu ve rotasyonu | Tehdit modeli T-08, T-10 |
-| SK-15 | Tehdit modelinde kaydı olmayan iki risk için ayrı issue açılması: loopback TCP üzerinden yerel kimliksiz erişim (T-06); `OPENAI_API_KEY`'in alt süreçlere aktarılması (T-10) | Tehdit modeli §6 |
+| SK-10a | Denetçi kim (kurum / bireysel uzman) | #367 soru 2 |
+| SK-11a | Denetim bütçesi | #367 soru 2 |
 
 ## 8. Doğrulama notu
 
