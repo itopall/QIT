@@ -1,0 +1,16 @@
+{
+  "schema": "qit.k4.plan.v1",
+  "scenario": "S0",
+  "_note": "ÖRNEK — dondurulmuş plan değildir. Gerçek planlar ve payload SHA-256'ları mühürde hesaplanır.",
+  "payloads": {},
+  "users": [
+    {
+      "alias": "u01",
+      "actions": [
+        {"label": "unauth", "method": "GET", "path": "/v1/capabilities", "auth": false},
+        {"label": "auth", "method": "GET", "path": "/v1/capabilities"},
+        {"label": "bad_origin", "method": "POST", "path": "/v1/business/production/editor/start", "origin_override": "https://evil.invalid"}
+      ]
+    }
+  ]
+}

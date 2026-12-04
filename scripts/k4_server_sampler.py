@@ -1,0 +1,227 @@
+"""QIT #372 (K4) — sunucu tarafı salt okur örnekleyici (yalnız stdlib).
+
+Protokol: docs/reports/K4_PRODUCTION_READINESS_EVIDENCE_PROTOCOL.md (DRAFT — NOT SEALED).
+
+Okunanlar (hiçbir şey yazılmaz, sıfırlanmaz, sinyal gönderilmez):
+- cgroup v2: `memory.current`, `memory.peak`, `memory.max`, `memory.events`, `pids.current`,
+  `pids.peak`, `pids.max`, `cgroup.procs` (yol `--cgroup-dir` ile verilir).
+- `/proc/<pid>/status` VmRSS/VmHWM ve PPid; `/proc/<pid>/cmdline` (yalnız eşleşme için; kayda
+  yazılmaz). `--proc-root` ile değiştirilebilir (testte sahte dizin).
+- `systemctl show <unit> -p MainPID,NRestarts,MemoryMax,TasksMax,InvocationID,ActiveEnterTimestamp`.
+
+Okunamayan her alan `null` yazılır; tahmin edilmez. Analiz (`scripts/analyze_k4.py`) `null`
+değeri eksik ölçüm sayar ve ilgili denetimi `INCONCLUSIVE` yapar.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
+
+SAMPLE_SCHEMA = "qit.k4.server_sample.v1"
+DEFAULT_UNIT = "qit-pilot.service"
+DEFAULT_CGROUP_DIR = "/sys/fs/cgroup/system.slice/qit-pilot.service"
+WORKER_CMDLINE_MARKER = b"qit_solver.http_worker"
+SYSTEMCTL_PROPERTIES = ("MainPID", "NRestarts", "MemoryMax", "TasksMax", "InvocationID", "ActiveEnterTimestamp")
+
+
+def _read_text(path: Path) -> Optional[str]:
+    try:
+        return path.read_text(encoding="ascii", errors="replace")
+    except OSError:
+        return None
+
+
+def _read_int(path: Path) -> Optional[int]:
+    text = _read_text(path)
+    if text is None:
+        return None
+    value = text.strip()
+    if value == "max":
+        return None  # sınırsız: eşik oranı hesaplanamaz, eksik sayılır
+    try:
+        return int(value)
+    except ValueError:
+        return None
+
+
+def _read_kv(path: Path) -> Optional[Dict[str, int]]:
+    text = _read_text(path)
+    if text is None:
+        return None
+    out: Dict[str, int] = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) == 2:
+            try:
+                out[parts[0]] = int(parts[1])
+            except ValueError:
+                continue
+    return out
+
+
+def read_cgroup(cgroup_dir: Path) -> Dict[str, Any]:
+    d = Path(cgroup_dir)
+    procs_text = _read_text(d / "cgroup.procs")
+    procs: Optional[List[int]] = None
+    if procs_text is not None:
+        procs = [int(x) for x in procs_text.split() if x.isdigit()]
+    return {
+        "memory_current": _read_int(d / "memory.current"),
+        "memory_peak": _read_int(d / "memory.peak"),
+        "memory_max": _read_int(d / "memory.max"),
+        "memory_events": _read_kv(d / "memory.events"),
+        "pids_current": _read_int(d / "pids.current"),
+        "pids_peak": _read_int(d / "pids.peak"),
+        "pids_max": _read_int(d / "pids.max"),
+        "cgroup_procs": procs,
+    }
+
+
+def read_proc_status(proc_root: Path, pid: int) -> Dict[str, Optional[int]]:
+    out: Dict[str, Optional[int]] = {"vmrss_kib": None, "vmhwm_kib": None, "ppid": None}
+    text = _read_text(Path(proc_root) / str(pid) / "status")
+    if text is None:
+        return out
+    keys = {"VmRSS:": "vmrss_kib", "VmHWM:": "vmhwm_kib", "PPid:": "ppid"}
+    for line in text.splitlines():
+        for prefix, key in keys.items():
+            if line.startswith(prefix):
+                try:
+                    out[key] = int(line.split()[1])
+                except (IndexError, ValueError):
+                    pass
+    return out
+
+
+def find_workers(proc_root: Path, parent_pid: Optional[int]) -> List[Dict[str, Any]]:
+    """Ana PID'in `qit_solver.http_worker` çocuklarını bulur (alt sınır VmHWM; birincil kanal K1)."""
+    if parent_pid is None:
+        return []
+    root = Path(proc_root)
+    workers: List[Dict[str, Any]] = []
+    try:
+        entries = list(root.iterdir())
+    except OSError:
+        return []
+    for entry in entries:
+        if not entry.name.isdigit():
+            continue
+        try:
+            cmdline = (entry / "cmdline").read_bytes()
+        except OSError:
+            continue
+        if WORKER_CMDLINE_MARKER not in cmdline:
+            continue
+        st = read_proc_status(root, int(entry.name))
+        workers.append({"pid": int(entry.name), "ppid": st["ppid"], "vmhwm_kib": st["vmhwm_kib"],
+                        "orphan": st["ppid"] != parent_pid})
+    return sorted(workers, key=lambda w: w["pid"])
+
+
+Runner = Callable[[List[str]], Optional[str]]
+
+
+def _default_runner(cmd: List[str]) -> Optional[str]:
+    try:
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return res.stdout if res.returncode == 0 else None
+
+
+def read_systemd(unit: str, runner: Runner = _default_runner, systemctl: str = "/usr/bin/systemctl") -> Dict[str, Any]:
+    text = runner([systemctl, "show", unit, "-p", ",".join(SYSTEMCTL_PROPERTIES)])
+    out: Dict[str, Any] = {k: None for k in SYSTEMCTL_PROPERTIES}
+    if text is None:
+        return out
+    for line in text.splitlines():
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        if key not in out:
+            continue
+        if key in ("MainPID", "NRestarts"):
+            try:
+                out[key] = int(value)
+            except ValueError:
+                out[key] = None
+        else:
+            out[key] = value
+    return out
+
+
+def take_sample(*, cgroup_dir: Path, proc_root: Path, unit: str, runner: Runner = _default_runner,
+                kind: str = "sample", scenario: Optional[str] = None, phase: Optional[str] = None,
+                point: Optional[str] = None, now: Callable[[], float] = time.time) -> Dict[str, Any]:
+    systemd = read_systemd(unit, runner)
+    cg = read_cgroup(cgroup_dir)
+    main_pid = systemd.get("MainPID") or None
+    main = read_proc_status(proc_root, main_pid) if main_pid else {"vmrss_kib": None, "vmhwm_kib": None}
+    workers = find_workers(proc_root, main_pid)
+    events = cg["memory_events"]
+    return {
+        "schema": SAMPLE_SCHEMA,
+        "kind": kind,
+        "point": point,
+        "scenario": scenario,
+        "phase": phase,
+        "t_epoch": now(),
+        **cg,
+        "oom_kill": events.get("oom_kill") if isinstance(events, dict) else None,
+        "main_pid": main_pid,
+        "main_rss_kib": main.get("vmrss_kib"),
+        "nrestarts": systemd.get("NRestarts"),
+        "invocation_id": systemd.get("InvocationID"),
+        "systemd_memory_max": systemd.get("MemoryMax"),
+        "systemd_tasks_max": systemd.get("TasksMax"),
+        "worker_count": len(workers) if main_pid else None,
+        "orphan_count": sum(1 for w in workers if w["orphan"]) if main_pid else None,
+        "workers": workers,
+    }
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="QIT K4 sunucu örnekleyicisi (#372); yalnız okur.")
+    p.add_argument("--cgroup-dir", type=Path, default=Path(DEFAULT_CGROUP_DIR))
+    p.add_argument("--proc-root", type=Path, default=Path("/proc"))
+    p.add_argument("--unit", default=DEFAULT_UNIT)
+    p.add_argument("--out", type=Path, required=True, help="Ekleme kipinde JSONL (server/cgroup.jsonl)")
+    p.add_argument("--scenario", default=None)
+    p.add_argument("--phase", default=None)
+    p.add_argument("--snapshot", choices=("start", "end"), default=None,
+                   help="Tek anlık görüntü (senaryo başı/sonu); verilmezse süreli örnekleme")
+    p.add_argument("--interval-s", type=float, default=1.0)
+    p.add_argument("--duration-s", type=float, default=60.0)
+    return p
+
+
+def main(argv: Optional[List[str]] = None, *, runner: Runner = _default_runner,
+         sleep: Callable[[float], None] = time.sleep) -> int:
+    args = build_parser().parse_args(argv)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with open(args.out, "a", encoding="utf-8") as fh:
+        def emit(rec: Dict[str, Any]) -> None:
+            fh.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
+            fh.flush()
+
+        common = dict(cgroup_dir=args.cgroup_dir, proc_root=args.proc_root, unit=args.unit, runner=runner,
+                      scenario=args.scenario, phase=args.phase)
+        if args.snapshot:
+            emit(take_sample(kind="snapshot", point=args.snapshot, **common))
+            return 0
+        n = max(1, int(args.duration_s / args.interval_s)) if args.interval_s > 0 else 1
+        for i in range(n):
+            emit(take_sample(**common))
+            if i + 1 < n:
+                sleep(args.interval_s)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
