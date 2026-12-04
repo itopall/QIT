@@ -40,6 +40,7 @@ from qit_solver.exceptions import ProblemValidationError, SolverExecutionError
 from qit_solver.intake import intake
 from qit_solver.model import DEFAULT_DROP_OPTION, ResourceAllocationProblem
 from qit_solver.oom_priority import prefer_oom_victim
+from qit_solver.subprocess_env import child_environment
 
 SCHEMA_VERSION = "QITBusinessIngestionV1"
 ACCEPTED_SCHEMA_VERSIONS = frozenset({"QITBusinessIngestionV1", "1", "v1", "V1"})
@@ -2402,7 +2403,7 @@ async def ingest_p2a_isolated(
                 stderr=asyncio.subprocess.PIPE,
                 preexec_fn=_apply_worker_rlimits,
                 start_new_session=True,
-                env={**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
+                env=child_environment({"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}),
             )
         )
         try:

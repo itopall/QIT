@@ -11,6 +11,7 @@ import sys
 import threading
 
 from qit_solver.oom_priority import prefer_oom_victim
+from qit_solver.subprocess_env import child_environment
 
 
 class ImportFailure(Exception):
@@ -44,7 +45,7 @@ async def import_isolated(files: dict[str, tuple[str, bytes]]) -> dict:
             sys.executable, "-m", "qit_solver.business.production_v2_worker",
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, preexec_fn=_limits, start_new_session=True,
-            env={**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}))
+            env=child_environment({"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"})))
         try:
             proc = await asyncio.shield(launch)
         except asyncio.CancelledError:
