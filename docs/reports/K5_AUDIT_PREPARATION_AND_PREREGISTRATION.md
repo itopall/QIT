@@ -23,7 +23,9 @@
 | SK-4 | Pilot 10 kullanıcı; iki problem tipi (üretim çizelgeleme, kaynak atama) | Verildi | #357 |
 | SK-14 | LLM veri çıkışı, bildirim, sözleşme, anahtar | **Verildi** — Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor. (1) Veri: varsayılan yalnız kullanıcının metni; yapılandırılmış `data` yalnız kullanıcının her seferinde açık onayıyla; sağlayıcı yalnız sunucu izin listesiyle (`QIT_LLM_PROVIDER`) açılır, anahtar varlığı yetmez; istekte kullanıcı adı, çerez, oturum kimliği yok. (2) Bildirim: hesap açılışında tek seferlik yazılı bildirim (LLM çıkışı, günlükte kullanıcı adı 30 gün, erişim yalnız yönetici) + arayüzde LLM düğmesi yanında sürekli uyarı ve `data` için onay kutusu; hukuki yeterlilik kurumun ilgili birimince değerlendirilir. (3) Sözleşme: canlıya geçmeden önce imzalı veri işleme sözleşmesi veya sağlayıcının standart koşullarının kurumca yazılı kabulü K6 ön koşuludur; yetişmezse üretim LLM kapalı (izin listesi boş) başlar, onayla açılır. (4) Anahtar: yalnız `/etc/qit/pilot.env` (`root`, `0600`, `EnvironmentFile`), iki örnek aynı dosya; depo, günlük ve hata gövdesine girmez, alt süreçlere aktarımı #381; hizmete özel ayrı anahtar + sağlayıcıda harcama sınırı; 90 günde bir ve şüphe/personel ayrılışında hemen rotasyon; rotasyonda örnekler birer birer yeniden başlatılır, eski anahtar iptal edilir, kayıt K3 işletim günlüğüne. | Proje sahibi, sohbet (ajan aktarımı); tehdit modeli T-08, T-10 |
 | SK-5 | "Tam kapanış" tanımı | **Verildi (4 Aralık 2026, sohbette): A1 düzeyi** — sahibin kendi kaydı bekleniyor; tanım §2 | Proje sahibi, sohbet (ajan aktarımı) |
-| SK-6 … SK-15 | Bkz. §7 | **SAHİP KARARI BEKLİYOR** | — |
+| SK-6 | Bkz. §7 | **SAHİP KARARI BEKLİYOR** | — |
+| SK-7 | A1 reddi veya uzun `REWORK` durumunda üretim kapısı | **Verildi (4 Aralık 2026, sohbette)** — kural §3; sahibin kendi kaydı bekleniyor | Proje sahibi, sohbet (ajan aktarımı) |
+| SK-8 … SK-15 | Bkz. §7 | **SAHİP KARARI BEKLİYOR** | — |
 
 ## 1. Kapsam: K5a ve K5b
 
@@ -76,16 +78,18 @@ A1, ancak aşağıdaki **üç koşulun tamamı** sağlandığında üretim kapı
 
 ## 3. A1 reddi veya uzun `REWORK` durumunda üretim kapısı
 
-**Statü: SAHİP KARARI BEKLİYOR** (#367 sorusu 1a, ikinci yarı; §7 SK-7). Bu ön kayıt, karar verilmeden önce yazılır ki sonuç görüldükten sonra kural değiştirilmesin.
+**Statü: VERİLDİ (SK-7).** Proje sahibi, 4 Aralık 2026, sohbette; ajan önerisi üzerine satır satır kabul edildi. Sahibin kendi yazılı kaydı bekleniyor (ajan aktarımı onay sayılmaz; `K6_PRODUCTION_APPROVAL_PREPARATION.md` §8 S2). Bu ön kayıt A1 sonucu görülmeden önce yazılmıştır; sonuç görüldükten sonra kural değiştirilmez, değişiklik yalnız yeni ve gerekçeli bir sahip kararıyla (DEC) yapılır.
 
-Sahibin doldurması için boş kayıt (ajan seçenek işaretlemez):
+**İlke:** A1 tam kapanışı üretime ön koşuldur (SK-0). Bu yüzden hiçbir satır otomatik bir "A1'siz üretime geçiş" yolu açmaz; A1 kapanmadan üretim kapısı açılmaz. Bekleme süresince K1–K4 işleri paralel sürebilir.
 
-| Durum | Üretim kapısına etkisi | Süre sınırı / yeniden değerlendirme tarihi | Karar veren |
+| Durum | Üretim kapısına etkisi | Süre sınırı / yeniden değerlendirme | Karar veren |
 |---|---|---|---|
-| `RECOMMEND_REJECTION` | `SAHİP KARARI BEKLİYOR` | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
-| `RECOMMEND_REWORK`, süre ≤ ___ | `SAHİP KARARI BEKLİYOR` | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
-| `RECOMMEND_REWORK`, süre > ___ | `SAHİP KARARI BEKLİYOR` | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
-| Bulgu düzeyinde `CONDITIONAL` (genel `APPROVAL` ile) veya genel `CONDITIONAL` | Tam kapanış sayılmaz (§2) | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
+| `RECOMMEND_REJECTION` | Kapı kapalı kalır. Bulgular düzeltilir, A1 yeni denetim turuna girer. | Sonuç tarihinden **30 gün** sonra sahip karar verir: düzelt ve yeniden denetle, ya da yeni DEC ile kapsam değişikliği. | Proje sahibi |
+| `RECOMMEND_REWORK`, süre ≤ **4 hafta** | Kapı bekler. Yalnız `REWORK` alan bulgular yeniden denetlenir. | 4 haftanın sonunda yeniden denetim sonucu değerlendirilir. | Proje sahibi |
+| `RECOMMEND_REWORK`, süre > **4 hafta** | Kapı bekler; otomatik geçiş yok. | 4. haftada sahip karar verir: beklemeye devam, ya da yeni DEC ile kapsam değişikliği. Beklemeye devam edilirse her 4 haftada bir yeniden karar. | Proje sahibi |
+| Bulgu düzeyinde `CONDITIONAL` (genel `APPROVAL` ile) veya genel `CONDITIONAL` | Tam kapanış sayılmaz (§2). Koşullar karşılanır, yalnız o bulgular yeniden denetlenir. | **2 hafta** | Proje sahibi |
+
+Süre gerekçesi [V]: depoda üretim hedef tarihi yok; 4 hafta, 30 gün ve 2 hafta, 10 kullanıcılık pilot için ajanın önerdiği ve sahibin kabul ettiği değerlerdir. Hedef tarih belirlenirse süreler yeni sahip kararıyla gözden geçirilir.
 
 Bilgi notu [D]: #367 analizine göre A1 üretim servisinin değil M3/WP7 çalışma zamanının tasarım kapısıdır ve `qit_solver` o koda bağlı değildir; bu not kararı yönlendirmez, yalnız kayda geçer.
 
@@ -170,12 +174,11 @@ Pakete girmeyenler: `DEC-0025` yerel hassas girdisi; şifreli `.gpg` yedekleri; 
 
 ## 7. Açık sahip kararları
 
-Tümü **SAHİP KARARI BEKLİYOR**. Ajan hiçbirini tahminle doldurmaz. (SK-5 verildi, §0 ve §2; açık liste SK-6'dan başlar.)
+Tümü **SAHİP KARARI BEKLİYOR**. Ajan hiçbirini tahminle doldurmaz. (SK-5 verildi, §0 ve §2; SK-7 verildi, §3.)
 
 | # | Karar | Kaynak |
 |---|---|---|
 | SK-6 | A1'in üretime ön koşul olmasının gerekçesi DEC-0034'e nasıl yazılacak (A1'in en iyi sonucu yalnız A2'yi yetkilendirir) | #367 soru 1b |
-| SK-7 | A1 `RECOMMEND_REJECTION` veya uzun `REWORK` çıkarsa üretim kapısı ne olur; "uzun"un süresi | #367 soru 1a; §3 |
 | SK-8 | K5a'da uygulamalı sızma testi olacak mı, yoksa yalnız tasarım/yapılandırma/kod incelemesi mi | #367 soru 3 |
 | SK-9 | K5a bağımsızlık ölçütü §4 önerisiyle (A1'deki antet veya PGP/SSH imzası) aynı mı | #367 soru 4 |
 | SK-10 | Denetçi kim (kurum / bireysel uzman); K5a ve K5b aynı denetçiye mi | #367 soru 2 |
