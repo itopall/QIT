@@ -174,7 +174,7 @@ Birim şablonu (`qit-pilot.service` ve `qit-localhost.service`) şu ayarları i�
 |---|---|---|
 | `OOMPolicy` | `continue` | systemd varsayılanı `stop`: cgroup OOM yalnızca bir çözücü alt sürecini öldürse bile tüm birim durur ve bellekteki v2 oturumları (`SnapshotStore`) kaybolur. `continue` ile tek çocuğun OOM'u oturumları düşürmez; o istek `crash` olarak döner. |
 | `OOMScoreAdjust` | `-500` | Ana süreç OOM seçiminde en son sırada kalır. Birim `User=qit` ile çalışsa da değeri systemd (PID 1) yetki düşürmeden önce uygular; ek yetki gerekmez. |
-| çözücü çocuk | `oom_score_adj=1000` | `qit_solver/http_execution.py` çocukta `/proc/self/oom_score_adj` yazar; OOM'da önce çözücü çocuk ölür. Yazma başarısız olursa (Linux dışı, `/proc` yok) sessiz geçilir; `RLIMIT_AS` fail-closed davranışı değişmez. |
+| çözücü ve içe aktarma çocukları | `oom_score_adj=1000` | `qit_solver/oom_priority.py` ortak yardımcısı; `http_execution.py` (çözücü), `business/production_v2_execution.py` ve `business/p2a_ingestion.py` (içe aktarma) çocuklarında `/proc/self/oom_score_adj` yazar. Çocuklar ana sürecin `-500` değerini miras almaz; OOM'da önce onlar ölür. Yazma başarısız olursa (Linux dışı, `/proc` yok) sessiz geçilir; `RLIMIT_AS` fail-closed davranışı değişmez. |
 | `StartLimitIntervalSec` / `StartLimitBurst` | `300` / `5` | `RestartSec=5s` ile systemd varsayılan sınırı (10 sn / 5) hiç aşılmaz ve çökme döngüsü sonsuz sürerdi. Artık 300 sn içinde 5 denemede durur, birim `failed` olur. |
 | `LimitCORE` | `0` | Çökmede çekirdek dökümü yazılmaz. |
 

@@ -39,6 +39,7 @@ from qit_solver.cp_sat import compute_exact_integer_scaling
 from qit_solver.exceptions import ProblemValidationError, SolverExecutionError
 from qit_solver.intake import intake
 from qit_solver.model import DEFAULT_DROP_OPTION, ResourceAllocationProblem
+from qit_solver.oom_priority import prefer_oom_victim
 
 SCHEMA_VERSION = "QITBusinessIngestionV1"
 ACCEPTED_SCHEMA_VERSIONS = frozenset({"QITBusinessIngestionV1", "1", "v1", "V1"})
@@ -2353,6 +2354,7 @@ def _apply_worker_rlimits() -> None:
     """Apply per-subprocess CPU time (5s/6s) and virtual address space (512 MiB) limits on Linux."""
     _os_resource.setrlimit(_os_resource.RLIMIT_CPU, (5, 6))
     _os_resource.setrlimit(_os_resource.RLIMIT_AS, (512 * 1024 * 1024,) * 2)
+    prefer_oom_victim()
 
 
 async def ingest_p2a_isolated(

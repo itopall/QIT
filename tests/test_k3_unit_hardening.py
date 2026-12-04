@@ -61,11 +61,28 @@ def test_solver_child_gets_high_oom_score_adj():
     assert result.stdout.strip() == "1000"
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="/proc yalnız Linux")
+@pytest.mark.parametrize("module,func", [
+    ("qit_solver.business.production_v2_execution", "_limits"),
+    ("qit_solver.business.p2a_ingestion", "_apply_worker_rlimits"),
+])
+def test_import_children_get_high_oom_score_adj(module, func):
+    code = (
+        f"import importlib\n"
+        f"m = importlib.import_module({module!r})\n"
+        f"m.{func}()\n"
+        "print(open('/proc/self/oom_score_adj').read().strip())\n"
+    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "1000"
+
+
 def test_prefer_oom_victim_swallows_unwritable_proc(monkeypatch):
-    from qit_solver import http_execution as h
+    from qit_solver.oom_priority import prefer_oom_victim
 
     def boom(*args, **kwargs):
         raise PermissionError("denied")
 
     monkeypatch.setattr("builtins.open", boom)
-    h._prefer_oom_victim()  # OSError yutulur, istisna fırlatmaz
+    prefer_oom_victim()  # OSError yutulur, istisna fırlatmaz
