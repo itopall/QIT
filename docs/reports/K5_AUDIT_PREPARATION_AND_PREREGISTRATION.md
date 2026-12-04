@@ -19,7 +19,7 @@
 | SK-0 | A1 üretime ön koşul, **tam kapanış** gerekir | Sahip kararı verildi (4 Aralık 2026, sohbette) — #357'ye sahibin kendisi henüz yazmadı | #367 gövdesi "Bağlam" |
 | SK-1 | K5a ve K5b'nin ikisi de K6'yı engeller | Sahip kararı verildi (aynı kaynak) | #367 gövdesi "Yapılacak" |
 | SK-2 | LLM sağlayıcısı (`/v1/interpret`) üretimde açık kalır | Sahip kararı verildi | #357 |
-| SK-3 | Yüksek erişilebilirlik gerekli | Verildi; **düzey: SAHİP KARARI BEKLİYOR** | #357, #361 |
+| SK-3 | Yüksek erişilebilirlik gerekli | Verildi; düzey de verildi (SK-13, 4 Aralık 2026, sohbette): süreç arızası; tek makinede 2 ayrı Uvicorn örneği (ayrı systemd birimi, ayrı `127.0.0.1` portu); nginx yapışkan yönlendirme `hash $remote_user consistent`; oturum imza anahtarı süreç başına; örnek başına `QIT_HTTP_SOLVER_MAX_ACTIVE=2` (toplam 4); RTO ≤ 30 s; çöken örnekteki oturumların kaybı kabul — sahibin kendi kaydı bekleniyor; tehdit modeli §7 | #357, #361 |
 | SK-4 | Pilot 10 kullanıcı; iki problem tipi (üretim çizelgeleme, kaynak atama) | Verildi | #357 |
 | SK-5 | "Tam kapanış" tanımı | **Verildi (4 Aralık 2026, sohbette): A1 düzeyi** — sahibin kendi kaydı bekleniyor; tanım §2 | Proje sahibi, sohbet (ajan aktarımı) |
 | SK-6 … SK-15 | Bkz. §7 | **SAHİP KARARI BEKLİYOR** | — |
@@ -180,7 +180,6 @@ Tümü **SAHİP KARARI BEKLİYOR**. Ajan hiçbirini tahminle doldurmaz. (SK-5 ve
 | SK-10 | Denetçi kim (kurum / bireysel uzman); K5a ve K5b aynı denetçiye mi | #367 soru 2 |
 | SK-11 | Bütçe; `BLOCKER_FOR_K6` sınıfının nihai kararını kim verir (denetçi önerisi + sahip) | #367 soru 2; §5 |
 | SK-12 | K5b paketinin hangi SHA'da dondurulacağı ve denetçiye ne zaman verileceği | §6 |
-| SK-13 | Yüksek erişilebilirlik düzeyi (K1 HA modeli); tehdit modeli §7 buna bağlı | #357, #361 |
 | SK-14 | LLM veri çıkışı: sağlayıcıyla veri işleme sözleşmesi, saklama, kullanıcı bildirimi; `OPENAI_API_KEY`'in üretimde konumu ve rotasyonu | Tehdit modeli T-08, T-10 |
 | SK-15 | Tehdit modelinde kaydı olmayan iki risk için ayrı issue açılması: loopback TCP üzerinden yerel kimliksiz erişim (T-06); `OPENAI_API_KEY`'in alt süreçlere aktarılması (T-10) | Tehdit modeli §6 |
 

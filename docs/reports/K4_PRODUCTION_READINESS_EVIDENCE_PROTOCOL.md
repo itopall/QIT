@@ -16,14 +16,14 @@
 | D1 | Pilot kullanıcı sayısı | verildi | **10 kullanıcı** |
 | D2 | İş yükü problem tipleri | verildi | **İkisi:** üretim çizelgeleme (iş × makine) ve kaynak atama (görev × kaynak, CRA) |
 | D3 | Problem boyutu varsayımı | verildi | Tipik **50 iş × 5 makine** (çizelgeleme), **50 görev × 10 kaynak** (atama); üst sınır 100 satır (`MAX_ROWS`, `business/import_files.py:34`); stres **120 × 8** (`fixtures/pilot_uat/pilot_large_feasible_120x8.json`) ve **500 × 100 CRA** (`experiments/p1/task_opt_21a/instances/PILOT_LARGE_*`, 12 örnek) |
-| D4 | Yüksek erişilebilirlik | verildi (gerekli) | Düzey: **SAHİP KARARI BEKLİYOR** (D7) |
+| D4 | Yüksek erişilebilirlik | verildi (gerekli) | Düzey verildi (D7) |
 | D5 | LLM yorumlama | verildi | **Açık** (S11 koşulur) |
 | D6 | Kullanıcı davranış modeli: kişi başına saatte çözüm, düşünme süresi, tepe saatte eşzamanlı "Çöz" oranı, iki tip arasındaki oran, LLM kullanım oranı | **SAHİP KARARI BEKLİYOR** | Öneri (§2): döngü başına 1 çözüm, düşünme süresi 60–180 s, tip oranı 50/50, LLM %20 |
-| D7 | HA düzeyi ve hedef RTO, kabul edilen oturum kaybı | **SAHİP KARARI BEKLİYOR** | `s10_rto_s`, `s10_expected_lost_sessions_max` boş; S10 `INCONCLUSIVE` kalır |
+| D7 | HA düzeyi ve hedef RTO, kabul edilen oturum kaybı | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | süreç arızası; tek makinede 2 ayrı Uvicorn örneği (ayrı systemd birimi, ayrı `127.0.0.1` portu); nginx yapışkan yönlendirme `hash $remote_user consistent`; oturum imza anahtarı süreç başına; örnek başına `QIT_HTTP_SOLVER_MAX_ACTIVE=2` (toplam 4); RTO ≤ 30 s; çöken örnekteki oturumların kaybı kabul. Makine arızası kapsam dışı. `s10_rto_s` = 30. RTO ölçütü: örnek `kill -9` ile öldürüldükten sonra yeni bir çözüm isteğinin 30 s içinde başarılı olması. `s10_expected_lost_sessions_max` boş: değer, S10'da öldürülen örnekte açık olan oturum sayısına bağlıdır ve iş yükü planıyla birlikte mühürde belirlenir |
 | D8 | Gerçek veriyle yük/UAT izni | **SAHİP KARARI BEKLİYOR** | Varsayılan: yalnız sentetik/anonim; gerçek veri iddiası kurulmaz (§3) |
 | D9 | Test sunucusu: üretim makinesinin kendisi mi, eş makine mi | **SAHİP KARARI BEKLİYOR** | Her iki durumda §8 ortam eşitliği zorunlu |
 | D10 | UAT katılımcıları ve "imza" biçimi (GitHub yorumu yeter mi) | **SAHİP KARARI BEKLİYOR** | Öneri: ≥ 3 kişi (≥ 2 gerçek son kullanıcı), imza = katılımcının kendi hesabıyla #372 yorumu |
-| D11 | `MAX_ACTIVE` 3 ve 4 iki ayrı koşuyla karşılaştırılsın mı | **SAHİP KARARI BEKLİYOR** | K1 notu 4'ü öneriyor, K4'te 3/4 karşılaştırmasını öneriyor; evet ise iki ayrı `run_id` ve iki ayrı eşik dosyası |
+| D11 | Örnek başına `MAX_ACTIVE` 2 ile 3 iki ayrı koşuyla karşılaştırılsın mı | **SAHİP KARARI BEKLİYOR** | D7 ile örnek başına 2 seçildi (toplam 4). Eski soru (tek süreçte 3/4) 2 örnek kararıyla geçersizleşti; evet ise iki ayrı `run_id` ve iki ayrı eşik dosyası |
 | D12 | S7(b) bilinçli cgroup OOM provası test sunucusunda kabul mü | **SAHİP KARARI BEKLİYOR** | `s7b_required` boş → S7 `INCONCLUSIVE`; "hayır" ise `false` + denetim belgesine sapma kaydı |
 | D13 | `INCONCLUSIVE` durumunda aynı mühürle yeniden koşuya önceden izin | **SAHİP KARARI BEKLİYOR** | Öneri: yalnız eksik ölçüm aracı/erişim kaynaklıysa, yeni `run_id` ile, önceki koşu `failed_runs/` altında kalarak |
 | D14 | Ham günlüklerin yeri (depoda redakte mi, yalnız arşivde mi) | **SAHİP KARARI BEKLİYOR** | Öneri: depoda redakte özet + SHA; ham hâli `/home/vest/qit_archives/` altında `.tar.zst` |
@@ -105,10 +105,13 @@ Ortak kurallar: her senaryo boşta ve `oom_kill` = 0 iken başlar (`--snapshot s
 | S7 | Bellek ucu: (a) `RLIMIT_AS` aşımı; (b) düşük `MemoryMax` drop-in ile cgroup OOM | (a) 507, diğer çözüm 200 `VALID`; (b) `oom_kill` artar, ana PID ve `NRestarts` sabit, diğer oturum 200 | `s7b_required` (D12); K1/K3 `OOMPolicy=continue` + OOM önceliği |
 | S8 | Çözüm sürerken istemci bağlantıyı keser | `ABORTED_BY_CLIENT` kaydı; bitişte çocuk yok; sonraki 200 | — |
 | S9 | Gerçek boyut belleği, iki problem tipi, sıralı | Her çocuk VmHWM < 384 MiB; hepsi 200 `VALID` (veya ön kayıtlı `FEASIBLE`); tip başına ayrı hüküm | çocuk VmHWM raporu (K1, §5) |
-| S10 | HA geçişi: yük altında bir örnek/makine `kill -9` veya kapatma | `/health` 200 dönüşü ≤ RTO; kaybolan oturum ≤ kabul; alarm üretildi; diğer örnek 200 | `s10_rto_s`, `s10_expected_lost_sessions_max` (D7) |
+| S10 | HA geçişi: yük altında iki örnekten biri `kill -9` (makine arızası kapsam dışı, D7) | `/health` 200 dönüşü ≤ RTO; kaybolan oturum ≤ kabul; alarm üretildi; diğer örnek 200 | `s10_rto_s`, `s10_expected_lost_sessions_max` (D7) |
 | S11 | LLM: çözüm yükü altında `/v1/interpret`; sağlayıcı kesintisi; LLM tavanı | `/health` p95 < 500 ms; kesintide 502 `PROVIDER_FAILURE` ve çözümler 200 `VALID`; tavan aşılınca belirlenen ret kodu | `s11_llm_cap_reject_status` (K1) |
 
 **Hüküm (`analyze_k4.py`):** senaryo başına `PASS` / `FAIL` / `INCONCLUSIVE` / `NOT_RUN`. Genel: S0–S11 hepsi `PASS` → `PASS`; herhangi bir `FAIL` → `REWORK`; aksi hâlde `INCONCLUSIVE`. Hükümler yalnız ham kayıtlardan, değiştirilmemiş analiz betiğiyle türetilir; elle hüküm yazılmaz.
+
+> [!NOTE]
+> **D7 sonrası mühürde çözülecek iki uyum maddesi.** (1) `analyze_k4.py` S10'da RTO'yu ilk `/health` 200 dönüşüyle ölçüyor; D7 ölçütü yeni bir çözüm isteğinin başarılı olmasıdır. İki örnekte nginx `/health`'i sağlam örnekten hemen yanıtlayabileceği için mühürde ölçüm çözüm isteğine bağlanır. (2) Yönlendirme kullanıcı adına yapışkan olduğu için S1 ve S5'teki `max_active` sınırı örnek başınadır; yük planı bu senaryolarda tek örneğe giden istekler üretmelidir (tek kullanıcı veya doğrudan örnek portu).
 
 ### 4.1 Eşikler
 
@@ -116,12 +119,13 @@ Eşikler `docs/reports/k4/thresholds.draft.json` dosyasındadır. K1'e (ve K2/sa
 
 | Eşik | Taslak değeri | Kaynak |
 |---|---|---|
-| `max_active` | _boş_ | K1 (#361); öneri 4, D11'e göre 3/4 |
+| `max_active` | 2 (örnek başına) | D7 (#361); D11 evet ise ikinci koşu 3 |
 | `solver_timeout_s` | _boş_ | K1; öneri 30 |
 | `solve_time_limit_s` | _boş_ | K1; öneri 20 |
 | `s4_reject_statuses` | _boş_ | K2 (#366) kabul ölçütü |
 | `s7b_required` | _boş_ | D12 |
-| `s10_rto_s`, `s10_expected_lost_sessions_max` | _boş_ | D7 |
+| `s10_rto_s` | 30 | D7 |
+| `s10_expected_lost_sessions_max` | _boş_ | D7 + iş yükü planı (mühürde) |
 | `s11_llm_cap_reject_status` | _boş_ | K1 LLM tavanı (#365) |
 | `health_p95_ms`, `non_solve_p95_ms` | 500 | #372 |
 | `memory_peak_ratio_max` / `pids_peak_ratio_max` | 0,75 / 0,70 | #372 |

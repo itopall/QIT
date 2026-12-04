@@ -147,19 +147,29 @@ Not: "Ele geçirilmiş LLM sağlayıcısı" A4'ün özel durumudur (sağlayıcı
 | LLM'e veri çıkışı: sözleşme ve bildirim | T-08 | — | SAHİP KARARI BEKLİYOR |
 | Hash kilitli bağımlılık yok | T-12 | LOW–MEDIUM | Kayıt yok |
 
-## 7. Yüksek erişilebilirlik bileşenleri — K1 HA kararı bekliyor
+## 7. Yüksek erişilebilirlik bileşenleri — K1 HA kararı verildi
 
-Sahip kararı: yüksek erişilebilirlik gerekli; **düzey kararı bekliyor** (#357, #361). Bugünkü mimari tek sunucu, tek worker'dır (`qit_solver/cli.py:218`; `deploy/pilot/qit-pilot.service:24-26`) ve aşağıdaki durumların tamamı süreç içidir. HA modeli seçilmeden bu bölüm tehdit analizine dahil edilemez; her bileşen yeni bir güven sınırı ekler.
+**Sahip kararı (SK-13, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor):** HA düzeyi **süreç arızası**dır. Makine arızası kapsam dışıdır; #357'deki "çoklu makine ölçekleme" ve "kalıcı veri" kapsam dışı satırları korunur.
 
-| Bileşen (aday) | Neden gerekli | Bugünkü durum | Eklenecek tehditler (denetçi için) |
-|---|---|---|---|
-| Yük dengeleyici / ikinci nginx | Tek nginx tek hata noktası | Tek `server` bloğu | Yük dengeleyici→düğüm TLS'i, sağlık denetimi uç noktasının kimliksiz açıklığı |
-| Paylaşılan oturum/anlık görüntü deposu (ör. Redis/SQLite) veya yapışkan oturum | Depo süreç içi; worker/düğüm değişirse kullanıcı verisi kaybolur | [D] `qit_solver/business/production_v2_snapshots.py:1`, `:22-30` | Depo kimlik doğrulaması, şifreleme, kiracı ayrımı (T-03'ü düğümler arası taşır) |
-| Küresel eşzamanlılık koordinatörü | Sayaçlar süreç başına | [D] `qit_solver/http_execution.py:37-54`; `qit_solver/business/production_v2_execution.py:21-22` | Koordinatör kilidinin tüketilmesi (DoS), ölü worker izni |
-| `htpasswd`, TLS anahtarı, `OPENAI_API_KEY` dağıtımı | Her düğümde aynı sırlar | Elle kopya (kılavuz) | Sır yayılımı, rotasyon tutarlılığı (V3–V5) |
-| Düğümler arası günlük toplama | Olay incelemesi | Yok (K3) | Günlük kanalında veri sızıntısı |
+- Tek makinede **2 ayrı Uvicorn örneği**: ayrı systemd birimi, ayrı `127.0.0.1` portu. `uvicorn --workers` kullanılmaz; nginx işçiye yapışamaz.
+- nginx yukarı akışı: **`hash $remote_user consistent`**; her kullanıcının istekleri aynı örneğe gider. Örnek düşerse nginx kullanıcıyı sağlam örneğe aktarır.
+- Oturum imza anahtarı **süreç başına** kalır (`qit_solver/api.py:856`); paylaşılan sır yoktur. Aktarılan kullanıcının çerezi yeni örnekte geçersizdir ve yeni oturum açılır.
+- Önizleme/onay deposu süreç içinde kalır (`qit_solver/business/production_v2_snapshots.py:22-30`); **çöken örnekteki oturumların kaybı kabul edilmiştir**. Paylaşılan depo yoktur.
+- Eşzamanlılık örnek başınadır: `QIT_HTTP_SOLVER_MAX_ACTIVE=2`, toplam 4. Küresel koordinatör yoktur.
+- RTO ≤ 30 s: bir örnek `kill -9` ile öldürüldükten sonra yeni bir çözüm isteği 30 s içinde başarılı olur (K4 S10).
 
-**Durum:** `K1 HA KARARI BEKLİYOR`. K1 kararı verildiğinde bu bölüm tehdit tablosuna (§5) taşınır ve denetlenecek SHA buna göre dondurulur.
+Bu modelin eklediği veya değiştirdiği tehditler (denetçi için; §5 tablosuna taşınması denetim SHA'sı dondurulurken yapılır):
+
+| Bileşen | Bugünkü durum | Eklenen / değişen tehdit |
+|---|---|---|
+| İki `127.0.0.1` portu | Tek port | T-06 (loopback TCP ile yerel kimliksiz erişim) yüzeyi iki porta çıkar. Unix soketi kararı (K2) iki örneği de kapsamalı. |
+| `hash $remote_user` yönlendirmesi | Yok | Kullanıcı adı yönlendirmeyi belirler; tek kullanıcının yükü tek örnekte toplanır (yerel DoS: o örnekteki diğer kullanıcılar `503 solver_busy` alır). Kullanıcılar arası veri ayrımı değişmez: sahiplik çerez özetine bağlıdır (T-03). |
+| Örnek aktarımı | Yok | Aktarılan kullanıcı yeni oturum alır; eski oturum kimlikleri yeni örnekte tanınmaz (sabitleme veya sızıntı yolu açılmaz; denetçi doğrular). |
+| Örnek başına sayaçlar | Süreç başına | Toplam tavan 4 iken bir örnek dolu, diğeri boş olabilir; kapasite iddiası örnek başına kurulur. |
+| Tek nginx, tek makine | Aynı | Makine ve nginx tek hata noktası olarak kalır; bu, sahip kararıyla kabul edilen kapsam sınırıdır, kapatılmış tehdit değildir. |
+| Sırlar ve günlükler | Tek makine | Düğümler arası sır dağıtımı ve günlük toplama tehditleri doğmaz (tek makine). |
+
+**Durum:** `K1 HA KARARI VERİLDİ`. Uygulama (iki birim, nginx yukarı akışı) henüz yapılmadı; denetlenecek SHA uygulama birleştikten sonra dondurulur.
 
 ## 8. Doğrulama notu
 

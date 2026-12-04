@@ -18,7 +18,7 @@ K6 aşağıdaki kapıların **hepsi** kapanmadan karar aşamasına geçemez (#36
 
 | Kapı | Kayıt | 4 Aralık 2026 durumu | K6'ya verdiği girdi |
 | --- | --- | --- | --- |
-| K1 boyutlandırma | Issue #361 (açık); PR #365 merge edildi (`37c3591`) | LLM olay döngüsü düzeltmesi `main`'de; HA, `num_workers` tavanı, DEC kaydı açık | Kullanıcı, eşzamanlılık, bellek/süre sayıları (§4) |
+| K1 boyutlandırma | Issue #361 (açık); PR #365 merge edildi (`37c3591`) | LLM olay döngüsü düzeltmesi `main`'de; HA düzeyi kararı verildi (süreç arızası, 2 örnek; uygulama açık); DEC kaydı açık | Kullanıcı, eşzamanlılık, bellek/süre sayıları (§4) |
 | K2 bireysel kimlik ve veri ayrımı | Issue #366 (açık); PR #373 merge edildi (`3dc0894`) | Çerez sertleştirmesi `main`'de; kimlik başlığı, Unix soketi, kullanıcı başına kota açık | Bireysel Basic Auth, kullanıcılar arası izolasyon |
 | K3 işletim asgarisi | Issue #364 (açık); PR #368 merge edildi (`f4c1ea5`) | OOM ve yeniden başlatma sınırları `main`'de; `/ready`, alarm, günlük, rollback açık | Sağlık denetimi, alarm, rollback prosedürü |
 | K4 yük, ağ UAT'ı, rollback provası | Issue #372 (açık); PR #374 merge edildi (`abf5b7d`) | Protokol taslağı ve araçlar `main`'de; protokol **mühürlenmedi** (`DRAFT — NOT SEALED`) | Üç kanıt paketi (§2) |
@@ -29,7 +29,7 @@ Notlar:
 
 - [D] Durumlar 4 Aralık 2026'da `gh pr view --json state,mergeCommit` ile yeniden kontrol edildi. #361, #364, #366, #367, #372 issue'dur, PR değildir. Bu turun PR'ları (#365, #368, #370, #371, #373, #374) merge edildi; birleşik `origin/main` `0ad2c67` üzerinde CI hızlı paketi yerelde geçti (3281 geçti, 1 atlandı). Issue'lar bilerek açık: her kapının sahip kararı bekleyen kalemleri var.
 - [D] K4 artık Issue #372 ile izleniyor. K4 kanıtları üretilmeden K6'nın kanıt satırları doldurulamaz.
-- [D] Sahip kararları (#369 gövdesi ve başlatan oturumun aktarımı): A1 tam kapanış ön koşul; LLM üretimde açık; HA gerekli (düzey bekliyor); pilot 10 kullanıcı. Bu kararların sahibin kendi kaydı olarak nerede durduğu §8 S2'de açık soru.
+- [D] Sahip kararları (#369 gövdesi ve başlatan oturumun aktarımı): A1 tam kapanış ön koşul; LLM üretimde açık; HA gerekli (düzey: süreç arızası, 2 örnek, RTO ≤ 30 s); pilot 10 kullanıcı. Bu kararların sahibin kendi kaydı olarak nerede durduğu §8 S2'de açık soru.
 
 ---
 
@@ -128,7 +128,7 @@ Her satır ölçülebilir olmalı. Sayılar K1 (#361, PR #365) ve K4 kanıtları
 | Kimlik doğrulama | Bireysel Basic Auth + TLS (sürüm ___) | K2, K4 |
 | Veri saklama | Kapalı (doğrulama yöntemi: ___) | K2, K5a |
 | LLM dış çıkışı | Açık (sahip kararı); hedef uç nokta ___, gönderilen veri sınırı ___, zaman aşımı ___ s, kapatma yolu ___ | K1, K5a |
-| Yüksek erişilebilirlik | Gerekli (sahip kararı); düzey ___ | sahip kararı bekliyor |
+| Yüksek erişilebilirlik | Gerekli (sahip kararı); düzey: süreç arızası — tek makinede 2 örnek, `hash $remote_user` yapışkan yönlendirme, RTO ≤ 30 s, çöken örnekte oturum kaybı kabul; makine arızası kapsam dışı | sahip kararı (4 Aralık 2026, sohbet); K4 S10 |
 | Dağıtım SHA'sı | `________________________________________` (40-hex); farklı SHA = yeniden değerlendirme | K4 |
 | Geçerlilik sonu / yeniden denetim | ___ (tarih veya olay; §8 S4) | sahip kararı |
 | Kapsam dışı | ___ (ör. kuantum çözücüler, dış internet erişimi, veri saklama) | DEC §7 |
@@ -247,7 +247,7 @@ Tarihsel belgeler (`docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md`, DEC-0024, DEC-00
 3. **S3 — Dış denetçi imzası:** imzalı PDF, GPG imzası veya GitHub yorumu?
 4. **S4 — Geçerlilik süresi:** sabit tarih (ör. 90 gün) mi, olay bazlı (SHA değişimi) mi, ikisi mi?
 5. **S5 — Kod yaması:** her yama yeni DEC mi ister, yoksa sınırlı bir "yama kabul" yolu mu olsun?
-6. **S6 — HA düzeyi:** "HA gerekli" kararı verildi; düzey (soğuk yedek, sıcak yedek, aktif-aktif) ve kabul edilen kesinti süresi bekliyor.
+6. **S6 — HA düzeyi: VERİLDİ.** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor. Süreç arızası: tek makinede 2 Uvicorn örneği (aktif-aktif), nginx `hash $remote_user consistent`, örnek başına `MAX_ACTIVE=2`, RTO ≤ 30 s, çöken örnekteki oturumların kaybı kabul. Makine arızası kapsam dışı (K4 D7, K5 tehdit modeli §7).
 7. **S7 — DEC dili:** gelenek İngilizce, proje kuralı (AGENTS.md §3) Türkçe. İskelet şimdilik İngilizce alan adları + Türkçe açıklamalarla yazıldı.
 8. **S8 — `sources/PROJECT_STATE.md`:** hâlâ kanonik mi, tarihsel mi?
 9. **S9 — Askıya alma yetkisi:** yalnız sahipte mi, dış denetçide de mi?
