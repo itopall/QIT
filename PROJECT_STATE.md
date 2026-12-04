@@ -1,9 +1,9 @@
 # QIT — Kanonik Proje Durumu (PROJECT_STATE)
 
-- **Durum:** QIT Solver MVP v0.1.0 (Kontrollü Yerel Pilot — **READY**, yalnız kontrollü yerel pilot kapsamı; **üretim hazırlığı onaylanmadı**; Issue #66 CLOSED 2 Aralık 2026) ve Hibrit Optimizasyon Platformu
-- **Kanonik Tarih:** 2026-11-13
+- **Durum:** QIT Solver MVP v0.1.0 (Kontrollü Yerel Pilot — **READY**, yalnız kontrollü yerel pilot kapsamı; **üretim hazırlığı onaylanmadı**, kapıları [Issue #357](https://github.com/itopall/QIT/issues/357)'de açık; Issue #66 CLOSED 2 Aralık 2026) ve Hibrit Optimizasyon Platformu
+- **Kanonik Tarih:** 2026-12-04
 - **Otorite:** Tek kanonik çapraz-workstream gerçek durumu.
-- **origin/main HEAD SHA (bu senkronizasyonun tabanı):** `111ad67` (PR #164 merge commit'i). Önceki kayıtlardaki SHA'lar tarihsel kanıttır.
+- **origin/main HEAD SHA (bu senkronizasyonun tabanı):** `434b55c` (PR #386 merge commit'i, 4 Aralık 2026). Önceki senkronizasyon tabanı `111ad67` (PR #164) idi; `111ad67` → `434b55c` arası §1 «P5, P6 ve CI Hatları» ile «Üretim Hazırlığı ve İş Değeri Hatları» alt bölümlerinde özetlenir. Bölümlerdeki önceki SHA'lar ve test sayıları tarihsel kanıttır.
 
 ### Güncel Pilot Kararı (13 Kasım 2026 — kanonik)
 
@@ -150,9 +150,9 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
     - Issue #66 pilot dağıtım kapıları kanıt kapsamına göre sınıflandırıldı: G1, G2 (kapasite), G3a, G4, G5, G8–G10 `INTEGRATION_PASS`; G6–G7 `UNIT_PASS`; G3b (wire-level disconnect), G11 (İnsan Operatör UAT) `NOT_RUN`; genel pilot hazırlık sonucu `CONDITIONAL` olarak donduruldu.
     - Pilot operatör runbook: Başlatma, kapatma, kanıtlanmış varsayılan 512 MiB bellek tavanı, redaksiyon, hata kurtarma ve korunan repoya dokunmayan izole deploy rollback protokolü.
     - Deterministik güvenilirlik ve pilot kapı testleri paketi (`tests/test_http_worker_reliability.py`): 10/10 PASS. Target Task20 (13/13 PASS), P3/P4 regresyonları (122/122 PASS).
-- **TASK_P4_S4_OPERATOR_GANTT_WHATIF (Operatör Gantt/What-If İş Akışı, Kullanılabilirlik ve Kontrollü Pilot Kabul Paketi):** **IN REVIEW / DRAFT PR**.
-  - **Issue:** [Issue #92](https://github.com/itopall/QIT/issues/92) (`[P4/S4] Operatör Gantt/What-If iş akışı, kullanılabilirlik ve kontrollü pilot kabul paketi`)
-  - **PR:** [Pull Request #93](https://github.com/itopall/QIT/pull/93) (`[P4/S4] Operatör Gantt/What-If iş akışı, kullanılabilirlik ve kontrollü pilot kabul paketi (#92)`) — **Aktif Taslak (Draft) PR**
+- **TASK_P4_S4_OPERATOR_GANTT_WHATIF (Operatör Gantt/What-If İş Akışı, Kullanılabilirlik ve Kontrollü Pilot Kabul Paketi):** **ACCEPTED / MERGED**.
+  - **Issue:** [Issue #92](https://github.com/itopall/QIT/issues/92) (`[P4/S4] Operatör Gantt/What-If iş akışı, kullanılabilirlik ve kontrollü pilot kabul paketi` — CLOSED 5 Kasım 2026)
+  - **PR:** [Pull Request #93](https://github.com/itopall/QIT/pull/93) (`[P4/S4] Operatör Gantt/What-If iş akışı, kullanılabilirlik ve kontrollü pilot kabul paketi (#92)`) — MERGED via Commit `6919d5bc43b31099ae8c85a4d8ad414805781c76` (5 Kasım 2026)
   - **İlişkili Kusur / Kapı Issue'ları:** [Issue #25](https://github.com/itopall/QIT/issues/25) (128 MiB HTTP worker - BLOCKED/UNRESOLVED; sonradan CLOSED: 5 Kasım 2026, PR #95), [Issue #66](https://github.com/itopall/QIT/issues/66) (Pilot CONDITIONAL kapısı).
   - **Branch:** `task/p4-s4-operator-gantt-whatif`
   - **İçerik ve REWORK Düzeltmeleri:**
@@ -164,6 +164,25 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
     - PILOT_READINESS karar matrisi (G1–G10 PASS, G3b/G11 NOT_RUN, Issue #25 UNRESOLVED (sonradan CLOSED: 5 Kasım 2026, PR #95), genel statü `CONDITIONAL`).
     - Gantt/What-If operatör runbook'u ve korunan çalışma ağacı dokunulmazlığı.
     - Deterministik ve gerçek sayfa Playwright kabul testleri (`tests/test_p4_s4_operator_gantt_whatif.py`): 8/8 PASS (14.24s). Hedef regresyon: 84/84 PASS (110.30s). Tam paket: 1401 PASS, 1 SKIP, 0 FAIL (583.19s).
+
+### P5, P6 ve CI Hatları (14 Kasım – 4 Aralık 2026; `111ad67` sonrası özet)
+
+Satır satır PR listesi `PROJECT_STATUS.md`'dedir; burada yalnız karar ve kanıt kökleri yer alır.
+
+- **P5 hibrit karşılaştırma hattı ([Issue #166](https://github.com/itopall/QIT/issues/166) CLOSED 2 Aralık 2026):** 828 koşuluk düzeltilmiş ana deney PR #184 (`9f3f67d`), bağımsız bilimsel denetim PR #185 (`579b0e3`), karar raporu [`docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md`](docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md) (`9594bdc`). Kararlar: OR-Tools CP-SAT `GO` (çözücü seçimi; üretim dağıtım onayı değildir); Adaptive LNS (Matched) büyük ölçek/fallback için `CONDITIONAL_GO`; `lns_qaoa` (yerel CPU durum-vektörü simülatörü, QPU değil) pilot ve üretim için `NO_GO`, yalnız kontrollü yerel Ar-Ge için `CONDITIONAL_GO`.
+- **P6/S1–S4 (16 Kasım 2026):** kontrollü yerel pilot hazırlık denetimi, Adaptive LNS (Matched) HTTP API ve Web UI entegrasyonu (yalnız `constrained_resource_allocation` n>4), HTTP üzerinden CP-SAT / Adaptive LNS karşılaştırması ve ölçek karşılaştırması; raporlar `docs/reports/P6_S1_*` – `P6_S4_*`.
+- **P6/S5 108 koşuluk gerçek HTTP deneyi ([Issue #197](https://github.com/itopall/QIT/issues/197) CLOSED):** ön kayıtlı protokol PR #304 (`9eac095`), yürütücü düzeltmeleri PR #305 (`16f47fc`), kanıt ve iddia denetimi PR #306 (`cf67380`, [`docs/reports/P6_S5_S2_108_RESULT_AND_CLAIM_AUDIT.md`](docs/reports/P6_S5_S2_108_RESULT_AND_CLAIM_AUDIT.md)). %1 non-inferiority iddiası **NOT_SUPPORTED**.
+- **#335 süre bütçesi bağlayıcı deney ([Issue #335](https://github.com/itopall/QIT/issues/335) CLOSED):** teşhis PR #333 (`78804ae`, LNS `budget=50` adım sınırı), ön kayıt ve mühür PR #338 (`0b68226`), kanıt ve iddia denetimi PR #341 (`371db15`, [`docs/reports/P6_S5_335_RESULT_AND_CLAIM_AUDIT.md`](docs/reports/P6_S5_335_RESULT_AND_CLAIM_AUDIT.md)). %1 non-inferiority yine **NOT_SUPPORTED**. 108 koşu ve #335 sonuçlarının insan incelemesi `EXECUTED_AWAITING_HUMAN_REVIEW`.
+- **CI:** PR #296 (`e68978e`, 1 Aralık 2026) `.github/workflows/ci.yml`'yi ekledi: taslak olmayan PR olaylarında `pytest-fast`, elle (`workflow_dispatch`) ve haftalık `pytest-full`; `main`'e push CI tetiklemez. Runner'daki 76 atlama #347'de sınıflandırıldı ve PR #353 (`7c3de50`, `jeepney`) ile PR #355 (`8a79575`, Playwright) ile giderildi.
+
+### Üretim Hazırlığı ve İş Değeri Hatları (4 Aralık 2026)
+
+- **Üretim hazırlığı ([Issue #357](https://github.com/itopall/QIT/issues/357), açık):** Kapılar K1 boyutlandırma (#361), K2 kimlik ve veri ayrımı (#366), K3 işletim asgarisi (#364), K4 kanıt (#372), K5 bağımsız dış denetim, A1 dahil (#367), K6 insan onayı ve `DEC-0034` (#369); hepsi açık. K5 kapsamındaki #381 (alt süreçlere sır aktarımı) da açık. Merge edilen kapı PR'ları (hiçbiri kapı issue'sunu kapatmadı): PR #365 (`37c3591`, K1), PR #373 (`3dc0894`, K2 v2 oturum çerezi), PR #368 (`f4c1ea5`, K3 `OOMPolicy=continue` ve başlatma sınırı), PR #374 (`abf5b7d`, K4 kanıt protokolü taslağı ve araçları), PR #371 (`2394d64`, K5 tehdit modeli ve denetim ön kaydı), PR #370 (`0ad2c67`, K6 onay hazırlığı), PR #375 (`092b3a9`, A1 tam kapanışının A1 düzeyinde tanımı). **Üretim hazırlığı onaylanmadı.**
+- **İş değeri ölçümü ([Issue #380](https://github.com/itopall/QIT/issues/380), açık):** #357'ye paralel ve bağımsız iş; sonuçları K1 ve K4 için girdidir, ön koşul değildir. Birincil ölçüt zamanında teslim oranı; şirketin fiili planı yoksa karşılaştırma tabanı EDD/SPT. **Engel:** pilot şirket yok; gerçek veriyle koşu ve ön kayıt mührü onu bekler. Veriden bağımsız iki teslim merge edildi:
+  - PR #382 (`3b85d60`): CP-SAT'a `min_tardy_jobs` amacı (eş adlar `tardy_jobs`, `min_late_jobs`); eşitlikte toplam gecikme (sözlük sırası). CP-SAT'ta `PROVEN_OPTIMAL` yalnız geciken iş sayısını kapsar; kapsam `proven_optimality_scope` alanında yazılır.
+  - PR #386 (`434b55c`): [`qit_solver/dispatching.py`](qit_solver/dispatching.py), paralel makine çizelgeleme için EDD/SPT kural tabanı. Optimumluk iddiası yoktur (`proof_status` `NONE`); çok operasyonlu rota `UNSUPPORTED_MULTI_OPERATION` ile fail-closed reddedilir.
+- **Bağımlılık:** PR #384 (`aaa5dd2`, #383 CLOSED) `requirements.txt`'e `opentelemetry-api<1.46` sınırı koydu; 1.46.0, fastapi 0.162.5 ile `TestClient`'ta `TypeError` veriyordu.
+- **Ajan rolleri:** PR #360 (`3c276ec`, #359) Claude yürütücü, Codex şimdilik askıda; PR #377 (`6407821`, #376) koordinatör rolü Claude'a geçti (ayrı oturum). Kurallar `AGENTS.md` §3 ve `PROJECT_INSTRUCTIONS.md` §2'dedir.
 
 ### P2-B Pilot Hazırlık ve Uçtan Uca Denetim Durumu (Issue #20, #21, #23, #26, #66)
 - **Issue #20 S0 Ön Denetimi:** `[P2-B/S0] Solver MVP pilot hazırlık denetimi ve kanıta dayalı kapsam kararı` kapsamında salt-okunur mimari ve risk denetimi tamamlandı; Faz B kapsamında 3 net uygulama dilimi belirlendi:
@@ -178,6 +197,8 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 ---
 
 ## 2. Doğrulanmış Test Kanıtları (P4/S4 Operatör Kabul, P4/S3 HTTP Güvenilirlik & Pilot Kapıları, P4/S2 Benchmark, P4/S1, P3/S1–S5 ve Tarihsel P2-B)
+
+**Güncel CI kanıtı (4 Aralık 2026, GitHub Actions):** `434b55c` ağacı PR #386 head'i `a81abf6` ile birebir aynıdır (`git diff` boş); o head'de run 47409067166 `pytest-fast` SUCCESS (3309 passed, 38 skipped, 2 deselected). `main` üzerindeki son `pytest-full` run 47299972265 (`70e7bc3`, `workflow_dispatch`) SUCCESS; `434b55c`'de `pytest-full` koşulmadı. Aşağıdaki P4 ve öncesi yerel test sayıları tarihsel kanıttır.
 
 **P4/S4 Tam Regresyon ve Operatör Kabul Kanıtı (2026-11-05 — HEAD `task/p4-s4-operator-gantt-whatif` üzerinde, REWORK sonrası):**
 - **Tam Test Paketi Regresyonu (`python3 -m pytest -q tests/`):** **1401 passed, 1 skipped, 2 warnings in 583.19s (9m 43s)**
@@ -358,7 +379,8 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 1. **İşletim ve Dağıtım:** Yalnızca yerel Linux ortamında `127.0.0.1` üzerinden tek Uvicorn worker ile çalıştırılmalıdır. Çoklu worker senaryoları küresel kapasite denetleyicisi bulunmadığı için desteklenmez.
 2. **Kapasite ve Kuyruk Sözleşmesi:** Tek Uvicorn worker süreci kapsamında en fazla 2 aktif optimizasyon alt-süreci (`QIT_HTTP_SOLVER_MAX_ACTIVE=2`) çalışabilir. İstekler kuyruğa alınmaz veya bekletilmez; yuvalar doluysa anında HTTP 503 `solver_busy` döner.
 3. **Kaynak İzolasyonu:** Her optimizasyon isteği bağımsız bir alt-süreçte (`RLIMIT_AS` 512 MiB sanal adres tavanı, 30s varsayılan süre, en fazla 120s) çalıştırılır.
-4. **Kuantum Avantajı Durumu:** **Kuantum avantajı / kuantum hızlanması iddiası kesinlikle YOKTUR.** Çözücü motorumuz klasik CP-SAT'tır. Kuantum simülatörü küçük modellerde deneysel amaçlıdır.
+4. **LLM Yorumlama Eşzamanlılığı:** `/v1/interpret` LLM çağrıları olay döngüsünü bloklamaz ve çözüm yuvalarından bağımsız ayrı bir tavanla sınırlanır (`QIT_HTTP_LLM_MAX_ACTIVE`, varsayılan 2; tavan doluysa 503 `LLM_BUSY` ve `Retry-After`; PR #365).
+5. **Kuantum Avantajı Durumu:** **Kuantum avantajı / kuantum hızlanması iddiası kesinlikle YOKTUR.** Çözücü motorumuz klasik CP-SAT'tır. Kuantum simülatörü küçük modellerde deneysel amaçlıdır.
 
 ---
 
@@ -381,15 +403,17 @@ QIT Solver MVP, işletme verilerini (CSV, XLSX, JSON) kabul eden, doğrulayan, C
 
 ## 5. Sıradaki Karar Kapıları ve P4 Yol Haritası (Next Gates)
 
+**Güncel kapılar (4 Aralık 2026):** Üretim hazırlığı #357 (K1–K6 açık; K6'da "hazır" ancak yük testi, ağ üzerinden insan UAT'ı, rollback provası ve denetim raporu eksiksizse denir ve `DEC-0034` yazılır) ve ona paralel iş değeri ölçümü #380 (pilot şirket engeli). Kalan iş bu issue'larda izlenir. Aşağıdaki P3/P4 maddeleri tarihsel kayıttır; P4/S0–S4 tamamlandı.
+
 1. **P3 Kapanış ve Tamamlanma:** P3/S1–S5 kilometre taşları (CP-SAT çözücü, teslim tarihleri/ağırlıklı gecikme, çok operasyonlu rotalar, sıralamaya bağlı hazırlık süreleri, etkileşimli Gantt ve What-If paneli) PR #73, #75, #77, #79, #81 ve #83 ile tamamlanmış ve `origin/main`e merge edilmiştir.
 2. **P4/S0 Onay Kapısı:** **CLOSED / MERGED** ([Issue #84](https://github.com/itopall/QIT/issues/84) / [Pull Request #85](https://github.com/itopall/QIT/pull/85) via Commit `9bafdd4cc00b89673563f97664d162e43df3812b`).
 3. **P4/S1 Onay Kapısı:** **CLOSED / MERGED** ([Issue #86](https://github.com/itopall/QIT/issues/86) / [Pull Request #87](https://github.com/itopall/QIT/pull/87) via Commit `d02b0753a903f73bcb429aa98c898937a12c00bc`).
 4. **P4/S2 Onay Kapısı:** **CLOSED / MERGED** ([Issue #88](https://github.com/itopall/QIT/issues/88) / [Pull Request #89](https://github.com/itopall/QIT/pull/89) via Commit `091a96c45c970ed583ad7be6a9013732d72e8da8`; Issue #88 2 Aralık 2026'da kapatıldı).
-5. **P4 Sonraki Aşamalar (Kapsam Onayı Bekler):**
+5. **P4 Sonraki Aşamalar (tamamlandı):**
    - **P4/S1 — Gerçekçi Üretim Verisi ve Kabul Senaryoları:** Tamamlandı (PR #87).
    - **P4/S2 — Ölçek, Performans ve Çözüm Kalitesi:** Tamamlandı (PR #89, Issue #88). Küçük problemlerde kesin referans oracle ile çapraz doğrulama (15/15 MATCH); büyük ölçekli problemlerde CP-SAT çalışma süresi, bellek profili, optimallik aralığı (optimality gap) ve tekrarlanabilir kıyaslama; FEASIBLE ≠ OPTIMAL ayrımının korunması.
-   - **P4/S3 — Pilot Güvenilirliği ve Kaynak İzolasyonu:** Issue #25 kök neden analizi, timeout/500/507 hata sözleşmesi, yük altında 503 davranışı, fail-closed mekanizmaları, CSV formül enjeksiyonu ve XSS savunması; Issue #66 pilot kapısı için kanıt. cgroup veya dağıtım mimarisi değişimi ayrı onaya tabidir.
-   - **P4/S4 — Operatör İş Akışı ve Kontrollü Pilot:** Gerçek operatör kullanım senaryoları, interaktif Gantt ve What-If ergonomisi, güvenli dışa aktarım, yerel kurulum/kaldırma/geri alma prosedürleri ve pilot kabul matrisi. Otomatik dispatch, çok kullanıcılı bulut barındırma, ERP yazma ve QPU kampanyası kapsam dışıdır.
+   - **P4/S3 — Pilot Güvenilirliği ve Kaynak İzolasyonu:** Tamamlandı (PR #91, Issue #90). Issue #25 kök neden analizi, timeout/500/507 hata sözleşmesi, yük altında 503 davranışı, fail-closed mekanizmaları, CSV formül enjeksiyonu ve XSS savunması; Issue #66 pilot kapısı için kanıt. cgroup veya dağıtım mimarisi değişimi ayrı onaya tabidir.
+   - **P4/S4 — Operatör İş Akışı ve Kontrollü Pilot:** Tamamlandı (PR #93, Issue #92). Gerçek operatör kullanım senaryoları, interaktif Gantt ve What-If ergonomisi, güvenli dışa aktarım, yerel kurulum/kaldırma/geri alma prosedürleri ve pilot kabul matrisi. Otomatik dispatch, çok kullanıcılı bulut barındırma, ERP yazma ve QPU kampanyası kapsam dışıdır.
 4. **M3 Ayrık Araştırma Hattı Kapıları:** `G_M3_4A_H42_CLARIFICATION_HUMAN_APPROVAL_GATE` (beklemede; izleyen Issue #32, #33 2 Aralık 2026'da karar verilmeden `NOT_PLANNED` kapatıldı), `C5_2_DURABLE_BINDING_DESIGN_GATE`, `DEC-0023_INDEPENDENT_SECURITY_AUDIT` ve henüz yetkilendirilmemiş olan `G_M3_4B_CAMPAIGN_AUTHORIZATION_GATE` (`NOT_AUTHORIZED / NOT_RUN`; Kuantum avantajı iddiası kesinlikle YOKTUR).
 5. **Açık Kusurlar ve Pilot Kısıtları:**
    - [Issue #25](https://github.com/itopall/QIT/issues/25): 128 MiB HTTP worker 504 timeout kusuru (**CLOSED** — [PR #95](https://github.com/itopall/QIT/pull/95), Commit `d32ea9520240f83f0d42c64c174acd7afc0c790a`; kök neden PROVEN, 128 MiB → 507; G3b INTEGRATION_PASS (gerçek TCP, mock worker süreç ağacı); kanıt: [`docs/reports/P4_R1_ISSUE25_ROOT_CAUSE_AND_DISCONNECT_CLOSURE.md`](docs/reports/P4_R1_ISSUE25_ROOT_CAUSE_AND_DISCONNECT_CLOSURE.md)).
