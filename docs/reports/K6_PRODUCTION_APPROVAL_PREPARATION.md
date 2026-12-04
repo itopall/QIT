@@ -1,0 +1,261 @@
+# K6 — Üretim Hazırlığı Onayı: Hazırlık Belgesi (#369)
+
+- **Durum:** `PREPARATION_ONLY / DEC_NOT_WRITTEN` — bu belge bir karar değildir; üretim onayı vermez, önermez.
+- **Tarih:** 4 Aralık 2026
+- **Taban:** `origin/main` `f10af4d` (PR #363 merge commit'i)
+- **İzlenen iş:** #369 (K6), üst iş #357
+- **Yazan:** yürütücü ajan (Claude); onay, inceleme ve merge insan operatörün işidir.
+
+Etiketler: **[D]** `git show origin/main:<yol>` veya `gh` ile doğrulandı · **[V]** doğrulanamadı / varsayım.
+
+> **Neden DEC-0034 dosyası yok?** K6'nın girdileri (K4 kanıtları, K5a dış denetim raporu, K5b A1 tam kapanış kaydı) henüz yok. `sources/decisions/DEC-0034-*.md` şimdi oluşturulursa kanıtsız, erken bir kanonik kayıt olur. DEC iskeleti bu yüzden yalnız bu belgenin §5'inde durur; DEC dosyası kanıtlar tamamlandığında ayrı bir dal ve taslak PR ile yazılır.
+
+---
+
+## 1. Bağımlılıklar ve durum
+
+K6 aşağıdaki kapıların **hepsi** kapanmadan karar aşamasına geçemez (#369 gövdesi: "Blocked by: K4, #367 (K5a ve K5b)").
+
+| Kapı | Kayıt | 4 Aralık 2026 durumu | K6'ya verdiği girdi |
+| --- | --- | --- | --- |
+| K1 boyutlandırma | Issue #361 (açık); PR #365 (açık, taslak değil) | Kod düzeltmesi incelemede | Kullanıcı, eşzamanlılık, bellek/süre sayıları (§4) |
+| K2 bireysel kimlik ve veri ayrımı | Issue #366 (açık); açık PR yok | Alt oturumda çalışılıyor [V] | Bireysel Basic Auth, kullanıcılar arası izolasyon |
+| K3 işletim asgarisi | Issue #364 (açık); PR #368 (açık, taslak) | Kod düzeltmesi taslakta | Sağlık denetimi, alarm, rollback prosedürü |
+| K4 yük, ağ UAT'ı, rollback provası | Issue #372 (açık); açık PR yok | Protokol taslağı ve araçlar alt oturumda hazırlanıyor [V] | Üç kanıt paketi (§2) |
+| K5a üretim dış denetimi | Issue #367 (açık); PR #371 (açık, taslak) | Hazırlık belgeleri taslak PR'da: `docs/reports/K5_PRODUCTION_THREAT_MODEL.md`, `docs/reports/K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` | Denetim raporu (§2) |
+| K5b M3/WP7 A1 tam kapanış | Issue #367 (açık); PR #371 (açık, taslak) | Sahip kararı: **tam kapanış ön koşul**; tanımı (A1 düzeyi mi, A4'e kadar mı) bekliyor (§2.6, §8 S11) | A1 insan karar kaydı + kapanış kanıtı |
+
+Notlar:
+
+- [D] Durumlar 4 Aralık 2026'da `gh issue view` / `gh pr view` / `gh pr list` ile yeniden kontrol edildi. #361, #364, #366, #372 issue'dur, PR değildir. Kod değişiklikleri PR #365 (K1) ve PR #368 (K3) içindedir; K2 (#366) ve K4 (#372) için açık PR yok.
+- [D] K4 artık Issue #372 ile izleniyor. K4 kanıtları üretilmeden K6'nın kanıt satırları doldurulamaz.
+- [D] Sahip kararları (#369 gövdesi ve başlatan oturumun aktarımı): A1 tam kapanış ön koşul; LLM üretimde açık; HA gerekli (düzey bekliyor); pilot 10 kullanıcı. Bu kararların sahibin kendi kaydı olarak nerede durduğu §8 S2'de açık soru.
+
+---
+
+## 2. Kanıt başına "eksiksiz" kontrol listesi
+
+Kurallar dört kanıt için de geçerlidir. Bir kutu boşsa o kanıt eksiktir; dört kanıttan biri eksikse `PRODUCTION_READINESS = READY` yazılamaz. Bu durumda DEC yalnız `PROPOSED / PENDING_…` veya `NOT_READY` ile yazılabilir.
+
+### 2.1 Ortak kurallar (her kanıt için)
+
+- [ ] Ön kayıtlı protokol PR ile `origin/main`'e birleşmiş; protokol mühür SHA'sı (40-hex) kayıtlı.
+- [ ] **Dört kanıt aynı dağıtım SHA'sında** üretilmiş. Farklıysa fark (`git diff`) ve etkisi ayrıca denetlenmiş ve kayda geçmiş.
+- [ ] Ham çıktı (log, JSON, ekran görüntüsü, rapor) değiştirilmeden saklanmış.
+- [ ] Her ham dosya için SHA-256 manifest (`sha256sum` çıktısı) kayıtlı; manifestin kendi SHA-256'sı DEC'e yazılacak.
+- [ ] Ortam kaydı: donanım (CPU, RAM), OS ve çekirdek, Python ve paket sürümleri, nginx/TLS sürümü, yapılandırma dosyalarının SHA-256'sı; sırlar maskeli.
+- [ ] UTC başlangıç ve bitiş zamanı, `run_id`, yürüten kişi, koşu onayının bağlantısı.
+- [ ] Sapma kaydı: protokolden her sapma yazılmış ve gerekçelendirilmiş.
+- [ ] `OPERATOR_REPORTED` ayrımı: operatörün beyan ettiği ama artefaktla desteklenmeyen her adım ayrı işaretli; bu adımlar `PASS` sayılmaz.
+- [ ] **Geçmiş kanıt istisnası yok:** önceki pilot veya UAT kanıtları (ör. UAT-17 türü tarihsel kanıt) bu kapının yerine geçmez.
+
+### 2.2 Yük testi (K4)
+
+- [ ] K1 hedefi (kullanıcı, eşzamanlılık, gecikme ve hata eşikleri) protokolde koşudan önce yazılı.
+- [ ] Yük ağ üzerinden üretilmiş (yalnız `127.0.0.1` değil).
+- [ ] `PASS` / `FAIL` hükümleri ham kayıtlardan hesaplanmış; elle girilen hüküm yok.
+- [ ] Bellek ve süre sınırlarının (`RLIMIT_AS`, zaman aşımı) yük altında tuttuğu kayıtlı.
+
+### 2.3 Ağ UAT'ı (K4)
+
+- [ ] VPN istemcisinden yürütülmüş.
+- [ ] En az 2 bireysel hesapla yürütülmüş.
+- [ ] K2 izolasyon senaryosu (bir kullanıcının diğerinin verisini görememesi) dahil.
+- [ ] Her zorunlu adımın artefaktı var.
+
+### 2.4 Rollback provası (K4)
+
+- [ ] Gerçek hedef sunucuda yürütülmüş.
+- [ ] Bu kapı için, kayıtlı tarihte yürütülmüş; geçmiş prova kabul edilmez.
+- [ ] Geri dönüş sonrası çalışan SHA'nın beklenen önceki SHA olduğu kayıtlı.
+
+### 2.5 Dış denetim (K5a)
+
+- [ ] Denetçinin kimliği ve bağımsızlık beyanı.
+- [ ] Denetlenen SHA (dağıtım SHA'sı ile aynı veya farkı denetlenmiş).
+- [ ] Bulgular ve her bulgunun kapanışı (kapatan PR veya kabul edilen artık risk).
+- [ ] Denetim raporunun SHA-256'sı.
+
+### 2.6 A1 ön koşulu (K5b)
+
+- [ ] "Tam kapanış" tanımı için sahibin kararı kayıtlı (§8 S11; PR #371 `K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` §7 SK-5).
+- [ ] A1 için sahibin kendi insan karar kaydı (bağlantı).
+- [ ] Tam kapanış kanıtı (dosya + SHA-256).
+
+> **Takvim etkisi — SAHİP KARARI BEKLİYOR.** [D] A1'in 35 testi (`NS-01–25`, `OB-01–10`) A1 aşamasında koşturulamaz (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:15`); tam `PASS` koşulu A4 aşamasına bırakılmıştır (`docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md:69`) ve aşamalar katı sıralıdır, her biri ayrı insan onayı ister (`docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md:17-18`). Testlerin koşulmasını içeren bir "tam kapanış", K6'yı A2 → A3 → A4 aşamalarının, yani M3/WP7 çalışma zamanının uygulanmasına bağlar. A1 düzeyinde okunan bir tam kapanış (test planlarının yeterliliği, koşu A4'e kalır) bu bağı kurmaz. Hangisinin geçerli olduğu K5 SK-5 ile aynı karardır (PR #371, `docs/reports/K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md:68-71` [D: dal `docs/367-k5-audit-preparation` `058b695`; `origin/main`'de henüz yok]).
+
+---
+
+## 3. Statü ekseni önerisi — **SAHİP KARARI BEKLİYOR**
+
+Depoda üretim hazırlığı için bir statü ekseni yok. [D] Kullanılan sabitler: `PILOT_READINESS = READY` (`PROJECT_STATE.md:12`), `GO` (`docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md:21`), `PRODUCTION_NOT_AUTHORIZED` (`sources/decisions/DEC-0024-m3-wp7-c5-2b-synthetic-proof-persistence.md:3`, `sources/decisions/DEC-0026-m3-wp7-m7a-pure-verifiers-acceptance.md:3`), `REWORK_REQUIRED` (`sources/decisions/DEC-0019-m2-stage9-provenance-stop.md:3`). `NOT_READY` ve `CONDITIONAL_READY` kullanılmamış.
+
+Öneri (pilot ekseni `PILOT_READINESS` ile paralel):
+
+| Sabit | Anlamı |
+| --- | --- |
+| `PRODUCTION_READINESS = READY` | Dört kanıt eksiksiz; §4 sınırları içinde dağıtıma izin |
+| `PRODUCTION_READINESS = CONDITIONAL` | Kanıtlar eksiksiz, adlı koşullar açık; dağıtıma izin verip vermediği **sahip kararı** (§8 S1) |
+| `PRODUCTION_READINESS = NOT_READY` | En az bir kanıt eksik veya `FAIL` |
+
+DEC statüsü bu eksenden ayrık kalır: ör. `ACCEPTED / CANONICAL_DECISION_RECORDED` + `PRODUCTION_READINESS = <değer>`.
+
+Dağıtım sonrası yeni sabitler:
+
+| Sabit | Anlamı |
+| --- | --- |
+| `SUSPENDED` | Hizmet durduruldu; karar askıda (§6) |
+| `WITHDRAWN` | Onay kalıcı olarak geri çekildi (yeni DEC ile) |
+| `SUPERSEDED_BY_DEC-NNNN` | Daha yeni bir DEC kararı devraldı |
+
+---
+
+## 4. Geçerlilik sınırları şablonu
+
+Her satır ölçülebilir olmalı. Sayılar K1 (#361, PR #365) ve K4 kanıtlarından gelecek; şimdi boştur. Boş satırla `READY` yazılamaz.
+
+| Sınır | Değer | Kaynak |
+| --- | --- | --- |
+| Adlı kullanıcı sayısı | ≤ ___ (sahip hedefi: 10 pilot kullanıcı) | sahip kararı + K4 yük kanıtı |
+| Eşzamanlı çözüm / worker | ≤ ___ / ___ | K1 |
+| Eşzamanlı LLM isteği | ≤ ___ | K1 (PR #365) |
+| Çözüm başına bellek (`RLIMIT_AS`) | ___ MiB | K1 |
+| Çözüm süresi (varsayılan / üst sınır) | ___ s / ___ s | K1 |
+| Erişim | Yalnız iç ağ / VPN: ___ | K4 ağ UAT'ı |
+| Kimlik doğrulama | Bireysel Basic Auth + TLS (sürüm ___) | K2, K4 |
+| Veri saklama | Kapalı (doğrulama yöntemi: ___) | K2, K5a |
+| LLM dış çıkışı | Açık (sahip kararı); hedef uç nokta ___, gönderilen veri sınırı ___, zaman aşımı ___ s, kapatma yolu ___ | K1, K5a |
+| Yüksek erişilebilirlik | Gerekli (sahip kararı); düzey ___ | sahip kararı bekliyor |
+| Dağıtım SHA'sı | `________________________________________` (40-hex); farklı SHA = yeniden değerlendirme | K4 |
+| Geçerlilik sonu / yeniden denetim | ___ (tarih veya olay; §8 S4) | sahip kararı |
+| Kapsam dışı | ___ (ör. kuantum çözücüler, dış internet erişimi, veri saklama) | DEC §7 |
+
+---
+
+## 5. DEC-0034 iskeleti (içerik boş)
+
+Biçim, geç DEC kuşağını izler. [D] `sources/decisions/DEC-0033-milestone-p1-closure-and-scope-acceptance.md:1-11`: `# DEC-NNNN — Başlık`, kalın etiketli madde listesi başlık bloğu (`Status`, `Date`, `Scope`, `Repository HEAD` 40-hex, `Related Documents`), `---` ayırıcıları ve numaralı `## N. ...` bölümleri. Kanıt dosya + tam SHA-256 ile bağlanır (`DEC-0033...md:46-47`); "bu dosyalardan biri değişirse karar düşer" cümlesi DEC-0024:28 ve DEC-0026:23'te var. [D] DEC-0034 adı `origin/main`'de hiçbir yerde geçmiyor; DEC-0025 numarası izlenmeyen yerel hassas girdiye ait (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:16`), boşluğu doldurulmaz.
+
+> **Dil — SAHİP KARARI BEKLİYOR (§8 S7).** DEC'lerin tamamı İngilizce; proje kuralı Türkçe. Bu iskelette alan adları ve bölüm başlıkları İngilizce (gelenek), açıklamalar Türkçedir. Son dil sahibin kararıyla belirlenir.
+
+```markdown
+# DEC-0034 — Solver MVP Production Readiness Decision
+
+- **Status:** <!-- ör. PROPOSED / PENDING_HUMAN_APPROVAL → ACCEPTED / CANONICAL_DECISION_RECORDED -->
+- **PRODUCTION_READINESS:** <!-- READY | CONDITIONAL | NOT_READY (§3) -->
+- **Decision Date:** <!-- YYYY-MM-DD; sahibin onay kaydının tarihi -->
+- **Scope:** <!-- neyi kapsar; §4 sınırlarına atıf -->
+- **Deployed Code SHA:** <!-- 40-hex; dört kanıtın üretildiği SHA -->
+- **Repository Base:** <!-- 40-hex; DEC PR'ının tabanı olan origin/main -->
+- **Approvers:** <!-- proje sahibi (kendi kaydının bağlantısı) + dış denetçi (rapor/imza bağlantısı) -->
+- **Prerequisite:** <!-- M3/WP7 A1 insan karar kaydı + tam kapanış kanıtı (dosya + SHA-256) + "tam kapanış" tanımına ilişkin sahip kararı (A1 düzeyi mi, A4'e kadar 35/35 PASS mı; §8 S11, K5 SK-5) -->
+- **Governing / Related:** <!-- #357, #361, #364, #366, #372, #367, #369; Issue #66 yorumu 6849523822; DEC-0031; DEC-0033; docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md -->
+- **Valid Until / Re-review Date:** <!-- tarih veya olay (§8 S4) -->
+- **Next gate:** <!-- ör. ilk yeniden denetim veya kapsam genişletme kapısı -->
+
+---
+
+## 1. Context
+<!-- Pilot READY'den üretim hazırlığına geçiş; #357 kapıları. -->
+
+## 2. Decision
+<!-- PRODUCTION_READINESS değeri ve tek cümlelik hüküm. -->
+
+## 3. Evidence
+<!-- Tablo: kanıt | protokol + mühür SHA | kod SHA | ham çıktı yolu | SHA-256 | ortam | UTC tarih | yürüten | sonuç. Dört satır: yük, ağ UAT'ı, rollback, dış denetim. -->
+
+## 4. Code and Configuration Identity
+<!-- Dağıtım SHA'sı, yapılandırma dosyaları ve SHA-256'ları; "biri değişirse karar düşer" cümlesi. -->
+
+## 5. Validity Limits
+<!-- Hazırlık belgesi §4 tablosu, sayılarla. -->
+
+## 6. Open Exceptions and OPERATOR_REPORTED Items
+<!-- Artefaktsız operatör beyanları ve kabul edilen istisnalar. -->
+
+## 7. What This Decision Does Not Approve
+<!-- Kapsam dışı: ör. kuantum avantajı iddiası, dış internet erişimi, veri saklama, sınır dışı kullanıcı sayısı. -->
+
+## 8. Audit Findings and Accepted Residual Risks
+<!-- K5a bulguları, kapanışları ve sahibin kabul ettiği artık riskler. -->
+
+## 9. Alternatives Considered
+<!-- ör. CONDITIONAL ile dağıtım, kapsam daraltma, erteleme. -->
+
+## 10. Invalidation, Suspension and Withdrawal
+<!-- Hazırlık belgesi §6 önerisinin onaylanan hâli. -->
+
+## 11. Canonical Documents to Update
+<!-- Hazırlık belgesi §7 listesi; ayrı PR. -->
+
+## 12. Relationship to Prior Decisions
+<!-- Issue #66 pilot kararı, DEC-0024/0026 PRODUCTION_NOT_AUTHORIZED, DEC-0031 §5.2, DEC-0033, S5A GO. -->
+
+## 13. Approval Record
+<!-- Sahibin kendi yazdığı onay kaydının bağlantısı ve tarihi; denetçi imzası; ajan aktarımı geçerli değildir. -->
+```
+
+---
+
+## 6. Askıya alma ve geri çekme önerisi — **SAHİP KARARI BEKLİYOR**
+
+[D] Depoda üretim onayını askıya alma veya geri çekme örneği yok. Yakın desenler: içerik değişince onayın kendiliğinden düşmesi (DEC-0024:28, DEC-0026:23), yeni DEC ile üstünlük (`sources/decisions/DEC-0001-m1-architecture-contracts.md:24`), durdurma kararı (DEC-0019:3).
+
+**Otomatik tetikler** (biri gerçekleşirse karar `SUSPENDED` sayılır, sahip aksini yazana dek):
+
+1. Çalışan kodun SHA'sı `Deployed Code SHA` ile aynı değil.
+2. §4 sınırlarından biri aşıldı (kullanıcı sayısı, eşzamanlılık, erişim yüzeyi).
+3. Kritik dış denetim bulgusu veya yeni güvenlik açığı.
+4. Rollback başarısız oldu.
+5. Kullanıcılar arası veri sızıntısı veya saklanmaması gereken verinin saklandığı tespiti.
+6. `Valid Until / Re-review Date` geçti.
+
+**Yetki ve akış:**
+
+- Askıya alma ve geri çekme yetkisi **proje sahibindedir** (denetçinin de yetkili olup olmadığı §8 S9).
+- Ajan yalnız tespit eder ve önerir: tetiği kanıtla birlikte bir issue'ya yazar; hizmeti kendisi durdurmaz, statüyü kendisi değiştirmez.
+- İlk operasyonel adım hizmeti durdurmaktır (insan operatör).
+- DEC-0034 başlığına `SUSPENDED (<tarih>, <issue>)` satırı eklenir; gövde değişmez.
+- Kalıcı geri çekme (`WITHDRAWN`) veya yeniden onay yeni bir DEC ile yapılır (`SUPERSEDED_BY_DEC-NNNN`).
+
+---
+
+## 7. K6 sonrası güncellenecek kanonik belgeler (ayrı PR)
+
+DEC-0034 `origin/main`'e girdikten sonra, ayrı bir PR ile:
+
+| Belge | Güncellenecek yer [D] | Not |
+| --- | --- | --- |
+| `PROJECT_STATE.md` | :3 durum, :6 taban SHA (bayat: `111ad67`), :12 ve :17 "onaylanmadı" cümleleri; yeni "Üretim Hazırlığı Kararı (DEC-0034)" bölümü | Pilot kararı tarihsel olarak kalır |
+| `PROJECT_STATUS.md` | :58 maddesi `[x]` + DEC bağlantısı | #357 kapı durumu yinelenmez |
+| `SESSION_HANDOFF.md` | :10 taban (bayat: `67a68c2`), :18, :29, :41 | |
+| `README.md` | Ağ dağıtımı ve geçerlilik sınırları bölümü | Bölüm henüz yok |
+| `deploy/pilot/PILOT_OPERATIONS_GUIDE.md` | :3 kapsam (3–5 kullanıcı), :13-15 donanım, :233-239 ön uçuş listesi; onaylı yapılandırma dosyaları | |
+| `sources/PROJECT_STATE.md` | **Rolü belirsiz** (DEC-0033 onu "Canonical Project State" diye bağlıyor, `DEC-0033...md:11`; kök `PROJECT_STATE.md` ise AGENTS.md §1'de tek kanonik) | §8 S8 |
+
+Tarihsel belgeler (`docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md`, DEC-0024, DEC-0026, DEC-0031, DEC-0033, Issue #66 kararı) değişmez.
+
+---
+
+## 8. Bekleyen sahip kararları
+
+1. **S1 — Statü ekseni:** `PRODUCTION_READINESS = READY | CONDITIONAL | NOT_READY` uygun mu? `CONDITIONAL` ile dağıtıma izin var mı?
+2. **S2 — Onayın yeri:** DEC PR merge'ü mü, #357/#369 yorumu mu, ikisi mi? Sahibin kendi yazdığı kayıt şart mı? (Bu belge şart olduğunu varsayar; ajan aktarımı onay sayılmaz.) Sohbette verilen dört karar (A1, LLM, HA, 10 kullanıcı) sahibin kendi kaydına nasıl taşınacak?
+3. **S3 — Dış denetçi imzası:** imzalı PDF, GPG imzası veya GitHub yorumu?
+4. **S4 — Geçerlilik süresi:** sabit tarih (ör. 90 gün) mi, olay bazlı (SHA değişimi) mi, ikisi mi?
+5. **S5 — Kod yaması:** her yama yeni DEC mi ister, yoksa sınırlı bir "yama kabul" yolu mu olsun?
+6. **S6 — HA düzeyi:** "HA gerekli" kararı verildi; düzey (soğuk yedek, sıcak yedek, aktif-aktif) ve kabul edilen kesinti süresi bekliyor.
+7. **S7 — DEC dili:** gelenek İngilizce, proje kuralı (AGENTS.md §3) Türkçe. İskelet şimdilik İngilizce alan adları + Türkçe açıklamalarla yazıldı.
+8. **S8 — `sources/PROJECT_STATE.md`:** hâlâ kanonik mi, tarihsel mi?
+9. **S9 — Askıya alma yetkisi:** yalnız sahipte mi, dış denetçide de mi?
+10. **S10 — LLM dış çıkışı:** "üretimde açık" kararı verildi; hangi verinin dışarı gidebileceği ve kapatma yolu §4'te boş.
+
+11. **S11 — "Tam kapanış" tanımı:** A1 düzeyinde mi (test planlarının yeterliliği; koşu A4'e kalır), yoksa A4'e kadar 35/35 `PASS` mı? İkincisi K6'yı M3/WP7 A2 → A4 aşamalarının tamamlanmasına bağlar (§2.6). K5 SK-5 ile aynı karardır (PR #371).
+
+Kapanmış soru: **A1** için tam kapanış gerekli (sahip kararı, 4 Aralık 2026); DEC-0034 `Prerequisite` alanı A1 insan karar kaydını ve tam kapanış kanıtını bağlar. Tam kapanışın tanımı S11'de açıktır.
+
+---
+
+## 9. Atıf doğrulaması
+
+Bu belgedeki dosya:satır atıfları `git show origin/main:<yol> | sed -n '<satır>p'` ile, GitHub atıfları `gh` ile kontrol edildi (taban `f10af4d`). Doğrulanamayan durum bilgileri metinde [V] ile işaretlidir (K2 ve K4 alt oturumlarının ilerlemesi yalnız oturum notlarında; depoda değil). PR #371 dosyasına yapılan atıf `origin/main`'de değil, PR dalında doğrulandı.
