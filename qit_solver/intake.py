@@ -55,6 +55,8 @@ OBJECTIVES = {
         "minimize_total_tardiness": "min_total_tardiness", "tardiness": "min_total_tardiness",
         "min_weighted_tardiness": "min_weighted_tardiness", "weighted_tardiness": "min_weighted_tardiness",
         "minimize_weighted_tardiness": "min_weighted_tardiness",
+        "min_tardy_jobs": "min_tardy_jobs", "tardy_jobs": "min_tardy_jobs", "min_late_jobs": "min_tardy_jobs",
+        "minimize_tardy_jobs": "min_tardy_jobs",
     },
 }
 FAMILY_ALIASES = {RA: RA, "resource_allocation": RA, SCHEDULING: SCHEDULING,

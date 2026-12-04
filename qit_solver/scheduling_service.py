@@ -180,7 +180,13 @@ def scheduling_competition(
             fail_msg = next((r.get("execution_error", "") for r in records if r.get("solver_id") == sid_check and r.get("is_execution_failure")), "")
             if fail_msg and not fail_msg.startswith("NO_FEASIBLE_SCHEDULE"):
                 raise SolverExecutionError(fail_msg)
-    winner = min(successful, key=lambda r: (r["recalculated_objective"], priority.get(r["solver_id"], 99),
+    def tie_breaker(r: Dict[str, Any]) -> float:
+        # min_tardy_jobs is lexicographic: equal tardy counts are ranked by recalculated total tardiness.
+        if normalize_scheduling_objective(eff_objective) != "min_tardy_jobs":
+            return 0
+        return (r.get("validation_report") or {}).get("metrics", {}).get("total_tardiness") or 0
+
+    winner = min(successful, key=lambda r: (r["recalculated_objective"], tie_breaker(r), priority.get(r["solver_id"], 99),
                                             str(r["solution"]))) if successful else None
     winner_obj_name = winner.get("objective_name", eff_objective) if winner else eff_objective
     return SchedulingCompetitionResult(problem.problem_id, problem.problem_type, requested_mode,

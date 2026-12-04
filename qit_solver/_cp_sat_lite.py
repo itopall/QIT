@@ -325,6 +325,18 @@ class CpModel:
 
     ClearObjective = clear_objective
 
+    def add_hint(self, var: Any, value: int) -> None:
+        """Suggest a starting value for ``var`` (a solution hint, not a constraint)."""
+        self.model_proto.solution_hint.vars.append(int(var.index))
+        self.model_proto.solution_hint.values.append(int(value))
+
+    AddHint = add_hint
+
+    def clear_hints(self) -> None:
+        self.model_proto.clear_solution_hint()
+
+    ClearHints = clear_hints
+
     def validate(self) -> str:
         return str(cmh.CpSatHelper.validate_model(self.model_proto))
 
