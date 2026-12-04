@@ -18,7 +18,7 @@ Bu kılavuz, QIT Solver MVP'nin özel bir ağda (VPN/VLAN), 3 ila 5 yetkili kull
 - **Port Kısıtları:**
   - `80/TCP`: Nginx (HTTPS yönlendirmesi için).
   - `443/TCP`: Nginx (HTTPS + HTTP Basic Auth korumalı erişim).
-  - `8000/TCP`: Uvicorn (yalnızca yerel `127.0.0.1` dinler; dış ağ erişimi güvenlik duvarı / iptables ile engellenir).
+  - Uvicorn TCP portu dinlemez; Nginx ile yalnız `/run/qit/qit.sock` Unix soketi üzerinden konuşur (`0660 qit:www-data`, K2 #366). Kimlik başlığı (`X-QIT-User`) yalnız bu soketten gelen isteklerde geçerlidir.
 
 ### 1.2 Yazılım Bağımlılıkları
 - Python 3.10+ (`python3-venv`, `python3-pip`).
@@ -108,23 +108,35 @@ sudo openssl req -x509 -nodes -days 30 -newkey rsa:2048 \
   -subj "/CN=pilot.example.internal"
 ```
 
-### 4.2 HTTP Basic Auth Kullanıcılarının Tanımlanması
-3 ila 5 yetkili pilot kullanıcısı için `htpasswd` ile parola korumalı dosya oluşturulur. Parolalar bcrypt (`-B`) veya güvenli SHA algoritması ile hash'lenmelidir:
+### 4.2 HTTP Basic Auth Kullanıcıları ve Parola Politikası (K2, #366)
+Her pilot kullanıcısının kendi hesabı vardır; QIT oturum verisini bu kullanıcı adına göre ayırır (Nginx kullanıcı adını `X-QIT-User` başlığıyla iletir, uygulama `QIT_IDENTITY_MODE=proxy` ile zorunlu tutar).
+
+**Politika (sahip kararı, 4 Aralık 2026):**
+- **Parolayı yönetici üretir**; kullanıcı seçmez. En az **12 karakter**, rastgele üretilir (ör. `openssl rand -base64 18`).
+- Parola **bcrypt maliyet 12** ile saklanır: `htpasswd -B -C 12`. MD5/SHA (`-m`, `-s`) ve düz metin kullanılmaz.
+- **Hesap paylaşımı yasaktır.** Her kişi yalnız kendi hesabını kullanır; ortak/rol hesabı açılmaz.
+- Kullanıcı adı yalnız küçük harf, rakam, `.`, `_`, `-` içerir ve en çok 64 karakterdir (`^[a-z0-9._-]{1,64}$`). Bu kalıbın dışındaki adla gelen istekleri uygulama `400 IDENTITY_INVALID` ile reddeder.
+- **Kullanıcı adları yeniden kullanılmaz** (bkz. Bölüm 7). Hesap açılışı tarih, açan ve kullanıcıyla hesap yaşam döngüsü kaydına yazılır.
+- Parola kullanıcıya güvenli bir kanaldan bir kez iletilir; e-posta veya sohbet geçmişinde düz metin bırakılmaz.
 
 ```bash
-# İlk kullanıcı için dosyayı oluştur (-c) ve kullanıcıyı ekle
-sudo htpasswd -c -B /etc/nginx/qit_pilot.htpasswd pilot_user1
+# İlk kullanıcı için dosyayı oluştur (-c) ve kullanıcıyı ekle (parola istemde girilir)
+sudo htpasswd -c -B -C 12 /etc/nginx/qit_pilot.htpasswd pilot_user1
 
-# Kalan pilot kullanıcılarını ekle (dosyayı ezmeden)
-sudo htpasswd -B /etc/nginx/qit_pilot.htpasswd pilot_user2
-sudo htpasswd -B /etc/nginx/qit_pilot.htpasswd pilot_user3
-sudo htpasswd -B /etc/nginx/qit_pilot.htpasswd pilot_user4
-sudo htpasswd -B /etc/nginx/qit_pilot.htpasswd pilot_user5
+# Kalan pilot kullanıcılarını ekle (dosyayı ezmeden; -c YALNIZ ilk kullanıcıda)
+sudo htpasswd -B -C 12 /etc/nginx/qit_pilot.htpasswd pilot_user2
+sudo htpasswd -B -C 12 /etc/nginx/qit_pilot.htpasswd pilot_user3
 
 # Dosya izinlerini kısıtla (yalnızca root ve www-data okuyabilmeli)
 sudo chown root:www-data /etc/nginx/qit_pilot.htpasswd
 sudo chmod 640 /etc/nginx/qit_pilot.htpasswd
 ```
+
+### 4.3 Kaba Kuvvet Koruması
+- Nginx `limit_req` (pilot: 5 istek/sn, patlama 10; istemci IP'si başına) **server düzeyindedir** ve hatalı parolalı istekleri de sınırlar: `limit_req` preaccess aşamasında, `auth_basic` access aşamasında çalışır; sınırı aşan deneme `429` alır. Location bloklarına `limit_req` veya `auth_basic off` yazılmaz (şablon testi `tests/test_k2_identity_isolation.py` bunu korur).
+- **bcrypt maliyetinin etkisi (yerel ölçüm, 4 Aralık 2026; nginx 1.18, tek worker):** Nginx Basic Auth doğrulamasını önbelleğe almaz; her istek (statik dosyalar dahil) parolayı yeniden doğrular. `-C 12` ile doğrulama istek başına ~210 ms worker CPU'su sürdü (`-C 4` ile ~2 ms) ve o sürede worker başka isteğe dönmedi: 10 paralel geçerli istek 2,1 s'de bitti. Aynı ölçümde `-C 12` ile 40 paralel hatalı deneme hiç `429` almadı, çünkü worker başına işlenebilen hız (~4–5 istek/sn) sınırın altında kaldı; `-C 4` kullanıcısıyla aynı deneme 11 `401` + 29 `429` verdi (sınırın 401'lere uygulandığının kanıtı). Sayfa yükü ve K4 gecikme ölçümleri bu maliyeti içerir.
+- **fail2ban kurulmaz:** pilot VPN arkasındadır; ortak çıkış IP'si yüzünden tek bir kişinin hatası tüm kullanıcıları kilitleyebilir.
+- **Alarm (belge notu, K3 #364):** Kısa sürede çok sayıda `401` yanıtı, erişim günlüğünden izlenecek bir alarm kuralı olarak K3 alarm listesine eklenecektir; pencere ve eşik K3'te belirlenir. Bu PR alarmı kurmaz; kural K3 uygulamasında tanımlanır.
 
 ---
 
@@ -148,7 +160,11 @@ QIT_HTTP_SOLVER_TIMEOUT_SECONDS=30.0
 QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS=120.0
 QIT_HTTP_SOLVER_MEMORY_MB=512
 PYTHONUNBUFFERED=1
+QIT_SECURE_COOKIES=1
+QIT_IDENTITY_MODE=proxy
 ```
+
+`QIT_IDENTITY_MODE=proxy` açıkken `/v1/*` istekleri yalnız Unix soketinden ve geçerli tek bir `X-QIT-User` başlığıyla kabul edilir (fail-closed): TCP bağlantısı `401 IDENTITY_UNTRUSTED_CONNECTION`, başlık yok/boş `401 IDENTITY_REQUIRED`, geçersiz veya çift başlık `400 IDENTITY_INVALID`, tanınmayan mod değeri `500 IDENTITY_CONFIG_INVALID`. v2 oturum kaydının sahibi `sha256(kullanıcı + "\0" + oturum)` olur; kullanıcı başına en çok **2**, örnek başına toplam **8** aktif kayıt tutulur (aşımda `413 SNAPSHOT_USER_CAPACITY` / `SNAPSHOT_CAPACITY`). Oturum çerezi sunucu imzalıdır (HMAC), `max_age=1800`, `Secure`, `HttpOnly`, `SameSite=Strict`.
 
 ### 5.2 systemd Servisinin Kurulumu
 Servis şablonu sistem dizinine yerleştirilir:
@@ -232,9 +248,13 @@ Nginx şablonu, QIT FastAPI uygulamasının uç nokta bazlı sınırlarıyla tam
   > Uygulama sınırı decimal 5 MB (`5_000_000` byte) iken, Nginx'in `M` birim eki binary megabayttır (1 MiB = 1,048,576 byte). `5M` Nginx sınırı 5,242,880 byte anlamına gelir. Multipart/form-data sınırları (boundary) ve parça başlıkları da eklendiğinde istek boyutu 5 MB'ı biraz aşabilir. Bu nedenle Nginx tarafında `client_max_body_size 6M;` (6,291,456 byte) tanımlanmıştır. Böylece Nginx isteği erken kesmez ve FastAPI'nin `IMPORT_BODY_LIMIT` (413) hata denetimi güvenle devreye girer.
 
 #### 5.3.3 QIT Pilot Sitesinin Etkinleştirilmesi
-Nginx proxy şablonu sistem yapılandırmasına dahil edilir:
+Nginx proxy şablonu sistem yapılandırmasına dahil edilir. Şablon günlükleri ayrı bir dizine yazar; dizin önce oluşturulmalıdır (yoksa `nginx -t` başarısız olur). Günlük saklama ayrıntısı Bölüm 8.3'tedir.
 
 ```bash
+# QIT Nginx günlük dizini: yalnız root ve adm grubu okuyabilir
+sudo install -d -o root -g adm -m 0750 /var/log/nginx/qit
+sudo install -o root -g root -m 0644 /opt/qit/deploy/pilot/logrotate-qit-nginx /etc/logrotate.d/qit-nginx
+
 sudo cp /opt/qit/deploy/pilot/nginx-qit-pilot.conf /etc/nginx/sites-available/qit-pilot.conf
 sudo ln -s /etc/nginx/sites-available/qit-pilot.conf /etc/nginx/sites-enabled/qit-pilot.conf
 
@@ -258,12 +278,18 @@ sudo systemctl reload nginx
 > 4. Host ve Origin sınır denetimlerinin (allowlist) ve HTTP -> HTTPS yönlendirmesinin doğrulanması.
 > 5. Geri alma (rollback) prosedürünün acil durum senaryosunda sorunsuz işlediğinin tatbikatı.
 
-### 6.1 Uvicorn Portunun Dışa Kapalı Olduğunun Doğrulanması
-Sunucu dışındaki bir pilot istemcisinden doğrudan 8000 portuna erişilemediği test edilir:
+### 6.1 Uvicorn'un TCP Dinlemediğinin ve Soket İzinlerinin Doğrulanması
+Uvicorn yalnız Unix soketinde dinler; sunucuda TCP 8000 açık olmamalıdır:
 ```bash
-# İstemci makineden: Bağlantı zaman aşımına uğramalı veya reddedilmelidir
+# Sunucuda: 8000 portu listede YER ALMAMALIDIR
+sudo ss -tlnp | grep -E ":8000\b" || echo "TCP 8000 kapalı (beklenen)"
+
+# Soket yalnız qit:www-data'ya açık olmalı
+sudo ls -l /run/qit/qit.sock
+# Beklenen: srw-rw---- 1 qit www-data ... /run/qit/qit.sock
+
+# İstemci makineden: bağlantı reddedilmeli veya zaman aşımına uğramalı
 curl -I http://pilot.example.internal:8000/
-# Beklenen: Connection refused veya Timeout (Kesinlikle 200 dönmemeli)
 ```
 
 ### 6.2 Yetkisiz İsteklerin Reddedilmesi (401 Unauthorized)
@@ -302,18 +328,23 @@ curl -I -H "Host: attacker.example" http://pilot.example.internal/
 
 ---
 
-## 7. Kullanıcı Erişimlerinin İptali
+## 7. Kullanıcı Erişimlerinin İptali (K2, #366)
 
-Pilot süresince bir kullanıcının erişim yetkisi kaldırılmak istendiğinde:
+İptal prosedürü (sahip kararı, 4 Aralık 2026):
 
 ```bash
-# Kullanıcıyı htpasswd dosyasından sil
+# 1. Kullanıcıyı htpasswd dosyasından sil
 sudo htpasswd -D /etc/nginx/qit_pilot.htpasswd pilot_user3
 
-# Nginx yapılandırmasını anında uygula (kesinti olmadan)
-sudo systemctl reload nginx
+# 2. Nginx yapılandırmasını kesintisiz yeniden yükle
+sudo nginx -t && sudo nginx -s reload
 ```
-İptal edilen kullanıcının bir sonraki isteği derhal `401 Unauthorized` ile reddedilir.
+
+- İptal edilen kullanıcının bir sonraki isteği Nginx'te `401 Unauthorized` ile reddedilir.
+- **QIT servisi yeniden başlatılmaz.** Kullanıcının bellekteki oturum kayıtlarına artık kimse erişemez (sahip kullanıcı + oturumdur) ve en geç **1800 sn** (oturum TTL'i) içinde düşer. Yeniden başlatma diğer kullanıcıların açık oturumlarını da silerdi.
+- **Kullanıcı adı yeniden kullanılmaz.** Aynı ad yeni bir kişiye verilmez; yeni kişiye yeni ad açılır. (Gerekçe: sahip kullanıcı adı + oturumdur; adın yeniden kullanılması eski sahibin hâlâ geçerli bir oturum çereziyle aynı tarayıcıda karışma riskini açık bırakır.)
+- İptal; tarih, iptal eden ve kullanıcı adıyla hesap yaşam döngüsü kaydına yazılır.
+- Parola sızıntısı şüphesinde aynı prosedür uygulanır ve kişiye yeni adla yeni hesap açılır.
 
 ---
 
@@ -322,7 +353,8 @@ sudo systemctl reload nginx
 > [!WARNING]
 > **Log Gizliliği ve İstisna Mesajları:**
 > - QIT hata yakalama mekanizması (`unexpected_error_handler`) HTTP istek gövdesini (problem verisi, girdi JSON'u vb.) loglamaz. Ancak Python çalışma zamanı ve çağrı yığını (traceback) loglarında dosya sistem yolları, modül adları veya beklenmeyen kütüphane hatalarındaki istisna mesajları (exception details) görüntülenebilir.
-> - Bu nedenle hem `journald` sistem loglarına (`qit-pilot.service`) hem de Nginx loglarına (`/var/log/nginx/qit_pilot_*.log`) okuma erişimi kesinlikle sınırlandırılmalı, yalnızca yetkili sistem operatörleri (`systemd-journal`, `adm` grupları) ile sınırlandırılmalıdır.
+> - Bu nedenle hem `journald` sistem loglarına (`qit-pilot.service`) hem de Nginx loglarına (`/var/log/nginx/qit/qit_pilot_*.log`) okuma erişimi kesinlikle sınırlandırılmalı, yalnızca yetkili sistem operatörleri (`systemd-journal`, `adm` grupları) ile sınırlandırılmalıdır.
+> - Servis `LimitCORE=0` ile çalışır: çökmede bellekteki kullanıcı verisi çekirdek dökümüyle diske yazılmaz.
 > - Loglar harici merkezi log sunucusuna iletiliyorsa aktarım şifreli TLS syslog tüneli üzerinden sağlanmalı ve log saklama süreleri kurumsal politikalara göre sınırlandırılmalıdır.
 
 ### 8.1 QIT Uygulama Logları (journald)
@@ -341,11 +373,18 @@ Nginx katmanındaki rate limit veya auth hatalarını incelemek için:
 
 ```bash
 # Yetkisiz erişim denemeleri ve 401/429 durumları
-sudo tail -n 50 -f /var/log/nginx/qit_pilot_access.log
+sudo tail -n 50 -f /var/log/nginx/qit/qit_pilot_access.log
 
 # TLS ve bağlantı hataları
-sudo tail -n 50 -f /var/log/nginx/qit_pilot_error.log
+sudo tail -n 50 -f /var/log/nginx/qit/qit_pilot_error.log
 ```
+
+### 8.3 Kullanıcı Adı, Erişim ve Saklama (K2, #366)
+- Erişim günlüğü `combined` biçimindedir; Basic Auth **kullanıcı adı açık yazılır** (`$remote_user`). Bu bilinçli bir karardır (sahip kararı, 4 Aralık 2026): kim hangi isteği yaptı sorusunu yanıtlar. Kullanıcıya bildirim SK-14 ile birlikte ele alınacaktır.
+- Günlükler `/var/log/nginx/qit/` altındadır; dizin `0750 root:adm` olduğundan **yalnız `root` ve `adm` grubu** okuyabilir. Dosyalar `0640 www-data:adm` ile yeniden oluşturulur.
+- **Saklama 30 gündür:** `deploy/pilot/logrotate-qit-nginx` (`/etc/logrotate.d/qit-nginx`) günlükleri günlük döndürür, 30 kopya tutar ve 30 günden eskiyi siler. Günlükler ayrı dizinde olduğundan dağıtımın `/etc/logrotate.d/nginx` (`/var/log/nginx/*.log`, genelde 14 gün) kuralıyla çakışmaz.
+- Şablonu doğrulamak için: `sudo logrotate -d /etc/logrotate.d/qit-nginx`.
+- K4 ham günlükleri bu kurala değil, D14 kararına tabidir.
 
 ---
 

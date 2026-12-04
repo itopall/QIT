@@ -1,0 +1,29 @@
+# ==============================================================================
+# QIT Solver — Nginx günlük döndürme ve saklama (K2, #366)
+# ==============================================================================
+# Sahip kararı (4 Aralık 2026): erişim günlüğünde Basic Auth kullanıcı adı açık kalır,
+# günlükler 30 gün saklanır ve sonra silinir, erişim yalnız root/adm.
+#
+# Kurulum:
+#   sudo install -d -o root -g adm -m 0750 /var/log/nginx/qit
+#   sudo install -o root -g root -m 0644 deploy/pilot/logrotate-qit-nginx /etc/logrotate.d/qit-nginx
+#   sudo logrotate -d /etc/logrotate.d/qit-nginx   # kuru çalıştırma
+#
+# Günlükler /var/log/nginx/qit/ altında tutulur; dağıtımın /etc/logrotate.d/nginx
+# kuralındaki /var/log/nginx/*.log deseni alt dizine inmediği için iki kural çakışmaz.
+# ==============================================================================
+/var/log/nginx/qit/*.log {
+    daily
+    rotate 30
+    maxage 30
+    missingok
+    notifempty
+    compress
+    delaycompress
+    dateext
+    create 0640 www-data adm
+    sharedscripts
+    postrotate
+        invoke-rc.d nginx rotate >/dev/null 2>&1 || true
+    endscript
+}
