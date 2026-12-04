@@ -10,6 +10,7 @@ import json
 import logging
 import math
 import os
+import re
 import secrets
 import urllib.parse
 import uuid
@@ -40,7 +41,9 @@ from qit_solver.business.import_files import ImportError as WorkforceImportError
 from qit_solver.business.production_import import import_production, template_bytes as production_template_bytes
 from qit_solver.business.production_v2 import BODY_LIMIT, FILE_LIMIT, HEADERS as V2_HEADERS, V2Error, template_bytes_v2
 from qit_solver.business.production_v2_execution import ImportFailure, import_isolated
-from qit_solver.business.production_v2_snapshots import SESSION_TTL_SECONDS, SnapshotError, canonical_bytes, store as v2_store
+from qit_solver.business.production_v2_snapshots import (
+    SESSION_TTL_SECONDS, SnapshotError, canonical_bytes, session_key as v2_session_key, store as v2_store,
+)
 from qit_solver.business.production_editor import EditorError, manual_problem, preview_problem
 from qit_solver.business.p2a_ingestion import (
     ALL_TABLES as P2A_ALL_TABLES,
@@ -378,6 +381,67 @@ def _boundary_problem(headers: Any, method: str, scheme: str = "http", *, scope:
     return None
 
 
+# ------------------------------------------------------------------------------
+# Bireysel kimlik (K2, #366): nginx Basic Auth kullanıcı adını `X-QIT-User` ile iletir.
+# QIT_IDENTITY_MODE=proxy iken /v1/* yalnız Unix soketinden gelen ve geçerli tek bir kimlik
+# başlığı taşıyan istekleri kabul eder (fail-closed). Kapalıyken (varsayılan) başlık yok sayılır.
+# ------------------------------------------------------------------------------
+_IDENTITY_HEADER = b"x-qit-user"
+_IDENTITY_PATTERN = re.compile(r"[a-z0-9._-]{1,64}")
+_IDENTITY_STATE_KEY = "qit_user"
+
+
+def _identity_mode() -> str:
+    """'off' (varsayılan), 'proxy' veya tanınmayan değerde 'invalid' (istekler reddedilir)."""
+    raw = os.getenv("QIT_IDENTITY_MODE", "").strip().lower()
+    if raw in ("", "off"):
+        return "off"
+    return "proxy" if raw == "proxy" else "invalid"
+
+
+def _identity_connection_trusted(scope: dict) -> bool:
+    """Kimlik başlığına yalnız Unix soketi bağlantısında güvenilir.
+
+    Uvicorn Unix soketinde ``server`` değerini ``(soket_yolu, None)`` yapar; TCP'de ``(adres, port)``.
+    ``client`` kullanılmaz: proxy-headers ara katmanı X-Forwarded-For ile onu yeniden yazabilir.
+    ``QIT_TRUST_PROXY_HEADERS`` loopback güveni kimlik için geçerli değildir (yerel her süreç TCP'ye bağlanabilir).
+    """
+    server = scope.get("server")
+    return isinstance(server, (list, tuple)) and len(server) == 2 and server[1] is None
+
+
+def _identity_problem(scope: dict) -> tuple[str, str, int] | None:
+    """Kimlik modu açıksa doğrular ve kullanıcıyı ``scope['state']``e yazar; sorun varsa (kod, ileti, durum)."""
+    mode = _identity_mode()
+    if mode == "off":
+        return None
+    if mode == "invalid":
+        logger.error("Invalid QIT_IDENTITY_MODE; rejecting /v1 requests (fail-closed).")
+        return "IDENTITY_CONFIG_INVALID", "Kimlik modu yapılandırması geçersiz.", 500
+    if not _identity_connection_trusted(scope):
+        return "IDENTITY_UNTRUSTED_CONNECTION", "Kimlik yalnız güvenilir proxy soketinden kabul edilir.", 401
+    values = [value for name, value in scope.get("headers", []) if name.lower() == _IDENTITY_HEADER]
+    if not values or not values[0].strip():
+        return "IDENTITY_REQUIRED", "Kullanıcı kimliği gerekli.", 401
+    if len(values) > 1:
+        return "IDENTITY_INVALID", "Kullanıcı kimliği birden fazla kez gönderildi.", 400
+    user = values[0].decode("latin-1")
+    if not _IDENTITY_PATTERN.fullmatch(user):
+        return "IDENTITY_INVALID", "Kullanıcı kimliği geçersiz.", 400
+    scope.setdefault("state", {})[_IDENTITY_STATE_KEY] = user
+    return None
+
+
+def _request_user(request: Request) -> str | None:
+    """Kimlik modu kapalıyken ``None``; açıkken ara katmanın doğruladığı kullanıcı (yoksa 401)."""
+    if _identity_mode() == "off":
+        return None
+    user = (request.scope.get("state") or {}).get(_IDENTITY_STATE_KEY)
+    if not user:
+        raise APIError("IDENTITY_REQUIRED", "Kullanıcı kimliği gerekli.", 401)
+    return user
+
+
 class _LocalBoundary:
     """Pure ASGI guard for /v1/*; applies under `qit web` and direct Uvicorn alike."""
 
@@ -390,6 +454,10 @@ class _LocalBoundary:
         if root and path.startswith(root):
             path = path[len(root):]
         if scope["type"] == "http" and path.startswith("/v1/"):
+            identity = _identity_problem(scope)
+            if identity is not None:
+                await _error(*identity)(scope, receive, send)
+                return
             headers = Headers(scope=scope)
             scheme = scope.get("scheme", "http")
             problem = _boundary_problem(headers, scope["method"], scheme=scheme, scope=scope)
@@ -874,20 +942,23 @@ def _v2_valid(value: str | None) -> bool:
 
 
 def _v2_session(request: Request, *, create: bool = False) -> str | None:
-    """Yalnız sunucunun imzaladığı oturum belirtecini kabul eder.
+    """Yalnız sunucunun imzaladığı oturum belirtecini kabul eder; depo anahtarını döndürür.
 
     Tanınmayan, bozuk veya imzasız çerez yok sayılır (çerezsiz istekle aynı davranış): okuma yolları
     oturumsuz sonuç alır, ``create=True`` yolları yeni belirteç üretir ve çerezi bununla değiştirir.
-    İstemci tarafından seçilen bir kimlik asla kabul edilmez (oturum sabitleme).
+    İstemci tarafından seçilen bir kimlik asla kabul edilmez (oturum sabitleme). Kimlik modunda anahtar
+    ``kullanıcı + "\\0" + belirteç`` olur: başka kullanıcının çereziyle gelen istek farklı sahiptir.
     """
+    user = _request_user(request)
     value = request.cookies.get(_V2_COOKIE)
     if _v2_valid(value):
-        return value
-    return _v2_new_session() if create else None
+        return v2_session_key(value, user)
+    return v2_session_key(_v2_new_session(), user) if create else None
 
 
 def _v2_set_cookie(response: Response, request: Request, session: str) -> None:
-    response.set_cookie(_V2_COOKIE, session, httponly=True, samesite='strict',
+    # Depo anahtarındaki kullanıcı öneki çereze yazılmaz; çerez yalnız imzalı belirteci taşır.
+    response.set_cookie(_V2_COOKIE, session.rpartition('\0')[2], httponly=True, samesite='strict',
                         secure=_cookie_secure(request), path=_V2_COOKIE_PATH,
                         max_age=SESSION_TTL_SECONDS)
 

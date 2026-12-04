@@ -161,6 +161,10 @@ Nginx konfigürasyonu etkinleştirilmeden önce aşağıdaki iki kapı başarıy
 
 ### 3.2 Konfigürasyon Dosyasının Yerleştirilmesi ve Etkinleştirilmesi
 ```bash
+# QIT Nginx günlük dizini (yalnız root/adm okur) ve 30 günlük saklama kuralı (K2, #366)
+sudo install -d -o root -g adm -m 0750 /var/log/nginx/qit
+sudo install -o root -g root -m 0644 deploy/pilot/logrotate-qit-nginx /etc/logrotate.d/qit-nginx
+
 # Şablonu sites-available altına kopyala
 sudo cp deploy/pilot/nginx-qit-localhost.conf /etc/nginx/sites-available/qit-localhost.conf
 

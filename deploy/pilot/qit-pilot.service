@@ -12,10 +12,11 @@ StartLimitBurst=5
 Type=simple
 
 # ------------------------------------------------------------------------------
-# Yetkisiz Dedicated Servis Kullanıcısı ve Çalışma Alanı
+# Yetkisiz Dedicated Servis Kullanıcısı ve Nginx Grup İzinleri
+# - Group=www-data: Unix soketi (0660 qit:www-data) yalnız Nginx'e açılır.
 # ------------------------------------------------------------------------------
 User=qit
-Group=qit
+Group=www-data
 WorkingDirectory=/opt/qit
 
 # ------------------------------------------------------------------------------
@@ -24,11 +25,26 @@ WorkingDirectory=/opt/qit
 EnvironmentFile=/etc/qit/pilot.env
 
 # ------------------------------------------------------------------------------
-# Çalıştırma Komutu:
-# - Yalnızca 127.0.0.1 loopback dinlenir (dış ağa kesinlikle açılmaz).
-# - Tek Uvicorn worker zorunludur (küresel koordinatör olmadığı için çok worker yasaktır).
+# Çalıştırma Komutu (K2, #366; sahip kararı 4 Aralık 2026):
+# - Yalnız Unix domain socket dinlenir; TCP portu açılmaz. Kimlik başlığına (X-QIT-User)
+#   yalnız bu soketten gelen isteklerde güvenilir (QIT_IDENTITY_MODE=proxy, pilot.env).
+#   Yerel bir süreç TCP üzerinden kimlik taklidi yapamaz.
+# - Soket izinleri 0660 qit:www-data; dizin /run/qit 0750.
+# - Örnek başına tek Uvicorn worker zorunludur. HA iki örneği (qit-a.sock, qit-b.sock ve
+#   nginx `hash $remote_user consistent` yukarı akışı) K1 (#361) uygulamasıdır; o iş bu birimi
+#   örnek başına ayrı soket yoluyla ikiye böler.
 # ------------------------------------------------------------------------------
-ExecStart=/opt/qit/.venv/bin/python -m qit_solver web --host 127.0.0.1 --port 8000
+ExecStart=/opt/qit/.venv/bin/python -m qit_solver web --uds /run/qit/qit.sock --uds-perms 0660
+
+# ------------------------------------------------------------------------------
+# Dizin Seviyesinde İzolasyon ve UMask Koruması
+# - RuntimeDirectory=qit: /run/qit dizini otomatik oluşturulur.
+# - RuntimeDirectoryMode=0750: Yalnızca qit:www-data erişebilir; diğerleri engellenir.
+# - UMask=0027: Yeni oluşturulan dosya/soketlerin diğer kullanıcılara kapalı olmasını garanti eder.
+# ------------------------------------------------------------------------------
+RuntimeDirectory=qit
+RuntimeDirectoryMode=0750
+UMask=0027
 
 # ------------------------------------------------------------------------------
 # Kontrollü Yeniden Başlatma ve Süreç Yaşam Döngüsü

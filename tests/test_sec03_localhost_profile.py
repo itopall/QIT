@@ -143,8 +143,13 @@ def test_nginx_localhost_auth_limit_req_and_body_limits():
     assert "client_max_body_size 3M;" in content   # Production import
 
 
-def test_vpn_pilot_templates_unmodified():
-    """Senaryo 12: Mevcut kurumsal/VPN pilot şablonları ve servisleri değiştirilmemelidir."""
+def test_vpn_pilot_templates_present_and_on_unix_socket():
+    """Senaryo 12: Kurumsal/VPN pilot şablonları korunur.
+
+    K2 (#366) sahip kararıyla (4 Aralık 2026) üretim/pilot Uvicorn'u da yalnız Unix soketinde dinler;
+    bu test önceki "TCP 8000 korunur" beklentisinin yerini alır. Ayrıntılı denetim:
+    tests/test_k2_identity_isolation.py.
+    """
     vpn_conf = ROOT / "deploy/pilot/nginx-qit-pilot.conf"
     vpn_env = ROOT / "deploy/pilot/pilot.env.example"
     vpn_svc = ROOT / "deploy/pilot/qit-pilot.service"
@@ -154,10 +159,13 @@ def test_vpn_pilot_templates_unmodified():
     assert vpn_svc.is_file()
 
     vpn_content = vpn_conf.read_text(encoding="utf-8")
-    assert "server 127.0.0.1:8000" in vpn_content, "Corporate VPN template must retain TCP 8000 upstream"
+    assert "server unix:/run/qit/qit.sock" in vpn_content
+    assert "server_name pilot.example.internal;" in vpn_content
+    assert "8000" not in vpn_content
 
     svc_content = vpn_svc.read_text(encoding="utf-8")
-    assert "--host 127.0.0.1 --port 8000" in svc_content
+    assert "--uds /run/qit/qit.sock --uds-perms 0660" in svc_content
+    assert "--port 8000" not in svc_content
 
 
 def test_pilot_localhost_env_example_integrity():

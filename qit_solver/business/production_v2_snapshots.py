@@ -22,6 +22,31 @@ def canonical_bytes(problem: dict) -> bytes:
 # Sunucu tarafı oturum/kayıt ömrü; API çerezinin max_age değeri de bunu kullanır.
 SESSION_TTL_SECONDS = 1800
 
+# Kapasite (K2, #366; sahip kararı 4 Aralık 2026): örnek başına küresel 8 aktif kayıt; kimlik modunda
+# (QIT_IDENTITY_MODE=proxy) bir kullanıcı en çok 2 aktif kayıt tutabilir.
+MAX_ACTIVE_RECORDS = 8
+MAX_ACTIVE_PER_USER = 2
+# Yan tablolar (generation, editör epoch, mezar taşı) sorumlu (kullanıcı) başına 64 kayıtla sınırlıdır;
+# bir kullanıcının taşması yalnız kendi en eski kayıtlarını siler. Kimlik modu kapalıyken tüm oturumlar
+# tek ortak sorumludur (önceki 64'lük davranış). Mutlak tavan yalnız bellek korumasıdır.
+PER_PRINCIPAL_TABLE_LIMIT = 64
+TABLE_HARD_LIMIT = 4096
+
+
+def session_key(session: str, user: str | None) -> str:
+    """Depo anahtarı: kimlik modunda ``user + "\\0" + session``, aksi halde çerez belirtecinin kendisi.
+
+    Sahip ``sha256(anahtar)`` olduğundan başka kullanıcının çereziyle gelen istek farklı sahip üretir.
+    Kullanıcı adı ``^[a-z0-9._-]{1,64}$`` ile, çerez belirteci HMAC ile doğrulanır; ikisi de NUL içermez.
+    """
+    return session if user is None else f"{user}\0{session}"
+
+
+def principal(session: str) -> str | None:
+    """Anahtardaki kullanıcının özeti; kimlik modu kapalı anahtarlarda ``None`` (ortak sorumlu)."""
+    user, sep, _ = session.partition("\0")
+    return hashlib.sha256(user.encode()).hexdigest() if sep else None
+
 
 class SnapshotStore:
     def __init__(self, clock=time.monotonic):
@@ -32,14 +57,49 @@ class SnapshotStore:
         self.generations: OrderedDict[str, int] = OrderedDict()
         self.editor_epochs: OrderedDict[str, int] = OrderedDict()
         self.editor_operations: dict[str, dict[str, tuple[str, int]]] = {}
+        # sahip -> sorumlu özeti; generation/epoch tablolarında veya aktif kayıtta yaşayan sahipler için.
+        self.principals: dict[str, str | None] = {}
+
+    def _register(self, session: str) -> str:
+        owner = self.owner(session)
+        self.principals[owner] = principal(session)
+        return owner
+
+    def _forget(self, owner: str) -> None:
+        if owner not in self.active and owner not in self.generations and owner not in self.editor_epochs:
+            self.principals.pop(owner, None)
+
+    def _trim(self, table: OrderedDict, keep: str) -> None:
+        """Taşmada yalnız ``keep`` ile aynı sorumlunun en eski, aktif olmayan kaydını siler."""
+        mine = self.principals.get(keep)
+        same = [key for key in table if self.principals.get(key) == mine]
+        excess = len(same) - PER_PRINCIPAL_TABLE_LIMIT
+        victims = [key for key in same if key != keep and key not in self.active]
+        while excess > 0 and victims:
+            self._drop(table, victims.pop(0))
+            excess -= 1
+        if len(table) > TABLE_HARD_LIMIT:
+            victims = [key for key in table if key != keep and key not in self.active]
+            while len(table) > TABLE_HARD_LIMIT and victims:
+                self._drop(table, victims.pop(0))
+
+    def _drop(self, table: OrderedDict, key: str) -> None:
+        del table[key]
+        if table is self.editor_epochs:
+            self.editor_operations.pop(key, None)
+        self._forget(key)
 
     def _set_editor_epoch(self, owner: str, epoch: int) -> None:
         self.editor_epochs[owner] = epoch
         self.editor_epochs.move_to_end(owner)
-        while len(self.editor_epochs) > 64:
-            retired = next(key for key in self.editor_epochs if key not in self.active)
-            del self.editor_epochs[retired]
-            self.editor_operations.pop(retired, None)
+        self._trim(self.editor_epochs, owner)
+
+    def _check_capacity(self, who: str | None) -> None:
+        if who is not None and sum(1 for r in self.active.values()
+                                   if r["principal"] == who) >= MAX_ACTIVE_PER_USER:
+            raise SnapshotError("SNAPSHOT_USER_CAPACITY", 413)
+        if len(self.active) >= MAX_ACTIVE_RECORDS:
+            raise SnapshotError("SNAPSHOT_CAPACITY", 413)
 
     @staticmethod
     def owner(session: str) -> str:
@@ -49,9 +109,12 @@ class SnapshotStore:
         for key, prefix in (("preview_id", "PREVIEW"), ("approval_id", "APPROVAL"), ("edit_id", "EDIT")):
             if record.get(key):
                 state = "USED" if prefix == "PREVIEW" and status == "APPROVED" else status
-                self.tombstones[record[key]] = {"owner": record["owner"], "state": state,
-                                                "prefix": prefix, "at": self.clock()}
-        while len(self.tombstones) > 64:
+                self.tombstones[record[key]] = {"owner": record["owner"], "principal": record["principal"],
+                                                "state": state, "prefix": prefix, "at": self.clock()}
+        same = [key for key, item in self.tombstones.items() if item["principal"] == record["principal"]]
+        for key in same[:max(0, len(same) - PER_PRINCIPAL_TABLE_LIMIT)]:
+            del self.tombstones[key]
+        while len(self.tombstones) > TABLE_HARD_LIMIT:
             self.tombstones.popitem(last=False)
 
     def _clean(self) -> None:
@@ -60,19 +123,19 @@ class SnapshotStore:
             if now >= record["expires"]:
                 self._tombstone(record, "EXPIRED")
                 del self.active[owner]
+                self._forget(owner)
         for key, item in list(self.tombstones.items()):
             if now - item["at"] >= SESSION_TTL_SECONDS:
                 del self.tombstones[key]
 
     def invalidate(self, session: str) -> int:
-        owner = self.owner(session)
         with self.lock:
             self._clean()
+            owner = self._register(session)
             generation = self.generations.get(owner, 0) + 1
             self.generations[owner] = generation
             self.generations.move_to_end(owner)
-            while len(self.generations) > 64:
-                self.generations.popitem(last=False)
+            self._trim(self.generations, owner)
             if owner in self.active:
                 self._tombstone(self.active.pop(owner), "STALE")
             self._set_editor_epoch(owner, self.editor_epochs.get(owner, 0) + 1)
@@ -152,11 +215,13 @@ class SnapshotStore:
                     for op in old["scenario_operation_ids"]:
                         bound.setdefault(op, (old.get("approval_id") or "", epoch))
                 self._tombstone(self.active.pop(owner), "STALE")
-            elif len(self.active) >= 8:
-                raise SnapshotError("SNAPSHOT_CAPACITY", 413)
+            else:
+                self._check_capacity(principal(session))
+            self._register(session)
             next_epoch = epoch + 1
             self._set_editor_epoch(owner, next_epoch)
-            record = {"owner": owner, "editor": True, "tab_id": tab_id, "edit_id": secrets.token_urlsafe(32),
+            record = {"owner": owner, "principal": principal(session), "editor": True, "tab_id": tab_id,
+                      "edit_id": secrets.token_urlsafe(32),
                       "preview_id": None, "approval_id": None, "digest": hashlib.sha256(data).hexdigest(),
                       "data": data, "status": "EDITING", "expires": self.clock() + SESSION_TTL_SECONDS,
                       "last_seen_revision": -1, "in_flight": False,
@@ -218,10 +283,10 @@ class SnapshotStore:
                 raise SnapshotError("PREVIEW_STALE")
             if owner in self.active:
                 self._tombstone(self.active.pop(owner), "STALE")
-            if len(self.active) >= 8:
-                raise SnapshotError("SNAPSHOT_CAPACITY", 413)
+            self._check_capacity(principal(session))
+            self._register(session)
             digest = hashlib.sha256(data).hexdigest()
-            record = {"owner": owner, "preview_id": secrets.token_urlsafe(32),
+            record = {"owner": owner, "principal": principal(session), "preview_id": secrets.token_urlsafe(32),
                       "approval_id": None, "digest": digest, "data": data,
                       "status": "PREVIEWED", "expires": self.clock() + 300,
                       "baseline": None, "scenario": None, "scenario_operation_id": None,
