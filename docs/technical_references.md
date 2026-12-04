@@ -1,6 +1,6 @@
 # QIT Kalıcı Teknik Referans Sistemi (Technical References)
 
-Bu belge; yapay zekâ ajanları (**ChatGPT**, **Codex**, **Claude**, **Antigravity**) ve insan mühendisler için kuantum hesaplama, kuantum oyun kuramı ve hibrit optimizasyon alanlarında başvurulacak onaylanmış 6 harici teknik referans deposunun görev odaklı, güvenli, lisans uyumlu ve tutarlı kullanım kurallarını tanımlar.
+Bu belge; yapay zekâ ajanları (**Claude**, **Antigravity**, **Codex**) ve insan mühendisler için kuantum hesaplama, kuantum oyun kuramı ve hibrit optimizasyon alanlarında başvurulacak onaylanmış 6 harici teknik referans deposunun görev odaklı, güvenli, lisans uyumlu ve tutarlı kullanım kurallarını tanımlar.
 
 ---
 
@@ -115,12 +115,11 @@ Ajanlar aşağıdaki matrisi kullanarak üstlendikleri görev tipine göre **yal
 
 ---
 
-## 4. Çoklu Ajan Çalışma Protokolü (ChatGPT, Codex, Claude, Antigravity)
+## 4. Çoklu Ajan Çalışma Protokolü (Claude, Antigravity, Codex)
 
-1. **Ajan Rolü ve İnceleme:**
-   - **ChatGPT:** Mimari planlama, kapsam belirleme, koordinasyon ve inceleme rolünü yürütür; yalnızca ihtiyaç duyulan referansı görev tanımına ekler, gereksiz referans yüklemesi yapmaz.
-   - **Codex / Antigravity:** Uygulama sırasında seçilen referansın lisans sınırlarına ve dil kısıtlarına uyar; asla QIT ortamına kontrolsüz harici paket eklemez.
-   - **Claude:** Zorunlu bir koordinatör değildir; gerektiğinde dokümantasyon, analitik formülasyon, teorik karşılaştırma ve kavramsal tutarlılık incelemelerine katkı sağlayabilir.
+1. **Ajan Rolü ve İnceleme** (roller: `PROJECT_INSTRUCTIONS.md` §2):
+   - **Claude (koordinatör oturumu):** Mimari planlama, kapsam belirleme, koordinasyon ve inceleme rolünü yürütür; yalnızca ihtiyaç duyulan referansı görev tanımına ekler, gereksiz referans yüklemesi yapmaz.
+   - **Claude (yürütücü oturum) / Antigravity** *(Codex şimdilik askıda)*: Uygulama sırasında seçilen referansın lisans sınırlarına ve dil kısıtlarına uyar; asla QIT ortamına kontrolsüz harici paket eklemez.
 2. **Kayıt ve Doğrulama Kanıtı:**
    - Harici bir referanstan esinlenilen veya teorik olarak uyarlanan herhangi bir algoritma/model için ilgili dosya başlığında veya test dosyasında açıkça kaynak gösterilir.
    - Lisansı veya kaynak güvenilirliği doğrulanamayan hiçbir harici kod QIT deposuna dahil edilemez.

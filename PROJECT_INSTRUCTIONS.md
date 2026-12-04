@@ -1,6 +1,6 @@
 # QIT Proje Talimatları ve Ajan Çalışma İlkeleri (PROJECT_INSTRUCTIONS)
 
-Bu belge; ChatGPT, Codex, Claude, Antigravity ve insan mühendisler için projenin çalışma prensiplerini, ajan rollerini, çalışma alanı güvenlik kurallarını ve dokümantasyon öncelik hiyerarşisini tanımlayan kanonik talimat belgesidir.
+Bu belge; Claude, Antigravity, Codex ve insan mühendisler için projenin çalışma prensiplerini, ajan rollerini, çalışma alanı güvenlik kurallarını ve dokümantasyon öncelik hiyerarşisini tanımlayan kanonik talimat belgesidir.
 
 ---
 
@@ -28,14 +28,16 @@ Projeye katılan her yapay zekâ ajanı ve insan mühendis aşağıdaki rol sın
 | Rol | Temsilci | Temel Sorumluluklar | Sınırlar / Yasaklar |
 | :--- | :--- | :--- | :--- |
 | **Nihai Otorite** | **İnsan Operatör** | Kapsam onaylama, mimari onay, bütçe onayı ve `main` branch'e PR merge işlemi. | - |
-| **Koordinasyon & İnceleme** | **ChatGPT** | Görev kapsamı belirleme (scoping), GitHub issue açma, mimari inceleme, PR kod incelemesi (`ACCEPT`, `REWORK`, `BLOCKED`). | Doğrudan kod yazıp ana branch'e veya korunan ağaca commit/push yapmaz. |
-| **Uygulama & Doğrulama** | **Claude / Antigravity** *(Codex: 4 Aralık 2026'dan beri şimdilik askıda, #359)* | İzole git worktree içinde kodlama, test koşumu, kanıt toplama, dokümantasyon güncelleme ve taslak PR (Draft PR) açma. | Doğrudan `main`e push yapamaz; `gh pr merge` veya `--auto-merge` yapamaz. |
+| **Koordinasyon & İnceleme** | **Claude (koordinatör oturumu)** *(4 Aralık 2026'dan beri ChatGPT'nin yerine, #376)* | Görev kapsamı belirleme (scoping), GitHub issue açma, mimari inceleme, PR kod incelemesi (`ACCEPT`, `REWORK`, `BLOCKED`). | Yürütücü oturumdan ayrı bir oturumdur; kendi hazırladığı PR'a `ACCEPT` vermez. Doğrudan kod yazıp ana branch'e veya korunan ağaca commit/push yapmaz. |
+| **Uygulama & Doğrulama** | **Claude (yürütücü oturum) / Antigravity** *(Codex: 4 Aralık 2026'dan beri şimdilik askıda, #359)* | İzole git worktree içinde kodlama, test koşumu, kanıt toplama, dokümantasyon güncelleme ve taslak PR (Draft PR) açma. | Doğrudan `main`e push yapamaz; `gh pr merge` veya `--auto-merge` yapamaz. |
+
+Tarihsel rapor, test, kapı ve karar belgelerinde geçen "ChatGPT incelemesi", "ChatGPT koordinatörü" ve "ChatGPT Research Auditor" ifadeleri değiştirilmez; açık kapılarda bu roller koordinatör Claude oturumu olarak okunur.
 
 ---
 
 ## 3. Çalışma Alanı Güvenliği ve Korunan Ağaç Kuralı
 
-- **Korunan Çalışma Ağacı:** `/home/vest/QIT` dizini ana çalışma ağacıdır. Bu dizinde commit edilmemiş 26 git status satırı ve 1490 M3 araştırma kanıt dosyası bulunmaktadır.
+- **Korunan Çalışma Ağacı:** `/home/vest/QIT` dizini ana çalışma ağacıdır. Bu dizindeki yerel değişiklikler ve M3 araştırma kanıt dosyaları korunur.
 - **Kesinlikle Yasak Komutlar:** `/home/vest/QIT` ana ağacı üzerinde `git checkout`, `git switch`, `git reset`, `git clean`, `git stash`, `git pull` veya dosya silme/değiştirme işlemleri **kesinlikle yapılamaz**.
 - **İzole Worktree Zorunluluğu:** Bütün geliştirme, hata düzeltme ve dokümantasyon çalışmaları, `/home/vest/QIT-worktrees/<task-slug>` altında oluşturulan izole bir git worktree ve `task/<task-id>-<slug>` ya da `docs/<slug>` dalı üzerinde yürütülür.
 - **İş Bitimi:** İş tamamlandığında izole worktree'den GitHub'a dal push edilir, taslak PR açılır ve kullanıcı onayı beklenir.
