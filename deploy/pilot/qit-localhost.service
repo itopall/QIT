@@ -3,6 +3,10 @@ Description=QIT Solver Backend (Localhost Pilot Unix Socket)
 Documentation=https://github.com/itopall/QIT
 After=network.target
 
+# Çökme döngüsü sınırı: 300 sn içinde 5 başlatma denemesi aşılırsa birim `failed` olur.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
 [Service]
 Type=simple
 
@@ -57,6 +61,13 @@ SyslogIdentifier=qit-api
 LimitNOFILE=65536
 TasksMax=64
 MemoryMax=2G
+
+# OOM davranışı: tek çözücü çocuğun OOM'u birimi düşürmesin (varsayılan stop v2 oturumlarını siler).
+OOMPolicy=continue
+# Ana süreç OOM'da en son seçilsin; systemd negatif değeri yetki düşürmeden önce uygular.
+OOMScoreAdjust=-500
+# Çökmede çekirdek dökümü yazılmasın.
+LimitCORE=0
 
 # ------------------------------------------------------------------------------
 # Güvenlik Sertleştirmesi (Systemd Hardening Sandbox)

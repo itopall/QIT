@@ -10,6 +10,8 @@ import signal
 import sys
 import threading
 
+from qit_solver.oom_priority import prefer_oom_victim
+
 
 class ImportFailure(Exception):
     def __init__(self, code: str, status: int, issue: dict | None = None):
@@ -25,6 +27,7 @@ _active = False
 def _limits() -> None:
     resource.setrlimit(resource.RLIMIT_CPU, (5, 6))
     resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024,) * 2)
+    prefer_oom_victim()
 
 
 async def import_isolated(files: dict[str, tuple[str, bytes]]) -> dict:

@@ -9,6 +9,8 @@ import sys
 import threading
 from dataclasses import dataclass
 
+from qit_solver.oom_priority import prefer_oom_victim
+
 
 @dataclass(frozen=True)
 class ExecutionConfig:
@@ -58,6 +60,7 @@ def _memory_limit(memory_mb: int) -> None:
     import resource
     limit = memory_mb * 1024 * 1024
     resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    prefer_oom_victim()
 
 
 async def _stop(proc: asyncio.subprocess.Process) -> None:
