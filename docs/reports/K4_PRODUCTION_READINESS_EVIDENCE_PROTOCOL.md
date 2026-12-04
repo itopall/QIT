@@ -23,7 +23,7 @@
 | D8 | Gerçek veriyle yük/UAT izni | **SAHİP KARARI BEKLİYOR** | Varsayılan: yalnız sentetik/anonim; gerçek veri iddiası kurulmaz (§3) |
 | D9 | Test sunucusu: üretim makinesinin kendisi mi, eş makine mi | **SAHİP KARARI BEKLİYOR** | Her iki durumda §8 ortam eşitliği zorunlu |
 | D10 | UAT katılımcıları ve "imza" biçimi (GitHub yorumu yeter mi) | **SAHİP KARARI BEKLİYOR** | Öneri: ≥ 3 kişi (≥ 2 gerçek son kullanıcı), imza = katılımcının kendi hesabıyla #372 yorumu |
-| D11 | Örnek başına `MAX_ACTIVE` 2 ile 3 iki ayrı koşuyla karşılaştırılsın mı | **SAHİP KARARI BEKLİYOR** | D7 ile örnek başına 2 seçildi (toplam 4). Eski soru (tek süreçte 3/4) 2 örnek kararıyla geçersizleşti; evet ise iki ayrı `run_id` ve iki ayrı eşik dosyası |
+| D11 | Örnek başına `MAX_ACTIVE` 2 ile 3 iki ayrı koşuyla karşılaştırılsın mı | **verildi: hayır (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Tek koşu, örnek başına 2 (toplam 4). S2'de `503 solver_busy` oranı `s2_503_ratio_max`'ı aşarsa hüküm `REWORK` olur; 3 yalnız yeni sahip kararı, yeni eşik dosyası ve yeni `run_id` ile denenir. Bu kural sonuç görülmeden önce yazılmıştır |
 | D12 | S7(b) bilinçli cgroup OOM provası test sunucusunda kabul mü | **SAHİP KARARI BEKLİYOR** | `s7b_required` boş → S7 `INCONCLUSIVE`; "hayır" ise `false` + denetim belgesine sapma kaydı |
 | D13 | `INCONCLUSIVE` durumunda aynı mühürle yeniden koşuya önceden izin | **SAHİP KARARI BEKLİYOR** | Öneri: yalnız eksik ölçüm aracı/erişim kaynaklıysa, yeni `run_id` ile, önceki koşu `failed_runs/` altında kalarak |
 | D14 | Ham günlüklerin yeri (depoda redakte mi, yalnız arşivde mi) | **SAHİP KARARI BEKLİYOR** | Öneri: depoda redakte özet + SHA; ham hâli `/home/vest/qit_archives/` altında `.tar.zst` |
@@ -119,7 +119,7 @@ Eşikler `docs/reports/k4/thresholds.draft.json` dosyasındadır. K1'e (ve K2/sa
 
 | Eşik | Taslak değeri | Kaynak |
 |---|---|---|
-| `max_active` | 2 (örnek başına) | D7 (#361); D11 evet ise ikinci koşu 3 |
+| `max_active` | 2 (örnek başına) | D7 (#361); D11: tek koşu |
 | `solver_timeout_s` | _boş_ | K1; öneri 30 |
 | `solve_time_limit_s` | _boş_ | K1; öneri 20 |
 | `s4_reject_statuses` | _boş_ | K2 (#366) kabul ölçütü |
