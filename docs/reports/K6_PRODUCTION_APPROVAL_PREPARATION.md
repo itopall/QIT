@@ -18,16 +18,16 @@ K6 aşağıdaki kapıların **hepsi** kapanmadan karar aşamasına geçemez (#36
 
 | Kapı | Kayıt | 4 Aralık 2026 durumu | K6'ya verdiği girdi |
 | --- | --- | --- | --- |
-| K1 boyutlandırma | Issue #361 (açık); PR #365 (açık, taslak değil) | Kod düzeltmesi incelemede | Kullanıcı, eşzamanlılık, bellek/süre sayıları (§4) |
-| K2 bireysel kimlik ve veri ayrımı | Issue #366 (açık); açık PR yok | Alt oturumda çalışılıyor [V] | Bireysel Basic Auth, kullanıcılar arası izolasyon |
-| K3 işletim asgarisi | Issue #364 (açık); PR #368 (açık, taslak) | Kod düzeltmesi taslakta | Sağlık denetimi, alarm, rollback prosedürü |
-| K4 yük, ağ UAT'ı, rollback provası | Issue #372 (açık); açık PR yok | Protokol taslağı ve araçlar alt oturumda hazırlanıyor [V] | Üç kanıt paketi (§2) |
-| K5a üretim dış denetimi | Issue #367 (açık); PR #371 (açık, taslak) | Hazırlık belgeleri taslak PR'da: `docs/reports/K5_PRODUCTION_THREAT_MODEL.md`, `docs/reports/K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` | Denetim raporu (§2) |
-| K5b M3/WP7 A1 tam kapanış | Issue #367 (açık); PR #371 (açık, taslak) | Sahip kararı: **tam kapanış ön koşul**; tanım **A1 düzeyi** (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor; §2.6, §8 S11) | A1 insan karar kaydı + kapanış kanıtı |
+| K1 boyutlandırma | Issue #361 (açık); PR #365 merge edildi (`37c3591`) | LLM olay döngüsü düzeltmesi `main`'de; HA, `num_workers` tavanı, DEC kaydı açık | Kullanıcı, eşzamanlılık, bellek/süre sayıları (§4) |
+| K2 bireysel kimlik ve veri ayrımı | Issue #366 (açık); PR #373 merge edildi (`3dc0894`) | Çerez sertleştirmesi `main`'de; kimlik başlığı, Unix soketi, kullanıcı başına kota açık | Bireysel Basic Auth, kullanıcılar arası izolasyon |
+| K3 işletim asgarisi | Issue #364 (açık); PR #368 merge edildi (`f4c1ea5`) | OOM ve yeniden başlatma sınırları `main`'de; `/ready`, alarm, günlük, rollback açık | Sağlık denetimi, alarm, rollback prosedürü |
+| K4 yük, ağ UAT'ı, rollback provası | Issue #372 (açık); PR #374 merge edildi (`abf5b7d`) | Protokol taslağı ve araçlar `main`'de; protokol **mühürlenmedi** (`DRAFT — NOT SEALED`) | Üç kanıt paketi (§2) |
+| K5a üretim dış denetimi | Issue #367 (açık); PR #371 merge edildi (`2394d64`) | Hazırlık belgeleri `main`'de: `docs/reports/K5_PRODUCTION_THREAT_MODEL.md`, `docs/reports/K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md`; denetçi seçimi açık | Denetim raporu (§2) |
+| K5b M3/WP7 A1 tam kapanış | Issue #367 (açık); PR #371 merge edildi (`2394d64`) | Sahip kararı: **tam kapanış ön koşul**; tanım **A1 düzeyi** (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor; §2.6, §8 S11) | A1 insan karar kaydı + kapanış kanıtı |
 
 Notlar:
 
-- [D] Durumlar 4 Aralık 2026'da `gh issue view` / `gh pr view` / `gh pr list` ile yeniden kontrol edildi. #361, #364, #366, #372 issue'dur, PR değildir. Kod değişiklikleri PR #365 (K1) ve PR #368 (K3) içindedir; K2 (#366) ve K4 (#372) için açık PR yok.
+- [D] Durumlar 4 Aralık 2026'da `gh pr view --json state,mergeCommit` ile yeniden kontrol edildi. #361, #364, #366, #367, #372 issue'dur, PR değildir. Bu turun PR'ları (#365, #368, #370, #371, #373, #374) merge edildi; birleşik `origin/main` `0ad2c67` üzerinde CI hızlı paketi yerelde geçti (3281 geçti, 1 atlandı). Issue'lar bilerek açık: her kapının sahip kararı bekleyen kalemleri var.
 - [D] K4 artık Issue #372 ile izleniyor. K4 kanıtları üretilmeden K6'nın kanıt satırları doldurulamaz.
 - [D] Sahip kararları (#369 gövdesi ve başlatan oturumun aktarımı): A1 tam kapanış ön koşul; LLM üretimde açık; HA gerekli (düzey bekliyor); pilot 10 kullanıcı. Bu kararların sahibin kendi kaydı olarak nerede durduğu §8 S2'de açık soru.
 
