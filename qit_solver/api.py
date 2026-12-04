@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import ipaddress
 import json
 import logging
@@ -39,7 +40,7 @@ from qit_solver.business.import_files import ImportError as WorkforceImportError
 from qit_solver.business.production_import import import_production, template_bytes as production_template_bytes
 from qit_solver.business.production_v2 import BODY_LIMIT, FILE_LIMIT, HEADERS as V2_HEADERS, V2Error, template_bytes_v2
 from qit_solver.business.production_v2_execution import ImportFailure, import_isolated
-from qit_solver.business.production_v2_snapshots import SnapshotError, canonical_bytes, store as v2_store
+from qit_solver.business.production_v2_snapshots import SESSION_TTL_SECONDS, SnapshotError, canonical_bytes, store as v2_store
 from qit_solver.business.production_editor import EditorError, manual_problem, preview_problem
 from qit_solver.business.p2a_ingestion import (
     ALL_TABLES as P2A_ALL_TABLES,
@@ -848,9 +849,47 @@ def _v2_exception(exc: SnapshotError) -> APIError:
     return APIError(exc.code, exc.code, exc.status)
 
 
+_V2_COOKIE = 'qit_production_v2'
+_V2_COOKIE_PATH = '/v1/business/production'
+# Süreç başına rastgele imza anahtarı: yeniden başlatmada oturumlar zaten kaybolur (bellek içi depo),
+# bu yüzden anahtarın kalıcı olması gerekmez. Çok işçili dağıtım bu tasarımı desteklemez (pilot tek işçilidir).
+_V2_COOKIE_KEY = secrets.token_bytes(32)
+
+
+def _v2_mac(session_id: str) -> str:
+    return hmac.new(_V2_COOKIE_KEY, session_id.encode(), hashlib.sha256).hexdigest()
+
+
+def _v2_new_session() -> str:
+    """Sunucunun ürettiği oturum belirteci: ``<kimlik>.<HMAC>``. Çerez değeri ve sahip girdisi bunun kendisidir."""
+    session_id = secrets.token_urlsafe(32)
+    return f'{session_id}.{_v2_mac(session_id)}'
+
+
+def _v2_valid(value: str | None) -> bool:
+    if not isinstance(value, str) or value.count('.') != 1:
+        return False
+    session_id, mac = value.split('.', 1)
+    return bool(session_id) and hmac.compare_digest(_v2_mac(session_id), mac)
+
+
 def _v2_session(request: Request, *, create: bool = False) -> str | None:
-    session = request.cookies.get('qit_production_v2')
-    return session or (secrets.token_urlsafe(32) if create else None)
+    """Yalnız sunucunun imzaladığı oturum belirtecini kabul eder.
+
+    Tanınmayan, bozuk veya imzasız çerez yok sayılır (çerezsiz istekle aynı davranış): okuma yolları
+    oturumsuz sonuç alır, ``create=True`` yolları yeni belirteç üretir ve çerezi bununla değiştirir.
+    İstemci tarafından seçilen bir kimlik asla kabul edilmez (oturum sabitleme).
+    """
+    value = request.cookies.get(_V2_COOKIE)
+    if _v2_valid(value):
+        return value
+    return _v2_new_session() if create else None
+
+
+def _v2_set_cookie(response: Response, request: Request, session: str) -> None:
+    response.set_cookie(_V2_COOKIE, session, httponly=True, samesite='strict',
+                        secure=_cookie_secure(request), path=_V2_COOKIE_PATH,
+                        max_age=SESSION_TTL_SECONDS)
 
 
 def _v2_origin(request: Request) -> None:
@@ -960,8 +999,7 @@ async def production_editor_start(request: Request) -> JSONResponse:
     except SnapshotError as exc:
         raise _v2_exception(exc) from exc
     response = JSONResponse(result)
-    response.set_cookie('qit_production_v2', session, httponly=True, samesite='strict',
-                        secure=_cookie_secure(request), path='/v1/business/production', max_age=3600)
+    _v2_set_cookie(response, request, session)
     return response
 
 
@@ -1045,8 +1083,7 @@ async def production_v2_preview(request: Request) -> JSONResponse:
         result = await import_isolated(files)
         saved = v2_store.create(session, result['canonical_problem'], generation=generation)
         response = JSONResponse({**result, **saved})
-        response.set_cookie('qit_production_v2', session, httponly=True, samesite='strict',
-                            secure=_cookie_secure(request), path='/v1/business/production', max_age=3600)
+        _v2_set_cookie(response, request, session)
         return response
     except V2Error as exc:
         return _v2_error(exc.code, exc.issue, exc.status)
@@ -1086,8 +1123,7 @@ async def production_v2_invalidate(request: Request) -> JSONResponse:
         result['session_epoch'] = next_epoch
     response = JSONResponse(result)
     if not existing:
-        response.set_cookie('qit_production_v2', session, httponly=True, samesite='strict',
-                            secure=_cookie_secure(request), path='/v1/business/production', max_age=3600)
+        _v2_set_cookie(response, request, session)
     return response
 
 
@@ -1097,12 +1133,18 @@ async def production_v2_approve(request: Request) -> JSONResponse:
     body = await _v2_json(request, {'preview_id', 'canonical_sha256', 'session_epoch'})
     if not isinstance(body.get('preview_id'), str) or not isinstance(body.get('canonical_sha256'), str):
         raise APIError('INVALID_REQUEST', 'Kimlik ve özet gerekli.', 400)
+    session = _v2_session(request)
     try:
-        return JSONResponse(v2_store.approve(_v2_session(request), body['preview_id'], body['canonical_sha256'],
-                                             tab_id=request.headers.get('x-qit-tab-id'),
-                                             epoch=_editor_epoch(body) if 'session_epoch' in body else None))
+        result = v2_store.approve(session, body['preview_id'], body['canonical_sha256'],
+                                  tab_id=request.headers.get('x-qit-tab-id'),
+                                  epoch=_editor_epoch(body) if 'session_epoch' in body else None)
     except SnapshotError as exc:
         raise _v2_exception(exc) from exc
+    response = JSONResponse(result)
+    # approve kaydın ömrünü onay anından +TTL uzatır; çerez de aynı değerle yenilenir ki
+    # tarayıcı çerezi kayıttan önce silip decision/solve|export çağrılarını OWNER_MISMATCH'e düşürmesin.
+    _v2_set_cookie(response, request, session)
+    return response
 
 
 async def _v2_decision(request: Request, kind: str) -> JSONResponse:

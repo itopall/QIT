@@ -19,6 +19,10 @@ def canonical_bytes(problem: dict) -> bytes:
                       separators=(",", ":"), allow_nan=False).encode("utf-8")
 
 
+# Sunucu tarafı oturum/kayıt ömrü; API çerezinin max_age değeri de bunu kullanır.
+SESSION_TTL_SECONDS = 1800
+
+
 class SnapshotStore:
     def __init__(self, clock=time.monotonic):
         self.clock = clock
@@ -57,7 +61,7 @@ class SnapshotStore:
                 self._tombstone(record, "EXPIRED")
                 del self.active[owner]
         for key, item in list(self.tombstones.items()):
-            if now - item["at"] >= 1800:
+            if now - item["at"] >= SESSION_TTL_SECONDS:
                 del self.tombstones[key]
 
     def invalidate(self, session: str) -> int:
@@ -154,13 +158,13 @@ class SnapshotStore:
             self._set_editor_epoch(owner, next_epoch)
             record = {"owner": owner, "editor": True, "tab_id": tab_id, "edit_id": secrets.token_urlsafe(32),
                       "preview_id": None, "approval_id": None, "digest": hashlib.sha256(data).hexdigest(),
-                      "data": data, "status": "EDITING", "expires": self.clock() + 1800,
+                      "data": data, "status": "EDITING", "expires": self.clock() + SESSION_TTL_SECONDS,
                       "last_seen_revision": -1, "in_flight": False,
                       "baseline": None, "scenario": None, "scenario_operation_id": None,
                       "scenario_operation_ids": set()}
             self.active[owner] = record
             return {"edit_id": record["edit_id"], "source_sha256": record["digest"],
-                    "source_canonical": source, "session_epoch": next_epoch, "expires_in_seconds": 1800}
+                    "source_canonical": source, "session_epoch": next_epoch, "expires_in_seconds": SESSION_TTL_SECONDS}
 
     def editor_reserve(self, session: str | None, edit_id: str, tab_id: str, epoch: int, revision: int) -> dict:
         with self.lock:
@@ -228,10 +232,10 @@ class SnapshotStore:
 
     def _find(self, session: str | None, identity: str, prefix: str) -> dict:
         self._clean()
-        if not session:
-            raise SnapshotError(prefix + "_OWNER_MISMATCH")
-        owner = self.owner(session)
-        record = self.active.get(owner)
+        # Oturumsuz (çerezsiz/geçersiz imzalı) çağıran hiçbir kaydın sahibi değildir: kayıt başkasındaysa
+        # OWNER_MISMATCH, hiçbir yerde yoksa (ör. sunucu yeniden başladı) NOT_FOUND döner.
+        owner = self.owner(session) if session else None
+        record = self.active.get(owner) if owner else None
         if record and record.get(prefix.lower() + "_id") == identity:
             return record
         tomb = self.tombstones.get(identity)
@@ -256,9 +260,9 @@ class SnapshotStore:
             self._tombstone(record, "APPROVED")
             record["approval_id"] = secrets.token_urlsafe(32)
             record["status"] = "APPROVED"
-            record["expires"] = self.clock() + 1800
+            record["expires"] = self.clock() + SESSION_TTL_SECONDS
             result = {"approval_id": record["approval_id"], "canonical_sha256": record["digest"],
-                      "expires_in_seconds": 1800}
+                      "expires_in_seconds": SESSION_TTL_SECONDS}
             if record.get("editor"):
                 self._set_editor_epoch(record["owner"], epoch + 1)
                 result["session_epoch"] = epoch + 1
