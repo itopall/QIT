@@ -20,7 +20,7 @@
 | D5 | LLM yorumlama | verildi | **Açık** (S11 koşulur) |
 | D6 | Kullanıcı davranış modeli: kişi başına saatte çözüm, düşünme süresi, tepe saatte eşzamanlı "Çöz" oranı, iki tip arasındaki oran, LLM kullanım oranı | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | §2 önerisi olduğu gibi kabul: döngü başına 1 çözüm, düşünme süresi 60–180 s, tip oranı 50/50, LLM %20, tepe yükünde 10 kullanıcının hepsi aynı anda aktif. Değerler ajan tahminidir [V]; gerçek kullanım verisi yoktur, iddia bu modelle sınırlıdır |
 | D7 | HA düzeyi ve hedef RTO, kabul edilen oturum kaybı | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | süreç arızası; tek makinede 2 ayrı Uvicorn örneği (ayrı systemd birimi, ayrı `127.0.0.1` portu); nginx yapışkan yönlendirme `hash $remote_user consistent`; oturum imza anahtarı süreç başına; örnek başına `QIT_HTTP_SOLVER_MAX_ACTIVE=2` (toplam 4); RTO ≤ 30 s; çöken örnekteki oturumların kaybı kabul. Makine arızası kapsam dışı. `s10_rto_s` = 30. RTO ölçütü: örnek `kill -9` ile öldürüldükten sonra yeni bir çözüm isteğinin 30 s içinde başarılı olması. `s10_expected_lost_sessions_max` boş: değer, S10'da öldürülen örnekte açık olan oturum sayısına bağlıdır ve iş yükü planıyla birlikte mühürde belirlenir |
-| D8 | Gerçek veriyle yük/UAT izni | **SAHİP KARARI BEKLİYOR** | Varsayılan: yalnız sentetik/anonim; gerçek veri iddiası kurulmaz (§3) |
+| D8 | Gerçek veriyle yük/UAT izni | **verildi: hayır (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Yük testi ve UAT yalnız sentetik/anonim veriyle; gerçek veri iddiası kurulmaz (§3). Üretim çizelgeleme tarafında 500 × 100 örnek olmadığı için o tipte iddia 120 × 8 ile sınırlıdır (§2) |
 | D9 | Test sunucusu: üretim makinesinin kendisi mi, eş makine mi | **SAHİP KARARI BEKLİYOR** | Her iki durumda §8 ortam eşitliği zorunlu |
 | D10 | UAT katılımcıları ve "imza" biçimi (GitHub yorumu yeter mi) | **SAHİP KARARI BEKLİYOR** | Öneri: ≥ 3 kişi (≥ 2 gerçek son kullanıcı), imza = katılımcının kendi hesabıyla #372 yorumu |
 | D11 | Örnek başına `MAX_ACTIVE` 2 ile 3 iki ayrı koşuyla karşılaştırılsın mı | **verildi: hayır (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Tek koşu, örnek başına 2 (toplam 4). S2'de `503 solver_busy` oranı `s2_503_ratio_max`'ı aşarsa hüküm `REWORK` olur; 3 yalnız yeni sahip kararı, yeni eşik dosyası ve yeni `run_id` ile denenir. Bu kural sonuç görülmeden önce yazılmıştır |
@@ -71,7 +71,7 @@ Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
 
 | Eksen | Değer |
 |---|---|
-| Veri kaynağı | `synthetic` / anonim (D8 aksini söylemedikçe). Sunucu, nginx, TLS, VPN ve HTTP yığını gerçektir. |
+| Veri kaynağı | `synthetic` / anonim (D8: gerçek veri yok). Sunucu, nginx, TLS, VPN ve HTTP yığını gerçektir. |
 | Döngü | `open` (eşikler koşudan önce sabit) |
 | `sealed` | Hedef: evet (§11). Bu taslak: **hayır**. |
 
