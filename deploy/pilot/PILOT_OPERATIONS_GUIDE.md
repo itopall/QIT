@@ -113,7 +113,7 @@ Her pilot kullanıcısının kendi hesabı vardır; QIT oturum verisini bu kulla
 
 **Politika (sahip kararı, 4 Aralık 2026):**
 - **Parolayı yönetici üretir**; kullanıcı seçmez. En az **12 karakter**, rastgele üretilir (ör. `openssl rand -base64 18`).
-- Parola **bcrypt maliyet 12** ile saklanır: `htpasswd -B -C 12`. MD5/SHA (`-m`, `-s`) ve düz metin kullanılmaz.
+- Parola **bcrypt maliyet 10** ile saklanır: `htpasswd -B -C 10` (sahip kararı, 4 Aralık 2026; `-C 12` istek başına gecikme yüzünden bırakıldı, bkz. §4.3). MD5/SHA (`-m`, `-s`) ve düz metin kullanılmaz.
 - **Hesap paylaşımı yasaktır.** Her kişi yalnız kendi hesabını kullanır; ortak/rol hesabı açılmaz.
 - Kullanıcı adı yalnız küçük harf, rakam, `.`, `_`, `-` içerir ve en çok 64 karakterdir (`^[a-z0-9._-]{1,64}$`). Bu kalıbın dışındaki adla gelen istekleri uygulama `400 IDENTITY_INVALID` ile reddeder.
 - **Kullanıcı adları yeniden kullanılmaz** (bkz. Bölüm 7). Hesap açılışı tarih, açan ve kullanıcıyla hesap yaşam döngüsü kaydına yazılır.
@@ -121,11 +121,11 @@ Her pilot kullanıcısının kendi hesabı vardır; QIT oturum verisini bu kulla
 
 ```bash
 # İlk kullanıcı için dosyayı oluştur (-c) ve kullanıcıyı ekle (parola istemde girilir)
-sudo htpasswd -c -B -C 12 /etc/nginx/qit_pilot.htpasswd pilot_user1
+sudo htpasswd -c -B -C 10 /etc/nginx/qit_pilot.htpasswd pilot_user1
 
 # Kalan pilot kullanıcılarını ekle (dosyayı ezmeden; -c YALNIZ ilk kullanıcıda)
-sudo htpasswd -B -C 12 /etc/nginx/qit_pilot.htpasswd pilot_user2
-sudo htpasswd -B -C 12 /etc/nginx/qit_pilot.htpasswd pilot_user3
+sudo htpasswd -B -C 10 /etc/nginx/qit_pilot.htpasswd pilot_user2
+sudo htpasswd -B -C 10 /etc/nginx/qit_pilot.htpasswd pilot_user3
 
 # Dosya izinlerini kısıtla (yalnızca root ve www-data okuyabilmeli)
 sudo chown root:www-data /etc/nginx/qit_pilot.htpasswd
@@ -134,7 +134,7 @@ sudo chmod 640 /etc/nginx/qit_pilot.htpasswd
 
 ### 4.3 Kaba Kuvvet Koruması
 - Nginx `limit_req` (pilot: 5 istek/sn, patlama 10; istemci IP'si başına) **server düzeyindedir** ve hatalı parolalı istekleri de sınırlar: `limit_req` preaccess aşamasında, `auth_basic` access aşamasında çalışır; sınırı aşan deneme `429` alır. Location bloklarına `limit_req` veya `auth_basic off` yazılmaz (şablon testi `tests/test_k2_identity_isolation.py` bunu korur).
-- **bcrypt maliyetinin etkisi (yerel ölçüm, 4 Aralık 2026; nginx 1.18, tek worker):** Nginx Basic Auth doğrulamasını önbelleğe almaz; her istek (statik dosyalar dahil) parolayı yeniden doğrular. `-C 12` ile doğrulama istek başına ~210 ms worker CPU'su sürdü (`-C 4` ile ~2 ms) ve o sürede worker başka isteğe dönmedi: 10 paralel geçerli istek 2,1 s'de bitti. Aynı ölçümde `-C 12` ile 40 paralel hatalı deneme hiç `429` almadı, çünkü worker başına işlenebilen hız (~4–5 istek/sn) sınırın altında kaldı; `-C 4` kullanıcısıyla aynı deneme 11 `401` + 29 `429` verdi (sınırın 401'lere uygulandığının kanıtı). Sayfa yükü ve K4 gecikme ölçümleri bu maliyeti içerir.
+- **bcrypt maliyetinin etkisi (yerel ölçüm, 4 Aralık 2026; nginx 1.18, tek worker):** Nginx Basic Auth doğrulamasını önbelleğe almaz; her istek (statik dosyalar dahil) parolayı yeniden doğrular ve doğrulama süresince worker başka isteğe dönmez. `-C 10` ile doğrulama istek başına ~55 ms sürdü (`-C 4` ile ~2 ms); 10 paralel geçerli istek 0,54 s'de bitti. 40 paralel hatalı denemede `-C 10` kullanıcısı 14 `401` + 26 `429`, `-C 4` kullanıcısı 11 `401` + 29 `429` aldı: hız sınırı 401'lere uygulanır ve `-C 10` ile devreye girer. (Karşılaştırma: `-C 12` ile istek başına ~210 ms, 10 paralel istek 2,1 s sürdü ve worker hızı ~4–5 istek/sn'de kaldığı için hiç `429` oluşmadı; bu yüzden maliyet 10'a indirildi.) Sayfa yükü ve K4 gecikme ölçümleri bu maliyeti içerir.
 - **fail2ban kurulmaz:** pilot VPN arkasındadır; ortak çıkış IP'si yüzünden tek bir kişinin hatası tüm kullanıcıları kilitleyebilir.
 - **Alarm (belge notu, K3 #364):** Kısa sürede çok sayıda `401` yanıtı, erişim günlüğünden izlenecek bir alarm kuralı olarak K3 alarm listesine eklenecektir; pencere ve eşik K3'te belirlenir. Bu PR alarmı kurmaz; kural K3 uygulamasında tanımlanır.
 
