@@ -101,6 +101,7 @@ Supported Scheduling objectives:
 - `min_makespan`: Minimum maximum completion time ($\max C_j$).
 - `min_total_tardiness`: Minimum total tardiness ($\sum \max(0, C_j - d_j)$).
 - `min_weighted_tardiness`: Minimum priority-weighted tardiness ($\sum w_j \max(0, C_j - d_j)$) using `priority_weights`.
+- `min_tardy_jobs` (aliases `tardy_jobs`, `min_late_jobs`): Minimum number of tardy jobs ($\sum [C_j > d_j]$), lexicographically followed by minimum total tardiness among plans with that count. Every job needs a due date (fail-closed). The exact solver enumerates both stages, so its proof covers both. CP-SAT solves two stages within one `time_limit`: `proven_optimality_status` and `best_objective_bound` refer to the tardy-job count only, and the result metadata states the tie-breaker separately (`tie_breaker_status`: `PROVEN_OPTIMAL`, `FEASIBLE`, `NOT_IMPROVED_TIME_LIMIT` or `NOT_RUN_TIME_LIMIT`; `proven_optimality_scope`: `tardy_jobs_count_and_total_tardiness`, `tardy_jobs_count_only` or `none`). Weighted tardy-job count and Adaptive LNS are not supported.
 
 Advanced Scheduling capabilities (Milestone P3 & P4):
 - **Multi-Operation Routing (P3/S3):** Linear and branching job routes (`operations`, `dependencies`/`precedences`, `routes`) with strict DAG cycle detection.

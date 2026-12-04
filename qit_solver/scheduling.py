@@ -781,7 +781,40 @@ def normalize_scheduling_objective(objective: Optional[str]) -> str:
         return "min_total_tardiness"
     if cleaned in ("min_weighted_tardiness", "weighted_tardiness", "minimize_weighted_tardiness"):
         return "min_weighted_tardiness"
+    if cleaned in ("min_tardy_jobs", "tardy_jobs", "min_late_jobs", "minimize_tardy_jobs"):
+        return "min_tardy_jobs"
     return cleaned
+
+
+# Objectives that read due dates; every job must have one (fail-closed).
+DUE_DATE_OBJECTIVES: Tuple[str, ...] = ("min_total_tardiness", "min_weighted_tardiness", "min_tardy_jobs")
+SUPPORTED_SCHEDULING_OBJECTIVES: Tuple[str, ...] = ("makespan",) + DUE_DATE_OBJECTIVES
+# min_tardy_jobs is lexicographic: first the number of tardy jobs, then total tardiness as tie-breaker.
+TARDY_JOBS_TIE_BREAKER = "total_tardiness"
+
+
+def tardy_jobs_optimality_scope(primary_proven: bool, tie_breaker_proven: bool) -> Dict[str, str]:
+    """What a min_tardy_jobs optimality claim covers, given which lexicographic stages were proven."""
+    if primary_proven and tie_breaker_proven:
+        return {
+            "proven_optimality_scope": "tardy_jobs_count_and_total_tardiness",
+            "proven_optimality_scope_tr": (
+                "Kanıtlanan optimumluk her iki aşamayı kapsar: geciken iş sayısı en azdır ve bu sayıyı veren "
+                "planlar arasında toplam gecikme en azdır."
+            ),
+        }
+    if primary_proven:
+        return {
+            "proven_optimality_scope": "tardy_jobs_count_only",
+            "proven_optimality_scope_tr": (
+                "Kanıtlanan optimumluk yalnız geciken iş sayısını kapsar. Eşitlik bozucu (toplam gecikme) "
+                "için optimumluk kanıtlanmamıştır."
+            ),
+        }
+    return {
+        "proven_optimality_scope": "none",
+        "proven_optimality_scope_tr": "Geciken iş sayısı için optimumluk kanıtlanmamıştır.",
+    }
 
 
 @dataclass(frozen=True)
@@ -852,11 +885,11 @@ def validate_scheduling_candidate(
 
     raw_objective = objective or getattr(candidate, "objective_name", "makespan") or "makespan"
     eff_objective = normalize_scheduling_objective(raw_objective)
-    if eff_objective not in ("makespan", "min_total_tardiness", "min_weighted_tardiness"):
+    if eff_objective not in SUPPORTED_SCHEDULING_OBJECTIVES:
         errors.append(f"Unsupported scheduling objective: {raw_objective!r}")
 
     # Check objective contract: tardiness objectives require due dates for all jobs
-    if eff_objective in ("min_total_tardiness", "min_weighted_tardiness"):
+    if eff_objective in DUE_DATE_OBJECTIVES:
         if p.due_dates is None or set(p.jobs) - set(p.due_dates):
             missing_dd = sorted(set(p.jobs) - set(p.due_dates or {}))
             errors.append(f"Tardiness objective ({eff_objective}) requires due dates for all jobs; missing: {missing_dd}")
@@ -1078,6 +1111,9 @@ def validate_scheduling_candidate(
         recalculated_objective = total_tardiness
     elif eff_objective == "min_weighted_tardiness":
         recalculated_objective = weighted_tardiness
+    elif eff_objective == "min_tardy_jobs":
+        # Recounted from job completions and due dates; never taken from the candidate.
+        recalculated_objective = tardy_jobs_count
     else:
         recalculated_objective = None
 
@@ -1151,9 +1187,9 @@ def solve_scheduling_exact(
     objective: str = "makespan",
 ) -> SchedulingCandidate:
     eff_obj = normalize_scheduling_objective(objective)
-    if eff_obj not in ("makespan", "min_total_tardiness", "min_weighted_tardiness"):
+    if eff_obj not in SUPPORTED_SCHEDULING_OBJECTIVES:
         raise SolverExecutionError(f"Unsupported scheduling objective: {objective!r}")
-    if eff_obj in ("min_total_tardiness", "min_weighted_tardiness"):
+    if eff_obj in DUE_DATE_OBJECTIVES:
         if p.due_dates is None or set(p.jobs) - set(p.due_dates):
             missing = sorted(set(p.jobs) - set(p.due_dates or {}))
             raise ProblemValidationError(f"Scheduling tardiness objective requires due dates for all jobs; missing: {missing}")
@@ -1167,13 +1203,31 @@ def solve_scheduling_exact(
     windows = {m: _windows(p.machine_calendars[m]) for m in p.machines} if p.machine_calendars is not None else None
     budget = [0]
 
-    def eval_schedule(schedule: List[ScheduledJob]) -> float:
+    def eval_schedule(schedule: List[ScheduledJob]) -> Tuple[float, ...]:
+        """Comparable objective key; its first element is the reported objective value."""
+        zero = 0 if p.machine_calendars is not None else 0.0
         if eff_obj == "makespan":
-            return max(x.completion_time for x in schedule)
+            return (max(x.completion_time for x in schedule),)
         elif eff_obj == "min_total_tardiness":
-            return sum(max(0 if p.machine_calendars is not None else 0.0, x.completion_time - p.due_dates[x.job_id]) for x in schedule)
+            return (sum(max(zero, x.completion_time - p.due_dates[x.job_id]) for x in schedule),)
+        elif eff_obj == "min_tardy_jobs":
+            # Lexicographic: tardy job count first, total tardiness breaks ties.
+            tardiness = [max(zero, x.completion_time - p.due_dates[x.job_id]) for x in schedule]
+            return (sum(1 for t in tardiness if t > 0), sum(tardiness))
         else:
-            return sum(p.priority_weight(x.job_id) * max(0 if p.machine_calendars is not None else 0.0, x.completion_time - p.due_dates[x.job_id]) for x in schedule)
+            return (sum(p.priority_weight(x.job_id) * max(zero, x.completion_time - p.due_dates[x.job_id]) for x in schedule),)
+
+    def tie_breaker_metadata() -> Dict[str, Any]:
+        # Exhaustive enumeration over the lexicographic key proves both stages.
+        if eff_obj != "min_tardy_jobs" or best_key is None:
+            return {}
+        return {
+            "lexicographic_objectives": ["tardy_jobs_count", TARDY_JOBS_TIE_BREAKER],
+            "tie_breaker_objective": TARDY_JOBS_TIE_BREAKER,
+            "tie_breaker_value": best_key[0][1],
+            "tie_breaker_status": "PROVEN_OPTIMAL",
+            **tardy_jobs_optimality_scope(True, True),
+        }
 
     if windows is not None:
         def calendar_visit(
@@ -1236,9 +1290,10 @@ def solve_scheduling_exact(
                 "window_accesses": budget[0],
                 "search_complete": True,
                 "objective_name": eff_obj,
+                **tie_breaker_metadata(),
             },
             objective_name=eff_obj,
-            reported_objective=best_key[0],
+            reported_objective=best_key[0][0],
         )
 
     def visit(remaining: frozenset[str], order: List[Tuple[str, str]]) -> None:
@@ -1268,9 +1323,10 @@ def solve_scheduling_exact(
             "schedules_evaluated": leaves,
             "safety_bound": EXACT_SAFETY_BOUND,
             "objective_name": eff_obj,
+            **tie_breaker_metadata(),
         },
         objective_name=eff_obj,
-        reported_objective=best_key[0] if best_key is not None else None,
+        reported_objective=best_key[0][0] if best_key is not None else None,
     )
 
 
@@ -1326,10 +1382,10 @@ def solve_scheduling_cp_sat(
     cfg = dict(config or {})
     raw_objective = cfg.get("objective", "makespan")
     eff_obj = normalize_scheduling_objective(raw_objective)
-    if eff_obj not in ("makespan", "min_total_tardiness", "min_weighted_tardiness"):
+    if eff_obj not in SUPPORTED_SCHEDULING_OBJECTIVES:
         raise SolverExecutionError(f"Unsupported scheduling objective: {raw_objective!r}")
 
-    if eff_obj in ("min_total_tardiness", "min_weighted_tardiness"):
+    if eff_obj in DUE_DATE_OBJECTIVES:
         if p.due_dates is None or set(p.jobs) - set(p.due_dates):
             missing = sorted(set(p.jobs) - set(p.due_dates or {}))
             raise ProblemValidationError(
@@ -1370,6 +1426,9 @@ def solve_scheduling_cp_sat(
     time_scale = 1
     weight_scale = 1
     ops = p.get_operations()
+    # Filled by the due-date objectives; min_tardy_jobs uses both for its two lexicographic stages.
+    tardiness_vars: Dict[str, Any] = {}
+    late_vars: Dict[str, Any] = {}
 
     if p.machine_calendars is not None:
         horizon = p.horizon
@@ -1567,7 +1626,17 @@ def solve_scheduling_cp_sat(
                 t_var = model.NewIntVar(0, horizon, f"tardiness_{j}")
                 model.AddMaxEquality(t_var, [diff_var, zero_const])
                 tardiness_terms.append(scaled_weights[j] * t_var)
-            model.Minimize(sum(tardiness_terms))
+                tardiness_vars[j] = t_var
+                if eff_obj == "min_tardy_jobs":
+                    # Integer time: late_j <=> C_j > d_j <=> C_j >= d_j + 1.
+                    late = model.NewBoolVar(f"late_{j}")
+                    model.Add(job_completion_vars[j] <= d_j).OnlyEnforceIf(late.Not())
+                    model.Add(job_completion_vars[j] >= d_j + 1).OnlyEnforceIf(late)
+                    late_vars[j] = late
+            if eff_obj == "min_tardy_jobs":
+                model.Minimize(sum(late_vars.values()))
+            else:
+                model.Minimize(sum(tardiness_terms))
 
     else:
         all_times = [op.release_time if op.release_time is not None else p.release(op.job_id) for op in ops]
@@ -1729,15 +1798,51 @@ def solve_scheduling_cp_sat(
                 t_var = model.NewIntVar(0, upper_bound, f"tardiness_{j}")
                 model.AddMaxEquality(t_var, [diff_var, zero_const])
                 tardiness_terms.append(scaled_weights[j] * t_var)
-            model.Minimize(sum(tardiness_terms))
+                tardiness_vars[j] = t_var
+                if eff_obj == "min_tardy_jobs":
+                    # Integer time: late_j <=> C_j > d_j <=> C_j >= d_j + 1.
+                    late = model.NewBoolVar(f"late_{j}")
+                    model.Add(job_completion_vars[j] <= d_j).OnlyEnforceIf(late.Not())
+                    model.Add(job_completion_vars[j] >= d_j + 1).OnlyEnforceIf(late)
+                    late_vars[j] = late
+            if eff_obj == "min_tardy_jobs":
+                model.Minimize(sum(late_vars.values()))
+            else:
+                model.Minimize(sum(tardiness_terms))
 
-    solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = time_limit
-    solver.parameters.random_seed = seed
-    solver.parameters.num_workers = num_workers
+    def new_solver(limit: float) -> Any:
+        s = cp_model.CpSolver()
+        s.parameters.max_time_in_seconds = limit
+        s.parameters.random_seed = seed
+        s.parameters.num_workers = num_workers
+        return s
 
+    solver = new_solver(time_limit)
     t0 = time.perf_counter()
     status = solver.Solve(model)
+    primary_bound_raw = solver.BestObjectiveBound() if status in (cp_model.OPTIMAL, cp_model.FEASIBLE) else None
+    tie_breaker_status = None
+    if eff_obj == "min_tardy_jobs" and status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        # Stage 2 (tie-breaker): keep the tardy count at most the stage-1 value and minimize total
+        # tardiness within the remaining time budget. The stage-1 status and bound stay the proof basis.
+        stage1_count = int(round(solver.ObjectiveValue()))
+        remaining = time_limit - (time.perf_counter() - t0)
+        if remaining > 0.05:
+            hint_vars = (list(assigned.values()) + list(job_start_vars.values()) + list(job_end_vars.values())
+                         + list(job_completion_vars.values()) + list(late_vars.values()) + list(tardiness_vars.values()))
+            for v in hint_vars:
+                model.AddHint(v, solver.Value(v))
+            model.Add(sum(late_vars.values()) <= stage1_count)
+            model.Minimize(sum(tardiness_vars.values()))
+            stage2 = new_solver(remaining)
+            status2 = stage2.Solve(model)
+            if status2 in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+                solver = stage2
+                tie_breaker_status = "PROVEN_OPTIMAL" if status2 == cp_model.OPTIMAL else "FEASIBLE"
+            else:
+                tie_breaker_status = "NOT_IMPROVED_TIME_LIMIT"
+        else:
+            tie_breaker_status = "NOT_RUN_TIME_LIMIT"
     wall_clock = time.perf_counter() - t0
 
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
@@ -1797,7 +1902,8 @@ def solve_scheduling_cp_sat(
             scheduled_jobs.sort(key=lambda x: (x.start_time, x.completion_time, x.machine_id, x.job_id, x.operation_id or ""))
         makespan_val = max((x.completion_time for x in scheduled_jobs), default=0.0)
         raw_obj = solver.ObjectiveValue()
-        total_divisor = time_scale * weight_scale
+        # The tardy-job count is unitless; the time-based objectives are scaled back to input units.
+        total_divisor = 1 if eff_obj == "min_tardy_jobs" else time_scale * weight_scale
 
         job_completions: Dict[str, float] = {}
         for j in p.jobs:
@@ -1812,12 +1918,19 @@ def solve_scheduling_cp_sat(
             calc_tard = sum(max(0 if p.machine_calendars is not None else 0.0, job_completions.get(j, 0.0) - p.due_dates[j]) for j in p.jobs if p.due_dates and j in p.due_dates)
             reported_makespan = makespan_val
             reported_objective = int(calc_tard) if p.machine_calendars is not None else float(calc_tard)
+        elif eff_obj == "min_tardy_jobs":
+            zero = 0 if p.machine_calendars is not None else 0.0
+            job_tard = {j: max(zero, job_completions.get(j, 0.0) - p.due_dates[j]) for j in p.jobs}
+            reported_makespan = makespan_val
+            reported_objective = sum(1 for t in job_tard.values() if t > 0)
+            tie_breaker_value = int(sum(job_tard.values())) if p.machine_calendars is not None else float(sum(job_tard.values()))
         else:
             calc_wt = sum(p.priority_weight(j) * max(0 if p.machine_calendars is not None else 0.0, job_completions.get(j, 0.0) - p.due_dates[j]) for j in p.jobs if p.due_dates and j in p.due_dates)
             reported_makespan = makespan_val
             reported_objective = int(calc_wt) if p.machine_calendars is not None else float(calc_wt)
 
-        raw_bound = solver.BestObjectiveBound()
+        # For min_tardy_jobs the bound is the stage-1 (tardy count) bound, never the tie-breaker's.
+        raw_bound = primary_bound_raw
         best_bound = float(raw_bound) / total_divisor
 
         is_optimal = (status == cp_model.OPTIMAL)
@@ -1843,6 +1956,15 @@ def solve_scheduling_cp_sat(
             "objective_name": eff_obj,
             "reported_makespan": makespan_val,
         }
+        if eff_obj == "min_tardy_jobs":
+            metadata.update({
+                "lexicographic_objectives": ["tardy_jobs_count", TARDY_JOBS_TIE_BREAKER],
+                "primary_objective_status": "PROVEN_OPTIMAL" if is_optimal else "FEASIBLE",
+                "tie_breaker_objective": TARDY_JOBS_TIE_BREAKER,
+                "tie_breaker_value": tie_breaker_value,
+                "tie_breaker_status": tie_breaker_status,
+                **tardy_jobs_optimality_scope(is_optimal, is_optimal and tie_breaker_status == "PROVEN_OPTIMAL"),
+            })
         candidate = SchedulingCandidate(
             scheduled_jobs=scheduled_jobs,
             solver_id=CP_SAT_SOLVER_ID,
