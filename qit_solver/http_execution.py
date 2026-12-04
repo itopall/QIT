@@ -10,6 +10,7 @@ import threading
 from dataclasses import dataclass
 
 from qit_solver.oom_priority import prefer_oom_victim
+from qit_solver.subprocess_env import child_environment
 
 
 @dataclass(frozen=True)
@@ -95,7 +96,7 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
         raise ExecutionFailure("busy")
     proc = None
     try:
-        env = os.environ.copy()
+        env = child_environment()
         worktree_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         current_pp = env.get("PYTHONPATH", "")
         env["PYTHONPATH"] = f"{worktree_root}:{current_pp}" if current_pp else worktree_root
