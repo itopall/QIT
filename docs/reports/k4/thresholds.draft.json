@@ -17,7 +17,7 @@
   "s4_reject_statuses": null,
   "s5_import_busy_codes": ["IMPORT_BUSY"],
   "s6_grace_s": 2,
-  "s7b_required": null,
+  "s7b_required": true,
   "s9_child_vmhwm_kib_max": 393216,
   "s9_accept_result_statuses": ["VALID"],
   "s9_problem_types": ["production_scheduling", "constrained_resource_allocation"],
