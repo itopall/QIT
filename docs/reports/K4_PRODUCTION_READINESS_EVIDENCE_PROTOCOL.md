@@ -25,7 +25,7 @@
 | D10 | UAT katılımcıları ve "imza" biçimi (GitHub yorumu yeter mi) | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | ≥ 3 kişi (≥ 2 gerçek son kullanıcı). İmza: (a) GitHub erişimi olan katılımcı kendi hesabıyla #372 yorumu; (b) erişimi olmayan katılımcı adı ve tarihiyle doldurduğu sonuç dosyasını proje sahibine teslim eder, sahip dosyanın SHA-256'sıyla #372'ye kendi yorumunu yazar, ham dosya arşive girer. Ajan hiçbir katılımcı adına imza atmaz. Katılımcı adları sonra belirlenir |
 | D11 | Örnek başına `MAX_ACTIVE` 2 ile 3 iki ayrı koşuyla karşılaştırılsın mı | **verildi: hayır (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Tek koşu, örnek başına 2 (toplam 4). S2'de `503 solver_busy` oranı `s2_503_ratio_max`'ı aşarsa hüküm `REWORK` olur; 3 yalnız yeni sahip kararı, yeni eşik dosyası ve yeni `run_id` ile denenir. Bu kural sonuç görülmeden önce yazılmıştır |
 | D12 | S7(b) bilinçli cgroup OOM provası test sunucusunda kabul mü | **verildi: evet (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | `s7b_required` = `true`. Prova canlıya geçmeden önce yapılır; ardından `MemoryMax` drop-in kaldırılır ve birimin `MemoryMax=2G` değerine döndüğü (`systemctl show -p MemoryMax`) kayda geçer |
-| D13 | `INCONCLUSIVE` durumunda aynı mühürle yeniden koşuya önceden izin | **SAHİP KARARI BEKLİYOR** | Öneri: yalnız eksik ölçüm aracı/erişim kaynaklıysa, yeni `run_id` ile, önceki koşu `failed_runs/` altında kalarak |
+| D13 | `INCONCLUSIVE` durumunda aynı mühürle yeniden koşuya önceden izin | **verildi: koşullu evet (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Koşullar §7'de |
 | D14 | Ham günlüklerin yeri (depoda redakte mi, yalnız arşivde mi) | **SAHİP KARARI BEKLİYOR** | Öneri: depoda redakte özet + SHA; ham hâli `/home/vest/qit_archives/` altında `.tar.zst` |
 | D15 | Çalıştırma | **ayrı ve açık onay** | Mühürden sonra, §9 kapısıyla |
 
@@ -159,7 +159,13 @@ Mühürde dosyanın kendisi dondurulur; `analyze_k4.py` çıktısı eşik dosyas
 
 - S0 `PASS` değilse S1–S11 koşulmaz (`NOT_RUN`).
 - Beklenmeyen 5xx, çökme, servis yeniden başlaması veya ana süreç kaybı: operatör senaryoyu durdurur, `manual_stop` kaydeder → `FAIL`; sonraki senaryolara ancak sistem boşta ve `oom_kill` = 0 iken geçilir.
-- Yeniden koşu yoktur; D13 izin verirse yalnız `INCONCLUSIVE` senaryo, yeni `run_id` ile, önceki koşu `reports/k4/failed_runs/<run_id>/` altında kalarak.
+- Yeniden koşu (D13) yalnız şu koşulların hepsiyle yapılır:
+  1. Yalnız `INCONCLUSIVE` senaryo yeniden koşulur; `FAIL` asla yeniden koşulmaz (`FAIL` → `REWORK`).
+  2. Neden yalnız ölçüm aracı veya erişimdir (örnekleyici, ağ/VPN, eksik operatör olgusu); sistem davranışından doğan belirsizlik sayılmaz.
+  3. Neden, yeniden koşudan **önce** #372'ye yazılır.
+  4. Aynı mühür: eşik dosyası, iş yükü planları ve test edilen SHA değişmez.
+  5. Yeni `run_id`; önceki koşu `reports/k4/failed_runs/<run_id>/` altında silinmeden kalır.
+  6. Senaryo başına en çok 2 yeniden koşu; sonra da `INCONCLUSIVE` ise K4 `INCONCLUSIVE` kalır ve karar proje sahibinindir.
 - Hiçbir kayıt veya senaryo dışlanmaz; aykırı değer temizliği yapılmaz.
 - Koşu sırasında sunucuda başka ağır iş çalışmaz; yük istemcisi sunucuda değil, VPN arkasındaki ayrı makinededir.
 - Kanıt dizini (`--out-dir`) var ise koşu başlamaz; `derived/` çıktısı ezilmez.
