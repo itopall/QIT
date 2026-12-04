@@ -1,6 +1,9 @@
 # Runtime dependencies for the current MVP. The local quantum path is imported
 # by the public package, so Qiskit and Aer are required even for core imports.
 fastapi>=0.141,<1
+# Not a direct dependency: fastapi 0.162.x requires it. 1.46.0 changed get_logger() and fastapi 0.162.5's
+# built-in telemetry fails every request with TypeError (#383). Revisit once fastapi supports 1.46.
+opentelemetry-api<1.46
 uvicorn>=0.52,<1
 qiskit>=2.5,<3
 qiskit-aer>=0.17,<1
