@@ -28,8 +28,8 @@ Projeye katılan her yapay zekâ ajanı ve insan mühendis aşağıdaki rol sın
 | Rol | Temsilci | Temel Sorumluluklar | Sınırlar / Yasaklar |
 | :--- | :--- | :--- | :--- |
 | **Nihai Otorite** | **İnsan Operatör** | Kapsam onaylama, mimari onay, bütçe onayı ve `main` branch'e PR merge işlemi. | - |
-| **Koordinasyon & İnceleme** | **ChatGPT** *(Claude: analitik inceleme desteği)* | Görev kapsamı belirleme (scoping), GitHub issue açma, mimari inceleme, PR kod incelemesi (`ACCEPT`, `REWORK`, `BLOCKED`). Claude zorunlu bir koordinatör değildir; gerektiğinde analitik ve teorik tutarlık denetimine katkı sağlar. | Doğrudan kod yazıp ana branch'e veya korunan ağaca commit/push yapmaz. |
-| **Uygulama & Doğrulama** | **Antigravity / Codex** | İzole git worktree içinde kodlama, test koşumu, kanıt toplama, dokümantasyon güncelleme ve taslak PR (Draft PR) açma. | Doğrudan `main`e push yapamaz; `gh pr merge` veya `--auto-merge` yapamaz. |
+| **Koordinasyon & İnceleme** | **ChatGPT** | Görev kapsamı belirleme (scoping), GitHub issue açma, mimari inceleme, PR kod incelemesi (`ACCEPT`, `REWORK`, `BLOCKED`). | Doğrudan kod yazıp ana branch'e veya korunan ağaca commit/push yapmaz. |
+| **Uygulama & Doğrulama** | **Claude / Antigravity** *(Codex: 4 Aralık 2026'dan beri şimdilik askıda, #359)* | İzole git worktree içinde kodlama, test koşumu, kanıt toplama, dokümantasyon güncelleme ve taslak PR (Draft PR) açma. | Doğrudan `main`e push yapamaz; `gh pr merge` veya `--auto-merge` yapamaz. |
 
 ---
 
