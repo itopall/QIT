@@ -1,0 +1,192 @@
+# K5 — Bağımsız Dış Denetim Hazırlığı ve Ön Kaydı (K5a üretim + K5b M3/WP7 A1)
+
+**Belge Kimliği:** `docs/reports/K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md`
+**Statü:** `DRAFT_PREREGISTRATION` — öneri; bu belgenin merge edilmesi hiçbir kapıyı açmaz veya kapatmaz, denetçi atamaz, A1 statüsünü değiştirmez.
+**Tarih:** 2026-12-04
+**Bağlı kayıtlar:** #357 (üretim hazırlığı, K1–K7), #367 (K5), #361 (K1), #366 (K2), #364 (K3), PR #365.
+**Kanıt tabanı:** `origin/main` `f10af4d`. Tüm `yol:satır` atıfları bu commit üzerinde `git show origin/main:<yol>` ile kontrol edildi.
+**Hazırlayan:** Claude (yürütücü ajan). Yapay zekâ çıktısıdır; denetim yerine geçmez (`docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md:190`, `:244`).
+**Eş belge:** [`K5_PRODUCTION_THREAT_MODEL.md`](K5_PRODUCTION_THREAT_MODEL.md).
+
+İşaretler: **[D]** doğrulandı (atıflı); **[V]** varsayım; **`SAHİP KARARI BEKLİYOR`** insan operatörün (proje sahibi) vereceği karar — ajan doldurmaz, tahmin etmez.
+
+---
+
+## 0. Karar durumu özeti
+
+| # | Konu | Durum | Kaynak |
+|---|---|---|---|
+| SK-0 | A1 üretime ön koşul, **tam kapanış** gerekir | Sahip kararı verildi (4 Aralık 2026, sohbette) — #357'ye sahibin kendisi henüz yazmadı | #367 gövdesi "Bağlam" |
+| SK-1 | K5a ve K5b'nin ikisi de K6'yı engeller | Sahip kararı verildi (aynı kaynak) | #367 gövdesi "Yapılacak" |
+| SK-2 | LLM sağlayıcısı (`/v1/interpret`) üretimde açık kalır | Sahip kararı verildi | #357 |
+| SK-3 | Yüksek erişilebilirlik gerekli | Verildi; **düzey: SAHİP KARARI BEKLİYOR** | #357, #361 |
+| SK-4 | Pilot 10 kullanıcı; iki problem tipi (üretim çizelgeleme, kaynak atama) | Verildi | #357 |
+| SK-5 … SK-15 | Bkz. §7 | **SAHİP KARARI BEKLİYOR** | — |
+
+## 1. Kapsam: K5a ve K5b
+
+### 1.1 K5a — Üretim servisi dış güvenlik denetimi
+
+- **Hedef:** QIT Solver MVP HTTP servisi ve dağıtım yapılandırması, **K1–K3 değişiklikleri birleştikten sonra dondurulacak SHA**'da (§6).
+- **Girdi:** Tehdit modeli ([`K5_PRODUCTION_THREAT_MODEL.md`](K5_PRODUCTION_THREAT_MODEL.md)), `deploy/pilot/*`, `qit_solver/` kaynak kodu, K4 kanıtları (yük, UAT, rollback).
+- **Asgari sorular (denetçi gerekçeli yanıtlar):**
+  1. Tehdit modelindeki güven sınırları (S1–S5) ve saldırgan profilleri (A1–A4) eksiksiz mi; eksik varlık veya sınır var mı?
+  2. T-01 … T-12 için mevcut kontroller yeterli mi; "kalan risk" satırları doğru sınıflanmış mı?
+  3. Kullanıcılar arası veri ayrımı (K2 #366 sonrası) kimlikli kötü niyetli kullanıcıya karşı yeterli mi?
+  4. LLM veri çıkışı ve istem enjeksiyonu kontrolleri (T-08, T-09) yeterli mi?
+  5. Seçilen HA modeli (K1 kararı sonrası) yeni hangi tehditleri ekliyor (tehdit modeli §7)?
+  6. Yöntem: tasarım ve yapılandırma incelemesi + kaynak kod incelemesi; **uygulamalı sızma testi: SAHİP KARARI BEKLİYOR** (§7, SK-8).
+- **Kapsam dışı:** M3/WP7 araştırma çalışma zamanı (K5b'ye aittir); çekirdek sıfır-gün, donanım yan kanalı; VPN altyapısının kendisi [V: VPN sahibi kurumsa ayrı denetlenebilir].
+
+### 1.2 K5b — M3/WP7 A1 güvenlik mimarisi denetimi
+
+- **Hedef:** A1 karar paketi (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md`, statü `PENDING_INDEPENDENT_AUDIT_AND_HUMAN_APPROVAL`, `docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:4`) ve ekleri; 13 bulgu `A1-F-001` – `A1-F-013` (3 CRITICAL, 9 HIGH, 1 MEDIUM; `docs/m3/WP7_A1_FINDINGS_REGISTER.md:33-45`) [D].
+- **Mevcut şablon:** Bulgu başına `ADEQUATE` / `INADEQUATE` / `CONDITIONAL` (`docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md:160-178`); genel `RECOMMEND_APPROVAL` / `RECOMMEND_REWORK` / `RECOMMEND_REJECTION` (`:184-187`); bağımsızlık beyanı (`:130-158`); rapor kabul ölçütleri (`:180-190`) [D].
+- **Başlangıç:** K5b, K1–K3'ü beklemez; hemen başlayabilir (#367 gövdesi, Risk 1). A1 paketi bugün dondurulabilir (§6).
+- **Kapsam dışı:** H4.2 normatif önerileri QAOA–klasik hipotezine aittir (`docs/m3/G_M3_4A_H42_DECISION_CLARIFICATION_01.md:40-41`); pakete girmez. M3 kurtarma yasakları (DEC-0023, NORM-02/06, A5) pilot rollback'iyle (K3) karıştırılmaz. `DEC-0025` yerel hassas girdisi açılmaz ve pakete girmez (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:16`).
+
+### 1.3 K6 ile ilişki
+
+**Sahip kararı (SK-1):** K5a **ve** K5b, K6'yı (üretim onayı ve DEC kaydı) engeller. K6 kaydı her iki raporun SHA-256'sını taşır (#367 kabul ölçütü).
+
+## 2. A1 "tam kapanış" tanımı — öneri (`SAHİP ONAYI BEKLİYOR`)
+
+**Statü:** Aşağıdaki tanım ajan önerisidir; proje sahibi onaylayana veya değiştirene kadar bağlayıcı değildir. #367 sorusu 1a.
+
+A1, ancak aşağıdaki **dört koşulun tamamı** sağlandığında üretim kapısı (K6) için "tam kapanmış" sayılır:
+
+| # | Koşul | Kanıt |
+|---|---|---|
+| C1 | 13 bulgunun (`A1-F-001` – `A1-F-013`) **her biri** bağımsız denetçi tarafından `ADEQUATE` olarak değerlendirilmiştir. | İmzalı denetçi raporu, §3.4 formu doldurulmuş |
+| C2 | 35 test (`NS-01–25`, `OB-01–10`) **koşulmuş ve kanıtlıdır**: her test için koşu kaydı, ortam, SHA, sonuç ve ham çıktının SHA-256'sı; 35/35 `PASS`. | K4 kanıt standardında koşu paketi |
+| C3 | Denetçinin genel tavsiyesi `RECOMMEND_APPROVAL`'dır. | İmzalı rapor |
+| C4 | İnsan operatör A1 karar kaydını doldurmuştur (`docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md` §4) ve A1 statüsü yalnız bu kayıtla değişmiştir. | Karar kaydı + commit SHA |
+
+**Tam kapanış sayılmayanlar:** herhangi bir bulguda `CONDITIONAL` veya `INADEQUATE`; genel `RECOMMEND_REWORK` veya `RECOMMEND_REJECTION`; 35 testten herhangi biri `NOT_RUN`, `BLOCKED`, `FAIL` veya kanıtsız; insan karar kaydının yokluğu; yapay zekâ incelemesi.
+
+> [!WARNING]
+> **C2 ile A1 aşama tanımı arasında çelişki var — sahip kararı gerekir.** Depodaki M3/WP7 planına göre 35 test "A1 aşamasında koşturulamaz" (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:15`); tam `PASS` koşulu A4 aşamasına bırakılmıştır (`docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md:69`) ve aşamalar katı sıralıdır, her biri ayrı insan onayı ister (`:17-18`; `docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:13`). A1'in en iyi sonucu yalnız A2 sentetik ortamını yetkilendirir (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:388-391`). Dolayısıyla C2'yi içeren bir "tam kapanış", üretimi **A2 → A3 → A4 aşamalarının tamamlanmasına**, yani M3/WP7 çalışma zamanının uygulanmasına bağlar. Bu, K6 takviminin belirleyicisi olur [D: belge zinciri; süre tahmini yapılmadı].
+> Sahibin seçmesi gereken (**SAHİP KARARI BEKLİYOR**, §7 SK-5):
+> - **(i)** C2 olduğu gibi kalır: üretim, A4 sonunda 35/35 `PASS`'a bağlanır.
+> - **(ii)** C2, A1 aşamasının kendi tanımına göre okunur (denetçi test planlarının yeterliliğini `ADEQUATE` bulur; koşu A4'e kalır) ve üretim kapısı C1, C3, C4 ile kapanır.
+> - **(iii)** Başka bir tanım.
+> Ajan bu belgede (i)'yi #367'deki öneri metnine sadık kalmak için yazmıştır; seçim sahibindir.
+
+**A1 statüsünün kaydı:** A1 statüsü yalnız insan karar kaydıyla değişir (ör. `A1_ACCEPTED_A2_NOT_AUTHORIZED`; #367 kabul ölçütü). Gerekçe DEC-0034'e yazılır; A1'in üretime neden ön koşul olduğu metni **SAHİP KARARI BEKLİYOR** (#367 sorusu 1b; §7 SK-6).
+
+## 3. A1 reddi veya uzun `REWORK` durumunda üretim kapısı
+
+**Statü: SAHİP KARARI BEKLİYOR** (#367 sorusu 1a, ikinci yarı; §7 SK-7). Bu ön kayıt, karar verilmeden önce yazılır ki sonuç görüldükten sonra kural değiştirilmesin.
+
+Sahibin doldurması için boş kayıt (ajan seçenek işaretlemez):
+
+| Durum | Üretim kapısına etkisi | Süre sınırı / yeniden değerlendirme tarihi | Karar veren |
+|---|---|---|---|
+| `RECOMMEND_REJECTION` | `SAHİP KARARI BEKLİYOR` | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
+| `RECOMMEND_REWORK`, süre ≤ ___ | `SAHİP KARARI BEKLİYOR` | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
+| `RECOMMEND_REWORK`, süre > ___ | `SAHİP KARARI BEKLİYOR` | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
+| Bulgu düzeyinde `CONDITIONAL` (genel `APPROVAL` ile) | Tam kapanış sayılmaz (§2) | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
+
+Bilgi notu [D]: #367 analizine göre A1 üretim servisinin değil M3/WP7 çalışma zamanının tasarım kapısıdır ve `qit_solver` o koda bağlı değildir; bu not kararı yönlendirmez, yalnız kayda geçer.
+
+## 4. K5a bağımsızlık ve rapor kabul ölçütü — öneri
+
+**Statü:** A1 ölçütünden (`docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md:130-158`, `:180-190`) uyarlanmış ajan önerisi; **onay: SAHİP KARARI BEKLİYOR** (#367 sorusu 4; §7 SK-9).
+
+1. **Rol ayrımı:** Denetçi QIT kodunun, dağıtım yapılandırmasının veya bu tehdit modelinin tasarımında, geliştirilmesinde veya yazımında rol almamıştır.
+2. **Çıkar çatışması beyanı:** A1 §3.3 şablonu, "M3/WP7 A1 Güvenlik Mimarisi Karar Paketi" yerine "QIT Solver üretim servisi (K5a)" ifadesiyle doldurulur; incelenen commit SHA'sı §6'da dondurulan SHA ile aynıdır.
+3. **Kimlik ve imza:** Kurumsal antetli rapor veya doğrulanabilir PGP/SSH imzası; yetkili baş denetçinin tarihli imzası.
+4. **Kapsam tamlığı:** Tehdit modelindeki T-01 … T-12 ve §7 (HA) satırlarının her biri değerlendirilir; §1.1'deki asgari sorular gerekçeyle yanıtlanır. Tehdit modelinin dışında bulunan bulgular ayrıca listelenir.
+5. **Net hüküm:** Genel tavsiye `RECOMMEND_APPROVAL` / `RECOMMEND_REWORK` / `RECOMMEND_REJECTION` değerlerinden biri; her bulgu §5 biçiminde.
+6. **Yapay zekâ yasağı:** Hiçbir yapay zekâ çıktısı veya ajan incelemesi (Claude, Codex, Antigravity, ChatGPT dahil) denetçi raporu yerine sayılmaz. Depodaki önceki "bağımsız" incelemeler ajan veya betik çapraz kontrolüdür ve dış denetim değildir (#367 gövdesi).
+7. **Aynı denetçi K5a ve K5b'yi yapabilir mi:** **SAHİP KARARI BEKLİYOR** (#367 sorusu 2; §7 SK-10).
+8. **Rapor bütünlüğü:** Teslim edilen rapor dosyasının SHA-256'sı alınır ve K6 DEC kaydına yazılır.
+
+## 5. Bulgu biçimi (K5a ve K5b ortak)
+
+Her bulgu aşağıdaki alanlarla raporlanır. K5b'de A1 şablonundaki `ADEQUATE`/`INADEQUATE`/`CONDITIONAL` değerlendirmesi korunur; aşağıdaki alanlar ona eklenir.
+
+| Alan | Değerler | Açıklama |
+|---|---|---|
+| Kimlik | `K5A-F-NNN` / `A1-F-NNN` (K5b mevcut kimlikleri korur) | Benzersiz |
+| Önem | `CRITICAL` / `HIGH` / `MEDIUM` / `LOW` | Denetçi belirler |
+| Engelleyicilik | `BLOCKER_FOR_K6` / `NON_BLOCKING` | Denetçi önerir; nihai sınıf **SAHİP KARARI BEKLİYOR** (§7 SK-11) |
+| Tehdit atfı | T-NN veya "model dışı" | Tehdit modeli §5 |
+| Kanıt | `yol:satır` + dondurulmuş SHA | Denetçinin gözlemi |
+| Sahip | Kişi veya rol | Kapatmadan sorumlu |
+| Kayıt | GitHub issue numarası | Her `BLOCKER_FOR_K6` bulgu için **ayrı issue** zorunlu |
+| Kapanış kanıtı | PR + merge SHA + test/koşu kanıtı + denetçinin yeniden doğrulaması veya sahibin imzalı risk kabulü | Engelleyici bulgu yalnız kanıtla kapanır |
+
+Kural: `BLOCKER_FOR_K6` bir bulgu açıkken K6 onayı verilemez (#367 kabul ölçütü). `NON_BLOCKING` bulgular K6 kaydında açık risk olarak listelenir.
+
+## 6. Denetim paketi
+
+**Denetlenecek SHA:**
+- **K5b:** A1 paketi değişmediği sürece bugünkü değerlerle verilebilir; verildiği commit SHA'sı denetçi beyanına yazılır. Dondurma kararı: **SAHİP KARARI BEKLİYOR** (§7 SK-12).
+- **K5a:** **K1–K3 merge sonrası dondurulacak.** Dondurma anında aşağıdaki "K1–K3 merge sonrası" ve "K4 sonrası" satırlarının SHA-256'ları yeniden hesaplanır; aradaki her değişiklik paketi geçersiz kılar.
+
+SHA-256 değerleri `origin/main` `f10af4d` ağacında `sha256sum` ile 2026-12-04'te hesaplandı. "Hazır" = bugünkü içerik denetçiye verilebilir; "K1–K3 merge sonrası" = içerik K1/K2/K3 değişiklikleriyle değişmesi beklenir, değer yalnız bilgi amaçlıdır.
+
+| # | Yol | SHA-256 (`f10af4d`) | Durum | Denetim |
+|---|---|---|---|---|
+| P01 | `docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md` | `74f2186f22d923e0db155eeb1ce2e038270675c640f91b5f56742593f7a79139` | Hazır | K5b |
+| P02 | `docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md` | `96e54808e2bd56a7f1427c161c1a6e0085f6b3dccbd6e7070e80be7a3c1c328c` | Hazır | K5b |
+| P03 | `docs/m3/WP7_A1_FINDINGS_REGISTER.md` | `3f47920270aaf5836f0570a4529e3334c01a015c0e61116107c79cbe1b7cf3b1` | Hazır | K5b |
+| P04 | `docs/m3/WP7_A1_ADVERSARIAL_REVIEW.md` | `89d954fd9da6cba958750ca210c79c016b55d97b9c23af40d43325cfaae40cfe` | Hazır | K5b |
+| P05 | `docs/m3/WP7_A1_DECISION_RECORD_DRAFT.md` | `8517233e1343f4347c560c9e2284ad54ebd45a67234a2f6f21719d2ef50ad148` | Hazır | K5b |
+| P06 | `docs/m3/WP7_A1_EXTERNAL_AUDIT_DELTA_AND_DECISION_MATRIX.md` | `671b34f22eaa6ad43e2d1043cc2d8394e892e62737bbb19b43b08599eeb0df7b` | Hazır | K5b |
+| P07 | `docs/m3/WP7_A1_EXTERNAL_REVIEW_HANDOFF.md` | `451e2055ca9ffe7ce0180af1117e413fb8f80901e234e6afadd9751cb1983a11` | Hazır | K5b |
+| P08 | `docs/m3/WP7_A1_F001_FILESYSTEM_BOUNDARY_MITIGATION_PLAN.md` | `e054992084358c2d8f7cb83bbac54c95affd0521143924c4cddce2b668557e81` | Hazır | K5b |
+| P09 | `docs/m3/WP7_A1_F005_SNAPSHOT_CONSISTENCY_IMPLEMENTATION_DESIGN.md` | `4802a8af5df28c5347ce1375b1db377a039de59fb5f93f1b9ffb7312f277e32b` | Hazır | K5b |
+| P10 | `docs/m3/WP7_A1_F006_CGROUP_LIFECYCLE_MITIGATION_PLAN.md` | `bb7811fec0b1c7b09a68e8d77ff565c8f4b91ebf5caf37603831918a28db7c5a` | Hazır | K5b |
+| P11 | `docs/m3/WP7_A1_F006_F007_PROCESS_LIFECYCLE_IMPLEMENTATION_DESIGN.md` | `5632a1ad0ecfb3d07670ef0048b661b67906792675c8b4fd7f14ed64f50e9f63` | Hazır | K5b |
+| P12 | `docs/m3/WP7_A1_INTERNAL_TECHNICAL_PREAUDIT.md` | `c806ba86383e424e4b171067b3e374e9142cd102639613609250e7f0595f1e62` | Hazır | K5b |
+| P13 | `docs/m3/WP7_A1_SECURITY_ARCHITECTURE_REVIEW.md` | `345e70e3b132daf7b79fa70f3b3629e7ff6b526aab1758027876f819c0088ca9` | Hazır | K5b |
+| P14 | `docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md` | `a1541909d1e32b643179cb1b9551745aa984e428595cf15807570b128bf89c0e` | Hazır | K5b |
+| P15 | `docs/m3/QIT_M3_WP7_TASK_07C_2_SECURITY_ADDENDUM.md` (NORM-01–12) | `e4228bd6a85336efff39642f5c3e3d71d654aafb7b62ef63a84754b63a5befe2` | Hazır | K5b |
+| P16 | `sources/decisions/DEC-0023-m3-wp7-asymmetric-cleanup-proof-architecture.md` | `ffce282694f2bb1e0b6ad68b024079009d87cb3e80790af5adeaf480b4be8ae1` | Hazır | K5b |
+| P17 | `docs/reports/K5_PRODUCTION_THREAT_MODEL.md` | — (bu PR ile eklenir; merge sonrası hesaplanır) | K1–K3 merge sonrası yeniden doğrulanır | K5a |
+| P18 | `deploy/pilot/nginx-qit-pilot.conf` | `f23d7cf202164401c75de17ea2e0aafaec4085a838dda873bc84c5c19097f59c` | K1–K3 merge sonrası | K5a |
+| P19 | `deploy/pilot/qit-pilot.service` | `b9882c10bb8bdcb8c2bd77e14a6da39a2f76d96aa4b4729154c67585fe8fd43d` | K1–K3 merge sonrası | K5a |
+| P20 | `deploy/pilot/pilot.env.example` | `2b9e63b4348f3abc0ca803b74219547a88d6e0ff7012b464c8369c68c421d553` | K1–K3 merge sonrası | K5a |
+| P21 | `deploy/pilot/PILOT_OPERATIONS_GUIDE.md` | `450355a04b3d5e4f28af21b5e982563b58208e90091eb37333ef06544eca292c` | K1–K3 merge sonrası | K5a |
+| P22 | `qit_solver/api.py` | `462136818306ba977ed482b837994719a6b88e72271b8d7e8deed7c47e9d077c` | K1–K3 merge sonrası | K5a |
+| P23 | `qit_solver/http_execution.py` | `a11f60884d0f5b69abf5360962f12580b2b0b5429718f729cddcb5eac99a8e42` | K1–K3 merge sonrası | K5a |
+| P24 | `qit_solver/business/production_v2_snapshots.py` | `6d6f5134883ba7216135f5b9d8f4ee35a4f050be3969fa9b67c754ffa4e36c94` | K1–K3 merge sonrası | K5a |
+| P25 | `qit_solver/business/production_v2_execution.py` | `cf3dc64de573ffedbd1d23b2f57145d5b5fca4cc053f2ae3c36347dcfaee4248` | K1–K3 merge sonrası | K5a |
+| P26 | `qit_solver/llm_interpreter.py` | `3e40a6f2be097c345c46a53c6a673af4fa68da1aef2edfcef55de926cc7f88c7` | K1–K3 merge sonrası | K5a |
+| P27 | `qit_solver/providers/openai_provider.py` | `12afbdc3013ef2ef1fb2ec23ecb70458e0dc9fb4e5ec0b401ae360b8436f084a` | K1–K3 merge sonrası | K5a |
+| P28 | `qit_solver/cli.py` | `5e066ecf6494cfcfa71aa5d19cfb774fd85d3e942b4faf5a18fc041fbb85b361` | K1–K3 merge sonrası | K5a |
+| P29 | `requirements.txt` | `5ea1ea4c206872cb568d258a67f8188db4ee34af2cdbc8112614932111a774ac` | K1–K3 merge sonrası | K5a |
+| P30 | `docs/reports/P6_S1_PILOT_READINESS_AUDIT_REPORT.md` | `e19c992832e342729329a6a1b0de2381a7c4608c0a07fedee19541e0b75ed50b` | Hazır (tarihsel, yalnız localhost; ajan incelemesidir) | K5a bağlam |
+| P31 | `docs/PILOT_UAT_RECONCILIATION_AND_GATE_162_TR.md` | `c18dba1932f491c05ef6a4a50af43dd9c01b069007f5556e575457130f324c00` | Hazır (tarihsel, yalnız localhost) | K5a bağlam |
+| P32 | `docs/reports/P4_R4_PILOT_UAT_EVIDENCE_AND_CONDITIONAL_REPORT.md` | `d676a6caf0461fb561e9661d9344771edf44643a8ababf6282e6d76fb540476c` | Hazır (tarihsel) | K5a bağlam |
+| P33 | `docs/reports/P4_R4_ISSUE155_OPENBLAS_ROOT_CAUSE_REPORT.md` | `bfde68cf5193754d56b67edae31ab6a8976a2c7b6a8965a185db6015a1ceb5c3` | Hazır (tarihsel) | K5a bağlam |
+| P34 | K1 HA/boyutlandırma karar kaydı | — | K1 kararı sonrası (#361) | K5a |
+| P35 | K4 kanıt paketi (yük, UAT, rollback; ham çıktı + SHA-256) | — | K4 sonrası | K5a |
+| P36 | Dondurulmuş denetim SHA'sı ve paket manifesti | — | K1–K3 merge sonrası | K5a |
+
+Pakete girmeyenler: `DEC-0025` yerel hassas girdisi; şifreli `.gpg` yedekleri; gerçek `htpasswd`, TLS anahtarı, `pilot.env` veya API anahtarları (denetçiye yalnız izin ve konum kanıtı gösterilir; sır içeriği verilmez).
+
+## 7. Açık sahip kararları
+
+Tümü **SAHİP KARARI BEKLİYOR**. Ajan hiçbirini tahminle doldurmaz.
+
+| # | Karar | Kaynak |
+|---|---|---|
+| SK-5 | "Tam kapanış" tanımı §2 ile aynı mı? Özellikle C2 (35 test koşulmuş): seçenek (i), (ii) veya (iii) | #367 soru 1a; §2 uyarısı |
+| SK-6 | A1'in üretime ön koşul olmasının gerekçesi DEC-0034'e nasıl yazılacak (A1'in en iyi sonucu yalnız A2'yi yetkilendirir) | #367 soru 1b |
+| SK-7 | A1 `RECOMMEND_REJECTION` veya uzun `REWORK` çıkarsa üretim kapısı ne olur; "uzun"un süresi | #367 soru 1a; §3 |
+| SK-8 | K5a'da uygulamalı sızma testi olacak mı, yoksa yalnız tasarım/yapılandırma/kod incelemesi mi | #367 soru 3 |
+| SK-9 | K5a bağımsızlık ölçütü §4 önerisiyle (A1'deki antet veya PGP/SSH imzası) aynı mı | #367 soru 4 |
+| SK-10 | Denetçi kim (kurum / bireysel uzman); K5a ve K5b aynı denetçiye mi | #367 soru 2 |
+| SK-11 | Bütçe; `BLOCKER_FOR_K6` sınıfının nihai kararını kim verir (denetçi önerisi + sahip) | #367 soru 2; §5 |
+| SK-12 | K5b paketinin hangi SHA'da dondurulacağı ve denetçiye ne zaman verileceği | §6 |
+| SK-13 | Yüksek erişilebilirlik düzeyi (K1 HA modeli); tehdit modeli §7 buna bağlı | #357, #361 |
+| SK-14 | LLM veri çıkışı: sağlayıcıyla veri işleme sözleşmesi, saklama, kullanıcı bildirimi; `OPENAI_API_KEY`'in üretimde konumu ve rotasyonu | Tehdit modeli T-08, T-10 |
+| SK-15 | Tehdit modelinde kaydı olmayan iki risk için ayrı issue açılması: loopback TCP üzerinden yerel kimliksiz erişim (T-06); `OPENAI_API_KEY`'in alt süreçlere aktarılması (T-10) | Tehdit modeli §6 |
+
+## 8. Doğrulama notu
+
+- `yol:satır` atıfları `git show origin/main:<yol>` ile satır satır karşılaştırıldı; SHA-256 değerleri `f10af4d` ağacında `sha256sum` ile hesaplandı (yöntem ve sayılar PR açıklamasında).
+- Bu belge hiçbir test, koşu veya canlı sistem incelemesine dayanmaz; kanıt yalnız depo içeriğidir.
