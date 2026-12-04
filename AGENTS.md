@@ -81,6 +81,21 @@ Bu dosya Codex, Claude Code ve Antigravity için ortak ajan giriş noktasıdır.
 - **Triage etiketi:** `docs/agents/triage-labels.md` eşlemesini kullan.
 - **Alan terimi veya mühendislik kararı:** `docs/agents/domain.md` dosyasındaki kanonik kaynaklara başvur.
 
+### QIT görev→skill eşlemesi
+
+Görev aşağıdaki satırlardan birine uyuyorsa o skill'i yükle; adlar `~/.agents/skills` altındadır ve üç ajan için ortaktır. Rutin, iyi bilinen düzenlemeler skill gerektirmez.
+
+| QIT işi | Skill |
+| --- | --- |
+| Ön kayıtlı deney, protokol mührü, koşu ve iddia denetimi (P6 deney zinciri) | `academic-experiment-design` + `project-evidence-management` |
+| `PROJECT_STATE.md`, `SESSION_HANDOFF.md`, `PROJECT_STATUS.md` güncellemesi; merge veya kanıt kökeni doğrulaması | `project-evidence-management` |
+| Çözücü davranışı (erken durma, kalite farkı), test veya CI hatası teşhisi | `diagnosing-bugs` |
+| Branch, commit, push, taslak PR, CI | `github-workflow` (PR gövdesi için `pr`) |
+| Web arayüzü | `impeccable` |
+| Kuantum Ar-Ge | Skill yok; §4 ve `docs/technical_references.md` |
+
+**Mühürlü kod kuralı:** Yeni deney, mühürlü koşucunun bütünlük kapısına uymuyorsa (örnek: #335'te `validate_108_matrix_integrity` 101–103 tohumlarına sabit) mühürlü kod olduğu gibi kalır. Denetim deneyin yeni testine taşınır ve iddia denetimi raporunun sapma kaydına yazılır.
+
 ---
 
 ## 6. Yerel Kanıt ve Yedek Arşivleri
