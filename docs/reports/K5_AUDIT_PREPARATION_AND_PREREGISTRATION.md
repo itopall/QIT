@@ -22,7 +22,7 @@
 | SK-3 | Yüksek erişilebilirlik gerekli | Verildi; düzey de verildi (SK-13, 4 Aralık 2026, sohbette): süreç arızası; tek makinede 2 ayrı Uvicorn örneği (ayrı systemd birimi, ayrı `127.0.0.1` portu); nginx yapışkan yönlendirme `hash $remote_user consistent`; oturum imza anahtarı süreç başına; örnek başına `QIT_HTTP_SOLVER_MAX_ACTIVE=2` (toplam 4); RTO ≤ 30 s; çöken örnekteki oturumların kaybı kabul — sahibin kendi kaydı bekleniyor; tehdit modeli §7 | #357, #361 |
 | SK-4 | Pilot 10 kullanıcı; iki problem tipi (üretim çizelgeleme, kaynak atama) | Verildi | #357 |
 | SK-5 | "Tam kapanış" tanımı | **Verildi (4 Aralık 2026, sohbette): A1 düzeyi** — sahibin kendi kaydı bekleniyor; tanım §2 | Proje sahibi, sohbet (ajan aktarımı) |
-| SK-6 | Bkz. §7 | **SAHİP KARARI BEKLİYOR** | — |
+| SK-6 | A1 ön koşulunun DEC-0034 gerekçesi | **Verildi (4 Aralık 2026, sohbette) — sahibin kendi kaydı bekleniyor**: Gerekçe **kurumsal güvence**dir: projenin güvenlik olgunluğu, üretime geçmeden önce iki alanda da (K5a üretim servisi, K5b M3/WP7 A1) bağımsız dış denetimle gösterilmelidir. Teknik bağımlılık gerekçesi değildir: `qit_solver` M3/WP7 koduna bağlı değildir ve A1'in en iyi sonucu yalnız A2 sentetik ortamını yetkilendirir. İddia tavanı: A1 kapanışı M3/WP7 çalışma zamanının güvenli olduğunu veya A2–A5'i yetkilendirdiğini iddia etmez (SK-5). | Proje sahibi, sohbet (ajan aktarımı) |
 | SK-7 | A1 reddi veya uzun `REWORK` durumunda üretim kapısı | **Verildi (4 Aralık 2026, sohbette)** — kural §3; sahibin kendi kaydı bekleniyor | Proje sahibi, sohbet (ajan aktarımı) |
 | SK-8 | K5a uygulamalı test | **Verildi (4 Aralık 2026, sohbette) — sahibin kendi kaydı bekleniyor**: tasarım/yapılandırma/kod incelemesi + canlı öncesi test sunucusunda (D9) VPN üzerinden kimlikli sınırlı uygulamalı test (kullanıcılar arası erişim, kimlik başlığı taklidi, çerez kurcalama, hız/kota aşımı, LLM istem enjeksiyonuyla veri sızdırma); tam sızma testi yok; yetki §4 madde 9 | Proje sahibi, sohbet (ajan aktarımı) |
 | SK-9 | K5a bağımsızlık ölçütü | **Verildi (4 Aralık 2026, sohbette) — sahibin kendi kaydı bekleniyor**: §4 olduğu gibi + madde 9 (test yetkisi) | Proje sahibi, sohbet (ajan aktarımı) |
@@ -80,7 +80,7 @@ A1, ancak aşağıdaki **üç koşulun tamamı** sağlandığında üretim kapı
 > [!NOTE]
 > **Çelişki notu — çözüldü (SK-5, A1 düzeyi).** Önceki öneride 35 testin koşulmuş ve `PASS` olması koşuldu (eski C2). Bu, A1 aşama tanımıyla çelişiyordu: depodaki M3/WP7 planına göre 35 test "A1 aşamasında koşturulamaz" (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:15`); tam `PASS` koşulu A4 aşamasına bırakılmıştır (`docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md:69`) ve aşamalar katı sıralıdır, her biri ayrı insan onayı ister (`:17-18`; `docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:13`). Testleri koşul yapmak, üretimi **A2 → A3 → A4 aşamalarının tamamlanmasına**, yani M3/WP7 çalışma zamanının uygulanmasına bağlardı [D: belge zinciri; süre tahmini yapılmadı]. Sahip, önerilen seçenekler arasından A1 düzeyindeki okumayı seçti (eski seçenek (ii)); testler koşu koşulu olmaktan çıktı, A4'e ait kaldı.
 
-**A1 statüsünün kaydı:** A1 statüsü yalnız insan karar kaydıyla değişir (ör. `A1_ACCEPTED_A2_NOT_AUTHORIZED`; #367 kabul ölçütü). Gerekçe DEC-0034'e yazılır; A1'in üretime neden ön koşul olduğu metni **SAHİP KARARI BEKLİYOR** (#367 sorusu 1b; §7 SK-6).
+**A1 statüsünün kaydı:** A1 statüsü yalnız insan karar kaydıyla değişir (ör. `A1_ACCEPTED_A2_NOT_AUTHORIZED`; #367 kabul ölçütü). Gerekçe DEC-0034'e yazılır: kurumsal güvence (SK-6, §0).
 
 ## 3. A1 reddi veya uzun `REWORK` durumunda üretim kapısı
 
@@ -181,11 +181,10 @@ Pakete girmeyenler: `DEC-0025` yerel hassas girdisi; şifreli `.gpg` yedekleri; 
 
 ## 7. Açık sahip kararları
 
-Tümü **SAHİP KARARI BEKLİYOR**. Ajan hiçbirini tahminle doldurmaz. (SK-5, SK-7 … SK-15 verildi, §0; SK-10 ve SK-11'in aşağıdaki parçaları açık.)
+Tümü **SAHİP KARARI BEKLİYOR**. Ajan hiçbirini tahminle doldurmaz. (SK-5 … SK-15 verildi, §0; yalnız SK-10 ve SK-11'in aşağıdaki parçaları açık.)
 
 | # | Karar | Kaynak |
 |---|---|---|
-| SK-6 | A1'in üretime ön koşul olmasının gerekçesi DEC-0034'e nasıl yazılacak (A1'in en iyi sonucu yalnız A2'yi yetkilendirir) | #367 soru 1b |
 | SK-10a | Denetçi kim (kurum / bireysel uzman) | #367 soru 2 |
 | SK-11a | Denetim bütçesi | #367 soru 2 |
 
