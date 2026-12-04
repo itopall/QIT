@@ -120,7 +120,7 @@ Tüm pilot kapıları kanıt kapsamına göre (`INTEGRATION_PASS`, `UNIT_PASS`, 
 
 > [!CAUTION]
 > **Korunan Çalışma Ağacı Uyarısı:**
-> `/home/vest/QIT` ana çalışma ağacı üzerinde asla `git checkout`, `git switch`, `git reset`, `git clean` veya `git stash` çalıştırılamaz. 26 git status satırı ve 1490 araştırma dosyası dokunulmazdır.
+> `/home/vest/QIT` ana çalışma ağacı üzerinde asla `git checkout`, `git switch`, `git reset`, `git clean` veya `git stash` çalıştırılamaz. Ana ağaçtaki yerel değişiklikler ve araştırma dosyaları dokunulmazdır.
 
 - **Dağıtım Rollback Prosedürü:**
   1. Sunucu sürecini durdurun: `kill -TERM <uvicorn-pid>`

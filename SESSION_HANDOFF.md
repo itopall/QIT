@@ -1,6 +1,6 @@
 # QIT Oturum Devir Kaydı (SESSION_HANDOFF)
 
-Bu belge, yapay zekâ ajanları (ChatGPT, Codex, Claude, Antigravity) ve insan mühendisler arasında oturum ve bağlam devrini sağlamak amacıyla oluşturulan anlık durum devir belgesidir. Ayrıntılı madde durumu için `PROJECT_STATUS.md` kanoniktir; bu belge yalnızca devir özetidir.
+Bu belge, yapay zekâ ajanları (Claude, Antigravity, Codex) ve insan mühendisler arasında oturum ve bağlam devrini sağlamak amacıyla oluşturulan anlık durum devir belgesidir. Ayrıntılı madde durumu için `PROJECT_STATUS.md` kanoniktir; bu belge yalnızca devir özetidir.
 
 ---
 
