@@ -121,7 +121,7 @@ Not: "Ele geçirilmiş LLM sağlayıcısı" A4'ün özel durumudur (sağlayıcı
 
 ### T-10 Sırların açığa çıkması (A1, A3)
 - **Kontrol [D]:** Dosya izinleri: `htpasswd` `640 root:www-data` (`deploy/pilot/PILOT_OPERATIONS_GUIDE.md:125-126`), TLS anahtarı `600` (`:100`), `pilot.env` `600` (`:139`); tam disk şifreleme önerisi (`:368`); servis `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp` (`deploy/pilot/qit-pilot.service:57-60`). Beklenmeyen hatalarda istemciye ayrıntı verilmez (`qit_solver/api.py:87-95`).
-- **Kalan risk — alt süreçlere sır aktarımı:** Çözücü alt süreci tüm ortamı devralır (`qit_solver/http_execution.py:95`, `:99-100`); içe aktarma alt süreci de (`qit_solver/business/production_v2_execution.py:44`). `OPENAI_API_KEY` servis ortamındaysa ayrıştırıcı ve çözücü kodunu çalıştıran alt süreçlere de geçer. Bu, depodaki tasarım ilkesiyle çelişir: "ilgisiz gizli ortam değişkenleri (`OPENAI_API_KEY`, …) çocuk ortama aktarılmaz" (`docs/openblas_execution_adapter_design_NO_RUN.md:140`). Alt süreçler ağ erişimine sahiptir; `RestrictAddressFamilies` birim düzeyinde `AF_INET`'e izin verir (`deploy/pilot/qit-pilot.service:65`). Önem önerisi: MEDIUM. **Henüz issue yok — ayrı issue önerilir** (kod değişikliği bu belgenin kapsamı dışında).
+- **Kalan risk — alt süreçlere sır aktarımı:** Çözücü alt süreci tüm ortamı devralır (`qit_solver/http_execution.py:95`, `:99-100`); içe aktarma alt süreci de (`qit_solver/business/production_v2_execution.py:44`). `OPENAI_API_KEY` servis ortamındaysa ayrıştırıcı ve çözücü kodunu çalıştıran alt süreçlere de geçer. Bu, depodaki tasarım ilkesiyle çelişir: "ilgisiz gizli ortam değişkenleri (`OPENAI_API_KEY`, …) çocuk ortama aktarılmaz" (`docs/openblas_execution_adapter_design_NO_RUN.md:140`). Alt süreçler ağ erişimine sahiptir; `RestrictAddressFamilies` birim düzeyinde `AF_INET`'e izin verir (`deploy/pilot/qit-pilot.service:65`). Önem önerisi: MEDIUM. **İzleme: #381** (kod değişikliği bu belgenin kapsamı dışında).
 - **Kalan risk — anahtarın yeri:** `OPENAI_API_KEY` için üretim şablonunda yer, izin ve rotasyon prosedürü tanımlı değil (V5) — **SAHİP KARARI BEKLİYOR** / K3 (#364) işletim prosedürüne aday.
 
 ### T-11 Günlükler ve izlenebilirlik
@@ -142,8 +142,8 @@ Not: "Ele geçirilmiş LLM sağlayıcısı" A4'ün özel durumudur (sağlayıcı
 | Üretim şablonunda `Secure` çerez bayrağı yok | T-05 | MEDIUM | #366 (K2) önerilir |
 | Anlık görüntü deposu küresel 8 kayıtla tüketilebilir | T-07.2 | MEDIUM | #366 / #361 önerilir |
 | OOM kurbanı ana süreç; alarm, merkezi günlük, rollback | T-07.3, T-11, T-02 | HIGH | #364 (K3) |
-| Loopback TCP üzerinden yerel kimliksiz erişim | T-06 | HIGH/LOW (sunucuya bağlı) | Kayıt yok — issue önerilir |
-| `OPENAI_API_KEY` alt süreçlere aktarılıyor | T-10 | MEDIUM | Kayıt yok — issue önerilir |
+| Loopback TCP üzerinden yerel kimliksiz erişim | T-06 | HIGH/LOW (sunucuya bağlı) | #366 (Unix soketi işi; ayrı issue açılmadı, sahip kararı) |
+| `OPENAI_API_KEY` alt süreçlere aktarılıyor | T-10 | MEDIUM | #381 |
 | LLM'e veri çıkışı: sözleşme ve bildirim | T-08 | — | SAHİP KARARI BEKLİYOR |
 | Hash kilitli bağımlılık yok | T-12 | LOW–MEDIUM | Kayıt yok |
 

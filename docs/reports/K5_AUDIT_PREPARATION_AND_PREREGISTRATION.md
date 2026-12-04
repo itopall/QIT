@@ -181,7 +181,6 @@ Tümü **SAHİP KARARI BEKLİYOR**. Ajan hiçbirini tahminle doldurmaz. (SK-5 ve
 | SK-11 | Bütçe; `BLOCKER_FOR_K6` sınıfının nihai kararını kim verir (denetçi önerisi + sahip) | #367 soru 2; §5 |
 | SK-12 | K5b paketinin hangi SHA'da dondurulacağı ve denetçiye ne zaman verileceği | §6 |
 | SK-14 | LLM veri çıkışı: sağlayıcıyla veri işleme sözleşmesi, saklama, kullanıcı bildirimi; `OPENAI_API_KEY`'in üretimde konumu ve rotasyonu | Tehdit modeli T-08, T-10 |
-| SK-15 | Tehdit modelinde kaydı olmayan iki risk için ayrı issue açılması: loopback TCP üzerinden yerel kimliksiz erişim (T-06); `OPENAI_API_KEY`'in alt süreçlere aktarılması (T-10) | Tehdit modeli §6 |
 
 ## 8. Doğrulama notu
 
