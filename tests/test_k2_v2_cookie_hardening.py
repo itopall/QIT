@@ -94,3 +94,29 @@ def test_pilot_env_example_enables_secure_cookies():
     from pathlib import Path
     text = (Path(__file__).resolve().parents[1] / "deploy/pilot/pilot.env.example").read_text(encoding="utf-8")
     assert "\nQIT_SECURE_COOKIES=1\n" in text
+
+
+def test_approve_renews_cookie_aligned_with_extended_record_lifetime(monkeypatch):
+    now = [1000.0]
+    store = SnapshotStore(clock=lambda: now[0])
+    monkeypatch.setattr(api, "v2_store", store)
+    with TestClient(app, base_url=BASE) as client:
+        issued = _issued(client)
+        now[0] += 1500  # çerez t=1800'de biter; önizleme t=1500'de
+        data = preview(client).json()
+        now[0] += 100   # onay t=1600
+        res = approve(client, data)
+        assert res.status_code == 200
+        header = res.headers["set-cookie"]
+        assert _set_cookie_value(res) == issued  # aynı oturum değeri
+        assert f"Max-Age={SESSION_TTL_SECONDS}" in header
+        assert "HttpOnly" in header and "Path=/v1/business/production" in header
+        record = store.active[store.owner(issued)]
+        # Kaydın son kullanma anı, yenilenen çerezin son kullanma anını aşmaz.
+        assert record["expires"] <= now[0] + SESSION_TTL_SECONDS
+        # Eski çerezin biteceği anın (t=1800) ötesinde kayıt hâlâ geçerli; yenilenen çerezle erişim sürer.
+        now[0] += 400   # t=2000 > eski çerez sonu
+        aid = res.json()["approval_id"]
+        ok = client.post("/v1/business/production/decision/solve",
+                         json={"approval_id": aid, "solver": "exact_reference"})
+        assert ok.status_code == 200

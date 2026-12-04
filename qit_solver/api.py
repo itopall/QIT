@@ -1129,12 +1129,18 @@ async def production_v2_approve(request: Request) -> JSONResponse:
     body = await _v2_json(request, {'preview_id', 'canonical_sha256', 'session_epoch'})
     if not isinstance(body.get('preview_id'), str) or not isinstance(body.get('canonical_sha256'), str):
         raise APIError('INVALID_REQUEST', 'Kimlik ve özet gerekli.', 400)
+    session = _v2_session(request)
     try:
-        return JSONResponse(v2_store.approve(_v2_session(request), body['preview_id'], body['canonical_sha256'],
-                                             tab_id=request.headers.get('x-qit-tab-id'),
-                                             epoch=_editor_epoch(body) if 'session_epoch' in body else None))
+        result = v2_store.approve(session, body['preview_id'], body['canonical_sha256'],
+                                  tab_id=request.headers.get('x-qit-tab-id'),
+                                  epoch=_editor_epoch(body) if 'session_epoch' in body else None)
     except SnapshotError as exc:
         raise _v2_exception(exc) from exc
+    response = JSONResponse(result)
+    # approve kaydın ömrünü onay anından +TTL uzatır; çerez de aynı değerle yenilenir ki
+    # tarayıcı çerezi kayıttan önce silip decision/solve|export çağrılarını OWNER_MISMATCH'e düşürmesin.
+    _v2_set_cookie(response, request, session)
+    return response
 
 
 async def _v2_decision(request: Request, kind: str) -> JSONResponse:
