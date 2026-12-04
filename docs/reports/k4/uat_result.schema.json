@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qit.k4.uat_result.v1",
+  "title": "QIT K4 ağ UAT'ı katılımcı sonucu (#372)",
+  "description": "Katılımcı başına bir dosya: reports/k4_uat/<UTC>/uat_<takma_ad>_<UTC>.json. Parola, çerez, gerçek ad veya e-posta YAZILMAZ.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "participant_alias", "role", "date_utc", "client_os", "client_browser", "tested_sha", "protocol_seal_sha", "steps"],
+  "properties": {
+    "schema": {"const": "qit.k4.uat_result.v1"},
+    "participant_alias": {"type": "string", "pattern": "^[a-z0-9_-]{2,32}$"},
+    "role": {"enum": ["end_user", "operator", "observer"]},
+    "date_utc": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
+    "client_os": {"type": "string"},
+    "client_browser": {"type": "string"},
+    "access_path": {"enum": ["vpn"]},
+    "tested_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "protocol_seal_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "concurrent_session_with": {"type": "array", "items": {"type": "string"}},
+    "steps": {
+      "type": "array",
+      "minItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "mandatory", "result", "observation", "evidence"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^N-UAT-(0[1-9]|1[0-2])$"},
+          "mandatory": {"type": "boolean"},
+          "result": {"enum": ["PASS", "FAIL", "BLOCKED"]},
+          "observation": {"type": "string"},
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["file", "sha256"],
+              "properties": {
+                "file": {"type": "string"},
+                "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "participant_comment": {"type": "string"}
+  }
+}
