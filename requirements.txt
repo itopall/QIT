@@ -1,6 +1,9 @@
 # Runtime dependencies for the current MVP. The local quantum path is imported
 # by the public package, so Qiskit and Aer are required even for core imports.
 fastapi>=0.141,<1
+# Transitive (FastAPI native telemetry). opentelemetry-api 1.46.0 breaks fastapi 0.162.5 request handling
+# (TypeError in fastapi/telemetry/_asgi.py get_logger call; CI run 47395538929). Remove once fixed upstream.
+opentelemetry-api<1.46
 uvicorn>=0.52,<1
 qiskit>=2.5,<3
 qiskit-aer>=0.17,<1
