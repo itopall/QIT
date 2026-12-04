@@ -127,7 +127,7 @@ Her satır ölçülebilir olmalı. Sayılar K1 (#361, PR #365) ve K4 kanıtları
 | Erişim | Yalnız iç ağ / VPN: ___ | K4 ağ UAT'ı |
 | Kimlik doğrulama | Bireysel Basic Auth + TLS (sürüm ___) | K2, K4 |
 | Veri saklama | Kapalı (doğrulama yöntemi: ___) | K2, K5a |
-| LLM dış çıkışı | Açık (sahip kararı); hedef uç nokta ___, gönderilen veri sınırı ___, zaman aşımı ___ s, kapatma yolu ___ | K1, K5a |
+| LLM dış çıkışı | Açık (sahip kararı); hedef uç nokta ___; gönderilen veri: varsayılan yalnız metin, `data` yalnız kullanıcı onayıyla (SK-14); zaman aşımı ___ s; kapatma yolu: `QIT_LLM_PROVIDER` izin listesini boşaltmak; ön koşul: sözleşme veya kurumun yazılı kabulü (yoksa LLM kapalı başlar) | K1, K5a, SK-14 |
 | Yüksek erişilebilirlik | Gerekli (sahip kararı); düzey: süreç arızası — tek makinede 2 örnek, `hash $remote_user` yapışkan yönlendirme, RTO ≤ 30 s, çöken örnekte oturum kaybı kabul; makine arızası kapsam dışı | sahip kararı (4 Aralık 2026, sohbet); K4 S10 |
 | Dağıtım SHA'sı | `________________________________________` (40-hex); farklı SHA = yeniden değerlendirme | K4 |
 | Geçerlilik sonu / yeniden denetim | ___ (tarih veya olay; §8 S4) | sahip kararı |
@@ -251,7 +251,7 @@ Tarihsel belgeler (`docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md`, DEC-0024, DEC-00
 7. **S7 — DEC dili:** gelenek İngilizce, proje kuralı (AGENTS.md §3) Türkçe. İskelet şimdilik İngilizce alan adları + Türkçe açıklamalarla yazıldı.
 8. **S8 — `sources/PROJECT_STATE.md`:** hâlâ kanonik mi, tarihsel mi?
 9. **S9 — Askıya alma yetkisi:** yalnız sahipte mi, dış denetçide de mi?
-10. **S10 — LLM dış çıkışı:** "üretimde açık" kararı verildi; hangi verinin dışarı gidebileceği ve kapatma yolu §4'te boş.
+10. **S10 — LLM dış çıkışı: VERİLDİ (SK-14).** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor. Veri kapsamı, bildirim, sözleşme ön koşulu ve anahtar prosedürü `K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` §0 SK-14'te. Hedef uç nokta ve zaman aşımı K1/uygulamada kesinleşir.
 
 11. **S11 — "Tam kapanış" tanımı: VERİLDİ (A1 düzeyi).** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor (ajan aktarımı onay sayılmaz). Tanım: 13 bulgu `ADEQUATE` + genel `RECOMMEND_APPROVAL` + insan karar kaydı; 35 test A4'e aittir ve üretim A2–A4'e bağlanmaz (§2.6). K5 SK-5 ile aynı karardır.
 

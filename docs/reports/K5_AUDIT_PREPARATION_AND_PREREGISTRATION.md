@@ -21,6 +21,7 @@
 | SK-2 | LLM sağlayıcısı (`/v1/interpret`) üretimde açık kalır | Sahip kararı verildi | #357 |
 | SK-3 | Yüksek erişilebilirlik gerekli | Verildi; düzey de verildi (SK-13, 4 Aralık 2026, sohbette): süreç arızası; tek makinede 2 ayrı Uvicorn örneği (ayrı systemd birimi, ayrı `127.0.0.1` portu); nginx yapışkan yönlendirme `hash $remote_user consistent`; oturum imza anahtarı süreç başına; örnek başına `QIT_HTTP_SOLVER_MAX_ACTIVE=2` (toplam 4); RTO ≤ 30 s; çöken örnekteki oturumların kaybı kabul — sahibin kendi kaydı bekleniyor; tehdit modeli §7 | #357, #361 |
 | SK-4 | Pilot 10 kullanıcı; iki problem tipi (üretim çizelgeleme, kaynak atama) | Verildi | #357 |
+| SK-14 | LLM veri çıkışı, bildirim, sözleşme, anahtar | **Verildi** — Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor. (1) Veri: varsayılan yalnız kullanıcının metni; yapılandırılmış `data` yalnız kullanıcının her seferinde açık onayıyla; sağlayıcı yalnız sunucu izin listesiyle (`QIT_LLM_PROVIDER`) açılır, anahtar varlığı yetmez; istekte kullanıcı adı, çerez, oturum kimliği yok. (2) Bildirim: hesap açılışında tek seferlik yazılı bildirim (LLM çıkışı, günlükte kullanıcı adı 30 gün, erişim yalnız yönetici) + arayüzde LLM düğmesi yanında sürekli uyarı ve `data` için onay kutusu; hukuki yeterlilik kurumun ilgili birimince değerlendirilir. (3) Sözleşme: canlıya geçmeden önce imzalı veri işleme sözleşmesi veya sağlayıcının standart koşullarının kurumca yazılı kabulü K6 ön koşuludur; yetişmezse üretim LLM kapalı (izin listesi boş) başlar, onayla açılır. (4) Anahtar: yalnız `/etc/qit/pilot.env` (`root`, `0600`, `EnvironmentFile`), iki örnek aynı dosya; depo, günlük ve hata gövdesine girmez, alt süreçlere aktarımı #381; hizmete özel ayrı anahtar + sağlayıcıda harcama sınırı; 90 günde bir ve şüphe/personel ayrılışında hemen rotasyon; rotasyonda örnekler birer birer yeniden başlatılır, eski anahtar iptal edilir, kayıt K3 işletim günlüğüne. | Proje sahibi, sohbet (ajan aktarımı); tehdit modeli T-08, T-10 |
 | SK-5 | "Tam kapanış" tanımı | **Verildi (4 Aralık 2026, sohbette): A1 düzeyi** — sahibin kendi kaydı bekleniyor; tanım §2 | Proje sahibi, sohbet (ajan aktarımı) |
 | SK-6 … SK-15 | Bkz. §7 | **SAHİP KARARI BEKLİYOR** | — |
 
@@ -180,7 +181,6 @@ Tümü **SAHİP KARARI BEKLİYOR**. Ajan hiçbirini tahminle doldurmaz. (SK-5 ve
 | SK-10 | Denetçi kim (kurum / bireysel uzman); K5a ve K5b aynı denetçiye mi | #367 soru 2 |
 | SK-11 | Bütçe; `BLOCKER_FOR_K6` sınıfının nihai kararını kim verir (denetçi önerisi + sahip) | #367 soru 2; §5 |
 | SK-12 | K5b paketinin hangi SHA'da dondurulacağı ve denetçiye ne zaman verileceği | §6 |
-| SK-14 | LLM veri çıkışı: sağlayıcıyla veri işleme sözleşmesi, saklama, kullanıcı bildirimi; `OPENAI_API_KEY`'in üretimde konumu ve rotasyonu | Tehdit modeli T-08, T-10 |
 
 ## 8. Doğrulama notu
 
