@@ -167,6 +167,26 @@ sudo systemctl enable --now qit-pilot.service
 sudo systemctl status qit-pilot.service
 ```
 
+#### 5.2.1 OOM Davranışı ve Yeniden Başlatma Sınırları
+Birim şablonu (`qit-pilot.service` ve `qit-localhost.service`) şu ayarları içerir:
+
+| Ayar | Değer | Gerekçe |
+|---|---|---|
+| `OOMPolicy` | `continue` | systemd varsayılanı `stop`: cgroup OOM yalnızca bir çözücü alt sürecini öldürse bile tüm birim durur ve bellekteki v2 oturumları (`SnapshotStore`) kaybolur. `continue` ile tek çocuğun OOM'u oturumları düşürmez; o istek `crash` olarak döner. |
+| `OOMScoreAdjust` | `-500` | Ana süreç OOM seçiminde en son sırada kalır. Birim `User=qit` ile çalışsa da değeri systemd (PID 1) yetki düşürmeden önce uygular; ek yetki gerekmez. |
+| çözücü çocuk | `oom_score_adj=1000` | `qit_solver/http_execution.py` çocukta `/proc/self/oom_score_adj` yazar; OOM'da önce çözücü çocuk ölür. Yazma başarısız olursa (Linux dışı, `/proc` yok) sessiz geçilir; `RLIMIT_AS` fail-closed davranışı değişmez. |
+| `StartLimitIntervalSec` / `StartLimitBurst` | `300` / `5` | `RestartSec=5s` ile systemd varsayılan sınırı (10 sn / 5) hiç aşılmaz ve çökme döngüsü sonsuz sürerdi. Artık 300 sn içinde 5 denemede durur, birim `failed` olur. |
+| `LimitCORE` | `0` | Çökmede çekirdek dökümü yazılmaz. |
+
+Çökme döngüsüyle `failed` olan birim kendiliğinden kalkmaz. Nedeni giderdikten sonra:
+
+```bash
+sudo systemctl reset-failed qit-pilot.service
+sudo systemctl start qit-pilot.service
+```
+
+Bu ayarlar `daemon-reload` ve servis yeniden başlatması sonrası geçerli olur. Gerçek cgroup OOM ve çökme döngüsü provası sunucuda yapılır (bkz. #364 / K4).
+
 ### 5.3 Nginx Yapılandırmasının Kurulumu
 
 #### 5.3.1 Mevcut Sanal Hostların ve Varsayılan Sitenin Değerlendirilmesi

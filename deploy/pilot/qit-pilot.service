@@ -3,6 +3,11 @@ Description=QIT Solver Service (Controlled Pilot)
 Documentation=https://github.com/itopall/QIT
 After=network.target
 
+# Çökme döngüsü sınırı: 300 sn içinde 5 başlatma denemesi aşılırsa birim `failed`
+# olur ve sonsuz yeniden başlatma durur (RestartSec=5s ile varsayılan sınıra ulaşılmazdı).
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
 [Service]
 Type=simple
 
@@ -50,6 +55,20 @@ SyslogIdentifier=qit-api
 LimitNOFILE=65536
 TasksMax=64
 MemoryMax=2G
+
+# ------------------------------------------------------------------------------
+# OOM Davranışı ve Çekirdek Dökümü
+# - OOMPolicy=continue: cgroup OOM tek bir çözücü çocuğu öldürse bile birim durmaz;
+#   varsayılan (stop) tüm birimi düşürür ve bellekteki v2 oturumları (SnapshotStore) kaybolur.
+# - OOMScoreAdjust=-500: ana süreç OOM'da en son seçilsin. Negatif değeri birim
+#   User=qit ile çalışsa da systemd (PID 1, root) süreç yetki düşürmeden önce uygular,
+#   bu yüzden CAP_SYS_RESOURCE gerekmez. Çözücü çocuklar kendilerini +1000'e çeker
+#   (qit_solver/http_execution.py), böylece önce onlar ölür.
+# - LimitCORE=0: çökmede çekirdek dökümü yazılmaz (kullanıcı verisi diske sızmaz).
+# ------------------------------------------------------------------------------
+OOMPolicy=continue
+OOMScoreAdjust=-500
+LimitCORE=0
 
 # ------------------------------------------------------------------------------
 # Güvenlik Sertleştirme (Systemd Hardening)

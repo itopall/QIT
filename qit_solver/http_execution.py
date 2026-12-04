@@ -54,10 +54,26 @@ class SolverCapacity:
 capacity = SolverCapacity()
 
 
+OOM_SCORE_ADJ_SOLVER = 1000
+
+
+def _prefer_oom_victim() -> None:
+    # Çözücü çocuk OOM'da önce öldürülsün (ana süreç ve v2 oturumları korunur).
+    # Pozitif değer yazmak yetki gerektirmez. Yazılamazsa (Linux dışı, /proc yok,
+    # salt okunur) bilerek sessiz geçilir: bu bir iyileştirmedir, güvenlik kapısı
+    # değildir; RLIMIT_AS fail-closed kalır ve burada hata yutulması onu etkilemez.
+    try:
+        with open("/proc/self/oom_score_adj", "w", encoding="ascii") as handle:
+            handle.write(str(OOM_SCORE_ADJ_SOLVER))
+    except OSError:
+        pass
+
+
 def _memory_limit(memory_mb: int) -> None:
     import resource
     limit = memory_mb * 1024 * 1024
     resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    _prefer_oom_victim()
 
 
 async def _stop(proc: asyncio.subprocess.Process) -> None:
