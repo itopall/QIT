@@ -21,7 +21,8 @@
 | SK-2 | LLM sağlayıcısı (`/v1/interpret`) üretimde açık kalır | Sahip kararı verildi | #357 |
 | SK-3 | Yüksek erişilebilirlik gerekli | Verildi; **düzey: SAHİP KARARI BEKLİYOR** | #357, #361 |
 | SK-4 | Pilot 10 kullanıcı; iki problem tipi (üretim çizelgeleme, kaynak atama) | Verildi | #357 |
-| SK-5 … SK-15 | Bkz. §7 | **SAHİP KARARI BEKLİYOR** | — |
+| SK-5 | "Tam kapanış" tanımı | **Verildi (4 Aralık 2026, sohbette): A1 düzeyi** — sahibin kendi kaydı bekleniyor; tanım §2 | Proje sahibi, sohbet (ajan aktarımı) |
+| SK-6 … SK-15 | Bkz. §7 | **SAHİP KARARI BEKLİYOR** | — |
 
 ## 1. Kapsam: K5a ve K5b
 
@@ -49,28 +50,26 @@
 
 **Sahip kararı (SK-1):** K5a **ve** K5b, K6'yı (üretim onayı ve DEC kaydı) engeller. K6 kaydı her iki raporun SHA-256'sını taşır (#367 kabul ölçütü).
 
-## 2. A1 "tam kapanış" tanımı — öneri (`SAHİP ONAYI BEKLİYOR`)
+## 2. A1 "tam kapanış" tanımı — sahip kararı (A1 düzeyi)
 
-**Statü:** Aşağıdaki tanım ajan önerisidir; proje sahibi onaylayana veya değiştirene kadar bağlayıcı değildir. #367 sorusu 1a.
+**Statü:** Tanım proje sahibinin 4 Aralık 2026 tarihli kararıdır (SK-5). **Kaynak:** proje sahibi, sohbet; sahibin kendi yazılı kaydı bekleniyor. Ajan aktarımı onay yerine geçmez; kalıcı kayıt için sahibin kendi yorumu veya karar kaydı gerekir (K6 kuralı, `K6_PRODUCTION_APPROVAL_PREPARATION.md` §8 S2).
 
-A1, ancak aşağıdaki **dört koşulun tamamı** sağlandığında üretim kapısı (K6) için "tam kapanmış" sayılır:
+A1, ancak aşağıdaki **üç koşulun tamamı** sağlandığında üretim kapısı (K6) için "tam kapanmış" sayılır:
 
 | # | Koşul | Kanıt |
 |---|---|---|
 | C1 | 13 bulgunun (`A1-F-001` – `A1-F-013`) **her biri** bağımsız denetçi tarafından `ADEQUATE` olarak değerlendirilmiştir. | İmzalı denetçi raporu, §3.4 formu doldurulmuş |
-| C2 | 35 test (`NS-01–25`, `OB-01–10`) **koşulmuş ve kanıtlıdır**: her test için koşu kaydı, ortam, SHA, sonuç ve ham çıktının SHA-256'sı; 35/35 `PASS`. | K4 kanıt standardında koşu paketi |
-| C3 | Denetçinin genel tavsiyesi `RECOMMEND_APPROVAL`'dır. | İmzalı rapor |
-| C4 | İnsan operatör A1 karar kaydını doldurmuştur (`docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md` §4) ve A1 statüsü yalnız bu kayıtla değişmiştir. | Karar kaydı + commit SHA |
+| C2 | Denetçinin genel tavsiyesi `RECOMMEND_APPROVAL`'dır. | İmzalı rapor |
+| C3 | İnsan operatör A1 karar kaydını doldurmuştur (`docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md` §4) ve A1 statüsü yalnız bu kayıtla değişmiştir. | Karar kaydı + commit SHA |
 
-**Tam kapanış sayılmayanlar:** herhangi bir bulguda `CONDITIONAL` veya `INADEQUATE`; genel `RECOMMEND_REWORK` veya `RECOMMEND_REJECTION`; 35 testten herhangi biri `NOT_RUN`, `BLOCKED`, `FAIL` veya kanıtsız; insan karar kaydının yokluğu; yapay zekâ incelemesi.
+**35 test (`NS-01–25`, `OB-01–10`) tam kapanış koşulu DEĞİLDİR.** Testler A4 kapsamında kalır; mevcut `NOT_RUN` statüleri değişmez ve hiçbir koşulda `PASS` sayılmaz. Üretim kapısı A2–A4 aşamalarına bağlanmaz.
 
-> [!WARNING]
-> **C2 ile A1 aşama tanımı arasında çelişki var — sahip kararı gerekir.** Depodaki M3/WP7 planına göre 35 test "A1 aşamasında koşturulamaz" (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:15`); tam `PASS` koşulu A4 aşamasına bırakılmıştır (`docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md:69`) ve aşamalar katı sıralıdır, her biri ayrı insan onayı ister (`:17-18`; `docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:13`). A1'in en iyi sonucu yalnız A2 sentetik ortamını yetkilendirir (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:388-391`). Dolayısıyla C2'yi içeren bir "tam kapanış", üretimi **A2 → A3 → A4 aşamalarının tamamlanmasına**, yani M3/WP7 çalışma zamanının uygulanmasına bağlar. Bu, K6 takviminin belirleyicisi olur [D: belge zinciri; süre tahmini yapılmadı].
-> Sahibin seçmesi gereken (**SAHİP KARARI BEKLİYOR**, §7 SK-5):
-> - **(i)** C2 olduğu gibi kalır: üretim, A4 sonunda 35/35 `PASS`'a bağlanır.
-> - **(ii)** C2, A1 aşamasının kendi tanımına göre okunur (denetçi test planlarının yeterliliğini `ADEQUATE` bulur; koşu A4'e kalır) ve üretim kapısı C1, C3, C4 ile kapanır.
-> - **(iii)** Başka bir tanım.
-> Ajan bu belgede (i)'yi #367'deki öneri metnine sadık kalmak için yazmıştır; seçim sahibindir.
+**Tam kapanış sayılmayanlar:** herhangi bir bulguda `CONDITIONAL` veya `INADEQUATE`; genel `CONDITIONAL`, `RECOMMEND_REWORK` veya `RECOMMEND_REJECTION`; insan karar kaydının yokluğu; yapay zekâ incelemesi.
+
+**İddia tavanı:** A1 kapanışı M3/WP7 çalışma zamanının güvenli olduğunu veya A2–A5 aşamalarını yetkilendirdiğini **İDDİA ETMEZ**. Yalnız A1 tasarım kapısının bağımsız denetimden geçtiğini ve insan karar kaydının yapıldığını gösterir. A1'in en iyi sonucu da yalnız A2 sentetik ortamını yetkilendirir (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:388-391`); bu yetki ayrı insan onayı ister.
+
+> [!NOTE]
+> **Çelişki notu — çözüldü (SK-5, A1 düzeyi).** Önceki öneride 35 testin koşulmuş ve `PASS` olması koşuldu (eski C2). Bu, A1 aşama tanımıyla çelişiyordu: depodaki M3/WP7 planına göre 35 test "A1 aşamasında koşturulamaz" (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:15`); tam `PASS` koşulu A4 aşamasına bırakılmıştır (`docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md:69`) ve aşamalar katı sıralıdır, her biri ayrı insan onayı ister (`:17-18`; `docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:13`). Testleri koşul yapmak, üretimi **A2 → A3 → A4 aşamalarının tamamlanmasına**, yani M3/WP7 çalışma zamanının uygulanmasına bağlardı [D: belge zinciri; süre tahmini yapılmadı]. Sahip, önerilen seçenekler arasından A1 düzeyindeki okumayı seçti (eski seçenek (ii)); testler koşu koşulu olmaktan çıktı, A4'e ait kaldı.
 
 **A1 statüsünün kaydı:** A1 statüsü yalnız insan karar kaydıyla değişir (ör. `A1_ACCEPTED_A2_NOT_AUTHORIZED`; #367 kabul ölçütü). Gerekçe DEC-0034'e yazılır; A1'in üretime neden ön koşul olduğu metni **SAHİP KARARI BEKLİYOR** (#367 sorusu 1b; §7 SK-6).
 
@@ -85,7 +84,7 @@ Sahibin doldurması için boş kayıt (ajan seçenek işaretlemez):
 | `RECOMMEND_REJECTION` | `SAHİP KARARI BEKLİYOR` | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
 | `RECOMMEND_REWORK`, süre ≤ ___ | `SAHİP KARARI BEKLİYOR` | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
 | `RECOMMEND_REWORK`, süre > ___ | `SAHİP KARARI BEKLİYOR` | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
-| Bulgu düzeyinde `CONDITIONAL` (genel `APPROVAL` ile) | Tam kapanış sayılmaz (§2) | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
+| Bulgu düzeyinde `CONDITIONAL` (genel `APPROVAL` ile) veya genel `CONDITIONAL` | Tam kapanış sayılmaz (§2) | `SAHİP KARARI BEKLİYOR` | Proje sahibi |
 
 Bilgi notu [D]: #367 analizine göre A1 üretim servisinin değil M3/WP7 çalışma zamanının tasarım kapısıdır ve `qit_solver` o koda bağlı değildir; bu not kararı yönlendirmez, yalnız kayda geçer.
 
@@ -170,11 +169,10 @@ Pakete girmeyenler: `DEC-0025` yerel hassas girdisi; şifreli `.gpg` yedekleri; 
 
 ## 7. Açık sahip kararları
 
-Tümü **SAHİP KARARI BEKLİYOR**. Ajan hiçbirini tahminle doldurmaz.
+Tümü **SAHİP KARARI BEKLİYOR**. Ajan hiçbirini tahminle doldurmaz. (SK-5 verildi, §0 ve §2; açık liste SK-6'dan başlar.)
 
 | # | Karar | Kaynak |
 |---|---|---|
-| SK-5 | "Tam kapanış" tanımı §2 ile aynı mı? Özellikle C2 (35 test koşulmuş): seçenek (i), (ii) veya (iii) | #367 soru 1a; §2 uyarısı |
 | SK-6 | A1'in üretime ön koşul olmasının gerekçesi DEC-0034'e nasıl yazılacak (A1'in en iyi sonucu yalnız A2'yi yetkilendirir) | #367 soru 1b |
 | SK-7 | A1 `RECOMMEND_REJECTION` veya uzun `REWORK` çıkarsa üretim kapısı ne olur; "uzun"un süresi | #367 soru 1a; §3 |
 | SK-8 | K5a'da uygulamalı sızma testi olacak mı, yoksa yalnız tasarım/yapılandırma/kod incelemesi mi | #367 soru 3 |

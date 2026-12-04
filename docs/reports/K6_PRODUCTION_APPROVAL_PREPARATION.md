@@ -23,7 +23,7 @@ K6 aşağıdaki kapıların **hepsi** kapanmadan karar aşamasına geçemez (#36
 | K3 işletim asgarisi | Issue #364 (açık); PR #368 (açık, taslak) | Kod düzeltmesi taslakta | Sağlık denetimi, alarm, rollback prosedürü |
 | K4 yük, ağ UAT'ı, rollback provası | Issue #372 (açık); açık PR yok | Protokol taslağı ve araçlar alt oturumda hazırlanıyor [V] | Üç kanıt paketi (§2) |
 | K5a üretim dış denetimi | Issue #367 (açık); PR #371 (açık, taslak) | Hazırlık belgeleri taslak PR'da: `docs/reports/K5_PRODUCTION_THREAT_MODEL.md`, `docs/reports/K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` | Denetim raporu (§2) |
-| K5b M3/WP7 A1 tam kapanış | Issue #367 (açık); PR #371 (açık, taslak) | Sahip kararı: **tam kapanış ön koşul**; tanımı (A1 düzeyi mi, A4'e kadar mı) bekliyor (§2.6, §8 S11) | A1 insan karar kaydı + kapanış kanıtı |
+| K5b M3/WP7 A1 tam kapanış | Issue #367 (açık); PR #371 (açık, taslak) | Sahip kararı: **tam kapanış ön koşul**; tanım **A1 düzeyi** (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor; §2.6, §8 S11) | A1 insan karar kaydı + kapanış kanıtı |
 
 Notlar:
 
@@ -78,11 +78,14 @@ Kurallar dört kanıt için de geçerlidir. Bir kutu boşsa o kanıt eksiktir; d
 
 ### 2.6 A1 ön koşulu (K5b)
 
-- [ ] "Tam kapanış" tanımı için sahibin kararı kayıtlı (§8 S11; PR #371 `K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` §7 SK-5).
+- [ ] "Tam kapanış" tanımı için sahibin kendi yazılı kaydı (§8 S11 verildi; K5 `K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` §2, SK-5). Karar 4 Aralık 2026'da sohbette verildi; ajan aktarımı onay sayılmaz.
+- [ ] 13 bulgunun (`A1-F-001` – `A1-F-013`) her biri bağımsız denetçi tarafından `ADEQUATE` (imzalı rapor; dosya + SHA-256).
+- [ ] Genel tavsiye `RECOMMEND_APPROVAL` (`CONDITIONAL` ve `REWORK` tam kapanış sayılmaz).
 - [ ] A1 için sahibin kendi insan karar kaydı (bağlantı).
-- [ ] Tam kapanış kanıtı (dosya + SHA-256).
 
-> **Takvim etkisi — SAHİP KARARI BEKLİYOR.** [D] A1'in 35 testi (`NS-01–25`, `OB-01–10`) A1 aşamasında koşturulamaz (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:15`); tam `PASS` koşulu A4 aşamasına bırakılmıştır (`docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md:69`) ve aşamalar katı sıralıdır, her biri ayrı insan onayı ister (`docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md:17-18`). Testlerin koşulmasını içeren bir "tam kapanış", K6'yı A2 → A3 → A4 aşamalarının, yani M3/WP7 çalışma zamanının uygulanmasına bağlar. A1 düzeyinde okunan bir tam kapanış (test planlarının yeterliliği, koşu A4'e kalır) bu bağı kurmaz. Hangisinin geçerli olduğu K5 SK-5 ile aynı karardır (PR #371, `docs/reports/K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md:68-71` [D: dal `docs/367-k5-audit-preparation` `058b695`; `origin/main`'de henüz yok]).
+> **35 test A4'e aittir.** A1'in 35 testi (`NS-01–25`, `OB-01–10`) tam kapanış koşulu değildir; `NOT_RUN` statüleri değişmez ve `PASS` sayılmaz. Nedeni: testler A1 aşamasında koşturulamaz (`docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md:15`); tam `PASS` koşulu A4 aşamasına bırakılmıştır (`docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md:69`) ve aşamalar katı sıralıdır, her biri ayrı insan onayı ister (`docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md:17-18`). Üretim A2–A4'e bağlanmaz; K6 takvimi M3/WP7 çalışma zamanının uygulanmasına bağlı değildir. Aynı karar K5 SK-5'tir (`docs/reports/K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` §2).
+>
+> **İddia tavanı:** A1 kapanışı M3/WP7 çalışma zamanının güvenli olduğunu veya A2–A5'i yetkilendirdiğini iddia etmez; yalnız A1 tasarım kapısının denetimden geçtiğini gösterir.
 
 ---
 
@@ -148,7 +151,7 @@ Biçim, geç DEC kuşağını izler. [D] `sources/decisions/DEC-0033-milestone-p
 - **Deployed Code SHA:** <!-- 40-hex; dört kanıtın üretildiği SHA -->
 - **Repository Base:** <!-- 40-hex; DEC PR'ının tabanı olan origin/main -->
 - **Approvers:** <!-- proje sahibi (kendi kaydının bağlantısı) + dış denetçi (rapor/imza bağlantısı) -->
-- **Prerequisite:** <!-- M3/WP7 A1 insan karar kaydı + tam kapanış kanıtı (dosya + SHA-256) + "tam kapanış" tanımına ilişkin sahip kararı (A1 düzeyi mi, A4'e kadar 35/35 PASS mı; §8 S11, K5 SK-5) -->
+- **Prerequisite:** <!-- A1 insan karar kaydı + 13 bulgu ADEQUATE + RECOMMEND_APPROVAL kanıtı (dosya + SHA-256); 35 test A4'e aittir, koşul değildir; tanım: sahip kararı, 4 Aralık 2026, sohbet (sahibin kendi kaydı bekleniyor; §8 S11, K5 SK-5) -->
 - **Governing / Related:** <!-- #357, #361, #364, #366, #372, #367, #369; Issue #66 yorumu 6849523822; DEC-0031; DEC-0033; docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md -->
 - **Valid Until / Re-review Date:** <!-- tarih veya olay (§8 S4) -->
 - **Next gate:** <!-- ör. ilk yeniden denetim veya kapsam genişletme kapısı -->
@@ -174,7 +177,7 @@ Biçim, geç DEC kuşağını izler. [D] `sources/decisions/DEC-0033-milestone-p
 <!-- Artefaktsız operatör beyanları ve kabul edilen istisnalar. -->
 
 ## 7. What This Decision Does Not Approve
-<!-- Kapsam dışı: ör. kuantum avantajı iddiası, dış internet erişimi, veri saklama, sınır dışı kullanıcı sayısı. -->
+<!-- Kapsam dışı: ör. kuantum avantajı iddiası, dış internet erişimi, veri saklama, sınır dışı kullanıcı sayısı; M3/WP7 çalışma zamanının güvenliği ve A2–A5 aşamalarının yetkilendirilmesi (A1 kapanışı yalnız A1 tasarım kapısını kapatır; 35 test A4'e aittir). -->
 
 ## 8. Audit Findings and Accepted Residual Risks
 <!-- K5a bulguları, kapanışları ve sahibin kabul ettiği artık riskler. -->
@@ -250,12 +253,12 @@ Tarihsel belgeler (`docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md`, DEC-0024, DEC-00
 9. **S9 — Askıya alma yetkisi:** yalnız sahipte mi, dış denetçide de mi?
 10. **S10 — LLM dış çıkışı:** "üretimde açık" kararı verildi; hangi verinin dışarı gidebileceği ve kapatma yolu §4'te boş.
 
-11. **S11 — "Tam kapanış" tanımı:** A1 düzeyinde mi (test planlarının yeterliliği; koşu A4'e kalır), yoksa A4'e kadar 35/35 `PASS` mı? İkincisi K6'yı M3/WP7 A2 → A4 aşamalarının tamamlanmasına bağlar (§2.6). K5 SK-5 ile aynı karardır (PR #371).
+11. **S11 — "Tam kapanış" tanımı: VERİLDİ (A1 düzeyi).** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor (ajan aktarımı onay sayılmaz). Tanım: 13 bulgu `ADEQUATE` + genel `RECOMMEND_APPROVAL` + insan karar kaydı; 35 test A4'e aittir ve üretim A2–A4'e bağlanmaz (§2.6). K5 SK-5 ile aynı karardır.
 
-Kapanmış soru: **A1** için tam kapanış gerekli (sahip kararı, 4 Aralık 2026); DEC-0034 `Prerequisite` alanı A1 insan karar kaydını ve tam kapanış kanıtını bağlar. Tam kapanışın tanımı S11'de açıktır.
+Kapanmış soru: **A1** için tam kapanış gerekli (sahip kararı, 4 Aralık 2026); DEC-0034 `Prerequisite` alanı A1 insan karar kaydını ve tam kapanış kanıtını bağlar. Tam kapanışın tanımı S11'de verilmiştir (A1 düzeyi).
 
 ---
 
 ## 9. Atıf doğrulaması
 
-Bu belgedeki dosya:satır atıfları `git show origin/main:<yol> | sed -n '<satır>p'` ile, GitHub atıfları `gh` ile kontrol edildi (taban `f10af4d`). Doğrulanamayan durum bilgileri metinde [V] ile işaretlidir (K2 ve K4 alt oturumlarının ilerlemesi yalnız oturum notlarında; depoda değil). PR #371 dosyasına yapılan atıf `origin/main`'de değil, PR dalında doğrulandı.
+Bu belgedeki dosya:satır atıfları `git show origin/main:<yol> | sed -n '<satır>p'` ile, GitHub atıfları `gh` ile kontrol edildi (taban `f10af4d`). Doğrulanamayan durum bilgileri metinde [V] ile işaretlidir (K2 ve K4 alt oturumlarının ilerlemesi yalnız oturum notlarında; depoda değil). K5 belgesine yapılan atıflar `origin/main` `0ad2c67` üzerinde doğrulandı.
