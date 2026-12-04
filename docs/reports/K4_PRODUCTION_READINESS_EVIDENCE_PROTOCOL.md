@@ -26,7 +26,7 @@
 | D11 | Örnek başına `MAX_ACTIVE` 2 ile 3 iki ayrı koşuyla karşılaştırılsın mı | **verildi: hayır (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Tek koşu, örnek başına 2 (toplam 4). S2'de `503 solver_busy` oranı `s2_503_ratio_max`'ı aşarsa hüküm `REWORK` olur; 3 yalnız yeni sahip kararı, yeni eşik dosyası ve yeni `run_id` ile denenir. Bu kural sonuç görülmeden önce yazılmıştır |
 | D12 | S7(b) bilinçli cgroup OOM provası test sunucusunda kabul mü | **verildi: evet (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | `s7b_required` = `true`. Prova canlıya geçmeden önce yapılır; ardından `MemoryMax` drop-in kaldırılır ve birimin `MemoryMax=2G` değerine döndüğü (`systemctl show -p MemoryMax`) kayda geçer |
 | D13 | `INCONCLUSIVE` durumunda aynı mühürle yeniden koşuya önceden izin | **verildi: koşullu evet (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Koşullar §7'de |
-| D14 | Ham günlüklerin yeri (depoda redakte mi, yalnız arşivde mi) | **SAHİP KARARI BEKLİYOR** | Öneri: depoda redakte özet + SHA; ham hâli `/home/vest/qit_archives/` altında `.tar.zst` |
+| D14 | Ham günlüklerin yeri (depoda redakte mi, yalnız arşivde mi) | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Depoda redakte özet + her ham dosyanın SHA-256 manifesti; ham hâli `/home/vest/qit_archives/` altında `.tar.zst` + `ARCHIVE_INDEX.md` satırı. Arşivin şifreli kopyası `QIT-secure-backups` altına proje sahibince alınır (tek kopya riski; D9 gereği ham günlükler sunucudan silinir) |
 | D15 | Çalıştırma | **ayrı ve açık onay** | Mühürden sonra, §9 kapısıyla |
 
 Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
@@ -244,4 +244,4 @@ reports/k4_rollback/<UTC>/         # timeline.json, commands.log, poll.jsonl, ma
 docs/reports/K4_RESULT_AND_CLAIM_AUDIT.md
 ```
 
-Büyük ham günlükler (D14) `/home/vest/qit_archives/` altında `.tar.zst` + `ARCHIVE_INDEX.md` satırı; depoda özet + SHA. Sır, parola, çerez veya kişisel veri pakete girmez.
+Ham günlükler (D14) `/home/vest/qit_archives/` altında `.tar.zst` + `ARCHIVE_INDEX.md` satırı; şifreli kopyası `QIT-secure-backups` altında (proje sahibi alır); depoda redakte özet + SHA. Sır, parola, çerez veya kişisel veri pakete girmez.
