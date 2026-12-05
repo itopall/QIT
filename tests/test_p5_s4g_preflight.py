@@ -169,8 +169,38 @@ def test_s4g_fair_timing_wiring_in_subprocess():
     assert res_qaoa.get("early_stopping_by_step_cap") is False
 
 
+def test_s4g_cp_sat_deterministic_when_optimum_proven():
+    """CP-SAT, optimumu kanıtlanan küçük örnekte iki koşuda aynı sonucu verir (süreden bağımsız).
+
+    Mühürlü ön kontrolün determinizm kapısı n=60 örneğini 0.5 s bütçeyle koşar; o boyutta
+    optimum bu sürede kanıtlanamadığı için sonuç makine hızına bağlıdır (Issue #389). Burada
+    n=20 örneği, optimumu kanıtlamaya yetecek geniş bir bütçeyle koşulur; sonuç süre sınırına
+    değil modele bağlıdır, bu yüzden test `wallclock` işaretli değildir ve hızlı pakette kalır.
+    """
+    task = {"solver": s4g.SOLVER_CP_SAT, "n": 20, "band": "LOW", "seed": 20261200, "wall_budget": 20.0}
+    probe1 = s4g.run_isolated_fair_task(dict(task), timeout=30.0)
+    probe2 = s4g.run_isolated_fair_task(dict(task), timeout=30.0)
+
+    for probe in (probe1, probe2):
+        assert probe.get("is_success") is True
+        assert probe.get("status") == "OPTIMAL"
+        assert probe.get("optimality_gap") == 0.0
+        assert probe.get("stopped_by_wall_budget") is False
+    assert probe1.get("objective") == probe2.get("objective")
+    assert probe1.get("best_bound") == probe2.get("best_bound")
+    assert probe1.get("initial_assignment_sha256") == probe2.get("initial_assignment_sha256")
+
+
+@pytest.mark.wallclock
 def test_s4g_preflight_checks_and_smoke_pass():
-    """run_preflight_checks ve run_smoke_test fonksiyonlarının tüm kapılardan PASS aldığını doğrular."""
+    """run_preflight_checks ve run_smoke_test fonksiyonlarının tüm kapılardan PASS aldığını doğrular.
+
+    Mühürlü ön kontrol, 0.5 s `wall_budget` ile koşan CP-SAT determinizm kapısını ve süre
+    eşiklerini (`solve_seconds`) içerir; sonuç makinenin o anki hızına bağlıdır. Bu yüzden
+    `wallclock` işaretlidir: CI'da `-m "not wallclock"` ile hariç kalır, yerelde çalışır
+    (Issue #389, #302 yaklaşımı). Süreden bağımsız determinizm
+    `test_s4g_cp_sat_deterministic_when_optimum_proven` içinde doğrulanır.
+    """
     pref = s4g.run_preflight_checks(MANIFEST_PATH, DESIGN_PATH, Path("reports"))
     failed_gates = [k for k, v in pref["gates"].items() if not v]
     assert pref["decision"] == "PASS", f"Failed gates: {failed_gates}, details: {pref['details']}"
