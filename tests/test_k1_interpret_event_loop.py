@@ -49,6 +49,7 @@ class BlockingProvider:
 
 @pytest.fixture
 def blocking(monkeypatch):
+    monkeypatch.setenv("QIT_LLM_PROVIDER", "slow")  # #366: sunucu izin listesi
     original = dict(PROVIDERS)
     provider = BlockingProvider()
     register_provider("slow", provider)
@@ -82,7 +83,8 @@ def test_health_fast_while_llm_blocks_and_cap_behaviour(blocking):
         assert client.post("/v1/interpret", json=BODY).status_code == 200
 
 
-def test_error_mappings_unchanged_and_slot_released():
+def test_error_mappings_unchanged_and_slot_released(monkeypatch):
+    monkeypatch.setenv("QIT_LLM_PROVIDER", "slow")  # #366: sunucu izin listesi
     original = dict(PROVIDERS)
     try:
         with _client() as client:

@@ -44,7 +44,8 @@ def provider_response(p=None, **kwargs):
 
 
 @pytest.fixture(autouse=True)
-def restore_registry():
+def restore_registry(monkeypatch):
+    monkeypatch.setenv("QIT_LLM_PROVIDER", "offline_openai,openai")  # #366: sunucu izin listesi
     saved = dict(PROVIDERS)
     yield
     PROVIDERS.clear()

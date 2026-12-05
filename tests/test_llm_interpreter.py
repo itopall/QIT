@@ -45,7 +45,8 @@ class FakeProvider:
 
 
 @pytest.fixture(autouse=True)
-def fake():
+def fake(monkeypatch):
+    monkeypatch.setenv("QIT_LLM_PROVIDER", "fake")  # #366: sunucu izin listesi
     original = dict(PROVIDERS)
     register_provider("fake", FakeProvider(proposal()))
     yield

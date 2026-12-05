@@ -13,6 +13,7 @@ from typing import Any, Protocol
 from qit_solver.draft import (DeterministicProblemInterpreter, DraftError, FieldEvidence,
                               ProblemDraft, QUESTIONS)
 from qit_solver.intake import RA, SCHEDULING, RA_FIELDS, SCHED_FIELDS, intake
+from qit_solver.providers.policy import data_for_provider, provider_allowed
 
 
 class LLMProvider(Protocol):
@@ -38,11 +39,16 @@ def register_provider(name: str, provider: LLMProvider) -> None:
 
 
 def configured_llm_providers() -> list[str]:
+    """Kayıtlı VE sunucu izin listesinde (`QIT_LLM_PROVIDER`) olan sağlayıcılar."""
     _register_openai_if_available()
-    return sorted(PROVIDERS)
+    return sorted(name for name in PROVIDERS if provider_allowed(name))
 
 
 def _register_openai_if_available() -> None:
+    # Anahtar varlığı tek başına yetmez: sağlayıcı izin listesinde de olmalı (SK-14).
+    if not provider_allowed("openai"):
+        PROVIDERS.pop("openai", None)
+        return
     if "openai" in PROVIDERS:
         if not os.getenv("OPENAI_API_KEY") or importlib.util.find_spec("openai") is None:
             PROVIDERS.pop("openai")
@@ -186,15 +192,18 @@ class LLMProblemInterpreter:
     def __init__(self, provider: str):
         if provider == "openai":
             _register_openai_if_available()
-        if provider not in PROVIDERS:
+        if not provider_allowed(provider) or provider not in PROVIDERS:
             raise InterpretationFailure("INTERPRETER_UNAVAILABLE", "Requested LLM provider is unavailable")
         self.provider = provider
 
-    def interpret(self, text: str, data: dict[str, Any] | None = None) -> ProblemDraft:
+    def interpret(self, text: str, data: dict[str, Any] | None = None, *,
+                  send_data: bool = False) -> ProblemDraft:
+        """`data` yerelde doğrulama için her zaman kullanılır; sağlayıcıya yalnız `send_data` ile gider."""
         if not isinstance(text, str) or not text.strip() or data is not None and not isinstance(data, dict):
             raise DraftError("text must be nonempty and data must be an object")
         try:
-            raw = PROVIDERS[self.provider].generate_problem_proposal(text, data or {})
+            raw = PROVIDERS[self.provider].generate_problem_proposal(
+                text, data_for_provider(data, consent=send_data))
         except Exception:
             raise InterpretationFailure("PROVIDER_FAILURE", "LLM provider failed") from None
         return verify_llm_proposal(text, data, raw, provider=self.provider)

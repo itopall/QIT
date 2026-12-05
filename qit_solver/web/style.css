@@ -60,3 +60,4 @@
 .whatif-diff-invalid{background:#fee;color:#a00;border:1px solid #eaa}
 .scheduling-extra-metrics{margin-top:10px}
 select,label,.actions label,.actions select{max-width:100%}
+.llm-block{margin-top:20px;padding-top:6px;border-top:1px solid #d9e3dc}.llm-block[hidden]{display:none}.llm-block h3{margin-top:14px}.llm-block .message{margin:0 0 4px}
