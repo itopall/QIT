@@ -53,8 +53,33 @@ class SolverCapacity:
         with self.lock:
             self.active -= 1
 
+    def snapshot(self) -> int:
+        """Anlık dolu slot sayısı (salt okunur; /ready ve olay günlüğü için)."""
+        with self.lock:
+            return self.active
+
 
 capacity = SolverCapacity()
+
+
+def capacity_snapshot() -> tuple[int, int | None]:
+    """(dolu slot, azami slot); yapılandırma geçersizse azami ``None``."""
+    try:
+        max_active = ExecutionConfig.from_environment().max_active
+    except (ValueError, OverflowError):
+        max_active = None
+    return capacity.snapshot(), max_active
+
+
+def _worker_environment() -> tuple[dict, str]:
+    """Çözücü alt sürecinin ortamı ve çalışma dizini; ``execute`` ve ``probe_worker_launch`` ortak kullanır."""
+    env = child_environment()
+    worktree_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    current_pp = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = f"{worktree_root}:{current_pp}" if current_pp else worktree_root
+    env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1",
+               RAYON_NUM_THREADS="1", MALLOC_ARENA_MAX="2")
+    return env, worktree_root
 
 
 def _memory_limit(memory_mb: int) -> None:
@@ -83,6 +108,41 @@ async def _stop(proc: asyncio.subprocess.Process) -> None:
         await proc.wait()
 
 
+async def probe_worker_launch(timeout_seconds: float = 10.0) -> bool:
+    """Çözücü alt sürecini üretimdekiyle aynı sınırlarla başlatır ve çalışan modülü içe aktarır (/ready, K3 #364).
+
+    Çözüm slotu tüketmez (``capacity`` dokunulmaz) ve hiçbir problem verisi çalıştırmaz. Başarı yalnızca
+    sürecin RLIMIT_AS altında başlayıp ``qit_solver.http_worker``u içe aktarabildiğini gösterir.
+    """
+    if sys.platform != "linux":
+        return False
+    try:
+        config = ExecutionConfig.from_environment()
+    except (ValueError, OverflowError):
+        return False
+    env, worktree_root = _worker_environment()
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable, "-c", "import qit_solver.http_worker", stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, cwd=worktree_root,
+            start_new_session=True, preexec_fn=lambda: _memory_limit(config.memory_mb), env=env)
+    except Exception:
+        return False
+    try:
+        try:
+            return await asyncio.wait_for(proc.wait(), timeout_seconds) == 0
+        except asyncio.TimeoutError:
+            return False
+    finally:
+        # İptal veya zaman aşımında da süreç grubu bırakılmaz.
+        if proc.returncode is None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            await asyncio.shield(proc.wait())
+
+
 async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: dict | None = None,
                   quantum: dict | None = None, cp_sat: dict | None = None,
                   adaptive_lns: dict | None = None, evidence: bool = False) -> dict:
@@ -96,12 +156,7 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
         raise ExecutionFailure("busy")
     proc = None
     try:
-        env = child_environment()
-        worktree_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        current_pp = env.get("PYTHONPATH", "")
-        env["PYTHONPATH"] = f"{worktree_root}:{current_pp}" if current_pp else worktree_root
-        env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1",
-                   RAYON_NUM_THREADS="1", MALLOC_ARENA_MAX="2")
+        env, worktree_root = _worker_environment()
         deadline = asyncio.get_running_loop().time() + config.timeout_seconds
         try:
             launch = asyncio.create_task(asyncio.create_subprocess_exec(

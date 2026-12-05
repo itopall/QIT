@@ -12,6 +12,7 @@ import math
 import os
 import re
 import secrets
+import time
 import urllib.parse
 import uuid
 from typing import Any
@@ -36,7 +37,10 @@ from qit_solver.draft import DeterministicProblemInterpreter, DraftError, previe
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure, configured_llm_providers
 from qit_solver.providers.policy import provider_allowed
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
-from qit_solver.http_execution import execute, ExecutionFailure, SolverCapacity
+from qit_solver.http_execution import execute, ExecutionFailure, SolverCapacity, capacity_snapshot, probe_worker_launch
+from qit_solver.observability import (
+    REQUEST_ID_HEADER, configure_event_logging, readiness, solve_event, valid_request_id,
+)
 from qit_solver.business.workforce import WorkforceInputError, build_workforce_model
 from qit_solver.business.import_files import ImportError as WorkforceImportError, MAX_FILE_BYTES, import_workforce, template_bytes
 from qit_solver.business.production_import import import_production, template_bytes as production_template_bytes
@@ -91,6 +95,12 @@ async def api_error_handler(_request: Request, exc: APIError) -> JSONResponse:
 
 
 logger = logging.getLogger("qit_solver.api")
+configure_event_logging()
+_REQUEST_ID_STATE_KEY = "request_id"
+
+
+def _scope_request_id(scope: dict) -> str | None:
+    return (scope.get("state") or {}).get(_REQUEST_ID_STATE_KEY)
 
 
 @app.exception_handler(Exception)
@@ -101,7 +111,10 @@ async def unexpected_error_handler(request: Request, exc: Exception) -> JSONResp
         request.url.path,
         type(exc).__name__,
     )
-    return _error("INTERNAL_ERROR", "Internal service error", 500)
+    # ServerErrorMiddleware, istek kimliği ara katmanının dışındadır: başlık burada eklenir.
+    request_id = _scope_request_id(request.scope)
+    return _error("INTERNAL_ERROR", "Internal service error", 500,
+                  headers={REQUEST_ID_HEADER: request_id} if request_id else None)
 
 
 _LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
@@ -471,6 +484,40 @@ class _LocalBoundary:
 app.add_middleware(_LocalBoundary)
 
 
+class _RequestID:
+    """Her HTTP isteğine bir kimlik verir ve yanıtta ``X-Request-ID`` olarak yankılar (K3 #364).
+
+    nginx ``proxy_set_header X-Request-ID $request_id`` ile kimliği yazar (istemcininki ezilir). Başlık yoksa,
+    birden çok kez gelmişse veya biçimi geçersizse uygulama kendi kimliğini üretir; istemci metni günlüğe geçmez.
+    En dışta durur: /v1 reddi (400/401) dahil tüm yanıtlar kimlik taşır.
+    """
+
+    def __init__(self, app: Any):
+        self.app = app
+
+    async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        wanted = REQUEST_ID_HEADER.lower().encode("ascii")
+        values = [value for name, value in scope.get("headers", []) if name.lower() == wanted]
+        candidate = values[0].decode("latin-1") if len(values) == 1 else None
+        request_id = candidate if valid_request_id(candidate) else uuid.uuid4().hex
+        scope.setdefault("state", {})[_REQUEST_ID_STATE_KEY] = request_id
+
+        async def send_with_id(message: dict) -> None:
+            if message["type"] == "http.response.start":
+                headers = [(name, value) for name, value in message.get("headers", []) if name.lower() != wanted]
+                headers.append((wanted, request_id.encode("ascii")))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_id)
+
+
+app.add_middleware(_RequestID)
+
+
 async def _json_body(request: Request) -> bytes:
     """application/json body read with a size limit, before any solver or provider can start."""
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
@@ -724,6 +771,17 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
     return APIError(code, message, status, {"status": result_status} if result_status else {})
 
 
+def _emit_solve_event(request: Request, **fields: Any) -> None:
+    """Olay hatası (eksik kapsam alanı vb.) çözüm yanıtını asla bozmaz."""
+    try:
+        scope = request.scope
+        route = getattr(scope.get("route"), "path", None) or scope.get("path") or ""
+        solve_event(request_id=_scope_request_id(scope), route=route,
+                    user=(scope.get("state") or {}).get(_IDENTITY_STATE_KEY), **fields)
+    except Exception:
+        logger.warning("Solve event could not be written.", exc_info=True)
+
+
 async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "auto", operation: dict | None = None,
                    quantum: dict | None = None, cp_sat: dict | None = None, adaptive_lns: dict | None = None, evidence: bool = False) -> dict:
     async def disconnected() -> None:
@@ -732,6 +790,11 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
         while (await request.receive())["type"] != "http.disconnect":
             await asyncio.sleep(0.05)
 
+    # K3 #364: çözüm başına tek olay satırı. ``status``/``outcome`` çözücü yürütmesinin sonucudur
+    # (nihai HTTP yanıtı sonradan doğrulamada 422'ye dönebilir); ``active`` varışta dolu slot sayısıdır.
+    started = time.monotonic()
+    active, max_active = capacity_snapshot()
+    outcome, outcome_status = "ok", 200
     solver_task = asyncio.create_task(execute(kind, problem.to_dict(), solver=solver, operation=operation,
                                               quantum=quantum, cp_sat=cp_sat, adaptive_lns=adaptive_lns, evidence=evidence))
     disconnect_task = asyncio.create_task(disconnected())
@@ -743,13 +806,23 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
             raise asyncio.CancelledError
         return await solver_task
     except ExecutionFailure as exc:
-        raise _execution_error(exc) from exc
+        api_error = _execution_error(exc)
+        outcome, outcome_status = exc.kind, api_error.status
+        raise api_error from exc
+    except asyncio.CancelledError:
+        outcome, outcome_status = "cancelled", 499
+        raise
+    except Exception:
+        outcome, outcome_status = "internal_error", 500
+        raise
     finally:
         if not solver_task.done():
             solver_task.cancel()
             await asyncio.gather(solver_task, return_exceptions=True)
         disconnect_task.cancel()
         await asyncio.gather(disconnect_task, return_exceptions=True)
+        _emit_solve_event(request, solver=solver, kind=kind, outcome=outcome, status=outcome_status,
+                          duration_ms=(time.monotonic() - started) * 1000, active=active, max_active=max_active)
 
 
 def _solve_options(body: dict[str, Any], problem: Any) -> dict[str, Any]:
@@ -793,6 +866,17 @@ def _solve_options(body: dict[str, Any], problem: Any) -> dict[str, Any]:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "qit-solver"}
+
+
+@app.get("/ready", include_in_schema=False)
+async def ready() -> JSONResponse:
+    """Hazırlık (K3 #364): kapasite doluluğu, alt süreç başlatma, bellek ve disk. /health canlılık olarak kalır.
+
+    Kimliksiz gövde yalnız durum ve boolean denetim adlarını taşır; sayısal ayrıntı olay günlüğündedir.
+    Her örnek yalnız kendi durumunu bildirir (iki örnekli HA'da örnek başına).
+    """
+    code, body = await readiness(probe=probe_worker_launch, capacity_snapshot=capacity_snapshot)
+    return JSONResponse(body, status_code=code, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/v1/capabilities")
