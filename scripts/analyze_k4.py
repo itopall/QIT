@@ -6,7 +6,12 @@ Girdi (`--run-dir reports/k4/<run_id>`):
 - `client/requests.jsonl`  (scripts/run_k4_load.py)
 - `server/cgroup.jsonl`    (scripts/k4_server_sampler.py; örnek + başlangıç/bitiş anlık görüntüsü)
 - `operator/events.jsonl`  (operatörün kaydettiği olgular: `nginx_t_ok`, `manual_stop`, ...)
-- `nginx/access_k4.jsonl`  (K4 `log_format`, `escape=json`; S3 için)
+- `nginx/access_k4.jsonl`  (K4 `log_format`, `escape=json`; S3 için) YA DA `nginx/access.log`
+  (K3 `qit_pilot` metin biçimi: `... rt=$request_time us=$upstream_status rid=$request_id`); ikisi birden
+  verilirse belirsizlik nedeniyle analiz durur.
+- `server/app_events_<örnek>.jsonl` (K3 uygulama olay günlüğü, örnek başına; `journalctl -u
+  qit-pilot@<örnek> -o cat` çıktısı, JSON olmayan satırlar atlanır ve sayılır). `request_id` ile
+  istemci kaydı ve nginx satırıyla eşleşir.
 - `--thresholds`           (qit.k4.thresholds.v1; mühürde dondurulur)
 
 Kurallar (#372):
@@ -24,7 +29,9 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
@@ -61,6 +68,117 @@ def read_jsonl(path: Path) -> Optional[List[Dict[str, Any]]]:
 
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+NGINX_LINE = re.compile(
+    r'^(?P<remote_addr>\S+) - (?P<remote_user>\S*) \[(?P<time_local>[^\]]+)\] "(?P<request>(?:[^"\\]|\\.)*)" '
+    r'(?P<status>\d{3}) (?P<body_bytes>\d+) "(?:[^"\\]|\\.)*" "(?:[^"\\]|\\.)*" '
+    r'rt=(?P<rt>[0-9.]+|-) us=(?P<us>.*?) rid=(?P<rid>\S+)$')
+_MONTHS = {m: i for i, m in enumerate(("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1)}
+_TIME_LOCAL = re.compile(r"^(\d{2})/([A-Za-z]{3})/(\d{4}):(\d{2}):(\d{2}):(\d{2}) ([+-])(\d{2})(\d{2})$")
+APP_EVENT_FILE = re.compile(r"^app_events_([A-Za-z0-9_-]{1,16})\.jsonl$")
+
+
+def parse_nginx_time(text: str) -> Optional[float]:
+    """`$time_local` (`05/Dec/2026:21:00:00 +0300`) → epoch; ayrıştırılamazsa `None`. Yerel ayardan bağımsızdır."""
+    m = _TIME_LOCAL.match(text)
+    if not m or m.group(2) not in _MONTHS:
+        return None
+    day, mon, year, hh, mm, ss, sign, oh, om = m.groups()
+    offset = timedelta(hours=int(oh), minutes=int(om)) * (1 if sign == "+" else -1)
+    try:
+        dt = datetime(int(year), _MONTHS[mon], int(day), int(hh), int(mm), int(ss), tzinfo=timezone(offset))
+    except ValueError:
+        return None
+    return dt.timestamp()
+
+
+def parse_nginx_text(path: Path) -> Optional[List[Dict[str, Any]]]:
+    """K3 `qit_pilot` günlük biçimini satırlara ayırır. Dosya yoksa `None`; bozuk satır fail-closed `ValueError`."""
+    if not path.is_file():
+        return None
+    rows: List[Dict[str, Any]] = []
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for n, line in enumerate(fh, 1):
+            line = line.rstrip("\n")
+            if not line.strip():
+                continue
+            m = NGINX_LINE.match(line)
+            if not m:
+                raise ValueError(f"{path.name}:{n} qit_pilot günlük biçimine uymuyor")
+            epoch = parse_nginx_time(m.group("time_local"))
+            if epoch is None:
+                raise ValueError(f"{path.name}:{n} zaman damgası ayrıştırılamadı")
+            rt = m.group("rt")
+            rows.append({"remote_user": m.group("remote_user"), "time_epoch": epoch, "status": int(m.group("status")),
+                         "upstream_status": m.group("us").strip(), "request_id": m.group("rid"),
+                         "request_time_s": None if rt == "-" else float(rt)})
+    return rows
+
+
+def read_app_events(server_dir: Path) -> Optional[Dict[str, Dict[str, Any]]]:
+    """`server/app_events_<örnek>.jsonl` dosyalarını okur: {örnek: {"events": [...], "skipped_lines": n}}.
+
+    journald çıktısında olay dışı satırlar bulunabilir; `{` ile başlamayan veya `event` anahtarı olmayan
+    satırlar atlanır ve sayılır. Hiç dosya yoksa `None` (ölçüm yok).
+    """
+    if not server_dir.is_dir():
+        return None
+    out: Dict[str, Dict[str, Any]] = {}
+    for path in sorted(server_dir.iterdir()):
+        m = APP_EVENT_FILE.match(path.name)
+        if not m or not path.is_file():
+            continue
+        events: List[Dict[str, Any]] = []
+        skipped = 0
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rec = json.loads(line) if line.startswith("{") else None
+                except ValueError:
+                    rec = None
+                if isinstance(rec, dict) and isinstance(rec.get("event"), str):
+                    events.append(rec)
+                else:
+                    skipped += 1
+        out[m.group(1)] = {"events": events, "skipped_lines": skipped}
+    return out or None
+
+
+def index_app_solves(app_events: Optional[Dict[str, Dict[str, Any]]]) -> Optional[Dict[str, Dict[str, Any]]]:
+    """`solve` olaylarını `request_id` ile dizinler; örnek adı olaya eklenir. Aynı kimlik iki kez görünürse `None` değeri."""
+    if app_events is None:
+        return None
+    index: Dict[str, Dict[str, Any]] = {}
+    for instance, blob in app_events.items():
+        for ev in blob["events"]:
+            rid = ev.get("request_id")
+            if ev.get("event") != "solve" or not isinstance(rid, str):
+                continue
+            index[rid] = {**ev, "instance": instance} if rid not in index else {"duplicate": True}
+    return index
+
+
+def sample_groups(rows: List[Dict[str, Any]], th: Dict[str, Any]) -> Dict[Optional[str], List[Dict[str, Any]]]:
+    """Sunucu örneklerini `instance` alanına göre gruplar (iki örnekli HA, K1 #396).
+
+    Eşikte `instances` varsa her beklenen örnek için bir grup döner (kaydı olmayan örnek boş grup:
+    çağıran `INCONCLUSIVE` yazar). Yoksa görülen örnekler; `instance` alanı olmayan eski kayıtlar `None` grubudur.
+    """
+    expected = th.get("instances")
+    if expected:
+        return {i: [r for r in rows if r.get("instance") == i] for i in expected}
+    groups: Dict[Optional[str], List[Dict[str, Any]]] = {}
+    for r in rows:
+        groups.setdefault(r.get("instance"), []).append(r)
+    return groups or {None: []}
+
+
+def iname(base: str, instance: Optional[str]) -> str:
+    return base if instance is None else f"{base}:{instance}"
 
 
 # ---------------------------------------------------------------------------------------
@@ -141,30 +259,38 @@ def threshold_le(name: str, value: Optional[float], limit: Optional[float], what
 # Ortak senaryo denetimleri
 # ---------------------------------------------------------------------------------------
 
-def common_checks(sc: str, samples: Optional[List[Dict[str, Any]]], events: Optional[List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
+def common_checks(sc: str, samples: Optional[List[Dict[str, Any]]], events: Optional[List[Dict[str, Any]]],
+                  th: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    th = th or {}
     out: List[Dict[str, Any]] = []
     if fact(events, sc, "manual_stop"):
         out.append(check("manual_stop", FAIL, "operatör senaryoyu elle durdurdu"))
     if samples is None:
         return out + [missing("start_idle", "server/cgroup.jsonl"), missing("end_orphans", "server/cgroup.jsonl")]
     snaps = [s for s in samples if s.get("scenario") == sc and s.get("kind") == "snapshot"]
-    start = [s for s in snaps if s.get("point") == "start"]
-    end = [s for s in snaps if s.get("point") == "end"]
-    if not start or start[0].get("oom_kill") is None or start[0].get("worker_count") is None:
-        out.append(missing("start_idle", "başlangıç anlık görüntüsü (oom_kill, worker_count)"))
-    else:
-        s0 = start[0]
-        # Başlangıç koşulu sağlanmadıysa ölçüm geçersizdir: FAIL değil INCONCLUSIVE.
-        ok = s0["oom_kill"] == 0 and s0["worker_count"] == 0
-        out.append(check("start_idle", PASS if ok else INCONCLUSIVE,
-                         {"oom_kill": s0["oom_kill"], "worker_count": s0["worker_count"]}))
-    if not end or end[-1].get("orphan_count") is None or end[-1].get("worker_count") is None:
-        out.append(missing("end_orphans", "bitiş anlık görüntüsü (orphan_count, worker_count)"))
-    else:
-        e = end[-1]
-        ok = e["orphan_count"] == 0 and e["worker_count"] == 0
-        out.append(check("end_orphans", PASS if ok else FAIL, {"orphan_count": e["orphan_count"], "worker_count": e["worker_count"]}))
+    for inst, group in sample_groups(snaps, th).items():
+        start = [s for s in group if s.get("point") == "start"]
+        end = [s for s in group if s.get("point") == "end"]
+        if not start or start[0].get("oom_kill") is None or start[0].get("worker_count") is None:
+            out.append(missing(iname("start_idle", inst), f"başlangıç anlık görüntüsü (oom_kill, worker_count){_who(inst)}"))
+        else:
+            s0 = start[0]
+            # Başlangıç koşulu sağlanmadıysa ölçüm geçersizdir: FAIL değil INCONCLUSIVE.
+            ok = s0["oom_kill"] == 0 and s0["worker_count"] == 0
+            out.append(check(iname("start_idle", inst), PASS if ok else INCONCLUSIVE,
+                             {"oom_kill": s0["oom_kill"], "worker_count": s0["worker_count"]}))
+        if not end or end[-1].get("orphan_count") is None or end[-1].get("worker_count") is None:
+            out.append(missing(iname("end_orphans", inst), f"bitiş anlık görüntüsü (orphan_count, worker_count){_who(inst)}"))
+        else:
+            e = end[-1]
+            ok = e["orphan_count"] == 0 and e["worker_count"] == 0
+            out.append(check(iname("end_orphans", inst), PASS if ok else FAIL,
+                             {"orphan_count": e["orphan_count"], "worker_count": e["worker_count"]}))
     return out
+
+
+def _who(inst: Optional[str]) -> str:
+    return "" if inst is None else f", örnek {inst}"
 
 
 def scenario_samples(samples: Optional[List[Dict[str, Any]]], sc: str, phase: Optional[str] = None) -> Optional[List[Dict[str, Any]]]:
@@ -187,7 +313,7 @@ def health_p95_check(recs: List[Dict[str, Any]], th: Dict[str, Any], name: str =
 # Senaryo değerlendiricileri
 # ---------------------------------------------------------------------------------------
 
-def eval_s0(recs, samples, events, nginx, th):
+def eval_s0(recs, samples, events, nginx, th, ctx=None):
     out = [
         all_expected("unauth_401", by_label(recs, "unauth"), lambda r: r.get("http_status") == 401, "kimliksiz istek"),
         all_expected("auth_200", by_label(recs, "auth"), lambda r: r.get("http_status") == 200, "kimlikli istek"),
@@ -201,8 +327,8 @@ def eval_s0(recs, samples, events, nginx, th):
     return out
 
 
-def eval_s1(recs, samples, events, nginx, th):
-    out = common_checks("S1", samples, events)
+def eval_s1(recs, samples, events, nginx, th, ctx=None):
+    out = common_checks("S1", samples, events, th)
     m = th.get("max_active")
     if m is None:
         return out + [missing("concurrency_ladder", "eşik max_active (K1)")]
@@ -220,12 +346,38 @@ def eval_s1(recs, samples, events, nginx, th):
             n_busy = sum(1 for r in group if r.get("http_status") == 503 and r.get("error_code") == "solver_busy")
             ok = n_ok == m and n_busy == 2
             out.append(check(name, PASS if ok else FAIL, {"valid_200": n_ok, "busy_503": n_busy}))
+            out.append(s1_single_instance_check(group, m, ctx))
     out.append(health_p95_check(recs, th))
     return out
 
 
-def eval_s2(recs, samples, events, nginx, th):
-    out = common_checks("S2", samples, events)
+def s1_single_instance_check(group: List[Dict[str, Any]], max_active: int, ctx: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """`MAX_ACTIVE+2` grubunun tek örneğe gittiğini ve 503'lerin `outcome=busy` olduğunu uygulama olayından doğrular.
+
+    `max_active` sınırı örnek başınadır (K1, #396; yönlendirme `hash $remote_user`): istekler iki örneğe
+    dağılırsa merdiven `MAX_ACTIVE`'i sınamaz. Olay günlüğü yoksa kanıt yoktur → `INCONCLUSIVE`.
+    """
+    name = "k_top:single_instance_busy_outcome"
+    index = (ctx or {}).get("app_solves")
+    if index is None:
+        return missing(name, "server/app_events_<örnek>.jsonl (K3 olay günlüğü)")
+    rids = [r.get("request_id") for r in group]
+    if any(not rid for rid in rids):
+        return missing(name, "istemci kaydında X-Request-ID")
+    events = [index.get(rid) for rid in rids]
+    if any(e is None or e.get("duplicate") for e in events):
+        return missing(name, "her istek için tek eşleşen uygulama olayı")
+    instances = sorted({e["instance"] for e in events})
+    busy_bad = [r.get("seq") for r, e in zip(group, events)
+                if r.get("http_status") == 503 and e.get("outcome") != "busy"]
+    cap_bad = [r.get("seq") for r, e in zip(group, events) if e.get("max_active") != max_active]
+    ok = len(instances) == 1 and not busy_bad and not cap_bad
+    return check(name, PASS if ok else FAIL, {"instances": instances, "non_busy_503_seq": busy_bad,
+                                              "max_active_mismatch_seq": cap_bad})
+
+
+def eval_s2(recs, samples, events, nginx, th, ctx=None):
+    out = common_checks("S2", samples, events, th)
     min_dur = th.get("s2_min_duration_s")
     span = max(r.get("t_end_mono", 0) for r in recs) - min(r.get("t_start_mono", 0) for r in recs)
     if min_dur is None:
@@ -233,30 +385,35 @@ def eval_s2(recs, samples, events, nginx, th):
     else:
         # Kısa koşu kararlılığı göstermez: ölçüm yetersiz → INCONCLUSIVE (PASS değil).
         out.append(check("duration_s", PASS if span >= min_dur else INCONCLUSIVE, {"duration_s": span, "min": min_dur}))
-    ss = scenario_samples(samples, "S2")
-    if not ss:
+    ss_all = scenario_samples(samples, "S2")
+    if not ss_all:
         out.append(missing("server_samples", "S2 örnekleri"))
     else:
-        peaks = [s.get("memory_peak") for s in ss]
-        mmax = ss[0].get("memory_max")
-        if None in peaks or mmax is None:
-            out.append(missing("memory_peak_ratio", "memory.peak / memory.max"))
-        else:
-            out.append(threshold_le("memory_peak_ratio", max(peaks) / mmax, th.get("memory_peak_ratio_max"), "memory.peak"))
-        ooms = [s.get("oom_kill") for s in ss]
-        out.append(missing("oom_kill", "memory.events oom_kill") if None in ooms
-                   else check("oom_kill", PASS if max(ooms) == 0 else FAIL, max(ooms)))
-        rss = [(s.get("t_epoch"), (s.get("main_rss_kib") / 1024.0) if s.get("main_rss_kib") is not None else None) for s in ss]
-        out.append(threshold_le("main_rss_slope_mib_per_h", slope_per_hour(rss), th.get("main_rss_slope_mib_per_h_max"), "ana RSS"))
-        pk = [s.get("pids_peak") for s in ss]
-        pmax = ss[0].get("pids_max")
-        if None in pk or pmax is None:
-            out.append(missing("pids_peak_ratio", "pids.peak / pids.max"))
-        else:
-            out.append(threshold_le("pids_peak_ratio", max(pk) / pmax, th.get("pids_peak_ratio_max"), "pids.peak"))
-        nr = [s.get("nrestarts") for s in ss]
-        out.append(missing("nrestarts", "NRestarts") if None in nr
-                   else check("nrestarts", PASS if len(set(nr)) == 1 else FAIL, sorted(set(nr))))
+        for inst, ss in sample_groups(ss_all, th).items():
+            n = lambda base: iname(base, inst)  # noqa: E731
+            if not ss:
+                out.append(missing(n("server_samples"), f"S2 örnekleri{_who(inst)}"))
+                continue
+            peaks = [s.get("memory_peak") for s in ss]
+            mmax = ss[0].get("memory_max")
+            if None in peaks or mmax is None:
+                out.append(missing(n("memory_peak_ratio"), "memory.peak / memory.max"))
+            else:
+                out.append(threshold_le(n("memory_peak_ratio"), max(peaks) / mmax, th.get("memory_peak_ratio_max"), "memory.peak"))
+            ooms = [s.get("oom_kill") for s in ss]
+            out.append(missing(n("oom_kill"), "memory.events oom_kill") if None in ooms
+                       else check(n("oom_kill"), PASS if max(ooms) == 0 else FAIL, max(ooms)))
+            rss = [(s.get("t_epoch"), (s.get("main_rss_kib") / 1024.0) if s.get("main_rss_kib") is not None else None) for s in ss]
+            out.append(threshold_le(n("main_rss_slope_mib_per_h"), slope_per_hour(rss), th.get("main_rss_slope_mib_per_h_max"), "ana RSS"))
+            pk = [s.get("pids_peak") for s in ss]
+            pmax = ss[0].get("pids_max")
+            if None in pk or pmax is None:
+                out.append(missing(n("pids_peak_ratio"), "pids.peak / pids.max"))
+            else:
+                out.append(threshold_le(n("pids_peak_ratio"), max(pk) / pmax, th.get("pids_peak_ratio_max"), "pids.peak"))
+            nr = [s.get("nrestarts") for s in ss]
+            out.append(missing(n("nrestarts"), "NRestarts") if None in nr
+                       else check(n("nrestarts"), PASS if len(set(nr)) == 1 else FAIL, sorted(set(nr))))
     solves = [r for r in recs if is_solve(r)]
     if not solves:
         out.append(missing("solve_503_ratio", "çözüm istekleri"))
@@ -277,16 +434,44 @@ def eval_s2(recs, samples, events, nginx, th):
     return out
 
 
-def eval_s3(recs, samples, events, nginx, th):
-    out = common_checks("S3", samples, events)
+def nginx_rows_for_scenario(nginx: List[Dict[str, Any]], recs: List[Dict[str, Any]], sc: str,
+                            tolerance_s: float = 2.0) -> List[Dict[str, Any]]:
+    """nginx satırlarını senaryoya atfeder.
+
+    Sırayla: satırın kendi `scenario` alanı; `request_id` ile eşleşen istemci kaydı; senaryonun istemci
+    zaman penceresi (± `tolerance_s`; nginx'in kendi 429'u `X-Request-ID` taşımadığı için). Hiçbir atıf
+    anahtarı (scenario, request_id, time_epoch) olmayan eski biçim satırlar S3 sayılır.
+    """
+    rids = {r.get("request_id") for r in recs if r.get("request_id")}
+    starts = [r["t_start_epoch"] for r in recs if isinstance(r.get("t_start_epoch"), (int, float))]
+    ends = [r["t_start_epoch"] + (r.get("latency_ms") or 0.0) / 1000.0 for r in recs
+            if isinstance(r.get("t_start_epoch"), (int, float))]
+    window = (min(starts) - tolerance_s, max(ends) + tolerance_s) if starts else None
+    out = []
+    for n in nginx:
+        if "scenario" in n:
+            if n["scenario"] == sc:
+                out.append(n)
+        elif n.get("request_id") in rids:
+            out.append(n)
+        elif isinstance(n.get("time_epoch"), (int, float)):
+            if window and window[0] <= n["time_epoch"] <= window[1]:
+                out.append(n)
+        elif "request_id" not in n and sc == "S3":
+            out.append(n)
+    return out
+
+
+def eval_s3(recs, samples, events, nginx, th, ctx=None):
+    out = common_checks("S3", samples, events, th)
     users = {r.get("user") for r in recs}
     exp = th.get("s3_expected_users")
     out.append(missing("user_count", "eşik s3_expected_users") if exp is None
                else check("user_count", PASS if len(users) >= exp else INCONCLUSIVE, len(users)))
     if nginx is None:
-        out.append(missing("nginx_429", "nginx/access_k4.jsonl"))
+        out.append(missing("nginx_429", "nginx/access_k4.jsonl veya nginx/access.log"))
     else:
-        rows = [n for n in nginx if n.get("scenario", "S3") == "S3"]
+        rows = nginx_rows_for_scenario(nginx, recs, "S3")
         if not rows:
             out.append(missing("nginx_429", "S3 nginx satırı"))
         else:
@@ -295,8 +480,8 @@ def eval_s3(recs, samples, events, nginx, th):
     return out
 
 
-def eval_s4(recs, samples, events, nginx, th):
-    out = common_checks("S4", samples, events)
+def eval_s4(recs, samples, events, nginx, th, ctx=None):
+    out = common_checks("S4", samples, events, th)
     codes = th.get("s4_reject_statuses")
     for label in ("cross_cookie", "cross_approval"):
         group = by_label(recs, label)
@@ -307,8 +492,8 @@ def eval_s4(recs, samples, events, nginx, th):
     return out
 
 
-def eval_s5(recs, samples, events, nginx, th):
-    out = common_checks("S5", samples, events)
+def eval_s5(recs, samples, events, nginx, th, ctx=None):
+    out = common_checks("S5", samples, events, th)
     busy = set(th.get("s5_import_busy_codes") or [])
     out.append(all_expected("imports", by_label(recs, "import"),
                             lambda r: r.get("http_status") == 200 or r.get("error_code") in busy, "içe aktarma"))
@@ -317,16 +502,20 @@ def eval_s5(recs, samples, events, nginx, th):
     ss = scenario_samples(samples, "S5")
     if m is None:
         out.append(missing("child_ceiling", "eşik max_active (K1)"))
-    elif not ss or any(s.get("worker_count") is None for s in ss):
+    elif not ss:
         out.append(missing("child_ceiling", "worker_count örnekleri"))
     else:
-        peak = max(s["worker_count"] for s in ss)
-        out.append(check("child_ceiling", PASS if peak <= m + 2 else FAIL, {"peak": peak, "limit": m + 2}))
+        for inst, group in sample_groups(ss, th).items():  # sınır örnek başınadır (K1, #396)
+            if not group or any(s.get("worker_count") is None for s in group):
+                out.append(missing(iname("child_ceiling", inst), f"worker_count örnekleri{_who(inst)}"))
+                continue
+            peak = max(s["worker_count"] for s in group)
+            out.append(check(iname("child_ceiling", inst), PASS if peak <= m + 2 else FAIL, {"peak": peak, "limit": m + 2}))
     return out
 
 
-def eval_s6(recs, samples, events, nginx, th):
-    out = common_checks("S6", samples, events)
+def eval_s6(recs, samples, events, nginx, th, ctx=None):
+    out = common_checks("S6", samples, events, th)
     t = th.get("solver_timeout_s")
     grace = th.get("s6_grace_s")
     group = by_label(recs, "timeout_solve")
@@ -338,8 +527,8 @@ def eval_s6(recs, samples, events, nginx, th):
     return out
 
 
-def eval_s7(recs, samples, events, nginx, th):
-    out = common_checks("S7", samples, events)
+def eval_s7(recs, samples, events, nginx, th, ctx=None):
+    out = common_checks("S7", samples, events, th)
     out.append(all_expected("rlimit_507", by_label(recs, "rlimit"), lambda r: r.get("http_status") == 507, "RLIMIT_AS aşımı"))
     out.append(all_expected("other_solve", [r for r in recs if is_solve(r) and r.get("phase") != "s7b"], ok_valid, "diğer çözüm"))
     req = th.get("s7b_required")
@@ -350,25 +539,31 @@ def eval_s7(recs, samples, events, nginx, th):
         out.append(missing("s7b_cgroup_oom", "sahip kararı s7b_required"))
         return out
     ss = scenario_samples(samples, "S7", "s7b")
-    if not ss or any(s.get(k) is None for s in ss for k in ("oom_kill", "main_pid", "nrestarts")):
-        out.append(missing("s7b_cgroup_oom", "S7(b) örnekleri"))
+    groups = sample_groups(ss, th) if ss else {}
+    if not ss or not groups or any(not g or any(s.get(k) is None for s in g for k in ("oom_kill", "main_pid", "nrestarts"))
+                                   for g in groups.values()):
+        out.append(missing("s7b_cgroup_oom", "S7(b) örnekleri (her örnek için)"))
     else:
-        ok = (max(s["oom_kill"] for s in ss) > min(s["oom_kill"] for s in ss)
-              and len({s["main_pid"] for s in ss}) == 1 and len({s["nrestarts"] for s in ss}) == 1)
-        out.append(check("s7b_cgroup_oom", PASS if ok else FAIL, "oom_kill arttı, ana süreç ve NRestarts sabit" if ok else "koşul sağlanmadı"))
+        # Düşük MemoryMax drop-in yalnız hedef örnekte olur: oom_kill en az bir örnekte artar; hiçbir
+        # örnekte ana süreç veya NRestarts değişmez.
+        oom_up = [i for i, g in groups.items() if max(s["oom_kill"] for s in g) > min(s["oom_kill"] for s in g)]
+        stable = all(len({s["main_pid"] for s in g}) == 1 and len({s["nrestarts"] for s in g}) == 1 for g in groups.values())
+        ok = bool(oom_up) and stable
+        out.append(check("s7b_cgroup_oom", PASS if ok else FAIL,
+                         {"oom_kill_increased_in": oom_up, "main_and_nrestarts_stable_everywhere": stable}))
     out.append(all_expected("s7b_survivor", by_label(recs, "survivor"), lambda r: r.get("http_status") == 200, "diğer oturum"))
     return out
 
 
-def eval_s8(recs, samples, events, nginx, th):
-    out = common_checks("S8", samples, events)
+def eval_s8(recs, samples, events, nginx, th, ctx=None):
+    out = common_checks("S8", samples, events, th)
     out.append(all_expected("abort", by_label(recs, "abort"), lambda r: r.get("client_error") == "ABORTED_BY_CLIENT", "istemci kesmesi"))
     out.append(all_expected("after_200", by_label(recs, "after"), lambda r: r.get("http_status") == 200, "sonraki istek"))
     return out
 
 
-def eval_s9(recs, samples, events, nginx, th):
-    out = common_checks("S9", samples, events)
+def eval_s9(recs, samples, events, nginx, th, ctx=None):
+    out = common_checks("S9", samples, events, th)
     limit = th.get("s9_child_vmhwm_kib_max")
     accept = set(th.get("s9_accept_result_statuses") or [])
     types = th.get("s9_problem_types") or []
@@ -386,19 +581,23 @@ def eval_s9(recs, samples, events, nginx, th):
     return out
 
 
-def eval_s10(recs, samples, events, nginx, th):
-    out = common_checks("S10", samples, events)
+def eval_s10(recs, samples, events, nginx, th, ctx=None):
+    out = common_checks("S10", samples, events, th)
     rto = th.get("s10_rto_s")
     fault = fact(events, "S10", "fault_injected_epoch")
-    health = sorted(by_label(recs, "health"), key=lambda r: r.get("t_start_epoch", 0))
+    # D7: RTO ölçütü, arızadan sonra gönderilen YENİ bir çözüm isteğinin başarılı (200 VALID) tamamlanmasıdır;
+    # `/health` nginx'te sağlam örnekten hemen yanıtlanabileceği için ölçüt değildir. Başarı anı = isteğin bitişi.
+    solves = sorted(by_label(recs, "recovery_solve"), key=lambda r: r.get("t_start_epoch", 0))
     if rto is None:
         out.append(missing("rto", "eşik s10_rto_s (HA kararı)"))
-    elif fault is None or not health:
-        out.append(missing("rto", "arıza anı veya health yoklaması"))
+    elif fault is None or not solves:
+        out.append(missing("rto", "arıza anı veya recovery_solve kayıtları"))
     else:
-        back = [r["t_start_epoch"] for r in health if r.get("t_start_epoch", 0) > fault and r.get("http_status") == 200]
-        recovery = (back[0] - fault) if back else None
-        out.append(check("rto", FAIL, "hizmet dönmedi") if recovery is None else threshold_le("rto", recovery, rto, "RTO", strict=False))
+        done = [r["t_start_epoch"] + r.get("latency_ms", 0.0) / 1000.0 for r in solves
+                if r.get("t_start_epoch", 0) > fault and ok_valid(r)]
+        recovery = (min(done) - fault) if done else None
+        out.append(check("rto", FAIL, "arızadan sonra başarılı çözüm yok") if recovery is None
+                   else threshold_le("rto", recovery, rto, "RTO", strict=False))
     lost = fact(events, "S10", "lost_sessions")
     lost_max = th.get("s10_expected_lost_sessions_max")
     out.append(threshold_le("lost_sessions", lost, lost_max, "kaybolan oturum", strict=False))
@@ -408,23 +607,56 @@ def eval_s10(recs, samples, events, nginx, th):
     return out
 
 
-def eval_s11(recs, samples, events, nginx, th):
-    out = common_checks("S11", samples, events)
+def eval_s11(recs, samples, events, nginx, th, ctx=None):
+    out = common_checks("S11", samples, events, th)
     out.append(health_p95_check([r for r in recs if r.get("phase") == "llm_load"], th))
     outage = [r for r in recs if r.get("phase") == "provider_outage"]
     out.append(all_expected("provider_failure_502", by_label(outage, "interpret"),
                             lambda r: r.get("http_status") == 502 and r.get("error_code") == "PROVIDER_FAILURE", "sağlayıcı kesintisi"))
     out.append(all_expected("outage_solves", [r for r in outage if is_solve(r)], ok_valid, "kesinti sırasında çözüm"))
+    out.extend(s11_consent_checks(by_label(recs, "interpret")))
     cap = th.get("s11_llm_cap_reject_status")
+    cap_code = th.get("s11_llm_cap_reject_error_code")  # isteğe bağlı (K3/#398: 503 LLM_BUSY); null = yalnız durum kodu
     caps = by_label([r for r in recs if r.get("phase") == "llm_cap"], "interpret")
     if cap is None:
         out.append(missing("llm_cap", "eşik s11_llm_cap_reject_status (K1)"))
     elif not caps:
         out.append(missing("llm_cap", "LLM tavanı istekleri"))
     else:
-        n = sum(1 for r in caps if r.get("http_status") == cap)
-        bad = [r.get("seq") for r in caps if r.get("http_status") not in (200, cap)]
+        def rejected(r: Dict[str, Any]) -> bool:
+            return r.get("http_status") == cap and (cap_code is None or r.get("error_code") == cap_code)
+
+        n = sum(1 for r in caps if rejected(r))
+        bad = [r.get("seq") for r in caps if r.get("http_status") != 200 and not rejected(r)]
         out.append(check("llm_cap", PASS if n > 0 and not bad else FAIL, {"rejected": n, "unexpected_seq": bad}))
+    return out
+
+
+def s11_consent_checks(interprets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """K2 (#395) veri onayı: her `/v1/interpret` isteği onayı açıkça bildirir; onaysız istekte veri sağlayıcıya gitmez.
+
+    - `llm_consent_declared`: kayıtlarda `llm_data_consent` bool değilse (plan bildirmedi) `INCONCLUSIVE`.
+    - `llm_consent_no_leak`: 200 yanıtta `data_sent_to_provider` yoksa `INCONCLUSIVE`; onay `false` iken
+      `true` ise `FAIL` (gizlilik ihlali). Onay `true` iken `false` (gövdede veri yoktu) kabul edilir.
+    """
+    if not interprets:
+        return [missing("llm_consent_declared", "interpret kayıtları")]
+    undeclared = [r.get("seq") for r in interprets if type(r.get("llm_data_consent")) is not bool]
+    out = [check("llm_consent_declared", INCONCLUSIVE if undeclared else PASS,
+                 {"undeclared_seq": undeclared} if undeclared else {"n": len(interprets)})]
+    ok200 = [r for r in interprets if r.get("http_status") == 200]
+    if not ok200:
+        out.append(missing("llm_consent_no_leak", "200 yanıtlı interpret kaydı (data_sent_to_provider)"))
+        return out
+    unknown = [r.get("seq") for r in ok200 if type(r.get("data_sent_to_provider")) is not bool]
+    leaked = [r.get("seq") for r in ok200
+              if r.get("llm_data_consent") is not True and r.get("data_sent_to_provider") is True]
+    if leaked:
+        out.append(check("llm_consent_no_leak", FAIL, {"leaked_seq": leaked}))
+    elif unknown:
+        out.append(check("llm_consent_no_leak", INCONCLUSIVE, {"no_data_sent_field_seq": unknown}))
+    else:
+        out.append(check("llm_consent_no_leak", PASS, {"n_200": len(ok200)}))
     return out
 
 
@@ -441,11 +673,47 @@ def fold(checks: List[Dict[str, Any]]) -> str:
     return PASS
 
 
+def correlate(client: Optional[List[Dict[str, Any]]], nginx: Optional[List[Dict[str, Any]]],
+              app_events: Optional[Dict[str, Dict[str, Any]]]) -> Dict[str, Any]:
+    """İstemci kaydı ↔ nginx satırı ↔ uygulama olayı eşleşmesi (`request_id`). Betimleyicidir; tek başına hüküm vermez.
+
+    Yalnız çözüm yolundaki istekler uygulama olayı üretir (K3); bu yüzden uygulama eşleşmesi çözüm
+    kayıtları üzerinden sayılır. nginx'in kendi ürettiği yanıtlar (429/504) `X-Request-ID` taşımaz.
+    """
+    recs = client or []
+    with_rid = [r for r in recs if r.get("request_id")]
+    nginx_rids = {n.get("request_id") for n in (nginx or []) if n.get("request_id")}
+    index = index_app_solves(app_events)
+    solves = [r for r in recs if is_solve(r)]
+    out: Dict[str, Any] = {
+        "client_records": len(recs), "client_with_request_id": len(with_rid),
+        "nginx_rows": None if nginx is None else len(nginx),
+        "client_matched_in_nginx": None if nginx is None else sum(1 for r in with_rid if r["request_id"] in nginx_rids),
+        "app_events_by_instance": None if app_events is None else {i: len(b["events"]) for i, b in sorted(app_events.items())},
+        "app_skipped_lines": None if app_events is None else {i: b["skipped_lines"] for i, b in sorted(app_events.items())},
+        "solve_records": len(solves),
+        "solve_matched_in_app_events": None,
+        "solve_status_mismatch_seq": None,
+        "solve_by_instance": None,
+    }
+    if index is not None:
+        matched = [(r, index.get(r.get("request_id"))) for r in solves]
+        hits = [(r, e) for r, e in matched if e is not None and not e.get("duplicate")]
+        out["solve_matched_in_app_events"] = len(hits)
+        out["solve_status_mismatch_seq"] = [r.get("seq") for r, e in hits if e.get("status") != r.get("http_status")]
+        by_inst: Dict[str, int] = {}
+        for _r, e in hits:
+            by_inst[e["instance"]] = by_inst.get(e["instance"], 0) + 1
+        out["solve_by_instance"] = dict(sorted(by_inst.items()))
+    return out
+
+
 def analyze(client: Optional[List[Dict[str, Any]]], samples: Optional[List[Dict[str, Any]]],
             events: Optional[List[Dict[str, Any]]], nginx: Optional[List[Dict[str, Any]]],
-            thresholds: Dict[str, Any]) -> Dict[str, Any]:
+            thresholds: Dict[str, Any], app_events: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
     if thresholds.get("schema") != THRESHOLDS_SCHEMA:
         raise ValueError(f"eşik şeması {THRESHOLDS_SCHEMA} olmalı")
+    ctx = {"app_solves": index_app_solves(app_events)}
     scenarios: Dict[str, Any] = {}
     s0_pass = False
     for sc in SCENARIOS:
@@ -456,7 +724,7 @@ def analyze(client: Optional[List[Dict[str, Any]]], samples: Optional[List[Dict[
         if not recs:
             scenarios[sc] = {"verdict": NOT_RUN, "reason": "istemci kaydı yok", "records": 0, "checks": []}
             continue
-        checks = EVALUATORS[sc](recs, samples, events, nginx, thresholds)
+        checks = EVALUATORS[sc](recs, samples, events, nginx, thresholds, ctx)
         verdict = fold(checks)
         scenarios[sc] = {"verdict": verdict, "records": len(recs), "checks": checks}
         if sc == "S0":
@@ -469,7 +737,7 @@ def analyze(client: Optional[List[Dict[str, Any]]], samples: Optional[List[Dict[
     else:
         overall = INCONCLUSIVE
     return {"schema": VERDICT_SCHEMA, "overall": overall, "scenarios": scenarios,
-            "thresholds_status": thresholds.get("status")}
+            "thresholds_status": thresholds.get("status"), "correlation": correlate(client, nginx, app_events)}
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -481,18 +749,26 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         thresholds = json.loads(args.thresholds.read_text(encoding="utf-8"))
         rd = args.run_dir
+        json_input = rd / "nginx" / "access_k4.jsonl"
+        text_input = rd / "nginx" / "access.log"
+        if json_input.is_file() and text_input.is_file():
+            raise ValueError("nginx/access_k4.jsonl ve nginx/access.log birlikte var; tek kaynak kullanılır")
         inputs = {
             "client": rd / "client" / "requests.jsonl",
             "samples": rd / "server" / "cgroup.jsonl",
             "events": rd / "operator" / "events.jsonl",
-            "nginx": rd / "nginx" / "access_k4.jsonl",
+            "nginx": json_input if json_input.is_file() or not text_input.is_file() else text_input,
         }
-        loaded = {k: read_jsonl(v) for k, v in inputs.items()}
-        result = analyze(loaded["client"], loaded["samples"], loaded["events"], loaded["nginx"], thresholds)
+        loaded = {k: read_jsonl(v) for k, v in inputs.items() if k != "nginx"}
+        loaded["nginx"] = parse_nginx_text(text_input) if inputs["nginx"] == text_input else read_jsonl(json_input)
+        app_events = read_app_events(rd / "server")
+        result = analyze(loaded["client"], loaded["samples"], loaded["events"], loaded["nginx"], thresholds, app_events)
     except (OSError, ValueError) as exc:
         print(f"analiz durdu (fail-closed): {exc}", file=sys.stderr)
         return 2
     result["inputs_sha256"] = {k: (sha256_file(v) if v.is_file() else None) for k, v in inputs.items()}
+    result["inputs_sha256"]["app_events"] = {
+        i: sha256_file(args.run_dir / "server" / f"app_events_{i}.jsonl") for i in sorted(app_events or {})}
     result["thresholds_sha256"] = sha256_file(args.thresholds)
     out = args.out_dir or (args.run_dir / "derived")
     out.mkdir(parents=True, exist_ok=True)

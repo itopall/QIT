@@ -2,9 +2,9 @@
 
 - **Issue:** #372 (üst iş #357; engelleyenler #361 K1, #366 K2, #364 K3)
 - **Tarih:** 2026-12-04
-- **Taslak tabanı:** `origin/main` `f10af4d` (PR #363 sonrası)
+- **Taslak tabanı:** `origin/main` `f10af4d` (PR #363 sonrası). **Hizalama (5 Aralık 2026):** taslak ve araçlar `origin/main` `b976a2e` ile hizalandı (K1 iki örnekli HA #396, K2 LLM veri onayı #395, K3 `/ready` ve olay günlüğü #398). Sahip kararları (§0) değişmedi; yalnız uygulama biçimi hizalandı (aşağıda D7 notu, §2.1, §4, §5, §6, §13). Bu hizalama mühür değildir.
 - **Durum:** `DRAFT — NOT SEALED`. Bu belge mühürlü değildir. Bu taslağı getiren PR'ın merge'ü **mühür sayılmaz**. Mühür, K1–K3 PR'ları birleştikten sonra eşikleri ve dondurulmuş girdileri dolduran **ayrı bir protokol PR'ının** merge SHA'sıdır (§11).
-- **Araçlar:** `scripts/run_k4_load.py` (yük istemcisi), `scripts/k4_server_sampler.py` (sunucu salt okur örnekleyici), `scripts/analyze_k4.py` (hüküm). Şablonlar: `docs/reports/k4/` (`thresholds.draft.json`, `plan.example.json`, `uat_result.schema.json`, `UAT_RESULT_TEMPLATE.md`). Testler: `tests/test_k4_tooling.py` (yalnız enjekte HTTP ve sahte cgroup/proc ağacı; gerçek ağ, sunucu ve çözücü yok).
+- **Araçlar:** `scripts/run_k4_load.py` (yük istemcisi), `scripts/k4_server_sampler.py` (sunucu salt okur örnekleyici; örnek başına), `scripts/analyze_k4.py` (hüküm), `scripts/k4_rollback_probe.py` (rollback provası yoklayıcısı ve zaman çizelgesi, §13). Şablonlar: `docs/reports/k4/` (`thresholds.draft.json`, `plan.example.json`, `uat_result.schema.json`, `UAT_RESULT_TEMPLATE.md`). Testler: `tests/test_k4_tooling.py`, `tests/test_k4_alignment.py` (yalnız enjekte HTTP, sahte cgroup/proc ağacı ve sahte saat; gerçek ağ, sunucu, nginx ve çözücü yok).
 - **Desen:** `docs/reports/P6_S5_335_LNS_WALL_BINDING_PROTOCOL.md` (ön kayıt + mühür, çalıştırma kapısı), `collect_run_provenance` (`scripts/run_p6_s5_cpsat_lns_108.py:853-908`), hükümlerin kayıtlardan türetilmesi (#328).
 
 ---
@@ -19,7 +19,7 @@
 | D4 | Yüksek erişilebilirlik | verildi (gerekli) | Düzey verildi (D7) |
 | D5 | LLM yorumlama | verildi | **Açık** (S11 koşulur) |
 | D6 | Kullanıcı davranış modeli: kişi başına saatte çözüm, düşünme süresi, tepe saatte eşzamanlı "Çöz" oranı, iki tip arasındaki oran, LLM kullanım oranı | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | §2 önerisi olduğu gibi kabul: döngü başına 1 çözüm, düşünme süresi 60–180 s, tip oranı 50/50, LLM %20, tepe yükünde 10 kullanıcının hepsi aynı anda aktif. Değerler ajan tahminidir [V]; gerçek kullanım verisi yoktur, iddia bu modelle sınırlıdır |
-| D7 | HA düzeyi ve hedef RTO, kabul edilen oturum kaybı | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | süreç arızası; tek makinede 2 ayrı Uvicorn örneği (ayrı systemd birimi, ayrı `127.0.0.1` portu); nginx yapışkan yönlendirme `hash $remote_user consistent`; oturum imza anahtarı süreç başına; örnek başına `QIT_HTTP_SOLVER_MAX_ACTIVE=2` (toplam 4); RTO ≤ 30 s; çöken örnekteki oturumların kaybı kabul. Makine arızası kapsam dışı. `s10_rto_s` = 30. RTO ölçütü: örnek `kill -9` ile öldürüldükten sonra yeni bir çözüm isteğinin 30 s içinde başarılı olması. `s10_expected_lost_sessions_max` boş: değer, S10'da öldürülen örnekte açık olan oturum sayısına bağlıdır ve iş yükü planıyla birlikte mühürde belirlenir |
+| D7 | HA düzeyi ve hedef RTO, kabul edilen oturum kaybı | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | süreç arızası; tek makinede 2 ayrı Uvicorn örneği (ayrı systemd birimi `qit-pilot@a.service` ve `qit-pilot@b.service`, ayrı Unix soketi `/run/qit/a/qit.sock` ve `/run/qit/b/qit.sock`); nginx yapışkan yönlendirme `hash $remote_user consistent`; oturum imza anahtarı süreç başına; örnek başına `QIT_HTTP_SOLVER_MAX_ACTIVE=2` (toplam 4); RTO ≤ 30 s; çöken örnekteki oturumların kaybı kabul. Makine arızası kapsam dışı. **Uygulama biçimi notu (PR #396):** karardaki "ayrı `127.0.0.1` portu" uygulamada iki Unix soketidir, çünkü PR #387 sonrası pilot profilinde `/v1/*` yalnız Unix soketinden kabul edilir; kararın içeriği (iki örnek, yapışkan yönlendirme, `MAX_ACTIVE=2`, RTO) değişmedi. `s10_rto_s` = 30. RTO ölçütü: örnek `kill -9` ile öldürüldükten sonra yeni bir çözüm isteğinin 30 s içinde başarılı olması. `s10_expected_lost_sessions_max` boş: değer, S10'da öldürülen örnekte açık olan oturum sayısına bağlıdır ve iş yükü planıyla birlikte mühürde belirlenir |
 | D8 | Gerçek veriyle yük/UAT izni | **verildi: hayır (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Yük testi ve UAT yalnız sentetik/anonim veriyle; gerçek veri iddiası kurulmaz (§3). Üretim çizelgeleme tarafında 500 × 100 örnek olmadığı için o tipte iddia 120 × 8 ile sınırlıdır (§2) |
 | D9 | Test sunucusu: üretim makinesinin kendisi mi, eş makine mi | **verildi: üretim makinesinin kendisi, canlıya geçmeden önce (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | K4 sonrası test hesapları silinir, test günlükleri arşivlenip makineden temizlenir; temizlik kontrol listesiyle kayda geçer. Canlı sonrası yeniden test ayrı karar ister. §8 ortam eşitliği yine kaydedilir |
 | D10 | UAT katılımcıları ve "imza" biçimi (GitHub yorumu yeter mi) | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | ≥ 3 kişi (≥ 2 gerçek son kullanıcı). İmza: (a) GitHub erişimi olan katılımcı kendi hesabıyla #372 yorumu; (b) erişimi olmayan katılımcı adı ve tarihiyle doldurduğu sonuç dosyasını proje sahibine teslim eder, sahip dosyanın SHA-256'sıyla #372'ye kendi yorumunu yazar, ham dosya arşive girer. Ajan hiçbir katılımcı adına imza atmaz. Katılımcı adları sonra belirlenir |
@@ -43,7 +43,7 @@ Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
 
 - **Problem tipleri (D2):** `production_scheduling` (iş × makine) ve `constrained_resource_allocation` (görev × kaynak). Her senaryo kaydında `problem_type` alanı bulunur; S9 hükmü tip başına ayrıdır.
 - **Boyut (D3):** temsilî yük 50 × 5 (çizelgeleme) ve 50 × 10 (atama); içe aktarma üst sınırı 100 satır. Stres kolu: 120 × 8 çizelgeleme ve 500 × 100 CRA (12 örnek). Üretim çizelgeleme tarafında 500 × 100 örnek **yoktur**; gerçek boyutlu üretim örnek seti D8 kararına bağlı olarak hazırlanır, hazırlanmazsa iddia 120 × 8 ile sınırlı kalır.
-- **Kullanıcı döngüsü (D6 verildi; tepe yükünde 10 kullanıcının hepsi aynı anda aktif):** sayfa yükü (`/`, statik) → içe aktarma (şablon CSV/XLSX, döngülerin %20'si) → v2 önizleme/onay → çözüm (`decision/solve` %50, `compare` %10, `scenario` %10) → dışa aktarma; düşünme süresi kullanıcı başına plan dosyasında sabit. LLM `/v1/interpret` döngülerin %20'si.
+- **Kullanıcı döngüsü (D6 verildi; tepe yükünde 10 kullanıcının hepsi aynı anda aktif):** sayfa yükü (`/`, statik) → içe aktarma (şablon CSV/XLSX, döngülerin %20'si) → v2 önizleme/onay → çözüm (`decision/solve` %50, `compare` %10, `scenario` %10) → dışa aktarma; düşünme süresi kullanıcı başına plan dosyasında sabit. LLM `/v1/interpret` döngülerin %20'si. K2 (#395) gereği her `/v1/interpret` eylemi `llm_data_consent` değerini **plana açıkça yazar** (yük dosyası dondurulmuş kalır; istemci bayrağı gönderim anında gövdeye ekler ve kayda geçirir). D8 gereği sağlayıcıya yalnız sentetik `data` gidebilir; `llm_data_consent: true` kolu yalnız sentetik `data` içeren yükle ve ayrı `phase` etiketiyle (`llm_consent`) koşulur. Sunucuda `QIT_LLM_PROVIDER` izin listesi kullanılan sağlayıcıyı içermelidir (boşsa LLM kapalıdır ve S11 `INTERPRETER_UNAVAILABLE` verir; env dosyasının SHA-256'sı koşu kökeninde kaydedilir).
 - **Süre sınırı:** yük isteklerinde `cp_sat.time_limit` `QIT_HTTP_SOLVER_TIMEOUT_SECONDS`'ın altında sabitlenir (öneri: 20 s, TIMEOUT 30 s; K1 kararı).
 - **Plan biçimi:** `qit.k4.plan.v1` (`docs/reports/k4/plan.example.json`): kullanıcı takma adı, `start_at_s`, `repeat_until_s`, `think_time_s`, eylem listesi (`label`, `method`, `path`, `payload`, `phase`, `concurrency`, `problem_type`, `auth`, `origin_override`, `cookie_from`, `abort_after_s`). Her yük dosyasının SHA-256'sı planda dondurulur.
 
@@ -54,7 +54,7 @@ Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
 | Senaryo | Etiketler / alanlar | Operatör olguları (`operator/events.jsonl`) |
 |---|---|---|
 | S0 | `unauth` (401), `auth` (200), `bad_origin` (400) | `nginx_t_ok`, `port_8000_external_closed` |
-| S1 | `solve*` + `concurrency`, `health` | — |
+| S1 | `solve*` + `concurrency`, `health`; her çözüm kaydında `request_id` | uygulama olay günlüğü (`server/app_events_<örnek>.jsonl`) |
 | S2 | `solve*` (çözüm), diğer etiketler (çözüm dışı) | — |
 | S3 | tüm kayıtlar (`user` sayısı); nginx `status`/`upstream_status` | — |
 | S4 | `cross_cookie`, `cross_approval` | — |
@@ -63,10 +63,11 @@ Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
 | S7 | `rlimit`, `solve*`; S7(b): `survivor`, örnekleyici `phase=s7b` | — |
 | S8 | `abort` (`abort_after_s`), `after` | — |
 | S9 | `solve*` + `problem_type` + `child_vmhwm_kib` | — |
-| S10 | `health` (`t_start_epoch`), `other_instance` | `fault_injected_epoch`, `lost_sessions`, `alarm_fired` |
-| S11 | `phase=llm_load` `health`; `phase=provider_outage` `interpret`, `solve*`; `phase=llm_cap` `interpret` | — |
-| Hepsi | örnekleyici `--snapshot start` / `--snapshot end` | `manual_stop` |
+| S10 | `recovery_solve` (`t_start_epoch`, `latency_ms`; arızadan sonra gönderilen yeni çözüm), `health` (bilgi), `other_instance` | `fault_injected_epoch`, `lost_sessions`, `alarm_fired` |
+| S11 | `phase=llm_load` `health`; `phase=provider_outage` `interpret`, `solve*`; `phase=llm_cap` `interpret`; her `interpret` kaydında `llm_data_consent` (bool) | — |
+| Hepsi | örnekleyici `--snapshot start` / `--snapshot end` (her örnek için ayrı satır, `instance` alanı) | `manual_stop` |
 
+**Kimlik eşleşmesi (`request_id`).** K3 (#398) `X-Request-ID`'yi nginx `$request_id` olarak üretir (istemcinin gönderdiği başlık ezilir), uygulama olay günlüğüne yazar ve yanıtta yankılar. Yük istemcisi yanıt başlığını her kayda `request_id` olarak yazar (geçersiz/çoklu/yok → `null`; nginx'in kendi ürettiği 429/504 yanıtı başlık taşımaz). Analiz, nginx satırı (`rid=`), uygulama `solve` olayı ve istemci kaydını bu kimlikle eşleştirir ve `derived/verdicts.json` altına betimleyici bir `correlation` bloğu yazar (eşleşen kayıt sayısı, örnek başına dağılım, durum uyuşmazlığı). Hüküm üreten kullanımları: S1 (tek örnek, `outcome=busy`; aşağıda) ve S3 (nginx satırının senaryoya atfı).
 ## 3. Kanıt etiketi, iddia tavanı ve yasak cümleler
 
 | Eksen | Değer |
@@ -91,27 +92,29 @@ Kanıt sınıfı ajan/operatör tarafından raporlanır; koşu CI'da tekrarlanma
 
 ## 4. Senaryolar ve PASS kuralları
 
-Ortak kurallar: her senaryo boşta ve `oom_kill` = 0 iken başlar (`--snapshot start`; sağlanmazsa `INCONCLUSIVE`); bitişte (`--snapshot end`) yetim ve çocuk süreç 0 (aksi `FAIL`); eksik ölçüm veya boş eşik `INCONCLUSIVE`, asla `PASS` değil; yeniden koşu yok (D13 hariç); başarısız senaryo raporda kalır; beklenen senaryolar dışında 5xx veya çökme gözlenirse operatör durdurur ve `manual_stop` kaydeder → `FAIL`.
+Ortak kurallar: her senaryo boşta ve `oom_kill` = 0 iken başlar (`--snapshot start`; sağlanmazsa `INCONCLUSIVE`); bitişte (`--snapshot end`) yetim ve çocuk süreç 0 (aksi `FAIL`); iki örnekli dağıtımda başlangıç/bitiş koşulları ve cgroup denetimleri **her örnek için ayrı** değerlendirilir (örnek başına kayıt yoksa `INCONCLUSIVE`; `instances` eşiği); eksik ölçüm veya boş eşik `INCONCLUSIVE`, asla `PASS` değil; yeniden koşu yok (D13 hariç); başarısız senaryo raporda kalır; beklenen senaryolar dışında 5xx veya çökme gözlenirse operatör durdurur ve `manual_stop` kaydeder → `FAIL`.
 
 | # | Senaryo | PASS kuralı | K1/K2/sahip eşiği |
 |---|---|---|---|
 | S0 | Ön kontrol: `nginx -t`, kimliksiz 401, kimlikli 200, Host/Origin 400, 8000 dışa kapalı | Hepsi beklenen; aksi hâlde S1–S11 `NOT_RUN` | — |
-| S1 | Kademeli eşzamanlılık: 1, 2, `MAX_ACTIVE`, `MAX_ACTIVE+2` ağır çözüm | k ≤ `MAX_ACTIVE`: hepsi 200 `VALID`; `MAX_ACTIVE+2`: tam `MAX_ACTIVE` × 200 ve 2 × 503 `solver_busy`; `/health` p95 < 500 ms; yetim 0 | `max_active` (K1) |
-| S2 | Kararlılık ≥ 60 dk, hedef kullanıcı modeli, karışık iş yükü (iki tip) | `memory.peak` < %75 `memory.max`; `oom_kill` = 0; ana RSS eğimi < 50 MiB/saat; `pids.peak` < %70 `pids.max`; çözüm içinde 503 ≤ %5; çözüm dışı p95 < 500 ms; çözüm p95 ≤ 0,8 × süre sınırı; `NRestarts` değişmez; yetim 0 | `solve_time_limit_s` (K1), D6 |
+| S1 | Kademeli eşzamanlılık: 1, 2, `MAX_ACTIVE`, `MAX_ACTIVE+2` ağır çözüm (tek örneğe) | k ≤ `MAX_ACTIVE`: hepsi 200 `VALID`; `MAX_ACTIVE+2`: tam `MAX_ACTIVE` × 200 ve 2 × 503 `solver_busy`; uygulama olay günlüğüne göre `MAX_ACTIVE+2` grubunun hepsi **tek örnekte**, 503'ler `outcome=busy` (`configuration` değil) ve olaydaki `max_active` eşikle aynı; `/health` p95 < 500 ms; yetim 0 | `max_active` (K1) |
+| S2 | Kararlılık ≥ 60 dk, hedef kullanıcı modeli, karışık iş yükü (iki tip) | **Her örnek için:** `memory.peak` < %75 `memory.max`; `oom_kill` = 0; ana RSS eğimi < 50 MiB/saat; `pids.peak` < %70 `pids.max`; çözüm içinde 503 ≤ %5; çözüm dışı p95 < 500 ms; çözüm p95 ≤ 0,8 × süre sınırı; `NRestarts` değişmez; yetim 0 | `solve_time_limit_s` (K1), D6 |
 | S3 | Tek NAT IP'den 10 kullanıcı, gerçek sayfa yükü dahil | nginx kaynaklı 429 (`upstream_status` boş/`-`) = 0; 10 kullanıcı kaydı | nginx K4 log biçimi (§6) |
 | S4 | K2 izolasyonu: A'nın çerezi B'nin kimliğiyle; A'nın `approval_id`'si B'den | K2'de tanımlı ret kodu %100; veri sızıntısı 0 | `s4_reject_statuses` (K2) |
-| S5 | `MAX_ACTIVE` çözüm sürerken 2 içe aktarma | İçe aktarmalar 200 veya `IMPORT_BUSY`; çözümler 200 `VALID`; çocuk süreç tepe ≤ `MAX_ACTIVE+2` | `max_active` (K1) |
+| S5 | `MAX_ACTIVE` çözüm sürerken 2 içe aktarma | İçe aktarmalar 200 veya `IMPORT_BUSY`; çözümler 200 `VALID`; çocuk süreç tepe ≤ `MAX_ACTIVE+2` (her örnekte) | `max_active` (K1) |
 | S6 | Zaman aşımı ucu | 504 ≤ TIMEOUT + 2 s; bitişte çocuk yok; sonraki istek 200 | `solver_timeout_s` (K1) |
-| S7 | Bellek ucu: (a) `RLIMIT_AS` aşımı; (b) düşük `MemoryMax` drop-in ile cgroup OOM | (a) 507, diğer çözüm 200 `VALID`; (b) `oom_kill` artar, ana PID ve `NRestarts` sabit, diğer oturum 200 | `s7b_required` (D12); K1/K3 `OOMPolicy=continue` + OOM önceliği |
+| S7 | Bellek ucu: (a) `RLIMIT_AS` aşımı; (b) düşük `MemoryMax` drop-in ile cgroup OOM | (a) 507, diğer çözüm 200 `VALID`; (b) düşük `MemoryMax` drop-in'i hedef örneğe konur: en az bir örnekte `oom_kill` artar; hiçbir örnekte ana PID ve `NRestarts` değişmez; diğer oturum 200 | `s7b_required` (D12); K1/K3 `OOMPolicy=continue` + OOM önceliği |
 | S8 | Çözüm sürerken istemci bağlantıyı keser | `ABORTED_BY_CLIENT` kaydı; bitişte çocuk yok; sonraki 200 | — |
 | S9 | Gerçek boyut belleği, iki problem tipi, sıralı | Her çocuk VmHWM < 384 MiB; hepsi 200 `VALID` (veya ön kayıtlı `FEASIBLE`); tip başına ayrı hüküm | çocuk VmHWM raporu (K1, §5) |
-| S10 | HA geçişi: yük altında iki örnekten biri `kill -9` (makine arızası kapsam dışı, D7) | `/health` 200 dönüşü ≤ RTO; kaybolan oturum ≤ kabul; alarm üretildi; diğer örnek 200 | `s10_rto_s`, `s10_expected_lost_sessions_max` (D7) |
-| S11 | LLM: çözüm yükü altında `/v1/interpret`; sağlayıcı kesintisi; LLM tavanı | `/health` p95 < 500 ms; kesintide 502 `PROVIDER_FAILURE` ve çözümler 200 `VALID`; tavan aşılınca belirlenen ret kodu | `s11_llm_cap_reject_status` (K1) |
+| S10 | HA geçişi: yük altında iki örnekten biri `kill -9` (makine arızası kapsam dışı, D7) | Arızadan sonra gönderilen **yeni bir çözüm isteğinin** 200 `VALID` ile bitişi ≤ RTO (D7 ölçütü; `/health` ölçüt değildir); kaybolan oturum ≤ kabul; alarm üretildi; diğer örnek 200 | `s10_rto_s`, `s10_expected_lost_sessions_max` (D7) |
+| S11 | LLM: çözüm yükü altında `/v1/interpret`; sağlayıcı kesintisi; LLM tavanı; veri onayı (K2) | `/health` p95 < 500 ms; kesintide 502 `PROVIDER_FAILURE` ve çözümler 200 `VALID`; tavan aşılınca belirlenen ret kodu; her `interpret` isteği `llm_data_consent`'i açıkça bildirir ve onaysız (`false`/bildirimsiz) istekte 200 yanıtın `data_sent_to_provider` değeri `true` değildir (`true` ise `FAIL`; alan yoksa `INCONCLUSIVE`) | `s11_llm_cap_reject_status` (K1) |
 
 **Hüküm (`analyze_k4.py`):** senaryo başına `PASS` / `FAIL` / `INCONCLUSIVE` / `NOT_RUN`. Genel: S0–S11 hepsi `PASS` → `PASS`; herhangi bir `FAIL` → `REWORK`; aksi hâlde `INCONCLUSIVE`. Hükümler yalnız ham kayıtlardan, değiştirilmemiş analiz betiğiyle türetilir; elle hüküm yazılmaz.
 
 > [!NOTE]
-> **D7 sonrası mühürde çözülecek iki uyum maddesi.** (1) `analyze_k4.py` S10'da RTO'yu ilk `/health` 200 dönüşüyle ölçüyor; D7 ölçütü yeni bir çözüm isteğinin başarılı olmasıdır. İki örnekte nginx `/health`'i sağlam örnekten hemen yanıtlayabileceği için mühürde ölçüm çözüm isteğine bağlanır. (2) Yönlendirme kullanıcı adına yapışkan olduğu için S1 ve S5'teki `max_active` sınırı örnek başınadır; yük planı bu senaryolarda tek örneğe giden istekler üretmelidir (tek kullanıcı veya doğrudan örnek portu).
+> **D7 uyum maddeleri (5 Aralık 2026 hizalamasında araca işlendi; plan tarafı mühürde kalır).**
+> (1) RTO artık D7 ölçütüyle ölçülür: `analyze_k4.py` S10'da arızadan sonra gönderilen `recovery_solve` isteğinin 200 `VALID` bitiş anını (başlangıç + gecikme) arıza anıyla karşılaştırır; `health` kaydı yalnız bilgidir. Plan, arıza anından sonra hedef kullanıcının (öldürülen örneğe yapışık) çözüm isteklerini sürdürmelidir.
+> (2) `max_active` sınırı örnek başınadır (nginx `hash $remote_user consistent`, kullanıcı adına yapışkan). S1 ve S5 planı bu yüzden tek örneğe giden istekler üretmelidir: kimlik dosyasında **aynı Basic Auth kullanıcı adına** eşlenen birden çok plan takma adı (ör. `u01`…`u04`); böylece nginx hepsini aynı örneğe yönlendirir. Aynı kullanıcı adıyla eşzamanlı oturumların K2 izolasyonuyla çakışmadığı mühürden önce doğrulanır [V]. Kanıt, istemcinin tahmini değil uygulama olay günlüğüdür (`request_id` ile örnek eşleşmesi; analiz denetimi `k_top:single_instance_busy_outcome`); günlük yoksa S1 `INCONCLUSIVE`.
 
 ### 4.1 Eşikler
 
@@ -119,6 +122,7 @@ Eşikler `docs/reports/k4/thresholds.draft.json` dosyasındadır. K1'e (ve K2/sa
 
 | Eşik | Taslak değeri | Kaynak |
 |---|---|---|
+| `instances` | `["a", "b"]` | D7 (#361, PR #396): şablon birim örnekleri; örnek başına denetimler bu listeyle yapılır |
 | `max_active` | 2 (örnek başına) | D7 (#361); D11: tek koşu |
 | `solver_timeout_s` | _boş_ | K1; öneri 30 |
 | `solve_time_limit_s` | _boş_ | K1; öneri 20 |
@@ -126,7 +130,9 @@ Eşikler `docs/reports/k4/thresholds.draft.json` dosyasındadır. K1'e (ve K2/sa
 | `s7b_required` | `true` | D12 |
 | `s10_rto_s` | 30 | D7 |
 | `s10_expected_lost_sessions_max` | _boş_ | D7 + iş yükü planı (mühürde) |
-| `s11_llm_cap_reject_status` | _boş_ | K1 LLM tavanı (#365) |
+| `s11_llm_cap_reject_status` | _boş_ | K1 LLM tavanı (#365). Kodda gözlenen ret: 503 `LLM_BUSY` + `Retry-After`; değer sahip/K1 kararıyla mühürde yazılır |
+| `s11_llm_cap_reject_error_code` | _boş_ (isteğe bağlı) | Doluysa tavan reddinde `error.code` de eşleşmelidir (ör. `LLM_BUSY`); boşsa yalnız durum kodu |
+| `rollback_recovery_s_max` / `rollback_outage_s_max` | _boş_ | §13: karardan kalıcı `/ready` 200'e süre (öneri 300) ve en uzun kesinti (öneri 30); K3 prosedürü sonrası mühürde yazılır |
 | `health_p95_ms`, `non_solve_p95_ms` | 500 | #372 |
 | `memory_peak_ratio_max` / `pids_peak_ratio_max` | 0,75 / 0,70 | #372 |
 | `main_rss_slope_mib_per_h_max` | 50 | #372 |
@@ -139,21 +145,22 @@ Mühürde dosyanın kendisi dondurulur; `analyze_k4.py` çıktısı eşik dosyas
 
 | Ölçüm | Nerede | Araç |
 |---|---|---|
-| `memory.current/peak/max`, `memory.events` (`oom_kill`), `pids.current/peak/max`, `cgroup.procs` | `/sys/fs/cgroup/system.slice/qit-pilot.service/` | `k4_server_sampler.py` (1 s; senaryo başı/sonu anlık görüntü) |
-| Ana süreç RSS, `NRestarts`, `MainPID`, `InvocationID` | `/proc/<MainPID>/status`, `systemctl show` | aynı |
-| Çocuk süreçler, yetimler, alt sınır VmHWM | `/proc/*/cmdline` (`qit_solver.http_worker`), `PPid` | aynı (alt sınır) |
+| `memory.current/peak/max`, `memory.events` (`oom_kill`), `pids.current/peak/max`, `cgroup.procs` — **her örnek ayrı** | `/sys/fs/cgroup/system.slice/system-qit\x2dpilot.slice/qit-pilot@<a\|b>.service/` | `k4_server_sampler.py` (varsayılan: `a` ve `b`; 1 s; senaryo başı/sonu anlık görüntü; satırda `instance`, `unit`) |
+| Ana süreç RSS, `NRestarts`, `MainPID`, `InvocationID` (örnek başına) | `/proc/<MainPID>/status`, `systemctl show qit-pilot@<örnek>.service` | aynı |
+| Çocuk süreçler, yetimler, alt sınır VmHWM | örneğin `cgroup.procs` üyeleri içinde `/proc/<pid>/cmdline` (`qit_solver.http_worker`), `PPid` (öbür örneğin çocuğu yetim sayılmaz) | aynı (alt sınır) |
+| Uygulama olay günlüğü (`solve` olayı: `request_id`, `route`, `outcome`, `status`, `duration_ms`, `active`, `max_active`, `user_hash`; `ready_state`) | `journalctl -u qit-pilot@<örnek> -o cat` → `server/app_events_<örnek>.jsonl` (JSON olmayan satırlar analizde atlanır ve sayılır) | operatör (salt okur dışa aktarım; redakte edilmemiş ham günlük arşive gider, D14) |
 | Çocuk VmHWM (birincil) | çocuk süreç | **Henüz yok.** `qit_solver/` bu PR'da değişmez; çocuğun çıkışta `/proc/self/status` VmHWM'yi yanıt metadata'sına (`child_vmhwm_kib`) koyması K1 yürütücü değişikliğine bırakıldı (okuma deseni `qit_solver/p5_benchmark.py:182-190`). O gelene dek S9 `INCONCLUSIVE` kalır. |
 | İstek gecikmesi, kod dağılımı, `error.code`, sonuç durumu | istemci | `run_k4_load.py` → `client/requests.jsonl` |
-| nginx 429 kaynağı, sunucu gecikmesi | nginx | K4 `log_format` (§6) → `nginx/access_k4.jsonl` |
+| nginx 429 kaynağı, sunucu gecikmesi, `request_id` | nginx | K3 `qit_pilot` günlük biçimi (`rt=`, `us=`, `rid=`; `origin/main`'de) → `nginx/access.log`; ya da K4 `escape=json` biçimi (§6) → `nginx/access_k4.jsonl` (ikisi birden verilirse analiz durur) |
 | Köken | iki taraf | `collect_run_provenance` deseni + sunucuda `pip freeze` SHA-256, env/unit/nginx dosya SHA-256'ları, çekirdek, htpasswd kullanıcı **sayısı** |
 
-`memory.peak` her senaryo başında sıfırlanamazsa (çekirdek sürümü), senaryo başında servis yeniden başlatılır ve bu, koşu kaydına yazılır.
+`memory.peak` her senaryo başında sıfırlanamazsa (çekirdek sürümü), senaryo başında iki örnek de yeniden başlatılır ve bu, koşu kaydına yazılır. `/ready` yanıtı kimliksiz alan beyaz listesiyle sınırlıdır (K3); sürüm/yol/PID bu yoldan toplanmaz, koşu kökeni §5 son satırındaki kayıtlardan gelir.
 
-## 6. Henüz hazır olmayan araçlar (bu PR'ın kapsamı dışı)
+## 6. Henüz hazır olmayan öğeler (bu PR'ın kapsamı dışı)
 
-- **nginx K4 `log_format`** (`escape=json`; `$time_iso8601 $remote_user $status $request_time $upstream_response_time $upstream_status $request_uri`): mevcut `combined` biçimi 429 kaynağını ayıramaz; S3 bu biçim gelene dek `INCONCLUSIVE`. Geçici drop-in olarak K3 ile birlikte hazırlanır.
-- **Çocuk VmHWM raporu:** K1 yürütücü değişikliği (§5).
-- **Rollback provası zamanlayıcı/yoklayıcısı:** 1 s `/ready` yoklaması `run_k4_load.py` ile bir yoklama planı olarak koşulabilir; karar anı ve adım zamanları için ayrı küçük betik K3 prosedürü birleştikten sonra yazılır.
+- **nginx K4 `log_format`** (`escape=json`): K3 oturumu (#364 tasarım 3–6, `deploy/**`) ekler; bu protokol onu **tanımlamaz**, yalnız ona atıf yapar. Mevcut `origin/main` `qit_pilot` biçimi (`rt=$request_time us=$upstream_status rid=$request_id`) 429 kaynağını ve istek kimliğini zaten taşır; analiz bu metin biçimini (`nginx/access.log`) doğrudan okur, S3 için K4 JSON biçimi beklenmez. JSON biçimi gelirse `nginx/access_k4.jsonl` olarak aynı alanlarla (`status`, `upstream_status`, `request_id`, isteğe bağlı `time_epoch`, `scenario`) okunur.
+- **Çocuk VmHWM raporu:** K1 yürütücü değişikliği (§5); gelene dek S9 `INCONCLUSIVE`. `origin/main`'de henüz yoktur.
+- **K3 rollback prosedürü** (#364 tasarım 5): paralel bir oturumda yazılıyor. Yoklayıcı (`scripts/k4_rollback_probe.py`) hazırdır ve prosedürün adım adlarını bilmez; adlar `mark` komutuna parametre olarak verilir (§13).
 
 ## 7. Durma ve dışlama kuralları
 
@@ -176,7 +183,7 @@ Test sunucusu, canlıya geçmeden önce üretim makinesinin kendisidir (D9); kay
 
 ## 9. Çalıştırma kapısı ve yürütme adımları
 
-1. K1 (#361), K2 (#366), K3 (#364) PR'ları birleşti; test edilen SHA belirlendi. **Bekliyor.**
+1. K1 (#361, PR #396), K2 LLM veri onayı (PR #395) ve K3 tasarım 1–2 (PR #398) `main`'de. K3 tasarım 3–6 (alarm, günlük, sürüm/rollback, yedek) ve K2'nin kalan kalemleri birleşmedi; test edilen SHA belirlenmedi. **Bekliyor.**
 2. §0 D6–D14 sahip kararları verildi. **Bekliyor.**
 3. Mühür PR'ı: eşik dosyası doldurulur, planlar ve yük dosyaları üretilip SHA-256'ları yazılır (§10), protokol `SEALED` olur; merge SHA'sı §11'e yazılır. **Bekliyor.**
 4. Test sunucusu hazır; S0 geçti. **Bekliyor.**
@@ -188,7 +195,7 @@ Test sunucusu, canlıya geçmeden önce üretim makinesinin kendisidir (D9); kay
      --out-dir reports/k4/<run_id>/<senaryo> --authorize-run --confirm-real-run
    ```
    Kapılar: iki bayrak + ortam değişkeni + plan SHA eşleşmesi + `https://`. Bunlardan biri eksikse koşu reddedilir ve ağ açılmaz. Varsayılan kip `--dry-run`dır (ağ açmaz). Kimlik bilgileri yalnız `QIT_K4_CREDENTIALS` ortam değişkeni veya 0600/0400, çalıştırana ait dosyadan okunur; kullanıcı adı, parola, çerez değeri ve `Authorization` başlığı hiçbir kayda yazılmaz (kayıtta yalnız takma ad ve çerez **adı**).
-6. Sunucuda örnekleyici: `python3 scripts/k4_server_sampler.py --out reports/k4/<run_id>/server/cgroup.jsonl --scenario <S> --snapshot start|end` ve süreli örnekleme (`--interval-s 1 --duration-s <senaryo süresi>`). Yalnız okur.
+6. Sunucuda örnekleyici (varsayılan iki örnek, `a` ve `b`; her biri ayrı birim ve cgroup): `python3 scripts/k4_server_sampler.py --out reports/k4/<run_id>/server/cgroup.jsonl --scenario <S> --snapshot start|end` ve süreli örnekleme (`--interval-s 1 --duration-s <senaryo süresi>`). Yalnız okur. Senaryo sonunda her örneğin uygulama olay günlüğü `journalctl -u qit-pilot@<örnek> -o cat > reports/k4/<run_id>/server/app_events_<örnek>.jsonl` ile dışa aktarılır.
 7. Analiz: `python3 scripts/analyze_k4.py --run-dir reports/k4/<run_id> --thresholds <mühürdeki eşik dosyası>`.
 8. Ağ UAT'ı (§12), rollback provası (§13), sonuç ve iddia denetimi `docs/reports/K4_RESULT_AND_CLAIM_AUDIT.md` ayrı PR'larla.
 
@@ -222,6 +229,8 @@ Mühürlenmedi. Mühür: K1–K3 birleştikten sonra açılacak ayrı protokol P
 
 K3 prosedürü (#364) birleştikten sonra, o tarihte gerçek sunucuda yürütülür; geçmiş kanıt istisnası kabul edilmez.
 
+**Yoklayıcı ve zaman çizelgesi (`scripts/k4_rollback_probe.py`).** Üç alt komut, hepsi `--dry-run` destekler: `probe` (1 s `/ready` yoklaması → `poll.jsonl`; gerçek koşu `--authorize-run --confirm-real-run`, `QIT_ALLOW_K4_ROLLBACK=EXPLICIT_HUMAN_OPERATOR_AUTHORIZED`, `https://` ve kimlik bilgisi kapılarına bağlıdır, D15), `mark` (karar anı ve adım başı/sonu zaman damgaları → `marks.jsonl`; adım adları serbesttir, betik K3 prosedürünün adlarını bilmez) ve `summarize` (`timeline.json`: karar anı, adım süreleri, kesinti pencereleri, karardan kalıcı `/ready` 200'e süre, eşik hükümleri). Kesinti süresi üst sınırla (son 200 yoklaması → sonraki 200 yoklaması) ölçülür; yoklayıcının sustuğu aralıklar `INCONCLUSIVE` yapar; boş eşik (`rollback_*_s_max`) veya eksik karar anı `INCONCLUSIVE`'dir, asla `PASS` değildir. `RELEASE`/`pip freeze` SHA'ları, nginx reload hata sayısı, duman çözümü ve alarm olguları araç tarafından ölçülmez; `commands.log` ve operatör olgusu olarak kaydedilir.
+
 Adımlar: N çalışırken ≥ 2 kullanıcı açık önizleme/onayla → N+1'e geçiş → duman → kasıtlı bozuk N+1 → N'ye dönüş; ayrıca nginx yapılandırma geri dönüşü; isteğe bağlı yedekten temiz kurulum.
 
 PASS: karar anından `/ready` 200'e ≤ 5 dk; kesinti (1 s yoklama) ≤ 30 s; nginx reload sırasında hata 0; dönüş sonrası `RELEASE` SHA ve `pip freeze` SHA-256 N'ninkiyle eşit; duman çözümü 200 `VALID` ve beklenen amaç değeri; kaybolan oturum sayısı kayıtlı ve kullanıcı mesajı anlaşılır; eski sürüm süreci ve yetim çocuk 0; alarmlar tetiklenip sustu. Tek eşik aşımı → `FAIL`.
@@ -235,12 +244,13 @@ reports/k4/<run_id>/
   config/                  # env (sırsız), unit, nginx dosya SHA'ları; systemctl show
   client/requests.jsonl    client/run_meta.json
   server/cgroup.jsonl      server/journal_excerpt.txt (redakte)
+  server/app_events_a.jsonl  server/app_events_b.jsonl   # K3 olay günlüğü, örnek başına
   operator/events.jsonl    # operatör olguları (§2.1)
-  nginx/access_k4.jsonl    # redakte
+  nginx/access.log         # K3 qit_pilot biçimi (ya da nginx/access_k4.jsonl); redakte
   derived/summary.json     derived/verdicts.json   # analyze_k4.py çıktısı
 reports/k4/failed_runs/<run_id>/   # aynı yapı
 reports/k4_uat/<UTC>/              # uat_<takma_ad>_<UTC>.json/.md, redakte ekran görüntüleri, manifest.json
-reports/k4_rollback/<UTC>/         # timeline.json, commands.log, poll.jsonl, manifest.json
+reports/k4_rollback/<UTC>/         # timeline.json, commands.log, poll.jsonl, marks.jsonl, manifest.json
 docs/reports/K4_RESULT_AND_CLAIM_AUDIT.md
 ```
 

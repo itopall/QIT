@@ -7,6 +7,11 @@ Bu betik VPN arkasındaki AYRI istemci makinede çalışır ve dondurulmuş bir 
 kendi `x-qit-tab-id` değeri ve sabit `Origin` başlığı ile istek gönderir. Her istek tek bir
 JSONL satırı olarak `client/requests.jsonl` dosyasına yazılır.
 
+K1–K3 hizası (5 Aralık 2026): her kayda yanıttaki `X-Request-ID` (nginx `$request_id`) `request_id` olarak
+yazılır; analiz bunu nginx günlüğü ve uygulama olay günlüğüyle eşleştirir. `/v1/interpret` eylemleri
+`llm_data_consent` (bool) alanını plandan alır: dondurulmuş yük dosyası değişmez, bayrak gönderim anında
+gövdeye eklenir ve kayda (`llm_data_consent`, `data_sent_to_provider`) geçer.
+
 Güvenlik ve kapılar:
 - Varsayılan kip `--dry-run`dır: plan, yük dosyalarının SHA-256'ları ve kimlik bilgilerinin
   VARLIĞI doğrulanır; hiçbir ağ bağlantısı açılmaz.
@@ -27,6 +32,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import ssl
 import stat
 import sys
@@ -53,6 +59,13 @@ ABORTED_BY_CLIENT = "ABORTED_BY_CLIENT"
 # Yanıt gövdesinden yalnız bu alanlar kayda geçer; gövdenin kendisi (kişisel veri
 # içerebilir) yazılmaz.
 RESULT_STATUS_KEYS = ("validation_status", "status", "result_status")
+# K3 (#398): X-Request-ID yanıt başlığı nginx `$request_id` ile aynıdır (nginx istemcininkini ezer,
+# uygulama yankılar). Biçim uygulamadaki `valid_request_id` ile aynı; geçersiz değer kayda geçmez.
+REQUEST_ID_HEADER = "x-request-id"
+REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9._-]{8,64}")
+# K2 (#395): yalnız bu uçta ve yalnız `interpreter: llm` gövdesinde geçerli bool alan.
+LLM_CONSENT_FIELD = "llm_data_consent"
+INTERPRET_PATH = "/v1/interpret"
 
 
 class K4GateError(RuntimeError):
@@ -131,7 +144,51 @@ def load_plan(plan_path: Path) -> Plan:
                 raise K4GateError(f"{alias}: path '/' ile başlamalı")
             if act.get("payload") is not None and act["payload"] not in plan.payloads:
                 raise K4GateError(f"{alias}: tanımsız payload {act['payload']}")
+            _validate_llm_consent(alias, act, plan)
     return plan
+
+
+def _json_object(raw: bytes) -> Optional[Dict[str, Any]]:
+    try:
+        data = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _validate_llm_consent(alias: str, act: Dict[str, Any], plan: Plan) -> None:
+    """`llm_data_consent` eylem alanı yalnız POST /v1/interpret + `interpreter: llm` yüklerinde geçerlidir.
+
+    Dondurulmuş yük dosyası (SHA-256) değişmez; onay bayrağı gönderim anında gövdeye eklenir ve plana
+    açıkça yazılır. Yükün kendisi de aynı alanı taşıyorsa çift bildirim sayılır ve plan reddedilir.
+    """
+    if LLM_CONSENT_FIELD not in act:
+        return
+    if type(act[LLM_CONSENT_FIELD]) is not bool:
+        raise K4GateError(f"{alias}: {LLM_CONSENT_FIELD} bool olmalı")
+    if act["method"] != "POST" or act["path"] != INTERPRET_PATH or act.get("payload") is None:
+        raise K4GateError(f"{alias}: {LLM_CONSENT_FIELD} yalnız POST {INTERPRET_PATH} + payload eyleminde olur")
+    body = _json_object(plan.payloads[act["payload"]])
+    if body is None or body.get("interpreter") != "llm":
+        raise K4GateError(f"{alias}: {LLM_CONSENT_FIELD} için yük JSON nesnesi ve interpreter=llm olmalı")
+    if LLM_CONSENT_FIELD in body:
+        raise K4GateError(f"{alias}: {LLM_CONSENT_FIELD} hem yükte hem eylemde bildirilemez")
+
+
+def effective_body_and_consent(act: Dict[str, Any], body: Optional[bytes]) -> Tuple[Optional[bytes], Optional[bool]]:
+    """Gönderilecek gövde ve kayda geçecek bildirilmiş LLM veri onayı (`None` = bildirilmemiş).
+
+    Onay bayrağı eylemde varsa gövdeye eklenir; yalnız yükte varsa oradan okunur. `/v1/interpret`
+    dışındaki eylemlerde her zaman `None`.
+    """
+    if act.get("path") != INTERPRET_PATH or body is None:
+        return body, None
+    if LLM_CONSENT_FIELD in act:
+        obj = _json_object(body) or {}
+        obj[LLM_CONSENT_FIELD] = act[LLM_CONSENT_FIELD]
+        return json.dumps(obj, ensure_ascii=False, sort_keys=True).encode("utf-8"), act[LLM_CONSENT_FIELD]
+    declared = (_json_object(body) or {}).get(LLM_CONSENT_FIELD)
+    return body, declared if type(declared) is bool else None
 
 
 # ---------------------------------------------------------------------------------------
@@ -285,8 +342,17 @@ class UserSession:
         return h
 
 
+def response_request_id(headers: List[Tuple[str, str]]) -> Optional[str]:
+    """Yanıttaki tek, geçerli `X-Request-ID`; yoksa/çoksa/geçersizse `None` (nginx'in kendi 429/504'ü)."""
+    values = [v for k, v in headers if k.lower() == REQUEST_ID_HEADER]
+    if len(values) != 1 or REQUEST_ID_PATTERN.fullmatch(values[0]) is None:
+        return None
+    return values[0]
+
+
 def _summarize_body(body: bytes) -> Dict[str, Any]:
-    out: Dict[str, Any] = {"error_code": None, "result_status": None, "child_vmhwm_kib": None}
+    out: Dict[str, Any] = {"error_code": None, "result_status": None, "child_vmhwm_kib": None,
+                           "data_sent_to_provider": None}
     try:
         data = json.loads(body)
     except (ValueError, UnicodeDecodeError):
@@ -300,6 +366,8 @@ def _summarize_body(body: bytes) -> Dict[str, Any]:
         if isinstance(data.get(key), str):
             out["result_status"] = data[key]
             break
+    if type(data.get("data_sent_to_provider")) is bool:  # K2: yanıtın "ne gönderildi" bildirimi
+        out["data_sent_to_provider"] = data["data_sent_to_provider"]
     raw_meta = data.get("metadata")
     meta: Dict[str, Any] = raw_meta if isinstance(raw_meta, dict) else {}
     # K1 yürütücü değişikliği çocuk VmHWM'yi yanıta eklediğinde okunur; şimdilik yok.
@@ -366,7 +434,7 @@ def execute_plan(
     def one(alias: str, act: Dict[str, Any], iteration: int) -> None:
         sess = sessions[alias]
         payload_key = act.get("payload")
-        body = plan.payloads[payload_key] if payload_key else None
+        body, consent = effective_body_and_consent(act, plan.payloads[payload_key] if payload_key else None)
         headers = sess.headers(origin, auth=act.get("auth", True), origin_override=act.get("origin_override"))
         if act.get("cookie_from"):
             donor = sessions[act["cookie_from"]].cookie_header()
@@ -392,15 +460,19 @@ def execute_plan(
             "path": act["path"],
             "payload": payload_key,
             "payload_sha256": plan.payload_sha256.get(payload_key) if payload_key else None,
+            "llm_data_consent": consent,
             "t_start_epoch": time.time(),
         }
         start = clock()
         status: Optional[int] = None
-        summary = {"error_code": None, "result_status": None, "child_vmhwm_kib": None}
+        summary = {"error_code": None, "result_status": None, "child_vmhwm_kib": None,
+                   "data_sent_to_provider": None}
+        request_id: Optional[str] = None
         client_error: Optional[str] = None
         try:
             status, resp_headers, resp_body = transport(act["method"], base_url + act["path"], headers, body, timeout)
             sess.absorb(resp_headers)
+            request_id = response_request_id(resp_headers)
             summary = _summarize_body(resp_body)
         except ClientAbort:
             client_error = ABORTED_BY_CLIENT if act.get("abort_after_s") else "CLIENT_TIMEOUT"
@@ -413,6 +485,7 @@ def execute_plan(
                 "t_end_mono": round(end - t0, 6),
                 "latency_ms": round((end - start) * 1000.0, 3),
                 "http_status": status,
+                "request_id": request_id,
                 "client_error": client_error,
                 "cookie_names": sess.cookie_names(),
                 **summary,

@@ -273,9 +273,17 @@ def rec(sc, label, status: Any = 200, seq=0, **kw):
     return r
 
 
-def snaps(sc, oom=0, workers=0, orphans=0):
-    return [{"scenario": sc, "kind": "snapshot", "point": "start", "oom_kill": oom, "worker_count": workers},
-            {"scenario": sc, "kind": "snapshot", "point": "end", "orphan_count": orphans, "worker_count": 0}]
+INSTANCES = ("a", "b")
+
+
+def snaps(sc, oom=0, workers=0, orphans=0, instances=INSTANCES):
+    """Senaryo başı/sonu anlık görüntüleri; `instances=(None,)` eski tek birim kaydıdır (`instance` alanı yok)."""
+    out = []
+    for inst in instances:
+        extra = {} if inst is None else {"instance": inst}
+        out += [{"scenario": sc, "kind": "snapshot", "point": "start", "oom_kill": oom, "worker_count": workers, **extra},
+                {"scenario": sc, "kind": "snapshot", "point": "end", "orphan_count": orphans, "worker_count": 0, **extra}]
+    return out
 
 
 S0_RECS = [rec("S0", "unauth", 401, 1), rec("S0", "auth", 200, 2), rec("S0", "bad_origin", 400, 3)]
@@ -289,16 +297,33 @@ def s1_recs(m: int, busy_ok: bool = True) -> List[Dict[str, Any]]:
     for k in sorted({1, 2, m, m + 2}):
         for i in range(k):
             seq += 1
+            rid = f"rid-s1-{seq:06d}"
             if k <= m or i < m:
-                out.append(rec("S1", "solve", 200, seq, concurrency=k, result_status="VALID"))
+                out.append(rec("S1", "solve", 200, seq, concurrency=k, result_status="VALID", request_id=rid))
             else:
-                out.append(rec("S1", "solve", 503 if busy_ok else 500, seq, concurrency=k, error_code="solver_busy"))
+                out.append(rec("S1", "solve", 503 if busy_ok else 500, seq, concurrency=k, error_code="solver_busy",
+                               request_id=rid))
     out += [rec("S1", "health", 200, 100 + i, latency_ms=20.0 + i) for i in range(20)]
     return out
 
 
+def app_events_for(recs, m, *, instance_of=lambda r: "a", outcome_503="busy", max_active=None):
+    """Çözüm kayıtlarından K3 `solve` olayları üretir: {örnek: {"events": [...], "skipped_lines": 0}}."""
+    out = {i: {"events": [], "skipped_lines": 0} for i in INSTANCES}
+    for r in recs:
+        if r["label"] != "solve" or not r.get("request_id"):
+            continue
+        busy = r["http_status"] == 503
+        out[instance_of(r)]["events"].append(
+            {"event": "solve", "request_id": r["request_id"], "status": r["http_status"],
+             "outcome": outcome_503 if busy else "ok", "max_active": m if max_active is None else max_active})
+    return out
+
+
 def test_analyze_s1_pass_when_all_measured_within_threshold():
-    res = ak.analyze(S0_RECS + s1_recs(3), snaps("S0") + snaps("S1"), S0_EVENTS, None, thresholds(max_active=3))
+    r1 = s1_recs(3)
+    res = ak.analyze(S0_RECS + r1, snaps("S0") + snaps("S1"), S0_EVENTS, None, thresholds(max_active=3),
+                     app_events_for(r1, 3))
     assert res["scenarios"]["S0"]["verdict"] == "PASS"
     assert res["scenarios"]["S1"]["verdict"] == "PASS", res["scenarios"]["S1"]["checks"]
     assert res["overall"] == "INCONCLUSIVE"  # S2–S11 koşulmadı → genel PASS olamaz
@@ -319,16 +344,20 @@ def test_analyze_threshold_breach_fails():
     for r in slow:
         if r["label"] == "health":
             r["latency_ms"] = 900.0
-    res = ak.analyze(S0_RECS + slow, snaps("S0") + snaps("S1"), S0_EVENTS, None, thresholds(max_active=3))
+    res = ak.analyze(S0_RECS + slow, snaps("S0") + snaps("S1"), S0_EVENTS, None, thresholds(max_active=3),
+                     app_events_for(slow, 3))
     assert res["scenarios"]["S1"]["verdict"] == "FAIL"
     assert res["overall"] == "REWORK"
-    res2 = ak.analyze(S0_RECS + s1_recs(3, busy_ok=False), snaps("S0") + snaps("S1"), S0_EVENTS, None,
-                      thresholds(max_active=3))
+    bad = s1_recs(3, busy_ok=False)
+    res2 = ak.analyze(S0_RECS + bad, snaps("S0") + snaps("S1"), S0_EVENTS, None, thresholds(max_active=3),
+                      app_events_for(bad, 3))
     assert res2["scenarios"]["S1"]["verdict"] == "FAIL"
 
 
 def test_analyze_orphan_at_end_fails():
-    res = ak.analyze(S0_RECS + s1_recs(3), snaps("S0") + snaps("S1", orphans=1), S0_EVENTS, None, thresholds(max_active=3))
+    r1 = s1_recs(3)
+    res = ak.analyze(S0_RECS + r1, snaps("S0") + snaps("S1", orphans=1), S0_EVENTS, None, thresholds(max_active=3),
+                     app_events_for(r1, 3))
     assert res["scenarios"]["S1"]["verdict"] == "FAIL"
 
 
@@ -351,9 +380,10 @@ def s2_inputs(peak_ratio=0.5, slope_kib_per_sample=0):
                 t_end_mono=i * 60.0 + 5) for i in range(61)]
     recs += [rec("S2", "page", 200, 1000 + i, latency_ms=100.0) for i in range(20)]
     mmax = 1024 * 1024 * 1024
-    samples = [{"scenario": "S2", "kind": "sample", "t_epoch": i * 600.0, "memory_peak": int(mmax * peak_ratio),
-                "memory_max": mmax, "oom_kill": 0, "main_rss_kib": 40000 + i * slope_kib_per_sample,
-                "pids_peak": 20, "pids_max": 100, "nrestarts": 0} for i in range(7)]
+    samples = [{"scenario": "S2", "kind": "sample", "instance": inst, "t_epoch": i * 600.0,
+                "memory_peak": int(mmax * peak_ratio), "memory_max": mmax, "oom_kill": 0,
+                "main_rss_kib": 40000 + i * slope_kib_per_sample, "pids_peak": 20, "pids_max": 100, "nrestarts": 0}
+               for inst in INSTANCES for i in range(7)]
     return recs, samples + snaps("S2"), th
 
 
@@ -417,20 +447,24 @@ def test_analyze_overall_pass_requires_every_scenario():
     recs += [rec("S8", "abort", None, 800, client_error="ABORTED_BY_CLIENT"), rec("S8", "after", 200, 801)]
     recs += [rec("S9", "solve", 200, 900 + i, problem_type=p, child_vmhwm_kib=1000, **v)
              for i, p in enumerate(th["s9_problem_types"])]
-    recs += [rec("S10", "health", 200, 1000, t_start_epoch=105.0), rec("S10", "other_instance", 200, 1001)]
+    recs += [rec("S10", "recovery_solve", 200, 1000, t_start_epoch=105.0, result_status="VALID"),
+             rec("S10", "other_instance", 200, 1001)]
     recs += [rec("S11", "health", 200, 1100, phase="llm_load"),
-             rec("S11", "interpret", 502, 1101, phase="provider_outage", error_code="PROVIDER_FAILURE"),
+             rec("S11", "interpret", 200, 1104, phase="llm_load", llm_data_consent=False, data_sent_to_provider=False),
+             rec("S11", "interpret", 502, 1101, phase="provider_outage", error_code="PROVIDER_FAILURE",
+                 llm_data_consent=False),
              rec("S11", "solve", 200, 1102, phase="provider_outage", **v),
-             rec("S11", "interpret", 429, 1103, phase="llm_cap")]
-    samples = samples2[:-2] + [s for i in range(12) if i != 2 for s in snaps(f"S{i}")] + snaps("S2")
-    samples += [{"scenario": "S5", "kind": "sample", "worker_count": 5}]
+             rec("S11", "interpret", 429, 1103, phase="llm_cap", llm_data_consent=False)]
+    samples = samples2 + [s for i in range(12) if i != 2 for s in snaps(f"S{i}")]
+    samples += [{"scenario": "S5", "kind": "sample", "instance": inst, "worker_count": 5} for inst in INSTANCES]
     events = S0_EVENTS + [{"scenario": "S10", "kind": k, "value": val}
                           for k, val in (("fault_injected_epoch", 100.0), ("lost_sessions", 2), ("alarm_fired", True))]
     nginx = [{"status": 200, "upstream_status": "200"}]
-    res = ak.analyze(recs, samples, events, nginx, th)
-    assert {k: v["verdict"] for k, v in res["scenarios"].items()} == {f"S{i}": "PASS" for i in range(12)}
+    app = app_events_for([r for r in recs if r["scenario"] == "S1"], 3)
+    res = ak.analyze(recs, samples, events, nginx, th, app)
+    assert {k: v["verdict"] for k, v in res["scenarios"].items()} == {f"S{i}": "PASS" for i in range(12)}, res["scenarios"]
     assert res["overall"] == "PASS"
-    res2 = ak.analyze([r for r in recs if r["scenario"] != "S11"], samples, events, nginx, th)
+    res2 = ak.analyze([r for r in recs if r["scenario"] != "S11"], samples, events, nginx, th, app)
     assert res2["overall"] == "INCONCLUSIVE"
 
 

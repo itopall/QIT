@@ -9,6 +9,12 @@ Okunanlar (hiçbir şey yazılmaz, sıfırlanmaz, sinyal gönderilmez):
   yazılmaz). `--proc-root` ile değiştirilebilir (testte sahte dizin).
 - `systemctl show <unit> -p MainPID,NRestarts,MemoryMax,TasksMax,InvocationID,ActiveEnterTimestamp`.
 
+İki örnekli HA (K1, #396): şablon birim `qit-pilot@<örnek>.service` (örnekler `a`, `b`). Her örneğin
+birimi ve cgroup'u AYRI okunur; her satıra `instance` alanı yazılır. `--instance` verilmezse ve
+`--unit`/`--cgroup-dir` de verilmezse iki örnek de örneklenir. Eski tek birim kipi (`--unit`,
+`--cgroup-dir`) `instance: null` ile korunur. cgroup yolu systemd'nin kaçış kuralını izler:
+`system.slice/system-qit\\x2dpilot.slice/qit-pilot@<örnek>.service` (kaynak: PR #396 notu).
+
 Okunamayan her alan `null` yazılır; tahmin edilmez. Analiz (`scripts/analyze_k4.py`) `null`
 değeri eksik ölçüm sayar ve ilgili denetimi `INCONCLUSIVE` yapar.
 """
@@ -17,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -24,8 +31,15 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 SAMPLE_SCHEMA = "qit.k4.server_sample.v1"
+# Eski tek birim kipi (PR #396 öncesi); yalnız `--unit`/`--cgroup-dir` ile açıkça seçilir.
 DEFAULT_UNIT = "qit-pilot.service"
 DEFAULT_CGROUP_DIR = "/sys/fs/cgroup/system.slice/qit-pilot.service"
+# İki örnekli dağıtım (PR #396): şablon birim ve cgroup düzeni.
+DEFAULT_INSTANCES = ("a", "b")
+INSTANCE_UNIT_TEMPLATE = "qit-pilot@{instance}.service"
+DEFAULT_CGROUP_ROOT = "/sys/fs/cgroup"
+INSTANCE_CGROUP_TEMPLATE = "system.slice/system-qit\\x2dpilot.slice/qit-pilot@{instance}.service"
+INSTANCE_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,16}")
 WORKER_CMDLINE_MARKER = b"qit_solver.http_worker"
 SYSTEMCTL_PROPERTIES = ("MainPID", "NRestarts", "MemoryMax", "TasksMax", "InvocationID", "ActiveEnterTimestamp")
 
@@ -99,8 +113,13 @@ def read_proc_status(proc_root: Path, pid: int) -> Dict[str, Optional[int]]:
     return out
 
 
-def find_workers(proc_root: Path, parent_pid: Optional[int]) -> List[Dict[str, Any]]:
-    """Ana PID'in `qit_solver.http_worker` çocuklarını bulur (alt sınır VmHWM; birincil kanal K1)."""
+def find_workers(proc_root: Path, parent_pid: Optional[int],
+                 only_pids: Optional[set] = None) -> List[Dict[str, Any]]:
+    """Örneğin `qit_solver.http_worker` çocuklarını bulur (alt sınır VmHWM; birincil kanal K1).
+
+    `only_pids` (örneğin `cgroup.procs` üyeleri) verilirse yalnız onlar taranır: iki örnekte öbür örneğin
+    çocukları bu örneğin yetimi sayılmaz. Verilmezse (eski tek birim kipi, cgroup okunamadı) tüm `/proc` taranır.
+    """
     if parent_pid is None:
         return []
     root = Path(proc_root)
@@ -111,6 +130,8 @@ def find_workers(proc_root: Path, parent_pid: Optional[int]) -> List[Dict[str, A
         return []
     for entry in entries:
         if not entry.name.isdigit():
+            continue
+        if only_pids is not None and int(entry.name) not in only_pids:
             continue
         try:
             cmdline = (entry / "cmdline").read_bytes()
@@ -158,15 +179,21 @@ def read_systemd(unit: str, runner: Runner = _default_runner, systemctl: str = "
 
 def take_sample(*, cgroup_dir: Path, proc_root: Path, unit: str, runner: Runner = _default_runner,
                 kind: str = "sample", scenario: Optional[str] = None, phase: Optional[str] = None,
-                point: Optional[str] = None, now: Callable[[], float] = time.time) -> Dict[str, Any]:
+                point: Optional[str] = None, now: Callable[[], float] = time.time,
+                instance: Optional[str] = None) -> Dict[str, Any]:
     systemd = read_systemd(unit, runner)
     cg = read_cgroup(cgroup_dir)
     main_pid = systemd.get("MainPID") or None
     main = read_proc_status(proc_root, main_pid) if main_pid else {"vmrss_kib": None, "vmhwm_kib": None}
-    workers = find_workers(proc_root, main_pid)
+    procs = cg["cgroup_procs"]
+    # Şablon örnekte (instance verilmiş) cgroup.procs okunamıyorsa çocuk kümesi bilinemez: eksik ölçüm.
+    unknown_children = instance is not None and procs is None
+    workers = find_workers(proc_root, main_pid, set(procs) if procs is not None else None)
     events = cg["memory_events"]
     return {
         "schema": SAMPLE_SCHEMA,
+        "instance": instance,
+        "unit": unit,
         "kind": kind,
         "point": point,
         "scenario": scenario,
@@ -180,17 +207,44 @@ def take_sample(*, cgroup_dir: Path, proc_root: Path, unit: str, runner: Runner 
         "invocation_id": systemd.get("InvocationID"),
         "systemd_memory_max": systemd.get("MemoryMax"),
         "systemd_tasks_max": systemd.get("TasksMax"),
-        "worker_count": len(workers) if main_pid else None,
-        "orphan_count": sum(1 for w in workers if w["orphan"]) if main_pid else None,
+        "worker_count": len(workers) if main_pid and not unknown_children else None,
+        "orphan_count": sum(1 for w in workers if w["orphan"]) if main_pid and not unknown_children else None,
         "workers": workers,
     }
 
 
+def resolve_targets(args: argparse.Namespace) -> List[Dict[str, Any]]:
+    """Örneklenecek (instance, unit, cgroup_dir) listesi.
+
+    `--instance` verilmişse (veya hiçbir birim seçeneği yoksa) şablon birimler; yoksa eski tek birim.
+    İkisini karıştırmak belirsizdir ve reddedilir.
+    """
+    legacy = args.unit is not None or args.cgroup_dir is not None
+    if args.instance and legacy:
+        raise ValueError("--instance ile --unit/--cgroup-dir birlikte verilmez")
+    if legacy:
+        return [{"instance": None, "unit": args.unit or DEFAULT_UNIT,
+                 "cgroup_dir": args.cgroup_dir or Path(DEFAULT_CGROUP_DIR)}]
+    names = args.instance or list(DEFAULT_INSTANCES)
+    if len(set(names)) != len(names):
+        raise ValueError("--instance tekrarlanamaz")
+    for name in names:
+        if INSTANCE_PATTERN.fullmatch(name) is None:
+            raise ValueError(f"geçersiz örnek adı: {name!r}")
+    root = Path(args.cgroup_root)
+    return [{"instance": n, "unit": INSTANCE_UNIT_TEMPLATE.format(instance=n),
+             "cgroup_dir": root / INSTANCE_CGROUP_TEMPLATE.format(instance=n)} for n in names]
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="QIT K4 sunucu örnekleyicisi (#372); yalnız okur.")
-    p.add_argument("--cgroup-dir", type=Path, default=Path(DEFAULT_CGROUP_DIR))
+    p.add_argument("--instance", action="append", default=None,
+                   help="Şablon birim örneği (qit-pilot@<ad>.service); tekrarlanabilir. Varsayılan: a ve b")
+    p.add_argument("--cgroup-root", type=Path, default=Path(DEFAULT_CGROUP_ROOT),
+                   help="cgroup v2 bağlama noktası (şablon örnek yolları bunun altındadır)")
+    p.add_argument("--cgroup-dir", type=Path, default=None, help="Eski tek birim kipi (--instance ile birlikte verilmez)")
     p.add_argument("--proc-root", type=Path, default=Path("/proc"))
-    p.add_argument("--unit", default=DEFAULT_UNIT)
+    p.add_argument("--unit", default=None, help="Eski tek birim kipi (--instance ile birlikte verilmez)")
     p.add_argument("--out", type=Path, required=True, help="Ekleme kipinde JSONL (server/cgroup.jsonl)")
     p.add_argument("--scenario", default=None)
     p.add_argument("--phase", default=None)
@@ -203,21 +257,30 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None, *, runner: Runner = _default_runner,
          sleep: Callable[[float], None] = time.sleep) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        targets = resolve_targets(args)
+    except ValueError as exc:
+        parser.error(str(exc))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "a", encoding="utf-8") as fh:
         def emit(rec: Dict[str, Any]) -> None:
             fh.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
             fh.flush()
 
-        common = dict(cgroup_dir=args.cgroup_dir, proc_root=args.proc_root, unit=args.unit, runner=runner,
-                      scenario=args.scenario, phase=args.phase)
+        def common(t: Dict[str, Any]) -> Dict[str, Any]:
+            return dict(cgroup_dir=t["cgroup_dir"], proc_root=args.proc_root, unit=t["unit"], runner=runner,
+                        scenario=args.scenario, phase=args.phase, instance=t["instance"])
+
         if args.snapshot:
-            emit(take_sample(kind="snapshot", point=args.snapshot, **common))
+            for t in targets:
+                emit(take_sample(kind="snapshot", point=args.snapshot, **common(t)))
             return 0
         n = max(1, int(args.duration_s / args.interval_s)) if args.interval_s > 0 else 1
         for i in range(n):
-            emit(take_sample(**common))
+            for t in targets:
+                emit(take_sample(**common(t)))
             if i + 1 < n:
                 sleep(args.interval_s)
     return 0
