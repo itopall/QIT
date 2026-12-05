@@ -1,0 +1,38 @@
+# ==============================================================================
+# QIT Solver — birim arızası alarmı (K3 #364, tasarım 3)
+# ==============================================================================
+# qit-pilot@.service ve qit-healthcheck.service içindeki `OnFailure=qit-alert@%n.service`
+# satırı, birim `failed` olduğunda bu birimi örnek adı = arızalı birim adıyla başlatır
+# (ör. qit-alert@qit-pilot@a.service.service). `Restart=on-failure` ile kendiliğinden
+# kalkan tekil çökmeler birimi `failed` yapmaz; onları qit-healthcheck (NRestarts artışı)
+# yakalar. Bu birim, çökme döngüsü sınırı (StartLimitBurst=5 / 300 sn) aşıldığında çalışır.
+#
+# Alarm kanalı: /etc/qit/alert.env (QIT_ALERT_COMMAND / QIT_ALERT_WEBHOOK_URL). Dosya yoksa
+# veya değişkenler boşsa alarm yalnız journal'a yazılır (sahip kararı bekliyor, #364 soru 1).
+#   sudo journalctl -t qit-alert --since today
+# ==============================================================================
+[Unit]
+Description=QIT alarm: %i failed
+Documentation=https://github.com/itopall/QIT/issues/364
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/qit/alert.env
+ExecStart=/usr/local/lib/qit/qit-alert.sh critical %i "birim failed durumuna geçti; ayrıntı: journalctl -u %i"
+SyslogIdentifier=qit-alert
+TimeoutStartSec=60s
+
+# Yetkisiz, geçici kullanıcı; yalnız alarm kanalına ağ erişimi.
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+LimitCORE=0

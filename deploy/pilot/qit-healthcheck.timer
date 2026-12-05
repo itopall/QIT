@@ -1,0 +1,16 @@
+# ==============================================================================
+# QIT Solver — sağlık denetimi zamanlayıcısı (K3 #364): açılıştan 2 dk sonra, sonra her dakika.
+# /health 3 ardışık hata eşiğiyle askıda kalan örnek (ör. kill -STOP) en geç ~3 dk içinde alarm üretir.
+# ==============================================================================
+[Unit]
+Description=QIT pilot sağlık denetimi (dakikalık)
+Documentation=https://github.com/itopall/QIT/issues/364
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=5s
+Unit=qit-healthcheck.service
+
+[Install]
+WantedBy=timers.target

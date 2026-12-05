@@ -520,7 +520,8 @@ def test_7_upstream_is_unix_socket_and_logs_are_restricted(rel):
 def test_7_pilot_service_listens_only_on_unix_socket():
     # K1 HA (#361): şablon birim, örnek başına soket ve çalışma dizini.
     content = (ROOT / "deploy/pilot/qit-pilot@.service").read_text(encoding="utf-8")
-    assert "ExecStart=/opt/qit/.venv/bin/python -m qit_solver web --uds /run/qit/%i/qit.sock --uds-perms 0660" in content
+    # K3 (#364) sürüm dizini: python, başlatmada çözülen /opt/qit/current sürümünün venv'inden çalışır.
+    assert '"$$release/.venv/bin/python" -m qit_solver web --uds /run/qit/%i/qit.sock --uds-perms 0660\'' in content
     assert "--port" not in content and "--host" not in content and "8000" not in content
     for line in ("Group=www-data", "RuntimeDirectory=qit/%i", "RuntimeDirectoryMode=0750", "UMask=0027", "LimitCORE=0"):
         assert re.search(rf"^{re.escape(line)}$", content, re.M), line
