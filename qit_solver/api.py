@@ -34,6 +34,7 @@ from qit_solver.registry import create_default_registry
 from qit_solver.service import solve
 from qit_solver.draft import DeterministicProblemInterpreter, DraftError, preview as draft_preview, draft_to_intake
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure, configured_llm_providers
+from qit_solver.providers.policy import provider_allowed
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
 from qit_solver.http_execution import execute, ExecutionFailure, SolverCapacity
 from qit_solver.business.workforce import WorkforceInputError, build_workforce_model
@@ -1325,11 +1326,13 @@ def _interpret_deterministic(text: Any, data: Any) -> dict[str, Any]:
     return {"draft": draft.to_dict(), "preview": draft_preview(draft)}
 
 
-def _interpret_llm_slot(provider: str, text: Any, data: Any) -> dict[str, Any]:
+def _interpret_llm_slot(provider: str, text: Any, data: Any, send_data: bool = False) -> dict[str, Any]:
     # Slot, çağıran görev iptal olsa bile iş parçacığı bitince bırakılır.
+    # Sağlayıcıya kullanıcı kimliği/çerez/oturum geçirilmez: bu işlev yalnız metin, veri ve onay bayrağı alır.
     try:
-        draft = LLMProblemInterpreter(provider).interpret(text, data)
-        return {"draft": draft.to_dict(), "preview": draft_preview(draft)}
+        draft = LLMProblemInterpreter(provider).interpret(text, data, send_data=send_data)
+        return {"draft": draft.to_dict(), "preview": draft_preview(draft),
+                "data_sent_to_provider": bool(send_data and isinstance(data, dict) and data)}
     finally:
         llm_capacity.release()
 
@@ -1339,20 +1342,26 @@ async def interpret_request(request: Request) -> JSONResponse:
     raw = await _json_body(request)
     try:
         body = json.loads(raw, parse_constant=_reject_constant)
-        if not isinstance(body, dict) or set(body) - {"text", "data", "interpreter", "provider"} or not _finite(body):
+        if not isinstance(body, dict) or set(body) - {"text", "data", "interpreter", "provider", "llm_data_consent"} or not _finite(body):
             raise ValueError("Expected finite object with text and optional data")
         interpreter = body.get("interpreter", "deterministic")
+        if "llm_data_consent" in body and type(body["llm_data_consent"]) is not bool:
+            raise ValueError("llm_data_consent must be a boolean")
         if interpreter == "deterministic":
-            if "provider" in body:
-                raise ValueError("provider requires llm interpreter")
+            if "provider" in body or "llm_data_consent" in body:
+                raise ValueError("provider and llm_data_consent require llm interpreter")
             payload = await run_in_threadpool(_interpret_deterministic, body.get("text"), body.get("data"))
         elif interpreter == "llm":
             if not isinstance(body.get("provider"), str):
                 raise APIError("INTERPRETER_UNAVAILABLE", "An available provider must be selected", 422)
+            # Sunucu izin listesi (QIT_LLM_PROVIDER): listede olmayan sağlayıcıya, anahtar olsa bile, çağrı yok.
+            if not provider_allowed(body["provider"]) or body["provider"] not in configured_llm_providers():
+                raise APIError("INTERPRETER_UNAVAILABLE", "Requested LLM provider is unavailable", 422)
             if not llm_capacity.acquire(_llm_max_active()):
                 raise APIError("LLM_BUSY", "LLM interpretation capacity is busy; retry shortly", 503,
                                headers={"Retry-After": LLM_RETRY_AFTER_SECONDS})
-            payload = await run_in_threadpool(_interpret_llm_slot, body["provider"], body.get("text"), body.get("data"))
+            payload = await run_in_threadpool(_interpret_llm_slot, body["provider"], body.get("text"),
+                                                body.get("data"), body.get("llm_data_consent", False))
         else:
             raise APIError("INTERPRETER_UNAVAILABLE", "Requested interpreter is unavailable", 422)
         return JSONResponse(payload)

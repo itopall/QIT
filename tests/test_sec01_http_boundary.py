@@ -36,6 +36,7 @@ class Recorder:
 
 @pytest.fixture
 def calls(monkeypatch):
+    monkeypatch.setenv('QIT_LLM_PROVIDER', 'sec01')  # #366: sunucu izin listesi
     recorder = Recorder()
     monkeypatch.setattr(api, 'execute', recorder.execute)
     monkeypatch.setitem(llm_interpreter.PROVIDERS, 'sec01', recorder)
