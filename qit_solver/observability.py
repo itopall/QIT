@@ -1,0 +1,263 @@
+"""Hazırlık denetimi (/ready) ve çözüm başına yapılandırılmış olay günlüğü (K3 #364, tasarım 1-2).
+
+Yalnız standart kütüphane kullanılır. Kullanıcı verisi, problem içeriği, yol, PID veya ham kullanıcı
+adı hiçbir yanıta ya da olay satırına yazılmaz.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import json
+import logging
+import os
+import re
+import shutil
+import sys
+import tempfile
+import time
+from datetime import datetime, timezone
+from typing import Any, Awaitable, Callable
+
+# ------------------------------------------------------------------------------
+# İstek kimliği
+# ------------------------------------------------------------------------------
+REQUEST_ID_HEADER = "X-Request-ID"
+_REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9._-]{8,64}")
+
+
+def valid_request_id(value: str | None) -> bool:
+    return bool(value) and _REQUEST_ID_PATTERN.fullmatch(value) is not None
+
+
+# ------------------------------------------------------------------------------
+# Yapılandırılmış olay günlüğü
+# ------------------------------------------------------------------------------
+EVENT_LOGGER_NAME = "qit_solver.events"
+_event_logger = logging.getLogger(EVENT_LOGGER_NAME)
+_OUTCOME_PATTERN = re.compile(r"[a-z][a-z0-9_]{0,39}")
+_SOLVER_PATTERN = re.compile(r"[a-z][a-z0-9_]{0,39}")
+
+
+class _StderrHandler(logging.StreamHandler):
+    """Her yazımda güncel ``sys.stderr``e yazar (yeniden yönlendirmeye ve testlere uyumlu)."""
+
+    def __init__(self) -> None:
+        super().__init__(sys.stderr)
+
+    @property  # type: ignore[override]
+    def stream(self):  # noqa: D401
+        return sys.stderr
+
+    @stream.setter
+    def stream(self, _value) -> None:
+        pass
+
+
+def configure_event_logging() -> None:
+    """Olayları stderr'e (journald) tek satır JSON olarak yazar; yinelenen çağrı güvenlidir.
+
+    ``propagate=False``: kök günlükçü yapılandırılmışsa aynı satır iki kez yazılmaz.
+    """
+    _event_logger.setLevel(logging.INFO)
+    _event_logger.propagate = False
+    if not any(isinstance(h, _StderrHandler) for h in _event_logger.handlers):
+        handler = _StderrHandler()
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        _event_logger.addHandler(handler)
+
+
+def user_hash(user: str | None) -> str | None:
+    """Kullanıcı adının karması (16 onaltılık hane); kimlik modu kapalıysa ``None``.
+
+    ``QIT_LOG_HASH_KEY`` tanımlıysa HMAC-SHA256, değilse SHA-256 kullanılır. Anahtarsız karma küçük bir
+    kullanıcı kümesinde sözlükle geri çözülebilir; geri çözülemezlik için anahtar tanımlanmalıdır.
+    """
+    if not user:
+        return None
+    key = os.getenv("QIT_LOG_HASH_KEY", "").encode("utf-8")
+    data = user.encode("utf-8")
+    digest = hmac.new(key, data, hashlib.sha256) if key else hashlib.sha256(data)
+    return digest.hexdigest()[:16]
+
+
+def safe_label(value: Any, pattern: re.Pattern[str] = _OUTCOME_PATTERN, default: str = "unknown") -> str:
+    """Olay alanına yalnız küçük harf/rakam/alt çizgi etiketi girer; serbest metin sızdırmaz."""
+    return value if isinstance(value, str) and pattern.fullmatch(value) else default
+
+
+def emit_event(event: str, **fields: Any) -> None:
+    """Tek JSON satırı yazar. Günlük hatası isteği asla bozmaz."""
+    try:
+        record = {"event": event, "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds")}
+        record.update(fields)
+        _event_logger.info(json.dumps(record, ensure_ascii=True, separators=(",", ":"), sort_keys=False))
+    except Exception:  # pragma: no cover - günlükleme asla istek hatası olmaz
+        pass
+
+
+def solve_event(*, request_id: str | None, route: str, solver: Any, kind: Any, outcome: Any, status: int,
+                duration_ms: float, active: int, max_active: int | None, user: str | None) -> None:
+    emit_event(
+        "solve",
+        request_id=request_id if valid_request_id(request_id) else None,
+        route=route,
+        kind=safe_label(kind),
+        solver=safe_label(solver, _SOLVER_PATTERN),
+        outcome=safe_label(outcome),
+        status=int(status),
+        duration_ms=round(float(duration_ms), 1),
+        active=int(active),
+        max_active=max_active,
+        user_hash=user_hash(user),
+    )
+
+
+# ------------------------------------------------------------------------------
+# Hazırlık denetimi
+# ------------------------------------------------------------------------------
+SPAWN_PROBE_TTL_SECONDS = 60.0
+MEMORY_DEGRADED_RATIO = 0.80
+DISK_DEGRADED_FREE_RATIO = 0.10
+
+CGROUP_ROOT = "/sys/fs/cgroup"
+PROC_SELF_CGROUP = "/proc/self/cgroup"
+PROC_SELF_STATUS = "/proc/self/status"
+
+# Kimliksiz yanıtta görünen tek denetim adları (boolean: true = sağlıklı).
+READY_CHECK_NAMES = ("solver_config", "solver_spawn", "memory", "disk")
+
+_spawn_cache: tuple[float, bool] | None = None
+_spawn_lock: asyncio.Lock | None = None
+_spawn_lock_loop: asyncio.AbstractEventLoop | None = None
+_last_ready_state: tuple[str, bool] | None = None
+
+
+def reset_ready_state() -> None:
+    """Önbellekleri sıfırlar (testler için)."""
+    global _spawn_cache, _spawn_lock, _spawn_lock_loop, _last_ready_state
+    _spawn_cache = None
+    _spawn_lock = None
+    _spawn_lock_loop = None
+    _last_ready_state = None
+
+
+def _read_text(path: str) -> str | None:
+    try:
+        with open(path, "r", encoding="ascii", errors="replace") as handle:
+            return handle.read(4096)
+    except OSError:
+        return None
+
+
+def _read_int(path: str) -> int | None:
+    text = _read_text(path)
+    if text is None:
+        return None
+    text = text.strip()
+    if not text.isdigit():  # "max" (sınırsız) ve bozuk içerik
+        return None
+    return int(text)
+
+
+def process_rss_bytes(status_path: str | None = None) -> int | None:
+    text = _read_text(status_path or PROC_SELF_STATUS)
+    if text is None:
+        return None
+    match = re.search(r"^VmRSS:\s+(\d+)\s+kB", text, re.M)
+    return int(match.group(1)) * 1024 if match else None
+
+
+def cgroup_memory(cgroup_root: str | None = None, self_cgroup: str | None = None) -> tuple[int | None, int | None]:
+    """(memory.current, memory.max) bayt; cgroup v2 yoksa, okunamıyorsa veya sınırsızsa ilgili değer ``None``."""
+    root = cgroup_root or CGROUP_ROOT
+    listing = _read_text(self_cgroup or PROC_SELF_CGROUP)
+    relative = ""
+    if listing:
+        for line in listing.splitlines():
+            if line.startswith("0::"):
+                relative = line[3:].strip()
+                break
+    base = os.path.normpath(os.path.join(root, relative.lstrip("/")))
+    # Normalleştirilmiş yol kökün dışına çıkamaz (/proc içeriği güvenilir kabul edilmez).
+    if base != os.path.normpath(root) and not base.startswith(os.path.normpath(root) + os.sep):
+        base = os.path.normpath(root)
+    return _read_int(os.path.join(base, "memory.current")), _read_int(os.path.join(base, "memory.max"))
+
+
+def disk_free_ratio(path: str | None = None) -> float | None:
+    try:
+        usage = shutil.disk_usage(path or tempfile.gettempdir())
+    except OSError:
+        return None
+    return usage.free / usage.total if usage.total else None
+
+
+async def _spawn_ok(probe: Callable[[], Awaitable[bool]]) -> bool:
+    """Alt süreç başlatma denemesi; sonuç ``SPAWN_PROBE_TTL_SECONDS`` boyunca önbelleklenir."""
+    global _spawn_cache, _spawn_lock, _spawn_lock_loop
+    loop = asyncio.get_running_loop()
+    if _spawn_lock is None or _spawn_lock_loop is not loop:
+        _spawn_lock, _spawn_lock_loop = asyncio.Lock(), loop
+    clock = time.monotonic
+    cached = _spawn_cache
+    if cached is not None and clock() - cached[0] < SPAWN_PROBE_TTL_SECONDS:
+        return cached[1]
+    async with _spawn_lock:
+        cached = _spawn_cache  # bekleyen istek, kilidi tutanın sonucunu yeniden kullanır
+        if cached is not None and clock() - cached[0] < SPAWN_PROBE_TTL_SECONDS:
+            return cached[1]
+        try:
+            ok = bool(await probe())
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            ok = False
+        _spawn_cache = (clock(), ok)
+        return ok
+
+
+async def readiness(*, probe: Callable[[], Awaitable[bool]],
+                    capacity_snapshot: Callable[[], tuple[int, int | None]],
+                    cgroup_root: str | None = None, self_cgroup: str | None = None,
+                    status_path: str | None = None, disk_path: str | None = None) -> tuple[int, dict[str, Any]]:
+    """(HTTP durumu, kimliksiz yanıt gövdesi).
+
+    * ``not_ready`` (503): çözücü yapılandırması geçersiz veya alt süreç başlatılamıyor.
+    * ``degraded`` (200): bellek (cgroup) ya da disk eşiği aşıldı; hizmet sürüyor.
+    * ``ready`` (200): diğer durumlar; kapasite doluysa ``saturated: true`` (hata değil, doluluk bilgisi).
+    Sayısal ayrıntılar yanıta girmez; durum değişince ``ready_state`` olayı olarak günlüğe yazılır.
+    """
+    active, max_active = capacity_snapshot()
+    config_ok = max_active is not None
+    spawn_ok = await _spawn_ok(probe) if config_ok else False
+    current, limit = cgroup_memory(cgroup_root, self_cgroup)
+    memory_ratio = current / limit if current is not None and limit else None
+    memory_ok = memory_ratio is None or memory_ratio < MEMORY_DEGRADED_RATIO
+    free = disk_free_ratio(disk_path)
+    disk_ok = free is None or free >= DISK_DEGRADED_FREE_RATIO
+    saturated = bool(config_ok and max_active is not None and active >= max_active)
+
+    checks = {"solver_config": config_ok, "solver_spawn": spawn_ok, "memory": memory_ok, "disk": disk_ok}
+    if not (config_ok and spawn_ok):
+        status, code = "not_ready", 503
+    elif not (memory_ok and disk_ok):
+        status, code = "degraded", 200
+    else:
+        status, code = "ready", 200
+    body = {"status": status, "saturated": saturated, "checks": checks}
+
+    _log_state_change(status, saturated, checks, active=active, max_active=max_active,
+                      rss=process_rss_bytes(status_path), cgroup_current=current, cgroup_max=limit, disk_free=free)
+    return code, body
+
+
+def _log_state_change(status: str, saturated: bool, checks: dict[str, bool], **detail: Any) -> None:
+    """Durum (veya doygunluk) değişince bir kez, sayısal ayrıntılarla yazar; her yoklamada yazmaz."""
+    global _last_ready_state
+    state = (status, saturated)
+    if state == _last_ready_state:
+        return
+    _last_ready_state = state
+    rounded = {key: (round(value, 4) if isinstance(value, float) else value) for key, value in detail.items()}
+    emit_event("ready_state", status=status, saturated=saturated, checks=checks, **rounded)
