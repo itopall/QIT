@@ -1,10 +1,22 @@
 [Unit]
-Description=QIT Solver Service (Controlled Pilot)
+Description=QIT Solver Service (Controlled Pilot, örnek %i)
 Documentation=https://github.com/itopall/QIT
 After=network.target
 
-# Çökme döngüsü sınırı: 300 sn içinde 5 başlatma denemesi aşılırsa birim `failed`
+# ------------------------------------------------------------------------------
+# Şablon birim (K1 HA, #361; sahip kararı 4 Aralık 2026, PR #379):
+# Süreç arızasına karşı tek makinede iki Uvicorn örneği çalışır:
+#   qit-pilot@a.service -> /run/qit/a/qit.sock
+#   qit-pilot@b.service -> /run/qit/b/qit.sock
+# nginx `hash $remote_user consistent` ile her kullanıcıyı bir örneğe bağlar; örneklerden
+# biri düşerse kullanıcıları sağlam örneğe aktarır (deploy/pilot/nginx-qit-pilot.conf).
+# Örnek adları yalnız `a` ve `b` olmalıdır; nginx yukarı akışı bu iki soketi listeler.
+# Oturum deposu, imza anahtarı ve çözücü sayacı (QIT_HTTP_SOLVER_MAX_ACTIVE) örnek başınadır.
+# ------------------------------------------------------------------------------
+
+# Çökme döngüsü sınırı: 300 sn içinde 5 başlatma denemesi aşılırsa örnek `failed`
 # olur ve sonsuz yeniden başlatma durur (RestartSec=5s ile varsayılan sınıra ulaşılmazdı).
+# Sınır örnek başınadır; bir örneğin döngüye girmesi diğerini durdurmaz.
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
@@ -21,6 +33,7 @@ WorkingDirectory=/opt/qit
 
 # ------------------------------------------------------------------------------
 # Güvenli Ortam Değişkeni Dosyası (İzinler: chmod 600, chown qit:qit)
+# İki örnek aynı dosyayı okur; QIT_HTTP_SOLVER_MAX_ACTIVE örnek başına uygulanır.
 # ------------------------------------------------------------------------------
 EnvironmentFile=/etc/qit/pilot.env
 
@@ -29,25 +42,31 @@ EnvironmentFile=/etc/qit/pilot.env
 # - Yalnız Unix domain socket dinlenir; TCP portu açılmaz. Kimlik başlığına (X-QIT-User)
 #   yalnız bu soketten gelen isteklerde güvenilir (QIT_IDENTITY_MODE=proxy, pilot.env).
 #   Yerel bir süreç TCP üzerinden kimlik taklidi yapamaz.
-# - Soket izinleri 0660 qit:www-data; dizin /run/qit 0750.
-# - Örnek başına tek Uvicorn worker zorunludur. HA iki örneği (qit-a.sock, qit-b.sock ve
-#   nginx `hash $remote_user consistent` yukarı akışı) K1 (#361) uygulamasıdır; o iş bu birimi
-#   örnek başına ayrı soket yoluyla ikiye böler.
+# - Soket izinleri 0660 qit:www-data; örnek dizini /run/qit/%i 0750.
+# - Örnek başına tek Uvicorn worker zorunludur (`uvicorn --workers` kullanılmaz; nginx
+#   işçiye yapışamaz). HA iki ayrı örnekle sağlanır.
 # ------------------------------------------------------------------------------
-ExecStart=/opt/qit/.venv/bin/python -m qit_solver web --uds /run/qit/qit.sock --uds-perms 0660
+ExecStart=/opt/qit/.venv/bin/python -m qit_solver web --uds /run/qit/%i/qit.sock --uds-perms 0660
 
 # ------------------------------------------------------------------------------
 # Dizin Seviyesinde İzolasyon ve UMask Koruması
-# - RuntimeDirectory=qit: /run/qit dizini otomatik oluşturulur.
+# - RuntimeDirectory=qit/%i: her örnek kendi dizinini alır (/run/qit/a, /run/qit/b).
+#   systemd birim durunca yalnız en içteki dizini (/run/qit/%i) siler; ortak üst dizin
+#   /run/qit (root, 0755) silinmez. Böylece bir örnek durduğunda diğerinin soketi kaybolmaz.
+#   Tek bir paylaşılan `RuntimeDirectory=qit` kullanılsaydı ilk duran örnek /run/qit'i
+#   ve iki soketi birden silerdi. `RuntimeDirectoryPreserve=yes` bunu önlerdi ama duran
+#   örneğin bayat soketini ve dizinini yeniden başlatmaya kadar bırakırdı; örnek başına
+#   dizin, systemd'nin varsayılan temizliğini korur.
 # - RuntimeDirectoryMode=0750: Yalnızca qit:www-data erişebilir; diğerleri engellenir.
 # - UMask=0027: Yeni oluşturulan dosya/soketlerin diğer kullanıcılara kapalı olmasını garanti eder.
 # ------------------------------------------------------------------------------
-RuntimeDirectory=qit
+RuntimeDirectory=qit/%i
 RuntimeDirectoryMode=0750
 UMask=0027
 
 # ------------------------------------------------------------------------------
 # Kontrollü Yeniden Başlatma ve Süreç Yaşam Döngüsü
+# Çöken örnek 5 sn sonra yeniden başlar; bu sürede nginx kullanıcıları diğer örneğe aktarır.
 # ------------------------------------------------------------------------------
 Restart=on-failure
 RestartSec=5s
@@ -55,22 +74,28 @@ KillMode=mixed
 TimeoutStopSec=15s
 
 # ------------------------------------------------------------------------------
-# Loglama: journald Entegrasyonu
+# Loglama: journald Entegrasyonu (örnek adı tanımlayıcıda: qit-api-a, qit-api-b)
 # ------------------------------------------------------------------------------
 StandardOutput=journal
 StandardError=journal
-SyslogIdentifier=qit-api
+SyslogIdentifier=qit-api-%i
 
 # ------------------------------------------------------------------------------
-# Kaynak Sınırları (Solver Alt Süreç Modeli ile Uyumlu)
-# - Uvicorn ana süreci en fazla 2 adet solver alt süreci başlatabilir (Task 20).
-# - Her solver alt süreci 512 MiB RLIMIT_AS uygular.
-# - TasksMax=64: Fork-bomb saldırılarını engeller, 1 worker + 2 alt süreç + iş parçacıkları için yeterlidir.
-# - MemoryMax=2G: cgroup seviyesinde toplam tavan; tekil süreçlerin RLIMIT_AS kısıtını ezmez.
+# Kaynak Sınırları (örnek başına; Solver Alt Süreç Modeli ile Uyumlu)
+# Bütçe formülü (#361 bellek notu): (MAX_ACTIVE + 2 içe aktarma çocuğu) x 512 MiB RLIMIT_AS
+# + 512 MiB ana süreç payı (ölçülen RSS ~123 MiB + bellek içi oturum deposu ve iş parçacıkları).
+# - Örnek başına QIT_HTTP_SOLVER_MAX_ACTIVE=2: (2 + 2) x 512 + 512 = 2560 MiB -> MemoryMax=2560M.
+# - MemoryHigh=2G: ana süreç payı kadar altta; çocuklar tavana yaklaşınca önce geri kazanım
+#   baskısı başlar, sert OOM tavanı (MemoryMax) sonra gelir.
+# - İki örnek toplamı: MemoryMax 5 GiB, MemoryHigh 4 GiB. Sunucu >= 6 GiB RAM (öneri 8 GiB).
+# - Her solver alt süreci 512 MiB RLIMIT_AS uygular; cgroup tavanı tekil RLIMIT_AS kısıtını ezmez.
+# - TasksMax=96 [V]: ana süreç + AnyIO iş parçacığı havuzu (varsayılan 40) + 4 çocuk süreç ve
+#   iş parçacıkları için pay; fork-bomb sınırı olarak kalır. K4'te pids.peak ile doğrulanır.
 # ------------------------------------------------------------------------------
 LimitNOFILE=65536
-TasksMax=64
-MemoryMax=2G
+TasksMax=96
+MemoryHigh=2G
+MemoryMax=2560M
 
 # ------------------------------------------------------------------------------
 # OOM Davranışı ve Çekirdek Dökümü

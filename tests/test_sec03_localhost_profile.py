@@ -148,23 +148,25 @@ def test_vpn_pilot_templates_present_and_on_unix_socket():
 
     K2 (#366) sahip kararıyla (4 Aralık 2026) üretim/pilot Uvicorn'u da yalnız Unix soketinde dinler;
     bu test önceki "TCP 8000 korunur" beklentisinin yerini alır. Ayrıntılı denetim:
-    tests/test_k2_identity_isolation.py.
+    tests/test_k2_identity_isolation.py. K1 HA (#361) ile pilot iki örneklidir (şablon birim,
+    örnek başına soket); ayrıntılı denetim: tests/test_k1_two_instance_ha.py.
     """
     vpn_conf = ROOT / "deploy/pilot/nginx-qit-pilot.conf"
     vpn_env = ROOT / "deploy/pilot/pilot.env.example"
-    vpn_svc = ROOT / "deploy/pilot/qit-pilot.service"
+    vpn_svc = ROOT / "deploy/pilot/qit-pilot@.service"
 
     assert vpn_conf.is_file()
     assert vpn_env.is_file()
     assert vpn_svc.is_file()
 
     vpn_content = vpn_conf.read_text(encoding="utf-8")
-    assert "server unix:/run/qit/qit.sock" in vpn_content
+    assert "server unix:/run/qit/a/qit.sock" in vpn_content
+    assert "server unix:/run/qit/b/qit.sock" in vpn_content
     assert "server_name pilot.example.internal;" in vpn_content
     assert "8000" not in vpn_content
 
     svc_content = vpn_svc.read_text(encoding="utf-8")
-    assert "--uds /run/qit/qit.sock --uds-perms 0660" in svc_content
+    assert "--uds /run/qit/%i/qit.sock --uds-perms 0660" in svc_content
     assert "--port 8000" not in svc_content
 
 

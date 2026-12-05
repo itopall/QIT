@@ -129,8 +129,8 @@ Ekrandaki `VALID`, çözümün bağımsız validator tarafından yapısal ve kı
 
 ## Sistem ve güvenlik sınırları
 
-- **Yerel ve Tek Worker:** Desteklenen çalışma biçimi yalnızca yerel makinede (`127.0.0.1`) tek Uvicorn worker'dır. Ortak veya çok worker'lı dağıtım küresel koordinatör bulunmadığı için desteklenmez.
-- **Eşzamanlı Çözüm Sınırı ve Kuyruk Yokluğu:** Tek Uvicorn worker süreci kapsamında aynı anda en fazla 2 aktif optimizasyon alt-süreci (`QIT_HTTP_SOLVER_MAX_ACTIVE=2`) çalışabilir. İstekler bekletilmez veya sıraya alınmaz; yuvalar doluysa sunucu anında **HTTP 503 `solver_busy`** durum kodu döner.
+- **Yerel ve Tek Worker:** Desteklenen çalışma biçimi yalnızca yerel makinede (`127.0.0.1`) tek Uvicorn worker'dır. Ortak veya çok worker'lı dağıtım küresel koordinatör bulunmadığı için desteklenmez. İstisna, işletim rehberine (`deploy/pilot/PILOT_OPERATIONS_GUIDE.md`) göre kurulan kontrollü pilottur: süreç arızasına karşı her biri tek worker'lı iki ayrı örnek çalışır ve her kullanıcı bir örneğe bağlanır. Bir örnek düşerse o örnekteki kullanıcılar diğerine aktarılır ve açık oturumları kaybolur; dosyayı yeniden yüklemeniz gerekebilir (K1, #361).
+- **Eşzamanlı Çözüm Sınırı ve Kuyruk Yokluğu:** Tek Uvicorn worker süreci kapsamında aynı anda en fazla 2 aktif optimizasyon alt-süreci (`QIT_HTTP_SOLVER_MAX_ACTIVE=2`) çalışabilir; kontrollü pilotta bu sınır örnek başınadır (iki örnekte toplam 4). İstekler bekletilmez veya sıraya alınmaz; yuvalar doluysa sunucu anında **HTTP 503 `solver_busy`** durum kodu döner.
 - **Süreç İzolasyonu ve Bellek:** Her optimizasyon bağımsız bir alt-süreçte çalıştırılır. Linux `RLIMIT_AS` ile 512 MiB sanal adres tavanı ve varsayılan 30 saniye (en fazla 120 saniye) zaman aşımı uygulanır.
 - **Kuantum Avantajı Durumu:** Sistemde kuantum üstünlüğü veya kuantum hızlanması iddiası **kesinlikle yoktur**. Birincil ve varsayılan endüstriyel çözücü motorumuz klasik Google OR-Tools CP-SAT'tır.
 

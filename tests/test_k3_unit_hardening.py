@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-UNITS = ["deploy/pilot/qit-pilot.service", "deploy/pilot/qit-localhost.service"]
+UNITS = ["deploy/pilot/qit-pilot@.service", "deploy/pilot/qit-localhost.service"]
 
 
 def _parse(rel: str) -> configparser.ConfigParser:
