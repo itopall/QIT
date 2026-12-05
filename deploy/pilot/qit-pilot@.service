@@ -20,6 +20,12 @@ After=network.target
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
+# Alarm (K3 #364, tasarım 3): örnek `failed` olunca (çökme döngüsü sınırı aşıldı veya
+# başlatılamadı) qit-alert@<birim>.service çalışır ve alarmı journal'a, tanımlıysa alarm
+# kanalına iletir (deploy/pilot/qit-alert@.service, /etc/qit/alert.env). Tekil, kendiliğinden
+# düzelen çökmeleri dakikalık qit-healthcheck.timer NRestarts artışından yakalar.
+OnFailure=qit-alert@%n.service
+
 [Service]
 Type=simple
 
@@ -46,7 +52,16 @@ EnvironmentFile=/etc/qit/pilot.env
 # - Örnek başına tek Uvicorn worker zorunludur (`uvicorn --workers` kullanılmaz; nginx
 #   işçiye yapışamaz). HA iki ayrı örnekle sağlanır.
 # ------------------------------------------------------------------------------
-ExecStart=/opt/qit/.venv/bin/python -m qit_solver web --uds /run/qit/%i/qit.sock --uds-perms 0660
+#
+# Sürüm dizini (K3 #364, tasarım 5): kod ve venv /opt/qit/releases/<UTC>-<sha12>/ altındadır;
+# /opt/qit/current etkin sürüme bağlantıdır (deploy/pilot/qit-release.sh). Bağlantı başlatma
+# anında `readlink -e` ile çözülür ve süreç çözülmüş sürüm dizininde çalışır. Böylece
+# `current` çevrildiğinde henüz yeniden başlatılmamış örnek ve onun çözücü çocukları
+# (sys.executable ile başlatılır) eski sürümün kodu ve venv'iyle tutarlı kalır; sıralı
+# (rolling) geçişte bir örnek eski kodla yeni venv'i karıştırmaz.
+# `$$` systemd'de düz `$` demektir. `exec` sayesinde MainPID Python sürecidir.
+# ------------------------------------------------------------------------------
+ExecStart=/bin/sh -c 'release=$$(readlink -e /opt/qit/current) && cd "$$release" && exec "$$release/.venv/bin/python" -m qit_solver web --uds /run/qit/%i/qit.sock --uds-perms 0660'
 
 # ------------------------------------------------------------------------------
 # Dizin Seviyesinde İzolasyon ve UMask Koruması

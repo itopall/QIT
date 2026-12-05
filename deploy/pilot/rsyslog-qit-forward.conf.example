@@ -1,0 +1,54 @@
+# ==============================================================================
+# QIT Solver — merkezi günlük iletimi, rsyslog + TLS (K3 #364, tasarım 4) — ÖRNEK, VARSAYILAN KAPALI
+# ==============================================================================
+# Merkezi günlük hedefi (kurumsal syslog/SIEM) proje sahibinin kararıdır (#364 soru 2).
+# Hedef belirlenene dek bu dosya KURULMAZ. Uzantısı .example olduğu için rsyslog onu okumaz.
+#
+# Etkinleştirme (hedef ve CA belli olduktan sonra):
+#   sudo apt-get install rsyslog-gnutls        # Debian/Ubuntu; RHEL: rsyslog-gnutls
+#   sudo install -o root -g root -m 0644 rsyslog-qit-forward.conf.example /etc/rsyslog.d/60-qit-forward.conf
+#   # LOGHOST, port ve CA/sertifika yollarını düzenleyin
+#   sudo rsyslogd -N1 && sudo systemctl restart rsyslog
+#
+# Ne iletilir: QIT uygulama günlükleri (journald -> rsyslog; tanımlayıcılar qit-api-a, qit-api-b,
+# qit-alert, qit-healthcheck) ve nginx QIT erişim/hata günlükleri (imfile ile dosyadan).
+# Kişisel veri: nginx satırları Basic Auth kullanıcı adını ve istemci IP'sini açık taşır;
+# hedefin saklama ve erişim politikası buna göre olmalıdır.
+# Hedef kapalıyken: disk destekli kuyruk satırları biriktirir ve hedef dönünce yetişir
+# (K4/K3 provası: "hedef kapalıyken yetişme").
+# ==============================================================================
+
+# TLS sürücüsü ve güven zinciri (kurum CA'sı; sahip kararı #364 soru 5)
+global(
+    DefaultNetstreamDriver="gtls"
+    DefaultNetstreamDriverCAFile="/etc/ssl/certs/qit-log-ca.pem"
+    # Karşılıklı TLS gerekiyorsa:
+    # DefaultNetstreamDriverCertFile="/etc/ssl/certs/qit-log-client.pem"
+    # DefaultNetstreamDriverKeyFile="/etc/ssl/private/qit-log-client.key"
+)
+
+# nginx QIT günlükleri dosyadan okunur (journald'de değildir).
+module(load="imfile")
+input(type="imfile" File="/var/log/nginx/qit/qit_pilot_access.log" Tag="qit-nginx-access:" Severity="info")
+input(type="imfile" File="/var/log/nginx/qit/qit_pilot_error.log" Tag="qit-nginx-error:" Severity="warning")
+
+if ($programname startswith "qit-") then {
+    action(
+        type="omfwd"
+        target="LOGHOST.example.internal"
+        port="6514"
+        protocol="tcp"
+        StreamDriver="gtls"
+        StreamDriverMode="1"
+        StreamDriverAuthMode="x509/name"
+        StreamDriverPermittedPeers="LOGHOST.example.internal"
+        template="RSYSLOG_SyslogProtocol23Format"
+        # Hedef kapalıyken disk destekli kuyruk; yeniden deneme sınırsız.
+        queue.type="LinkedList"
+        queue.filename="qit_forward"
+        queue.maxDiskSpace="512m"
+        queue.saveOnShutdown="on"
+        action.resumeRetryCount="-1"
+        action.resumeInterval="30"
+    )
+}

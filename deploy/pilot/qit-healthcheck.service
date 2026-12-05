@@ -1,0 +1,42 @@
+# ==============================================================================
+# QIT Solver — dakikalık sağlık denetimi (K3 #364, tasarım 3)
+# ==============================================================================
+# qit-healthcheck.timer tarafından her dakika çalıştırılır; denetimler ve eşikler
+# /usr/local/lib/qit/qit-healthcheck.sh başlığındadır. Eşik değişikliği: /etc/qit/healthcheck.env.
+#
+# Erişim gereksinimleri (en az yetki):
+# - www-data ek grubu: /run/qit/{a,b}/qit.sock (0660 qit:www-data) soketlerine /health ve
+#   /ready için bağlanır. Yalnız bu iki uç nokta çağrılır; kimlik başlığı gönderilmez.
+# - adm ek grubu: /var/log/nginx/qit/ (0750 root:adm) erişim günlüğünü okur.
+# - systemctl show / is-active: D-Bus üzerinden salt okunur sorgu, ayrıcalık gerekmez.
+# Durum (ardışık hata sayıları, son sayaçlar) /var/lib/qit-healthcheck/state içinde tutulur.
+# ==============================================================================
+[Unit]
+Description=QIT pilot sağlık denetimi ve alarm
+Documentation=https://github.com/itopall/QIT/issues/364
+After=network.target
+OnFailure=qit-alert@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/qit/alert.env
+EnvironmentFile=-/etc/qit/healthcheck.env
+ExecStart=/usr/local/lib/qit/qit-healthcheck.sh
+SyslogIdentifier=qit-healthcheck
+TimeoutStartSec=50s
+
+DynamicUser=yes
+SupplementaryGroups=www-data adm
+StateDirectory=qit-healthcheck
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+LimitCORE=0

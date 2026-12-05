@@ -1,0 +1,27 @@
+# ==============================================================================
+# QIT Solver — merkezi günlük iletimi, systemd-journal-upload (K3 #364, tasarım 4)
+# ÖRNEK, VARSAYILAN KAPALI
+# ==============================================================================
+# rsyslog yerine hedef systemd-journal-remote ise bu yol kullanılır. Hedef proje sahibinin
+# kararıdır (#364 soru 2); hedef belirlenene dek KURULMAZ.
+#
+# Etkinleştirme:
+#   sudo apt-get install systemd-journal-remote        # Debian/Ubuntu
+#   sudo install -d -m 0755 /etc/systemd/journal-upload.conf.d
+#   sudo install -o root -g root -m 0644 journal-upload-qit.conf.example \
+#        /etc/systemd/journal-upload.conf.d/qit.conf
+#   # URL ve sertifika yollarını düzenleyin
+#   sudo systemctl enable --now systemd-journal-upload.service
+#
+# Fark: journal-upload SÜZGEÇ UYGULAMAZ; sunucudaki tüm journal'ı (yalnız QIT değil) iletir.
+# Yalnız QIT satırları iletilecekse rsyslog-qit-forward.conf.example kullanın.
+# Hedef kapalıyken: journal-upload son iletilen imleci (/var/lib/systemd/journal-upload/state)
+# saklar ve hedef dönünce kaldığı yerden yetişir; satırlar yerel journal'da saklama süresi
+# (journald-qit.conf, MaxRetentionSec) boyunca durur.
+# nginx dosya günlükleri journal'da olmadığı için bu yolla İLETİLMEZ.
+# ==============================================================================
+[Upload]
+URL=https://LOGHOST.example.internal:19532
+ServerKeyFile=/etc/ssl/private/qit-journal-upload.key
+ServerCertificateFile=/etc/ssl/certs/qit-journal-upload.pem
+TrustedCertificateFile=/etc/ssl/certs/qit-log-ca.pem

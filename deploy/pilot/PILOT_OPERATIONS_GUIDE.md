@@ -25,6 +25,8 @@ Bu kılavuz, QIT Solver MVP'nin özel bir ağda (VPN/VLAN), 3 ila 5 yetkili kull
 - Nginx (1.18+).
 - `apache2-utils` (`htpasswd` aracı için).
 - systemd (servis yönetimi ve cgroup kaynak sınırları için).
+- `curl` (7.40+, `--unix-socket`) ve `openssl`: sağlık denetimi, sertifika bitiş denetimi ve sürüm geçişinde `/ready` beklemesi (Bölüm 9, 11).
+- **İşletim sistemi sahip kararı bekliyor** (#364 soru 7). Dağıtım dosyaları Debian/Ubuntu varsayılanlarına göre yazıldı (`www-data`, `adm`, `invoke-rc.d`, `/etc/nginx/sites-available`); RHEL ailesinde grup adları (`nginx`), nginx site dizini ve logrotate `postrotate` komutu uyarlanır.
 
 ---
 
@@ -39,49 +41,74 @@ sudo useradd -r -s /usr/sbin/nologin -d /opt/qit -M qit
 ```
 
 ### 2.2 Dizin Hiyerarşisi ve İzinler
-Gerekli çalışma ve yapılandırma dizinlerini oluşturun:
+Gerekli çalışma ve yapılandırma dizinlerini oluşturun (K3 #364 sürüm düzeni):
 
 ```bash
-# Uygulama kök dizini
-sudo mkdir -p /opt/qit
-sudo chown qit:qit /opt/qit
+# Uygulama kök dizini: sürümler root sahipli, servis (qit) yalnız okur; servis kendi kodunu değiştiremez
+sudo install -d -o root -g qit -m 0750 /opt/qit
+sudo install -d -o root -g qit -m 0750 /opt/qit/releases
 
-# Güvenli ortam değişkenleri dizini
+# Güvenli ortam değişkenleri dizini ve yapılandırma geçmişi (yalnız root)
 sudo mkdir -p /etc/qit
 sudo chown root:qit /etc/qit
 sudo chmod 750 /etc/qit
+sudo install -d -o root -g root -m 0700 /etc/qit/history
+
+# Sürümden bağımsız işletim araçları (alarm, sağlık denetimi, sürüm/rollback)
+sudo install -d -o root -g root -m 0755 /usr/local/lib/qit
 ```
 
 ---
 
-## 3. Bağımlılıkların Sabitlenmesi ve Tekrarlanabilir Kurulum
+## 3. Sürüm Dizinleri ve Tekrarlanabilir Kurulum (K3 #364, tasarım 5)
 
-### 3.1 Kodun Dağıtımı
-Kanonik Git deposundan beklenen commit SHA doğrulanarak kod `/opt/qit` dizinine çekilir:
+Her sürüm kendi dizininde ve kendi venv'iyle kurulur; çalışan sürüm bir sembolik bağlantıyla seçilir. Rollback bu bağlantıyı önceki sürüme çevirmektir (Bölüm 9).
+
+| Yol | İçerik |
+|---|---|
+| `/opt/qit/releases/<UTC>-<sha12>/` | Kod, kendi `.venv`'i, `RELEASE` (commit SHA, `pip freeze` SHA-256, kurulum zamanı), `pip-freeze.txt` |
+| `/opt/qit/current` | Etkin sürüme bağlantı. `qit-pilot@.service` bağlantıyı **başlatma anında** çözer; çevrilen bağlantı yalnız yeniden başlatılan örneği etkiler. |
+| `/opt/qit/previous` | Bir önceki etkin sürüm (rollback hedefi) |
+| `/opt/qit/ACTIVATIONS` | Etkinleştirme geçmişi: UTC zaman, işlem (`activate`/`rollback`), sürüm, önceki sürüm |
+| `/etc/qit/history/<UTC>/` | Her etkinleştirme ve geri yüklemeden önce alınan yapılandırma kopyası + `MANIFEST` (SHA-256) + `REASON` |
+
+Araç: `deploy/pilot/qit-release.sh` → `/usr/local/sbin/qit-release`. Yalnız yerel dosya işlemleri ve yerel servis komutları yapar; her komut `--dry-run` ile önce denenebilir (dosya yazılmaz, servis komutu çalışmaz). Hiçbir sürüm dizinini silmez; **en az 2 önceki sürüm saklanır** (eski sürümler elle, `current` ve `previous` dışındakiler silinir). Sürüm başına disk: depo ağacı (`.git` hariç, 5 Aralık 2026'da ~160 MB) + venv; üç sürüm için disk eşiği alarmı (Bölüm 11) ve Bölüm 1.1'deki boş alan buna göre izlenir.
+
+### 3.1 Kaynağın Hazırlanması
+Kanonik Git deposu geçici bir dizine alınır ve onaylı commit'e geçilir. Onaylı SHA proje sahibinin kararıdır; K4 için test edilen SHA, K1+K2+K3'ün birleştiği `origin/main` SHA'sıdır (K4 protokolü §8). Bu kılavuz sabit bir SHA yazmaz.
 
 ```bash
-cd /opt/qit
-sudo -u qit git clone https://github.com/itopall/QIT.git .
-# Onaylı baseline commit'e geçiş
-sudo -u qit git checkout c63ea2c7281ef88768f8a1f27c5e0344c18827a5
+QIT_SHA=<onaylı 40 karakterlik commit SHA'sı>
+sudo git clone https://github.com/itopall/QIT.git /var/tmp/qit-src-${QIT_SHA:0:12}
+sudo git -C /var/tmp/qit-src-${QIT_SHA:0:12} checkout --detach "$QIT_SHA"
+
+# Sürümden bağımsız araçları kur (her sürüm geçişinde yenilenebilir)
+sudo install -o root -g root -m 0755 /var/tmp/qit-src-${QIT_SHA:0:12}/deploy/pilot/qit-release.sh /usr/local/sbin/qit-release
 ```
 
-### 3.2 İzole Sanal Ortam (venv) Kurulumu
-Tüm bağımlılıklar izole edilmiş bir Python sanal ortamına yüklenir:
+### 3.2 Sürümün Kurulması
+`install`, kaynağın `HEAD`'inin `--sha` ile eşleştiğini ve ağacın temiz olduğunu denetler (`.git` yoksa `sha_verified=no` yazar), içeriği `git archive <sha>` ile yalnız commit'ten alır (izlenmeyen veya yok sayılan dosya sürüme girmez; `.git` yoksa ağaç `.git`, `.venv`, `__pycache__` hariç kopyalanır), sürümün kendi venv'ini kurar, `qit_solver --version` ile içe aktarmayı doğrular ve `RELEASE` dosyasını en son yazar. Yarım kalan kurulum kendi dizinini siler. Sürüm **etkinleştirilmez**.
 
 ```bash
-cd /opt/qit
-sudo -u qit python3 -m venv .venv
-sudo -u qit .venv/bin/pip install --upgrade pip setuptools wheel
-sudo -u qit .venv/bin/pip install -r requirements.txt
+sudo qit-release install --source /var/tmp/qit-src-${QIT_SHA:0:12} --sha "$QIT_SHA" --dry-run
+sudo qit-release install --source /var/tmp/qit-src-${QIT_SHA:0:12} --sha "$QIT_SHA"
+# Çevrimdışı kurulum (önceden indirilmiş tekerlekler): --wheelhouse /var/tmp/qit-wheels
 ```
+
+> [!NOTE]
+> Bağımlılık kilidi (`requirements.lock`, #364 soru 4) proje sahibinin kararını bekliyor ve bu sürümde yoktur. Şimdilik `requirements.txt` sürüm aralıkları kurulur; aynı SHA farklı günde farklı paketler üretebilir. Kurulan paketlerin tam listesi her sürümde `pip-freeze.txt` olarak saklanır ve SHA-256'sı `RELEASE` içindedir; rollback venv'i yeniden kurmadığı için önceki sürüme dönüş birebir aynı paketlere döner. Kilit kabul edilirse `--requirements requirements.lock` ile kurulur.
 
 ### 3.3 Kurulum Bütünlüğü Doğrulaması
-Sanal ortamdaki CLI ve bağımlılıkların sorunsuz çalıştığı denetlenir:
 
 ```bash
-sudo -u qit /opt/qit/.venv/bin/python -m qit_solver --version
+sudo qit-release list                      # * etkin, p rollback hedefi
+sudo cat /opt/qit/releases/<sürüm>/RELEASE
+sudo sha256sum /opt/qit/releases/<sürüm>/pip-freeze.txt   # RELEASE'teki pip_freeze_sha256 ile aynı olmalı
 ```
+
+İlk kurulumda sürüm, birimler (Bölüm 5.2) kurulmadan önce örnekleri başlatmadan etkinleştirilir: `sudo qit-release activate <sürüm> --no-restart`.
+
+**Eski düzenden geçiş** (`/opt/qit` doğrudan git klonu ve `/opt/qit/.venv`): yeni sürümü yukarıdaki gibi kurun, `--no-restart` ile etkinleştirin, yeni `qit-pilot@.service` birimini kurup `daemon-reload` yapın ve `sudo qit-release restart` ile örnekleri sırayla yeniden başlatın. Eski `/opt/qit/.git`, `/opt/qit/.venv` ve kod dosyaları yeni sürüm doğrulandıktan sonra elle kaldırılır (`releases`, `current`, `previous`, `ACTIVATIONS` kalır).
 
 ---
 
@@ -136,7 +163,7 @@ sudo chmod 640 /etc/nginx/qit_pilot.htpasswd
 - Nginx `limit_req` (pilot: 5 istek/sn, patlama 10; istemci IP'si başına) **server düzeyindedir** ve hatalı parolalı istekleri de sınırlar: `limit_req` preaccess aşamasında, `auth_basic` access aşamasında çalışır; sınırı aşan deneme `429` alır. Location bloklarına `limit_req` veya `auth_basic off` yazılmaz (şablon testi `tests/test_k2_identity_isolation.py` bunu korur).
 - **bcrypt maliyetinin etkisi (yerel ölçüm, 4 Aralık 2026; nginx 1.18, tek worker):** Nginx Basic Auth doğrulamasını önbelleğe almaz; her istek (statik dosyalar dahil) parolayı yeniden doğrular ve doğrulama süresince worker başka isteğe dönmez. `-C 10` ile doğrulama istek başına ~55 ms sürdü (`-C 4` ile ~2 ms); 10 paralel geçerli istek 0,54 s'de bitti. 40 paralel hatalı denemede `-C 10` kullanıcısı 14 `401` + 26 `429`, `-C 4` kullanıcısı 11 `401` + 29 `429` aldı: hız sınırı 401'lere uygulanır ve `-C 10` ile devreye girer. (Karşılaştırma: `-C 12` ile istek başına ~210 ms, 10 paralel istek 2,1 s sürdü ve worker hızı ~4–5 istek/sn'de kaldığı için hiç `429` oluşmadı; bu yüzden maliyet 10'a indirildi.) Sayfa yükü ve K4 gecikme ölçümleri bu maliyeti içerir.
 - **fail2ban kurulmaz:** pilot VPN arkasındadır; ortak çıkış IP'si yüzünden tek bir kişinin hatası tüm kullanıcıları kilitleyebilir.
-- **Alarm (belge notu, K3 #364):** Kısa sürede çok sayıda `401` yanıtı, erişim günlüğünden izlenecek bir alarm kuralı olarak K3 alarm listesine eklenecektir; pencere ve eşik K3'te belirlenir. Bu PR alarmı kurmaz; kural K3 uygulamasında tanımlanır.
+- **Alarm (K3 #364):** Dakikalık sağlık denetimi, son denetimden beri erişim günlüğüne eklenen `401` satırlarını sayar; `QIT_HC_401_MAX` (öneri 20/dk) aşılınca uyarı üretir (Bölüm 11). Eşik öneridir, K4 provasında doğrulanır.
 
 ---
 
@@ -146,7 +173,7 @@ sudo chmod 640 /etc/nginx/qit_pilot.htpasswd
 Örnek şablon `/etc/qit/pilot.env` konumuna kopyalanır ve düzenlenir:
 
 ```bash
-sudo cp /opt/qit/deploy/pilot/pilot.env.example /etc/qit/pilot.env
+sudo cp /opt/qit/current/deploy/pilot/pilot.env.example /etc/qit/pilot.env
 sudo chown qit:qit /etc/qit/pilot.env
 sudo chmod 600 /etc/qit/pilot.env
 ```
@@ -175,8 +202,13 @@ Pilot, süreç arızasına karşı tek makinede **iki Uvicorn örneği** çalı�
 | `qit-pilot@b.service` | `/run/qit/b/qit.sock` | `qit-api-b` |
 
 ```bash
-sudo cp /opt/qit/deploy/pilot/qit-pilot@.service /etc/systemd/system/qit-pilot@.service
+sudo cp /opt/qit/current/deploy/pilot/qit-pilot@.service /etc/systemd/system/qit-pilot@.service
 sudo chmod 644 /etc/systemd/system/qit-pilot@.service
+# Birimin OnFailure= hedefi ve dakikalık sağlık denetimi (kurulum ayrıntısı Bölüm 11)
+sudo install -o root -g root -m 0644 -t /etc/systemd/system \
+     /opt/qit/current/deploy/pilot/qit-alert@.service \
+     /opt/qit/current/deploy/pilot/qit-healthcheck.service \
+     /opt/qit/current/deploy/pilot/qit-healthcheck.timer
 
 # systemd konfigürasyonunu yeniden yükle
 sudo systemctl daemon-reload
@@ -207,6 +239,8 @@ Birim şablonları (`qit-pilot@.service` ve `qit-localhost.service`) şu ayarlar
 | `OOMScoreAdjust` | `-500` | Ana süreç OOM seçiminde en son sırada kalır. Birim `User=qit` ile çalışsa da değeri systemd (PID 1) yetki düşürmeden önce uygular; ek yetki gerekmez. |
 | çözücü ve içe aktarma çocukları | `oom_score_adj=1000` | `qit_solver/oom_priority.py` ortak yardımcısı; `http_execution.py` (çözücü), `business/production_v2_execution.py` ve `business/p2a_ingestion.py` (içe aktarma) çocuklarında `/proc/self/oom_score_adj` yazar. Çocuklar ana sürecin `-500` değerini miras almaz; OOM'da önce onlar ölür. Yazma başarısız olursa (Linux dışı, `/proc` yok) sessiz geçilir; `RLIMIT_AS` fail-closed davranışı değişmez. |
 | `StartLimitIntervalSec` / `StartLimitBurst` | `300` / `5` | `RestartSec=5s` ile systemd varsayılan sınırı (10 sn / 5) hiç aşılmaz ve çökme döngüsü sonsuz sürerdi. Artık 300 sn içinde 5 denemede durur, birim `failed` olur. |
+| `OnFailure` | `qit-alert@%n.service` | Birim `failed` olunca alarm üretilir (Bölüm 11). Kendiliğinden düzelen tekil çökmeleri dakikalık denetim `NRestarts` artışından yakalar. |
+| `ExecStart` | `/bin/sh -c '… readlink -e /opt/qit/current …'` | Sürüm bağlantısı başlatma anında çözülür; süreç ve çözücü çocukları çözülmüş sürüm dizininin kodu ve venv'iyle çalışır (Bölüm 3, 9). |
 | `LimitCORE` | `0` | Çökmede çekirdek dökümü yazılmaz. |
 
 Çökme döngüsüyle `failed` olan örnek kendiliğinden kalkmaz; diğer örnek bu sürede tüm kullanıcılara hizmet verir. Nedeni giderdikten sonra yalnız o örnek kaldırılır (örnek: `a`):
@@ -231,7 +265,7 @@ Sahip kararı: süreç arızasında RTO ≤ 30 sn; çöken örnekteki açık otu
 2. Çöken örneğin kullanıcısının bir sonraki isteği Nginx'te bağlantı hatası alır (`proxy_next_upstream error timeout`); Nginx isteği **aynı istek içinde** diğer örneğe iletir ve çöken örneği `fail_timeout=10s` boyunca devre dışı bırakır (`max_fails=1`). Bağlantı kurulamadığı için istek henüz iletilmemiştir; POST da güvenle aktarılır. Nginx tarafında kesinti ~0 sn'dir.
 3. Aktarılan kullanıcının çerezi yeni örnekte geçersizdir: yeni oturum açılır, önceki önizleme/onay kayıtları kaybolur (kabul edilen kayıp).
 4. systemd çöken örneği `RestartSec=5s` sonra yeniden başlatır. `fail_timeout` dolunca Nginx örneği tek istekle yeniden dener; örnek ayaktaysa o örneğe bağlı kullanıcılar **geri döner** ve diğer örnekte açtıkları oturumlar da kaybolur. Geri dönüş pasiftir; elle bir işlem gerekmez.
-5. Örnek askıda kalırsa (süreç canlı ama yanıt yok) Nginx bunu ancak `proxy_read_timeout 130s` sonunda fark eder; bu durumda RTO hedefi karşılanmaz. Etkin sağlık denetimi (`/ready`) ve alarm K3 (#364) kapsamındadır.
+5. Örnek askıda kalırsa (süreç canlı ama yanıt yok) Nginx bunu ancak `proxy_read_timeout 130s` sonunda fark eder; bu durumda RTO hedefi karşılanmaz. Dakikalık sağlık denetimi (Bölüm 11) askıdaki örneği `/health` 3 ardışık zaman aşımıyla (~3 dk) alarmlar; nginx yönlendirmesini değiştirmez (elle müdahale: o örneği yeniden başlatın).
 
 Bir örneği bakım için elle durdurmak diğerini etkilemez; durdurulan örneğin kullanıcıları ilk isteklerinde diğer örneğe aktarılır:
 
@@ -291,9 +325,9 @@ Nginx proxy şablonu sistem yapılandırmasına dahil edilir. Şablon günlükle
 ```bash
 # QIT Nginx günlük dizini: yalnız root ve adm grubu okuyabilir
 sudo install -d -o root -g adm -m 0750 /var/log/nginx/qit
-sudo install -o root -g root -m 0644 /opt/qit/deploy/pilot/logrotate-qit-nginx /etc/logrotate.d/qit-nginx
+sudo install -o root -g root -m 0644 /opt/qit/current/deploy/pilot/logrotate-qit-nginx /etc/logrotate.d/qit-nginx
 
-sudo cp /opt/qit/deploy/pilot/nginx-qit-pilot.conf /etc/nginx/sites-available/qit-pilot.conf
+sudo cp /opt/qit/current/deploy/pilot/nginx-qit-pilot.conf /etc/nginx/sites-available/qit-pilot.conf
 sudo ln -s /etc/nginx/sites-available/qit-pilot.conf /etc/nginx/sites-enabled/qit-pilot.conf
 
 # Sözdizimi kontrolü (Hatasız geçmelidir)
@@ -314,7 +348,8 @@ sudo systemctl reload nginx
 > 2. TLS sertifika geçerliliği ve modern şifreleme (TLS 1.2 / 1.3) denetimi.
 > 3. HTTP Basic Auth korumasının tüm rotalarda etkin olduğunun doğrulanması (kimliksiz isteklerde 401).
 > 4. Host ve Origin sınır denetimlerinin (allowlist) ve HTTP -> HTTPS yönlendirmesinin doğrulanması.
-> 5. Geri alma (rollback) prosedürünün acil durum senaryosunda sorunsuz işlediğinin tatbikatı.
+> 5. Sürüm geri dönüşü (rollback, Bölüm 9.2) prosedürünün tatbikatı (K4 protokolü §13).
+> 6. Sağlık denetimi zamanlayıcısının etkin olduğu ve deneme alarmının alarm kanalına ulaştığı (Bölüm 11).
 
 ### 6.1 Uvicorn'un TCP Dinlemediğinin ve Soket İzinlerinin Doğrulanması
 Uvicorn yalnız Unix soketinde dinler; sunucuda TCP 8000 açık olmamalıdır:
@@ -428,19 +463,123 @@ sudo tail -n 50 -f /var/log/nginx/qit/qit_pilot_error.log
 - **Saklama 30 gündür:** `deploy/pilot/logrotate-qit-nginx` (`/etc/logrotate.d/qit-nginx`) günlükleri günlük döndürür, 30 kopya tutar ve 30 günden eskiyi siler. Günlükler ayrı dizinde olduğundan dağıtımın `/etc/logrotate.d/nginx` (`/var/log/nginx/*.log`, genelde 14 gün) kuralıyla çakışmaz.
 - Şablonu doğrulamak için: `sudo logrotate -d /etc/logrotate.d/qit-nginx`.
 - K4 ham günlükleri bu kurala değil, D14 kararına tabidir.
+- Erişim günlüğü yapılandırması gözden geçirildi (K3 #364): `*.log` deseni isteğe bağlı K4 ölçüm günlüğünü (`qit_k4_access.log`, Bölüm 8.6) de kapsar; ek kural gerekmez.
+
+### 8.4 journald Kalıcılık ve Saklama (K3 #364, tasarım 4)
+`deploy/pilot/journald-qit.conf`, journald'yi kalıcı (`Storage=persistent`) yapar ve saklamayı açıkça sınırlar. Değerler **öneridir; saklama süresi ve kişisel veri politikası sahip kararı bekliyor** (#364 soru 2): `MaxRetentionSec=30day` (nginx günlüğü için verilen 30 gün kararıyla hizalı), `SystemMaxUse=1G`, `SystemKeepFree=2G`. journald makine genelidir; ayar sunucudaki tüm birimleri etkiler.
+
+```bash
+sudo install -d -m 0755 /etc/systemd/journald.conf.d
+sudo install -o root -g root -m 0644 /opt/qit/current/deploy/pilot/journald-qit.conf /etc/systemd/journald.conf.d/qit.conf
+sudo systemctl restart systemd-journald
+sudo journalctl --disk-usage
+```
+
+Uygulama olay günlüğü (PR #398) çözüm başına bir JSON satırı yazar; kullanıcı adı yerine karması (`user_hash`) bulunur. nginx satırındaki `rid=` ile olaydaki `request_id` aynı kimliktir:
+
+```bash
+sudo journalctl -u 'qit-pilot@*.service' --since '-1h' -o cat | grep '"event": *"solve"'
+sudo journalctl -u 'qit-pilot@*.service' -o cat | grep '<rid değeri>'
+```
+
+### 8.5 Merkezi Günlük İletimi (varsayılan kapalı)
+Merkezi hedef (kurumsal syslog/SIEM) **sahip kararı bekliyor** (#364 soru 2); hedef belirlenene dek iletim kurulmaz. İki örnek hazırdır, ikisi de `.example` uzantılıdır ve kendiliğinden etkin olmaz:
+
+| Dosya | Yol | Kapsam | Hedef kapalıyken |
+|---|---|---|---|
+| `rsyslog-qit-forward.conf.example` | `rsyslog` + `omfwd` TLS (`gtls`, `x509/name`), port 6514 | Yalnız `qit-*` tanımlayıcıları ve nginx QIT günlükleri (`imfile`) | Disk destekli kuyruk biriktirir, hedef dönünce yetişir |
+| `journal-upload-qit.conf.example` | `systemd-journal-upload` HTTPS | Tüm journal (süzgeç yok); nginx dosya günlükleri iletilmez | Son imleci saklar, kaldığı yerden yetişir |
+
+Etkinleştirme adımları dosyaların başlığındadır. nginx satırları Basic Auth kullanıcı adını ve istemci IP'sini açık taşır; hedefin saklama ve erişim politikası buna uygun olmalıdır.
+
+### 8.6 K4 Ölçüm Günlüğü (isteğe bağlı, varsayılan kapalı)
+K4 protokolü §6'nın istediği JSON biçimi (`qit_k4`: `time`, `remote_user`, `status`, `request_time`, `upstream_response_time`, `upstream_status`, `request_uri`, `request_id`; `escape=json`) nginx şablonunda tanımlıdır, ama günlük yalnız parça kurulunca yazılır. nginx'in kendi ürettiği `429`'da `upstream_status` boştur; K4 S3 bu ayrımı kullanır. Mevcut `qit_pilot` günlüğü değişmez.
+
+```bash
+sudo install -d -o root -g root -m 0755 /etc/nginx/snippets
+sudo install -o root -g root -m 0644 /opt/qit/current/deploy/pilot/nginx-qit-k4-log.conf /etc/nginx/snippets/qit-pilot-k4-log.conf
+sudo nginx -t && sudo systemctl reload nginx
+# Kapatmak: sudo rm /etc/nginx/snippets/qit-pilot-k4-log.conf && sudo nginx -t && sudo systemctl reload nginx
+```
 
 ---
 
-## 9. Servis Durdurma ve Geri Alma (Rollback)
+## 9. Sürüm Geçişi, Geri Dönüş (Rollback) ve Kaldırma (K3 #364, tasarım 5)
 
-Pilot tamamlandığında veya acil geri alma gerektiğinde aşağıdaki sıra takip edilir:
+Sürüm düzeni ve `qit-release` aracı Bölüm 3'tedir. Her komut önce `--dry-run` ile denenir. Ölçüm eşikleri (karar anından `/ready` 200'e ≤ 5 dk, 1 sn yoklamayla kesinti ≤ 30 sn, nginx geri yüklemesinde hata 0) K4 protokolü §13'tedir; **rollback hedef süreleri ve sürüm geçişinde açık oturum kaybının kabulü sahip kararı bekliyor** (#364 soru 3).
+
+**Oturum etkisi:** örnekler sırayla yeniden başlatıldığı için hizmet kesilmez (biri yeniden başlarken diğeri yanıt verir), ama her iki örnekteki bellek içi oturumlar (açık önizleme/onaylar) kaybolur. Kullanıcı `409 APPROVAL_NOT_FOUND` veya yeni oturum görür ve dosyasını yeniden yükler. Bu yüzden sürüm geçişi duyurulu bir bakım aralığında yapılır.
+
+### 9.1 Yeni Sürüme Geçiş (N → N+1)
 
 ```bash
-# 1. İki QIT örneğini durdur ve devre dışı bırak
+sudo qit-release install --source /var/tmp/qit-src-<sha12> --sha <N+1 SHA>   # Bölüm 3.2
+sudo qit-release activate <N+1 sürümü> --dry-run
+sudo qit-release activate <N+1 sürümü>
+```
+
+`activate` sırasıyla: `/etc/qit/history/<UTC>/` altına yapılandırma kopyası alır; `current`'ı atomik olarak N+1'e, `previous`'ı N'ye çevirir; `qit-pilot@a`'yı yeniden başlatıp `/ready` 200 bekler (`QIT_READY_TIMEOUT`, varsayılan 90 sn); sonra aynısını `qit-pilot@b` için yapar. `a` hazır olmazsa **durur**: `b` yeniden başlatılmaz ve N sürümünde tüm kullanıcılara hizmet vermeye devam eder (birim, bağlantıyı yalnız başlarken çözer). Bu durumda Bölüm 9.2 uygulanır.
+
+Geçişten sonra (ve her rollback'ten sonra) doğrulama:
+
+```bash
+sudo qit-release status                         # current, previous, RELEASE, iki örneğin /ready kodu
+# Duman çözümü: her örneğe doğrudan Unix soketinden (kimlik başlığına yalnız soketten güvenilir)
+P=/opt/qit/current/examples/resource_allocation_sample.json
+printf '{"problem": %s, "solver": "exact_reference", "include_evidence": true}' "$(sudo cat "$P")" > /tmp/qit-smoke.json
+for i in a b; do
+  sudo curl -s --unix-socket /run/qit/$i/qit.sock -H 'Host: localhost' -H 'X-QIT-User: qit-smoke' \
+       -H 'Content-Type: application/json' --data @/tmp/qit-smoke.json http://localhost/v1/solve \
+    | grep -o '"validation_status": *"[A-Z_]*"'      # beklenen: "VALID" (iki satır)
+done
+rm -f /tmp/qit-smoke.json
+```
+
+### 9.2 Geri Dönüş (Rollback: N+1 → N)
+Karar anı (bozuk sürüm, başarısız duman çözümü veya alarm) kayda geçer; ardından:
+
+```bash
+sudo qit-release rollback --dry-run       # hedef: /opt/qit/previous (veya: rollback <sürüm>)
+sudo qit-release rollback
+sudo qit-release status
+```
+
+`rollback`, `activate` ile aynı yolu izler: yapılandırma kopyası, `current` → N, `previous` → N+1 (yeniden `rollback` iki sürüm arasında gidip gelir), `a` sonra `b` sıralı yeniden başlatma ve `/ready` 200 beklemesi. Her yeniden başlatmadan önce `systemctl reset-failed` çalışır: bozuk N+1 sürümünde çökme döngüsü sınırına takılıp `failed` olan örnek, sayaç sıfırlanmadan elle de başlatılamazdı. venv yeniden kurulmaz; N'nin kendi dizinindeki venv kullanılır. Dönüş sonrası denetimler (K4 §13 PASS kalemleri):
+
+```bash
+sudo grep -E '^(git_sha|pip_freeze_sha256)=' /opt/qit/current/RELEASE        # N'nin değerleri
+sudo sha256sum /opt/qit/current/pip-freeze.txt                               # pip_freeze_sha256 ile aynı
+pgrep -af '/opt/qit/releases/<N+1 sürümü>/' || echo "N+1 süreci yok (beklenen)"
+sudo journalctl -t qit-alert -t qit-healthcheck --since '-15min' --no-pager  # alarmlar tetiklenip "düzeldi" ile sustu mu
+```
+
+Ardından Bölüm 9.1'deki duman çözümü koşulur. Kaybolan oturum sayısı ve kullanıcılara gösterilen ileti prova kaydına yazılır.
+
+### 9.3 Yapılandırma Geri Dönüşü (nginx, ortam, birimler)
+Her `activate`/`rollback`/`restore-config` öncesinde `/etc/qit/history/<UTC>/` altına `pilot.env`, `alert.env`, `healthcheck.env`, birimler ve drop-in'leri, nginx sitesi ve K4 parçası, logrotate ve journald drop-in'i kopyalanır (`MANIFEST` SHA-256, `REASON` gerekçe). Elle kopya: `sudo qit-release snapshot-config --reason "nginx değişikliği öncesi"`.
+
+```bash
+sudo ls /etc/qit/history/ && sudo cat /etc/qit/history/<kayıt>/REASON
+sudo qit-release restore-config <kayıt> --dry-run
+sudo qit-release restore-config <kayıt>
+```
+
+`restore-config` önce o anki yapılandırmanın kopyasını alır (geri yükleme de geri alınabilir), `MANIFEST` bütünlüğünü denetler, kayıtta olmayan yönetilen dosyaları (ör. sonradan eklenen K4 parçası veya `MemoryMax` drop-in'i) kaldırır, birim değiştiyse `daemon-reload` yapar, nginx dosyası değiştiyse `nginx -t` başarılıysa kesintisiz `reload` yapar; `nginx -t` başarısızsa yeniden yüklemez ve çalışan nginx eski yapılandırmayla kalır. `pilot.env` veya birim değiştiyse örnekler `sudo qit-release restart` ile sırayla yeniden başlatılır.
+
+**Bilerek kapsam dışı:** `/etc/nginx/qit_pilot.htpasswd` geri yüklenmez (eski dosya iptal edilmiş kullanıcıları geri getirirdi, Bölüm 7); TLS özel anahtarı kopyalanmaz (Bölüm 12).
+
+### 9.4 Servisin Kaldırılması (pilot sonu)
+
+Pilot tamamlandığında aşağıdaki sıra takip edilir:
+
+```bash
+# 1. Sağlık denetimini ve iki QIT örneğini durdur, devre dışı bırak
+sudo systemctl disable --now qit-healthcheck.timer
 sudo systemctl disable --now qit-pilot@a.service qit-pilot@b.service
 
-# 2. systemd şablon birimini kaldır
-sudo rm /etc/systemd/system/qit-pilot@.service
+# 2. systemd birimlerini kaldır
+sudo rm /etc/systemd/system/qit-pilot@.service /etc/systemd/system/qit-alert@.service \
+        /etc/systemd/system/qit-healthcheck.service /etc/systemd/system/qit-healthcheck.timer
 sudo systemctl daemon-reload
 
 # 3. Nginx pilot sitesini kaldır
@@ -457,7 +596,14 @@ sudo nginx -t && sudo systemctl reload nginx
 
 # 6. Servis durumunu teyit et
 sudo systemctl is-active qit-pilot@a.service qit-pilot@b.service # Çıktı: inactive (iki satır)
+
+# 7. İşletim araçlarını ve QIT journald/logrotate ayarlarını kaldır
+sudo rm -f /usr/local/sbin/qit-release /usr/local/lib/qit/qit-alert.sh /usr/local/lib/qit/qit-healthcheck.sh
+sudo rmdir /usr/local/lib/qit
+sudo rm -f /etc/systemd/journald.conf.d/qit.conf /etc/nginx/snippets/qit-pilot-k4-log.conf
 ```
+
+Sürüm dizinleri, yapılandırma geçmişi (`/etc/qit/history`) ve servis kullanıcısı Bölüm 10'da temizlenir.
 
 ---
 
@@ -490,3 +636,107 @@ sudo rm -rf /opt/qit
 sudo userdel -r qit 2>/dev/null || sudo userdel qit
 ```
 Bu adımlarla sunucu başlangıç durumuna tamamen geri döndürülmüş olur.
+
+---
+
+## 11. Alarm ve Sağlık Denetimi (K3 #364, tasarım 3)
+
+### 11.1 Bileşenler
+
+| Dosya | Kurulum yeri | Görev |
+|---|---|---|
+| `qit-alert.sh` | `/usr/local/lib/qit/qit-alert.sh` | Alarmı her zaman journal'a yazar (`qit-alert`); tanımlıysa alarm kanalına iletir |
+| `qit-alert@.service` | `/etc/systemd/system/` | `qit-pilot@a/b` veya sağlık denetimi `failed` olunca `OnFailure=` ile çalışır |
+| `qit-healthcheck.sh` | `/usr/local/lib/qit/qit-healthcheck.sh` | Dakikalık denetim (aşağıdaki tablo) |
+| `qit-healthcheck.service` / `.timer` | `/etc/systemd/system/` | Açılıştan 2 dk sonra, sonra her dakika; geçici kullanıcı (`DynamicUser`), ek gruplar `www-data` (soket) ve `adm` (nginx günlüğü) |
+| `alert.env.example` | `/etc/qit/alert.env` (0600 root) | Alarm kanalı |
+| `healthcheck.env.example` | `/etc/qit/healthcheck.env` (0644 root, isteğe bağlı) | Eşikler |
+
+Betikler sürüm dizininde değil `/usr/local/lib/qit` altındadır: bozuk bir sürüm alarm ve rollback araçlarını bozmaz.
+
+```bash
+sudo install -o root -g root -m 0755 -t /usr/local/lib/qit \
+     /opt/qit/current/deploy/pilot/qit-alert.sh /opt/qit/current/deploy/pilot/qit-healthcheck.sh
+sudo install -o root -g root -m 0600 /opt/qit/current/deploy/pilot/alert.env.example /etc/qit/alert.env
+sudo install -o root -g root -m 0644 /opt/qit/current/deploy/pilot/healthcheck.env.example /etc/qit/healthcheck.env
+# Birimler Bölüm 5.2'de kopyalandı
+sudo systemctl daemon-reload
+sudo systemctl enable --now qit-healthcheck.timer
+systemctl list-timers qit-healthcheck.timer
+
+# Deneme alarmı (gerçek bir birimi etkilemez; örnek adı yalnız iletide görünür)
+sudo systemctl start qit-alert@deneme.service
+sudo journalctl -t qit-alert -n 5 --no-pager
+```
+
+### 11.2 Denetimler ve Eşikler
+Eşiklerin hepsi **öneridir** (#364 tasarımı, PR #398 varsayımları) ve K4 provasında doğrulanır; `/etc/qit/healthcheck.env` ile değiştirilir.
+
+| Denetim | Kaynak | Alarm (önem) | Değişken (öneri) |
+|---|---|---|---|
+| Canlılık, iki örnek | `curl --unix-socket /run/qit/{a,b}/qit.sock /health` | Ardışık hata → critical (askıdaki örnek ~3 dk) | `QIT_HC_HEALTH_FAILS=3`, `QIT_HC_HTTP_TIMEOUT=5` |
+| Hazırlık | `/ready` | 503/`not_ready` → critical; `degraded` → warning | — |
+| Doygunluk | `/ready` `saturated: true` | Üst üste N dakika → warning | `QIT_HC_SATURATED_MINUTES=10` |
+| Birim durumu | `systemctl show` `ActiveState` | `failed` → critical (ayrıca `OnFailure=`) | — |
+| Kendiliğinden düzelen çökme | `NRestarts` | Her artışta warning | — |
+| cgroup OOM | `memory.events` `oom_kill` | Her artışta critical | — |
+| Bellek | `memory.current / memory.max` | Eşik ve üstü → warning | `QIT_HC_MEMORY_PCT=80` |
+| nginx | `systemctl is-active nginx` | Etkin değil → critical | `QIT_HC_CHECK_NGINX=1` |
+| 5xx | Erişim günlüğü, son denetimden beri yeni satırlar | Eşik ve üstü → warning | `QIT_HC_5XX_MAX=5` |
+| 401 (kaba kuvvet) | Aynı | Eşik ve üstü → warning | `QIT_HC_401_MAX=20` |
+| Disk | `df -P` | Boş alan eşiğin altında → warning | `QIT_HC_DISK_MIN_FREE_PCT=10`, `QIT_HC_DISK_PATHS` |
+| Sertifika | `openssl x509 -checkend` | Bitişe eşikten az kaldı veya okunamıyor → warning | `QIT_HC_CERT_MIN_DAYS=14`, `QIT_HC_CERT` |
+
+Durum alarmları yalnız durum değişince iletilir (bir kez "alarm", düzelince bir kez "düzeldi"); her dakika yinelenmez. Sayaçlar (`NRestarts`, `oom_kill`) her artışta bir kez iletilir. Durum `/var/lib/qit-healthcheck/state` dosyasındadır; silinirse sayaçlar yeniden başlar ve açık alarmlar bir kez daha iletilebilir.
+
+### 11.3 Alarm Kanalı (sahip kararı bekliyor)
+Alarm kanalı ve mesai dışı beklenti **sahip kararı bekliyor** (#364 soru 1). Karar verilene dek `/etc/qit/alert.env` içindeki iki değişken boştur ve alarmlar **yalnız journal'a** yazılır:
+
+```bash
+sudo journalctl -t qit-alert -t qit-healthcheck --since today --no-pager
+sudo journalctl -t qit-alert -p warning --since today --no-pager   # yalnız alarmlar
+```
+
+Karar sonrası: `QIT_ALERT_COMMAND` (mutlak yollu program; argümanlar `<önem> <anahtar>`, ileti stdin'den; kabukla yorumlanmaz) veya `QIT_ALERT_WEBHOOK_URL` (yalnız `https://`; JSON gövde: `source`, `host`, `severity`, `key`, `message`, `time`). İletiler birim adı, denetim adı ve sayısal değer taşır; kullanıcı adı, IP, istek gövdesi veya sır taşımaz. Kanal başarısız olursa alarm journal'da kalır ve sağlık denetimi birimi `failed` olur.
+
+### 11.4 Sınırlar
+- Denetim sunucunun içinden ve Unix soketinden yapılır; dış izleme sisteminin `/health` veya `/ready`'ye kimliksiz erişmesi **sahip kararı bekliyor** (#364 soru 6). Şimdilik iki uç nokta nginx'te Basic Auth arkasındadır.
+- Zamanlayıcının kendisi durursa alarm üretilmez; `systemctl list-timers qit-healthcheck.timer` operasyon kontrol listesine girer.
+- Alarm nginx yönlendirmesini değiştirmez; askıdaki örnek elle yeniden başlatılır.
+- Kabul provaları (#364 kabul ölçütü; K4'te veya ondan önce sunucuda): `kill -9` → yeniden başlatma; 6 ardışık çöküş → `failed` ve `qit-alert@`; düşük `MemoryMax` ile cgroup OOM → `oom_kill` alarmı; `kill -STOP` → 3 dk içinde alarm; kısa ömürlü sertifika; disk eşiği. Bu provalar **koşulmadı**.
+
+---
+
+## 12. Yedek Listesi (K3 #364, tasarım 6)
+
+Pilotta kalıcı uygulama verisi yoktur: v2 oturumları ve onaylar bellektedir ve yeniden başlatmada kaybolur. Yedek, makineyi aynı yapılandırmayla yeniden kurmaya yetecek dosyaları kapsar.
+
+| Dosya | Not |
+|---|---|
+| `/etc/qit/pilot.env` | Sır içerebilir (ör. LLM sağlayıcı anahtarı); yedek şifreli tutulur. Anahtar ayrı sır yönetimindeyse yedekte yer almaz, oradan alınır |
+| `/etc/qit/alert.env`, `/etc/qit/healthcheck.env` | Webhook adresi sır sayılır |
+| `/etc/systemd/system/qit-pilot@.service`, `qit-pilot@.service.d/`, `qit-alert@.service`, `qit-healthcheck.service`, `qit-healthcheck.timer` | Drop-in'ler dahil |
+| `/etc/nginx/sites-available/qit-pilot.conf`, `/etc/nginx/snippets/qit-pilot-k4-log.conf` (varsa) | |
+| `/etc/nginx/qit_pilot.htpasswd` | bcrypt karmaları; şifreli yedek. Geri yüklemede iptal edilen kullanıcıların (Bölüm 7) dosyada olmadığı denetlenir |
+| `/etc/ssl/certs/qit-pilot.crt` | Sertifika. **Özel anahtarın yedeklenip yedeklenmeyeceği ve sertifika kaynağı sahip kararı bekliyor** (#364 soru 5); kurum politikası anahtarın yeniden üretilmesini isteyebilir |
+| `/etc/logrotate.d/qit-nginx`, `/etc/systemd/journald.conf.d/qit.conf`, etkinse `/etc/rsyslog.d/60-qit-forward.conf` veya `/etc/systemd/journal-upload.conf.d/qit.conf` | |
+| `/opt/qit/current/RELEASE`, `/opt/qit/current/pip-freeze.txt`, `/opt/qit/previous/RELEASE`, `/opt/qit/previous/pip-freeze.txt`, `/opt/qit/ACTIVATIONS` | Sürüm kimliği ve tam paket listesi. Kabul edilirse `requirements.lock` da (#364 soru 4) |
+| `/etc/qit/history/` | Yapılandırma geçmişi |
+| `/usr/local/sbin/qit-release`, `/usr/local/lib/qit/` | İşletim araçları (depodaki SHA'dan da yeniden kurulabilir) |
+
+Yedeklenmeyenler: sürüm dizinleri ve venv'ler (SHA ve `pip-freeze.txt` ile yeniden kurulur: `pip-freeze.txt` kaynak dizine kopyalanıp `qit-release install --requirements pip-freeze.txt` ile aynı paketler kurulur), journald ve nginx günlükleri (saklama politikasına tabi; K4 ham günlükleri D14 kararına göre arşivlenir), `/run` altındaki soketler.
+
+```bash
+# Örnek: yedek arşivi (şifreleme kurum politikasına göre; ör. kurum yedek sistemi veya gpg)
+sudo tar --ignore-failed-read -czf /root/qit-config-$(date -u +%Y%m%dT%H%M%SZ).tar.gz \
+  /etc/qit /etc/systemd/system/qit-pilot@.service /etc/systemd/system/qit-pilot@.service.d \
+  /etc/systemd/system/qit-alert@.service /etc/systemd/system/qit-healthcheck.service \
+  /etc/systemd/system/qit-healthcheck.timer /etc/nginx/sites-available/qit-pilot.conf \
+  /etc/nginx/snippets/qit-pilot-k4-log.conf /etc/nginx/qit_pilot.htpasswd /etc/ssl/certs/qit-pilot.crt \
+  /etc/logrotate.d/qit-nginx /etc/systemd/journald.conf.d/qit.conf \
+  /opt/qit/current/RELEASE /opt/qit/current/pip-freeze.txt /opt/qit/ACTIVATIONS \
+  /usr/local/sbin/qit-release /usr/local/lib/qit
+sudo chmod 600 /root/qit-config-*.tar.gz
+```
+
+Temiz makinede yedekten kurulum süresi K4'te isteğe bağlı olarak ölçülür (K4 protokolü §13); **koşulmadı**.
