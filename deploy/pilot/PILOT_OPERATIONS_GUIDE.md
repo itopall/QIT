@@ -87,7 +87,7 @@ sudo install -o root -g root -m 0755 /var/tmp/qit-src-${QIT_SHA:0:12}/deploy/pil
 ```
 
 ### 3.2 Sürümün Kurulması
-`install`, kaynağın `HEAD`'inin `--sha` ile eşleştiğini ve ağacın temiz olduğunu denetler (`.git` yoksa `sha_verified=no` yazar), kodu `.git` ve `.venv` olmadan kopyalar, sürümün kendi venv'ini kurar, `qit_solver --version` ile içe aktarmayı doğrular ve `RELEASE` dosyasını en son yazar. Yarım kalan kurulum kendi dizinini siler. Sürüm **etkinleştirilmez**.
+`install`, kaynağın `HEAD`'inin `--sha` ile eşleştiğini ve ağacın temiz olduğunu denetler (`.git` yoksa `sha_verified=no` yazar), içeriği `git archive <sha>` ile yalnız commit'ten alır (izlenmeyen veya yok sayılan dosya sürüme girmez; `.git` yoksa ağaç `.git`, `.venv`, `__pycache__` hariç kopyalanır), sürümün kendi venv'ini kurar, `qit_solver --version` ile içe aktarmayı doğrular ve `RELEASE` dosyasını en son yazar. Yarım kalan kurulum kendi dizinini siler. Sürüm **etkinleştirilmez**.
 
 ```bash
 sudo qit-release install --source /var/tmp/qit-src-${QIT_SHA:0:12} --sha "$QIT_SHA" --dry-run
@@ -544,7 +544,7 @@ sudo qit-release rollback
 sudo qit-release status
 ```
 
-`rollback`, `activate` ile aynı yolu izler: yapılandırma kopyası, `current` → N, `previous` → N+1 (yeniden `rollback` iki sürüm arasında gidip gelir), `a` sonra `b` sıralı yeniden başlatma ve `/ready` 200 beklemesi. venv yeniden kurulmaz; N'nin kendi dizinindeki venv kullanılır. Dönüş sonrası denetimler (K4 §13 PASS kalemleri):
+`rollback`, `activate` ile aynı yolu izler: yapılandırma kopyası, `current` → N, `previous` → N+1 (yeniden `rollback` iki sürüm arasında gidip gelir), `a` sonra `b` sıralı yeniden başlatma ve `/ready` 200 beklemesi. Her yeniden başlatmadan önce `systemctl reset-failed` çalışır: bozuk N+1 sürümünde çökme döngüsü sınırına takılıp `failed` olan örnek, sayaç sıfırlanmadan elle de başlatılamazdı. venv yeniden kurulmaz; N'nin kendi dizinindeki venv kullanılır. Dönüş sonrası denetimler (K4 §13 PASS kalemleri):
 
 ```bash
 sudo grep -E '^(git_sha|pip_freeze_sha256)=' /opt/qit/current/RELEASE        # N'nin değerleri

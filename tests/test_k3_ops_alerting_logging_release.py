@@ -580,6 +580,14 @@ def test_healthcheck_counts_new_5xx_and_401_lines_since_last_run(health):
     assert sorted(_keys(alerts)) == [("info", "http_401"), ("info", "http_5xx")]
 
 
+def test_healthcheck_first_run_does_not_count_existing_log_history(health):
+    health.log.write_text("".join(_log_line(502) for _ in range(50)), encoding="utf-8")
+    assert health.run()[1] == []  # durum yok: geçmiş satırlar sayılmaz
+    with health.log.open("a", encoding="utf-8") as f:
+        f.write("".join(_log_line(502) for _ in range(5)))
+    assert _keys(health.run()[1]) == [("warning", "http_5xx")]
+
+
 def test_healthcheck_rotated_log_is_read_from_start(health):
     health.log.write_text("".join(_log_line(200) for _ in range(100)), encoding="utf-8")
     health.run()
@@ -729,9 +737,13 @@ def test_release_install_verifies_git_head_and_cleanliness(rel):
     wrong = rel.run("install", "--source", str(rel.src), "--sha", SHA_N)
     assert wrong.returncode != 0 and "eşleşmiyor" in wrong.stderr
     assert not (rel.root / "opt/qit/releases").exists()
+    # İzlenmeyen dosya "temiz" denetimini geçer ama sürüme GİRMEMELİ (içerik = commit).
+    (rel.src / "qit_solver/untracked_patch.py").write_text("EVIL = 1\n")
     rid = rel.install(head)
     assert _release_file(rel.root / "opt/qit/releases" / rid / "RELEASE")["sha_verified"] == "yes"
     assert not (rel.root / "opt/qit/releases" / rid / ".git").exists()
+    assert not (rel.root / "opt/qit/releases" / rid / "qit_solver/untracked_patch.py").exists()
+    assert (rel.root / "opt/qit/releases" / rid / "qit_solver/__init__.py").is_file()
     (rel.src / "requirements.txt").write_text("changed\n")
     dirty = rel.run("install", "--source", str(rel.src), "--sha", head)
     assert dirty.returncode != 0 and "commit edilmemiş" in dirty.stderr
@@ -823,6 +835,24 @@ def test_release_activate_stops_rolling_restart_when_first_instance_not_ready(re
     assert "rollback" in result.stderr
     assert rel.link("current") == f"releases/{second}"
     assert rel.link("previous") == f"releases/{first}"
+
+
+def test_release_rolling_restart_resets_start_limit_before_each_restart(rel):
+    """Bozuk sürümde çökme döngüsü sınırına takılan örnek rollback'te başlatılabilmeli (reset-failed)."""
+    rel.run("activate", rel.install())
+    calls = [c for c in rel.calls() if c.startswith(("reset-failed", "restart"))]
+    assert calls == ["reset-failed qit-pilot@a.service", "restart qit-pilot@a.service",
+                     "reset-failed qit-pilot@b.service", "restart qit-pilot@b.service"]
+
+
+def test_release_restart_failure_stops_with_message(rel):
+    rid = rel.install()
+    (rel.fake / "exit_restart_qit-pilot@a.service").write_text("1")
+    result = rel.run("activate", rid)
+    assert result.returncode == 3
+    assert "systemctl restart qit-pilot@a.service başarısız" in result.stderr
+    assert "restart qit-pilot@b.service" not in rel.calls()
+    assert not (rel.root / "opt/qit/.qit-release.lock").exists()
 
 
 def test_release_rollback_returns_to_previous_release_and_its_record(rel):

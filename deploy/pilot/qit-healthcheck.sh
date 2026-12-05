@@ -207,9 +207,13 @@ check_access_log() {
     local inode size offset counts n5xx n401
     read -r inode size < <(stat -c '%i %s' "$ACCESS_LOG")
     offset=${S[log.offset]:-0}
-    # Döndürme (yeni inode) veya kısalma: dosyanın başından okunur. Döndürülen dosyanın
-    # son denetimden sonraki kuyruğu sayılmaz (en çok bir dakikalık satır).
-    if [[ "${S[log.inode]:-}" != "$inode" ]] || ! is_uint "$offset" || (( offset > size )); then
+    if [[ -z "${S[log.inode]:-}" ]]; then
+        # İlk çalışma (veya durum silindi): geçmiş satırlar "son denetimden beri" sayılmaz;
+        # okumaya dosyanın sonundan başlanır.
+        offset=$size
+    elif [[ "${S[log.inode]}" != "$inode" ]] || ! is_uint "$offset" || (( offset > size )); then
+        # Döndürme (yeni inode) veya kısalma: dosyanın başından okunur. Döndürülen dosyanın
+        # son denetimden sonraki kuyruğu sayılmaz (en çok bir dakikalık satır).
         offset=0
     fi
     counts=$(tail -c +"$((offset + 1))" "$ACCESS_LOG" | head -c "$((size - offset))" | awk '

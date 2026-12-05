@@ -15,6 +15,7 @@
 # Komutlar:
 #   install --source DIR --sha SHA40 [--requirements DOSYA] [--wheelhouse DIR]
 #       Yerel bir kaynak dizinden (git clone/arşiv) yeni sürüm dizini kurar; ETKİNLEŞTİRMEZ.
+#       Kaynak git deposuysa içerik `git archive <sha>` ile alınır (izlenmeyen dosya girmez).
 #   activate SÜRÜM [--no-restart]
 #       Yapılandırmayı kopyalar, current'ı çevirir, örnekleri SIRAYLA (a, sonra b) yeniden
 #       başlatır; her örnekten sonra /ready 200 bekler. Bir örnek hazır olmazsa durur, diğer
@@ -214,7 +215,14 @@ rolling_restart() {
     for i in $INSTANCES; do
         [[ "$i" =~ ^[a-z0-9]{1,16}$ ]] || die "geçersiz örnek adı"
         note "qit-pilot@$i yeniden başlatılıyor"
-        run systemctl restart "qit-pilot@$i.service"
+        # Çökme döngüsü sınırı (StartLimitBurst=5 / 300 sn) elle başlatmayı da reddeder; bozuk sürümde
+        # `failed` olan örnek rollback'te ancak sayaç sıfırlanınca başlar (systemd.unit(5), reset-failed).
+        run systemctl reset-failed "qit-pilot@$i.service" 2>/dev/null || true
+        if ! run systemctl restart "qit-pilot@$i.service"; then
+            echo "qit-release: DURDU. systemctl restart qit-pilot@$i.service başarısız; sonraki örnek(ler) yeniden başlatılmadı." >&2
+            echo "qit-release: Günlük: journalctl -u qit-pilot@$i.service -n 100" >&2
+            return 3
+        fi
         if (( DRY_RUN )); then
             printf '[dry-run] /ready bekle: %s (en çok %s sn)\n' "$SOCKET_DIR/$i/qit.sock" "$READY_TIMEOUT"
             continue
@@ -268,7 +276,11 @@ cmd_install() {
 
     if (( DRY_RUN )); then
         run install -d -m 0755 "$RELEASES"
-        printf '[dry-run] kaynak kopyası (.git, .venv, __pycache__ hariç): %q -> %q\n' "$src" "$dir"
+        if [[ "$verified" == yes ]]; then
+            printf '[dry-run] git archive %s (yalnız commit içeriği) -> %q\n' "$sha" "$dir"
+        else
+            printf '[dry-run] kaynak kopyası (.git, .venv, __pycache__ hariç): %q -> %q\n' "$src" "$dir"
+        fi
         run "$PYTHON" -m venv "$dir/.venv"
         printf '[dry-run] pip install -r %q%s; compileall; qit_solver --version; pip freeze; RELEASE yaz\n' \
             "$req" "${wheelhouse:+ (çevrimdışı: --no-index --find-links $wheelhouse)}"
@@ -281,7 +293,14 @@ cmd_install() {
     # Yarım kalan kurulum temizlenir: dizin bu çalıştırmada oluşturuldu ve RELEASE yazılmadı.
     INSTALL_DIR=$dir
     trap 'if [[ -n "${INSTALL_DIR:-}" && ! -f "$INSTALL_DIR/RELEASE" ]]; then rm -rf -- "$INSTALL_DIR"; fi; rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
-    tar -C "$src" --exclude=.git --exclude=.venv --exclude=__pycache__ -cf - . | tar -C "$dir" -xf -
+    if [[ "$verified" == yes ]]; then
+        # İçerik tam olarak commit'tir: izlenmeyen ve yok sayılan dosyalar sürüme girmez.
+        git -C "$src" archive --format=tar "$sha" | tar -C "$dir" -xf -
+    else
+        tar -C "$src" --exclude=.git --exclude=.venv --exclude=__pycache__ -cf - . | tar -C "$dir" -xf -
+    fi
+    [[ -f "$dir/$req" && -f "$dir/qit_solver/__init__.py" ]] \
+        || die "install: bağımlılık dosyası veya qit_solver commit içeriğinde yok ($req)"
     "$PYTHON" -m venv "$dir/.venv"
     local pip_args=(--no-input --disable-pip-version-check)
     [[ -n "$wheelhouse" ]] && pip_args+=(--no-index --find-links "$wheelhouse")
