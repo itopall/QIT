@@ -1,0 +1,348 @@
+{
+ "surum": 1,
+ "aciklama": "K5 denetim paketi yol listesi (tek kaynak). Yolu olmayan kayıtlar (path=null) dosya değildir. SHA-256 burada tutulmaz; dondurma anında scripts/k5_package_manifest.py ile hesaplanır.",
+ "durumlar": [
+  "Hazır",
+  "K3 sonrası",
+  "K4 sonrası",
+  "K1 kararı sonrası"
+ ],
+ "kayitlar": [
+  {
+   "id": "P01",
+   "path": "docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P02",
+   "path": "docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P03",
+   "path": "docs/m3/WP7_A1_FINDINGS_REGISTER.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P04",
+   "path": "docs/m3/WP7_A1_ADVERSARIAL_REVIEW.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P05",
+   "path": "docs/m3/WP7_A1_DECISION_RECORD_DRAFT.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P06",
+   "path": "docs/m3/WP7_A1_EXTERNAL_AUDIT_DELTA_AND_DECISION_MATRIX.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P07",
+   "path": "docs/m3/WP7_A1_EXTERNAL_REVIEW_HANDOFF.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P08",
+   "path": "docs/m3/WP7_A1_F001_FILESYSTEM_BOUNDARY_MITIGATION_PLAN.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P09",
+   "path": "docs/m3/WP7_A1_F005_SNAPSHOT_CONSISTENCY_IMPLEMENTATION_DESIGN.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P10",
+   "path": "docs/m3/WP7_A1_F006_CGROUP_LIFECYCLE_MITIGATION_PLAN.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P11",
+   "path": "docs/m3/WP7_A1_F006_F007_PROCESS_LIFECYCLE_IMPLEMENTATION_DESIGN.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P12",
+   "path": "docs/m3/WP7_A1_INTERNAL_TECHNICAL_PREAUDIT.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P13",
+   "path": "docs/m3/WP7_A1_SECURITY_ARCHITECTURE_REVIEW.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P14",
+   "path": "docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P15",
+   "path": "docs/m3/QIT_M3_WP7_TASK_07C_2_SECURITY_ADDENDUM.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": "NORM-01–12"
+  },
+  {
+   "id": "P16",
+   "path": "sources/decisions/DEC-0023-m3-wp7-asymmetric-cleanup-proof-architecture.md",
+   "scope": "K5b",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P17",
+   "path": "docs/reports/K5_PRODUCTION_THREAT_MODEL.md",
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "yol:satır atıfları dondurmada yeniden sabitlenir; qit-pilot.service atıfları qit-pilot@.service olmalı"
+  },
+  {
+   "id": "P18",
+   "path": "deploy/pilot/nginx-qit-pilot.conf",
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "K1 #396 ve K3 #398 değiştirdi; K3 tasarım 3–6 sürüyor"
+  },
+  {
+   "id": "P19",
+   "path": "deploy/pilot/qit-pilot@.service",
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "eski adı qit-pilot.service; PR #396 ile şablon birime dönüştü"
+  },
+  {
+   "id": "P20",
+   "path": "deploy/pilot/pilot.env.example",
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "K1 #396, #397 değiştirdi; K3 sürüyor"
+  },
+  {
+   "id": "P21",
+   "path": "deploy/pilot/PILOT_OPERATIONS_GUIDE.md",
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "K3 tasarım 3–6 bu dosyayı değiştiriyor"
+  },
+  {
+   "id": "P22",
+   "path": "qit_solver/api.py",
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "K2 #395 ve K3 #398 değiştirdi"
+  },
+  {
+   "id": "P23",
+   "path": "qit_solver/http_execution.py",
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "K3 #398 değiştirdi"
+  },
+  {
+   "id": "P24",
+   "path": "qit_solver/business/production_v2_snapshots.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "f10af4d sonrası değişti (K2 #387); açık K1–K3 işi bu dosyayı hedeflemiyor, dondurmada betik doğrular"
+  },
+  {
+   "id": "P25",
+   "path": "qit_solver/business/production_v2_execution.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "f10af4d sonrası değişti (#385 alt süreç ortamı); açık K1–K3 işi hedeflemiyor"
+  },
+  {
+   "id": "P26",
+   "path": "qit_solver/llm_interpreter.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "K2 #395 değiştirdi (veri onayı, sağlayıcı izin listesi)"
+  },
+  {
+   "id": "P27",
+   "path": "qit_solver/providers/openai_provider.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P28",
+   "path": "qit_solver/cli.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": ""
+  },
+  {
+   "id": "P29",
+   "path": "requirements.txt",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "f10af4d sonrası: opentelemetry-api sabitlemesi (#383, #384)"
+  },
+  {
+   "id": "P30",
+   "path": "docs/reports/P6_S1_PILOT_READINESS_AUDIT_REPORT.md",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "tarihsel, yalnız localhost; ajan incelemesidir; bağlam"
+  },
+  {
+   "id": "P31",
+   "path": "docs/PILOT_UAT_RECONCILIATION_AND_GATE_162_TR.md",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "tarihsel, yalnız localhost; bağlam"
+  },
+  {
+   "id": "P32",
+   "path": "docs/reports/P4_R4_PILOT_UAT_EVIDENCE_AND_CONDITIONAL_REPORT.md",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "tarihsel; bağlam"
+  },
+  {
+   "id": "P33",
+   "path": "docs/reports/P4_R4_ISSUE155_OPENBLAS_ROOT_CAUSE_REPORT.md",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "tarihsel; bağlam"
+  },
+  {
+   "id": "P34",
+   "path": null,
+   "scope": "K5a",
+   "status": "K1 kararı sonrası",
+   "note": "K1 HA/boyutlandırma karar kaydı (#361); dosya değil"
+  },
+  {
+   "id": "P35",
+   "path": null,
+   "scope": "K5a",
+   "status": "K4 sonrası",
+   "note": "K4 kanıt paketi (yük, UAT, rollback; ham çıktı + SHA-256); dosya değil"
+  },
+  {
+   "id": "P36",
+   "path": null,
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "dondurulmuş denetim SHA'sı ve bu betiğin çıktısı (manifest); dosya değil"
+  },
+  {
+   "id": "P37",
+   "path": "qit_solver/providers/policy.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "yeni (K2 #395): LLM sağlayıcı izin listesi"
+  },
+  {
+   "id": "P38",
+   "path": "qit_solver/subprocess_env.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "yeni (#385): alt süreç ortamı izin listesi, T-10"
+  },
+  {
+   "id": "P39",
+   "path": "qit_solver/observability.py",
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "yeni (K3 #398): çözüm olay günlüğü, X-Request-ID, /ready; K3 sürüyor"
+  },
+  {
+   "id": "P40",
+   "path": "qit_solver/oom_priority.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "yeni (#368): alt süreç OOM önceliği; güvenlik kapısı değil, iyileştirme"
+  },
+  {
+   "id": "P41",
+   "path": "qit_solver/web/app.js",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "K2 #395: LLM uyarısı ve veri onay kutusu"
+  },
+  {
+   "id": "P42",
+   "path": "qit_solver/web/index.html",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "K2 #395: LLM uyarısı ve veri onay kutusu"
+  },
+  {
+   "id": "P43",
+   "path": "deploy/pilot/logrotate-qit-nginx",
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "yeni; nginx günlük döndürme (K3)"
+  },
+  {
+   "id": "P44",
+   "path": "tests/test_subprocess_env_allowlist.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "kanıt testi: T-10 kanıtı"
+  },
+  {
+   "id": "P45",
+   "path": "tests/test_k2_llm_data_controls.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "kanıt testi: K2 veri çıkışı denetimleri"
+  },
+  {
+   "id": "P46",
+   "path": "tests/test_k1_two_instance_ha.py",
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "kanıt testi: K1 iki örnekli HA"
+  },
+  {
+   "id": "P47",
+   "path": "tests/test_k3_ready_and_event_log.py",
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "kanıt testi: K3 /ready ve olay günlüğü"
+  },
+  {
+   "id": "P48",
+   "path": "tests/test_k3_unit_hardening.py",
+   "scope": "K5a",
+   "status": "K3 sonrası",
+   "note": "kanıt testi: systemd birim sertleştirme"
+  }
+ ]
+}
