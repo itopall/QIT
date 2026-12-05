@@ -509,17 +509,20 @@ def test_7_upstream_is_unix_socket_and_logs_are_restricted(rel):
     content = (ROOT / rel).read_text(encoding="utf-8")
     statements = _nginx_statements(content)
     upstream = [s for ctx, s in statements if ctx == ("upstream",)]
-    assert any(s.startswith("server unix:/run/qit/qit.sock") for s in upstream)
+    servers = [s for s in upstream if s.startswith("server ")]
+    # Localhost profili tek soket; pilot iki örnek (K1 HA, #361). Her sunucu Unix soketi olmalı.
+    assert servers and all(re.match(r"server unix:/run/qit/([ab]/)?qit\.sock( |$)", s) for s in servers), servers
     assert "8000" not in content
     logs = [s for ctx, s in statements if s.startswith(("access_log", "error_log"))]
     assert logs and all(s.split()[1].startswith("/var/log/nginx/qit/") for s in logs)
 
 
 def test_7_pilot_service_listens_only_on_unix_socket():
-    content = (ROOT / "deploy/pilot/qit-pilot.service").read_text(encoding="utf-8")
-    assert "ExecStart=/opt/qit/.venv/bin/python -m qit_solver web --uds /run/qit/qit.sock --uds-perms 0660" in content
+    # K1 HA (#361): şablon birim, örnek başına soket ve çalışma dizini.
+    content = (ROOT / "deploy/pilot/qit-pilot@.service").read_text(encoding="utf-8")
+    assert "ExecStart=/opt/qit/.venv/bin/python -m qit_solver web --uds /run/qit/%i/qit.sock --uds-perms 0660" in content
     assert "--port" not in content and "--host" not in content and "8000" not in content
-    for line in ("Group=www-data", "RuntimeDirectory=qit", "RuntimeDirectoryMode=0750", "UMask=0027", "LimitCORE=0"):
+    for line in ("Group=www-data", "RuntimeDirectory=qit/%i", "RuntimeDirectoryMode=0750", "UMask=0027", "LimitCORE=0"):
         assert re.search(rf"^{re.escape(line)}$", content, re.M), line
 
 

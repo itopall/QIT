@@ -11,14 +11,14 @@ Bu kılavuz, QIT Solver MVP'nin özel bir ağda (VPN/VLAN), 3 ila 5 yetkili kull
 
 ### 1.1 Donanım ve Ağ Gereksinimleri
 - **İşletim Sistemi:** Linux (Ubuntu 22.04 LTS, Debian 12 veya RHEL 9 önerilir; Linux `RLIMIT_AS` ve process namespace desteği zorunludur).
-- **CPU:** En az 2 çekirdek (4 çekirdek önerilir).
-- **RAM:** En az 4 GB (Uvicorn ana süreci + her biri azami 512 MiB RLIMIT_AS kullanan 2 eşzamanlı solver alt süreci için).
+- **CPU:** En az 4 vCPU (6–8 önerilir). İki Uvicorn örneğinde toplam 4 eşzamanlı çözüm vardır; aktif çözücü başına ~1 çekirdek (CP-SAT ve BLAS tek iş parçacığı).
+- **RAM:** En az 6 GiB (8 GiB önerilir). Bütçe örnek başınadır: (2 çözücü + 2 içe aktarma alt süreci) × 512 MiB `RLIMIT_AS` + 512 MiB ana süreç payı = `MemoryMax=2560M`; iki örnek toplamı 5 GiB (bkz. Bölüm 5.2.2).
 - **Disk Alanı:** En az 10 GB boş alan (sanal ortam ve journald logları için).
 - **Ağ İzolasyonu:** Sunucu kesinlikle genel internete doğrudan maruz kalmamalıdır. Yalnızca pilot kullanıcılarının dahil olduğu dahili bir VLAN veya kurumsal VPN üzerinden erişilebilir olmalıdır.
 - **Port Kısıtları:**
   - `80/TCP`: Nginx (HTTPS yönlendirmesi için).
   - `443/TCP`: Nginx (HTTPS + HTTP Basic Auth korumalı erişim).
-  - Uvicorn TCP portu dinlemez; Nginx ile yalnız `/run/qit/qit.sock` Unix soketi üzerinden konuşur (`0660 qit:www-data`, K2 #366). Kimlik başlığı (`X-QIT-User`) yalnız bu soketten gelen isteklerde geçerlidir.
+  - Uvicorn TCP portu dinlemez; Nginx iki örnekle yalnız Unix soketleri üzerinden konuşur: `/run/qit/a/qit.sock` ve `/run/qit/b/qit.sock` (`0660 qit:www-data`, K2 #366, K1 #361). Kimlik başlığı (`X-QIT-User`) yalnız bu soketlerden gelen isteklerde geçerlidir.
 
 ### 1.2 Yazılım Bağımlılıkları
 - Python 3.10+ (`python3-venv`, `python3-pip`).
@@ -166,25 +166,40 @@ QIT_IDENTITY_MODE=proxy
 
 `QIT_IDENTITY_MODE=proxy` açıkken `/v1/*` istekleri yalnız Unix soketinden ve geçerli tek bir `X-QIT-User` başlığıyla kabul edilir (fail-closed): TCP bağlantısı `401 IDENTITY_UNTRUSTED_CONNECTION`, başlık yok/boş `401 IDENTITY_REQUIRED`, geçersiz veya çift başlık `400 IDENTITY_INVALID`, tanınmayan mod değeri `500 IDENTITY_CONFIG_INVALID`. v2 oturum kaydının sahibi `sha256(kullanıcı + "\0" + oturum)` olur; kullanıcı başına en çok **2**, örnek başına toplam **8** aktif kayıt tutulur (aşımda `413 SNAPSHOT_USER_CAPACITY` / `SNAPSHOT_CAPACITY`). Oturum çerezi sunucu imzalıdır (HMAC), `max_age=1800`, `Secure`, `HttpOnly`, `SameSite=Strict`.
 
-### 5.2 systemd Servisinin Kurulumu
-Servis şablonu sistem dizinine yerleştirilir:
+### 5.2 systemd Servisinin Kurulumu (iki örnek, K1 HA #361)
+Pilot, süreç arızasına karşı tek makinede **iki Uvicorn örneği** çalıştırır (sahip kararı, 4 Aralık 2026, PR #379). İkisi de aynı şablon birimden (`qit-pilot@.service`) türer; örnek adları yalnız `a` ve `b`'dir çünkü Nginx yukarı akışı bu iki soketi listeler:
+
+| Birim | Soket | journald tanımlayıcısı |
+|---|---|---|
+| `qit-pilot@a.service` | `/run/qit/a/qit.sock` | `qit-api-a` |
+| `qit-pilot@b.service` | `/run/qit/b/qit.sock` | `qit-api-b` |
 
 ```bash
-sudo cp /opt/qit/deploy/pilot/qit-pilot.service /etc/systemd/system/qit-pilot.service
-sudo chmod 644 /etc/systemd/system/qit-pilot.service
+sudo cp /opt/qit/deploy/pilot/qit-pilot@.service /etc/systemd/system/qit-pilot@.service
+sudo chmod 644 /etc/systemd/system/qit-pilot@.service
 
 # systemd konfigürasyonunu yeniden yükle
 sudo systemctl daemon-reload
 
-# Servisi başlat ve açılışta çalışacak şekilde etkinleştir
-sudo systemctl enable --now qit-pilot.service
+# İki örneği başlat ve açılışta çalışacak şekilde etkinleştir
+sudo systemctl enable --now qit-pilot@a.service qit-pilot@b.service
 
-# Servisin durumunu denetle
-sudo systemctl status qit-pilot.service
+# Örneklerin durumunu denetle
+sudo systemctl status 'qit-pilot@*.service'
 ```
 
+**Tek birimli eski kurulumdan geçiş:** Sunucuda önceki `qit-pilot.service` (tek örnek, `/run/qit/qit.sock`) kuruluysa iki örneği başlatmadan önce kaldırılır. Eski birim `/run/qit`'i kendi çalışma dizini olarak kullandığı için durdurulmadan yeni örnekler başlatılmamalıdır:
+
+```bash
+sudo systemctl disable --now qit-pilot.service
+sudo rm /etc/systemd/system/qit-pilot.service
+sudo systemctl daemon-reload
+```
+
+Ardından yukarıdaki kurulum ve Bölüm 5.3.3'teki Nginx şablonu birlikte uygulanır (Nginx eski `/run/qit/qit.sock` yolunu artık kullanmaz). Geçiş sırasında açık oturumlar kaybolur.
+
 #### 5.2.1 OOM Davranışı ve Yeniden Başlatma Sınırları
-Birim şablonu (`qit-pilot.service` ve `qit-localhost.service`) şu ayarları içerir:
+Birim şablonları (`qit-pilot@.service` ve `qit-localhost.service`) şu ayarları içerir; pilot şablonunda değerler her örneğe ayrı uygulanır:
 
 | Ayar | Değer | Gerekçe |
 |---|---|---|
@@ -194,14 +209,37 @@ Birim şablonu (`qit-pilot.service` ve `qit-localhost.service`) şu ayarları i�
 | `StartLimitIntervalSec` / `StartLimitBurst` | `300` / `5` | `RestartSec=5s` ile systemd varsayılan sınırı (10 sn / 5) hiç aşılmaz ve çökme döngüsü sonsuz sürerdi. Artık 300 sn içinde 5 denemede durur, birim `failed` olur. |
 | `LimitCORE` | `0` | Çökmede çekirdek dökümü yazılmaz. |
 
-Çökme döngüsüyle `failed` olan birim kendiliğinden kalkmaz. Nedeni giderdikten sonra:
+Çökme döngüsüyle `failed` olan örnek kendiliğinden kalkmaz; diğer örnek bu sürede tüm kullanıcılara hizmet verir. Nedeni giderdikten sonra yalnız o örnek kaldırılır (örnek: `a`):
 
 ```bash
-sudo systemctl reset-failed qit-pilot.service
-sudo systemctl start qit-pilot.service
+sudo systemctl reset-failed qit-pilot@a.service
+sudo systemctl start qit-pilot@a.service
 ```
 
 Bu ayarlar `daemon-reload` ve servis yeniden başlatması sonrası geçerli olur. Gerçek cgroup OOM ve çökme döngüsü provası sunucuda yapılır (bkz. #364 / K4).
+
+#### 5.2.2 İki Örnek: Çalışma Dizini, Kaynak Bütçesi ve Yönlendirme
+- **Çalışma dizini örnek başınadır:** `RuntimeDirectory=qit/%i` her örneğe `/run/qit/a` veya `/run/qit/b` dizinini (`0750 qit:www-data`) açar. systemd bir örnek durunca yalnız onun dizinini siler; ortak üst dizin `/run/qit` (root, `0755`) kalır. Tek paylaşılan `RuntimeDirectory=qit` olsaydı ilk duran örnek iki soketi birden silerdi.
+- **Kaynak bütçesi örnek başınadır** (#361 bellek notu): (`QIT_HTTP_SOLVER_MAX_ACTIVE` 2 + 2 içe aktarma alt süreci) × 512 MiB + 512 MiB ana süreç payı = `MemoryMax=2560M`; `MemoryHigh=2G`; `TasksMax=96` [V, K4'te `pids.peak` ile doğrulanır]. İki örnek toplamı: `MemoryMax` 5 GiB, `MemoryHigh` 4 GiB.
+- **Eşzamanlılık örnek başınadır:** `QIT_HTTP_SOLVER_MAX_ACTIVE=2`, toplam 4. Küresel koordinatör yoktur; bir örnek doluyken diğeri boş olabilir ve dolu örnekteki kullanıcı `503 solver_busy` alır. `503` başka örneğe aktarılmaz (kullanıcı oturumunu kaybederdi).
+- **Yapışkan yönlendirme:** Nginx `hash $remote_user consistent` her Basic Auth kullanıcısını aynı örneğe bağlar. v2 oturum deposu ve çerez imza anahtarı örnek başına olduğu için kullanıcının her isteği aynı örneğe gitmelidir.
+
+#### 5.2.3 Bir Örneğin Düşmesi (RTO ≤ 30 sn)
+Sahip kararı: süreç arızasında RTO ≤ 30 sn; çöken örnekteki açık oturumların kaybı kabul edilir. Makine ve Nginx arızası kapsam dışıdır (tek makine).
+
+1. Örnek çöker (ör. `kill -9`, OOM ile ana sürecin ölmesi). O anda çöken örnekte süren istekler `502` ile biter; bunlar yeniden denenmez (çözüm iki kez çalıştırılmaz).
+2. Çöken örneğin kullanıcısının bir sonraki isteği Nginx'te bağlantı hatası alır (`proxy_next_upstream error timeout`); Nginx isteği **aynı istek içinde** diğer örneğe iletir ve çöken örneği `fail_timeout=10s` boyunca devre dışı bırakır (`max_fails=1`). Bağlantı kurulamadığı için istek henüz iletilmemiştir; POST da güvenle aktarılır. Nginx tarafında kesinti ~0 sn'dir.
+3. Aktarılan kullanıcının çerezi yeni örnekte geçersizdir: yeni oturum açılır, önceki önizleme/onay kayıtları kaybolur (kabul edilen kayıp).
+4. systemd çöken örneği `RestartSec=5s` sonra yeniden başlatır. `fail_timeout` dolunca Nginx örneği tek istekle yeniden dener; örnek ayaktaysa o örneğe bağlı kullanıcılar **geri döner** ve diğer örnekte açtıkları oturumlar da kaybolur. Geri dönüş pasiftir; elle bir işlem gerekmez.
+5. Örnek askıda kalırsa (süreç canlı ama yanıt yok) Nginx bunu ancak `proxy_read_timeout 130s` sonunda fark eder; bu durumda RTO hedefi karşılanmaz. Etkin sağlık denetimi (`/ready`) ve alarm K3 (#364) kapsamındadır.
+
+Bir örneği bakım için elle durdurmak diğerini etkilemez; durdurulan örneğin kullanıcıları ilk isteklerinde diğer örneğe aktarılır:
+
+```bash
+sudo systemctl stop qit-pilot@a.service
+sudo ls -l /run/qit/b/qit.sock   # diğer örneğin soketi yerinde kalmalı
+sudo systemctl start qit-pilot@a.service
+```
 
 ### 5.3 Nginx Yapılandırmasının Kurulumu
 
@@ -284,9 +322,11 @@ Uvicorn yalnız Unix soketinde dinler; sunucuda TCP 8000 açık olmamalıdır:
 # Sunucuda: 8000 portu listede YER ALMAMALIDIR
 sudo ss -tlnp | grep -E ":8000\b" || echo "TCP 8000 kapalı (beklenen)"
 
-# Soket yalnız qit:www-data'ya açık olmalı
-sudo ls -l /run/qit/qit.sock
-# Beklenen: srw-rw---- 1 qit www-data ... /run/qit/qit.sock
+# Soketler yalnız qit:www-data'ya açık olmalı (iki örnek)
+sudo ls -ld /run/qit /run/qit/a /run/qit/b
+# Beklenen: drwxr-xr-x root root /run/qit; drwxr-x--- qit www-data /run/qit/a ve /run/qit/b
+sudo ls -l /run/qit/a/qit.sock /run/qit/b/qit.sock
+# Beklenen: srw-rw---- 1 qit www-data ... (her iki soket için)
 
 # İstemci makineden: bağlantı reddedilmeli veya zaman aşımına uğramalı
 curl -I http://pilot.example.internal:8000/
@@ -353,7 +393,7 @@ sudo nginx -t && sudo nginx -s reload
 > [!WARNING]
 > **Log Gizliliği ve İstisna Mesajları:**
 > - QIT hata yakalama mekanizması (`unexpected_error_handler`) HTTP istek gövdesini (problem verisi, girdi JSON'u vb.) loglamaz. Ancak Python çalışma zamanı ve çağrı yığını (traceback) loglarında dosya sistem yolları, modül adları veya beklenmeyen kütüphane hatalarındaki istisna mesajları (exception details) görüntülenebilir.
-> - Bu nedenle hem `journald` sistem loglarına (`qit-pilot.service`) hem de Nginx loglarına (`/var/log/nginx/qit/qit_pilot_*.log`) okuma erişimi kesinlikle sınırlandırılmalı, yalnızca yetkili sistem operatörleri (`systemd-journal`, `adm` grupları) ile sınırlandırılmalıdır.
+> - Bu nedenle hem `journald` sistem loglarına (`qit-pilot@a.service`, `qit-pilot@b.service`) hem de Nginx loglarına (`/var/log/nginx/qit/qit_pilot_*.log`) okuma erişimi kesinlikle sınırlandırılmalı, yalnızca yetkili sistem operatörleri (`systemd-journal`, `adm` grupları) ile sınırlandırılmalıdır.
 > - Servis `LimitCORE=0` ile çalışır: çökmede bellekteki kullanıcı verisi çekirdek dökümüyle diske yazılmaz.
 > - Loglar harici merkezi log sunucusuna iletiliyorsa aktarım şifreli TLS syslog tüneli üzerinden sağlanmalı ve log saklama süreleri kurumsal politikalara göre sınırlandırılmalıdır.
 
@@ -361,11 +401,14 @@ sudo nginx -t && sudo nginx -s reload
 QIT-PILOT-02 kapsamında eklenen sunucu tarafı hata logları hassas kullanıcı verilerini (problem gövdesi, çözüm içeriği) loglamaz. Yalnızca hata türü ve çağrı yığını journald'ye yazılır:
 
 ```bash
-# Gerçek zamanlı log takibi
-sudo journalctl -u qit-pilot.service -f
+# Gerçek zamanlı log takibi (iki örnek birlikte; satırlarda qit-api-a / qit-api-b görünür)
+sudo journalctl -u 'qit-pilot@*.service' -f
 
 # Yalnızca hata (ERROR) düzeyindeki kayıtları listeleme
-sudo journalctl -u qit-pilot.service -p err --no-pager -n 50
+sudo journalctl -u 'qit-pilot@*.service' -p err --no-pager -n 50
+
+# Tek örnek
+sudo journalctl -u qit-pilot@a.service --no-pager -n 50
 ```
 
 ### 8.2 Nginx Erişim ve Hata Logları
@@ -393,12 +436,11 @@ sudo tail -n 50 -f /var/log/nginx/qit/qit_pilot_error.log
 Pilot tamamlandığında veya acil geri alma gerektiğinde aşağıdaki sıra takip edilir:
 
 ```bash
-# 1. QIT servisini durdur ve devre dışı bırak
-sudo systemctl stop qit-pilot.service
-sudo systemctl disable qit-pilot.service
+# 1. İki QIT örneğini durdur ve devre dışı bırak
+sudo systemctl disable --now qit-pilot@a.service qit-pilot@b.service
 
-# 2. systemd servis dosyasını kaldır
-sudo rm /etc/systemd/system/qit-pilot.service
+# 2. systemd şablon birimini kaldır
+sudo rm /etc/systemd/system/qit-pilot@.service
 sudo systemctl daemon-reload
 
 # 3. Nginx pilot sitesini kaldır
@@ -414,7 +456,7 @@ fi
 sudo nginx -t && sudo systemctl reload nginx
 
 # 6. Servis durumunu teyit et
-sudo systemctl is-active qit-pilot.service # Çıktı: inactive
+sudo systemctl is-active qit-pilot@a.service qit-pilot@b.service # Çıktı: inactive (iki satır)
 ```
 
 ---
