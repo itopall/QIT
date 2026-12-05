@@ -134,48 +134,70 @@ Kural: `BLOCKER_FOR_K6` bir bulgu açıkken K6 onayı verilemez (#367 kabul öl�
 
 **Denetlenecek SHA:**
 - **K5b:** A1 paketi değişmediği sürece bugünkü değerlerle verilebilir; verildiği commit SHA'sı denetçi beyanına yazılır. Dondurma kuralı (SK-12): paket, denetçiyle sözleşme imzalandığı gün verilir (K1–K3 beklenmez); o anki `origin/main` SHA'sı dondurulur, paket dosyalarının SHA-256 manifesti o SHA'da yeniden hesaplanıp denetçi beyanına ve #367'ye yazılır. Denetim sürerken A1 paketinde değişiklik olursa denetçiye yazılı bildirim + `git diff` + yeni dondurma kaydı; bildirilmeyen değişiklik raporu geçersiz kılar. Paketi ve manifesti ajan hazırlar, teslimi proje sahibi yapar.
-- **K5a:** **K1–K3 merge sonrası dondurulacak.** Dondurma anında aşağıdaki "K1–K3 merge sonrası" ve "K4 sonrası" satırlarının SHA-256'ları yeniden hesaplanır; aradaki her değişiklik paketi geçersiz kılar.
+- **K5a:** **K3 tasarım 3–6 merge sonrası dondurulacak** (K1 #396 ve K3 tasarım 1–2 #398 birleşti; `deploy/pilot/**` K3 tarafından hâlâ değişiyor, bu yüzden bugün dondurulmaz). Dondurma anında "K3 sonrası", "K1 kararı sonrası" ve "K4 sonrası" satırları tamamlanır ve tüm SHA-256 değerleri betikle yeniden hesaplanır; aradaki her değişiklik paketi geçersiz kılar.
 
-SHA-256 değerleri `origin/main` `f10af4d` ağacında `sha256sum` ile 2026-12-04'te hesaplandı. "Hazır" = bugünkü içerik denetçiye verilebilir; "K1–K3 merge sonrası" = içerik K1/K2/K3 değişiklikleriyle değişmesi beklenir, değer yalnız bilgi amaçlıdır.
+**Yol listesi tek kaynaktan okunur:** [`docs/reports/k5/package_paths.json`](k5/package_paths.json). Aşağıdaki tablo o listenin özetidir; liste değişirse tablo yeniden üretilir. Bu tabloya SHA-256 değeri **yazılmaz**: değerler dondurma anında, dondurulan commit'ten (çalışma ağacından değil) şu betikle hesaplanır ve denetçi beyanına ile #367'ye yazılır:
 
-| # | Yol | SHA-256 (`f10af4d`) | Durum | Denetim |
-|---|---|---|---|---|
-| P01 | `docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md` | `74f2186f22d923e0db155eeb1ce2e038270675c640f91b5f56742593f7a79139` | Hazır | K5b |
-| P02 | `docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md` | `96e54808e2bd56a7f1427c161c1a6e0085f6b3dccbd6e7070e80be7a3c1c328c` | Hazır | K5b |
-| P03 | `docs/m3/WP7_A1_FINDINGS_REGISTER.md` | `3f47920270aaf5836f0570a4529e3334c01a015c0e61116107c79cbe1b7cf3b1` | Hazır | K5b |
-| P04 | `docs/m3/WP7_A1_ADVERSARIAL_REVIEW.md` | `89d954fd9da6cba958750ca210c79c016b55d97b9c23af40d43325cfaae40cfe` | Hazır | K5b |
-| P05 | `docs/m3/WP7_A1_DECISION_RECORD_DRAFT.md` | `8517233e1343f4347c560c9e2284ad54ebd45a67234a2f6f21719d2ef50ad148` | Hazır | K5b |
-| P06 | `docs/m3/WP7_A1_EXTERNAL_AUDIT_DELTA_AND_DECISION_MATRIX.md` | `671b34f22eaa6ad43e2d1043cc2d8394e892e62737bbb19b43b08599eeb0df7b` | Hazır | K5b |
-| P07 | `docs/m3/WP7_A1_EXTERNAL_REVIEW_HANDOFF.md` | `451e2055ca9ffe7ce0180af1117e413fb8f80901e234e6afadd9751cb1983a11` | Hazır | K5b |
-| P08 | `docs/m3/WP7_A1_F001_FILESYSTEM_BOUNDARY_MITIGATION_PLAN.md` | `e054992084358c2d8f7cb83bbac54c95affd0521143924c4cddce2b668557e81` | Hazır | K5b |
-| P09 | `docs/m3/WP7_A1_F005_SNAPSHOT_CONSISTENCY_IMPLEMENTATION_DESIGN.md` | `4802a8af5df28c5347ce1375b1db377a039de59fb5f93f1b9ffb7312f277e32b` | Hazır | K5b |
-| P10 | `docs/m3/WP7_A1_F006_CGROUP_LIFECYCLE_MITIGATION_PLAN.md` | `bb7811fec0b1c7b09a68e8d77ff565c8f4b91ebf5caf37603831918a28db7c5a` | Hazır | K5b |
-| P11 | `docs/m3/WP7_A1_F006_F007_PROCESS_LIFECYCLE_IMPLEMENTATION_DESIGN.md` | `5632a1ad0ecfb3d07670ef0048b661b67906792675c8b4fd7f14ed64f50e9f63` | Hazır | K5b |
-| P12 | `docs/m3/WP7_A1_INTERNAL_TECHNICAL_PREAUDIT.md` | `c806ba86383e424e4b171067b3e374e9142cd102639613609250e7f0595f1e62` | Hazır | K5b |
-| P13 | `docs/m3/WP7_A1_SECURITY_ARCHITECTURE_REVIEW.md` | `345e70e3b132daf7b79fa70f3b3629e7ff6b526aab1758027876f819c0088ca9` | Hazır | K5b |
-| P14 | `docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md` | `a1541909d1e32b643179cb1b9551745aa984e428595cf15807570b128bf89c0e` | Hazır | K5b |
-| P15 | `docs/m3/QIT_M3_WP7_TASK_07C_2_SECURITY_ADDENDUM.md` (NORM-01–12) | `e4228bd6a85336efff39642f5c3e3d71d654aafb7b62ef63a84754b63a5befe2` | Hazır | K5b |
-| P16 | `sources/decisions/DEC-0023-m3-wp7-asymmetric-cleanup-proof-architecture.md` | `ffce282694f2bb1e0b6ad68b024079009d87cb3e80790af5adeaf480b4be8ae1` | Hazır | K5b |
-| P17 | `docs/reports/K5_PRODUCTION_THREAT_MODEL.md` | — (bu PR ile eklenir; merge sonrası hesaplanır) | K1–K3 merge sonrası yeniden doğrulanır | K5a |
-| P18 | `deploy/pilot/nginx-qit-pilot.conf` | `f23d7cf202164401c75de17ea2e0aafaec4085a838dda873bc84c5c19097f59c` | K1–K3 merge sonrası | K5a |
-| P19 | `deploy/pilot/qit-pilot.service` | `b9882c10bb8bdcb8c2bd77e14a6da39a2f76d96aa4b4729154c67585fe8fd43d` | K1–K3 merge sonrası | K5a |
-| P20 | `deploy/pilot/pilot.env.example` | `2b9e63b4348f3abc0ca803b74219547a88d6e0ff7012b464c8369c68c421d553` | K1–K3 merge sonrası | K5a |
-| P21 | `deploy/pilot/PILOT_OPERATIONS_GUIDE.md` | `450355a04b3d5e4f28af21b5e982563b58208e90091eb37333ef06544eca292c` | K1–K3 merge sonrası | K5a |
-| P22 | `qit_solver/api.py` | `462136818306ba977ed482b837994719a6b88e72271b8d7e8deed7c47e9d077c` | K1–K3 merge sonrası | K5a |
-| P23 | `qit_solver/http_execution.py` | `a11f60884d0f5b69abf5360962f12580b2b0b5429718f729cddcb5eac99a8e42` | K1–K3 merge sonrası | K5a |
-| P24 | `qit_solver/business/production_v2_snapshots.py` | `6d6f5134883ba7216135f5b9d8f4ee35a4f050be3969fa9b67c754ffa4e36c94` | K1–K3 merge sonrası | K5a |
-| P25 | `qit_solver/business/production_v2_execution.py` | `cf3dc64de573ffedbd1d23b2f57145d5b5fca4cc053f2ae3c36347dcfaee4248` | K1–K3 merge sonrası | K5a |
-| P26 | `qit_solver/llm_interpreter.py` | `3e40a6f2be097c345c46a53c6a673af4fa68da1aef2edfcef55de926cc7f88c7` | K1–K3 merge sonrası | K5a |
-| P27 | `qit_solver/providers/openai_provider.py` | `12afbdc3013ef2ef1fb2ec23ecb70458e0dc9fb4e5ec0b401ae360b8436f084a` | K1–K3 merge sonrası | K5a |
-| P28 | `qit_solver/cli.py` | `5e066ecf6494cfcfa71aa5d19cfb774fd85d3e942b4faf5a18fc041fbb85b361` | K1–K3 merge sonrası | K5a |
-| P29 | `requirements.txt` | `5ea1ea4c206872cb568d258a67f8188db4ee34af2cdbc8112614932111a774ac` | K1–K3 merge sonrası | K5a |
-| P30 | `docs/reports/P6_S1_PILOT_READINESS_AUDIT_REPORT.md` | `e19c992832e342729329a6a1b0de2381a7c4608c0a07fedee19541e0b75ed50b` | Hazır (tarihsel, yalnız localhost; ajan incelemesidir) | K5a bağlam |
-| P31 | `docs/PILOT_UAT_RECONCILIATION_AND_GATE_162_TR.md` | `c18dba1932f491c05ef6a4a50af43dd9c01b069007f5556e575457130f324c00` | Hazır (tarihsel, yalnız localhost) | K5a bağlam |
-| P32 | `docs/reports/P4_R4_PILOT_UAT_EVIDENCE_AND_CONDITIONAL_REPORT.md` | `d676a6caf0461fb561e9661d9344771edf44643a8ababf6282e6d76fb540476c` | Hazır (tarihsel) | K5a bağlam |
-| P33 | `docs/reports/P4_R4_ISSUE155_OPENBLAS_ROOT_CAUSE_REPORT.md` | `bfde68cf5193754d56b67edae31ab6a8976a2c7b6a8965a185db6015a1ceb5c3` | Hazır (tarihsel) | K5a bağlam |
-| P34 | K1 HA/boyutlandırma karar kaydı | — | K1 kararı sonrası (#361) | K5a |
-| P35 | K4 kanıt paketi (yük, UAT, rollback; ham çıktı + SHA-256) | — | K4 sonrası | K5a |
-| P36 | Dondurulmuş denetim SHA'sı ve paket manifesti | — | K1–K3 merge sonrası | K5a |
+```bash
+/usr/bin/python3 -I scripts/k5_package_manifest.py --sha <DONDURULAN_SHA> --format markdown
+```
+
+Betik listedeki bir yolu o commit'te bulamazsa hata verir (çıkış kodu 1). `--format json` makine okunur çıktı, `--scope K5a|K5b` kapsam süzgeci, `--compare-to <SHA>` iki commit arasındaki SHA-256 farkını işaretler (çıkış kodu 3). Testler: `tests/test_k5_package_manifest.py`.
+
+**Durum anlamları:** "Hazır" = içerik bugünkü `origin/main`'de denetçiye verilebilir ve açık K1–K3 işi o dosyayı hedeflemiyor; "K3 sonrası" = açık K3 (#364) tasarım 3–6 (`deploy/**`, `qit_solver/api.py`, `http_execution.py`, `observability.py`) veya #367'nin kendi atıf yenilemesi yüzünden dondurmadan önce değişmesi beklenir; "K4 sonrası" = K4 kanıt paketi bekleniyor; "K1 kararı sonrası" = #361 karar kaydı bekleniyor. Satır durumları 5 Aralık 2026'da `origin/main` `b976a2e` ağacında PR #394–#398'in dosya listelerine ve `git diff f10af4d..b976a2e` çıktısına göre yazıldı.
+
+**f10af4d sonrası liste farkları:** P19 `qit-pilot.service` → `qit-pilot@.service` (PR #396, şablon birim); yeni satırlar P37–P48 (`providers/policy.py` #395, `subprocess_env.py` #385, `observability.py` #398, `oom_priority.py` #368, `web/app.js` ve `web/index.html` #395, `logrotate-qit-nginx`, kanıt testleri). P01–P16 (K5b) `f10af4d` ile `b976a2e` arasında bayt düzeyinde değişmedi (betikle doğrulandı, PR gövdesi). `K5_PRODUCTION_THREAT_MODEL.md` içindeki `qit-pilot.service` atıfları hâlâ eski addadır; dondurmadan önce yeniden sabitlenir (P17).
+
+| # | Yol | SHA-256 | Durum | Denetim | Not |
+|---|---|---|---|---|---|
+| P01 | `docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P02 | `docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P03 | `docs/m3/WP7_A1_FINDINGS_REGISTER.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P04 | `docs/m3/WP7_A1_ADVERSARIAL_REVIEW.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P05 | `docs/m3/WP7_A1_DECISION_RECORD_DRAFT.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P06 | `docs/m3/WP7_A1_EXTERNAL_AUDIT_DELTA_AND_DECISION_MATRIX.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P07 | `docs/m3/WP7_A1_EXTERNAL_REVIEW_HANDOFF.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P08 | `docs/m3/WP7_A1_F001_FILESYSTEM_BOUNDARY_MITIGATION_PLAN.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P09 | `docs/m3/WP7_A1_F005_SNAPSHOT_CONSISTENCY_IMPLEMENTATION_DESIGN.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P10 | `docs/m3/WP7_A1_F006_CGROUP_LIFECYCLE_MITIGATION_PLAN.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P11 | `docs/m3/WP7_A1_F006_F007_PROCESS_LIFECYCLE_IMPLEMENTATION_DESIGN.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P12 | `docs/m3/WP7_A1_INTERNAL_TECHNICAL_PREAUDIT.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P13 | `docs/m3/WP7_A1_SECURITY_ARCHITECTURE_REVIEW.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P14 | `docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P15 | `docs/m3/QIT_M3_WP7_TASK_07C_2_SECURITY_ADDENDUM.md` | dondurma anında betikle hesaplanır | Hazır | K5b | NORM-01–12 |
+| P16 | `sources/decisions/DEC-0023-m3-wp7-asymmetric-cleanup-proof-architecture.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
+| P17 | `docs/reports/K5_PRODUCTION_THREAT_MODEL.md` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | yol:satır atıfları dondurmada yeniden sabitlenir; qit-pilot.service atıfları qit-pilot@.service olmalı |
+| P18 | `deploy/pilot/nginx-qit-pilot.conf` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | K1 #396 ve K3 #398 değiştirdi; K3 tasarım 3–6 sürüyor |
+| P19 | `deploy/pilot/qit-pilot@.service` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | eski adı qit-pilot.service; PR #396 ile şablon birime dönüştü |
+| P20 | `deploy/pilot/pilot.env.example` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | K1 #396, #397 değiştirdi; K3 sürüyor |
+| P21 | `deploy/pilot/PILOT_OPERATIONS_GUIDE.md` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | K3 tasarım 3–6 bu dosyayı değiştiriyor |
+| P22 | `qit_solver/api.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | K2 #395 ve K3 #398 değiştirdi |
+| P23 | `qit_solver/http_execution.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | K3 #398 değiştirdi |
+| P24 | `qit_solver/business/production_v2_snapshots.py` | dondurma anında betikle hesaplanır | Hazır | K5a | f10af4d sonrası değişti (K2 #387); açık K1–K3 işi bu dosyayı hedeflemiyor, dondurmada betik doğrular |
+| P25 | `qit_solver/business/production_v2_execution.py` | dondurma anında betikle hesaplanır | Hazır | K5a | f10af4d sonrası değişti (#385 alt süreç ortamı); açık K1–K3 işi hedeflemiyor |
+| P26 | `qit_solver/llm_interpreter.py` | dondurma anında betikle hesaplanır | Hazır | K5a | K2 #395 değiştirdi (veri onayı, sağlayıcı izin listesi) |
+| P27 | `qit_solver/providers/openai_provider.py` | dondurma anında betikle hesaplanır | Hazır | K5a |  |
+| P28 | `qit_solver/cli.py` | dondurma anında betikle hesaplanır | Hazır | K5a |  |
+| P29 | `requirements.txt` | dondurma anında betikle hesaplanır | Hazır | K5a | f10af4d sonrası: opentelemetry-api sabitlemesi (#383, #384) |
+| P30 | `docs/reports/P6_S1_PILOT_READINESS_AUDIT_REPORT.md` | dondurma anında betikle hesaplanır | Hazır | K5a | tarihsel, yalnız localhost; ajan incelemesidir; bağlam |
+| P31 | `docs/PILOT_UAT_RECONCILIATION_AND_GATE_162_TR.md` | dondurma anında betikle hesaplanır | Hazır | K5a | tarihsel, yalnız localhost; bağlam |
+| P32 | `docs/reports/P4_R4_PILOT_UAT_EVIDENCE_AND_CONDITIONAL_REPORT.md` | dondurma anında betikle hesaplanır | Hazır | K5a | tarihsel; bağlam |
+| P33 | `docs/reports/P4_R4_ISSUE155_OPENBLAS_ROOT_CAUSE_REPORT.md` | dondurma anında betikle hesaplanır | Hazır | K5a | tarihsel; bağlam |
+| P34 | K1 HA/boyutlandırma karar kaydı (#361); dosya değil | dondurma anında betikle hesaplanır | K1 kararı sonrası | K5a |  |
+| P35 | K4 kanıt paketi (yük, UAT, rollback; ham çıktı + SHA-256); dosya değil | dondurma anında betikle hesaplanır | K4 sonrası | K5a |  |
+| P36 | dondurulmuş denetim SHA'sı ve bu betiğin çıktısı (manifest); dosya değil | dondurma anında betikle hesaplanır | K3 sonrası | K5a |  |
+| P37 | `qit_solver/providers/policy.py` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni (K2 #395): LLM sağlayıcı izin listesi |
+| P38 | `qit_solver/subprocess_env.py` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni (#385): alt süreç ortamı izin listesi, T-10 |
+| P39 | `qit_solver/observability.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | yeni (K3 #398): çözüm olay günlüğü, X-Request-ID, /ready; K3 sürüyor |
+| P40 | `qit_solver/oom_priority.py` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni (#368): alt süreç OOM önceliği; güvenlik kapısı değil, iyileştirme |
+| P41 | `qit_solver/web/app.js` | dondurma anında betikle hesaplanır | Hazır | K5a | K2 #395: LLM uyarısı ve veri onay kutusu |
+| P42 | `qit_solver/web/index.html` | dondurma anında betikle hesaplanır | Hazır | K5a | K2 #395: LLM uyarısı ve veri onay kutusu |
+| P43 | `deploy/pilot/logrotate-qit-nginx` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | yeni; nginx günlük döndürme (K3) |
+| P44 | `tests/test_subprocess_env_allowlist.py` | dondurma anında betikle hesaplanır | Hazır | K5a | kanıt testi: T-10 kanıtı |
+| P45 | `tests/test_k2_llm_data_controls.py` | dondurma anında betikle hesaplanır | Hazır | K5a | kanıt testi: K2 veri çıkışı denetimleri |
+| P46 | `tests/test_k1_two_instance_ha.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | kanıt testi: K1 iki örnekli HA |
+| P47 | `tests/test_k3_ready_and_event_log.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | kanıt testi: K3 /ready ve olay günlüğü |
+| P48 | `tests/test_k3_unit_hardening.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | kanıt testi: systemd birim sertleştirme |
 
 Pakete girmeyenler: `DEC-0025` yerel hassas girdisi; şifreli `.gpg` yedekleri; gerçek `htpasswd`, TLS anahtarı, `pilot.env` veya API anahtarları (denetçiye yalnız izin ve konum kanıtı gösterilir; sır içeriği verilmez).
 
