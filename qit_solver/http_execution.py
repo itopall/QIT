@@ -7,7 +7,11 @@ import os
 import signal
 import sys
 import threading
+import time
+from collections import deque
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from typing import Any, AsyncIterator, Callable
 
 from qit_solver.oom_priority import prefer_oom_victim
 from qit_solver.subprocess_env import child_environment
@@ -19,17 +23,31 @@ class ExecutionConfig:
     max_timeout_seconds: float = 120.0
     memory_mb: int = 512
     max_active: int = 2
+    # #408: örnek başına çözüm kuyruğu. queue_max=0 kuyruğu kapatır (kapasite doluysa anında 503).
+    queue_max: int = 5
+    queue_wait_seconds: float = 60.0
 
     @classmethod
     def from_environment(cls) -> "ExecutionConfig":
         config = cls(float(os.getenv("QIT_HTTP_SOLVER_TIMEOUT_SECONDS", "30")),
                      float(os.getenv("QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS", "120")),
                      int(os.getenv("QIT_HTTP_SOLVER_MEMORY_MB", "512")),
-                     int(os.getenv("QIT_HTTP_SOLVER_MAX_ACTIVE", "2")))
+                     int(os.getenv("QIT_HTTP_SOLVER_MAX_ACTIVE", "2")),
+                     int(os.getenv("QIT_HTTP_SOLVER_QUEUE_MAX", "5")),
+                     float(os.getenv("QIT_HTTP_SOLVER_QUEUE_WAIT_SECONDS", "60")))
         if (not 0 < config.timeout_seconds <= config.max_timeout_seconds or
-                not 0 < config.max_timeout_seconds <= 120 or config.memory_mb < 128 or config.max_active < 1):
+                not 0 < config.max_timeout_seconds <= 120 or config.memory_mb < 128 or config.max_active < 1 or
+                not 0 <= config.queue_max <= QUEUE_MAX_LIMIT or
+                not 0 < config.queue_wait_seconds <= QUEUE_WAIT_LIMIT_SECONDS):
             raise ValueError("Invalid HTTP solver execution configuration")
         return config
+
+
+# Kuyruk değerlerinin üst sınırları. nginx proxy_read_timeout (200 s), izin verilen en uzun bekleme ile çözüm
+# tavanının toplamından (75 + 120 = 195 s) büyük olmalıdır; aksi hâlde nginx 504 üretir ve max_fails=1 örneği
+# devre dışı bırakır (bkz. deploy/pilot/nginx-qit-pilot.conf). Bekleme tavanını artırmak nginx'i de değiştirir.
+QUEUE_MAX_LIMIT = 50
+QUEUE_WAIT_LIMIT_SECONDS = 75.0
 
 
 class ExecutionFailure(Exception):
@@ -60,6 +78,172 @@ class SolverCapacity:
 
 
 capacity = SolverCapacity()
+
+
+# ------------------------------------------------------------------------------
+# #408: çözüm kuyruğu ve kullanıcı başına tek eşzamanlı çözüm (örnek başına, süreç içi)
+# ------------------------------------------------------------------------------
+@dataclass
+class QueueTicket:
+    """Bir çözüm isteğinin kuyruk kaydı; olay günlüğü için doldurulur.
+
+    ``outcome``: ``none`` (kuyruğa hiç gelmedi, ör. yapılandırma hatası), ``immediate``, ``queued``,
+    ``queue_full``, ``queue_timeout``, ``user_limit``, ``cancelled_in_queue``.
+    """
+    outcome: str = "none"
+    wait_ms: float = 0.0
+    ahead: int = 0
+
+
+class _Waiter:
+    __slots__ = ("future", "state", "handle")
+
+    def __init__(self, future: asyncio.Future):
+        self.future = future
+        # waiting -> granted -> owned (slot sahibi) | abandoned | timed_out
+        self.state = "waiting"
+        self.handle: Any = None
+
+
+Timer = Callable[[float, Callable[[], None]], Any]
+
+
+class SolverAdmission:
+    """Çözüm slotlarına FIFO giriş: kapasite doluysa istek bağlantı açıkken sırada bekler.
+
+    * Slot sayacı ``slots`` (``capacity``) ile paylaşılır; biten çözüm slotu sıradakine doğrudan devreder,
+      böylece sıra varken yeni gelen öne geçemez.
+    * Kullanıcı başına sayaç çalışan + kuyruktaki istekleri sayar; ``user=None`` (kimlik modu kapalı) sayılmaz.
+    * ``clock`` ve ``timer`` testlerde sahte saatle değiştirilir (gerçek bekleme yok).
+    * Bekleyen iptal edilirse (istemci koptu) kuyruktan düşer; slot verilmişse hemen sıradakine geçer.
+    """
+
+    def __init__(self, slots: SolverCapacity, *, clock: Callable[[], float] = time.monotonic,
+                 timer: Timer | None = None):
+        self._slots = slots
+        self._lock = threading.Lock()
+        self._waiters: deque[_Waiter] = deque()
+        self._users: dict[str, int] = {}
+        self._clock = clock
+        self._timer = timer
+
+    def snapshot(self) -> int:
+        """Kuyruktaki bekleyen sayısı."""
+        with self._lock:
+            return len(self._waiters)
+
+    def user_active(self, user: str) -> bool:
+        with self._lock:
+            return self._users.get(user, 0) > 0
+
+    def _schedule(self, delay: float, callback: Callable[[], None]) -> Any:
+        if self._timer is not None:
+            return self._timer(delay, callback)
+        return asyncio.get_running_loop().call_later(delay, callback)
+
+    def _release(self) -> None:
+        """Slotu bırakır: sırada bekleyen varsa ona devreder, yoksa sayacı düşürür."""
+        with self._lock:
+            while self._waiters:
+                waiter = self._waiters.popleft()
+                if waiter.state == "waiting":
+                    waiter.state = "granted"
+                    waiter.future.get_loop().call_soon_threadsafe(self._grant, waiter)
+                    return
+            self._slots.release()
+
+    def _grant(self, waiter: _Waiter) -> None:
+        with self._lock:
+            if waiter.state != "granted":
+                return  # bekleyen bu arada vazgeçti; slotu _abandon zaten devretti
+            waiter.state = "owned"
+        if not waiter.future.done():
+            waiter.future.set_result(None)
+        # Gelecek iptal edildiyse görev CancelledError alır ve _abandon slotu bırakır.
+
+    def _expire(self, waiter: _Waiter) -> None:
+        with self._lock:
+            if waiter.state != "waiting":
+                return
+            self._waiters.remove(waiter)
+            waiter.state = "timed_out"
+        if not waiter.future.done():
+            waiter.future.set_exception(ExecutionFailure("queue_timeout"))
+
+    def _abandon(self, waiter: _Waiter) -> None:
+        holds_slot = False
+        with self._lock:
+            if waiter.state == "waiting":
+                self._waiters.remove(waiter)
+            elif waiter.state in ("granted", "owned"):
+                holds_slot = True
+            if waiter.state != "timed_out":
+                waiter.state = "abandoned"
+        if holds_slot:
+            self._release()
+
+    @asynccontextmanager
+    async def slot(self, user: str | None, *, max_active: int, queue_max: int, wait_seconds: float,
+                   ticket: QueueTicket | None = None) -> AsyncIterator[QueueTicket]:
+        ticket = ticket if ticket is not None else QueueTicket()
+        loop = asyncio.get_running_loop()
+        waiter: _Waiter | None = None
+        with self._lock:
+            if user is not None and self._users.get(user, 0) > 0:
+                ticket.outcome = "user_limit"
+                raise ExecutionFailure("user_limit")
+            if not self._waiters and self._slots.acquire(max_active):
+                ticket.outcome = "immediate"
+            elif len(self._waiters) >= queue_max:
+                ticket.outcome = "queue_full"
+                raise ExecutionFailure("busy")
+            else:
+                waiter = _Waiter(loop.create_future())
+                ticket.ahead = len(self._waiters)
+                ticket.outcome = "queued"
+                self._waiters.append(waiter)
+            if user is not None:
+                self._users[user] = self._users.get(user, 0) + 1
+        try:
+            if waiter is not None:
+                started = self._clock()
+                waiter.handle = self._schedule(wait_seconds, lambda: self._expire(waiter))
+                try:
+                    await waiter.future
+                except ExecutionFailure:
+                    ticket.outcome = "queue_timeout"
+                    raise
+                except BaseException:
+                    ticket.outcome = "cancelled_in_queue"
+                    self._abandon(waiter)
+                    raise
+                finally:
+                    waiter.handle.cancel()
+                    ticket.wait_ms = max(0.0, (self._clock() - started) * 1000.0)
+            try:
+                yield ticket
+            finally:
+                self._release()
+        finally:
+            if user is not None:
+                with self._lock:
+                    remaining = self._users.get(user, 0) - 1
+                    if remaining > 0:
+                        self._users[user] = remaining
+                    else:
+                        self._users.pop(user, None)
+
+
+admission = SolverAdmission(capacity)
+
+
+def queue_snapshot() -> tuple[int, int | None]:
+    """(kuyrukta bekleyen, azami kuyruk); yapılandırma geçersizse azami ``None``."""
+    try:
+        queue_max = ExecutionConfig.from_environment().queue_max
+    except (ValueError, OverflowError):
+        queue_max = None
+    return admission.snapshot(), queue_max
 
 
 def capacity_snapshot() -> tuple[int, int | None]:
@@ -145,14 +329,19 @@ async def probe_worker_launch(timeout_seconds: float = 10.0) -> bool:
 
 async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: dict | None = None,
                   quantum: dict | None = None, cp_sat: dict | None = None,
-                  adaptive_lns: dict | None = None, evidence: bool = False) -> dict:
+                  adaptive_lns: dict | None = None, evidence: bool = False, slot_held: bool = False) -> dict:
+    """Çözümü yalıtılmış alt süreçte yürütür.
+
+    ``slot_held=True``: çağıran slotu ``admission.slot`` ile zaten aldı; burada alınmaz ve bırakılmaz.
+    Aksi hâlde slot kuyruksuz denenir (dolu ise anında ``busy``).
+    """
     if sys.platform != "linux":
         raise ExecutionFailure("unsupported_platform")
     try:
         config = ExecutionConfig.from_environment()
     except (ValueError, OverflowError):
         raise ExecutionFailure("configuration") from None
-    if not capacity.acquire(config.max_active):
+    if not slot_held and not capacity.acquire(config.max_active):
         raise ExecutionFailure("busy")
     proc = None
     try:
@@ -219,4 +408,5 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
                         continue
                 await cleanup
         finally:
-            capacity.release()
+            if not slot_held:
+                capacity.release()

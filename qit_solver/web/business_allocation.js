@@ -23,6 +23,8 @@
  */
 
 (function () {
+  // #408: kapasite doluyken çözüm isteği sunucuda sırada bekler (bağlantı açık kalır).
+  const SOLVE_QUEUE_HINT = ' Çözücü doluysa sıranız gelene kadar (en çok 1 dk) beklenir.';
   let lastImportData = null;
   let lastValidatedSnapshot = null;
   let lastSolveResult = null;
@@ -166,6 +168,8 @@
       guidance = 'Desteklenmeyen dosya türü. Lütfen Excel (.xlsx), ZIP (.zip), JSON (.json) veya CSV dosyaları seçin.';
     } else if (statusCode === 422) {
       guidance = 'Veri doğrulama hatası. Aşağıda belirtilen hücre ve tablo kısıtlarını kontrol edin.';
+    } else if (statusCode === 409 && errObj?.code === 'solve_in_progress') {
+      guidance = 'Önceki çözümünüz henüz bitmedi (çalışıyor veya sırada). Bitince yeniden deneyin.';
     } else if (statusCode === 429 || statusCode === 503) {
       guidance = 'Sunucu şu anda meşgul veya başka bir işlemi yürütüyor. Lütfen birkaç saniye sonra tekrar deneyin.';
     } else if (statusCode === 504 || statusCode === 507) {
@@ -1147,7 +1151,7 @@
     const currentSeq = ++whatifSolveSeq;
 
     setBusy(true);
-    setStatus('Alternatif senaryo CP-SAT ile izole süreçte çözülüyor…');
+    setStatus('Alternatif senaryo CP-SAT ile izole süreçte çözülüyor…' + SOLVE_QUEUE_HINT);
 
     try {
       // Canlı currentTables değil, doğrulanmış değişmez gövde gönderilir.
@@ -1574,7 +1578,7 @@
     const solveEpoch = baselineEpoch;
 
     setBusy(true);
-    setStatus('CP-SAT optimizasyonu izole süreçte yürütülüyor…');
+    setStatus('CP-SAT optimizasyonu izole süreçte yürütülüyor…' + SOLVE_QUEUE_HINT);
 
     try {
       const res = await fetch('/v1/business/allocation/solve', {

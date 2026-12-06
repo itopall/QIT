@@ -37,7 +37,8 @@ from qit_solver.draft import DeterministicProblemInterpreter, DraftError, previe
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure, configured_llm_providers
 from qit_solver.providers.policy import provider_allowed
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
-from qit_solver.http_execution import execute, ExecutionConfig, ExecutionFailure, SolverCapacity, capacity_snapshot, probe_worker_launch
+from qit_solver.http_execution import (execute, ExecutionConfig, ExecutionFailure, QueueTicket, SolverCapacity, admission,
+                                       capacity_snapshot, probe_worker_launch, queue_snapshot)
 from qit_solver.observability import (
     REQUEST_ID_HEADER, configure_event_logging, readiness, record_interpret, solve_event, valid_request_id,
 )
@@ -820,6 +821,8 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
         "solver_unknown": ("solver_unknown", "Çözücü uygun bir çözüm bulamadı.", 422),
         "resource_limit": ("solver_resource_limit", "Çözüm bellek sınırını aştı.", 507),
         "busy": ("solver_busy", "Çözücü kapasitesi dolu. Lütfen tekrar deneyin.", 503),
+        "queue_timeout": ("solver_busy", "Çözücü sırasında beklerken süre doldu; kapasite hâlâ dolu. Lütfen tekrar deneyin.", 503),
+        "user_limit": ("solve_in_progress", "Önceki çözümünüz henüz bitmedi (çalışıyor veya sırada). Bitince yeniden deneyin.", 409),
         "validation_failed": ("solver_validation_failed", "Çözüm bağımsız doğrulamadan geçemedi.", 422),
         "safety_bound": ("EXACT_SAFETY_BOUND", "Kesin çözüm güvenlik sınırını aşıyor.", 422),
         "unsupported_capability": ("UNSUPPORTED_CAPABILITY", "Seçilen çözücü bu problemi desteklemiyor.", 422),
@@ -835,8 +838,10 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
                      "resource_limit": "RESOURCE_LIMIT",
                      "validation_failed": "VALIDATION_FAILED", "solver_error": "SOLVER_ERROR",
                      "crash": "SOLVER_ERROR"}.get(exc.kind)
-    headers = {"Retry-After": _solver_busy_retry_after()} if exc.kind == "busy" else None
-    return APIError(code, message, status, {"status": result_status} if result_status else {}, headers)
+    busy_reason = {"busy": "queue_full", "queue_timeout": "queue_timeout"}.get(exc.kind)
+    headers = {"Retry-After": _solver_busy_retry_after()} if busy_reason else None
+    details = {"status": result_status} if result_status else {"reason": busy_reason} if busy_reason else {}
+    return APIError(code, message, status, details, headers)
 
 
 def _emit_solve_event(request: Request, **fields: Any) -> None:
@@ -858,13 +863,30 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
         while (await request.receive())["type"] != "http.disconnect":
             await asyncio.sleep(0.05)
 
+    # #408: kimlik modu açıkken doğrulanmış kullanıcı başına tek çözüm (çalışan + kuyruktaki); kapalıyken sınır yok.
+    user = (request.scope.get("state") or {}).get(_IDENTITY_STATE_KEY) if _identity_mode() == "proxy" else None
+    ticket = QueueTicket()
+
+    async def admitted() -> dict:
+        try:
+            config = ExecutionConfig.from_environment()
+        except (ValueError, OverflowError):
+            raise ExecutionFailure("configuration") from None
+        # Kapasite doluysa bağlantı açıkken sırada bekler (en çok queue_wait_seconds); istemci koparsa
+        # aşağıdaki disconnect yarışı görevi iptal eder ve istek kuyruktan düşer.
+        async with admission.slot(user, max_active=config.max_active, queue_max=config.queue_max,
+                                  wait_seconds=config.queue_wait_seconds, ticket=ticket):
+            return await execute(kind, problem.to_dict(), solver=solver, operation=operation, quantum=quantum,
+                                 cp_sat=cp_sat, adaptive_lns=adaptive_lns, evidence=evidence, slot_held=True)
+
     # K3 #364: çözüm başına tek olay satırı. ``status``/``outcome`` çözücü yürütmesinin sonucudur
     # (nihai HTTP yanıtı sonradan doğrulamada 422'ye dönebilir); ``active`` varışta dolu slot sayısıdır.
+    # #408: iki 503 (kuyruk dolu, kuyruk zaman aşımı) ``outcome=busy`` kalır; ayrımı ``queue_outcome`` yapar.
     started = time.monotonic()
     active, max_active = capacity_snapshot()
+    _, queue_max = queue_snapshot()
     outcome, outcome_status = "ok", 200
-    solver_task = asyncio.create_task(execute(kind, problem.to_dict(), solver=solver, operation=operation,
-                                              quantum=quantum, cp_sat=cp_sat, adaptive_lns=adaptive_lns, evidence=evidence))
+    solver_task = asyncio.create_task(admitted())
     disconnect_task = asyncio.create_task(disconnected())
     try:
         done, _ = await asyncio.wait((solver_task, disconnect_task), return_when=asyncio.FIRST_COMPLETED)
@@ -875,7 +897,8 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
         return await solver_task
     except ExecutionFailure as exc:
         api_error = _execution_error(exc)
-        outcome, outcome_status = exc.kind, api_error.status
+        outcome = "busy" if exc.kind == "queue_timeout" else exc.kind
+        outcome_status = api_error.status
         raise api_error from exc
     except asyncio.CancelledError:
         outcome, outcome_status = "cancelled", 499
@@ -890,7 +913,9 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
         disconnect_task.cancel()
         await asyncio.gather(disconnect_task, return_exceptions=True)
         _emit_solve_event(request, solver=solver, kind=kind, outcome=outcome, status=outcome_status,
-                          duration_ms=(time.monotonic() - started) * 1000, active=active, max_active=max_active)
+                          duration_ms=(time.monotonic() - started) * 1000, active=active, max_active=max_active,
+                          queue_outcome=ticket.outcome, queue_wait_ms=ticket.wait_ms, queued_ahead=ticket.ahead,
+                          queue_max=queue_max)
 
 
 def _solve_options(body: dict[str, Any], problem: Any) -> dict[str, Any]:
@@ -944,7 +969,7 @@ async def ready() -> JSONResponse:
     Her örnek yalnız kendi durumunu bildirir (iki örnekli HA'da örnek başına).
     """
     code, body = await readiness(probe=probe_worker_launch, capacity_snapshot=capacity_snapshot,
-                                llm_providers=configured_llm_providers)
+                                queue_snapshot=queue_snapshot, llm_providers=configured_llm_providers)
     return JSONResponse(body, status_code=code, headers={"Cache-Control": "no-store"})
 
 

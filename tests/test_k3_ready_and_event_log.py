@@ -29,10 +29,10 @@ from test_k2_identity_isolation import _nginx_statements
 ROOT = Path(__file__).resolve().parents[1]
 NGINX = ROOT / "deploy/pilot/nginx-qit-pilot.conf"
 PROBLEM = json.loads((ROOT / "examples/resource_allocation_sample.json").read_text())
-READY_KEYS = {"status", "saturated", "checks", "llm"}
+READY_KEYS = {"status", "saturated", "queue_full", "checks", "llm"}
 CHECK_KEYS = {"solver_config", "solver_spawn", "memory", "disk"}
 EVENT_KEYS = {"event", "ts", "request_id", "route", "kind", "solver", "outcome", "status", "duration_ms",
-              "active", "max_active", "user_hash"}
+              "active", "max_active", "queue_outcome", "queue_wait_ms", "queued_ahead", "queue_max", "user_hash"}
 
 
 @pytest.fixture(autouse=True)
@@ -106,7 +106,7 @@ def test_ready_idle_instance_is_ready_and_health_unchanged(monkeypatch, client):
     monkeypatch.setattr(api, "probe_worker_launch", _probe(True))
     response = client.get("/ready")
     assert response.status_code == 200
-    assert response.json() == {"status": "ready", "saturated": False,
+    assert response.json() == {"status": "ready", "saturated": False, "queue_full": False,
                                "checks": {"solver_config": True, "solver_spawn": True, "memory": True, "disk": True},
                                "llm": "disabled" if not api.configured_llm_providers() else "ok"}
     assert response.headers["cache-control"] == "no-store"
@@ -387,6 +387,7 @@ def test_event_failure_never_breaks_the_solve_response(monkeypatch, client):
 def test_busy_and_configuration_both_503_are_separated_by_outcome(monkeypatch, client, events):
     """503 solver_busy ↔ 503 configuration: durum kodu aynı, olay günlüğünde `outcome` ayırır (gerçek yürütme)."""
     monkeypatch.setenv("QIT_HTTP_SOLVER_MAX_ACTIVE", "2")
+    monkeypatch.setenv("QIT_HTTP_SOLVER_QUEUE_MAX", "0")  # #408: kuyruksuz yol (dolu kapasitede anında 503)
     assert capacity.acquire(2) and capacity.acquire(2)
     try:
         busy = client.post("/v1/solve", json={"problem": PROBLEM})

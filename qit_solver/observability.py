@@ -99,7 +99,10 @@ def emit_event(event: str, **fields: Any) -> None:
 
 
 def solve_event(*, request_id: str | None, route: str, solver: Any, kind: Any, outcome: Any, status: int,
-                duration_ms: float, active: int, max_active: int | None, user: str | None) -> None:
+                duration_ms: float, active: int, max_active: int | None, user: str | None,
+                queue_outcome: Any = "none", queue_wait_ms: float = 0.0, queued_ahead: int = 0,
+                queue_max: int | None = None) -> None:
+    """``queue_*`` (#408): kuyruk sonucu, kuyrukta geçen süre, varışta öndeki bekleyen sayısı ve azami kuyruk."""
     emit_event(
         "solve",
         request_id=request_id if valid_request_id(request_id) else None,
@@ -111,6 +114,10 @@ def solve_event(*, request_id: str | None, route: str, solver: Any, kind: Any, o
         duration_ms=round(float(duration_ms), 1),
         active=int(active),
         max_active=max_active,
+        queue_outcome=safe_label(queue_outcome),
+        queue_wait_ms=round(float(queue_wait_ms), 1),
+        queued_ahead=int(queued_ahead),
+        queue_max=queue_max,
         user_hash=user_hash(user),
     )
 
@@ -132,7 +139,7 @@ READY_CHECK_NAMES = ("solver_config", "solver_spawn", "memory", "disk")
 _spawn_cache: tuple[float, bool] | None = None
 _spawn_lock: asyncio.Lock | None = None
 _spawn_lock_loop: asyncio.AbstractEventLoop | None = None
-_last_ready_state: tuple[str, bool, str] | None = None
+_last_ready_state: tuple[str, bool, bool, str] | None = None
 
 
 def reset_ready_state() -> None:
@@ -222,6 +229,7 @@ async def _spawn_ok(probe: Callable[[], Awaitable[bool]]) -> bool:
 
 async def readiness(*, probe: Callable[[], Awaitable[bool]],
                     capacity_snapshot: Callable[[], tuple[int, int | None]],
+                    queue_snapshot: Callable[[], tuple[int, int | None]] | None = None,
                     llm_providers: Callable[[], Any] | None = None,
                     cgroup_root: str | None = None, self_cgroup: str | None = None,
                     status_path: str | None = None, disk_path: str | None = None) -> tuple[int, dict[str, Any]]:
@@ -230,6 +238,7 @@ async def readiness(*, probe: Callable[[], Awaitable[bool]],
     * ``not_ready`` (503): çözücü yapılandırması geçersiz veya alt süreç başlatılamıyor.
     * ``degraded`` (200): bellek (cgroup) ya da disk eşiği aşıldı; hizmet sürüyor.
     * ``ready`` (200): diğer durumlar; kapasite doluysa ``saturated: true`` (hata değil, doluluk bilgisi).
+      ``queue_full: true`` (#408): slotlar ve çözüm kuyruğu dolu; yeni çözüm isteği şu an 503 alır.
     * ``llm`` (ayrı alan): ``disabled|ok|degraded``; ``status``u ve ``checks``i **etkilemez** (LLM isteğe bağlıdır,
       çözücü hazırlığı LLM sağlayıcısına bağlı değildir). Ayrıntı için ``llm_state``.
     Sayısal ayrıntılar yanıta girmez; durum değişince ``ready_state`` olayı olarak günlüğe yazılır.
@@ -243,6 +252,8 @@ async def readiness(*, probe: Callable[[], Awaitable[bool]],
     free = disk_free_ratio(disk_path)
     disk_ok = free is None or free >= DISK_DEGRADED_FREE_RATIO
     saturated = bool(config_ok and max_active is not None and active >= max_active)
+    queued, queue_max = queue_snapshot() if queue_snapshot is not None else (0, 0)
+    queue_full = bool(saturated and queue_max is not None and queued >= queue_max)
 
     checks = {"solver_config": config_ok, "solver_spawn": spawn_ok, "memory": memory_ok, "disk": disk_ok}
     if not (config_ok and spawn_ok):
@@ -252,23 +263,25 @@ async def readiness(*, probe: Callable[[], Awaitable[bool]],
     else:
         status, code = "ready", 200
     llm = llm_state(llm_providers)
-    body = {"status": status, "saturated": saturated, "checks": checks, "llm": llm}
+    body = {"status": status, "saturated": saturated, "queue_full": queue_full, "checks": checks, "llm": llm}
 
-    _log_state_change(status, saturated, checks, llm=llm, active=active, max_active=max_active,
+    _log_state_change(status, saturated, checks, llm=llm, queue_full=queue_full, active=active,
+                      max_active=max_active, queued=queued, queue_max=queue_max,
                       rss=process_rss_bytes(status_path), cgroup_current=current, cgroup_max=limit, disk_free=free)
     return code, body
 
 
 def _log_state_change(status: str, saturated: bool, checks: dict[str, bool], *, llm: str = "disabled",
-                      **detail: Any) -> None:
-    """Durum, doygunluk veya LLM durumu değişince bir kez, sayısal ayrıntılarla yazar; her yoklamada yazmaz."""
+                      queue_full: bool = False, **detail: Any) -> None:
+    """Durum, doygunluk, kuyruk doluluğu veya LLM durumu değişince bir kez, sayısal ayrıntılarla yazar."""
     global _last_ready_state
-    state = (status, saturated, llm)
+    state = (status, saturated, queue_full, llm)
     if state == _last_ready_state:
         return
     _last_ready_state = state
     rounded = {key: (round(value, 4) if isinstance(value, float) else value) for key, value in detail.items()}
-    emit_event("ready_state", status=status, saturated=saturated, checks=checks, llm=llm, **rounded)
+    emit_event("ready_state", status=status, saturated=saturated, queue_full=queue_full, checks=checks, llm=llm,
+               **rounded)
 
 
 # ------------------------------------------------------------------------------

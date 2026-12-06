@@ -328,52 +328,116 @@ def eval_s0(recs, samples, events, nginx, th, ctx=None):
 
 
 def eval_s1(recs, samples, events, nginx, th, ctx=None):
+    """Kademeli eşzamanlılık (#408 kuyruğuyla): 1, 2, `MAX_ACTIVE`, `MAX_ACTIVE+QUEUE_MAX`, `MAX_ACTIVE+QUEUE_MAX+2`.
+
+    k ≤ `MAX_ACTIVE+QUEUE_MAX`: hepsi 200 `VALID`; k > `MAX_ACTIVE` ise uygulama olayında tam k−`MAX_ACTIVE`
+    `queue_outcome=queued` ve bekleme ≤ `queue_wait_s`. En üst kademe: `MAX_ACTIVE+QUEUE_MAX` × 200 ve 2 × 503
+    `solver_busy` (`queue_outcome=queue_full`), hepsi tek örnekte. Kullanıcı sınırı: `solve_same_user` etiketli eşzamanlı
+    iki çözümden biri 200 `VALID`, diğeri belirlenen ret durumu/kodu.
+    """
     out = common_checks("S1", samples, events, th)
     m = th.get("max_active")
+    q = th.get("queue_max")
     if m is None:
         return out + [missing("concurrency_ladder", "eşik max_active (K1)")]
-    solves = [r for r in recs if is_solve(r)]
-    for k in sorted({1, 2, m, m + 2}):
+    if q is None:
+        return out + [missing("concurrency_ladder", "eşik queue_max (#408)")]
+    solves = [r for r in recs if is_solve(r) and r.get("label") != "solve_same_user"]
+    top = m + q + 2
+    for k in sorted({1, 2, m, m + q, top}):
         group = [r for r in solves if r.get("concurrency") == k]
         name = f"k={k}"
         if len(group) != k:
             out.append(missing(name, f"{k} eşzamanlı çözüm kaydı (bulunan {len(group)})"))
             continue
-        if k <= m:
+        if k <= m + q:
             out.append(all_expected(name, group, ok_valid, name))
+            if k > m:
+                out.append(s1_queue_check(group, k - m, th, ctx, f"{name}:queued"))
         else:
             n_ok = sum(1 for r in group if ok_valid(r))
             n_busy = sum(1 for r in group if r.get("http_status") == 503 and r.get("error_code") == "solver_busy")
-            ok = n_ok == m and n_busy == 2
+            ok = n_ok == m + q and n_busy == 2
             out.append(check(name, PASS if ok else FAIL, {"valid_200": n_ok, "busy_503": n_busy}))
             out.append(s1_single_instance_check(group, m, ctx))
+    out.append(s1_user_limit_check(by_label(recs, "solve_same_user"), th))
     out.append(health_p95_check(recs, th))
     return out
 
 
-def s1_single_instance_check(group: List[Dict[str, Any]], max_active: int, ctx: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """`MAX_ACTIVE+2` grubunun tek örneğe gittiğini ve 503'lerin `outcome=busy` olduğunu uygulama olayından doğrular.
+def _app_events_for(group: List[Dict[str, Any]], ctx: Optional[Dict[str, Any]]):
+    """Kayıtların uygulama olayları; eksikse (None, neden)."""
+    index = (ctx or {}).get("app_solves")
+    if index is None:
+        return None, "server/app_events_<örnek>.jsonl (K3 olay günlüğü)"
+    rids = [r.get("request_id") for r in group]
+    if any(not rid for rid in rids):
+        return None, "istemci kaydında X-Request-ID"
+    events = [index.get(rid) for rid in rids]
+    if any(e is None or e.get("duplicate") for e in events):
+        return None, "her istek için tek eşleşen uygulama olayı"
+    return events, None
 
-    `max_active` sınırı örnek başınadır (K1, #396; yönlendirme `hash $remote_user`): istekler iki örneğe
+
+def s1_queue_check(group: List[Dict[str, Any]], expected_queued: int, th: Dict[str, Any],
+                   ctx: Optional[Dict[str, Any]], name: str) -> Dict[str, Any]:
+    """Kuyruk kademesi (#408): tam `expected_queued` istek sıraya girmiş ve her bekleme ≤ `queue_wait_s`."""
+    events, why = _app_events_for(group, ctx)
+    if events is None:
+        return missing(name, why)
+    wait_s = th.get("queue_wait_s")
+    if wait_s is None:
+        return missing(name, "eşik queue_wait_s (#408)")
+    queued = [e for e in events if e.get("queue_outcome") == "queued"]
+    over = [e.get("request_id") for e in queued if (e.get("queue_wait_ms") or 0) > wait_s * 1000.0]
+    instances = sorted({e["instance"] for e in events})
+    ok = len(queued) == expected_queued and not over and len(instances) == 1
+    return check(name, PASS if ok else FAIL, {"queued": len(queued), "expected": expected_queued,
+                                              "wait_over_limit": over, "instances": instances})
+
+
+def s1_user_limit_check(group: List[Dict[str, Any]], th: Dict[str, Any]) -> Dict[str, Any]:
+    """Aynı kullanıcıdan eşzamanlı iki çözüm (#408): biri 200 `VALID`, diğeri kullanıcı sınırı reddi."""
+    name = "same_user_limit"
+    status, code = th.get("s1_user_limit_status"), th.get("s1_user_limit_error_code")
+    if status is None or code is None:
+        return missing(name, "eşik s1_user_limit_status / s1_user_limit_error_code (#408)")
+    if len(group) != 2:
+        return missing(name, f"2 `solve_same_user` çözüm kaydı (bulunan {len(group)})")
+    n_ok = sum(1 for r in group if ok_valid(r))
+    n_rej = sum(1 for r in group if r.get("http_status") == status and r.get("error_code") == code)
+    return check(name, PASS if n_ok == 1 and n_rej == 1 else FAIL, {"valid_200": n_ok, "user_limit": n_rej})
+
+
+def s1_single_instance_check(group: List[Dict[str, Any]], max_active: int, ctx: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """En üst kademenin tek örneğe gittiğini ve 503'lerin `outcome=busy`, `queue_outcome=queue_full` olduğunu doğrular.
+
+    `max_active` ve kuyruk örnek başınadır (K1, #396, #408; yönlendirme `hash $remote_user`): istekler iki örneğe
     dağılırsa merdiven `MAX_ACTIVE`'i sınamaz. Olay günlüğü yoksa kanıt yoktur → `INCONCLUSIVE`.
     """
     name = "k_top:single_instance_busy_outcome"
-    index = (ctx or {}).get("app_solves")
-    if index is None:
-        return missing(name, "server/app_events_<örnek>.jsonl (K3 olay günlüğü)")
-    rids = [r.get("request_id") for r in group]
-    if any(not rid for rid in rids):
-        return missing(name, "istemci kaydında X-Request-ID")
-    events = [index.get(rid) for rid in rids]
-    if any(e is None or e.get("duplicate") for e in events):
-        return missing(name, "her istek için tek eşleşen uygulama olayı")
+    events, why = _app_events_for(group, ctx)
+    if events is None:
+        return missing(name, why)
     instances = sorted({e["instance"] for e in events})
     busy_bad = [r.get("seq") for r, e in zip(group, events)
-                if r.get("http_status") == 503 and e.get("outcome") != "busy"]
+                if r.get("http_status") == 503 and (e.get("outcome") != "busy" or e.get("queue_outcome") != "queue_full")]
     cap_bad = [r.get("seq") for r, e in zip(group, events) if e.get("max_active") != max_active]
     ok = len(instances) == 1 and not busy_bad and not cap_bad
     return check(name, PASS if ok else FAIL, {"instances": instances, "non_busy_503_seq": busy_bad,
                                               "max_active_mismatch_seq": cap_bad})
+
+
+def s2_queue_wait_check(solves: List[Dict[str, Any]], th: Dict[str, Any], ctx: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Kuyrukta bekleme p95'i (#408), uygulama olayının `queue_wait_ms` alanından; eşik boşsa `INCONCLUSIVE`."""
+    name = "queue_wait_p95"
+    index = (ctx or {}).get("app_solves")
+    if index is None:
+        return missing(name, "server/app_events_<örnek>.jsonl (K3 olay günlüğü)")
+    waits = [index[r["request_id"]].get("queue_wait_ms") for r in solves
+             if r.get("request_id") in index and not index[r["request_id"]].get("duplicate")]
+    waits = [w / 1000.0 for w in waits if isinstance(w, (int, float))]
+    return threshold_le(name, p95(waits), th.get("s2_queue_wait_p95_s"), "kuyruk beklemesi (s)", strict=False)
 
 
 def eval_s2(recs, samples, events, nginx, th, ctx=None):
@@ -421,8 +485,10 @@ def eval_s2(recs, samples, events, nginx, th, ctx=None):
     else:
         ratio = sum(1 for r in solves if r.get("http_status") == 503) / len(solves)
         out.append(threshold_le("solve_503_ratio", ratio, th.get("s2_503_ratio_max"), "503 oranı", strict=False))
+        # #408: kullanıcı döngüsü ardışıktır; 409 (kullanıcı sınırı) beklenmez ve burada FAIL sayılır.
         bad = [r.get("seq") for r in solves if r.get("http_status") not in (200, 503) or r.get("client_error")]
         out.append(check("solve_unexpected_status", FAIL if bad else PASS, {"failed_seq": bad}))
+        out.append(s2_queue_wait_check(solves, th, ctx))
         limit = th.get("solve_time_limit_s")
         factor = th.get("solve_p95_factor")
         ok200 = [r["latency_ms"] for r in solves if r.get("http_status") == 200]
