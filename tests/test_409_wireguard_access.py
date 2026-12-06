@@ -125,7 +125,9 @@ def test_nft_input_and_forward_policies_drop():
     text = NFT.read_text(encoding="utf-8")
     assert re.search(r"chain input \{\s*type filter hook input priority filter; policy drop;", text)
     assert re.search(r"chain forward \{\s*type filter hook forward priority filter; policy drop;\s*\}", text)
-    assert "flush ruleset" not in text  # başka tabloları silmez
+    code = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+    assert "flush ruleset" not in code  # başka tabloları silmez (başlıktaki uyarı yorumu hariç)
+    assert re.search(r"^table inet qit_filter\ndelete table inet qit_filter$", code, re.M)
 
 
 def test_nft_only_wireguard_udp_is_open_outside_tunnel():
@@ -205,11 +207,21 @@ def test_guide_documents_wireguard_section_backup_and_revocation():
     # Sahip kararı (#409): SSH kopma riskine karşı sıra — konsol, tünelden SSH denemesi, geri alma zamanlayıcısı,
     # kural yükleme, yeni bağlantıyla doğrulama, zamanlayıcıyı iptal.
     sec = text[text.index("### 13.5"):text.index("### 13.6")]
-    order = ["Sağlayıcı konsolu çalışıyor", "ssh <yonetici>@10.80.0.1 'echo", "systemd-run --on-active=300",
-             "sudo nft -f /etc/nftables.conf", "ssh -o ConnectTimeout=5 <yonetici>@<genel adres>",
-             "systemctl stop qit-nft-rollback.timer"]
+    order = ["sudo nft list ruleset", "sudo ufw status", "command -v docker", "Sağlayıcı konsolu çalışıyor",
+             "ssh <yonetici>@10.80.0.1 'echo", "sudo nft -c -f /etc/nftables.d/qit-wireguard.conf",
+             "systemd-run --on-active=300", "sudo nft -f /etc/nftables.d/qit-wireguard.conf",
+             "ssh -o ConnectTimeout=5 <yonetici>@<genel adres>", "systemctl stop qit-nft-rollback.timer",
+             "sudo systemctl enable nftables"]
     pos = [sec.index(n) for n in order]
     assert pos == sorted(pos), "13.5 adım sırası bozuk"
+    # İnceleme notu 1 (#415): /etc/nftables.conf `flush ruleset` ile başlar; elle yükleme ve geri alma yalnız QIT
+    # dosyasıyla yapılır, /etc/nftables.conf yalnız açılış içindir ve --now ile etkinleştirilmez.
+    commands = [ln.strip() for ln in sec.splitlines() if ln.strip().startswith("sudo ")]
+    assert "sudo nft -f /etc/nftables.conf" not in commands
+    assert not any("enable --now nftables" in c for c in commands)
+    assert "flush ruleset" in sec and "ufw disable" in sec
+    nft_header = NFT.read_text(encoding="utf-8").split("define ")[0]
+    assert "nft -f /etc/nftables.d/qit-wireguard.conf" in nft_header and "enable --now" not in nft_header
     assert "Kurulumdan ÖNCE" in text[text.index("### 13.2"):text.index("### 13.3")]
     # Sunucu özel anahtarı düz yedek arşivine girmez.
     m = re.search(r"sudo tar .*?chmod 600", text, re.S)

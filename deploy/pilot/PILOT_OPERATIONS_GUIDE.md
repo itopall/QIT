@@ -853,10 +853,27 @@ Dışarıya açık olan **yalnız UDP 51820** (WireGuard). Yönetim SSH'ı (TCP 
 > [!WARNING]
 > **SSH kopma riski.** Kural yüklendiği anda sunucuya genel adresten **yeni** SSH bağlantısı kurulamaz (açık oturum `ct state established` ile sürer, ama koptuğunda geri gelmez). Bu yüzden adımlar aşağıdaki sırayla yapılır ve atlanmaz. Bir adım başarısızsa sonrakine geçilmez. Kurtarma: sağlayıcı konsolundan `nft delete table inet qit_filter` (Bölüm 13.2'de konsolun önceden doğrulandığı varsayılır).
 
+> [!WARNING]
+> **`/etc/nftables.conf` ile YÜKLEME YAPILMAZ.** Debian/Ubuntu'da bu dosya `flush ruleset` ile başlar: `nft -f /etc/nftables.conf` çalıştırılınca ufw, docker veya başka araçların kuralları dahil **tüm** kural kümesi silinir ve geri alma zamanlayıcısı (`nft delete table inet qit_filter`) onları geri getirmez. Elle yükleme ve geri alma yalnız QIT dosyasıyla yapılır (`nft -f /etc/nftables.d/qit-wireguard.conf`); bu dosya yalnız kendi tablosunu (`inet qit_filter`) silip yeniden kurar, başka tabloya dokunmaz. `/etc/nftables.conf` yalnız **açılışta** yükleme içindir (`nftables.service`); oradaki `flush ruleset` açılışta da tüm kuralları siler, bu yüzden açılış yüklemesi ancak 0. adımda başka güvenlik duvarı yöneticisinin olmadığı doğrulandıktan sonra etkinleştirilir (6. adım).
+
 Uygulama sırası:
 
 ```bash
-# 0. Sağlayıcı konsolu çalışıyor (Bölüm 13.2, kurulumdan önce denendi). Konsol sekmesi açık tutulur.
+# 0. Kurulumdan ÖNCE mevcut güvenlik duvarını denetle (sunucuda; çıktılar kurulum kaydına yazılır)
+sudo nft list ruleset                       # boş ya da yalnız dağıtımın varsayılan boş tabloları beklenir
+sudo ufw status verbose 2>/dev/null || echo "ufw kurulu değil"
+systemctl is-active docker containerd 2>/dev/null; command -v docker || echo "docker yok"
+sudo iptables-save | head -20               # iptables-nft üzerinden yazılmış başka kurallar var mı
+#    - ufw "Status: active" ise: QIT sunucusunda tek güvenlik duvarı yöneticisi qit_filter tablosudur. İki yönetici
+#      birlikte çalışmaz (ufw'nin varsayılan drop'u tünel trafiğini de düşürür; açılışta flush ruleset ufw
+#      kurallarını siler). ufw kapatılır ve açılışta başlaması engellenir; sağlayıcı konsolu açıkken yapılır:
+sudo ufw disable && sudo systemctl disable ufw
+#      ufw kapalıyken qit_filter yüklenene dek sunucunun genel adresinde yalnız sshd dinler (nginx yalnız tünel
+#      adresinde; Bölüm 13.6); bu ara 1.–4. adımlar boyunca kısa tutulur.
+#    - docker/containerd etkinse veya `nft list ruleset` başka araçların tablolarını gösteriyorsa DUR: QIT sunucusu
+#      tek amaçlıdır; qit_filter'in forward drop'u konteyner ağını keser ve açılıştaki flush ruleset diğer
+#      kuralları siler. Devam kararı sahibindir; bu kılavuz o durumu kapsamaz.
+#    - Sağlayıcı konsolu çalışıyor (Bölüm 13.2, kurulumdan önce denendi). Konsol sekmesi açık tutulur.
 
 # 1. Yönetici eşi açılır (adres .2–.9, Bölüm 13.3 ile aynı yol: anahtar yöneticinin kendi makinesinde üretilir)
 #    ve yönetici makinesinde tünel kurulur.
@@ -865,28 +882,32 @@ Uygulama sırası:
 ssh <yonetici>@10.80.0.1 'echo tünelden SSH çalışıyor'
 #    Başarısızsa DUR: güvenlik duvarı uygulanmaz; önce tünel ve sshd (ListenAddress kısıtı varsa) düzeltilir.
 
-# 3. Kural dosyası ve sözdizimi (sunucuda)
+# 3. Kural dosyası ve sözdizimi (sunucuda; yalnız QIT dosyası)
 sudo install -d -m 0755 /etc/nftables.d
 sudo install -m 0644 deploy/pilot/nftables-qit-wireguard.conf /etc/nftables.d/qit-wireguard.conf
-grep -q 'qit-wireguard.conf' /etc/nftables.conf || echo 'include "/etc/nftables.d/qit-wireguard.conf"' | sudo tee -a /etc/nftables.conf
-sudo nft -c -f /etc/nftables.conf
+sudo nft -c -f /etc/nftables.d/qit-wireguard.conf
 
-# 4. Önce GERİ ALMA ZAMANLAYICISI kurulur, sonra kural yüklenir: 5 dk içinde iptal edilmezse tablo
-#    kendiliğinden silinir ve genel SSH geri gelir
+# 4. Önce GERİ ALMA ZAMANLAYICISI kurulur, sonra YALNIZ QIT dosyası yüklenir: 5 dk içinde iptal edilmezse
+#    qit_filter tablosu kendiliğinden silinir ve genel SSH geri gelir. Başka tablolara dokunulmaz, bu yüzden
+#    geri alma da yalnız bu tabloyu siler.
 sudo systemd-run --on-active=300 --unit=qit-nft-rollback nft delete table inet qit_filter
-sudo nft -f /etc/nftables.conf
+sudo nft -f /etc/nftables.d/qit-wireguard.conf
 
 # 5. Yönetici makinesinden, YENİ bir bağlantıyla doğrula (açık oturum kanıt sayılmaz):
 ssh <yonetici>@10.80.0.1 true          # tünelden: başarılı olmalı
 ssh -o ConnectTimeout=5 <yonetici>@<genel adres> true   # genel adresten: zaman aşımı beklenir
 
-# 6. İkisi de beklenen gibiyse geri almayı iptal et ve açılışta yükle
+# 6. İkisi de beklenen gibiyse geri almayı iptal et, sonra açılış yüklemesini kur. /etc/nftables.conf içindeki
+#    flush ruleset açılışta tüm kuralları siler; 0. adımda ufw kapatıldığı ve docker olmadığı için silinecek
+#    başka kural yoktur. Dosya ELLE yüklenmez; yalnız sözdizimi denetlenir ve nftables.service açılışta okur.
 sudo systemctl stop qit-nft-rollback.timer
-sudo systemctl enable nftables
+grep -q 'qit-wireguard.conf' /etc/nftables.conf || echo 'include "/etc/nftables.d/qit-wireguard.conf"' | sudo tee -a /etc/nftables.conf
+sudo nft -c -f /etc/nftables.conf
+sudo systemctl enable nftables          # --now YOK: çalışan kural kümesine dokunmaz, açılışta yükler
 sudo nft list table inet qit_filter
 ```
 
-5. adım başarısızsa hiçbir şey yapılmaz: 5 dakika sonunda zamanlayıcı tabloyu siler, genel SSH geri gelir; neden düzeltilip 3. adımdan başlanır. Zamanlayıcı da çalışmazsa sağlayıcı konsolu kullanılır.
+5. adım başarısızsa hiçbir şey yapılmaz: 5 dakika sonunda zamanlayıcı yalnız `qit_filter` tablosunu siler, genel SSH geri gelir; neden düzeltilip 3. adımdan başlanır. Zamanlayıcı da çalışmazsa sağlayıcı konsolu kullanılır (`nft delete table inet qit_filter`). Açılış yüklemesinin doğru çalıştığı bir sonraki planlı yeniden başlatmada `sudo nft list table inet qit_filter` ile ve konsol açıkken denetlenir.
 
 ### 13.6 nginx'in Yalnız Tünel Adresinde Dinlemesi
 
