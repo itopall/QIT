@@ -2,7 +2,7 @@
 
 **Kapsam:** #409. QIT Solver üretim sunucusuna yalnız sunucunun kendi WireGuard tüneliyle ulaşılır. Bu belge Windows, macOS ve Linux'ta **resmî WireGuard istemcisiyle** tek seferlik kurulumu anlatır. Sunucu tarafı: `deploy/pilot/PILOT_OPERATIONS_GUIDE.md` Bölüm 13.
 
-**Durum:** Taslak. Kiralık sunucuda ve gerçek istemcilerde **denenmedi**. Anahtar dağıtım yolu sahip kararı bekliyor; bu belge önerilen yolu (anahtarı kendi cihazınızda üretmek) anlatır.
+**Durum:** Kiralık sunucuda ve gerçek istemcilerde **denenmedi**. Anahtar dağıtım yolu kesindir (sahip kararı 6 Aralık 2026, #409 yorumu 7461360184): anahtar çiftini kendi cihazınızda üretirsiniz, yöneticiye yalnız genel anahtarı gönderirsiniz, genel anahtar telefonla teyit edilir; özel anahtar hiçbir kanaldan geçmez.
 
 ## Ne alacaksınız, ne vereceksiniz
 
@@ -16,7 +16,7 @@ Yöneticiden alacaklarınız:
 | hosts satırı | `10.80.0.1 pilot.example.internal` |
 | QIT kullanıcı adınız ve parolanız | ayrı kanaldan (hesap açılış bildirimiyle) |
 
-Yöneticiye vereceğiniz tek şey: **genel anahtarınız** (aşağıda üretilir). **Özel anahtarınızı hiç kimseye göndermeyin**; yönetici de istemez. Genel anahtarı gönderdikten sonra yönetici telefonda ilk ve son 6 karakterini sizinle teyit eder.
+Yöneticiye vereceğiniz tek şey: **genel anahtarınız** (aşağıda üretilir). **Özel anahtarınızı hiç kimseye göndermeyin**; yönetici istemez, sizin adınıza anahtar üretmez ve QR veya e-postayla anahtar göndermez. Özel anahtar isteyen bir ileti alırsanız yanıt vermeyin ve yöneticiye telefonla bildirin. Genel anahtarı gönderdikten sonra yönetici sizi **telefonla** arar ve ilk ve son 6 karakterini sizinle karşılaştırır; tünel ancak bu teyitten sonra açılır.
 
 ## Windows
 

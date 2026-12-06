@@ -289,7 +289,7 @@ def snaps(sc, oom=0, workers=0, orphans=0, instances=INSTANCES):
 S0_RECS = [rec("S0", "unauth", 401, 1), rec("S0", "auth", 200, 2), rec("S0", "bad_origin", 400, 3)]
 S0_EVENTS = [{"scenario": "S0", "kind": "nginx_t_ok", "value": True},
              {"scenario": "S0", "kind": "port_8000_external_closed", "value": True},
-             {"scenario": "S0", "kind": "outside_wireguard_443_8000_closed", "value": True}]
+             {"scenario": "S0", "kind": "outside_wireguard_tcp_closed", "value": True}]
 
 
 def s1_recs(m: int, busy_ok: bool = True, q: int = 5, same_user_status: int = 409) -> List[Dict[str, Any]]:
@@ -382,11 +382,11 @@ def test_analyze_s0_missing_operator_fact_inconclusive():
 
 
 def test_analyze_s0_requires_outside_wireguard_ports_closed():
-    """#409: WireGuard dışından 443/8000 kapalı olgusu yoksa INCONCLUSIVE, false ise FAIL."""
-    without = [e for e in S0_EVENTS if e["kind"] != "outside_wireguard_443_8000_closed"]
+    """#409: WireGuard dışından TCP 22/443/8000 kapalı olgusu yoksa INCONCLUSIVE, false ise FAIL."""
+    without = [e for e in S0_EVENTS if e["kind"] != "outside_wireguard_tcp_closed"]
     res = ak.analyze(S0_RECS, None, without, None, thresholds())
     assert res["scenarios"]["S0"]["verdict"] == "INCONCLUSIVE"
-    opened = without + [{"scenario": "S0", "kind": "outside_wireguard_443_8000_closed", "value": False}]
+    opened = without + [{"scenario": "S0", "kind": "outside_wireguard_tcp_closed", "value": False}]
     res = ak.analyze(S0_RECS, None, opened, None, thresholds())
     assert res["scenarios"]["S0"]["verdict"] == "FAIL"
 

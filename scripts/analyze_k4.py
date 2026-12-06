@@ -5,7 +5,7 @@ Protokol: docs/reports/K4_PRODUCTION_READINESS_EVIDENCE_PROTOCOL.md (DRAFT — N
 Girdi (`--run-dir reports/k4/<run_id>`):
 - `client/requests.jsonl`  (scripts/run_k4_load.py)
 - `server/cgroup.jsonl`    (scripts/k4_server_sampler.py; örnek + başlangıç/bitiş anlık görüntüsü)
-- `operator/events.jsonl`  (operatörün kaydettiği olgular: `nginx_t_ok`, `outside_wireguard_443_8000_closed`, `manual_stop`, ...)
+- `operator/events.jsonl`  (operatörün kaydettiği olgular: `nginx_t_ok`, `outside_wireguard_tcp_closed`, `manual_stop`, ...)
 - `nginx/access_k4.jsonl`  (K4 `log_format`, `escape=json`; S3 için) YA DA `nginx/access.log`
   (K3 `qit_pilot` metin biçimi: `... rt=$request_time us=$upstream_status rid=$request_id`); ikisi birden
   verilirse belirsizlik nedeniyle analiz durur.
@@ -319,8 +319,8 @@ def eval_s0(recs, samples, events, nginx, th, ctx=None):
         all_expected("auth_200", by_label(recs, "auth"), lambda r: r.get("http_status") == 200, "kimlikli istek"),
         all_expected("bad_origin_400", by_label(recs, "bad_origin"), lambda r: r.get("http_status") == 400, "Host/Origin reddi"),
     ]
-    # #409: WireGuard dışından (sunucunun genel adresinden) 443 ve 8000 kapalı olmalı.
-    for kind in ("nginx_t_ok", "port_8000_external_closed", "outside_wireguard_443_8000_closed"):
+    # #409: WireGuard dışından (sunucunun genel adresinden) TCP 22, 443 ve 8000 kapalı olmalı.
+    for kind in ("nginx_t_ok", "port_8000_external_closed", "outside_wireguard_tcp_closed"):
         v = fact(events, "S0", kind)
         out.append(missing(kind, f"operatör olgusu {kind}") if v is None else check(kind, PASS if v is True else FAIL, v))
     if fact(events, "S0", "manual_stop"):

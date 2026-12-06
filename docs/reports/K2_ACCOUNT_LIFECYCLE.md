@@ -29,7 +29,7 @@ Durum etiketleri: **Uygulandı** (kodda/şablonda var, dosya:satır verilmiş) �
 | Kullanıcı adı kalıbı | **Uygulandı** | Kalıp dışı ad `400 IDENTITY_INVALID` |
 | Parolanın iletimi | Belgeli, elle | Güvenli kanaldan bir kez; düz metin saklanmaz |
 | WireGuard eşi ve tünel adresi (#409) | Belgeli, elle | Kılavuz §13.3: sıradaki boş adres (`.10–.199`, iptal edilen adres yeniden kullanılmaz), eş `wg0.conf`'a eklenir ve `wg syncconf` ile canlı uygulanır. Kullanıcı ad ↔ adres eşlemesi kişisel veridir (`wg0.conf` `0600 root:root`). Sunucuda koşulmadı |
-| WireGuard anahtar dağıtımı | **Karar bekliyor** | Öneri: kullanıcı anahtar çiftini kendi cihazında üretir, yöneticiye yalnız genel anahtarı iletir; genel anahtar ikinci kanalda (telefon, ilk/son 6 karakter) teyit edilir. Özel anahtar hiçbir kanaldan geçmez, sunucuda/yedekte kopyası yoktur. Alternatifler (şifreli e-posta, elden QR) özel anahtarı taşır. `[KARAR: dağıtım yolu]`. Kullanıcı belgesi: `docs/wireguard_client_setup_tr.md` |
+| WireGuard anahtar dağıtımı | Belgeli, elle (sahip kararı 6 Aralık 2026, #409 yorumu 7461360184) | Kullanıcı anahtar çiftini kendi cihazında üretir, yöneticiye yalnız genel anahtarı gönderir; yönetici eklemeden önce genel anahtarı telefonla (ilk/son 6 karakter) teyit eder. Özel anahtar hiçbir kanaldan geçmez, sunucuda/yedekte kopyası yoktur; yönetici anahtar üretmez, QR/e-posta ile dağıtmaz. Kullanıcı belgesi: `docs/wireguard_client_setup_tr.md` |
 | Açılış bildirimi | Taslak | `K2_ACCOUNT_OPENING_NOTICE_DRAFT.md`; yayımlanması ve kullanıcıya verilmesi **Karar bekliyor** (yer tutucular) |
 | Açılış kaydı | **Yapılmadı** | Kılavuz kayıt tutulmasını söyler (tarih, açan, kullanıcı) ama kayıt biçimi/yeri yok. Önerilen alanlar: kullanıcı adı, WireGuard tünel adresi ve genel anahtar parmak izi (#409), açılış tarihi, açan, onaylayan, bildirim sürümü ve verilme tarihi, iptal tarihi ve iptal eden. `[KARAR: kayıt yeri (yalnız yönetici erişimli; depoda değil) ve saklama süresi]` |
 | Açma onayı ve periyodik gözden geçirme | **Yapılmadı** | Issue'nun "açma onayı kaydı, periyodik gözden geçirme" maddesi için sahip kararı yok: `[KARAR: kim onaylar, gözden geçirme sıklığı]` |
@@ -108,7 +108,7 @@ Durum etiketleri: **Uygulandı** (kodda/şablonda var, dosya:satır verilmiş) �
 3. Kullanıcı başına LLM hız/kota ve aylık maliyet; dışa çıkış kısıtı; web alt bilgi metni; CLI onay bayrağı (sahibin #395 kararları).
 4. Askıya alma ihtiyacı ve yöntemi; arayüzde çıkış / oturumu temizle.
 5. Günlük satırı için erişim/silme talebi prosedürü; `QIT_LOG_HASH_KEY` (K3).
-6. WireGuard anahtar dağıtım yolu (#409; öneri: cihazda üretim, yalnız genel anahtar iletimi) ve yönetim SSH'ının yalnız WireGuard'dan erişilmesi (öneri: evet, sağlayıcı konsolu kurtarma yolu).
+6. ~~WireGuard anahtar dağıtım yolu ve yönetim SSH'ı~~ — karar verildi (sahip kararı 6 Aralık 2026, #409 yorumu 7461360184): cihazda üretim + yalnız genel anahtar + telefonla teyit; SSH yalnız WireGuard'dan, kurtarma yolu sağlayıcı konsolu.
 
 ## 10. Kod değişikliği önerileri (bu PR'da yapılmadı)
 

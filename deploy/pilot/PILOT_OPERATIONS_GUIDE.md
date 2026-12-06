@@ -14,10 +14,10 @@ Bu kılavuz, QIT Solver MVP'nin özel bir ağda (VPN/VLAN), 3 ila 5 yetkili kull
 - **CPU:** En az 4 vCPU (6–8 önerilir). İki Uvicorn örneğinde toplam 4 eşzamanlı çözüm vardır; aktif çözücü başına ~1 çekirdek (CP-SAT ve BLAS tek iş parçacığı).
 - **RAM:** En az 6 GiB (8 GiB önerilir). Bütçe örnek başınadır: (2 çözücü + 2 içe aktarma alt süreci) × 512 MiB `RLIMIT_AS` + 512 MiB ana süreç payı = `MemoryMax=2560M`; iki örnek toplamı 5 GiB (bkz. Bölüm 5.2.2).
 - **Disk Alanı:** En az 10 GB boş alan (sanal ortam ve journald logları için).
-- **Ağ İzolasyonu:** Sunucu kesinlikle genel internete doğrudan maruz kalmamalıdır. Üretimde (kiralık sunucu, sahip kararı 6 Aralık 2026, #409) kullanıcılar yalnız **sunucunun kendi WireGuard tüneliyle** erişir; dışarıya yalnız WireGuard UDP portu ve yönetim SSH'ı açıktır (Bölüm 13). Kontrollü yerel pilotta dahili VLAN veya kurumsal VPN de olabilir.
+- **Ağ İzolasyonu:** Sunucu kesinlikle genel internete doğrudan maruz kalmamalıdır. Üretimde (kiralık sunucu, sahip kararı 6 Aralık 2026, #409) kullanıcılar yalnız **sunucunun kendi WireGuard tüneliyle** erişir; dışarıya yalnız WireGuard UDP portu açıktır; yönetim SSH'ı da yalnız tünelden (sahip kararı 6 Aralık 2026, #409 yorumu 7461360184; Bölüm 13). Kontrollü yerel pilotta dahili VLAN veya kurumsal VPN de olabilir.
 - **Port Kısıtları:**
   - `51820/UDP`: WireGuard (dışarıya açık; Bölüm 13).
-  - `22/TCP`: yönetim SSH (dışarıya açık; yalnız WireGuard'dan erişim önerisi sahip kararı bekliyor, Bölüm 13.5).
+  - `22/TCP`: yönetim SSH (**dışarıya kapalı**; yalnız WireGuard tünel adresinde, Bölüm 13.5).
   - `80/TCP`: Nginx (HTTPS yönlendirmesi için; yalnız WireGuard tünel adresinde).
   - `443/TCP`: Nginx (HTTPS + HTTP Basic Auth korumalı erişim; yalnız WireGuard tünel adresinde).
   - Uvicorn TCP portu dinlemez; Nginx iki örnekle yalnız Unix soketleri üzerinden konuşur: `/run/qit/a/qit.sock` ve `/run/qit/b/qit.sock` (`0660 qit:www-data`, K2 #366, K1 #361). Kimlik başlığı (`X-QIT-User`) yalnız bu soketlerden gelen isteklerde geçerlidir.
@@ -354,7 +354,7 @@ sudo systemctl reload nginx
 > 4. Host ve Origin sınır denetimlerinin (allowlist) ve HTTP -> HTTPS yönlendirmesinin doğrulanması.
 > 5. Sürüm geri dönüşü (rollback, Bölüm 9.2) prosedürünün tatbikatı (K4 protokolü §13).
 > 6. Sağlık denetimi zamanlayıcısının etkin olduğu ve deneme alarmının alarm kanalına ulaştığı (Bölüm 11).
-> 7. WireGuard dışından 443 ve 8000'in kapalı, nginx'in yalnız tünel adresinde dinlediği (Bölüm 13.6).
+> 7. WireGuard dışından TCP 22, 443 ve 8000'in kapalı, nginx'in yalnız tünel adresinde dinlediği (Bölüm 13.5–13.6).
 
 ### 6.1 Uvicorn'un TCP Dinlemediğinin ve Soket İzinlerinin Doğrulanması
 Uvicorn yalnız Unix soketinde dinler; sunucuda TCP 8000 açık olmamalıdır:
@@ -786,7 +786,10 @@ nginx şablonu (`nginx-qit-pilot.conf`) yalnız `10.80.0.1:80` ve `10.80.0.1:443
 
 ### 13.2 Sunucu Kurulumu
 
-Ön koşul: kiralık sağlayıcının UDP'ye (51820) izin verdiği ve sağlayıcı **web/seri konsolunun** çalıştığı doğrulanır (kilitlenmede kurtarma yolu; #409 açık nokta).
+> [!IMPORTANT]
+> **Kurulumdan ÖNCE:** sağlayıcının **web/seri konsoluna** giriş yapılır ve konsoldan root kabuğu alınabildiği denenir. Yönetim SSH'ı yalnız tünelden açık olacağı için (Bölüm 13.5) WireGuard veya güvenlik duvarı bozulursa **tek kurtarma yolu bu konsoldur**. Konsol çalışmıyorsa kuruluma başlanmaz. Konsol hesabında iki aşamalı doğrulama açık tutulur.
+
+Ön koşul: kiralık sağlayıcının UDP 51820'ye izin verdiği doğrulanır.
 
 ```bash
 sudo apt-get install wireguard-tools nftables
@@ -806,11 +809,12 @@ ip -brief address show wg0  # 10.80.0.1/24
 
 Her kullanıcı = bir WireGuard eşi + bir htpasswd satırı (Bölüm 4.2). İkisi aynı açılış işleminde yapılır ve hesap yaşam döngüsü kaydına birlikte yazılır (`docs/reports/K2_ACCOUNT_LIFECYCLE.md` §2).
 
-**Anahtar dağıtım yolu (öneri; sahip kararı bekliyor):** kullanıcı anahtar çiftini **kendi cihazında** üretir (resmi uygulama "Boş tünel ekle" ile kendisi üretir; Linux'ta `wg genkey`) ve yöneticiye **yalnız genel anahtarı** iletir. Genel anahtar gizli değildir; doğruluğu ikinci bir kanalda (telefonda ilk/son 6 karakter) teyit edilir. Özel anahtar hiçbir kanaldan geçmez, sunucuda veya yedekte kopyası olmaz. Alternatifler (yönetici üretir, şifreli e-posta veya elden QR ile verir) özel anahtarın bir kanaldan geçmesini gerektirir ve önerilmez.
+**Anahtar dağıtım yolu (sahip kararı 6 Aralık 2026, #409 yorumu 7461360184):** kullanıcı anahtar çiftini **kendi cihazında** üretir (resmî uygulama "Boş tünel ekle" ile kendisi üretir; Linux'ta `wg genkey`) ve yöneticiye **yalnız genel anahtarı** gönderir. Yönetici genel anahtarı eklemeden önce **telefonla** kullanıcıyla ilk ve son 6 karakterini karşılaştırır; uyuşmazsa eklemez. Özel anahtar hiçbir kanaldan geçmez; sunucuda veya yedekte kopyası olmaz. Yönetici kullanıcı adına anahtar üretmez, özel anahtar istemez ve QR/e-posta ile anahtar dağıtmaz.
 
 ```bash
 # 1. Sıradaki boş adres seçilir (.10–.199; iptal edilen adres YENİDEN KULLANILMAZ)
-# 2. Eş, kalıcı dosyaya eklenir (yorum satırı kullanıcı adı ↔ adres eşlemesidir; kişisel veri)
+# 2. Genel anahtar telefonla teyit edildikten sonra eş kalıcı dosyaya eklenir
+#    (yorum satırı kullanıcı adı ↔ adres eşlemesidir; kişisel veri)
 sudoedit /etc/wireguard/wg0.conf
 #   [Peer]
 #   # kullanıcı: <kullanici_adi> · açılış: <YYYY-AA-GG> · açan: <yonetici>
@@ -842,30 +846,47 @@ sudo wg show wg0 peers | grep -c . # beklenen eş sayısı
 
 Etkisi: kaldırmadan sonraki ilk pakette tünel kapanır (iptal gecikmesi = komut süresi). Açık TCP bağlantıları da yanıt alamaz. Bellekteki oturumlar Bölüm 7'deki gibi en geç 1800 sn'de düşer. Cihaz kaybı veya anahtar sızıntısı şüphesinde aynı prosedür uygulanır; kişiye **yeni adres ve yeni anahtarla** yeni eş açılır.
 
-### 13.5 Güvenlik Duvarı (nftables)
+### 13.5 Güvenlik Duvarı (nftables) ve Yönetim SSH'ının Tünele Taşınması
 
-Dışarıya açık olanlar yalnız **UDP 51820** (WireGuard) ve **TCP 22** (yönetim SSH). nginx 80/443 yalnız `wg0` arayüzünden ve tünel ağından; 8000 ve diğer her port kapalı; `forward` zinciri drop.
+Dışarıya açık olan **yalnız UDP 51820** (WireGuard). Yönetim SSH'ı (TCP 22) yalnız `wg0` arayüzünden, tünel ağından ve sunucunun tünel adresine kabul edilir (sahip kararı 6 Aralık 2026, #409 yorumu 7461360184). nginx 80/443 yalnız `wg0`'dan; 8000 ve diğer her port kapalı; `forward` zinciri drop.
 
-**Yönetim SSH'ı (açık nokta, sahip kararı bekliyor).** Öneri: SSH da yalnız WireGuard'dan (yönetici eşi `.2–.9`). Karar "evet" olursa şablondaki `SSH_PUBLIC` satırı silinir, `SSH_WG` kalır. Kurtarma yolu: sağlayıcının web/seri konsolu (WireGuard veya nftables bozulursa konsoldan `nft delete table inet qit_filter` ile kural kaldırılır). Konsolun çalıştığı **kural uygulanmadan önce** denenir.
+> [!WARNING]
+> **SSH kopma riski.** Kural yüklendiği anda sunucuya genel adresten **yeni** SSH bağlantısı kurulamaz (açık oturum `ct state established` ile sürer, ama koptuğunda geri gelmez). Bu yüzden adımlar aşağıdaki sırayla yapılır ve atlanmaz. Bir adım başarısızsa sonrakine geçilmez. Kurtarma: sağlayıcı konsolundan `nft delete table inet qit_filter` (Bölüm 13.2'de konsolun önceden doğrulandığı varsayılır).
 
-Uygulama sırası (kilitlenmemek için):
+Uygulama sırası:
 
 ```bash
-# 1. Yönetici eşi ile WireGuard'dan SSH çalışıyor mu? (yönetici makinesinden)
-ssh <yonetici>@10.80.0.1 true
-# 2. Kural dosyası ve sözdizimi
+# 0. Sağlayıcı konsolu çalışıyor (Bölüm 13.2, kurulumdan önce denendi). Konsol sekmesi açık tutulur.
+
+# 1. Yönetici eşi açılır (adres .2–.9, Bölüm 13.3 ile aynı yol: anahtar yöneticinin kendi makinesinde üretilir)
+#    ve yönetici makinesinde tünel kurulur.
+
+# 2. Tünelden SSH denenir — HENÜZ genel SSH açıkken (yönetici makinesinden, yeni bir terminalde):
+ssh <yonetici>@10.80.0.1 'echo tünelden SSH çalışıyor'
+#    Başarısızsa DUR: güvenlik duvarı uygulanmaz; önce tünel ve sshd (ListenAddress kısıtı varsa) düzeltilir.
+
+# 3. Kural dosyası ve sözdizimi (sunucuda)
 sudo install -d -m 0755 /etc/nftables.d
 sudo install -m 0644 deploy/pilot/nftables-qit-wireguard.conf /etc/nftables.d/qit-wireguard.conf
 grep -q 'qit-wireguard.conf' /etc/nftables.conf || echo 'include "/etc/nftables.d/qit-wireguard.conf"' | sudo tee -a /etc/nftables.conf
 sudo nft -c -f /etc/nftables.conf
-# 3. Geri alma zamanlayıcısıyla uygula: 5 dk içinde onaylanmazsa tablo kendiliğinden silinir
+
+# 4. Önce GERİ ALMA ZAMANLAYICISI kurulur, sonra kural yüklenir: 5 dk içinde iptal edilmezse tablo
+#    kendiliğinden silinir ve genel SSH geri gelir
 sudo systemd-run --on-active=300 --unit=qit-nft-rollback nft delete table inet qit_filter
 sudo nft -f /etc/nftables.conf
-# 4. Yeni bir SSH oturumu açılabiliyorsa geri almayı iptal et ve açılışta yükle
+
+# 5. Yönetici makinesinden, YENİ bir bağlantıyla doğrula (açık oturum kanıt sayılmaz):
+ssh <yonetici>@10.80.0.1 true          # tünelden: başarılı olmalı
+ssh -o ConnectTimeout=5 <yonetici>@<genel adres> true   # genel adresten: zaman aşımı beklenir
+
+# 6. İkisi de beklenen gibiyse geri almayı iptal et ve açılışta yükle
 sudo systemctl stop qit-nft-rollback.timer
 sudo systemctl enable nftables
 sudo nft list table inet qit_filter
 ```
+
+5. adım başarısızsa hiçbir şey yapılmaz: 5 dakika sonunda zamanlayıcı tabloyu siler, genel SSH geri gelir; neden düzeltilip 3. adımdan başlanır. Zamanlayıcı da çalışmazsa sağlayıcı konsolu kullanılır.
 
 ### 13.6 nginx'in Yalnız Tünel Adresinde Dinlemesi
 
@@ -877,7 +898,7 @@ sudo nginx -t && sudo systemctl restart nginx
 sudo ss -tlnp | grep nginx   # beklenen: yalnız 10.80.0.1:80 ve 10.80.0.1:443; 0.0.0.0 veya [::] YOK
 ```
 
-Doğrulama (K4 S0 olgusu `outside_wireguard_443_8000_closed`): WireGuard'ı **kapalı** bir dış makineden sunucunun genel adresine `nc -vz -w 5 <genel adres> 443` ve `... 8000` bağlantı kuramamalıdır; tünel açıkken `curl -I https://pilot.example.internal/` 401 döner.
+Doğrulama (K4 S0 olgusu `outside_wireguard_tcp_closed`): WireGuard'ı **kapalı** bir dış makineden sunucunun genel adresine `nc -vz -w 5 <genel adres> 22`, `... 443` ve `... 8000` bağlantı kuramamalıdır; tünel açıkken `curl -I https://pilot.example.internal/` 401 döner.
 
 ### 13.7 Sağlık Denetimi ve Yedek
 

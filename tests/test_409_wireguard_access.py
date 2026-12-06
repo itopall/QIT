@@ -1,6 +1,6 @@
 """#409 (P2-B/K1-K3): kiralık sunucuda WireGuard ile erişim şablonlarının statik denetimleri.
 
-Sunucuda hiçbir şey koşulmaz. Denetlenenler: dışarıya açık port listesi (yalnız UDP WireGuard ve TCP 22),
+Sunucuda hiçbir şey koşulmaz. Denetlenenler: dışarıya açık port listesi (yalnız UDP WireGuard; SSH yalnız wg0),
 nginx'in yalnız WireGuard tünel adresini dinlemesi, şablonlar arası adres/port tutarlılığı, şablonlarda gerçek
 anahtar bulunmaması, nginx'in wg0'dan sonra başlaması ve belgelerin güncelliği. nftables sözdizimi, kullanıcı
 ad alanında (unshare -rn) `nft -c` ile denetlenir; araç yoksa atlanır.
@@ -128,8 +128,8 @@ def test_nft_input_and_forward_policies_drop():
     assert "flush ruleset" not in text  # başka tabloları silmez
 
 
-def test_nft_only_wireguard_udp_and_ssh_are_open_outside_tunnel():
-    """Arayüz kısıtı olmadan kabul edilen portlar tam olarak {udp 51820, tcp 22}."""
+def test_nft_only_wireguard_udp_is_open_outside_tunnel():
+    """Arayüz kısıtı olmadan kabul edilen port tam olarak udp 51820 (sahip kararı: SSH yalnız wg0)."""
     public = set()
     for rule in _nft_input_rules():
         if not rule.endswith("accept") and "accept comment" not in rule:
@@ -141,7 +141,7 @@ def test_nft_only_wireguard_udp_and_ssh_are_open_outside_tunnel():
             public.add((m.group(1), m.group(2)))
         else:
             assert re.search(r"icmp", rule), f"portsuz genel kabul: {rule}"
-    assert public == {("udp", "$QIT_WG_PORT"), ("tcp", "22")}
+    assert public == {("udp", "$QIT_WG_PORT")}
 
 
 def test_nft_nginx_ports_only_from_wireguard_interface_and_8000_never_open():
@@ -149,8 +149,10 @@ def test_nft_nginx_ports_only_from_wireguard_interface_and_8000_never_open():
     web = [r for r in rules if re.search(r"dport \{ 80, 443 \}|dport (80|443)\b", r)]
     assert web and all(r.startswith("iifname $QIT_WG_IF ip saddr $QIT_WG_NET ip daddr $QIT_WG_ADDR") for r in web)
     assert not any(re.search(r"\b8000\b", r) for r in rules)
-    # SSH_WG satırı karar sonrası tek yol olarak hazırdır.
-    assert any("tcp dport 22" in r and r.startswith("iifname $QIT_WG_IF") for r in rules)
+    # Yönetim SSH'ı yalnız wg0'dan, tünel ağından ve sunucu tünel adresine (sahip kararı, #409).
+    ssh = [r for r in rules if re.search(r"\bdport 22\b", r)]
+    assert ssh and all(r.startswith("iifname $QIT_WG_IF ip saddr $QIT_WG_NET ip daddr $QIT_WG_ADDR") for r in ssh)
+    assert "SSH_PUBLIC" not in NFT.read_text(encoding="utf-8")
 
 
 @pytest.mark.skipif(shutil.which("nft") is None or shutil.which("unshare") is None, reason="nft/unshare yok")
@@ -198,8 +200,17 @@ def test_guide_documents_wireguard_section_backup_and_revocation():
     assert "## 13. WireGuard ile Erişim" in text
     for needle in ("wg set wg0 peer", "wg syncconf wg0", "QIT_HC_WG_INTERFACE=wg0", "nft -c -f",
                    "qit-nft-rollback", "/etc/wireguard/wg0.conf /etc/nftables.conf", "**koşulmadı**",
-                   "sağlayıcı", "`51820/UDP`"):
+                   "sağlayıcı", "`51820/UDP`", "**dışarıya kapalı**", "7461360184"):
         assert needle in text, needle
+    # Sahip kararı (#409): SSH kopma riskine karşı sıra — konsol, tünelden SSH denemesi, geri alma zamanlayıcısı,
+    # kural yükleme, yeni bağlantıyla doğrulama, zamanlayıcıyı iptal.
+    sec = text[text.index("### 13.5"):text.index("### 13.6")]
+    order = ["Sağlayıcı konsolu çalışıyor", "ssh <yonetici>@10.80.0.1 'echo", "systemd-run --on-active=300",
+             "sudo nft -f /etc/nftables.conf", "ssh -o ConnectTimeout=5 <yonetici>@<genel adres>",
+             "systemctl stop qit-nft-rollback.timer"]
+    pos = [sec.index(n) for n in order]
+    assert pos == sorted(pos), "13.5 adım sırası bozuk"
+    assert "Kurulumdan ÖNCE" in text[text.index("### 13.2"):text.index("### 13.3")]
     # Sunucu özel anahtarı düz yedek arşivine girmez.
     m = re.search(r"sudo tar .*?chmod 600", text, re.S)
     assert m, "yedek arşivi komutu yok"
@@ -210,21 +221,24 @@ def test_guide_documents_wireguard_section_backup_and_revocation():
 def test_user_setup_doc_covers_three_platforms_and_private_key_rule():
     text = USER_DOC.read_text(encoding="utf-8")
     for needle in ("## Windows", "## macOS", "## Linux", "Özel anahtarınızı hiç kimseye göndermeyin",
-                   "AllowedIPs = 10.80.0.1/32", "10.80.0.1 pilot.example.internal"):
+                   "AllowedIPs = 10.80.0.1/32", "10.80.0.1 pilot.example.internal", "telefonla", "7461360184"):
         assert needle in text, needle
+    assert "karar bekliyor" not in text and "önerilen yol" not in text
 
 
 def test_k2_k4_k5_documents_reflect_wireguard_architecture():
     life = (REPORTS / "K2_ACCOUNT_LIFECYCLE.md").read_text(encoding="utf-8")
-    assert "wg set wg0 peer" in life and "[KARAR: dağıtım yolu]" in life
+    assert "wg set wg0 peer" in life and "7461360184" in life and "[KARAR: dağıtım yolu]" not in life
     notice = (REPORTS / "K2_ACCOUNT_OPENING_NOTICE_DRAFT.md").read_text(encoding="utf-8")
-    assert "WireGuard" in notice
+    assert "WireGuard" in notice and "KARAR (#409)" not in notice and "telefonda teyit" in notice
     k4 = (REPORTS / "K4_PRODUCTION_READINESS_EVIDENCE_PROTOCOL.md").read_text(encoding="utf-8")
     assert "Tek NAT IP'den 10 kullanıcı" not in k4
-    assert "outside_wireguard_443_8000_closed" in k4 and "s3_distinct_tunnel_addresses" in k4
+    assert "outside_wireguard_tcp_closed" in k4 and "s3_distinct_tunnel_addresses" in k4
+    assert "WireGuard dışından TCP 22, 443 ve 8000 kapalı" in k4
     assert "DRAFT — NOT SEALED" in k4
     k5 = (REPORTS / "K5_PRODUCTION_THREAT_MODEL.md").read_text(encoding="utf-8")
-    assert "### T-13 WireGuard erişim katmanı" in k5
+    assert "### T-13 WireGuard erişim katmanı" in k5 and "sahip kararı bekliyor" not in k5.split("### T-13")[1].split("### T-12")[0]
+    assert "Dışarıya yalnız UDP 51820 (WireGuard) açık" in k5
     paths = {e["path"] for e in json.loads((REPORTS / "k5/package_paths.json").read_text(encoding="utf-8"))["kayitlar"]}
     for p in (WG_SERVER, WG_CLIENT, NFT, NGINX_DROPIN, USER_DOC, Path(__file__)):
         rel = p.relative_to(ROOT).as_posix()

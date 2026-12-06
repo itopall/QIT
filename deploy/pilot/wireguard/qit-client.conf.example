@@ -3,7 +3,7 @@
 # ==============================================================================
 # Kullanıcı kurulum belgesi: docs/wireguard_client_setup_tr.md
 # Bu dosya kullanıcının KENDİ cihazında oluşturulur. Özel anahtar cihazda üretilir ve cihazdan çıkmaz;
-# yöneticiye yalnız genel anahtar iletilir (önerilen dağıtım yolu, sahip kararı bekliyor: Kılavuz Bölüm 13.3).
+# yöneticiye yalnız genel anahtar gönderilir ve telefonla teyit edilir (sahip kararı, #409 yorumu 7461360184; Kılavuz Bölüm 13.3).
 #
 # Bölünmüş tünel: AllowedIPs yalnız sunucunun tünel adresidir. Kullanıcının diğer internet trafiği tünelden
 # geçmez; sunucu yönlendirme yapmaz. DNS satırı yoktur: pilot.example.internal adı istemcinin hosts dosyasına
