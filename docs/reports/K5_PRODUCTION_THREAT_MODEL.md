@@ -104,7 +104,7 @@ Not: "Ele geçirilmiş LLM sağlayıcısı" A4'ün özel durumudur (sağlayıcı
 ### T-07 Hizmet engelleme (A1, A2)
 - **Kontrol [D]:**
   - Gövde sınırları: nginx `client_max_body_size` 2M/5M/6M/3M (`deploy/pilot/nginx-qit-pilot.conf:77`, `:152`, `:163`, `:172`); uygulama JSON sınırı 2 MiB, akış sırasında da sayılır (`qit_solver/api.py:99`, `:400-412`).
-  - İstemci zaman aşımları (`deploy/pilot/nginx-qit-pilot.conf:79-80`) ve vekil zaman aşımı 200 s (#408: en uzun kuyruk beklemesi + çözücü tavanı).
+  - İstemci zaman aşımları (`deploy/pilot/nginx-qit-pilot.conf:79-80`) ve vekil zaman aşımı 120 s (#408/#412: en uzun kuyruk beklemesi 75 s + çözücü sert tavanı 40 s).
   - Çözücü eşzamanlılık tavanı (varsayılan 2); #408 sonrası dolunca istek örnek başına en çok 5 bekleyenli, en çok 60 s'lik süreç içi kuyruğa girer, kuyruk dolunca veya bekleme dolunca `busy`; kimlik modunda kullanıcı başına tek çözüm (ikincisi 409 `solve_in_progress`). Satır numaraları #408 öncesi koda göredir: tavan ve `busy` (`qit_solver/http_execution.py:37-54`, `:91-92`); zaman aşımı en çok 120 s (`:22-28`, `:101`, `:122-125`); RLIMIT_AS (`:57-60`, `:107`); zaman aşımında tüm süreç grubu öldürülür (`:63-79`, `:151-163`).
   - İçe aktarma alt süreci: tek eşzamanlı, RLIMIT_CPU 5 s + RLIMIT_AS 512 MiB, 10 s zaman aşımı (`qit_solver/business/production_v2_execution.py:21-35`, `:25-27`, `:51-53`).
   - Birim düzeyi: `TasksMax=64`, `MemoryMax=2G` (`deploy/pilot/qit-pilot.service:72-73`); çökme döngüsü sınırı `StartLimitIntervalSec=300`, `StartLimitBurst=5` (`:8-9`).
