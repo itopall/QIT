@@ -37,7 +37,7 @@ from qit_solver.draft import DeterministicProblemInterpreter, DraftError, previe
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure, configured_llm_providers
 from qit_solver.providers.policy import provider_allowed
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
-from qit_solver.http_execution import execute, ExecutionFailure, SolverCapacity, capacity_snapshot, probe_worker_launch
+from qit_solver.http_execution import execute, ExecutionConfig, ExecutionFailure, SolverCapacity, capacity_snapshot, probe_worker_launch
 from qit_solver.observability import (
     REQUEST_ID_HEADER, configure_event_logging, readiness, solve_event, valid_request_id,
 )
@@ -87,6 +87,71 @@ def _error(code: str, message: str, status: int, details: dict[str, Any] | None 
            headers: dict[str, str] | None = None) -> JSONResponse:
     return JSONResponse({"error": {"code": code, "message": message, "details": details or {}}}, status_code=status,
                         headers=headers)
+
+
+# K1 (#361): sunucu tarafı istek tavanları ve Retry-After. Değerler ÖNERİDİR (sahip kararına kadar);
+# ortam değişkenleriyle yapılandırılır, geçersiz değer varsayılana düşer.
+SOLVER_BUSY_RETRY_AFTER_DEFAULT = 5
+IMPORT_BUSY_RETRY_AFTER_DEFAULT = 2
+MAX_REQUEST_NUM_WORKERS_DEFAULT = 4
+_RETRY_AFTER_MAX_SECONDS = 300
+
+
+def _env_positive_int(name: str, default: int, upper: int | None = None) -> int:
+    try:
+        value = int(os.getenv(name, str(default)))
+    except ValueError:
+        return default
+    if value < 1 or (upper is not None and value > upper):
+        return default
+    return value
+
+
+def _solver_busy_retry_after() -> str:
+    return str(_env_positive_int("QIT_HTTP_SOLVER_RETRY_AFTER_SECONDS", SOLVER_BUSY_RETRY_AFTER_DEFAULT,
+                                 _RETRY_AFTER_MAX_SECONDS))
+
+
+def _import_busy_retry_after() -> str:
+    return str(_env_positive_int("QIT_HTTP_IMPORT_RETRY_AFTER_SECONDS", IMPORT_BUSY_RETRY_AFTER_DEFAULT,
+                                 _RETRY_AFTER_MAX_SECONDS))
+
+
+def _max_request_num_workers() -> int:
+    return _env_positive_int("QIT_HTTP_SOLVER_MAX_NUM_WORKERS", MAX_REQUEST_NUM_WORKERS_DEFAULT)
+
+
+def _max_request_time_limit() -> float:
+    """İstekteki ``time_limit`` tavanı (sn). Açıkça ayarlanmadıysa gerçek yürütme süre sınırıdır
+    (``QIT_HTTP_SOLVER_TIMEOUT_SECONDS``): ondan uzun ``time_limit`` zaten 504 ile biterdi."""
+    raw = os.getenv("QIT_HTTP_SOLVER_MAX_TIME_LIMIT_SECONDS")
+    if raw is not None:
+        try:
+            value = float(raw)
+        except ValueError:
+            value = 0.0
+        if math.isfinite(value) and value > 0:
+            return value
+    try:
+        return ExecutionConfig.from_environment().timeout_seconds
+    except (ValueError, OverflowError):
+        return 30.0
+
+
+def _enforce_request_ceilings(config: dict[str, Any], prefix: str = "", code: str = "INVALID_REQUEST",
+                              names: tuple[str, str] = ("num_workers", "time_limit")) -> None:
+    """Tavanı aşan ``num_workers``/``time_limit`` sessizce kırpılmaz, açık 400 ile reddedilir (kanıtın,
+    istenen ayarla çalışmış gibi görünmesini önlemek için; kuantum tavanlarındaki mevcut davranışla aynı)."""
+    if "num_workers" in config:
+        limit = _max_request_num_workers()
+        if config["num_workers"] > limit:
+            raise APIError(code, f"{prefix}{names[0]} cannot exceed service bound {limit}", 400,
+                           {"field": f"{prefix}{names[0]}", "requested": config["num_workers"], "limit": limit})
+    if "time_limit" in config:
+        limit = _max_request_time_limit()
+        if config["time_limit"] > limit:
+            raise APIError(code, f"{prefix}{names[1]} cannot exceed service bound {limit:g} seconds", 400,
+                           {"field": f"{prefix}{names[1]}", "requested": config["time_limit"], "limit": limit})
 
 
 @app.exception_handler(APIError)
@@ -608,6 +673,7 @@ def _cp_sat_config(value: Any) -> dict[str, Any]:
         obj = value["objective"]
         if not isinstance(obj, str) or not obj.strip():
             raise APIError("INVALID_REQUEST", "cp_sat.objective must be a non-empty string", 400)
+    _enforce_request_ceilings(value, "cp_sat.")
     return dict(value)
 
 
@@ -661,6 +727,7 @@ def _adaptive_lns_config(value: Any) -> dict[str, Any]:
             "adaptive_lns.policy and adaptive_lns.base_policy conflict; send one of them",
             400,
         )
+    _enforce_request_ceilings({k: value[k] for k in ("time_limit",) if k in value}, "adaptive_lns.")
     return dict(value)
 
 
@@ -768,7 +835,8 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
                      "resource_limit": "RESOURCE_LIMIT",
                      "validation_failed": "VALIDATION_FAILED", "solver_error": "SOLVER_ERROR",
                      "crash": "SOLVER_ERROR"}.get(exc.kind)
-    return APIError(code, message, status, {"status": result_status} if result_status else {})
+    headers = {"Retry-After": _solver_busy_retry_after()} if exc.kind == "busy" else None
+    return APIError(code, message, status, {"status": result_status} if result_status else {}, headers)
 
 
 def _emit_solve_event(request: Request, **fields: Any) -> None:
@@ -984,8 +1052,11 @@ def production_template(kind: str) -> Response:
 
 
 def _v2_error(code: str, issue: dict, status: int, counts: dict | None = None) -> JSONResponse:
+    # K1 (#361): IMPORT_BUSY uygulama kaynaklıdır (nginx 429'u gövdesizdir/HTML'dir) ve yeniden deneme süresi taşır.
+    headers = {'Retry-After': _import_busy_retry_after()} if code == 'IMPORT_BUSY' else None
     return JSONResponse({'valid': False, 'canonical_problem': None, 'code': code, 'issues': [issue],
-                         'counts': counts or {'machines': 0, 'jobs': 0, 'calendar': 0}}, status_code=status)
+                         'counts': counts or {'machines': 0, 'jobs': 0, 'calendar': 0}}, status_code=status,
+                        headers=headers)
 
 
 @app.get('/v1/business/production/template-v2/{kind}')
@@ -1591,6 +1662,7 @@ def _handle_p2a_error(exc: P2AIngestionError) -> JSONResponse:
             }
         },
         status_code=exc.status,
+        headers={"Retry-After": _import_busy_retry_after()} if exc.code == "IMPORT_BUSY" else None,
     )
 
 
@@ -1663,6 +1735,7 @@ async def _parse_p2a_request(request: Request) -> tuple[Any, dict[str, Any]]:
                     cp_sat_config["num_workers"] = int(form.get("cp_sat_workers"))
                 except ValueError:
                     raise APIError("INVALID_PARAMETER", "cp_sat_workers geçerli bir tamsayı olmalıdır.", 400)
+            _enforce_request_ceilings(cp_sat_config, "", "INVALID_PARAMETER", ("cp_sat_workers", "cp_sat_time_limit"))
             if form.get("cp_sat_seed"):
                 try:
                     cp_sat_config["random_seed"] = int(form.get("cp_sat_seed"))
