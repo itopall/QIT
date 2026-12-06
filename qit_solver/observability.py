@@ -15,7 +15,9 @@ import re
 import shutil
 import sys
 import tempfile
+import threading
 import time
+from collections import deque
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable
 
@@ -130,7 +132,7 @@ READY_CHECK_NAMES = ("solver_config", "solver_spawn", "memory", "disk")
 _spawn_cache: tuple[float, bool] | None = None
 _spawn_lock: asyncio.Lock | None = None
 _spawn_lock_loop: asyncio.AbstractEventLoop | None = None
-_last_ready_state: tuple[str, bool] | None = None
+_last_ready_state: tuple[str, bool, str] | None = None
 
 
 def reset_ready_state() -> None:
@@ -140,6 +142,7 @@ def reset_ready_state() -> None:
     _spawn_lock = None
     _spawn_lock_loop = None
     _last_ready_state = None
+    reset_llm_window()
 
 
 def _read_text(path: str) -> str | None:
@@ -219,6 +222,7 @@ async def _spawn_ok(probe: Callable[[], Awaitable[bool]]) -> bool:
 
 async def readiness(*, probe: Callable[[], Awaitable[bool]],
                     capacity_snapshot: Callable[[], tuple[int, int | None]],
+                    llm_providers: Callable[[], Any] | None = None,
                     cgroup_root: str | None = None, self_cgroup: str | None = None,
                     status_path: str | None = None, disk_path: str | None = None) -> tuple[int, dict[str, Any]]:
     """(HTTP durumu, kimliksiz yanıt gövdesi).
@@ -226,6 +230,8 @@ async def readiness(*, probe: Callable[[], Awaitable[bool]],
     * ``not_ready`` (503): çözücü yapılandırması geçersiz veya alt süreç başlatılamıyor.
     * ``degraded`` (200): bellek (cgroup) ya da disk eşiği aşıldı; hizmet sürüyor.
     * ``ready`` (200): diğer durumlar; kapasite doluysa ``saturated: true`` (hata değil, doluluk bilgisi).
+    * ``llm`` (ayrı alan): ``disabled|ok|degraded``; ``status``u ve ``checks``i **etkilemez** (LLM isteğe bağlıdır,
+      çözücü hazırlığı LLM sağlayıcısına bağlı değildir). Ayrıntı için ``llm_state``.
     Sayısal ayrıntılar yanıta girmez; durum değişince ``ready_state`` olayı olarak günlüğe yazılır.
     """
     active, max_active = capacity_snapshot()
@@ -245,19 +251,108 @@ async def readiness(*, probe: Callable[[], Awaitable[bool]],
         status, code = "degraded", 200
     else:
         status, code = "ready", 200
-    body = {"status": status, "saturated": saturated, "checks": checks}
+    llm = llm_state(llm_providers)
+    body = {"status": status, "saturated": saturated, "checks": checks, "llm": llm}
 
-    _log_state_change(status, saturated, checks, active=active, max_active=max_active,
+    _log_state_change(status, saturated, checks, llm=llm, active=active, max_active=max_active,
                       rss=process_rss_bytes(status_path), cgroup_current=current, cgroup_max=limit, disk_free=free)
     return code, body
 
 
-def _log_state_change(status: str, saturated: bool, checks: dict[str, bool], **detail: Any) -> None:
-    """Durum (veya doygunluk) değişince bir kez, sayısal ayrıntılarla yazar; her yoklamada yazmaz."""
+def _log_state_change(status: str, saturated: bool, checks: dict[str, bool], *, llm: str = "disabled",
+                      **detail: Any) -> None:
+    """Durum, doygunluk veya LLM durumu değişince bir kez, sayısal ayrıntılarla yazar; her yoklamada yazmaz."""
     global _last_ready_state
-    state = (status, saturated)
+    state = (status, saturated, llm)
     if state == _last_ready_state:
         return
     _last_ready_state = state
     rounded = {key: (round(value, 4) if isinstance(value, float) else value) for key, value in detail.items()}
-    emit_event("ready_state", status=status, saturated=saturated, checks=checks, **rounded)
+    emit_event("ready_state", status=status, saturated=saturated, checks=checks, llm=llm, **rounded)
+
+
+# ------------------------------------------------------------------------------
+# LLM sağlayıcısı (isteğe bağlı bağımlılık): /ready'nin ayrı alanı ve ``interpret`` olayı
+# ------------------------------------------------------------------------------
+# LLM, çözücü hazırlığının parçası değildir: sağlayıcı kapalı, yapılandırılmamış veya hatalıyken çözümler
+# (/v1/solve*) etkilenmez, bu yüzden ``llm`` durumu ``status``u ve ``checks``i değiştirmez.
+#   disabled : sunucuda kullanılabilir sağlayıcı yok (anahtar/paket/izin listesi); beklenen durum olabilir.
+#   ok       : sağlayıcı var; son pencerede hata oranı eşiğin altında (veya yeterli örnek yok).
+#   degraded : sağlayıcı var; son LLM_WINDOW_SECONDS içinde en az LLM_MIN_SAMPLES çağrıda hata oranı >= LLM_FAILURE_RATIO.
+# Durum süreç içidir (örnek başına) ve yeniden başlatmada sıfırlanır. Sağlayıcıya /ready'den çağrı YAPILMAZ
+# (maliyet, kota ve veri çıkışı yok); durum yalnız gerçek /v1/interpret çağrılarının sonucundan türetilir.
+LLM_WINDOW_SECONDS = 300.0
+LLM_MIN_SAMPLES = 5
+LLM_FAILURE_RATIO = 0.5
+LLM_PROVIDER_FAILURE_CODES = frozenset({"PROVIDER_FAILURE", "INVALID_PROVIDER_OUTPUT"})
+_LLM_WINDOW_MAX = 256
+
+_llm_lock = threading.Lock()
+_llm_calls: deque[tuple[float, bool]] = deque(maxlen=_LLM_WINDOW_MAX)  # (monotonic, sağlayıcı_hatası)
+
+
+def reset_llm_window() -> None:
+    with _llm_lock:
+        _llm_calls.clear()
+
+
+def record_llm_provider_result(provider_failed: bool) -> None:
+    with _llm_lock:
+        _llm_calls.append((time.monotonic(), bool(provider_failed)))
+
+
+def llm_state(providers: Callable[[], Any] | None) -> str:
+    """``disabled|ok|degraded``; ``providers`` kullanılabilir sağlayıcı listesini döndürür."""
+    try:
+        configured = bool(providers()) if providers is not None else False
+    except Exception:
+        configured = False
+    if not configured:
+        return "disabled"
+    horizon = time.monotonic() - LLM_WINDOW_SECONDS
+    with _llm_lock:
+        recent = [failed for stamp, failed in _llm_calls if stamp >= horizon]
+    if len(recent) >= LLM_MIN_SAMPLES and sum(recent) / len(recent) >= LLM_FAILURE_RATIO:
+        return "degraded"
+    return "ok"
+
+
+def interpret_outcome(exc: BaseException | None) -> tuple[str, int, bool | None]:
+    """(outcome etiketi, HTTP durumu, sağlayıcı hatası mı). ``None`` = istemci hatası, pencereye girmez."""
+    if exc is None:
+        return "ok", 200, False
+    code = getattr(exc, "code", None)
+    if isinstance(exc, asyncio.CancelledError):
+        return "cancelled", 499, None
+    if isinstance(code, str):  # InterpretationFailure
+        status = 502 if code == "PROVIDER_FAILURE" else 422
+        return safe_label(code.lower()), status, code in LLM_PROVIDER_FAILURE_CODES
+    if isinstance(exc, (ValueError, UnicodeDecodeError)):  # DraftError dahil: kullanıcı girdisi
+        return "invalid_request", 400, None
+    return "internal_error", 500, None
+
+
+def record_interpret(*, request_id: str | None, provider: Any, exc: BaseException | None, duration_ms: float,
+                     active: int, max_active: int | None, user: str | None) -> None:
+    """LLM yorumlama çağrısı için tek ``interpret`` olayı yazar ve hata penceresini besler.
+
+    Metin, veri, sağlayıcı yanıtı ve hata iletisi yazılmaz; yalnız etiketler ve sayılar.
+    """
+    try:
+        outcome, status, provider_failed = interpret_outcome(exc)
+        if provider_failed is not None:
+            record_llm_provider_result(provider_failed)
+        emit_event(
+            "interpret",
+            request_id=request_id if valid_request_id(request_id) else None,
+            route="/v1/interpret",
+            provider=safe_label(provider, _SOLVER_PATTERN),
+            outcome=outcome,
+            status=status,
+            duration_ms=round(float(duration_ms), 1),
+            active=int(active),
+            max_active=max_active,
+            user_hash=user_hash(user),
+        )
+    except Exception:  # pragma: no cover - günlükleme asla istek hatası olmaz
+        pass

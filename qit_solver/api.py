@@ -39,7 +39,7 @@ from qit_solver.providers.policy import provider_allowed
 from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
 from qit_solver.http_execution import execute, ExecutionFailure, SolverCapacity, capacity_snapshot, probe_worker_launch
 from qit_solver.observability import (
-    REQUEST_ID_HEADER, configure_event_logging, readiness, solve_event, valid_request_id,
+    REQUEST_ID_HEADER, configure_event_logging, readiness, record_interpret, solve_event, valid_request_id,
 )
 from qit_solver.business.workforce import WorkforceInputError, build_workforce_model
 from qit_solver.business.import_files import ImportError as WorkforceImportError, MAX_FILE_BYTES, import_workforce, template_bytes
@@ -875,7 +875,8 @@ async def ready() -> JSONResponse:
     Kimliksiz gövde yalnız durum ve boolean denetim adlarını taşır; sayısal ayrıntı olay günlüğündedir.
     Her örnek yalnız kendi durumunu bildirir (iki örnekli HA'da örnek başına).
     """
-    code, body = await readiness(probe=probe_worker_launch, capacity_snapshot=capacity_snapshot)
+    code, body = await readiness(probe=probe_worker_launch, capacity_snapshot=capacity_snapshot,
+                                llm_providers=configured_llm_providers)
     return JSONResponse(body, status_code=code, headers={"Cache-Control": "no-store"})
 
 
@@ -1444,8 +1445,18 @@ async def interpret_request(request: Request) -> JSONResponse:
             if not llm_capacity.acquire(_llm_max_active()):
                 raise APIError("LLM_BUSY", "LLM interpretation capacity is busy; retry shortly", 503,
                                headers={"Retry-After": LLM_RETRY_AFTER_SECONDS})
-            payload = await run_in_threadpool(_interpret_llm_slot, body["provider"], body.get("text"),
-                                                body.get("data"), body.get("llm_data_consent", False))
+            started = time.monotonic()
+            failure: BaseException | None = None
+            try:
+                payload = await run_in_threadpool(_interpret_llm_slot, body["provider"], body.get("text"),
+                                                    body.get("data"), body.get("llm_data_consent", False))
+            except BaseException as exc:  # olay günlüğü için kaydedilir, aynen yeniden fırlatılır
+                failure = exc
+                raise
+            finally:
+                record_interpret(request_id=_scope_request_id(request.scope), provider=body["provider"], exc=failure,
+                                 duration_ms=(time.monotonic() - started) * 1000.0, active=llm_capacity.snapshot(),
+                                 max_active=_llm_max_active(), user=(request.scope.get("state") or {}).get(_IDENTITY_STATE_KEY))
         else:
             raise APIError("INTERPRETER_UNAVAILABLE", "Requested interpreter is unavailable", 422)
         return JSONResponse(payload)

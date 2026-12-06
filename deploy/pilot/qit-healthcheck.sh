@@ -13,6 +13,13 @@
 #   - NRestarts artışı                   warning (her artışta bir kez)
 #   - memory.events oom_kill artışı      critical (her artışta bir kez)
 #   - memory.current / memory.max        >= QIT_HC_MEMORY_PCT -> warning
+#   - /ready "llm" alanı                 degraded (sağlayıcı hata oranı yüksek) -> warning; LLM durumu
+#                                        servis hazırlığını (status) etkilemez, "disabled" alarm değildir
+#   Küme (iki örnek, HA)
+#   - hiçbir örnek hizmet vermiyor       critical (ha.down)
+#   - bazı örnekler hizmet vermiyor      QIT_HC_HA_PARTIAL_MINUTES dakika üst üste -> warning (ha.partial);
+#                                        hizmet sürer, yedeklilik kaybı. Sıralı sürüm geçişindeki kısa
+#                                        yeniden başlatma bu eşiğin altında kalır.
 #   Makine
 #   - nginx etkin mi                     critical
 #   - nginx erişim günlüğü (son denetimden beri yeni satırlar):
@@ -20,6 +27,11 @@
 #       401 sayısı >= QIT_HC_401_MAX     warning (kaba kuvvet işareti; kılavuz §4.3)
 #   - disk boş alanı < QIT_HC_DISK_MIN_FREE_PCT    warning (her yol için)
 #   - TLS sertifikası QIT_HC_CERT_MIN_DAYS gün içinde bitiyor / okunamıyor  warning
+#
+# Süre bütçesi: toplam çalışma QIT_HC_DEADLINE saniyede (varsayılan 40; birim TimeoutStartSec=50)
+# biter. Kalan süre azaldığında alarm kanalları (QIT_ALERT_COMMAND/WEBHOOK) atlanır, alarm yalnız journal'a
+# yazılır ve çıkış kodu 1 olur; askıdaki bir kanal çalışmayı öldürüp durum dosyasının yazılmasını
+# engelleyemez. Kanal zaman aşımı kalan süreyle sınırlanır (qit-alert.sh bunu toplam bütçe olarak uygular).
 #
 # Durum alarmı yalnız durum değiştiğinde iletilir (alarm -> bir kez; düzelince "düzeldi" bilgisi);
 # her dakika yinelenmez. Sayaç alarmları (NRestarts, oom_kill) her artışta bir kez iletilir.
@@ -56,8 +68,11 @@ DISK_MIN_FREE_PCT=${QIT_HC_DISK_MIN_FREE_PCT:-10}
 CERT_MIN_DAYS=${QIT_HC_CERT_MIN_DAYS:-14}
 MAX_5XX=${QIT_HC_5XX_MAX:-5}
 MAX_401=${QIT_HC_401_MAX:-20}
+HA_PARTIAL_MINUTES=${QIT_HC_HA_PARTIAL_MINUTES:-2}
+DEADLINE=${QIT_HC_DEADLINE:-40}
+ALERT_MIN_SECONDS=3
 
-for var in HEALTH_FAILS HTTP_TIMEOUT SATURATED_MINUTES MEMORY_PCT DISK_MIN_FREE_PCT CERT_MIN_DAYS MAX_5XX MAX_401; do
+for var in HEALTH_FAILS HTTP_TIMEOUT SATURATED_MINUTES MEMORY_PCT DISK_MIN_FREE_PCT CERT_MIN_DAYS MAX_5XX MAX_401 HA_PARTIAL_MINUTES DEADLINE; do
     if [[ ! "${!var}" =~ ^[0-9]{1,9}$ ]]; then
         echo "<3>qit-healthcheck: $var tamsayı olmalı" >&2
         exit 2
@@ -80,10 +95,23 @@ fi
 
 failures=0
 alarms=0
+deferred=0
+serving=0
+total=0
 
 notify() { # önem anahtar ileti
     alarms=$((alarms + 1))
-    "$ALERT" "$1" "$2" "$3" || failures=$((failures + 1))
+    local remaining=$((DEADLINE - SECONDS)) channel_timeout=${QIT_ALERT_TIMEOUT:-15}
+    [[ "$channel_timeout" =~ ^[0-9]{1,3}$ ]] || channel_timeout=15
+    if (( remaining < ALERT_MIN_SECONDS )); then
+        # Süre bitti: yalnız journal (kanal yok); çalışma durum dosyasını yazabilsin.
+        deferred=$((deferred + 1))
+        failures=$((failures + 1))
+        QIT_ALERT_COMMAND= QIT_ALERT_WEBHOOK_URL= "$ALERT" "$1" "$2" "$3" || true
+        return 0
+    fi
+    (( channel_timeout > remaining )) && channel_timeout=$remaining
+    QIT_ALERT_TIMEOUT=$channel_timeout "$ALERT" "$1" "$2" "$3" || failures=$((failures + 1))
 }
 
 raise() { # anahtar önem ileti — yalnız ok -> alarm geçişinde iletir
@@ -106,6 +134,7 @@ is_uint() { [[ "${1:-}" =~ ^[0-9]+$ ]]; }
 check_instance() {
     local i=$1 unit="qit-pilot@$1.service"
     local active="" nrestarts="" cgroup="" line
+    total=$((total + 1))
 
     while IFS= read -r line; do
         case "$line" in
@@ -174,6 +203,9 @@ check_instance() {
         --unix-socket "$sock" -H "Host: $HOST_HEADER" "http://localhost/ready" 2>/dev/null) || true
     ready_code=${body##*$'\n'}
     status=$(printf '%s' "$body" | grep -o '"status": *"[a-z_]*"' | head -n1 | sed 's/.*"\([a-z_]*\)"$/\1/')
+    if [[ "$ready_code" == 200 && "$status" != not_ready ]]; then
+        serving=$((serving + 1))
+    fi
     if [[ "$ready_code" != 200 || "$status" == not_ready ]]; then
         raise "ready.$i" critical "$unit /ready hazır değil (kod ${ready_code:-yok}, durum ${status:-bilinmiyor})"
     else
@@ -184,6 +216,14 @@ check_instance() {
     elif [[ "$ready_code" == 200 ]]; then
         clear_alarm "degraded.$i" "$unit /ready $status"
     fi
+    # LLM (isteğe bağlı bağımlılık): yalnız uyarı; servis hazırlığına (status) karışmaz.
+    local llm
+    llm=$(printf '%s' "$body" | grep -o '"llm": *"[a-z]*"' | head -n1 | sed 's/.*"\([a-z]*\)"$/\1/')
+    if [[ "$llm" == degraded ]]; then
+        raise "llm.$i" warning "$unit LLM sağlayıcısı degraded (son dakikalarda yüksek hata oranı; ayrıntı: olay günlüğünde event=interpret). Çözümler etkilenmez"
+    elif [[ "$ready_code" == 200 ]]; then
+        clear_alarm "llm.$i" "$unit LLM durumu ${llm:-bilinmiyor}"
+    fi
     if printf '%s' "$body" | grep -q '"saturated": *true'; then
         local sat=$(( ${S[saturated.$i]:-0} + 1 ))
         S[saturated.$i]=$sat
@@ -193,6 +233,28 @@ check_instance() {
     else
         S[saturated.$i]=0
         clear_alarm "saturated.$i" "$unit doygun değil"
+    fi
+}
+
+# --- Küme (HA): kaç örnek hizmet veriyor ---------------------------------------------
+# Örnek alarmları (health.*, ready.*, unit.*) tek örneğin durumunu bildirir; bu özet "hizmet sürüyor mu"
+# sorusunu yanıtlar: biri düşse diğeri hizmet verir (nginx pasif denetimle düşen örneği atlar).
+check_ha() {
+    (( total >= 1 )) || return 0
+    if (( serving == 0 )); then
+        raise ha.down critical "hiçbir örnek hizmet vermiyor (0/$total hazır): kesinti"
+    else
+        clear_alarm ha.down "$serving/$total örnek hazır"
+    fi
+    if (( serving > 0 && serving < total )); then
+        local n=$(( ${S[ha_partial]:-0} + 1 ))
+        S[ha_partial]=$n
+        if (( n >= HA_PARTIAL_MINUTES )); then
+            raise ha.partial warning "yedeklilik kayıp: $serving/$total örnek hazır, $n dakikadır (hizmet sürüyor; kalan örnek tüm yükü taşıyor)"
+        fi
+    else
+        S[ha_partial]=0
+        clear_alarm ha.partial "$serving/$total örnek hazır"
     fi
 }
 
@@ -279,6 +341,7 @@ check_nginx() {
 for i in $INSTANCES; do
     check_instance "$i"
 done
+check_ha
 check_nginx
 check_access_log
 check_disk
@@ -293,5 +356,5 @@ if ! mkdir -p "$STATE_DIR" || ! {
     failures=$((failures + 1))
 fi
 
-echo "<6>qit-healthcheck: tamamlandı (örnekler: $INSTANCES; iletilen alarm/bilgi: $alarms; hata: $failures)"
+echo "<6>qit-healthcheck: tamamlandı (örnekler: $INSTANCES; hazır: $serving/$total; iletilen alarm/bilgi: $alarms; kanal teslimi atlanan: $deferred; hata: $failures; süre: ${SECONDS} sn)"
 (( failures == 0 ))
