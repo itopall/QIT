@@ -20,7 +20,7 @@ from qit_solver.subprocess_env import child_environment
 @dataclass(frozen=True)
 class ExecutionConfig:
     timeout_seconds: float = 30.0
-    max_timeout_seconds: float = 120.0
+    max_timeout_seconds: float = 40.0
     memory_mb: int = 512
     max_active: int = 2
     # #408: örnek başına çözüm kuyruğu. queue_max=0 kuyruğu kapatır (kapasite doluysa anında 503).
@@ -30,24 +30,28 @@ class ExecutionConfig:
     @classmethod
     def from_environment(cls) -> "ExecutionConfig":
         config = cls(float(os.getenv("QIT_HTTP_SOLVER_TIMEOUT_SECONDS", "30")),
-                     float(os.getenv("QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS", "120")),
+                     float(os.getenv("QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS", "40")),
                      int(os.getenv("QIT_HTTP_SOLVER_MEMORY_MB", "512")),
                      int(os.getenv("QIT_HTTP_SOLVER_MAX_ACTIVE", "2")),
                      int(os.getenv("QIT_HTTP_SOLVER_QUEUE_MAX", "5")),
                      float(os.getenv("QIT_HTTP_SOLVER_QUEUE_WAIT_SECONDS", "60")))
         if (not 0 < config.timeout_seconds <= config.max_timeout_seconds or
-                not 0 < config.max_timeout_seconds <= 120 or config.memory_mb < 128 or config.max_active < 1 or
+                not 0 < config.max_timeout_seconds <= MAX_TIMEOUT_LIMIT_SECONDS or config.memory_mb < 128 or config.max_active < 1 or
                 not 0 <= config.queue_max <= QUEUE_MAX_LIMIT or
                 not 0 < config.queue_wait_seconds <= QUEUE_WAIT_LIMIT_SECONDS):
             raise ValueError("Invalid HTTP solver execution configuration")
         return config
 
 
-# Kuyruk değerlerinin üst sınırları. nginx proxy_read_timeout (200 s), izin verilen en uzun bekleme ile çözüm
-# tavanının toplamından (75 + 120 = 195 s) büyük olmalıdır; aksi hâlde nginx 504 üretir ve max_fails=1 örneği
-# devre dışı bırakır (bkz. deploy/pilot/nginx-qit-pilot.conf). Bekleme tavanını artırmak nginx'i de değiştirir.
+# Kuyruk ve çözüm süresi değerlerinin üst sınırları. nginx proxy_read_timeout (120 s), izin verilen en uzun
+# bekleme ile çözüm süresi sert tavanının toplamından (75 + 40 = 115 s) büyük olmalıdır; aksi hâlde nginx 504
+# üretir ve max_fails=1 örneği devre dışı bırakır (bkz. deploy/pilot/nginx-qit-pilot.conf). Bu iki tavandan
+# birini artırmak nginx'i de değiştirir.
 QUEUE_MAX_LIMIT = 50
 QUEUE_WAIT_LIMIT_SECONDS = 75.0
+# #412: QIT_HTTP_SOLVER_TIMEOUT_SECONDS'ın (varsayılan 30 s) yapılandırmayla çıkarılabileceği sert üst sınır
+# (sahip kararı 40 s; önceki değer 120 s). İstemci bu süreyi isteyemez; istek time_limit tavanı ayrıdır.
+MAX_TIMEOUT_LIMIT_SECONDS = 40.0
 
 
 class ExecutionFailure(Exception):

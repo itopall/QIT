@@ -122,9 +122,10 @@ def test_time_limit_ceiling_defaults_to_execution_timeout(client):
 
 
 def test_time_limit_ceiling_follows_execution_timeout_env(client, monkeypatch):
-    monkeypatch.setenv("QIT_HTTP_SOLVER_TIMEOUT_SECONDS", "60")
-    assert _post_cp_sat(client, {"time_limit": 61}).status_code == 400
-    assert api._max_request_time_limit() == 60.0
+    # #412: yürütme süresi en çok 40 s'ye çıkarılabilir; tavanın altındaki bir değerle denenir.
+    monkeypatch.setenv("QIT_HTTP_SOLVER_TIMEOUT_SECONDS", "35")
+    assert _post_cp_sat(client, {"time_limit": 36}).status_code == 400
+    assert api._max_request_time_limit() == 35.0
 
 
 def test_time_limit_explicit_ceiling_overrides_execution_timeout(monkeypatch):

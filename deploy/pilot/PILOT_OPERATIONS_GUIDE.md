@@ -186,7 +186,7 @@ QIT_HTTP_SOLVER_MAX_ACTIVE=2
 QIT_HTTP_SOLVER_QUEUE_MAX=5
 QIT_HTTP_SOLVER_QUEUE_WAIT_SECONDS=60
 QIT_HTTP_SOLVER_TIMEOUT_SECONDS=30.0
-QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS=120.0
+QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS=40.0
 QIT_HTTP_SOLVER_MEMORY_MB=512
 PYTHONUNBUFFERED=1
 QIT_SECURE_COOKIES=1
@@ -257,7 +257,7 @@ Bu ayarlar `daemon-reload` ve servis yeniden başlatması sonrası geçerli olur
 #### 5.2.2 İki Örnek: Çalışma Dizini, Kaynak Bütçesi ve Yönlendirme
 - **Çalışma dizini örnek başınadır:** `RuntimeDirectory=qit/%i` her örneğe `/run/qit/a` veya `/run/qit/b` dizinini (`0750 qit:www-data`) açar. systemd bir örnek durunca yalnız onun dizinini siler; ortak üst dizin `/run/qit` (root, `0755`) kalır. Tek paylaşılan `RuntimeDirectory=qit` olsaydı ilk duran örnek iki soketi birden silerdi.
 - **Kaynak bütçesi örnek başınadır** (#361 bellek notu): (`QIT_HTTP_SOLVER_MAX_ACTIVE` 2 + 2 içe aktarma alt süreci) × 512 MiB + 512 MiB ana süreç payı = `MemoryMax=2560M`; `MemoryHigh=2G`; `TasksMax=96` [V, K4'te `pids.peak` ile doğrulanır]. İki örnek toplamı: `MemoryMax` 5 GiB, `MemoryHigh` 4 GiB.
-- **Eşzamanlılık örnek başınadır:** `QIT_HTTP_SOLVER_MAX_ACTIVE=2`, toplam 4. Küresel koordinatör yoktur; bir örnek doluyken diğeri boş olabilir. Dolu örnekte çözüm isteği bağlantı açıkken sırada bekler (#408: örnek başına en çok `QIT_HTTP_SOLVER_QUEUE_MAX=5` bekleyen, en çok `QIT_HTTP_SOLVER_QUEUE_WAIT_SECONDS=60` s; uygulama tavanı 75 s). Sıra doluysa veya bekleme dolarsa kullanıcı `503 solver_busy` alır (`details.reason`: `queue_full` / `queue_timeout`). `503` başka örneğe aktarılmaz (kullanıcı oturumunu kaybederdi). Kimlik modunda kullanıcı başına aynı anda bir çözüm çalışır veya bekler; ikincisi `409 solve_in_progress` alır. Kuyruk süreç içindedir: örnek çökerse sıradaki istekler kaybolur (oturum kaybı kabulüyle aynı). nginx `proxy_read_timeout 200s`, en uzun bekleme + çözücü tavanını (75 + 120 s) kapsar; bekleme tavanı artırılırsa nginx de artırılmalıdır. Olay günlüğündeki `solve` satırı `queue_outcome` ve `queue_wait_ms` taşır; `/ready` gövdesindeki `queue_full: true` sıranın da dolu olduğunu gösterir.
+- **Eşzamanlılık örnek başınadır:** `QIT_HTTP_SOLVER_MAX_ACTIVE=2`, toplam 4. Küresel koordinatör yoktur; bir örnek doluyken diğeri boş olabilir. Dolu örnekte çözüm isteği bağlantı açıkken sırada bekler (#408: örnek başına en çok `QIT_HTTP_SOLVER_QUEUE_MAX=5` bekleyen, en çok `QIT_HTTP_SOLVER_QUEUE_WAIT_SECONDS=60` s; uygulama tavanı 75 s). Sıra doluysa veya bekleme dolarsa kullanıcı `503 solver_busy` alır (`details.reason`: `queue_full` / `queue_timeout`). `503` başka örneğe aktarılmaz (kullanıcı oturumunu kaybederdi). Kimlik modunda kullanıcı başına aynı anda bir çözüm çalışır veya bekler; ikincisi `409 solve_in_progress` alır. Kuyruk süreç içindedir: örnek çökerse sıradaki istekler kaybolur (oturum kaybı kabulüyle aynı). nginx `proxy_read_timeout 120s`, en uzun bekleme + çözücü sert tavanını (75 + 40 s, #412) kapsar; bekleme veya çözüm tavanı artırılırsa nginx de artırılmalıdır. Olay günlüğündeki `solve` satırı `queue_outcome` ve `queue_wait_ms` taşır; `/ready` gövdesindeki `queue_full: true` sıranın da dolu olduğunu gösterir.
 - **Yapışkan yönlendirme:** Nginx `hash $remote_user consistent` her Basic Auth kullanıcısını aynı örneğe bağlar. v2 oturum deposu ve çerez imza anahtarı örnek başına olduğu için kullanıcının her isteği aynı örneğe gitmelidir.
 
 #### 5.2.3 Bir Örneğin Düşmesi (RTO ≤ 30 sn)
@@ -267,7 +267,7 @@ Sahip kararı: süreç arızasında RTO ≤ 30 sn; çöken örnekteki açık otu
 2. Çöken örneğin kullanıcısının bir sonraki isteği Nginx'te bağlantı hatası alır (`proxy_next_upstream error timeout`); Nginx isteği **aynı istek içinde** diğer örneğe iletir ve çöken örneği `fail_timeout=10s` boyunca devre dışı bırakır (`max_fails=1`). Bağlantı kurulamadığı için istek henüz iletilmemiştir; POST da güvenle aktarılır. Nginx tarafında kesinti ~0 sn'dir.
 3. Aktarılan kullanıcının çerezi yeni örnekte geçersizdir: yeni oturum açılır, önceki önizleme/onay kayıtları kaybolur (kabul edilen kayıp).
 4. systemd çöken örneği `RestartSec=5s` sonra yeniden başlatır. `fail_timeout` dolunca Nginx örneği tek istekle yeniden dener; örnek ayaktaysa o örneğe bağlı kullanıcılar **geri döner** ve diğer örnekte açtıkları oturumlar da kaybolur. Geri dönüş pasiftir; elle bir işlem gerekmez.
-5. Örnek askıda kalırsa (süreç canlı ama yanıt yok) Nginx bunu ancak `proxy_read_timeout 200s` sonunda fark eder; bu durumda RTO hedefi karşılanmaz. Dakikalık sağlık denetimi (Bölüm 11) askıdaki örneği `/health` 3 ardışık zaman aşımıyla (~3 dk) alarmlar; nginx yönlendirmesini değiştirmez (elle müdahale: o örneği yeniden başlatın).
+5. Örnek askıda kalırsa (süreç canlı ama yanıt yok) Nginx bunu ancak `proxy_read_timeout 120s` sonunda fark eder; bu durumda RTO hedefi karşılanmaz. Dakikalık sağlık denetimi (Bölüm 11) askıdaki örneği `/health` 3 ardışık zaman aşımıyla (~3 dk) alarmlar; nginx yönlendirmesini değiştirmez (elle müdahale: o örneği yeniden başlatın).
 
 Bir örneği bakım için elle durdurmak diğerini etkilemez; durdurulan örneğin kullanıcıları ilk isteklerinde diğer örneğe aktarılır:
 

@@ -181,7 +181,7 @@ def test_pilot_localhost_env_example_integrity():
     assert "QIT_TRUST_PROXY_HEADERS=1" in content
     assert "QIT_HTTP_SOLVER_MAX_ACTIVE=2" in content
     assert "QIT_HTTP_SOLVER_TIMEOUT_SECONDS=30.0" in content
-    assert "QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS=120.0" in content
+    assert "QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS=40.0" in content
     assert "QIT_HTTP_SOLVER_MEMORY_MB=512" in content
 
 
