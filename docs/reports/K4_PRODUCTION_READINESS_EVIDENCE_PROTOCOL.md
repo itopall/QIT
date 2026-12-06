@@ -31,6 +31,8 @@
 
 Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
 
+**Onay kaydı kuralı notu (6 Aralık 2026):** Bu tablodaki "sahibin kendi kaydı bekleniyor" ifadeleri 4 Aralık durumunu gösterir. K6 §8 S2 kuralı #369 yorumu 7460372143 ile değişti: sohbette açık talimatla koordinatör Claude oturumunun gönderdiği ve bunu belirten birinci tekil şahıs onay yorumu sahibin onayı sayılır; üçüncü kişi diliyle aktarım sayılmaz (`K6_PRODUCTION_APPROVAL_PREPARATION.md` §8 S2). D6–D14 için ayrı onay yorumu hâlâ bekleniyor; #357 yorumu 7460338782 yalnız K1 kararları ve WireGuard erişimini kapsar.
+
 ## 1. İddia
 
 **İddia tipi:** işletim kapasitesi (mühendislik kapısı). İstatistiksel çıkarım veya algoritma karşılaştırması değildir.
