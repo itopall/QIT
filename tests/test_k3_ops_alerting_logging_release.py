@@ -237,9 +237,10 @@ def test_nginx_template_with_k4_snippet_passes_syntax_check(nginx_bin, short_tmp
     text = text.replace("/etc/ssl/private/qit-pilot.key", str(d / "k.key"))
     text = text.replace("/var/log/nginx/qit/", f"{d}/")
     text = text.replace("/etc/nginx/snippets/", f"{snippets}/")
-    text = text.replace("listen 80;", f"listen 127.0.0.1:{_free_port()};").replace("listen [::]:80;", "")
-    text = text.replace("listen 443 ssl http2;", f"listen 127.0.0.1:{_free_port()} ssl http2;")
-    text = text.replace("listen [::]:443 ssl http2;", "")
+    # #409: şablon yalnız WireGuard tünel adresini dinler; test makinesinde o adres yok, geri döngüye çevrilir.
+    text = text.replace("listen 10.80.0.1:80;", f"listen 127.0.0.1:{_free_port()};")
+    text = text.replace("listen 10.80.0.1:443 ssl http2;", f"listen 127.0.0.1:{_free_port()} ssl http2;")
+    assert "10.80.0.1:" not in text
     (d / "site.conf").write_text(text, encoding="utf-8")
     conf = _main_conf(d, f"include {d}/site.conf;")
     result = subprocess.run([nginx_bin, "-t", "-p", str(d), "-c", str(conf)], capture_output=True, text=True, timeout=60)
@@ -617,6 +618,32 @@ def test_healthcheck_fails_when_alert_cannot_be_delivered(health):
 
 def test_healthcheck_rejects_non_numeric_threshold(health):
     assert health.run(QIT_HC_MEMORY_PCT="80;id")[0].returncode == 2
+
+
+def _wg_flags(health, value):
+    d = health.root / "sys/class/net/wg0"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "flags").write_text(f"{value}\n", encoding="utf-8")
+
+
+def test_healthcheck_wireguard_missing_or_down_is_critical_then_recovers(health):
+    """#409: QIT_HC_WG_INTERFACE tanımlıysa arayüz yok/kapalı critical; açılınca düzeldi bilgisi."""
+    _, alerts = health.run(QIT_HC_WG_INTERFACE="wg0")
+    assert _keys(alerts) == [("critical", "wireguard")] and "yok" in alerts[0][2]
+    _wg_flags(health, "0x1090")  # IFF_UP biti yok
+    assert health.run(QIT_HC_WG_INTERFACE="wg0")[1] == []  # alarm zaten açık; yinelenmez
+    _wg_flags(health, "0x91")
+    result, alerts = health.run(QIT_HC_WG_INTERFACE="wg0")
+    assert result.returncode == 0 and _keys(alerts) == [("info", "wireguard")]
+    _wg_flags(health, "0x90")
+    _, alerts = health.run(QIT_HC_WG_INTERFACE="wg0")
+    assert _keys(alerts) == [("critical", "wireguard")] and "kapalı" in alerts[0][2]
+
+
+def test_healthcheck_wireguard_unset_is_not_checked_and_bad_name_rejected(health):
+    assert health.run()[1] == []  # varsayılan boş: localhost profili ve mevcut kurulumlar etkilenmez
+    assert health.run(QIT_HC_WG_INTERFACE="wg0;id")[0].returncode == 2
+    assert health.run(QIT_HC_WG_INTERFACE="../../etc")[0].returncode == 2
 
 
 # ==============================================================================

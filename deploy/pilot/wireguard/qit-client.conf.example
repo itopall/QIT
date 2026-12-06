@@ -1,0 +1,27 @@
+# ==============================================================================
+# QIT Solver — kullanıcı WireGuard istemci şablonu (#409)
+# ==============================================================================
+# Kullanıcı kurulum belgesi: docs/wireguard_client_setup_tr.md
+# Bu dosya kullanıcının KENDİ cihazında oluşturulur. Özel anahtar cihazda üretilir ve cihazdan çıkmaz;
+# yöneticiye yalnız genel anahtar gönderilir ve telefonla teyit edilir (sahip kararı, #409 yorumu 7461360184; Kılavuz Bölüm 13.3).
+#
+# Bölünmüş tünel: AllowedIPs yalnız sunucunun tünel adresidir. Kullanıcının diğer internet trafiği tünelden
+# geçmez; sunucu yönlendirme yapmaz. DNS satırı yoktur: pilot.example.internal adı istemcinin hosts dosyasına
+# sunucunun tünel adresiyle yazılır (TLS sertifikası bu adla eşleşir).
+# <...> değerleri yer tutucudur.
+# ==============================================================================
+
+[Interface]
+# Cihazda üretilen özel anahtar (Windows/macOS uygulaması "Boş tünel ekle" ile kendisi üretir)
+PrivateKey = <KULLANICI_OZEL_ANAHTARI>
+# Yöneticinin bu kullanıcıya ayırdığı sabit tünel adresi
+Address = 10.80.0.10/32
+
+[Peer]
+# Sunucunun genel anahtarı (yönetici iletir; gizli değildir, ama doğruluğu ayrı kanaldan teyit edilir)
+PublicKey = <SUNUCU_GENEL_ANAHTARI>
+# Kiralık sunucunun genel adresi veya DNS adı ve WireGuard UDP portu
+Endpoint = <SUNUCU_GENEL_ADRESI>:51820
+AllowedIPs = 10.80.0.1/32
+# NAT arkasındaki istemcilerde bağlantıyı açık tutar
+PersistentKeepalive = 25

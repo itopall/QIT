@@ -343,6 +343,48 @@
    "scope": "K5a",
    "status": "K3 sonrası",
    "note": "kanıt testi: systemd birim sertleştirme"
+  },
+  {
+   "id": "P49",
+   "path": "deploy/pilot/wireguard/wg0.conf.example",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "yeni #409: sunucu WireGuard arayüzü şablonu (T-13)"
+  },
+  {
+   "id": "P50",
+   "path": "deploy/pilot/wireguard/qit-client.conf.example",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "yeni #409: kullanıcı istemci şablonu (bölünmüş tünel)"
+  },
+  {
+   "id": "P51",
+   "path": "deploy/pilot/nftables-qit-wireguard.conf",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "yeni #409: güvenlik duvarı; dışarıya yalnız UDP 51820 ve TCP 22 (S1, T-13)"
+  },
+  {
+   "id": "P52",
+   "path": "deploy/pilot/nginx-after-wireguard.conf",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "yeni #409: nginx wg0'dan sonra başlar (fail-closed)"
+  },
+  {
+   "id": "P53",
+   "path": "docs/wireguard_client_setup_tr.md",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "yeni #409: kullanıcı kurulum belgesi"
+  },
+  {
+   "id": "P54",
+   "path": "tests/test_409_wireguard_access.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "kanıt testi: #409 statik şablon denetimleri"
   }
  ]
 }

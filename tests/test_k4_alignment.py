@@ -282,7 +282,8 @@ def snaps(sc, **per_instance):
 
 S0_RECS = [rec("S0", "unauth", 401, 1), rec("S0", "auth", 200, 2), rec("S0", "bad_origin", 400, 3)]
 S0_EVENTS = [{"scenario": "S0", "kind": "nginx_t_ok", "value": True},
-             {"scenario": "S0", "kind": "port_8000_external_closed", "value": True}]
+             {"scenario": "S0", "kind": "port_8000_external_closed", "value": True},
+             {"scenario": "S0", "kind": "outside_wireguard_tcp_closed", "value": True}]
 
 
 def verdict(res, sc):

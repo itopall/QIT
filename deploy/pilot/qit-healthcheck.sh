@@ -22,6 +22,9 @@
 #                                        yeniden başlatma bu eşiğin altında kalır.
 #   Makine
 #   - nginx etkin mi                     critical
+#   - WireGuard arayüzü (#409)            QIT_HC_WG_INTERFACE tanımlıysa: arayüz yok veya kapalı -> critical
+#                                        (kullanıcılar sunucuya yalnız bu tünelden ulaşır). Boşsa denetlenmez
+#                                        (localhost profili); pilot healthcheck.env.example'da wg0.
 #   - nginx erişim günlüğü (son denetimden beri yeni satırlar):
 #       5xx sayısı >= QIT_HC_5XX_MAX     warning
 #       401 sayısı >= QIT_HC_401_MAX     warning (kaba kuvvet işareti; kılavuz §4.3)
@@ -59,6 +62,7 @@ DISK_PATHS=${QIT_HC_DISK_PATHS:-"$FS_ROOT/ $FS_ROOT/var/log $FS_ROOT/opt/qit"}
 ALERT=${QIT_ALERT_SCRIPT:-/usr/local/lib/qit/qit-alert.sh}
 CHECK_NGINX=${QIT_HC_CHECK_NGINX:-1}
 HOST_HEADER=${QIT_HC_HOST:-localhost}
+WG_INTERFACE=${QIT_HC_WG_INTERFACE:-}
 
 HEALTH_FAILS=${QIT_HC_HEALTH_FAILS:-3}
 HTTP_TIMEOUT=${QIT_HC_HTTP_TIMEOUT:-5}
@@ -78,6 +82,10 @@ for var in HEALTH_FAILS HTTP_TIMEOUT SATURATED_MINUTES MEMORY_PCT DISK_MIN_FREE_
         exit 2
     fi
 done
+if [[ -n "$WG_INTERFACE" && ! "$WG_INTERFACE" =~ ^[A-Za-z0-9_.-]{1,15}$ ]]; then
+    echo "<3>qit-healthcheck: geçersiz WireGuard arayüz adı" >&2
+    exit 2
+fi
 for i in $INSTANCES; do
     if [[ ! "$i" =~ ^[a-z0-9]{1,16}$ ]]; then
         echo "<3>qit-healthcheck: geçersiz örnek adı" >&2
@@ -338,11 +346,27 @@ check_nginx() {
     fi
 }
 
+# WireGuard arayüzü (#409): sysfs flags'te IFF_UP (0x1) biti. Arayüz yoksa veya kapalıysa kullanıcılar
+# sunucuya ulaşamaz (nginx yalnız tünel adresini dinler) -> critical.
+check_wireguard() {
+    [[ -n "$WG_INTERFACE" ]] || return 0
+    local flags_file="$FS_ROOT/sys/class/net/$WG_INTERFACE/flags" flags
+    flags=$(cat "$flags_file" 2>/dev/null)
+    if [[ ! "$flags" =~ ^0x[0-9a-fA-F]{1,8}$ ]]; then
+        raise wireguard critical "WireGuard arayüzü $WG_INTERFACE yok veya okunamıyor"
+    elif (( (flags & 0x1) == 0 )); then
+        raise wireguard critical "WireGuard arayüzü $WG_INTERFACE kapalı (down)"
+    else
+        clear_alarm wireguard "WireGuard arayüzü $WG_INTERFACE etkin"
+    fi
+}
+
 for i in $INSTANCES; do
     check_instance "$i"
 done
 check_ha
 check_nginx
+check_wireguard
 check_access_log
 check_disk
 check_cert

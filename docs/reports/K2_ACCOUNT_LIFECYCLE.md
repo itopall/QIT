@@ -19,7 +19,7 @@ Durum etiketleri: **Uygulandı** (kodda/şablonda var, dosya:satır verilmiş) �
 
 ## 1. Hesap modeli (özet)
 
-Kimliği **nginx Basic Auth** (htpasswd dosyası) doğrular; uygulama parola görmez. nginx kullanıcı adını `X-QIT-User` ile iletir; `QIT_IDENTITY_MODE=proxy` iken uygulama başlığı yalnız Unix soketinden gelen, tek ve `^[a-z0-9._-]{1,64}$` kalıbına uyan isteklerde kabul eder, aksi halde 401/400 (**Uygulandı**, `api.py:428-446`). Uygulamada kullanıcı tablosu, rol veya hesap kaydı **yoktur**; hesap = htpasswd satırı.
+**Ağ erişimi (#409, sahip kararı 6 Aralık 2026):** üretimde kullanıcı sunucuya yalnız sunucunun WireGuard tüneliyle ulaşır; her kullanıcı bir WireGuard eşidir (kendi anahtar çifti, sabit `/32` tünel adresi). Hesap = WireGuard eşi + htpasswd satırı; ikisi aynı işlemle açılır ve kapatılır (Kılavuz Bölüm 13). Kimliği **nginx Basic Auth** (htpasswd dosyası) doğrular; uygulama parola görmez. nginx kullanıcı adını `X-QIT-User` ile iletir; `QIT_IDENTITY_MODE=proxy` iken uygulama başlığı yalnız Unix soketinden gelen, tek ve `^[a-z0-9._-]{1,64}$` kalıbına uyan isteklerde kabul eder, aksi halde 401/400 (**Uygulandı**, `api.py:428-446`). Uygulamada kullanıcı tablosu, rol veya hesap kaydı **yoktur**; hesap = htpasswd satırı.
 
 ## 2. Açılış
 
@@ -28,8 +28,10 @@ Kimliği **nginx Basic Auth** (htpasswd dosyası) doğrular; uygulama parola gö
 | Parola üretimi | Belgeli, elle | Yönetici üretir, ≥ 12 karakter, `htpasswd -B -C 10` (sahip kararı; `-C 12` hız sınırını etkisiz kıldığı için bırakıldı; Kılavuz §4.2–4.3) |
 | Kullanıcı adı kalıbı | **Uygulandı** | Kalıp dışı ad `400 IDENTITY_INVALID` |
 | Parolanın iletimi | Belgeli, elle | Güvenli kanaldan bir kez; düz metin saklanmaz |
+| WireGuard eşi ve tünel adresi (#409) | Belgeli, elle | Kılavuz §13.3: sıradaki boş adres (`.10–.199`, iptal edilen adres yeniden kullanılmaz), eş `wg0.conf`'a eklenir ve `wg syncconf` ile canlı uygulanır. Kullanıcı ad ↔ adres eşlemesi kişisel veridir (`wg0.conf` `0600 root:root`). Sunucuda koşulmadı |
+| WireGuard anahtar dağıtımı | Belgeli, elle (sahip kararı 6 Aralık 2026, #409 yorumu 7461360184) | Kullanıcı anahtar çiftini kendi cihazında üretir, yöneticiye yalnız genel anahtarı gönderir; yönetici eklemeden önce genel anahtarı telefonla (ilk/son 6 karakter) teyit eder. Özel anahtar hiçbir kanaldan geçmez, sunucuda/yedekte kopyası yoktur; yönetici anahtar üretmez, QR/e-posta ile dağıtmaz. Kullanıcı belgesi: `docs/wireguard_client_setup_tr.md` |
 | Açılış bildirimi | Taslak | `K2_ACCOUNT_OPENING_NOTICE_DRAFT.md`; yayımlanması ve kullanıcıya verilmesi **Karar bekliyor** (yer tutucular) |
-| Açılış kaydı | **Yapılmadı** | Kılavuz kayıt tutulmasını söyler (tarih, açan, kullanıcı) ama kayıt biçimi/yeri yok. Önerilen alanlar: kullanıcı adı, açılış tarihi, açan, onaylayan, bildirim sürümü ve verilme tarihi, iptal tarihi ve iptal eden. `[KARAR: kayıt yeri (yalnız yönetici erişimli; depoda değil) ve saklama süresi]` |
+| Açılış kaydı | **Yapılmadı** | Kılavuz kayıt tutulmasını söyler (tarih, açan, kullanıcı) ama kayıt biçimi/yeri yok. Önerilen alanlar: kullanıcı adı, WireGuard tünel adresi ve genel anahtar parmak izi (#409), açılış tarihi, açan, onaylayan, bildirim sürümü ve verilme tarihi, iptal tarihi ve iptal eden. `[KARAR: kayıt yeri (yalnız yönetici erişimli; depoda değil) ve saklama süresi]` |
 | Açma onayı ve periyodik gözden geçirme | **Yapılmadı** | Issue'nun "açma onayı kaydı, periyodik gözden geçirme" maddesi için sahip kararı yok: `[KARAR: kim onaylar, gözden geçirme sıklığı]` |
 
 ## 3. Yetki
@@ -65,14 +67,16 @@ Kimliği **nginx Basic Auth** (htpasswd dosyası) doğrular; uygulama parola gö
 
 ## 6. Kapatma (iptal)
 
-**Belgeli, elle (Kılavuz §7; sahip kararı 4 Aralık 2026).**
+**Belgeli, elle (Kılavuz §7 ve §13.4; sahip kararı 4 Aralık 2026; WireGuard adımı #409).**
 
+0. **Önce WireGuard eşi kaldırılır:** `sudo wg set wg0 peer '<genel anahtar>' remove`, sonra blok `wg0.conf`'tan silinir ve `wg syncconf` uygulanır. Tünel ilk pakette kapanır; kullanıcı sunucuya hiçbir yoldan ulaşamaz. Tünel adresi boş bırakılır, yeniden verilmez. Sunucuda koşulmadı.
 1. `sudo htpasswd -D /etc/nginx/qit_pilot.htpasswd <kullanıcı>`
 2. `sudo nginx -t && sudo nginx -s reload` (servis yeniden başlatılmaz).
 3. Sonraki istek nginx'te `401`. Bellekteki kayıtlar kullanıcı+oturum anahtarlı olduğundan kimse erişemez ve en geç **1800 sn**'de düşer.
 4. Kullanıcı adı yeniden kullanılmaz. Parola sızıntısı şüphesinde de aynı prosedür; kişiye yeni ad açılır.
 5. İptal tarihi, iptal eden ve ad kayda yazılır (kayıt yeri için bkz. §2 **Karar bekliyor**).
-6. Yedekten geri yüklemede htpasswd dosyasının iptal edilmiş adları geri getirmediği denetlenir (Kılavuz §12 / yedek tablosu).
+6. Yedekten geri yüklemede htpasswd dosyasının iptal edilmiş adları ve `wg0.conf`'un iptal edilmiş eşleri geri getirmediği denetlenir (Kılavuz §12 / yedek tablosu).
+7. Cihaz kaybı veya özel anahtar sızıntısı şüphesinde 0. adım hemen uygulanır; kişiye yeni adres ve yeni anahtarla yeni eş açılır.
 
 **Test:** kabul ölçütü 8 `tests/test_k2_identity_isolation.py::test_8_revoked_username_reuse_and_ttl_expiry` ile var (bu belge işinde yeniden koşulmadı). Sahip nginx iptalinin (`htpasswd -D` + `reload`) gerçek sunucuda sınanması **yapılmadı**.
 
@@ -83,6 +87,8 @@ Kimliği **nginx Basic Auth** (htpasswd dosyası) doğrular; uygulama parola gö
 | Oturum verisi (bellekte) | Otomatik: TTL 1800 sn; servis yeniden başlatma; kullanıcının `invalidate` çağrısı. **Diske yazılmaz.** Kullanıcı bazlı "tümünü sil" yöneticisi için ayrı ucu **yok** | Kullanıcı sonuçları `decision/export` ile kendisi dışa aktarır (dosya kullanıcıdadır). Kullanıcının tüm verisini toplu verme ucu **yok** (sunucuda başka kullanıcı verisi tutulmaz) |
 | nginx erişim günlüğü (kullanıcı adı açık) | Otomatik: `logrotate`, 30 gün (`deploy/pilot/logrotate-qit-nginx`). Kullanıcı bazlı erken silme **Yapılmadı**; yönetici elle `grep -v` ile günlüğü kurcalamaz (denetim bütünlüğü); `[KARAR: KVKK silme/itiraz talebinde günlük satırı politikası]` | Kullanıcı bazlı dışa aktarma aracı **yok**; yönetici elle süzer `[KARAR: talep prosedürü]` |
 | Uygulama olay günlüğü (kullanıcı karması) | journald saklama K3 kararı (#364); anahtar `QIT_LOG_HASH_KEY` pilot `pilot.env.example`'da **tanımlı değil**, yani karma anahtarsız SHA-256 (küçük kullanıcı kümesinde geri çözülebilir; `observability.py:70-81`) | Yok |
+| WireGuard eş listesi (`wg0.conf`: kullanıcı adı ↔ tünel adresi, genel anahtar; #409) | Eş, iptalde silinir. Dosya yalnız root okur; şifreli yedekte, yedek saklama süresince kalır. Eşleme geçmişi yaşam döngüsü kaydındadır (aynı saklama kararı) | Yönetici elle |
+| nginx günlüğünde istemci adresi | WireGuard'da `$remote_addr` kullanıcının tünel adresidir; kullanıcı adı zaten açık yazıldığından yeni tanımlayıcı eklenmez. 30 gün (yukarıdaki satır) | Aynı |
 | Hesap yaşam döngüsü kaydı | `[KARAR: saklama süresi]` | `[KARAR]` |
 | LLM sağlayıcısına gönderilmiş veri | **Sunucudan silinemez.** İstek `store=False` ile gider; sağlayıcı tarafındaki tutma/silme sözleşmeye bağlıdır `[KARAR-4]` | Yok |
 | Yedekler | htpasswd ve `pilot.env` yedeği iptalleri geri getirmeyecek biçimde (Kılavuz §12); kullanıcı verisi yedeklenmez çünkü diske yazılmaz | Yok |
@@ -102,6 +108,7 @@ Kimliği **nginx Basic Auth** (htpasswd dosyası) doğrular; uygulama parola gö
 3. Kullanıcı başına LLM hız/kota ve aylık maliyet; dışa çıkış kısıtı; web alt bilgi metni; CLI onay bayrağı (sahibin #395 kararları).
 4. Askıya alma ihtiyacı ve yöntemi; arayüzde çıkış / oturumu temizle.
 5. Günlük satırı için erişim/silme talebi prosedürü; `QIT_LOG_HASH_KEY` (K3).
+6. ~~WireGuard anahtar dağıtım yolu ve yönetim SSH'ı~~ — karar verildi (sahip kararı 6 Aralık 2026, #409 yorumu 7461360184): cihazda üretim + yalnız genel anahtar + telefonla teyit; SSH yalnız WireGuard'dan, kurtarma yolu sağlayıcı konsolu.
 
 ## 10. Kod değişikliği önerileri (bu PR'da yapılmadı)
 
