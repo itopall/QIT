@@ -29,7 +29,7 @@ Notlar:
 
 - [D] Durumlar 4 Aralık 2026'da `gh pr view --json state,mergeCommit` ile yeniden kontrol edildi. #361, #364, #366, #367, #372 issue'dur, PR değildir. Bu turun PR'ları (#365, #368, #370, #371, #373, #374) merge edildi; birleşik `origin/main` `0ad2c67` üzerinde CI hızlı paketi yerelde geçti (3281 geçti, 1 atlandı). Issue'lar bilerek açık: her kapının sahip kararı bekleyen kalemleri var.
 - [D] K4 artık Issue #372 ile izleniyor. K4 kanıtları üretilmeden K6'nın kanıt satırları doldurulamaz.
-- [D] Sahip kararları (#369 gövdesi ve başlatan oturumun aktarımı): A1 tam kapanış ön koşul; LLM üretimde açık; HA gerekli (düzey: süreç arızası, 2 örnek, RTO ≤ 30 s); pilot 10 kullanıcı. Bu kararların sahibin kendi kaydı olarak nerede durduğu §8 S2'de açık soru.
+- [D] Sahip kararları (#369 gövdesi ve başlatan oturumun aktarımı): A1 tam kapanış ön koşul; LLM üretimde açık; HA gerekli (düzey: süreç arızası, 2 örnek, RTO ≤ 30 s); pilot 10 kullanıcı. Onay kaydının biçimi §8 S2'de (6 Aralık 2026 değişikliği); bu kararlar için ayrı onay yorumu bekleniyor.
 
 ---
 
@@ -78,7 +78,7 @@ Kurallar dört kanıt için de geçerlidir. Bir kutu boşsa o kanıt eksiktir; d
 
 ### 2.6 A1 ön koşulu (K5b)
 
-- [ ] "Tam kapanış" tanımı için sahibin kendi yazılı kaydı (§8 S11 verildi; K5 `K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` §2, SK-5). Karar 4 Aralık 2026'da sohbette verildi; ajan aktarımı onay sayılmaz.
+- [ ] "Tam kapanış" tanımı için sahibin kendi yazılı kaydı (§8 S11 verildi; K5 `K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` §2, SK-5). Karar 4 Aralık 2026'da sohbette verildi; üçüncü kişi diliyle yazılmış aktarım onay sayılmaz, ayrı onay yorumu §8 S2 kuralına göre bekleniyor.
 - [ ] 13 bulgunun (`A1-F-001` – `A1-F-013`) her biri bağımsız denetçi tarafından `ADEQUATE` (imzalı rapor; dosya + SHA-256).
 - [ ] Genel tavsiye `RECOMMEND_APPROVAL` (`CONDITIONAL` ve `REWORK` tam kapanış sayılmaz).
 - [ ] A1 için sahibin kendi insan karar kaydı (bağlantı).
@@ -195,7 +195,7 @@ Biçim, geç DEC kuşağını izler. [D] `sources/decisions/DEC-0033-milestone-p
 <!-- Issue #66 pilot kararı, DEC-0024/0026 PRODUCTION_NOT_AUTHORIZED, DEC-0031 §5.2, DEC-0033, S5A GO. -->
 
 ## 13. Approval Record
-<!-- Sahibin kendi yazdığı onay kaydının bağlantısı ve tarihi; denetçi imzası; ajan aktarımı geçerli değildir. -->
+<!-- Sahibin onay kaydının bağlantısı ve tarihi (sahibin kendi yorumu ya da §8 S2'deki koşulları taşıyan, ajanın sahip talimatıyla yazdığı birinci tekil şahıs onay yorumu); denetçi imzası; üçüncü kişi diliyle yazılmış aktarım geçerli değildir. -->
 ```
 
 ---
@@ -243,7 +243,12 @@ Tarihsel belgeler (`docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md`, DEC-0024, DEC-00
 ## 8. Bekleyen sahip kararları
 
 1. **S1 — Statü ekseni: VERİLDİ.** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor (S2). `PRODUCTION_READINESS = READY | CONDITIONAL | NOT_READY`; yalnız `READY` dağıtıma izin verir. Açık `NON_BLOCKING` bulgular `READY`'yi engellemez (K6'da açık risk, SK-11). `CONDITIONAL` = kanıtlar tam ama bir koşul açık. Önceden kayıtlı kural gereği LLM kapalı başlama (SK-14) `READY` sayılır.
-2. **S2 — Onayın yeri: VERİLDİ.** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor. Sohbet kararları, proje sahibinin #357'ye kendi hesabıyla yazdığı tek toplu onay yorumuyla kalıcılaşır; her karar turunun sonunda aynı yöntem. Ajanın yazdığı yorumlar ("sahip talimatıyla" işaretli olanlar dahil) onay sayılmaz, aktarımdır. K6 nihai onayı: DEC-0034 PR'ının proje sahibince merge'ü **ve** #369'a sahibin kendi yorumu.
+2. **S2 — Onayın yeri: VERİLDİ; kural 6 Aralık 2026'da DEĞİŞTİ.** Karar kaynağı: proje sahibi, #369 yorumu 7460372143 (6 Aralık 2026).
+   - **Yeni kural:** Sohbette açıkça verilen talimatla koordinatör Claude oturumunun gönderdiği ve bunu açıkça belirten ("Bu yorumu İlker bana yazdırdı" notu, tarih ve oturum rolüyle) onay yorumu, proje sahibinin onayı sayılır. Onay yorumu birinci tekil şahısla yazılır ve neyi onayladığını (yorum veya belge bağlantısıyla) adlandırır. Sohbet kararları #357'ye (veya ilgili kapı issue'suna) bu biçimde veya sahibin kendi yorumuyla kalıcılaşır.
+   - **Değişmeyenler:** Üçüncü kişi diliyle yazılan karar aktarımları ("Proje sahibi sohbette şunu dedi") hâlâ onay değildir; onay ayrı yorumla verilir. K6 nihai onayı: DEC-0034 PR'ının proje sahibince merge'ü **ve** #369'a onay yorumu; merge yalnız insan operatörün işidir. Dış denetçi imzası (S3) değişmez.
+   - **Kabul edilen risk:** Ajanın yazdığı onay yorumunu sahibin yazdığından ayıran tek iz nottur (GitHub'da yazar aynı hesap görünebilir). Bu risk açık risk olarak K5 denetimine bildirilir (`K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` §0 notu, `K5_PRODUCTION_THREAT_MODEL.md` §6).
+   - **Geçiş:** #357 yorumu 7460338782 (K1 kararları ve WireGuard erişimi) bu kurala göre onaydır. 4 Aralık sohbet kararları (K4 D6–D14, K5 SK-0…SK-15, K6 S1–S11) ayrı bir onay yorumu bekler; bu belgedeki "sahibin kendi kaydı bekleniyor" ifadeleri bu anlamdadır.
+   - **Eski kural (4 Aralık 2026; 6 Aralık 2026'da değişti, #369 yorumu 7460372143):** Sohbet kararları ancak sahibin #357'ye kendi hesabıyla yazdığı tek toplu onay yorumuyla kalıcılaşır; ajanın yazdığı yorumlar ("sahip talimatıyla" işaretli olanlar dahil) onay sayılmaz, aktarımdır.
 3. **S3 — Dış denetçi imzası: SK-9 ile kapandı.** Kurumsal antetli rapor veya doğrulanabilir PGP/SSH imzası + baş denetçinin tarihli imzası; tek başına GitHub yorumu yetmez; rapor SHA-256'sı DEC'e yazılır (K5 §4 madde 3, 8).
 4. **S4 — Geçerlilik süresi: VERİLDİ.** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor (S2). Olay **ve** süre, hangisi önce gelirse: dağıtılan SHA, `pilot.env`, systemd birimi, nginx yapılandırması veya eşik dosyası değişirse onay düşer (yamalar S5); en geç **90 gün** sonra yeniden değerlendirme (açık riskler, denetim bulguları, olay günlüğü) ve onayın uzatılması veya yenilenmesi; tam K4 koşusu o değerlendirmede gerekirse kararlaştırılır.
 5. **S5 — Kod yaması: VERİLDİ.** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor (S2). İki şerit. *Hafif yama* (hata düzeltmesi, metin/arayüz, güvenlik sınırına dokunmayan küçük kod): PR + CI tam paket + dağıtım sonrası S0 duman testi ve rollback hazırlığı + sahibin DEC-0034 issue'suna kendi hesabıyla "yama kabul: SHA …" yorumu; DEC'e ek kayıt, onay sürer. *Yeni karar* (K2 kimlik/veri ayrımı, eşzamanlılık/bellek sınırları, HA yapısı, LLM veri akışı, systemd/nginx güvenlik ayarları): etkilenen K4 senaryoları yeniden koşulur, denetçiye bildirilir, yeni DEC veya DEC değişikliği. Hangi dosyaların ikinci şeride girdiği DEC'te dosya listesiyle sabitlenir. *Acil güvenlik yaması*: sahibin sohbetteki açık onayıyla önce dağıtılabilir; kayıt en geç 1 iş günü içinde uygun şeritte tamamlanır.
@@ -253,7 +258,7 @@ Tarihsel belgeler (`docs/p5/S5A_SCIENTIFIC_DECISION_REPORT.md`, DEC-0024, DEC-00
 9. **S9 — Askıya alma yetkisi: VERİLDİ.** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor (S2). *Proje sahibi*: her an askıya alır ve yeniden açar (#369'a kendi yorumu). *İşletmeci*: yalnız etkin güvenlik olayında hemen durdurur, aynı gün sahibe bildirir; yeniden açma kararı sahibin. *Dış denetçi*: doğrudan askıya alamaz; canlıda yazılı yeni `CRITICAL` bulgu → statü `CONDITIONAL`, sahip 2 iş günü içinde askıya alma veya düzeltmeye kadar kontrollü sürdürme kararını gerekçeyle kaydeder.
 10. **S10 — LLM dış çıkışı: VERİLDİ (SK-14).** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor. Veri kapsamı, bildirim, sözleşme ön koşulu ve anahtar prosedürü `K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` §0 SK-14'te. Hedef uç nokta ve zaman aşımı K1/uygulamada kesinleşir.
 
-11. **S11 — "Tam kapanış" tanımı: VERİLDİ (A1 düzeyi).** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor (ajan aktarımı onay sayılmaz). Tanım: 13 bulgu `ADEQUATE` + genel `RECOMMEND_APPROVAL` + insan karar kaydı; 35 test A4'e aittir ve üretim A2–A4'e bağlanmaz (§2.6). K5 SK-5 ile aynı karardır.
+11. **S11 — "Tam kapanış" tanımı: VERİLDİ (A1 düzeyi).** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor (üçüncü kişi diliyle aktarım onay sayılmaz; ayrı onay yorumu §8 S2 kuralına göre bekleniyor). Tanım: 13 bulgu `ADEQUATE` + genel `RECOMMEND_APPROVAL` + insan karar kaydı; 35 test A4'e aittir ve üretim A2–A4'e bağlanmaz (§2.6). K5 SK-5 ile aynı karardır.
 
 **SK-6 — A1 ön koşulunun DEC-0034 gerekçesi: VERİLDİ.** Proje sahibi, 4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor (S2). Gerekçe **kurumsal güvence**dir: projenin güvenlik olgunluğu, üretime geçmeden önce iki alanda da (K5a üretim servisi, K5b M3/WP7 A1) bağımsız dış denetimle gösterilmelidir. Teknik bağımlılık gerekçesi değildir: `qit_solver` M3/WP7 koduna bağlı değildir ve A1'in en iyi sonucu yalnız A2 sentetik ortamını yetkilendirir. İddia tavanı: A1 kapanışı M3/WP7 çalışma zamanının güvenli olduğunu veya A2–A5'i yetkilendirdiğini iddia etmez (SK-5).
 
