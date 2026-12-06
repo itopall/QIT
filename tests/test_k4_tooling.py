@@ -533,3 +533,15 @@ def test_protocol_is_draft_not_sealed():
     assert "DRAFT — NOT SEALED" in text
     for sc in ak.SCENARIOS:
         assert f"| {sc} |" in text
+
+
+def test_load_client_default_timeout_exceeds_nginx_read_timeout():
+    """#412: istemci varsayılan zaman aşımı nginx proxy_read_timeout'tan büyüktür (504'ü nginx üretir)."""
+    import re
+
+    from qit_solver.http_execution import MAX_TIMEOUT_LIMIT_SECONDS, QUEUE_WAIT_LIMIT_SECONDS
+
+    text = (REPO / "deploy/pilot/nginx-qit-pilot.conf").read_text(encoding="utf-8")
+    read = int(re.search(r"^\s*proxy_read_timeout\s+(\d+)s;", text, re.M).group(1))
+    assert rk.DEFAULT_TIMEOUT_S > read > QUEUE_WAIT_LIMIT_SECONDS + MAX_TIMEOUT_LIMIT_SECONDS
+    assert rk.build_parser().parse_args(["--plan", "p"]).timeout_s == rk.DEFAULT_TIMEOUT_S

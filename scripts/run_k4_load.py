@@ -56,6 +56,9 @@ CREDENTIALS_ENV_KEY = "QIT_K4_CREDENTIALS"
 SCENARIOS = tuple(f"S{i}" for i in range(12))
 ALLOWED_METHODS = ("GET", "POST", "PUT", "DELETE")
 ABORTED_BY_CLIENT = "ABORTED_BY_CLIENT"
+# İstemci zaman aşımı nginx proxy_read_timeout (120 s = 75 s bekleme + 40 s çözüm tavanı üstü, #412) değerinden
+# büyük tutulur: askıdaki örnekte istemci kendi kesmez, nginx 504'ünü kaydeder.
+DEFAULT_TIMEOUT_S = 125.0
 # Yanıt gövdesinden yalnız bu alanlar kayda geçer; gövdenin kendisi (kişisel veri
 # içerebilir) yazılmaz.
 RESULT_STATUS_KEYS = ("validation_status", "status", "result_status")
@@ -415,7 +418,7 @@ def execute_plan(
     run_id: str,
     writer: JsonlWriter,
     transport: Transport,
-    default_timeout_s: float = 200.0,
+    default_timeout_s: float = DEFAULT_TIMEOUT_S,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
@@ -537,8 +540,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out-dir", type=Path, default=None, help="reports/k4/<run_id>; var olan dizin kullanılmaz")
     p.add_argument("--run-id", default=None)
     p.add_argument("--expected-plan-sha256", default=None)
-    p.add_argument("--timeout-s", type=float, default=200.0,
-                   help="istek zaman aşımı (s); #408: kuyruk beklemesi + çözüm tavanını kapsar (nginx proxy_read_timeout 200s)")
+    p.add_argument("--timeout-s", type=float, default=DEFAULT_TIMEOUT_S,
+                   help="istek zaman aşımı (s); #408/#412: nginx proxy_read_timeout 120s'den (75 + 40 = 115 s) büyük")
     p.add_argument("--dry-run", action="store_true", help="Varsayılan kip; ağ açmaz")
     p.add_argument("--authorize-run", action="store_true", help="Gerçek koşu izni (yalnız insan operatör)")
     p.add_argument("--confirm-real-run", action="store_true", help="Gerçek koşu teyidi (yalnız insan operatör)")

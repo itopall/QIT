@@ -416,7 +416,7 @@ def test_execution_config_enforces_rlimit_and_timeout_bounds(monkeypatch):
     cfg = ExecutionConfig.from_environment()
     assert cfg.memory_mb == 512
     assert cfg.timeout_seconds == 30.0
-    assert cfg.max_timeout_seconds == 120.0
+    assert cfg.max_timeout_seconds == 40.0
     assert cfg.max_active == 2
 
     monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "127")
@@ -426,9 +426,13 @@ def test_execution_config_enforces_rlimit_and_timeout_bounds(monkeypatch):
     monkeypatch.setenv("QIT_HTTP_SOLVER_MEMORY_MB", "128")
     assert ExecutionConfig.from_environment().memory_mb == 128
 
-    monkeypatch.setenv("QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS", "121")
-    with pytest.raises(ValueError):
-        ExecutionConfig.from_environment()
+    # #412: sert tavan 40 s; tam sınır kabul edilir, üstü ve eski 120 s reddedilir.
+    monkeypatch.setenv("QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS", "40")
+    assert ExecutionConfig.from_environment().max_timeout_seconds == 40.0
+    for too_high in ("40.5", "120"):
+        monkeypatch.setenv("QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS", too_high)
+        with pytest.raises(ValueError):
+            ExecutionConfig.from_environment()
 
 
 def test_solver_capacity_enforces_max_active_limit():

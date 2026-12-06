@@ -20,7 +20,7 @@ import pytest
 
 from qit_solver import api, observability
 from qit_solver.http_execution import (
-    QUEUE_WAIT_LIMIT_SECONDS, ExecutionConfig, ExecutionFailure, QueueTicket, SolverAdmission, SolverCapacity,
+    MAX_TIMEOUT_LIMIT_SECONDS, QUEUE_WAIT_LIMIT_SECONDS, ExecutionConfig, ExecutionFailure, QueueTicket, SolverAdmission, SolverCapacity,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -552,5 +552,7 @@ def test_nginx_read_timeout_covers_queue_wait_plus_solver_ceiling():
     send = int(re.search(r"^\s*proxy_send_timeout\s+(\d+)s;", text, re.M).group(1))
     defaults = ExecutionConfig()
     assert read > defaults.queue_wait_seconds + defaults.max_timeout_seconds
-    assert read > QUEUE_WAIT_LIMIT_SECONDS + defaults.max_timeout_seconds  # en kötü yapılandırma da kapsanır
+    assert read > QUEUE_WAIT_LIMIT_SECONDS + MAX_TIMEOUT_LIMIT_SECONDS  # en kötü yapılandırma da kapsanır
+    # #412: zaman aşımı askıda kalmış örneği gösterir; en kötü meşru süreden çok uzun tutulmaz.
+    assert read <= QUEUE_WAIT_LIMIT_SECONDS + MAX_TIMEOUT_LIMIT_SECONDS + 15
     assert send >= read

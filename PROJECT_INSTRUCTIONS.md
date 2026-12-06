@@ -14,8 +14,8 @@ Bu belge; Claude, Antigravity, Codex ve insan mühendisler için projenin çalı
 - **Kuantum Sınırları ve Bilimsel Kural:** Kuantum algoritmaları (QAOA, XY-mixer) ve simülatörler yalnızca küçük kaynak atama modellerinde araştırma amaçlı deneysel seçenektir. **Kuantum avantajı / kuantum hızlanması iddiası kesinlikle YOKTUR.** Çözüm iddialarında klasik kesin çözüm, ideal simülasyon, gürültülü model ve QPU kanıtları daima birbirinden ayrı tutulur.
 - **Yürütme ve Kaynak Güvenliği:**
   - Tek yerel Uvicorn worker (`127.0.0.1`).
-  - Eşzamanlı en fazla 2 bağımsız solver alt-süreci (doluysa kuyruğa almadan 503 `solver_busy` döner).
-  - Varsayılan 30 saniye (en fazla 120 saniye) zaman aşımı.
+  - Eşzamanlı en fazla 2 bağımsız solver alt-süreci; doluysa istek bağlantı açıkken sırada bekler (#408: örnek başına en çok 5 bekleyen, en çok 60 saniye). Sıra doluysa veya bekleme dolarsa 503 `solver_busy` döner.
+  - Varsayılan 30 saniye (yapılandırmayla en fazla 40 saniye, #412) zaman aşımı.
   - Linux `RLIMIT_AS` varsayılan 512 MiB sanal adres alanı sınırı alt-süreç bazında uygulanır; cgroup tabanlı katı bellek denetimi henüz üretim seviyesine geçirilmemiştir.
   - Fail-closed girdi validasyonu, CSV formül enjeksiyonu önleme ve bağımsız sonuç denetleyicisi (independent validator).
 
