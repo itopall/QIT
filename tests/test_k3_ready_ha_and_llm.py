@@ -78,7 +78,7 @@ def test_ready_llm_degraded_does_not_change_status_checks_or_http_code(monkeypat
     assert body["llm"] == "degraded"
     assert body["status"] == "ready" and body["saturated"] is False
     assert all(body["checks"].values()) and "llm" not in body["checks"]
-    assert set(body) == {"status", "saturated", "checks", "llm"}
+    assert set(body) == {"status", "saturated", "queue_full", "checks", "llm"}  # queue_full: #408
     assert "quota" not in response.text and "sk-secret" not in response.text  # hata iletisi sızmaz
 
 

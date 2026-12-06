@@ -291,32 +291,38 @@ S0_EVENTS = [{"scenario": "S0", "kind": "nginx_t_ok", "value": True},
              {"scenario": "S0", "kind": "port_8000_external_closed", "value": True}]
 
 
-def s1_recs(m: int, busy_ok: bool = True) -> List[Dict[str, Any]]:
+def s1_recs(m: int, busy_ok: bool = True, q: int = 5, same_user_status: int = 409) -> List[Dict[str, Any]]:
+    """#408 merdiveni: 1, 2, m, m+q (hepsi 200; m üstü sırada), m+q+2 (m+q × 200, 2 × 503 kuyruk dolu)."""
     out = []
     seq = 10
-    for k in sorted({1, 2, m, m + 2}):
+    for k in sorted({1, 2, m, m + q, m + q + 2}):
         for i in range(k):
             seq += 1
             rid = f"rid-s1-{seq:06d}"
-            if k <= m or i < m:
-                out.append(rec("S1", "solve", 200, seq, concurrency=k, result_status="VALID", request_id=rid))
+            qo = "immediate" if i < m else "queued" if i < m + q else "queue_full"
+            if qo != "queue_full":
+                out.append(rec("S1", "solve", 200, seq, concurrency=k, result_status="VALID", request_id=rid, qo=qo))
             else:
                 out.append(rec("S1", "solve", 503 if busy_ok else 500, seq, concurrency=k, error_code="solver_busy",
-                               request_id=rid))
+                               request_id=rid, qo=qo))
+    out += [rec("S1", "solve_same_user", 200, 90, concurrency=2, result_status="VALID"),
+            rec("S1", "solve_same_user", same_user_status, 91, concurrency=2, error_code="solve_in_progress")]
     out += [rec("S1", "health", 200, 100 + i, latency_ms=20.0 + i) for i in range(20)]
     return out
 
 
-def app_events_for(recs, m, *, instance_of=lambda r: "a", outcome_503="busy", max_active=None):
+def app_events_for(recs, m, *, instance_of=lambda r: "a", outcome_503="busy", max_active=None, queue_wait_ms=1000.0):
     """Çözüm kayıtlarından K3 `solve` olayları üretir: {örnek: {"events": [...], "skipped_lines": 0}}."""
     out = {i: {"events": [], "skipped_lines": 0} for i in INSTANCES}
     for r in recs:
         if r["label"] != "solve" or not r.get("request_id"):
             continue
         busy = r["http_status"] == 503
+        qo = r.get("qo", "immediate")
         out[instance_of(r)]["events"].append(
             {"event": "solve", "request_id": r["request_id"], "status": r["http_status"],
-             "outcome": outcome_503 if busy else "ok", "max_active": m if max_active is None else max_active})
+             "outcome": outcome_503 if busy else "ok", "max_active": m if max_active is None else max_active,
+             "queue_outcome": qo, "queue_wait_ms": queue_wait_ms if qo == "queued" else 0.0})
     return out
 
 
@@ -375,9 +381,9 @@ def test_analyze_s0_missing_operator_fact_inconclusive():
 
 
 def s2_inputs(peak_ratio=0.5, slope_kib_per_sample=0):
-    th = thresholds(solve_time_limit_s=20)
+    th = thresholds(solve_time_limit_s=20, s2_queue_wait_p95_s=10)
     recs = [rec("S2", "solve", 200, i, latency_ms=5000.0, result_status="VALID", t_start_mono=i * 60.0,
-                t_end_mono=i * 60.0 + 5) for i in range(61)]
+                t_end_mono=i * 60.0 + 5, request_id=f"rid-s2-{i:06d}") for i in range(61)]
     recs += [rec("S2", "page", 200, 1000 + i, latency_ms=100.0) for i in range(20)]
     mmax = 1024 * 1024 * 1024
     samples = [{"scenario": "S2", "kind": "sample", "instance": inst, "t_epoch": i * 600.0,
@@ -387,21 +393,42 @@ def s2_inputs(peak_ratio=0.5, slope_kib_per_sample=0):
     return recs, samples + snaps("S2"), th
 
 
+def s2_app(recs, queue_wait_ms=2000.0):
+    """S2 çözüm kayıtları için K3 `solve` olayları (#408 `queue_wait_ms` dahil)."""
+    events = [{"event": "solve", "request_id": r["request_id"], "status": r["http_status"], "outcome": "ok",
+               "max_active": 2, "queue_outcome": "queued", "queue_wait_ms": queue_wait_ms}
+              for r in recs if r.get("request_id")]
+    return {"a": {"events": events, "skipped_lines": 0}, "b": {"events": [], "skipped_lines": 0}}
+
+
+def test_analyze_s2_queue_wait_and_user_limit_rules():
+    """#408: kuyruk bekleme p95 eşiği (null → INCONCLUSIVE) ve ardışık döngüde 409'un FAIL sayılması."""
+    recs, samples, th = s2_inputs()
+    res = ak.analyze(S0_RECS + recs, snaps("S0") + samples, S0_EVENTS, None, th, s2_app(recs, 20000.0))
+    assert res["scenarios"]["S2"]["verdict"] == "FAIL"
+    res = ak.analyze(S0_RECS + recs, snaps("S0") + samples, S0_EVENTS, None, dict(th, s2_queue_wait_p95_s=None),
+                     s2_app(recs))
+    assert res["scenarios"]["S2"]["verdict"] == "INCONCLUSIVE"
+    recs[0].update(http_status=409, error_code="solve_in_progress", result_status=None)
+    res = ak.analyze(S0_RECS + recs, snaps("S0") + samples, S0_EVENTS, None, th, s2_app(recs))
+    assert res["scenarios"]["S2"]["verdict"] == "FAIL"
+
+
 def test_analyze_s2_pass_and_memory_breach():
     recs, samples, th = s2_inputs()
-    res = ak.analyze(S0_RECS + recs, snaps("S0") + samples, S0_EVENTS, None, th)
+    res = ak.analyze(S0_RECS + recs, snaps("S0") + samples, S0_EVENTS, None, th, s2_app(recs))
     assert res["scenarios"]["S2"]["verdict"] == "PASS", res["scenarios"]["S2"]["checks"]
     recs, samples, th = s2_inputs(peak_ratio=0.8)
-    assert ak.analyze(S0_RECS + recs, snaps("S0") + samples, S0_EVENTS, None, th)["scenarios"]["S2"]["verdict"] == "FAIL"
+    assert ak.analyze(S0_RECS + recs, snaps("S0") + samples, S0_EVENTS, None, th, s2_app(recs))["scenarios"]["S2"]["verdict"] == "FAIL"
     # 10 dakikada ~10 MiB artış = ~60 MiB/saat > 50 MiB/saat
     recs, samples, th = s2_inputs(slope_kib_per_sample=10240)
-    assert ak.analyze(S0_RECS + recs, snaps("S0") + samples, S0_EVENTS, None, th)["scenarios"]["S2"]["verdict"] == "FAIL"
+    assert ak.analyze(S0_RECS + recs, snaps("S0") + samples, S0_EVENTS, None, th, s2_app(recs))["scenarios"]["S2"]["verdict"] == "FAIL"
 
 
 def test_analyze_s2_short_run_inconclusive():
     recs, samples, th = s2_inputs()
     recs = [r for r in recs if r["t_start_mono"] < 600]
-    assert ak.analyze(S0_RECS + recs, snaps("S0") + samples, S0_EVENTS, None, th)["scenarios"]["S2"]["verdict"] == "INCONCLUSIVE"
+    assert ak.analyze(S0_RECS + recs, snaps("S0") + samples, S0_EVENTS, None, th, s2_app(recs))["scenarios"]["S2"]["verdict"] == "INCONCLUSIVE"
 
 
 def test_analyze_s9_needs_child_vmhwm_per_problem_type():
@@ -435,7 +462,8 @@ def test_analyze_manual_stop_fails():
 def test_analyze_overall_pass_requires_every_scenario():
     """Tüm senaryolar PASS kurgulanabildiğinde genel hüküm PASS; biri eksilince değil."""
     th = thresholds(max_active=3, solver_timeout_s=30, solve_time_limit_s=20, s4_reject_statuses=[403],
-                    s7b_required=False, s10_rto_s=60, s10_expected_lost_sessions_max=5, s11_llm_cap_reject_status=429)
+                    s7b_required=False, s10_rto_s=60, s10_expected_lost_sessions_max=5, s11_llm_cap_reject_status=429,
+                    s2_queue_wait_p95_s=10)
     recs2, samples2, _ = s2_inputs()
     v = dict(result_status="VALID")
     recs = S0_RECS + s1_recs(3) + recs2
@@ -461,6 +489,7 @@ def test_analyze_overall_pass_requires_every_scenario():
                           for k, val in (("fault_injected_epoch", 100.0), ("lost_sessions", 2), ("alarm_fired", True))]
     nginx = [{"status": 200, "upstream_status": "200"}]
     app = app_events_for([r for r in recs if r["scenario"] == "S1"], 3)
+    app["a"]["events"] += s2_app(recs2)["a"]["events"]
     res = ak.analyze(recs, samples, events, nginx, th, app)
     assert {k: v["verdict"] for k, v in res["scenarios"].items()} == {f"S{i}": "PASS" for i in range(12)}, res["scenarios"]
     assert res["overall"] == "PASS"

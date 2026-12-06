@@ -42,7 +42,7 @@ def controlled_server(tmp_path):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "QIT_RUN_OPENAI_LIVE")}
-    env.update(QIT_HTTP_SOLVER_TIMEOUT_SECONDS="2.5", QIT_TASK20_MODE_FILE=str(mode),
+    env.update(QIT_HTTP_SOLVER_TIMEOUT_SECONDS="2.5", QIT_HTTP_SOLVER_QUEUE_MAX="0", QIT_TASK20_MODE_FILE=str(mode),
                QIT_TASK20_PID_FILE=str(pid_file), QIT_TASK20_MARKERS=str(markers),
                QIT_TASK20_RELEASE=str(release), PYTHONPATH=str(SUPPORT) + os.pathsep + str(ROOT))
     server = subprocess.Popen([sys.executable, "-m", "qit_solver", "web", "--port", str(port)],

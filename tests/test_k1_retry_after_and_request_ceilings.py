@@ -43,6 +43,7 @@ def clean_env(monkeypatch):
 
 def _fill_capacity(monkeypatch, n=2):
     monkeypatch.setenv("QIT_HTTP_SOLVER_MAX_ACTIVE", str(n))
+    monkeypatch.setenv("QIT_HTTP_SOLVER_QUEUE_MAX", "0")  # #408: kuyruksuz yol (dolu kapasitede anında 503)
     for _ in range(n):
         assert capacity.acquire(n)
 

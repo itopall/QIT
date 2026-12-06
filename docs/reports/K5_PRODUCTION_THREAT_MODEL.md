@@ -104,8 +104,8 @@ Not: "Ele geçirilmiş LLM sağlayıcısı" A4'ün özel durumudur (sağlayıcı
 ### T-07 Hizmet engelleme (A1, A2)
 - **Kontrol [D]:**
   - Gövde sınırları: nginx `client_max_body_size` 2M/5M/6M/3M (`deploy/pilot/nginx-qit-pilot.conf:77`, `:152`, `:163`, `:172`); uygulama JSON sınırı 2 MiB, akış sırasında da sayılır (`qit_solver/api.py:99`, `:400-412`).
-  - İstemci zaman aşımları (`deploy/pilot/nginx-qit-pilot.conf:79-80`) ve vekil zaman aşımı 130 s (`:127-129`).
-  - Çözücü eşzamanlılık tavanı (varsayılan 2), dolunca `busy` (`qit_solver/http_execution.py:37-54`, `:91-92`); zaman aşımı en çok 120 s (`:22-28`, `:101`, `:122-125`); RLIMIT_AS (`:57-60`, `:107`); zaman aşımında tüm süreç grubu öldürülür (`:63-79`, `:151-163`).
+  - İstemci zaman aşımları (`deploy/pilot/nginx-qit-pilot.conf:79-80`) ve vekil zaman aşımı 200 s (#408: en uzun kuyruk beklemesi + çözücü tavanı).
+  - Çözücü eşzamanlılık tavanı (varsayılan 2); #408 sonrası dolunca istek örnek başına en çok 5 bekleyenli, en çok 60 s'lik süreç içi kuyruğa girer, kuyruk dolunca veya bekleme dolunca `busy`; kimlik modunda kullanıcı başına tek çözüm (ikincisi 409 `solve_in_progress`). Satır numaraları #408 öncesi koda göredir: tavan ve `busy` (`qit_solver/http_execution.py:37-54`, `:91-92`); zaman aşımı en çok 120 s (`:22-28`, `:101`, `:122-125`); RLIMIT_AS (`:57-60`, `:107`); zaman aşımında tüm süreç grubu öldürülür (`:63-79`, `:151-163`).
   - İçe aktarma alt süreci: tek eşzamanlı, RLIMIT_CPU 5 s + RLIMIT_AS 512 MiB, 10 s zaman aşımı (`qit_solver/business/production_v2_execution.py:21-35`, `:25-27`, `:51-53`).
   - Birim düzeyi: `TasksMax=64`, `MemoryMax=2G` (`deploy/pilot/qit-pilot.service:72-73`); çökme döngüsü sınırı `StartLimitIntervalSec=300`, `StartLimitBurst=5` (`:8-9`).
   - Kullanıcı başına en çok 2 etkin kayıt (`SNAPSHOT_USER_CAPACITY`) ve LLM için ayrı eşzamanlılık tavanı (aşağıda).
@@ -160,7 +160,7 @@ Not: "Ele geçirilmiş LLM sağlayıcısı" A4'ün özel durumudur (sağlayıcı
 - nginx yukarı akışı: **`hash $remote_user consistent`**; her kullanıcının istekleri aynı örneğe gider. Örnek düşerse nginx kullanıcıyı sağlam örneğe aktarır.
 - Oturum imza anahtarı **süreç başına** kalır (`qit_solver/api.py:924`, `:920-923` açıklaması); paylaşılan sır yoktur. Aktarılan kullanıcının çerezi yeni örnekte geçersizdir ve yeni oturum açılır.
 - Önizleme/onay deposu süreç içinde kalır (`qit_solver/business/production_v2_snapshots.py:22-30`); **çöken örnekteki oturumların kaybı kabul edilmiştir**. Paylaşılan depo yoktur.
-- Eşzamanlılık örnek başınadır: `QIT_HTTP_SOLVER_MAX_ACTIVE=2`, toplam 4. Küresel koordinatör yoktur.
+- Eşzamanlılık örnek başınadır: `QIT_HTTP_SOLVER_MAX_ACTIVE=2`, toplam 4. Küresel koordinatör yoktur. #408: çözüm kuyruğu (5 bekleyen, 60 s) ve kullanıcı başına tek çözüm sayacı da örnek başına ve süreç içidir.
 - RTO ≤ 30 s: bir örnek `kill -9` ile öldürüldükten sonra yeni bir çözüm isteği 30 s içinde başarılı olur (K4 S10).
 
 Bu modelin eklediği veya değiştirdiği tehditler (denetçi için; §5 tablosuna taşınması denetim SHA'sı dondurulurken yapılır):
@@ -169,7 +169,7 @@ Bu modelin eklediği veya değiştirdiği tehditler (denetçi için; §5 tablosu
 |---|---|---|
 | İki Unix soketi (uygulanacak biçim) | Tek soket `/run/qit/qit.sock` (`deploy/pilot/qit-pilot.service:37`, `deploy/pilot/nginx-qit-pilot.conf:25`) | T-06'nın TCP yüzeyi pilot profilinde zaten kapalıdır; HA ile ikinci bir soket eklenir ve her ikisi de kimlik başlığına güvenilen yüzeydir (T-03 kalan risk 2: sokete yazabilen yerel süreç kimlik taklidi yapabilir). Soket izinleri ve dizin sahipliği iki örnek için aynı olmalıdır. |
 | Ortak `RuntimeDirectory=qit` | Tek birim (`deploy/pilot/qit-pilot.service:45`) | İki birim aynı `RuntimeDirectory` değerini paylaşırsa biri durduğunda systemd `/run/qit`'i siler ve diğerinin soketi de gider; bu RTO ve erişilebilirlik iddiasını bozar. Örnek başına ayrı dizin veya `RuntimeDirectoryPreserve=yes` gerekir (#361 koordinatör notu; #387 PR gövdesi, soru 3). Uygulama sonrası denetçi doğrular. |
-| `hash $remote_user` yönlendirmesi | Yok | Kullanıcı adı yönlendirmeyi belirler; tek kullanıcının yükü tek örnekte toplanır (yerel DoS: o örnekteki diğer kullanıcılar `503 solver_busy` alır). Kullanıcılar arası veri ayrımı değişmez: sahiplik kullanıcı + imzalı çerez belirtecine bağlıdır (T-03); kimlik modunda kullanıcı başına 2 kayıt tavanı örnek başınadır. |
+| `hash $remote_user` yönlendirmesi | Yok | Kullanıcı adı yönlendirmeyi belirler. #408 sonrası tek kullanıcı aynı anda en çok bir çözüm tutabilir (çalışan veya kuyruktaki; ikincisi 409), bu yüzden tek kullanıcı bir örneğin slotlarını ve kuyruğunu dolduramaz; aynı örneğe düşen birçok kullanıcı yine kuyruğu doldurabilir (o örnekteki diğer kullanıcılar `503 solver_busy` alır). Sınır örnek başınadır: bir örnek düştüğünde nginx yönlendirme penceresinde kullanıcı diğer örnekte de çözüm başlatabilir (çöken örnekteki iş zaten kayıptır). Kullanıcılar arası veri ayrımı değişmez: sahiplik kullanıcı + imzalı çerez belirtecine bağlıdır (T-03); kimlik modunda kullanıcı başına 2 kayıt tavanı örnek başınadır. |
 | Örnek aktarımı | Yok | Aktarılan kullanıcı yeni oturum alır; eski oturum kimlikleri yeni örnekte tanınmaz (sabitleme veya sızıntı yolu açılmaz; denetçi doğrular). |
 | Örnek başına sayaçlar | Süreç başına | Toplam tavan 4 iken bir örnek dolu, diğeri boş olabilir; kapasite iddiası örnek başına kurulur. |
 | Tek nginx, tek makine | Aynı | Makine ve nginx tek hata noktası olarak kalır; bu, sahip kararıyla kabul edilen kapsam sınırıdır, kapatılmış tehdit değildir. |

@@ -338,13 +338,20 @@ def s2_samples(a_peak=0.5, b_peak=0.5, b_nrestarts=0, drop_b=False):
 
 def s2_recs():
     recs = [rec("S2", "solve", 200, i, latency_ms=5000.0, result_status="VALID", t_start_mono=i * 60.0,
-                t_end_mono=i * 60.0 + 5) for i in range(61)]
+                t_end_mono=i * 60.0 + 5, request_id=f"rid-s2-{i:06d}") for i in range(61)]
     return recs + [rec("S2", "page", 200, 1000 + i, latency_ms=100.0) for i in range(20)]
 
 
+def s2_app():
+    """S2 çözümlerinin K3 `solve` olayları; #408 kuyruk bekleme p95'i bunlardan hesaplanır."""
+    events = [{"event": "solve", "request_id": r["request_id"], "status": 200, "outcome": "ok", "max_active": 2,
+               "queue_outcome": "immediate", "queue_wait_ms": 0.0} for r in s2_recs() if r.get("request_id")]
+    return {"a": {"events": events, "skipped_lines": 0}, "b": {"events": [], "skipped_lines": 0}}
+
+
 def test_s2_judges_each_instance_and_reports_the_worse_one():
-    th = thresholds(solve_time_limit_s=20)
-    good = run_scenario("S2", s2_recs(), snaps("S2") + s2_samples(), th)
+    th = thresholds(solve_time_limit_s=20, s2_queue_wait_p95_s=10)
+    good = run_scenario("S2", s2_recs(), snaps("S2") + s2_samples(), th, app=s2_app())
     assert verdict(good, "S2") == "PASS", good["scenarios"]["S2"]["checks"]
     bad = run_scenario("S2", s2_recs(), snaps("S2") + s2_samples(b_peak=0.9), th)
     assert check_of(bad, "S2", "memory_peak_ratio:a")["verdict"] == "PASS"
@@ -392,19 +399,32 @@ def test_s7b_needs_oom_in_one_instance_and_stability_in_all():
 
 # --- S1: tek örnek ve busy sonucu (D7 uyum maddesi 2; K3 olay günlüğü) ---
 
-def s1_inputs(m=2, instance_of=lambda i: "a", outcome="busy", max_active=2):
-    """k=1, 2 ve m+2 merdiveni; her çözümün request_id'si ve uygulama olayı var."""
+def s1_inputs(m=2, q=5, instance_of=lambda i: "a", outcome="busy", max_active=2, queue_outcome_503="queue_full",
+              queue_wait_ms=1000.0, same_user_second=(409, "solve_in_progress")):
+    """#408 merdiveni: 1, 2, m, m+q, m+q+2; her çözümün request_id'si ve uygulama olayı var."""
     recs, events, seq = [], {"a": {"events": [], "skipped_lines": 0}, "b": {"events": [], "skipped_lines": 0}}, 0
-    for k in sorted({1, 2, m, m + 2}):
+    for k in sorted({1, 2, m, m + q, m + q + 2}):
         for i in range(k):
             seq += 1
             rid = f"rid-s1-{seq:06d}"
-            busy = k > m and i >= m
+            busy = i >= m + q
+            qo = "immediate" if i < m else "queued" if not busy else queue_outcome_503
             recs.append(rec("S1", "solve", 503 if busy else 200, seq, concurrency=k, request_id=rid,
                             result_status=None if busy else "VALID", error_code="solver_busy" if busy else None))
             events[instance_of(seq)]["events"].append(
                 {"event": "solve", "request_id": rid, "status": 503 if busy else 200,
-                 "outcome": outcome if busy else "ok", "max_active": max_active})
+                 "outcome": outcome if busy else "ok", "max_active": max_active, "queue_outcome": qo,
+                 "queue_wait_ms": queue_wait_ms if qo == "queued" else 0.0})
+    status, code = same_user_second
+    recs += [rec("S1", "solve_same_user", 200, 800, concurrency=2, result_status="VALID", request_id="rid-s1-su-0"),
+             rec("S1", "solve_same_user", status, 801, concurrency=2, error_code=code, request_id="rid-s1-su-1",
+                 result_status="VALID" if status == 200 else None)]
+    events["a"]["events"][:0] = [  # başa: merdivenin son olayı listenin sonunda kalır
+        {"event": "solve", "request_id": "rid-s1-su-0", "status": 200, "outcome": "ok", "max_active": max_active,
+         "queue_outcome": "immediate", "queue_wait_ms": 0.0},
+        {"event": "solve", "request_id": "rid-s1-su-1", "status": status,
+         "outcome": "user_limit" if status == 409 else "ok", "max_active": max_active,
+         "queue_outcome": "user_limit" if status == 409 else "immediate", "queue_wait_ms": 0.0}]
     recs += [rec("S1", "health", 200, 900 + i, latency_ms=20.0) for i in range(20)]
     return recs, events
 
@@ -427,6 +447,30 @@ def test_s1_fails_when_503_is_not_busy_but_configuration_or_cap_mismatch():
     assert verdict(run_scenario("S1", recs, snaps("S1"), thresholds(), app=app), "S1") == "FAIL"
     recs, app = s1_inputs(max_active=3)  # uygulamanın bildirdiği tavan eşikten (2) farklı
     assert verdict(run_scenario("S1", recs, snaps("S1"), thresholds(), app=app), "S1") == "FAIL"
+    recs, app = s1_inputs(queue_outcome_503="queue_timeout")  # en üst kademede 503 kuyruk dolu olmalı
+    assert verdict(run_scenario("S1", recs, snaps("S1"), thresholds(), app=app), "S1") == "FAIL"
+
+
+def test_s1_queue_steps_require_queued_events_within_wait_limit():
+    """#408: m < k ≤ m+q kademelerinde fazlalık sıraya girer ve bekleme queue_wait_s'yi aşmaz."""
+    recs, app = s1_inputs()
+    res = run_scenario("S1", recs, snaps("S1"), thresholds(), app=app)
+    assert check_of(res, "S1", "k=7:queued")["verdict"] == "PASS"
+    assert check_of(res, "S1", "k=7:queued")["detail"]["queued"] == 5
+    recs, app = s1_inputs(queue_wait_ms=61000.0)
+    res = run_scenario("S1", recs, snaps("S1"), thresholds(), app=app)
+    assert check_of(res, "S1", "k=7:queued")["verdict"] == "FAIL" and verdict(res, "S1") == "FAIL"
+    recs, app = s1_inputs()
+    res = run_scenario("S1", recs, snaps("S1"), thresholds(queue_max=None), app=app)
+    assert verdict(res, "S1") == "INCONCLUSIVE"
+
+
+def test_s1_same_user_second_solve_must_be_user_limit_rejection():
+    """#408: aynı kullanıcının eşzamanlı ikinci çözümü 409 solve_in_progress; 200 veya 503 FAIL."""
+    for second in ((200, None), (503, "solver_busy")):
+        recs, app = s1_inputs(same_user_second=second)
+        res = run_scenario("S1", recs, snaps("S1"), thresholds(), app=app)
+        assert check_of(res, "S1", "same_user_limit")["verdict"] == "FAIL" and verdict(res, "S1") == "FAIL"
 
 
 def test_s1_without_app_events_or_request_ids_is_inconclusive():

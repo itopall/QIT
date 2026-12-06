@@ -283,6 +283,7 @@ def test_concurrency_gate_active_capacity_returns_503(monkeypatch):
     """Deterministic validation: when 2 solver workers are active, the 3rd request receives instant 503."""
     problem = sample_problem()
     monkeypatch.setenv("QIT_HTTP_SOLVER_MAX_ACTIVE", "2")
+    monkeypatch.setenv("QIT_HTTP_SOLVER_QUEUE_MAX", "0")  # #408: kuyruksuz yol
 
     assert capacity.acquire(2) is True
     assert capacity.acquire(2) is True
@@ -335,6 +336,7 @@ def test_concurrency_gate_two_mock_workers_third_503_and_cleanup(monkeypatch):
 
     monkeypatch.setattr(execution_module.asyncio, "create_subprocess_exec", mock_exec)
     monkeypatch.setenv("QIT_HTTP_SOLVER_MAX_ACTIVE", "2")
+    monkeypatch.setenv("QIT_HTTP_SOLVER_QUEUE_MAX", "0")  # #408: kuyruksuz yol
 
     def call_solve():
         with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
