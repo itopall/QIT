@@ -194,9 +194,10 @@ def test_nginx_template_passes_syntax_check(nginx_bin, short_tmp):
     text = text.replace("/etc/ssl/certs/qit-pilot.crt", str(d / "c.crt"))
     text = text.replace("/etc/ssl/private/qit-pilot.key", str(d / "k.key"))
     text = text.replace("/var/log/nginx/qit/", f"{d}/")
-    text = text.replace("listen 80;", f"listen 127.0.0.1:{_free_port()};").replace("listen [::]:80;", "")
-    text = text.replace("listen 443 ssl http2;", f"listen 127.0.0.1:{_free_port()} ssl http2;")
-    text = text.replace("listen [::]:443 ssl http2;", "")
+    # #409: şablon yalnız WireGuard tünel adresini dinler; test makinesinde o adres yok, geri döngüye çevrilir.
+    text = text.replace("listen 10.80.0.1:80;", f"listen 127.0.0.1:{_free_port()};")
+    text = text.replace("listen 10.80.0.1:443 ssl http2;", f"listen 127.0.0.1:{_free_port()} ssl http2;")
+    assert "10.80.0.1:" not in text
     (d / "site.conf").write_text(text, encoding="utf-8")
     conf = _main_conf(d, f"include {d}/site.conf;")
     result = subprocess.run([nginx_bin, "-t", "-p", str(d), "-c", str(conf)],

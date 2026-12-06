@@ -1,0 +1,46 @@
+# ==============================================================================
+# QIT Solver — sunucu WireGuard arayüzü şablonu (#409, P2-B; sahip kararı 6 Aralık 2026, seçenek A)
+# ==============================================================================
+# Kurulum: /etc/wireguard/wg0.conf, 0600 root:root. Etkinleştirme: systemctl enable --now wg-quick@wg0
+# Ayrıntı: deploy/pilot/PILOT_OPERATIONS_GUIDE.md Bölüm 13.
+#
+# İlkeler:
+#   1. Tek UDP portu (ListenPort) dışarıya açıktır; güvenlik duvarı: deploy/pilot/nftables-qit-wireguard.conf.
+#   2. Tünel ağı 10.80.0.0/24 ÖRNEKTİR. Değiştirilirse aynı anda değişmesi gerekenler: bu dosyanın Address
+#      satırı, nginx-qit-pilot.conf listen satırları, nftables-qit-wireguard.conf (QIT_WG_NET, QIT_WG_ADDR)
+#      ve istemci dosyalarının Address/AllowedIPs satırları. Tutarlılık tests/test_409_wireguard_access.py ile korunur.
+#   3. Sunucu özel anahtarı bu dosyada DEĞİL, ayrı /etc/wireguard/server.key dosyasındadır (0600 root:root);
+#      PostUp onu arayüze yükler. Böylece wg0.conf (eş listesi) özel anahtar içermeden incelenebilir; anahtar
+#      yalnız şifreli yedekte tutulur (Kılavuz Bölüm 12).
+#   4. Yönlendirme YOKTUR: sunucu eşler arasında paket iletmez (net.ipv4.ip_forward açılmaz; nftables forward
+#      zinciri drop). Kullanıcılar birbirine değil, yalnız sunucunun tünel adresine ulaşır. NAT/SNAT yoktur;
+#      nginx her kullanıcıyı kendi tünel adresiyle görür ve IP başına hız sınırı (5 r/sn, patlama 10) kullanıcı
+#      başına çalışır.
+#   5. Her kullanıcı tek eştir: kendi anahtar çifti ve sabit /32 tünel adresi. Eş bloğundaki yorum satırı
+#      kullanıcı adı ↔ tünel adresi eşlemesidir ve KİŞİSEL VERİDİR (K2): bu dosya yalnız root okur, depoya
+#      gerçek eş listesi yazılmaz. Adres yeniden kullanılmaz (iptal edilen adres boş bırakılır).
+#   6. Bu dosyadaki <...> değerleri yer tutucudur; gerçek anahtar, adres veya kullanıcı adı depoya girmez.
+# ==============================================================================
+
+[Interface]
+Address = 10.80.0.1/24
+ListenPort = 51820
+# Özel anahtar dosyadan yüklenir (ilke 3). Üretim: Kılavuz Bölüm 13.2.
+PostUp = wg set %i private-key /etc/wireguard/server.key
+SaveConfig = false
+
+# ------------------------------------------------------------------------------
+# Eşler: kullanıcı başına bir blok. Adres aralığı: .10–.199 kullanıcılar; .200–.215 K4 yük istemcisi
+# (koşu süresince, sonra kaldırılır; K4 protokolü S3); .2–.9 yönetici makineleri.
+# İptal: blok silinir ve `wg syncconf` ile canlı arayüzden de kaldırılır (Kılavuz Bölüm 13.4).
+# ------------------------------------------------------------------------------
+
+# [Peer]
+# # kullanıcı: <kullanici_adi> · açılış: <YYYY-AA-GG> · açan: <yonetici>
+# PublicKey = <KULLANICI_GENEL_ANAHTARI>
+# AllowedIPs = 10.80.0.10/32
+
+# [Peer]
+# # yönetici: <yonetici_adi> · açılış: <YYYY-AA-GG>
+# PublicKey = <YONETICI_GENEL_ANAHTARI>
+# AllowedIPs = 10.80.0.2/32

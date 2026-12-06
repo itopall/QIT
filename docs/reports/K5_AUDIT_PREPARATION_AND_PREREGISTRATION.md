@@ -148,7 +148,7 @@ Betik listedeki bir yolu o commit'te bulamazsa hata verir (çıkış kodu 1). `-
 
 **Durum anlamları:** "Hazır" = içerik bugünkü `origin/main`'de denetçiye verilebilir ve açık K1–K3 işi o dosyayı hedeflemiyor; "K3 sonrası" = açık K3 (#364) tasarım 3–6 (`deploy/**`, `qit_solver/api.py`, `http_execution.py`, `observability.py`) veya #367'nin kendi atıf yenilemesi yüzünden dondurmadan önce değişmesi beklenir; "K4 sonrası" = K4 kanıt paketi bekleniyor; "K1 kararı sonrası" = #361 karar kaydı bekleniyor. Satır durumları 5 Aralık 2026'da `origin/main` `b976a2e` ağacında PR #394–#398'in dosya listelerine ve `git diff f10af4d..b976a2e` çıktısına göre yazıldı.
 
-**f10af4d sonrası liste farkları:** P19 `qit-pilot.service` → `qit-pilot@.service` (PR #396, şablon birim); yeni satırlar P37–P48 (`providers/policy.py` #395, `subprocess_env.py` #385, `observability.py` #398, `oom_priority.py` #368, `web/app.js` ve `web/index.html` #395, `logrotate-qit-nginx`, kanıt testleri). P01–P16 (K5b) `f10af4d` ile `b976a2e` arasında bayt düzeyinde değişmedi (betikle doğrulandı, PR gövdesi). `K5_PRODUCTION_THREAT_MODEL.md` içindeki `qit-pilot.service` atıfları hâlâ eski addadır; dondurmadan önce yeniden sabitlenir (P17).
+**f10af4d sonrası liste farkları:** P19 `qit-pilot.service` → `qit-pilot@.service` (PR #396, şablon birim); yeni satırlar P37–P48 (`providers/policy.py` #395, `subprocess_env.py` #385, `observability.py` #398, `oom_priority.py` #368, `web/app.js` ve `web/index.html` #395, `logrotate-qit-nginx`, kanıt testleri). P01–P16 (K5b) `f10af4d` ile `b976a2e` arasında bayt düzeyinde değişmedi (betikle doğrulandı, PR gövdesi). `K5_PRODUCTION_THREAT_MODEL.md` içindeki `qit-pilot.service` atıfları hâlâ eski addadır; dondurmadan önce yeniden sabitlenir (P17). **#409 (6 Aralık 2026):** P49–P54 WireGuard erişim katmanı (şablonlar, kullanıcı kurulum belgesi, statik test); tehdit modelinde T-13.
 
 | # | Yol | SHA-256 | Durum | Denetim | Not |
 |---|---|---|---|---|---|
@@ -200,8 +200,14 @@ Betik listedeki bir yolu o commit'te bulamazsa hata verir (çıkış kodu 1). `-
 | P46 | `tests/test_k1_two_instance_ha.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | kanıt testi: K1 iki örnekli HA |
 | P47 | `tests/test_k3_ready_and_event_log.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | kanıt testi: K3 /ready ve olay günlüğü |
 | P48 | `tests/test_k3_unit_hardening.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | kanıt testi: systemd birim sertleştirme |
+| P49 | `deploy/pilot/wireguard/wg0.conf.example` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni #409: sunucu WireGuard arayüzü şablonu (T-13) |
+| P50 | `deploy/pilot/wireguard/qit-client.conf.example` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni #409: kullanıcı istemci şablonu (bölünmüş tünel) |
+| P51 | `deploy/pilot/nftables-qit-wireguard.conf` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni #409: güvenlik duvarı; dışarıya yalnız UDP 51820 ve TCP 22 (S1, T-13) |
+| P52 | `deploy/pilot/nginx-after-wireguard.conf` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni #409: nginx wg0'dan sonra başlar (fail-closed) |
+| P53 | `docs/wireguard_client_setup_tr.md` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni #409: kullanıcı kurulum belgesi |
+| P54 | `tests/test_409_wireguard_access.py` | dondurma anında betikle hesaplanır | Hazır | K5a | kanıt testi: #409 statik şablon denetimleri |
 
-Pakete girmeyenler: `DEC-0025` yerel hassas girdisi; şifreli `.gpg` yedekleri; gerçek `htpasswd`, TLS anahtarı, `pilot.env` veya API anahtarları (denetçiye yalnız izin ve konum kanıtı gösterilir; sır içeriği verilmez).
+Pakete girmeyenler: `DEC-0025` yerel hassas girdisi; şifreli `.gpg` yedekleri; gerçek `htpasswd`, TLS anahtarı, `pilot.env`, API anahtarları, gerçek `/etc/wireguard/wg0.conf` (kullanıcı ↔ tünel adresi eşlemesi) veya WireGuard özel anahtarları (denetçiye yalnız izin ve konum kanıtı gösterilir; sır içeriği verilmez).
 
 ## 7. Açık sahip kararları
 

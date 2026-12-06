@@ -2,7 +2,7 @@
 
 - **Issue:** #372 (üst iş #357; engelleyenler #361 K1, #366 K2, #364 K3)
 - **Tarih:** 2026-12-04
-- **Taslak tabanı:** `origin/main` `f10af4d` (PR #363 sonrası). **Hizalama (5 Aralık 2026):** taslak ve araçlar `origin/main` `b976a2e` ile hizalandı (K1 iki örnekli HA #396, K2 LLM veri onayı #395, K3 `/ready` ve olay günlüğü #398). Sahip kararları (§0) değişmedi; yalnız uygulama biçimi hizalandı (aşağıda D7 notu, §2.1, §4, §5, §6, §13). Bu hizalama mühür değildir. **#408 hizalaması (6 Aralık 2026):** sahip kararıyla (#357 yorumu) kapasite doluyken istek kuyruğa alınır ve kullanıcı başına aynı anda en çok 1 çözüm çalışır; S1, S2, S5 kuralları, eşikler ve araçlar buna göre güncellendi (aşağıda #408 notu). Bu da mühür değildir.
+- **Taslak tabanı:** `origin/main` `f10af4d` (PR #363 sonrası). **Hizalama (5 Aralık 2026):** taslak ve araçlar `origin/main` `b976a2e` ile hizalandı (K1 iki örnekli HA #396, K2 LLM veri onayı #395, K3 `/ready` ve olay günlüğü #398). Sahip kararları (§0) değişmedi; yalnız uygulama biçimi hizalandı (aşağıda D7 notu, §2.1, §4, §5, §6, §13). Bu hizalama mühür değildir. **#408 hizalaması (6 Aralık 2026):** sahip kararıyla (#357 yorumu) kapasite doluyken istek kuyruğa alınır ve kullanıcı başına aynı anda en çok 1 çözüm çalışır; S1, S2, S5 kuralları, eşikler ve araçlar buna göre güncellendi (aşağıda #408 notu). Bu da mühür değildir. **#409 hizalaması (6 Aralık 2026):** sahip kararıyla (#357 yorumu, seçenek A) üretim sunucusu kiralanır ve kullanıcılar sunucuya **sunucunun kendi WireGuard tüneliyle** bağlanır; SNAT yoktur, her kullanıcı kendi tünel adresiyle gelir. S0'a "WireGuard dışından 443 ve 8000 kapalı" olgusu eklendi, S3 ayrı tünel adreslerine göre yeniden yazıldı, "VPN" ifadeleri WireGuard'a çevrildi. Bu da mühür değildir.
 - **Durum:** `DRAFT — NOT SEALED`. Bu belge mühürlü değildir. Bu taslağı getiren PR'ın merge'ü **mühür sayılmaz**. Mühür, K1–K3 PR'ları birleştikten sonra eşikleri ve dondurulmuş girdileri dolduran **ayrı bir protokol PR'ının** merge SHA'sıdır (§11).
 - **Araçlar:** `scripts/run_k4_load.py` (yük istemcisi), `scripts/k4_server_sampler.py` (sunucu salt okur örnekleyici; örnek başına), `scripts/analyze_k4.py` (hüküm), `scripts/k4_rollback_probe.py` (rollback provası yoklayıcısı ve zaman çizelgesi, §13). Şablonlar: `docs/reports/k4/` (`thresholds.draft.json`, `plan.example.json`, `uat_result.schema.json`, `UAT_RESULT_TEMPLATE.md`). Testler: `tests/test_k4_tooling.py`, `tests/test_k4_alignment.py` (yalnız enjekte HTTP, sahte cgroup/proc ağacı ve sahte saat; gerçek ağ, sunucu, nginx ve çözücü yok).
 - **Desen:** `docs/reports/P6_S5_335_LNS_WALL_BINDING_PROTOCOL.md` (ön kayıt + mühür, çalıştırma kapısı), `collect_run_provenance` (`scripts/run_p6_s5_cpsat_lns_108.py:853-908`), hükümlerin kayıtlardan türetilmesi (#328).
@@ -37,7 +37,7 @@ Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
 
 **İddia tipi:** işletim kapasitesi (mühendislik kapısı). İstatistiksel çıkarım veya algoritma karşılaştırması değildir.
 
-**Birincil iddia:** "Test edilen SHA'da, mühürlenen yapılandırma ve dondurulmuş iş yüküyle, bu sunucuda, VPN üzerinden, S0–S11 senaryolarının ön kayıtlı eşiklerinin hepsi karşılandı; ağ UAT'ının tüm zorunlu adımları her katılımcıda `PASS` oldu; rollback provası eşik içinde kaldı."
+**Birincil iddia:** "Test edilen SHA'da, mühürlenen yapılandırma ve dondurulmuş iş yüküyle, bu sunucuda, sunucunun WireGuard tüneli üzerinden, S0–S11 senaryolarının ön kayıtlı eşiklerinin hepsi karşılandı; ağ UAT'ının tüm zorunlu adımları her katılımcıda `PASS` oldu; rollback provası eşik içinde kaldı."
 
 **Çürütme:** tek bir senaryo `FAIL` → K4 `REWORK` (ilgili K1/K2/K3 kalemine geri). Herhangi bir senaryo `INCONCLUSIVE` veya `NOT_RUN` → K4 `PASS` olamaz.
 
@@ -55,10 +55,10 @@ Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
 
 | Senaryo | Etiketler / alanlar | Operatör olguları (`operator/events.jsonl`) |
 |---|---|---|
-| S0 | `unauth` (401), `auth` (200), `bad_origin` (400) | `nginx_t_ok`, `port_8000_external_closed` |
+| S0 | `unauth` (401), `auth` (200), `bad_origin` (400) | `nginx_t_ok`, `port_8000_external_closed`, `outside_wireguard_443_8000_closed` (#409) |
 | S1 | `solve*` + `concurrency`, `health`; her çözüm kaydında `request_id` | uygulama olay günlüğü (`server/app_events_<örnek>.jsonl`) |
 | S2 | `solve*` (çözüm), diğer etiketler (çözüm dışı) | — |
-| S3 | tüm kayıtlar (`user` sayısı); nginx `status`/`upstream_status` | — |
+| S3 | tüm kayıtlar (`user` sayısı); nginx `status`/`upstream_status` | `s3_distinct_tunnel_addresses` (#409; nginx `$remote_addr`'den sayılır) |
 | S4 | `cross_cookie`, `cross_approval` | — |
 | S5 | `import`, `solve*` | — |
 | S6 | `timeout_solve`, `after` | — |
@@ -74,13 +74,13 @@ Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
 
 | Eksen | Değer |
 |---|---|
-| Veri kaynağı | `synthetic` / anonim (D8: gerçek veri yok). Sunucu, nginx, TLS, VPN ve HTTP yığını gerçektir. |
+| Veri kaynağı | `synthetic` / anonim (D8: gerçek veri yok). Sunucu, nginx, TLS, WireGuard ve HTTP yığını gerçektir. |
 | Döngü | `open` (eşikler koşudan önce sabit) |
 | `sealed` | Hedef: evet (§11). Bu taslak: **hayır**. |
 
 **İzin verilen en güçlü cümle:**
 
-> "SHA `<test edilen>`, yapılandırma `<eşik dosyası SHA>` ve dondurulmuş iş yükü `<plan SHA'ları>` ile, `<sunucu>` üzerinde, VPN üzerinden, `<kullanıcı modeli>` altında S0–S11 ön kayıtlı eşiklerinin hepsi karşılandı."
+> "SHA `<test edilen>`, yapılandırma `<eşik dosyası SHA>` ve dondurulmuş iş yükü `<plan SHA'ları>` ile, `<sunucu>` üzerinde, WireGuard tüneli üzerinden, `<kullanıcı modeli>` altında S0–S11 ön kayıtlı eşiklerinin hepsi karşılandı."
 
 **Yasak cümleler:**
 - "Üretime hazır" / "production GO" (K6'nın kararıdır; K4 yalnız kanıt sağlar).
@@ -98,10 +98,10 @@ Ortak kurallar: her senaryo boşta ve `oom_kill` = 0 iken başlar (`--snapshot s
 
 | # | Senaryo | PASS kuralı | K1/K2/sahip eşiği |
 |---|---|---|---|
-| S0 | Ön kontrol: `nginx -t`, kimliksiz 401, kimlikli 200, Host/Origin 400, 8000 dışa kapalı | Hepsi beklenen; aksi hâlde S1–S11 `NOT_RUN` | — |
+| S0 | Ön kontrol: `nginx -t`, kimliksiz 401, kimlikli 200, Host/Origin 400, 8000 dışa kapalı; **WireGuard dışından 443 ve 8000 kapalı** (#409: WireGuard'ı kapalı bir dış makineden sunucunun genel adresine bağlantı kurulamaz; olgu `outside_wireguard_443_8000_closed`) | Hepsi beklenen; aksi hâlde S1–S11 `NOT_RUN` | — |
 | S1 | Kademeli eşzamanlılık (#408 kuyruğuyla): 1, 2, `MAX_ACTIVE`, `MAX_ACTIVE+QUEUE_MAX`, `MAX_ACTIVE+QUEUE_MAX+2` ağır çözüm (tek örneğe, her istek **ayrı kullanıcıdan**); ayrıca aynı kullanıcıdan eşzamanlı 2 çözüm (`solve_same_user`) | k ≤ `MAX_ACTIVE+QUEUE_MAX`: hepsi 200 `VALID`; k > `MAX_ACTIVE` kademesinde uygulama olayına göre tam k−`MAX_ACTIVE` istek `queue_outcome=queued`, her bekleme ≤ `queue_wait_s` ve hepsi tek örnekte; en üst kademe: tam `MAX_ACTIVE+QUEUE_MAX` × 200 ve 2 × 503 `solver_busy`, hepsi **tek örnekte**, 503'ler `outcome=busy` ve `queue_outcome=queue_full` (`configuration` değil), olaydaki `max_active` eşikle aynı; `solve_same_user`: biri 200 `VALID`, diğeri `s1_user_limit_status` + `s1_user_limit_error_code` (409 `solve_in_progress`); `/health` p95 < 500 ms; yetim 0. Ağır çözümün süre sınırı ≤ `queue_wait_s` / ⌈`QUEUE_MAX`/`MAX_ACTIVE`⌉ olmalıdır (2 slot, 5 bekleyen, 60 s → ≤ 20 s; plan 15 s), aksi hâlde kuyruktakiler `queue_timeout` alır | `max_active`, `queue_max`, `queue_wait_s`, `s1_user_limit_*` (K1, #408) |
 | S2 | Kararlılık ≥ 60 dk, hedef kullanıcı modeli, karışık iş yükü (iki tip) | **Her örnek için:** `memory.peak` < %75 `memory.max`; `oom_kill` = 0; ana RSS eğimi < 50 MiB/saat; `pids.peak` < %70 `pids.max`; çözüm içinde 503 (kuyruk dolu veya kuyruk zaman aşımı) ≤ %5; çözümde 200/503 dışı durum yok (kullanıcı döngüsü ardışık olduğundan 409 `solve_in_progress` `FAIL`); kuyruk bekleme p95 (uygulama olayı `queue_wait_ms`) ≤ `s2_queue_wait_p95_s`; çözüm dışı p95 < 500 ms; çözüm p95 (istemci gecikmesi, kuyruk beklemesi dahil) ≤ 0,8 × süre sınırı; `NRestarts` değişmez; yetim 0 | `solve_time_limit_s` (K1), `s2_queue_wait_p95_s` (#408), D6 |
-| S3 | Tek NAT IP'den 10 kullanıcı, gerçek sayfa yükü dahil | nginx kaynaklı 429 (`upstream_status` boş/`-`) = 0; 10 kullanıcı kaydı | nginx K4 log biçimi (§6) |
+| S3 | 10 kullanıcı, **her biri ayrı WireGuard tünel adresinden** (#409; SNAT yok), gerçek sayfa yükü dahil. IP başına hız sınırının (5 r/sn, patlama 10) eşzamanlı meşru kullanıcıları birbirine bağlamadığını gösterir | nginx kaynaklı 429 (`upstream_status` boş/`-`) = 0; 10 kullanıcı kaydı; ayrı tünel adresi sayısı ≥ 10 (operatör olgusu `s3_distinct_tunnel_addresses`; şimdilik betimleyici, analiz ve araç desteği mühürden önce eklenir, aşağıda #409 notu) | nginx K4 log biçimi (§6) |
 | S4 | K2 izolasyonu: A'nın çerezi B'nin kimliğiyle; A'nın `approval_id`'si B'den | K2'de tanımlı ret kodu %100; veri sızıntısı 0 | `s4_reject_statuses` (K2) |
 | S5 | `MAX_ACTIVE` çözüm (aynı örneğe giden **ayrı kullanıcılardan**, #408) sürerken 2 içe aktarma | İçe aktarmalar 200 veya `IMPORT_BUSY` (içe aktarma kuyruğa girmez); çözümler 200 `VALID`; çocuk süreç tepe ≤ `MAX_ACTIVE+2` (her örnekte; kuyruktaki istek çocuk süreç başlatmaz) | `max_active` (K1) |
 | S6 | Zaman aşımı ucu | 504 ≤ TIMEOUT + 2 s; bitişte çocuk yok; sonraki istek 200 | `solver_timeout_s` (K1) |
@@ -124,6 +124,13 @@ Ortak kurallar: her senaryo boşta ve `oom_kill` = 0 iken başlar (`--snapshot s
 > (b) `solve` olayı `queue_outcome` (`immediate`, `queued`, `queue_full`, `queue_timeout`, `user_limit`, `cancelled_in_queue`), `queue_wait_ms`, `queued_ahead`, `queue_max` alanlarını taşır; iki 503 türü de `outcome=busy` kalır.
 > (c) Yük istemcisinin çözüm zaman aşımı en uzun bekleme + çözüm tavanını kapsamalıdır: `run_k4_load.py --timeout-s` varsayılanı 200 s (nginx `proxy_read_timeout 200s`).
 > (d) S10: öldürülen örnekte kuyrukta bekleyen istekler kaybolur (D7 oturum kaybı kabulüyle tutarlı; nginx POST'u diğer örnekte yeniden denemez).
+
+> **#409 notu (S3 ve tünel adresleri; 6 Aralık 2026).** Eski S3 ("tek NAT IP'den 10 kullanıcı") kurum VPN'i ve SNAT varsayımına dayanıyordu; WireGuard mimarisinde gerçek durumu yansıtmaz. Yeni mimaride her kullanıcı kendi `/32` tünel adresiyle gelir ve nginx `$binary_remote_addr` sınırı kullanıcı başınadır. **Yük istemcisinin tünel adreslerini temsili:** yük istemcisi makinesi için koşu süresince tek bir K4 eşi açılır; sunucudaki bu eşin `AllowedIPs` değeri bir adres bloğudur (`10.80.0.200/28`, `wg0.conf.example` aralığı `.200–.215`) ve istemcinin WireGuard arayüzüne bu bloktaki adresler atanır. Her sanal kullanıcı kendi kaynak adresine bağlanmış (`bind`) bağlantılarla istek gönderir; nginx böylece 10 farklı `$remote_addr` görür. Sunucu WireGuard'ı eşin `AllowedIPs` bloğundaki her kaynak adresini kabul eder, başka bloktan gelen paketi düşürür. Koşudan sonra K4 eşi kaldırılır (Kılavuz §13.4).
+>
+> - **Araç durumu (mühürden önce kapatılır):** `scripts/run_k4_load.py` şu an kullanıcı başına kaynak adres seçmez (`http.client` bağlantısı `source_address` almaz). Mühürden önce kimlik dosyasına kullanıcı başına kaynak adres alanı ve kayda `source_address` eklenmesi gerekir; ayrı bir iş olarak açılır. Araç desteği yoksa S3 bu hâliyle **ayrı adresleri kanıtlayamaz**.
+> - **Kanıt:** operatör, S3 penceresindeki nginx `qit_pilot` satırlarının ilk alanından (`$remote_addr`) ayrık adres sayısını `operator/events.jsonl`'a `s3_distinct_tunnel_addresses` olarak yazar. `analyze_k4.py` bu olguyu henüz değerlendirmez; araç desteğiyle birlikte S3 denetimine eklenir. O zamana dek bu madde betimleyicidir ve hüküm vermez.
+> - **Ön prova:** sahibin makinesindeki ön provada WireGuard olmayabilir; o koşu yalnız araç ve plan provasıdır. K6 kanıtı olan koşu **kiralık sunucuda WireGuard üzerinden** yapılır.
+> - Eski VPN/SNAT riski için örnek iki bölgeli sınır (`deploy/pilot/nginx-rate-limit-two-zones.example.conf`) örnek olarak kalır, canlı şablona alınmaz; #361'deki "VPN SNAT için hız sınırı" maddesi bu kararla kapanır.
 
 ### 4.1 Eşikler
 
@@ -180,18 +187,18 @@ Mühürde dosyanın kendisi dondurulur; `analyze_k4.py` çıktısı eşik dosyas
 - Beklenmeyen 5xx, çökme, servis yeniden başlaması veya ana süreç kaybı: operatör senaryoyu durdurur, `manual_stop` kaydeder → `FAIL`; sonraki senaryolara ancak sistem boşta ve `oom_kill` = 0 iken geçilir.
 - Yeniden koşu (D13) yalnız şu koşulların hepsiyle yapılır:
   1. Yalnız `INCONCLUSIVE` senaryo yeniden koşulur; `FAIL` asla yeniden koşulmaz (`FAIL` → `REWORK`).
-  2. Neden yalnız ölçüm aracı veya erişimdir (örnekleyici, ağ/VPN, eksik operatör olgusu); sistem davranışından doğan belirsizlik sayılmaz.
+  2. Neden yalnız ölçüm aracı veya erişimdir (örnekleyici, ağ/WireGuard, eksik operatör olgusu); sistem davranışından doğan belirsizlik sayılmaz.
   3. Neden, yeniden koşudan **önce** #372'ye yazılır.
   4. Aynı mühür: eşik dosyası, iş yükü planları ve test edilen SHA değişmez.
   5. Yeni `run_id`; önceki koşu `reports/k4/failed_runs/<run_id>/` altında silinmeden kalır.
   6. Senaryo başına en çok 2 yeniden koşu; sonra da `INCONCLUSIVE` ise K4 `INCONCLUSIVE` kalır ve karar proje sahibinindir.
 - Hiçbir kayıt veya senaryo dışlanmaz; aykırı değer temizliği yapılmaz.
-- Koşu sırasında sunucuda başka ağır iş çalışmaz; yük istemcisi sunucuda değil, VPN arkasındaki ayrı makinededir.
+- Koşu sırasında sunucuda başka ağır iş çalışmaz; yük istemcisi sunucuda değil, WireGuard tüneline bağlı ayrı makinededir.
 - Kanıt dizini (`--out-dir`) var ise koşu başlamaz; `derived/` çıktısı ezilmez.
 
 ## 8. Ortam
 
-Test sunucusu, canlıya geçmeden önce üretim makinesinin kendisidir (D9); kayda geçecek ortam: OS/çekirdek (cgroup v2, `memory.peak` destekli), vCPU/RAM (K1 asgarisi: 4 vCPU / 6 GiB), systemd unit ve güvenlik seçenekleri, nginx, TLS, Basic Auth, VPN yolu ve NAT davranışı, env değerleri; başka iş yükü yok. **Test edilen SHA** = K1+K2+K3'ün birleştiği `origin/main` SHA'sı; sunucudaki `RELEASE` dosyası bununla eşleşir. Protokol mühür SHA'sı ayrı kaydedilir.
+Test sunucusu, canlıya geçmeden önce üretim makinesinin kendisidir (D9); kayda geçecek ortam: OS/çekirdek (cgroup v2, `memory.peak` destekli), vCPU/RAM (K1 asgarisi: 4 vCPU / 6 GiB), systemd unit ve güvenlik seçenekleri, nginx, TLS, Basic Auth, WireGuard (sürüm, `wg show wg0` eş sayısı, nftables kural kümesi `nft list table inet qit_filter`; SNAT yok), env değerleri; başka iş yükü yok. **Test edilen SHA** = K1+K2+K3'ün birleştiği `origin/main` SHA'sı; sunucudaki `RELEASE` dosyası bununla eşleşir. Protokol mühür SHA'sı ayrı kaydedilir.
 
 ## 9. Çalıştırma kapısı ve yürütme adımları
 
@@ -232,7 +239,7 @@ Mühürlenmedi. Mühür: K1–K3 birleştikten sonra açılacak ayrı protokol P
 
 ## 12. Ağ üzerinden insan UAT'ı
 
-- Katılımcılar (D10): en az 3 kişi, en az 2'si gerçek son kullanıcı; her biri kendi hesabı ve kendi makinesinden VPN ile; bir oturumda en az 2 kişi eşzamanlı.
+- Katılımcılar (D10): en az 3 kişi, en az 2'si gerçek son kullanıcı; her biri kendi hesabı ve kendi makinesinden, kendi WireGuard eşiyle; bir oturumda en az 2 kişi eşzamanlı.
 - Senaryolar N-UAT-01..12 ve sonuç biçimi: `docs/reports/k4/UAT_RESULT_TEMPLATE.md` ve `docs/reports/k4/uat_result.schema.json`. Sonuç katılımcı başına `reports/k4_uat/<UTC>/uat_<takma_ad>_<UTC>.json` (+ `.md`): rol, tarih, istemci OS/tarayıcı, test edilen SHA, mühür SHA'sı, adım başına `PASS`/`FAIL`/`BLOCKED` + kanıt dosyası SHA-256.
 - Zorunlu adımda `OPERATOR_REPORTED` (kanıtsız beyan) kabul edilmez; şema bu durumu içermez.
 - Hüküm: her katılımcının tüm zorunlu adımları `PASS`; tek `FAIL` → issue + `REWORK`.

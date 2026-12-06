@@ -14,10 +14,12 @@ Bu kılavuz, QIT Solver MVP'nin özel bir ağda (VPN/VLAN), 3 ila 5 yetkili kull
 - **CPU:** En az 4 vCPU (6–8 önerilir). İki Uvicorn örneğinde toplam 4 eşzamanlı çözüm vardır; aktif çözücü başına ~1 çekirdek (CP-SAT ve BLAS tek iş parçacığı).
 - **RAM:** En az 6 GiB (8 GiB önerilir). Bütçe örnek başınadır: (2 çözücü + 2 içe aktarma alt süreci) × 512 MiB `RLIMIT_AS` + 512 MiB ana süreç payı = `MemoryMax=2560M`; iki örnek toplamı 5 GiB (bkz. Bölüm 5.2.2).
 - **Disk Alanı:** En az 10 GB boş alan (sanal ortam ve journald logları için).
-- **Ağ İzolasyonu:** Sunucu kesinlikle genel internete doğrudan maruz kalmamalıdır. Yalnızca pilot kullanıcılarının dahil olduğu dahili bir VLAN veya kurumsal VPN üzerinden erişilebilir olmalıdır.
+- **Ağ İzolasyonu:** Sunucu kesinlikle genel internete doğrudan maruz kalmamalıdır. Üretimde (kiralık sunucu, sahip kararı 6 Aralık 2026, #409) kullanıcılar yalnız **sunucunun kendi WireGuard tüneliyle** erişir; dışarıya yalnız WireGuard UDP portu ve yönetim SSH'ı açıktır (Bölüm 13). Kontrollü yerel pilotta dahili VLAN veya kurumsal VPN de olabilir.
 - **Port Kısıtları:**
-  - `80/TCP`: Nginx (HTTPS yönlendirmesi için).
-  - `443/TCP`: Nginx (HTTPS + HTTP Basic Auth korumalı erişim).
+  - `51820/UDP`: WireGuard (dışarıya açık; Bölüm 13).
+  - `22/TCP`: yönetim SSH (dışarıya açık; yalnız WireGuard'dan erişim önerisi sahip kararı bekliyor, Bölüm 13.5).
+  - `80/TCP`: Nginx (HTTPS yönlendirmesi için; yalnız WireGuard tünel adresinde).
+  - `443/TCP`: Nginx (HTTPS + HTTP Basic Auth korumalı erişim; yalnız WireGuard tünel adresinde).
   - Uvicorn TCP portu dinlemez; Nginx iki örnekle yalnız Unix soketleri üzerinden konuşur: `/run/qit/a/qit.sock` ve `/run/qit/b/qit.sock` (`0660 qit:www-data`, K2 #366, K1 #361). Kimlik başlığı (`X-QIT-User`) yalnız bu soketlerden gelen isteklerde geçerlidir.
 
 ### 1.2 Yazılım Bağımlılıkları
@@ -352,6 +354,7 @@ sudo systemctl reload nginx
 > 4. Host ve Origin sınır denetimlerinin (allowlist) ve HTTP -> HTTPS yönlendirmesinin doğrulanması.
 > 5. Sürüm geri dönüşü (rollback, Bölüm 9.2) prosedürünün tatbikatı (K4 protokolü §13).
 > 6. Sağlık denetimi zamanlayıcısının etkin olduğu ve deneme alarmının alarm kanalına ulaştığı (Bölüm 11).
+> 7. WireGuard dışından 443 ve 8000'in kapalı, nginx'in yalnız tünel adresinde dinlediği (Bölüm 13.6).
 
 ### 6.1 Uvicorn'un TCP Dinlemediğinin ve Soket İzinlerinin Doğrulanması
 Uvicorn yalnız Unix soketinde dinler; sunucuda TCP 8000 açık olmamalıdır:
@@ -687,6 +690,7 @@ Eşiklerin hepsi **öneridir** (#364 tasarımı, PR #398 varsayımları) ve K4 p
 | cgroup OOM | `memory.events` `oom_kill` | Her artışta critical | — |
 | Bellek | `memory.current / memory.max` | Eşik ve üstü → warning | `QIT_HC_MEMORY_PCT=80` |
 | nginx | `systemctl is-active nginx` | Etkin değil → critical | `QIT_HC_CHECK_NGINX=1` |
+| WireGuard (#409) | `/sys/class/net/<arayüz>/flags` `IFF_UP` | Arayüz yok veya kapalı → critical (`wireguard`) | `QIT_HC_WG_INTERFACE=wg0` (boş: denetlenmez) |
 | 5xx | Erişim günlüğü, son denetimden beri yeni satırlar | Eşik ve üstü → warning | `QIT_HC_5XX_MAX=5` |
 | 401 (kaba kuvvet) | Aynı | Eşik ve üstü → warning | `QIT_HC_401_MAX=20` |
 | Disk | `df -P` | Boş alan eşiğin altında → warning | `QIT_HC_DISK_MIN_FREE_PCT=10`, `QIT_HC_DISK_PATHS` |
@@ -731,6 +735,8 @@ Pilotta kalıcı uygulama verisi yoktur: v2 oturumları ve onaylar bellektedir v
 | `/etc/qit/alert.env`, `/etc/qit/healthcheck.env` | Webhook adresi sır sayılır |
 | `/etc/systemd/system/qit-pilot@.service`, `qit-pilot@.service.d/`, `qit-alert@.service`, `qit-healthcheck.service`, `qit-healthcheck.timer` | Drop-in'ler dahil |
 | `/etc/nginx/sites-available/qit-pilot.conf`, `/etc/nginx/snippets/qit-pilot-k4-log.conf` (varsa) | |
+| `/etc/wireguard/wg0.conf`, `/etc/nftables.conf`, `/etc/nftables.d/qit-wireguard.conf`, `/etc/systemd/system/nginx.service.d/qit-wireguard.conf` | #409, Bölüm 13. `wg0.conf` kullanıcı adı ↔ tünel adresi eşlemesi (kişisel veri) ve kullanıcı genel anahtarlarını içerir; şifreli yedek. Geri yüklemede iptal edilen eşlerin dosyada olmadığı denetlenir |
+| `/etc/wireguard/server.key` | Sunucu WireGuard özel anahtarı: **yalnız şifreli yedekte**, aşağıdaki düz arşive girmez |
 | `/etc/nginx/qit_pilot.htpasswd` | bcrypt karmaları; şifreli yedek. Geri yüklemede iptal edilen kullanıcıların (Bölüm 7) dosyada olmadığı denetlenir |
 | `/etc/ssl/certs/qit-pilot.crt` | Sertifika. **Özel anahtarın yedeklenip yedeklenmeyeceği ve sertifika kaynağı sahip kararı bekliyor** (#364 soru 5); kurum politikası anahtarın yeniden üretilmesini isteyebilir |
 | `/etc/logrotate.d/qit-nginx`, `/etc/systemd/journald.conf.d/qit.conf`, etkinse `/etc/rsyslog.d/60-qit-forward.conf` veya `/etc/systemd/journal-upload.conf.d/qit.conf` | |
@@ -748,9 +754,137 @@ sudo tar --ignore-failed-read -czf /root/qit-config-$(date -u +%Y%m%dT%H%M%SZ).t
   /etc/systemd/system/qit-healthcheck.timer /etc/nginx/sites-available/qit-pilot.conf \
   /etc/nginx/snippets/qit-pilot-k4-log.conf /etc/nginx/qit_pilot.htpasswd /etc/ssl/certs/qit-pilot.crt \
   /etc/logrotate.d/qit-nginx /etc/systemd/journald.conf.d/qit.conf \
+  /etc/wireguard/wg0.conf /etc/nftables.conf /etc/nftables.d/qit-wireguard.conf \
+  /etc/systemd/system/nginx.service.d/qit-wireguard.conf \
   /opt/qit/current/RELEASE /opt/qit/current/pip-freeze.txt /opt/qit/ACTIVATIONS \
   /usr/local/sbin/qit-release /usr/local/lib/qit
 sudo chmod 600 /root/qit-config-*.tar.gz
 ```
 
 Temiz makinede yedekten kurulum süresi K4'te isteğe bağlı olarak ölçülür (K4 protokolü §13); **koşulmadı**.
+
+---
+
+## 13. WireGuard ile Erişim (Kiralık Sunucu, #409)
+
+**Karar (sahip, 6 Aralık 2026; #357 yorumu, seçenek A):** Üretim sunucusu kiralanır; kullanıcılar sunucuya **sunucunun kendisinde çalışan WireGuard** üzerinden bağlanır. Kurum VPN'i (B) ve doğrudan internet (C, #390) seçilmedi. SNAT yoktur: her kullanıcı kendi sabit tünel adresiyle gelir, nginx'in IP başına hız sınırı (5 r/sn, patlama 10) kullanıcı başına çalışır. İki bölgeli sınır (`nginx-rate-limit-two-zones.example.conf`) örnek olarak kalır.
+
+> [!IMPORTANT]
+> Bu bölümdeki komutlar **sunucuda koşulmadı**; şablonlar depoda yalnız statik testlerle (`tests/test_409_wireguard_access.py`) ve yerel `nginx -t` / `nft -c` sözdizimi denetimiyle doğrulandı. Tünel ağı `10.80.0.0/24`, sunucu tünel adresi `10.80.0.1` ve UDP `51820` **örnektir**; değiştirilirse wg0, nginx `listen`, nftables ve istemci dosyaları birlikte değişir.
+
+### 13.1 Dosyalar
+
+| Depo | Sunucu | İzin |
+|---|---|---|
+| `deploy/pilot/wireguard/wg0.conf.example` | `/etc/wireguard/wg0.conf` | `0600 root:root` |
+| (üretilir, depoda yok) | `/etc/wireguard/server.key`, `/etc/wireguard/server.pub` | `0600` / `0644 root:root` |
+| `deploy/pilot/nftables-qit-wireguard.conf` | `/etc/nftables.d/qit-wireguard.conf` (+ `/etc/nftables.conf` içinde `include`) | `0644 root:root` |
+| `deploy/pilot/nginx-after-wireguard.conf` | `/etc/systemd/system/nginx.service.d/qit-wireguard.conf` | `0644 root:root` |
+| `deploy/pilot/wireguard/qit-client.conf.example` | kullanıcının cihazı (kurulum: `docs/wireguard_client_setup_tr.md`) | — |
+
+nginx şablonu (`nginx-qit-pilot.conf`) yalnız `10.80.0.1:80` ve `10.80.0.1:443` dinler; joker dinleme yoktur. wg0 yokken nginx başlayamaz; drop-in (`Requires=`/`After=wg-quick@wg0.service`) bunu açılış sırasına bağlar (fail-closed).
+
+### 13.2 Sunucu Kurulumu
+
+Ön koşul: kiralık sağlayıcının UDP'ye (51820) izin verdiği ve sağlayıcı **web/seri konsolunun** çalıştığı doğrulanır (kilitlenmede kurtarma yolu; #409 açık nokta).
+
+```bash
+sudo apt-get install wireguard-tools nftables
+# Sunucu anahtar çifti (özel anahtar dosyada; wg0.conf'a yazılmaz)
+sudo install -d -m 0700 /etc/wireguard
+sudo sh -c 'umask 077; wg genkey > /etc/wireguard/server.key'
+sudo sh -c 'wg pubkey < /etc/wireguard/server.key > /etc/wireguard/server.pub'
+sudo install -m 0600 -o root -g root deploy/pilot/wireguard/wg0.conf.example /etc/wireguard/wg0.conf
+sudo systemctl enable --now wg-quick@wg0
+sudo wg show wg0            # listening port: 51820, peers: (henüz yok)
+ip -brief address show wg0  # 10.80.0.1/24
+```
+
+`net.ipv4.ip_forward` **açılmaz** (sunucu yönlendirme yapmaz, kullanıcılar birbirine ulaşamaz).
+
+### 13.3 Kullanıcı Anahtarı ve Tünel Adresi (açılış)
+
+Her kullanıcı = bir WireGuard eşi + bir htpasswd satırı (Bölüm 4.2). İkisi aynı açılış işleminde yapılır ve hesap yaşam döngüsü kaydına birlikte yazılır (`docs/reports/K2_ACCOUNT_LIFECYCLE.md` §2).
+
+**Anahtar dağıtım yolu (öneri; sahip kararı bekliyor):** kullanıcı anahtar çiftini **kendi cihazında** üretir (resmi uygulama "Boş tünel ekle" ile kendisi üretir; Linux'ta `wg genkey`) ve yöneticiye **yalnız genel anahtarı** iletir. Genel anahtar gizli değildir; doğruluğu ikinci bir kanalda (telefonda ilk/son 6 karakter) teyit edilir. Özel anahtar hiçbir kanaldan geçmez, sunucuda veya yedekte kopyası olmaz. Alternatifler (yönetici üretir, şifreli e-posta veya elden QR ile verir) özel anahtarın bir kanaldan geçmesini gerektirir ve önerilmez.
+
+```bash
+# 1. Sıradaki boş adres seçilir (.10–.199; iptal edilen adres YENİDEN KULLANILMAZ)
+# 2. Eş, kalıcı dosyaya eklenir (yorum satırı kullanıcı adı ↔ adres eşlemesidir; kişisel veri)
+sudoedit /etc/wireguard/wg0.conf
+#   [Peer]
+#   # kullanıcı: <kullanici_adi> · açılış: <YYYY-AA-GG> · açan: <yonetici>
+#   PublicKey = <kullanıcının ilettiği genel anahtar>
+#   AllowedIPs = 10.80.0.<N>/32
+# 3. Canlı arayüze kesintisiz uygula (diğer kullanıcıların tüneli düşmez)
+sudo sh -c 'wg syncconf wg0 <(wg-quick strip wg0)'
+sudo wg show wg0 allowed-ips
+# Arayüz anahtarı korunmuş olmalı (wg0.conf'ta PrivateKey yok; syncconf yalnız eşleri eşitler). Sunucuda koşulmadı.
+test "$(sudo wg show wg0 public-key)" = "$(cat /etc/wireguard/server.pub)" && echo 'sunucu anahtarı yerinde'
+# 4. Kullanıcıya iletilenler: tünel adresi, sunucu genel anahtarı (/etc/wireguard/server.pub),
+#    uç nokta <sunucu genel adresi>:51820, hosts satırı "10.80.0.1 pilot.example.internal",
+#    TLS sertifikasının parmak izi (kendinden imzalıysa) ve Basic Auth parolası (ayrı kanaldan, Bölüm 4.2)
+```
+
+### 13.4 İptal
+
+İptal = WireGuard eşini kaldırma **ve** htpasswd'den silme (Bölüm 7). Önce eş kaldırılır: tünel kesilince kullanıcı sunucuya hiçbir yoldan ulaşamaz.
+
+```bash
+# 1. Eşi canlı arayüzden hemen kaldır (genel anahtar wg0.conf'taki blokta)
+sudo wg set wg0 peer '<KULLANICI_GENEL_ANAHTARI>' remove
+# 2. Bloğu kalıcı dosyadan sil (yeniden başlatmada geri gelmesin); adres boş bırakılır, yeniden verilmez
+sudoedit /etc/wireguard/wg0.conf
+sudo sh -c 'wg syncconf wg0 <(wg-quick strip wg0)'
+sudo wg show wg0 peers | grep -c . # beklenen eş sayısı
+# 3. htpasswd'den sil ve nginx'i yeniden yükle (Bölüm 7)
+```
+
+Etkisi: kaldırmadan sonraki ilk pakette tünel kapanır (iptal gecikmesi = komut süresi). Açık TCP bağlantıları da yanıt alamaz. Bellekteki oturumlar Bölüm 7'deki gibi en geç 1800 sn'de düşer. Cihaz kaybı veya anahtar sızıntısı şüphesinde aynı prosedür uygulanır; kişiye **yeni adres ve yeni anahtarla** yeni eş açılır.
+
+### 13.5 Güvenlik Duvarı (nftables)
+
+Dışarıya açık olanlar yalnız **UDP 51820** (WireGuard) ve **TCP 22** (yönetim SSH). nginx 80/443 yalnız `wg0` arayüzünden ve tünel ağından; 8000 ve diğer her port kapalı; `forward` zinciri drop.
+
+**Yönetim SSH'ı (açık nokta, sahip kararı bekliyor).** Öneri: SSH da yalnız WireGuard'dan (yönetici eşi `.2–.9`). Karar "evet" olursa şablondaki `SSH_PUBLIC` satırı silinir, `SSH_WG` kalır. Kurtarma yolu: sağlayıcının web/seri konsolu (WireGuard veya nftables bozulursa konsoldan `nft delete table inet qit_filter` ile kural kaldırılır). Konsolun çalıştığı **kural uygulanmadan önce** denenir.
+
+Uygulama sırası (kilitlenmemek için):
+
+```bash
+# 1. Yönetici eşi ile WireGuard'dan SSH çalışıyor mu? (yönetici makinesinden)
+ssh <yonetici>@10.80.0.1 true
+# 2. Kural dosyası ve sözdizimi
+sudo install -d -m 0755 /etc/nftables.d
+sudo install -m 0644 deploy/pilot/nftables-qit-wireguard.conf /etc/nftables.d/qit-wireguard.conf
+grep -q 'qit-wireguard.conf' /etc/nftables.conf || echo 'include "/etc/nftables.d/qit-wireguard.conf"' | sudo tee -a /etc/nftables.conf
+sudo nft -c -f /etc/nftables.conf
+# 3. Geri alma zamanlayıcısıyla uygula: 5 dk içinde onaylanmazsa tablo kendiliğinden silinir
+sudo systemd-run --on-active=300 --unit=qit-nft-rollback nft delete table inet qit_filter
+sudo nft -f /etc/nftables.conf
+# 4. Yeni bir SSH oturumu açılabiliyorsa geri almayı iptal et ve açılışta yükle
+sudo systemctl stop qit-nft-rollback.timer
+sudo systemctl enable nftables
+sudo nft list table inet qit_filter
+```
+
+### 13.6 nginx'in Yalnız Tünel Adresinde Dinlemesi
+
+```bash
+sudo install -d -m 0755 /etc/systemd/system/nginx.service.d
+sudo install -m 0644 deploy/pilot/nginx-after-wireguard.conf /etc/systemd/system/nginx.service.d/qit-wireguard.conf
+sudo systemctl daemon-reload
+sudo nginx -t && sudo systemctl restart nginx
+sudo ss -tlnp | grep nginx   # beklenen: yalnız 10.80.0.1:80 ve 10.80.0.1:443; 0.0.0.0 veya [::] YOK
+```
+
+Doğrulama (K4 S0 olgusu `outside_wireguard_443_8000_closed`): WireGuard'ı **kapalı** bir dış makineden sunucunun genel adresine `nc -vz -w 5 <genel adres> 443` ve `... 8000` bağlantı kuramamalıdır; tünel açıkken `curl -I https://pilot.example.internal/` 401 döner.
+
+### 13.7 Sağlık Denetimi ve Yedek
+
+- `/etc/qit/healthcheck.env` içinde `QIT_HC_WG_INTERFACE=wg0`: arayüz yok veya kapalı → **critical** (`wireguard` anahtarı; Bölüm 11.2). Boşsa denetlenmez (localhost profili).
+- El ile: `sudo wg show wg0 latest-handshakes` (her eşin son el sıkışması; 3 dakikadan eskiyse o kullanıcı şu an bağlı değildir, alarm değildir).
+- Yedek (Bölüm 12): `/etc/wireguard/wg0.conf` (eş listesi, kişisel veri) ve `/etc/nftables.d/qit-wireguard.conf`, `/etc/nftables.conf`, nginx drop-in'i. **Sunucu özel anahtarı (`/etc/wireguard/server.key`) yalnız şifreli yedekte** tutulur; düz arşive girmez. Özel anahtar kaybolursa yeni çift üretilir ve tüm kullanıcılara yeni sunucu genel anahtarı iletilir (her istemcide `PublicKey` değişir).
+
+### 13.8 Kişisel Veri
+
+Kullanıcı adı ↔ tünel adresi eşlemesi `wg0.conf` yorum satırlarındadır ve kişisel veridir: dosya `0600 root:root`, depoya gerçek eş listesi girmez. nginx erişim günlüğündeki `$remote_addr` artık tünel adresidir; kullanıcı adı zaten açık yazıldığından yeni bir tanımlayıcı eklenmez, aynı 30 günlük saklama geçerlidir. İptal edilen kullanıcının eş bloğu silinir; eşlemenin geçmişi hesap yaşam döngüsü kaydında (adres alanı) K2 saklama kararıyla tutulur (`K2_ACCOUNT_LIFECYCLE.md` §7).

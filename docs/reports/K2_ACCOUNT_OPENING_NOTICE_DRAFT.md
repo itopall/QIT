@@ -17,8 +17,9 @@
 
 **2. Hangi veri işlenir.**
 - *Hesap bilgisi:* kullanıcı adınız. Parolanız yalnız bcrypt karması olarak saklanır; yönetici sizin adınıza üretir ve size bir kez iletir.
+- *WireGuard erişimi:* sunucuya yalnız WireGuard tüneliyle bağlanırsınız. Size sabit bir tünel adresi ayrılır; sunucu, WireGuard genel anahtarınızı ve kullanıcı adınız ↔ tünel adresiniz eşlemesini yalnız yöneticinin okuyabildiği bir dosyada tutar. Özel anahtarınız `[KARAR: dağıtım yolu; öneri: kendi cihazınızda üretilir ve cihazdan çıkmaz]`. Kurulum: `docs/wireguard_client_setup_tr.md`.
 - *Kullanım verisi:* yüklediğiniz veya yazdığınız üretim/atama verisi, önizleme, çözüm ve senaryo sonuçları. Bu veri **yalnız sunucunun belleğinde** tutulur, diske yazılmaz ve son kayıt veya onay işleminizden en geç **30 dakika** (1800 sn) sonra silinir; servis yeniden başlarsa da kaybolur. Çözüm sonuçlarının kopyası yalnız sizin dışa aktardığınız dosyadır; o dosya sizdedir.
-- *Erişim günlüğü (nginx):* her isteğin zamanı, adresi, durum kodu ve **kullanıcı adınız açık yazılır**. Günlüğü yalnız sistem yöneticisi (`root` ve `adm` grubu) okuyabilir. Günlük **30 gün** saklanır, sonra silinir.
+- *Erişim günlüğü (nginx):* her isteğin zamanı, adresi (tünel adresiniz), durum kodu ve **kullanıcı adınız açık yazılır**. Günlüğü yalnız sistem yöneticisi (`root` ve `adm` grubu) okuyabilir. Günlük **30 gün** saklanır, sonra silinir.
 - *Uygulama olay günlüğü:* çözüm olaylarında kullanıcı adınız yazılmaz; yalnız kullanıcı adının kısa bir karması (16 hane) yazılır. `[KARAR-K3: karmanın anahtarlı olup olmayacağı (QIT_LOG_HASH_KEY) ve journald saklama süresi — anahtarsızsa küçük kullanıcı kümesinde karma geri çözülebilir]`.
 - *Çerez:* tarayıcınıza yalnız bir oturum çerezi (`qit_production_v2`, yalnız site işlevi için, 30 dakika) konur; izleme veya reklam çerezi yoktur.
 
@@ -39,14 +40,15 @@
 | Veri | Süre |
 | --- | --- |
 | Oturum verisi (bellekte) | son kayıt/onaydan en çok 30 dk; yeniden başlatmada silinir |
-| nginx erişim günlüğü (kullanıcı adı açık) | 30 gün |
+| nginx erişim günlüğü (kullanıcı adı ve tünel adresi açık) | 30 gün |
+| WireGuard eş kaydı (genel anahtar, tünel adresi) | hesap açıkken; kapatmada silinir (yedekte yedek saklama süresince) |
 | Uygulama olay günlüğü (kullanıcı adı karması) | `[KARAR-K3: journald saklama; öneri 30 gün, karar bekliyor]` |
 | Hesap yaşam döngüsü kaydı (ad, açılış/iptal tarihi, açan, bildirim sürümü) | `[KARAR: kayıt saklama süresi]` |
 | Dışa aktardığınız dosyalar | sizde; sunucuda kopyası yok |
 
 **6. Haklarınız.** Hangi veriniz işlendiğini sorabilirsiniz; hesabınızın kapatılmasını isteyebilirsiniz. Kapatma sonrası erişiminiz kesilir ve bellekteki verileriniz en geç 30 dakikada düşer; günlük satırları saklama süresi dolunca silinir. `[KARAR-4: KVKK m.11 başvuru kanalı, yanıt süresi, günlük satırlarının erken silinip silinmeyeceği]`.
 
-**7. Kurallar.** Hesabınız yalnız size aittir; paylaşmayın. Parolanızı yazılı iletişimde bırakmayın. Hesap iptal edilirse kullanıcı adı başkasına verilmez. Şüpheli durumu `[DOLDUR: iletişim]` adresine bildirin.
+**7. Kurallar.** Hesabınız ve WireGuard tünel yapılandırmanız yalnız size aittir; paylaşmayın ve başka cihaza kopyalamayın. Özel anahtarınızı kimseye göndermeyin; cihaz kaybında hemen bildirin. Parolanızı yazılı iletişimde bırakmayın. Hesap iptal edilirse kullanıcı adı başkasına verilmez. Şüpheli durumu `[DOLDUR: iletişim]` adresine bildirin.
 
 **8. Kullanıcı onayı kaydı.** Bildirimi aldığınızı `[DOLDUR: kayıt yöntemi]` ile teyit edersiniz.
 
@@ -60,6 +62,7 @@
 | KARAR-2 | Kullanıcı başına LLM hız/kota ve aylık maliyet | §3 |
 | KARAR-K3 | `QIT_LOG_HASH_KEY` ve journald saklama (#364) | §2, §5 |
 | KARAR | Hesap yaşam döngüsü kaydının saklama süresi ve onay kaydı yöntemi | §5, §8 |
+| KARAR (#409) | WireGuard anahtar dağıtım yolu | §2 |
 | KARAR-1 | Web alt bilgisi ("Veriler ve çözücü bu bilgisayarda çalışır.") LLM açıkken yanıltıcı olabilir; metin değişikliği sahibin kararı | bildirimden bağımsız, arayüz |
 
 Bildirimde **olmayan** ve yazılmaması gereken şeyler: "kurumsal iç yapay zekâ", "KVKK'ya uygundur" gibi doğrulanmamış beyanlar; sağlayıcı saklama süresi iddiası (sözleşme görülmeden); sahibin vermediği hak süreleri.

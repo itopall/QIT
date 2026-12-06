@@ -5,6 +5,7 @@
 **Tarih:** 2026-12-04 (ilk sürüm); 2026-12-05 (tazeleme, bkz. aşağıdaki kanıt tabanı)
 **Bağlı kayıtlar:** #357 (üretim hazırlığı), #367 (K5 bağımsız dış denetim), #361 (K1), #366 (K2), #364 (K3), #381 (T-10, kapandı), PR #365 (K1 `/v1/interpret`).
 **Kanıt tabanı:** İlk sürüm `origin/main` `f10af4d` (PR #363 merge). **5 Aralık 2026 tazelemesi `origin/main` `fc01062` üzerindedir:** durumu değişen satırlar (T-01, T-03, T-05, T-06, T-07, T-10, T-11, §3 şeması, §6, §7) bu SHA'ya göre yeniden okunup `yol:satır` atıfları yeniden sabitlendi. Bu satırlara dokunulmayan atıflar hâlâ `f10af4d`'ye göredir ve `fc01062`'de kaymış olabilir (özellikle `qit_solver/api.py`, `deploy/pilot/*`); denetim SHA'sı dondurulurken tümü yeniden doğrulanacaktır (§8).
+**#409 eki (6 Aralık 2026):** WireGuard erişim katmanı (§1, §3 S1, T-02, T-13, §6, §8) `origin/main` `a9ce223` üzerine yazıldı; atıflar dosya adıyla verildi (satır numarası yok).
 **Hazırlayan:** Claude (yürütücü ajan). Bu belge bir yapay zekâ çıktısıdır; `docs/m3/WP7_A1_INDEPENDENT_AUDIT_HANDOFF_AND_DECISION_RECORD.md:190` gereği denetçi raporu yerine geçmez. Denetçi her iddiayı kendisi doğrulamalıdır.
 
 İşaretler: **[D]** = atıflı satırla doğrulandı; **[V]** = varsayım veya depoda kanıtı olmayan işletim bilgisi (denetçi doğrulamalı).
@@ -18,7 +19,7 @@
 
 - **Kapsamda:** QIT Solver MVP HTTP servisi (`qit_solver/api.py`), alt süreç yürütücüleri, üretim v2 anlık görüntü deposu, LLM yorumlayıcı ve OpenAI sağlayıcı bağdaştırıcısı, `deploy/pilot/` altındaki nginx, systemd ve ortam şablonları ile işletim kılavuzu.
 - **Kapsam dışı (bu belgede):** M3/WP7 araştırma çalışma zamanı (`qit-worker`, `qit-auth`, `qit-ledger`, `qit-supervisor`, `qit-verifier`); o K5b/A1 denetiminin konusudur (`docs/m3/WP7_A1_DECISION_RECORD_DRAFT.md:5`). [D] `qit_solver` paketi M3/WP7 koduna bağlı değildir (#367 gövdesindeki analiz; denetçi `grep -rn "qit_worker\|qit_ledger" qit_solver/` ile yeniden doğrulamalıdır).
-- **Kapsam dışı (genel):** Çekirdek sıfır-gün açıkları, donanım yan kanalları, host `root` hesabının ele geçirilmesi, VPN altyapısının kendisi.
+- **Kapsam dışı (genel):** Çekirdek sıfır-gün açıkları, donanım yan kanalları, host `root` hesabının ele geçirilmesi, kiralık sağlayıcının hipervizör ve konsol altyapısı. Sunucunun kendi WireGuard katmanı (#409) kapsam içidir: T-13.
 - **İş yükü:** Pilot 10 kullanıcı; iki problem tipi: üretim çizelgeleme ve kaynak atama (sahip kararı, 4 Aralık 2026; #357).
 
 ## 2. Varlıklar
@@ -38,7 +39,7 @@
 
 ```
  Kullanıcı tarayıcısı / API istemcisi
-        │  (VPN veya iç VLAN)                                   [S1]
+        │  (sunucunun WireGuard tüneli, UDP 51820; #409)         [S1]
         ▼
  nginx :443  TLS 1.2/1.3 + HTTP Basic Auth + hız sınırı + gövde sınırı   [S2]
         │  proxy_pass http://qit_backend (Unix soketi /run/qit/qit.sock,
@@ -55,7 +56,7 @@
 
 | Sınır | Tanım | Kontrol | Kanıt |
 |---|---|---|---|
-| S1 | İnternet → iç ağ | Sunucu internete açılmaz; yalnız VPN/VLAN | [V] Yalnız işletim kılavuzunda talimat: `deploy/pilot/PILOT_OPERATIONS_GUIDE.md:17`; depoda ağ yapılandırması yok |
+| S1 | İnternet → WireGuard tüneli | Dışarıya yalnız UDP 51820 ve TCP 22; nginx yalnız tünel adresinde; 8000 kapalı; yönlendirme yok (#409, T-13) | [D: şablon] `deploy/pilot/nftables-qit-wireguard.conf`, `deploy/pilot/wireguard/wg0.conf.example`, `deploy/pilot/nginx-qit-pilot.conf` (`listen 10.80.0.1`), `deploy/pilot/PILOT_OPERATIONS_GUIDE.md` §13. [V] Sunucuda uygulanmadı; K4 S0 olgusu `outside_wireguard_443_8000_closed` ile kanıtlanır |
 | S2 | İç ağ → nginx | HTTP→HTTPS yönlendirme, TLS, Basic Auth tüm rotalarda, IP başına hız sınırı | [D] `deploy/pilot/nginx-qit-pilot.conf:36-38`, `:56-62`, `:85-86`, `:17`, `:91` |
 | S3 | nginx → Uvicorn | Uvicorn TCP portu dinlemez, yalnız Unix soketi `/run/qit/qit.sock` (`0660 qit:www-data`); nginx `X-Forwarded-*` başlıklarını kendi değerleriyle yeniden yazar ve `X-QIT-User`'ı `$remote_user` ile ezer; kimlik başlığına yalnız soket bağlantısında güvenilir | [D] `deploy/pilot/qit-pilot.service:37` (`--uds /run/qit/qit.sock --uds-perms 0660`), `:16`, `:45-46`; `deploy/pilot/nginx-qit-pilot.conf:25`, `:125-128`, `:133`; `qit_solver/api.py:402-410` (`_identity_connection_trusted`), `:413-435`. [V] Soketin gerçek izinleri ve `www-data` grubunun üyeleri yalnız kılavuz testiyle: `deploy/pilot/PILOT_OPERATIONS_GUIDE.md:288-289` |
 | S4 | Uvicorn → alt süreç | Her çözüm ayrı süreçte, yeni oturum/süreç grubu, RLIMIT_AS, duvar saati zaman aşımı, eşzamanlılık tavanı | [D] `qit_solver/http_execution.py:103-107`, `:57-60`, `:122-125`, `:91-92` |
@@ -66,7 +67,7 @@
 | Kod | Profil | Yetenek | Varsayılan erişim |
 |---|---|---|---|
 | A1 | Kimlikli kötü niyetli kullanıcı | Geçerli Basic Auth parolası; tarayıcı veya betikle keyfi istek | S2'yi geçer |
-| A2 | İç ağdaki kimliksiz aktör | VPN/VLAN'a erişim, parola yok | S1'i geçer, S2'de durur |
+| A2 | Tünel içindeki kimliksiz aktör | Geçerli WireGuard eşi (sızmış veya iptal edilmemiş anahtar, T-13), parola yok | S1'i geçer, S2'de durur |
 | A3 | Sunucudaki yerel süreç | Sunucuda `qit` dışı bir kullanıcı veya ele geçirilmiş başka servis | Loopback ağına erişir; S2'yi atlar |
 | A4 | LLM istem enjeksiyonu | Problem metnine sağlayıcıyı yönlendiren talimat gömmek (A1 kendisi veya başka kullanıcıya yüklettiği dosya) | `/v1/interpret` üzerinden |
 
@@ -82,7 +83,7 @@ Not: "Ele geçirilmiş LLM sağlayıcısı" A4'ün özel durumudur (sağlayıcı
 
 ### T-02 Parola tahmini / kaba kuvvet (A2)
 - **Kontrol [D]:** IP başına 5 istek/sn, patlama 10 (`deploy/pilot/nginx-qit-pilot.conf:17`, `:91`); bcrypt özetleri (`deploy/pilot/PILOT_OPERATIONS_GUIDE.md:116`).
-- **Kalan risk:** Hız sınırı IP başınadır; VPN NAT arkasında tüm kullanıcılar tek IP paylaşırsa hem kaba kuvvet sınırı zayıflar hem meşru kullanıcılar 429 alabilir [V]. fail2ban veya başarısız giriş alarmı yok (K3 #364 kapsamına aday).
+- **Kalan risk:** Hız sınırı IP başınadır. #409 (WireGuard, SNAT yok) ile her kullanıcı kendi tünel adresinden gelir; ortak NAT IP'si riski bu mimaride yoktur ve sınır kullanıcı başınadır (K4 S3 bunu ayrı tünel adresleriyle sınar). Kaba kuvvet için önce tünele girmek gerekir (T-13). Eski VPN/SNAT riski için iki bölgeli örnek (`deploy/pilot/nginx-rate-limit-two-zones.example.conf`) örnek olarak kalır. fail2ban veya başarısız giriş alarmı yok (K3 #364 kapsamına aday).
 
 ### T-03 Kullanıcılar arası veri erişimi (A1) — **kısmen giderildi: PR #373, PR #387 (K2 #366 tasarım 1–7)**
 - **Kontrol [D] (`fc01062`):** nginx Basic Auth kullanıcı adını `X-QIT-User` ile iletir; istemcinin aynı adlı başlığı ezilir (`deploy/pilot/nginx-qit-pilot.conf:133`). `QIT_IDENTITY_MODE=proxy` iken (pilot şablonunda açık: `deploy/pilot/pilot.env.example`, §5 "Bireysel Kimlik") `/v1/*` yalnız Unix soketinden ve geçerli tek kimlik başlığıyla kabul edilir; yoksa `401`/`400`, tanınmayan mod değeri kapalı başarısızlıkla `500` (`qit_solver/api.py:386-442`). Oturum çerezi sunucu imzalıdır (`<kimlik>.<HMAC-SHA256>`); istemcinin seçtiği kimlik kabul edilmez (`qit_solver/api.py:920-958`). Kimlik modunda depo anahtarı `kullanıcı + "\0" + belirteç` olduğundan başka kullanıcının çerezi farklı sahip üretir; başka sahibin kaydına erişim `*_OWNER_MISMATCH` döner (`qit_solver/business/production_v2_snapshots.py:298-313`). Kullanıcı başına en çok 2 etkin kayıt (`:27-28`, `:97-102`).
@@ -132,6 +133,17 @@ Not: "Ele geçirilmiş LLM sağlayıcısı" A4'ün özel durumudur (sağlayıcı
 - **Kontrol [D]:** nginx `combined` erişim günlüğü Basic Auth kullanıcı adını açık yazar; günlükler ayrı dizindedir (`/var/log/nginx/qit`, `0750 root:adm`) ve `deploy/pilot/logrotate-qit-nginx` ile 30 gün saklanır (`deploy/pilot/nginx-qit-pilot.conf:102-106`; `deploy/pilot/PILOT_OPERATIONS_GUIDE.md:256`, `:385`; PR #387, sahip kararı #366 yanıt 3). Uygulama hataları journald'ye (`deploy/pilot/qit-pilot.service:60-61`; `qit_solver/api.py:95-103` yalnız yöntem, yol ve istisna türü).
 - **Kalan risk:** Uygulama olayları kullanıcıya hâlâ bağlanmaz: kimlik `scope["state"]`'e yazılır ama uygulama günlüğüne eklenmez [D: `qit_solver/api.py:413-435` günlük yazmaz; denetçi doğrulamalı]; kullanıcı eşlemesi nginx günlüğü ve zaman damgasıyla yapılır. Merkezi günlük, alarm ve kaba kuvvet için kısa sürede çok sayıda `401` kuralı yok — **#364 (K3)**. [V] Günlüklerde problem verisi bulunup bulunmadığı denetlenmedi.
 
+### T-13 WireGuard erişim katmanı (A2, dış saldırgan; #409)
+Sahip kararı (6 Aralık 2026, #357 yorumu, seçenek A): sunucu kiralanır, kullanıcılar **sunucunun kendi WireGuard tüneliyle** bağlanır. Bu katman artık "VPN altyapısının kendisi" değildir; kapsam içidir.
+- **Kontrol [D: şablon, sunucuda koşulmadı]:** Dışarıya yalnız UDP 51820 (WireGuard) ve TCP 22 (yönetim SSH) açık; nginx 80/443 yalnız `wg0` arayüzünden ve tünel ağından, 8000 kapalı, `forward` drop (`deploy/pilot/nftables-qit-wireguard.conf`). nginx yalnız tünel adresini dinler, joker dinleme yok (`deploy/pilot/nginx-qit-pilot.conf` `listen 10.80.0.1:443`); wg0 yokken nginx başlamaz (`deploy/pilot/nginx-after-wireguard.conf`, `Requires=wg-quick@wg0.service`). Kullanıcı başına eş ve sabit `/32` (`deploy/pilot/wireguard/wg0.conf.example`); sunucu özel anahtarı `wg0.conf` dışında, yalnız şifreli yedekte. Arayüz yok/kapalı → critical alarm (`deploy/pilot/qit-healthcheck.sh` `check_wireguard`). Statik testler: `tests/test_409_wireguard_access.py`.
+- **T-13.1 Kullanıcı özel anahtarının sızması:** sızan anahtarla tünele girilir, ama Basic Auth parolası ayrıca gerekir (iki etken: cihazdaki anahtar + parola). Öneri: anahtar kullanıcının cihazında üretilir, yalnız genel anahtar iletilir (`deploy/pilot/PILOT_OPERATIONS_GUIDE.md` §13.3); dağıtım yolu **sahip kararı bekliyor**. Kalan risk: cihazın kendisi ele geçirilirse anahtar ve (tarayıcıda kayıtlıysa) parola birlikte gider [V].
+- **T-13.2 İptal gecikmesi:** `wg set wg0 peer … remove` canlı arayüzden hemen kaldırır (§13.4); gecikme yöneticinin tepki süresidir. Kalan risk: kalıcı dosyadan silinmezse yeniden başlatmada eş geri gelir; yedekten geri yüklemede iptal edilen eşlerin geri gelmesi (kılavuz denetim adımı var) [V]. İptal sonrası bellekteki oturum en geç 1800 sn'de düşer (T-03).
+- **T-13.3 Port taraması ve dışarıdan erişim:** WireGuard yetkisiz paketlere yanıt vermez (tarayıcıya kapalı görünür) [V: WireGuard tasarım özelliği, sunucuda gözlenmedi]. TCP 22 dışarıya açıktır; yalnız WireGuard'dan erişim önerisi **sahip kararı bekliyor** (şablonda `SSH_PUBLIC` satırı). K4 S0 olgusu `outside_wireguard_443_8000_closed` dışarıdan 443 ve 8000'in kapalı olduğunu kanıt olarak ister (`scripts/analyze_k4.py` `eval_s0`).
+- **T-13.4 Sağlayıcı ağı ve sağlayıcı erişimi:** kiralık sağlayıcı ağı tünel dışındaki trafiği görür; tünel içi şifrelidir. Sağlayıcının hipervizör/konsol erişimi (bellek, disk) bu modelin dışındadır ve sözleşmeyle yönetilir [V]. Sağlayıcının UDP'ye izin vermesi sahip tarafından sunucu seçilirken doğrulanır. Kurtarma yolu sağlayıcı konsoludur; konsol hesabının güvenliği (MFA) işletmecinin sorumluluğudur [V].
+- **T-13.5 Kullanıcılar arası tünel erişimi:** sunucu yönlendirme yapmaz (`ip_forward` kapalı, `forward` drop); eşler birbirine ulaşamaz [D: şablon]. Bir eşin `AllowedIPs` dışındaki kaynak adresiyle gelen paketi WireGuard düşürür (adres taklidi yok) [V: WireGuard tasarım özelliği].
+- **T-13.6 Kilitlenme (yanlış güvenlik duvarı):** kural geri alma zamanlayıcısıyla uygulanır (§13.5); kalan risk işletim hatasıdır, güvenlik açığı değildir.
+- **Önem önerisi:** LOW–MEDIUM (iki etkenli erişim; kalan: dağıtım yolu kararı ve SSH'ın dışarıya açıklığı). Denetçi değerlendirir.
+
 ### T-12 Tedarik zinciri
 - **Kontrol [D]:** Bağımlılıklar aralıkla sınırlanmıştır (`requirements.txt:3-4`).
 - **Kalan risk:** Özetle (hash) kilitlenmiş bağımlılık dosyası yok; kurulum anında farklı sürüm gelebilir [D: depoda kilit dosyası yok]. Önem önerisi: LOW–MEDIUM; denetçi değerlendirir.
@@ -150,6 +162,7 @@ Not: "Ele geçirilmiş LLM sağlayıcısı" A4'ün özel durumudur (sağlayıcı
 | `OPENAI_API_KEY` alt süreçlere aktarılıyor | T-10 | **Giderildi** | #381 kapandı, PR #385 (`069fc3c`) |
 | LLM'e veri çıkışı: sözleşme ve bildirim | T-08 | — | SAHİP KARARI BEKLİYOR |
 | Hash kilitli bağımlılık yok | T-12 | LOW–MEDIUM | Kayıt yok |
+| WireGuard katmanı: anahtar dağıtım yolu, dışarıya açık SSH, iptal disiplini | T-13 | LOW–MEDIUM (şablon; sunucuda koşulmadı) | #409; dağıtım yolu ve SSH sahip kararı bekliyor |
 | Ajanın sahip talimatıyla yazdığı onay yorumu, sahibin yazdığından yalnız nottan ayırt edilir (kabul edilen risk; yönetişim) | — | Sahip kabulü | #369 yorumu 7460372143; K6 §8 S2 |
 
 ## 7. Yüksek erişilebilirlik bileşenleri — K1 HA kararı verildi
@@ -180,5 +193,5 @@ Bu modelin eklediği veya değiştirdiği tehditler (denetçi için; §5 tablosu
 ## 8. Doğrulama notu
 
 - İlk sürümdeki `yol:satır` atıfları `origin/main` `f10af4d` üzerinde `git show origin/main:<yol>` çıktısıyla karşılaştırıldı. 5 Aralık 2026 tazelemesinde değişen satırların (başlıkta sayılanlar) atıfları `fc01062` üzerinde kodla yeniden okunup sabitlendi; **kalan atıflar (ör. T-02, T-04, T-08, T-09, T-12, V1–V8 tablosu, `qit_solver/api.py` ve `deploy/pilot/*` içindeki dokunulmayanlar) yeniden sabitlenmedi** ve kaymış olabilir. Denetim SHA'sı dondurulurken hepsi yeniden doğrulanır; denetçi atıfı satır numarasıyla değil içerikle eşleştirmelidir.
-- [V] işaretli iddialar: VPN/VLAN izolasyonu, 8000 portunun güvenlik duvarıyla kapalı olması, NAT arkasında ortak IP, kendinden imzalı sertifika alışkanlığı, sunucunun tek amaçlı olup olmadığı, `OPENAI_API_KEY`'in üretimde nerede tutulacağı, günlüklerde problem verisi bulunup bulunmadığı, DOM yazım yollarının tamamı. Bunlar canlı ortamda veya kodun tamamında denetçi tarafından doğrulanmalıdır.
+- [V] işaretli iddialar: WireGuard ve nftables şablonlarının sunucuda uygulanmış olması (#409; 443 ve 8000'in WireGuard dışından kapalı olması K4 S0 olgusuyla kanıtlanır), WireGuard'ın tasarım özellikleri (yetkisiz pakete yanıt vermeme, `AllowedIPs` kaynak denetimi), kendinden imzalı sertifika alışkanlığı, sunucunun tek amaçlı olup olmadığı, `OPENAI_API_KEY`'in üretimde nerede tutulacağı, günlüklerde problem verisi bulunup bulunmadığı, DOM yazım yollarının tamamı. Bunlar canlı ortamda veya kodun tamamında denetçi tarafından doğrulanmalıdır.
 - Hiçbir canlı sistem, sızma testi veya çalışma zamanı ölçümü yapılmadı.
