@@ -150,6 +150,7 @@ Not: "Ele geçirilmiş LLM sağlayıcısı" A4'ün özel durumudur (sağlayıcı
 | `OPENAI_API_KEY` alt süreçlere aktarılıyor | T-10 | **Giderildi** | #381 kapandı, PR #385 (`069fc3c`) |
 | LLM'e veri çıkışı: sözleşme ve bildirim | T-08 | — | SAHİP KARARI BEKLİYOR |
 | Hash kilitli bağımlılık yok | T-12 | LOW–MEDIUM | Kayıt yok |
+| Ajanın sahip talimatıyla yazdığı onay yorumu, sahibin yazdığından yalnız nottan ayırt edilir (kabul edilen risk; yönetişim) | — | Sahip kabulü | #369 yorumu 7460372143; K6 §8 S2 |
 
 ## 7. Yüksek erişilebilirlik bileşenleri — K1 HA kararı verildi
 
