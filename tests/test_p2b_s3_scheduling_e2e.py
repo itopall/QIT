@@ -491,10 +491,10 @@ def test_p2b_s3_server_503_and_504_display_turkish_errors(local_web_server):
         ))
 
         page.locator("#solve").click()
-        page.wait_for_function("document.querySelector('#result').textContent.includes('kapasitesi dolu')")
+        page.wait_for_function("document.querySelector('#result').textContent.includes('bekleme sırası dolu')")
 
         status_text = page.locator("#work-status").inner_text()
-        assert "kapasitesi dolu" in status_text or "solver_busy" in status_text
+        assert "bekleme sırası dolu" in status_text or "solver_busy" in status_text
         assert page.locator("#export-csv").count() == 0
         assert page.locator("#gantt-utilization-table").count() == 0
 
