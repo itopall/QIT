@@ -677,6 +677,9 @@ Eşiklerin hepsi **öneridir** (#364 tasarımı, PR #398 varsayımları) ve K4 p
 | Canlılık, iki örnek | `curl --unix-socket /run/qit/{a,b}/qit.sock /health` | Ardışık hata → critical (askıdaki örnek ~3 dk) | `QIT_HC_HEALTH_FAILS=3`, `QIT_HC_HTTP_TIMEOUT=5` |
 | Hazırlık | `/ready` | 503/`not_ready` → critical; `degraded` → warning | — |
 | Doygunluk | `/ready` `saturated: true` | Üst üste N dakika → warning | `QIT_HC_SATURATED_MINUTES=10` |
+| LLM sağlayıcısı | `/ready` `llm: "degraded"` | warning (çözümleri etkilemez; `disabled` alarm değildir) | — |
+| Küme: kesinti | İki örneğin `/health` ve `/ready` sonucu | Hiçbiri hizmet vermiyor → critical (`ha.down`, hemen) | — |
+| Küme: yedeklilik | Aynı | Bir kısmı N dakika üst üste hizmet vermiyor → warning (`ha.partial`) | `QIT_HC_HA_PARTIAL_MINUTES=2` |
 | Birim durumu | `systemctl show` `ActiveState` | `failed` → critical (ayrıca `OnFailure=`) | — |
 | Kendiliğinden düzelen çökme | `NRestarts` | Her artışta warning | — |
 | cgroup OOM | `memory.events` `oom_kill` | Her artışta critical | — |
@@ -699,7 +702,16 @@ sudo journalctl -t qit-alert -p warning --since today --no-pager   # yalnız ala
 
 Karar sonrası: `QIT_ALERT_COMMAND` (mutlak yollu program; argümanlar `<önem> <anahtar>`, ileti stdin'den; kabukla yorumlanmaz) veya `QIT_ALERT_WEBHOOK_URL` (yalnız `https://`; JSON gövde: `source`, `host`, `severity`, `key`, `message`, `time`). İletiler birim adı, denetim adı ve sayısal değer taşır; kullanıcı adı, IP, istek gövdesi veya sır taşımaz. Kanal başarısız olursa alarm journal'da kalır ve sağlık denetimi birimi `failed` olur.
 
-### 11.4 Sınırlar
+**Süre bütçesi.** `QIT_ALERT_TIMEOUT` (15 sn) bir alarmın **tüm** kanalları için toplamdır (komut ve webhook bu süreyi paylaşır). Sağlık denetimi ayrıca toplam çalışmayı `QIT_HC_DEADLINE` (40 sn; birimin `TimeoutStartSec=50` değerinin altında) ile sınırlar: kalan süre 3 sn'nin altına inince sonraki alarmlar kanala gitmez, yalnız journal'a yazılır ve çıkış kodu 1 olur (`kanal teslimi atlanan: N` satırı). Böylece askıdaki bir kanal çalışmayı öldürüp durum dosyasının yazılmasını engelleyemez; atlanan alarmlar yalnız journal'da görünür ve kanala yeniden iletilmez. Bu, kanal seçilince (#364 soru 1) K4 provasında yeniden ölçülmelidir.
+
+### 11.4 `/ready`, iki örnek (HA) ve LLM
+Her örnek kendi `/ready`'sini verir (süreç içi durum); nginx'e değil, örneğin Unix soketine sorulur: `curl --unix-socket /run/qit/a/qit.sock http://localhost/ready` (`b` için `/run/qit/b/qit.sock`). Gövde (kimliksiz alanlar): `status` (`ready`, `degraded`, `not_ready`), `saturated`, `checks` (`solver_config`, `solver_spawn`, `memory`, `disk`: boolean) ve `llm` (`disabled`, `ok`, `degraded`). `not_ready` HTTP 503'tür; diğerleri 200.
+
+- **Yönlendirme.** nginx açık kaynak sürümünde etkin sağlık denetimi yoktur: `upstream` pasif çalışır (`max_fails=1 fail_timeout=10s`, `proxy_next_upstream error timeout`), yani yalnız bağlantı hatası ve zaman aşımında örneği atlar. `/ready`'nin `not_ready` (503) sonucu nginx yönlendirmesini **değiştirmez**; alarm ve elle müdahale içindir. Dış bir yük dengeleyici eklenirse `/ready` onun denetim hedefi olarak kullanılabilir (200 = trafik al; `degraded` hâlâ 200'dür, çıkarma ölçütü sahip kararıdır); bu **sahip kararı bekliyor** (HA modeli, #364 HA maddesi).
+- **Küme alarmları.** Hizmet veren örnek = `/health` 200 ve `/ready` 200 ile `not_ready` değil (`degraded` ve `saturated` hizmet verir). Hiçbir örnek hizmet vermiyorsa `ha.down` (critical) hemen; bir kısmı vermiyorsa `QIT_HC_HA_PARTIAL_MINUTES` dakika sonra `ha.partial` (warning: hizmet sürer, kalan örnek tüm yükü taşır). Sıralı sürüm geçişinde (Bölüm 9.1) örnek başına yeniden başlatma bu eşiğin altında kalır; geçiş uzarsa uyarı beklenen davranıştır. Örnek alarmları (`health.*`, `ready.*`, `unit.*`) ayrıca sürer.
+- **LLM (isteğe bağlı bağımlılık).** `llm` alanı `status` ve `checks`'i **etkilemez**: sağlayıcı kapalı, yapılandırılmamış veya hatalıyken çözümler (`/v1/solve*`) ve `/ready` sonucu aynı kalır. `disabled`: sunucuda kullanılabilir sağlayıcı yok (anahtar, `openai` paketi, `QIT_LLM_PROVIDER` izin listesi); LLM kullanılmıyorsa beklenen durumdur. `ok`: sağlayıcı var. `degraded`: son 5 dakikada en az 5 `/v1/interpret` LLM çağrısında hata oranı ≥ %50 (hata = `PROVIDER_FAILURE` veya `INVALID_PROVIDER_OUTPUT`; doğrulamanın reddettiği öneri ve kullanıcı girdisi hatası sayılmaz). `/ready` sağlayıcıya **çağrı yapmaz** (maliyet, kota ve veri çıkışı yok); durum yalnız gerçek çağrıların sonucundan türetilir, örnek başınadır ve yeniden başlatmada sıfırlanır. Ayrıntı olay günlüğündedir: `journalctl -u 'qit-pilot@*' | grep '"event":"interpret"'` (`provider`, `outcome`, `status`, `duration_ms`, `active`, `max_active`, `user_hash`; metin, veri ve hata iletisi yok). Kota hatası ile genel sağlayıcı hatası şu an ayrışmaz (ikisi de `provider_failure`); kota alarmı ayrımı sağlayıcı katmanında hata sınıfı gerektirir.
+
+### 11.5 Sınırlar
 - Denetim sunucunun içinden ve Unix soketinden yapılır; dış izleme sisteminin `/health` veya `/ready`'ye kimliksiz erişmesi **sahip kararı bekliyor** (#364 soru 6). Şimdilik iki uç nokta nginx'te Basic Auth arkasındadır.
 - Zamanlayıcının kendisi durursa alarm üretilmez; `systemctl list-timers qit-healthcheck.timer` operasyon kontrol listesine girer.
 - Alarm nginx yönlendirmesini değiştirmez; askıdaki örnek elle yeniden başlatılır.

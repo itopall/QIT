@@ -29,7 +29,7 @@ from test_k2_identity_isolation import _nginx_statements
 ROOT = Path(__file__).resolve().parents[1]
 NGINX = ROOT / "deploy/pilot/nginx-qit-pilot.conf"
 PROBLEM = json.loads((ROOT / "examples/resource_allocation_sample.json").read_text())
-READY_KEYS = {"status", "saturated", "checks"}
+READY_KEYS = {"status", "saturated", "checks", "llm"}
 CHECK_KEYS = {"solver_config", "solver_spawn", "memory", "disk"}
 EVENT_KEYS = {"event", "ts", "request_id", "route", "kind", "solver", "outcome", "status", "duration_ms",
               "active", "max_active", "user_hash"}
@@ -107,7 +107,8 @@ def test_ready_idle_instance_is_ready_and_health_unchanged(monkeypatch, client):
     response = client.get("/ready")
     assert response.status_code == 200
     assert response.json() == {"status": "ready", "saturated": False,
-                               "checks": {"solver_config": True, "solver_spawn": True, "memory": True, "disk": True}}
+                               "checks": {"solver_config": True, "solver_spawn": True, "memory": True, "disk": True},
+                               "llm": "disabled" if not api.configured_llm_providers() else "ok"}
     assert response.headers["cache-control"] == "no-store"
     assert client.get("/health").json() == {"status": "ok", "service": "qit-solver"}
 

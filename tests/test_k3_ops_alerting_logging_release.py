@@ -509,20 +509,20 @@ def test_healthcheck_all_healthy_raises_nothing_and_covers_both_instances(health
 def test_healthcheck_three_consecutive_health_failures_alert_once_then_recover(health):
     health.set_http("b", health=None)  # soket yok
     assert health.run()[1] == []
-    assert health.run()[1] == []
+    assert _keys(health.run()[1]) == [("warning", "ha.partial")]  # 2 dakikadır 1/2 örnek (#364 HA)
     _, alerts = health.run()
     assert _keys(alerts) == [("critical", "health.b")]
     assert "3 ardışık" in alerts[0][2]
     assert health.run()[1] == []  # alarm her dakika yinelenmez
     health.set_http("b", health=200)
-    assert _keys(health.run()[1]) == [("info", "health.b")]
+    assert _keys(health.run()[1]) == [("info", "health.b"), ("info", "ha.partial")]
 
 
 def test_healthcheck_hung_instance_timeout_counts_as_failure(health):
     health.set_http("a", health="000")  # askıdaki örnek (kill -STOP): curl zaman aşımı, http_code=000
     assert health.run(QIT_HC_HEALTH_FAILS="2")[1] == []
     _, alerts = health.run(QIT_HC_HEALTH_FAILS="2")
-    assert _keys(alerts) == [("critical", "health.a")]
+    assert _keys(alerts) == [("critical", "health.a"), ("warning", "ha.partial")]
     assert "son kod 000" in alerts[0][2]
 
 
