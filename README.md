@@ -27,7 +27,7 @@ python scripts/start_local.py --port 8000
 
 Arayüz iki problem ailesini destekler: kapasite ve uygunluk kısıtlı **iş gücü/kaynak atama** ile paralel makinelerde **üretim çizelgeleme**. Otomatik seçim, güvenlik sınırı içindeki kesin çözüm ve klasik sezgisel çözüm kullanılabilir. Yerel kuantum simülasyonu yalnızca küçük kaynak atama modellerinde deneysel seçenektir; varsayılan üretim çözümü veya kanıtlanmış avantaj değildir. Her gösterilen çözüm bağımsız validator tarafından denetlenir. İki ailede CSV ve XLSX içe aktarma, dosya sonrası form düzenleme, What-If, kesin/sezgisel karşılaştırması ve doğrulanmış temel sonucun JSON dışa aktarımı vardır.
 
-Yerel HTTP çözücü aynı anda varsayılan olarak en fazla iki solver süreci çalıştırır ve doluysa kuyruğa almadan 503 döner. İstek başına varsayılan süre sınırı 30 saniye, üst sınır 120 saniyedir. Linux `RLIMIT_AS` varsayılan 512 MiB sanal adres alanını **her solver sürecine ayrı ayrı** uygular; birleşik süreç ağacı veya gerçek bellek kullanımını sınırlamaz. cgroup bellek denetimi kurulmamıştır. Çok worker, süreç başına kapasiteyi çoğaltır; küresel kapasite koordinatörü yoktur. Bu nedenle desteklenen yerel kullanım tek worker ile sınırlıdır. Kontrollü pilot dağıtımı (`deploy/pilot/`) süreç arızasına karşı her biri tek worker'lı iki ayrı örnek çalıştırır; eşzamanlılık ve oturumlar örnek başınadır, nginx her kullanıcıyı bir örneğe bağlar (K1, #361). Ölçeklenebilirlik, performans üstünlüğü ve quantum avantajı iddia edilmez.
+Yerel HTTP çözücü aynı anda varsayılan olarak en fazla iki solver süreci çalıştırır; doluysa istek bağlantı açıkken sırada bekler (örnek başına en çok 5 bekleyen, en çok 60 saniye; #408). Sıra doluysa veya bekleme süresi dolarsa 503 `solver_busy` döner. Kimlik modu açıkken (`QIT_IDENTITY_MODE=proxy`) kullanıcı başına aynı anda en çok bir çözüm çalışır; ikinci istek 409 `solve_in_progress` alır. İstek başına varsayılan süre sınırı 30 saniye, üst sınır 120 saniyedir. Linux `RLIMIT_AS` varsayılan 512 MiB sanal adres alanını **her solver sürecine ayrı ayrı** uygular; birleşik süreç ağacı veya gerçek bellek kullanımını sınırlamaz. cgroup bellek denetimi kurulmamıştır. Çok worker, süreç başına kapasiteyi çoğaltır; küresel kapasite koordinatörü yoktur. Bu nedenle desteklenen yerel kullanım tek worker ile sınırlıdır. Kontrollü pilot dağıtımı (`deploy/pilot/`) süreç arızasına karşı her biri tek worker'lı iki ayrı örnek çalıştırır; eşzamanlılık ve oturumlar örnek başınadır, nginx her kullanıcıyı bir örneğe bağlar (K1, #361). Ölçeklenebilirlik, performans üstünlüğü ve quantum avantajı iddia edilmez.
 
 ## HTTP solver execution safety (Task 20)
 
@@ -56,12 +56,19 @@ and is reported as a solver execution failure. Supervisor-initiated deadline
 termination is always reported as `TIMEOUT`.
 
 `QIT_HTTP_SOLVER_MAX_ACTIVE` limits active solver processes to 2 by default.
-When full, the API immediately returns HTTP 503 `solver_busy`; there is no
-queue. This limit is per Uvicorn worker process. Multiple Uvicorn workers
+When full, a solve request waits in a FIFO queue while its connection stays
+open (#408): at most `QIT_HTTP_SOLVER_QUEUE_MAX` waiters (default 5, 0 disables
+the queue) for at most `QIT_HTTP_SOLVER_QUEUE_WAIT_SECONDS` (default 60, max 75).
+A full queue or an expired wait returns HTTP 503 `solver_busy` with
+`Retry-After` and `details.reason` `queue_full` or `queue_timeout`. A client
+that disconnects leaves the queue. With `QIT_IDENTITY_MODE=proxy`, each user may
+have one solve running or queued; a second one returns HTTP 409
+`solve_in_progress` without entering the queue. Imports and `/v1/interpret`
+do not queue. These limits are per Uvicorn worker process. Multiple Uvicorn workers
 multiply the possible total because there is no global coordinator.
 Solver failures use `{ "error": { "code": "...", "message": "Türkçe mesaj",
 "details": {} } }`: `solver_timeout` (504), `solver_resource_limit`
-(507), `solver_busy` (503), `solver_execution_failed` (500), and
+(507), `solver_busy` (503), `solve_in_progress` (409), `solver_execution_failed` (500), and
 `solver_validation_failed` (422). Existing successful response bodies stay
 unchanged. Error details mark completed failure classes as `TIMEOUT`,
 `RESOURCE_LIMIT`, `SOLVER_ERROR`, or `VALIDATION_FAILED`. Unsupported quantum

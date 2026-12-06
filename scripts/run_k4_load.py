@@ -415,7 +415,7 @@ def execute_plan(
     run_id: str,
     writer: JsonlWriter,
     transport: Transport,
-    default_timeout_s: float = 60.0,
+    default_timeout_s: float = 200.0,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
@@ -537,7 +537,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out-dir", type=Path, default=None, help="reports/k4/<run_id>; var olan dizin kullanılmaz")
     p.add_argument("--run-id", default=None)
     p.add_argument("--expected-plan-sha256", default=None)
-    p.add_argument("--timeout-s", type=float, default=60.0)
+    p.add_argument("--timeout-s", type=float, default=200.0,
+                   help="istek zaman aşımı (s); #408: kuyruk beklemesi + çözüm tavanını kapsar (nginx proxy_read_timeout 200s)")
     p.add_argument("--dry-run", action="store_true", help="Varsayılan kip; ağ açmaz")
     p.add_argument("--authorize-run", action="store_true", help="Gerçek koşu izni (yalnız insan operatör)")
     p.add_argument("--confirm-real-run", action="store_true", help="Gerçek koşu teyidi (yalnız insan operatör)")

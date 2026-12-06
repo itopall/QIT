@@ -8,7 +8,7 @@ const EXAMPLES = {
 const COMPARED = ['cp_sat', 'exact_reference', 'classical_heuristic', 'quantum_local'];
 const EVIDENCE = {VALIDATED_PROVEN_OPTIMAL:'Doğrulanmış, kanıtlanmış optimum',VALIDATED_FEASIBLE_CP_SAT:'Doğrulanmış uygulanabilir (CP-SAT)',VALIDATED_FEASIBLE_HEURISTIC:'Doğrulanmış uygulanabilir (sezgisel)',VALIDATED_FEASIBLE_LOCAL_SIMULATOR:'Doğrulanmış uygulanabilir (yerel kuantum simülatörü)'};
 const LIMITS = {VALIDATED_PROVEN_OPTIMAL:'Kesin arama veya CP-SAT kanıtı ile optimum kanıtlandı.',VALIDATED_FEASIBLE_CP_SAT:'Çözüm CP-SAT tarafından bulundu ve bağımsız doğrulandı; optimumluk aralığı kapanmadı.',VALIDATED_FEASIBLE_HEURISTIC:'Çözüm geçerli ve bağımsız doğrulandı; optimum olduğu kanıtlanmadı.',VALIDATED_FEASIBLE_LOCAL_SIMULATOR:'Yerel CPU simülatöründeki en iyi uygulanabilir örnek; optimum kanıtlanmadı. Gerçek QPU çalıştırılmadı; donanım hazırlığı veya kuantum avantajı iddiası yoktur.'};
-const ERRORS = {INVALID_PROBLEM:'Problem geçersiz',INVALID_REQUEST:'İstek geçersiz',INVALID_JSON:'İstek geçersiz',UNSUPPORTED_SOLVER:'Desteklenmeyen çözücü',UNSUPPORTED_CAPABILITY:'Seçilen çözücü bu problemi desteklemiyor',EXACT_SAFETY_BOUND:'Problem kesin çözüm güvenlik sınırını aşıyor',SOLUTION_VALIDATION_FAILED:'Çözüm bağımsız doğrulamadan geçemedi',solver_validation_failed:'Çözüm bağımsız doğrulamadan geçemedi',NO_FEASIBLE_SCHEDULE:'Uygulanabilir çizelge yok',HEURISTIC_NO_SCHEDULE:'Sezgisel yöntem çizelge bulamadı',NO_FEASIBLE_ALLOCATION:'Uygulanabilir kaynak tahsisi yok',SOLVER_TIMEOUT:'Süre doldu (Zaman aşımı)',SOLVER_UNKNOWN:'Çözücü uygun bir çözüm bulamadı',solver_timeout:'Süre doldu',solver_busy:'Çözücü meşgul',solver_resource_limit:'Bellek sınırı aşıldı'};
+const ERRORS = {INVALID_PROBLEM:'Problem geçersiz',INVALID_REQUEST:'İstek geçersiz',INVALID_JSON:'İstek geçersiz',UNSUPPORTED_SOLVER:'Desteklenmeyen çözücü',UNSUPPORTED_CAPABILITY:'Seçilen çözücü bu problemi desteklemiyor',EXACT_SAFETY_BOUND:'Problem kesin çözüm güvenlik sınırını aşıyor',SOLUTION_VALIDATION_FAILED:'Çözüm bağımsız doğrulamadan geçemedi',solver_validation_failed:'Çözüm bağımsız doğrulamadan geçemedi',NO_FEASIBLE_SCHEDULE:'Uygulanabilir çizelge yok',HEURISTIC_NO_SCHEDULE:'Sezgisel yöntem çizelge bulamadı',NO_FEASIBLE_ALLOCATION:'Uygulanabilir kaynak tahsisi yok',SOLVER_TIMEOUT:'Süre doldu (Zaman aşımı)',SOLVER_UNKNOWN:'Çözücü uygun bir çözüm bulamadı',solver_timeout:'Süre doldu',solver_busy:'Çözücü ve bekleme sırası dolu',solve_in_progress:'Önceki çözümünüz henüz bitmedi',solver_resource_limit:'Bellek sınırı aşıldı'};
 let revision = 0;
 const seconds = s => s < 1 ? displayNumber(s * 1000) + ' ms' : displayNumber(s) + ' s';
 function explain(error) {
@@ -97,7 +97,7 @@ async function solveJson() {
     $('json-result').replaceChildren(el('p', msg, 'message error'));
     return;
   }
-  setRunning(true); status('json-status', 'Çözüm hesaplanıyor…');
+  setRunning(true); status('json-status', 'Çözüm hesaplanıyor… Çözücü doluysa sıranız gelene kadar (en çok 1 dk) beklenir.');
   try {
     const result = await solveOne(problem, $('json-solver').value);
     if (current !== revision) return;
@@ -116,7 +116,7 @@ async function compareJson() {
   try { problem = readProblem(); } catch (e) { status('json-status', e.message, true); return; }
   setRunning(true);
   const rows = [];
-  // Sequential on purpose: the isolated worker pool is small and rejects bursts as busy.
+  // Sequential on purpose: the server allows one solve per user at a time (#408) and the worker pool is small.
   for (const solver of COMPARED) {
     status('json-status', (solvers[solver] || solver) + ' çalışıyor…');
     try { rows.push({solver, result: await solveOne(problem, solver)}); } catch (e) { rows.push({solver, error: explain(e)}); }
