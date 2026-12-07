@@ -22,6 +22,13 @@ Güvenlik ve kapılar:
   0600/0400 olan, çalıştıran kullanıcıya ait dosyadan okunur. Kullanıcı adı, parola, çerez
   değeri ve `Authorization` başlığı JSONL'e, stdout'a veya özet dosyasına asla yazılmaz;
   kayıtlarda yalnız kullanıcı takma adı (`alias`) görünür.
+
+Kullanıcı başına kaynak adres (#418): `--source-addresses` verilirse her sanal kullanıcının TÜM bağlantıları
+plandaki sıraya göre kendisine düşen WireGuard tünel adresine bağlanır (`http.client` `source_address`;
+nginx IP başına hız sınırı kullanıcı başına çalışır). Adres kayda `source_address` olarak yazılır. Verilmezse
+davranış değişmez (işletim sistemi kaynak adresi seçer, kayıtta `source_address` = `null`). Adresler yük
+makinesinin WireGuard arayüzünde tanımlı olmalıdır; gerçek koşu başlamadan önce her adresin yerel olarak
+bağlanabildiği denetlenir (yalnız `bind`, ağ trafiği yok).
 """
 
 from __future__ import annotations
@@ -30,9 +37,11 @@ import argparse
 import base64
 import hashlib
 import http.client
+import ipaddress
 import json
 import os
 import re
+import socket
 import ssl
 import stat
 import sys
@@ -266,7 +275,10 @@ def check_real_run_gate(args: argparse.Namespace, plan: Plan, environ: Optional[
 # ---------------------------------------------------------------------------------------
 
 Response = Tuple[int, List[Tuple[str, str]], bytes]
-Transport = Callable[[str, str, Dict[str, str], Optional[bytes], float], Response]
+# `source_address` yalnız kullanıcıya adres atandığında ek anahtar sözcük olarak verilir (#418); eski 5 argümanlı
+# taşımalar adressiz koşuda aynen çalışır.
+Transport = Callable[..., Response]
+MAX_SOURCE_ADDRESSES = 256
 
 
 class ClientAbort(Exception):
@@ -276,12 +288,15 @@ class ClientAbort(Exception):
 def make_http_transport(ca_file: Optional[str] = None) -> Transport:
     ctx = ssl.create_default_context(cafile=ca_file) if ca_file else ssl.create_default_context()
 
-    def transport(method: str, url: str, headers: Dict[str, str], body: Optional[bytes], timeout: float) -> Response:
+    def transport(method: str, url: str, headers: Dict[str, str], body: Optional[bytes], timeout: float,
+                  source_address: Optional[str] = None) -> Response:
         parts = urlsplit(url)
         conn_cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
         kwargs: Dict[str, Any] = {"timeout": timeout}
         if parts.scheme == "https":
             kwargs["context"] = ctx
+        if source_address:
+            kwargs["source_address"] = (source_address, 0)  # port 0: işletim sistemi geçici port seçer
         conn = conn_cls(parts.hostname or "", parts.port, **kwargs)
         try:
             target = parts.path + (f"?{parts.query}" if parts.query else "")
@@ -295,6 +310,93 @@ def make_http_transport(ca_file: Optional[str] = None) -> Transport:
             conn.close()
 
     return transport
+
+
+# ---------------------------------------------------------------------------------------
+# Kullanıcı başına kaynak adres (#418)
+# ---------------------------------------------------------------------------------------
+
+def _parse_ipv4(text: str) -> ipaddress.IPv4Address:
+    try:
+        addr = ipaddress.IPv4Address(text.strip())
+    except ValueError:
+        raise K4GateError(f"kaynak adres geçersiz IPv4: {text.strip()!r}") from None
+    if addr.is_unspecified or addr.is_multicast:
+        raise K4GateError(f"kaynak adres kullanılamaz: {addr}")
+    return addr
+
+
+def parse_source_addresses(spec: str) -> List[str]:
+    """`--source-addresses` değerini sıralı, tekrarsız adres listesine çevirir.
+
+    `spec` bir dosya yoluysa (satır başına bir girdi; `#` yorum) dosya okunur; değilse doğrudan girdidir.
+    Girdi virgülle ayrılmış tek adres veya `ilk-son` aralığıdır (ör. `10.80.0.200-10.80.0.215`). Sıra korunur:
+    plandaki n. kullanıcı n. adresi alır. Tekrar eden adres, ters aralık veya aşırı büyük liste reddedilir.
+    """
+    path = Path(spec)
+    try:
+        is_file = path.is_file()
+    except OSError:
+        is_file = False
+    if is_file:
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            raise K4GateError("kaynak adres dosyası okunamadı") from None
+        entries = [part for line in lines for part in line.split("#", 1)[0].split(",")]
+    else:
+        entries = spec.split(",")
+    out: List[str] = []
+    seen = set()
+    for entry in entries:
+        entry = entry.strip()
+        if not entry:
+            continue
+        if "-" in entry:
+            first_text, _, last_text = entry.partition("-")
+            first, last = _parse_ipv4(first_text), _parse_ipv4(last_text)
+            if int(last) < int(first):
+                raise K4GateError(f"kaynak adres aralığı ters: {entry}")
+            if int(last) - int(first) + 1 > MAX_SOURCE_ADDRESSES:
+                raise K4GateError(f"kaynak adres aralığı {MAX_SOURCE_ADDRESSES} adresten büyük olamaz")
+            found = [str(ipaddress.IPv4Address(n)) for n in range(int(first), int(last) + 1)]
+        else:
+            found = [str(_parse_ipv4(entry))]
+        for addr in found:
+            if addr in seen:
+                raise K4GateError(f"kaynak adres tekrar ediyor: {addr}")
+            seen.add(addr)
+            out.append(addr)
+    if not out:
+        raise K4GateError("--source-addresses boş olamaz")
+    if len(out) > MAX_SOURCE_ADDRESSES:
+        raise K4GateError(f"en çok {MAX_SOURCE_ADDRESSES} kaynak adres verilebilir")
+    return out
+
+
+def map_source_addresses(plan: Plan, addresses: List[str]) -> Dict[str, str]:
+    """Plandaki kullanıcıları (plan sırasıyla) adreslere bire bir eşler; adres kullanıcıdan azsa reddeder.
+
+    Fazla adres kullanılmaz (K4 aralığı `.200–.215` 16 adrestir, S3 10 kullanıcıdır).
+    """
+    aliases = [u["alias"] for u in plan.data["users"]]
+    if len(addresses) < len(aliases):
+        raise K4GateError(
+            f"kaynak adres sayısı ({len(addresses)}) kullanıcı sayısından ({len(aliases)}) az: "
+            "her sanal kullanıcı ayrı adres almalı")
+    return dict(zip(aliases, addresses))
+
+
+def probe_bind(address: str) -> None:
+    """Adresin bu makinede tanımlı olduğunu `bind` ile denetler; bağlantı açmaz, paket göndermez."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind((address, 0))
+    except OSError as exc:
+        raise K4GateError(f"kaynak adres bu makinede tanımlı değil (WireGuard arayüzüne ekle): {address}: "
+                          f"{exc.__class__.__name__}") from None
+    finally:
+        sock.close()
 
 
 # ---------------------------------------------------------------------------------------
@@ -421,9 +523,11 @@ def execute_plan(
     default_timeout_s: float = DEFAULT_TIMEOUT_S,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
+    source_addresses: Optional[Dict[str, str]] = None,
 ) -> None:
     scenario = plan.data["scenario"]
     users = plan.data["users"]
+    addr_of = source_addresses or {}
     sessions = {u["alias"]: UserSession(u["alias"], credentials[u["alias"]], u.get("tab_id")) for u in users}
     seq_lock = threading.Lock()
     seq = [0]
@@ -464,6 +568,7 @@ def execute_plan(
             "payload": payload_key,
             "payload_sha256": plan.payload_sha256.get(payload_key) if payload_key else None,
             "llm_data_consent": consent,
+            "source_address": addr_of.get(alias),
             "t_start_epoch": time.time(),
         }
         start = clock()
@@ -473,7 +578,12 @@ def execute_plan(
         request_id: Optional[str] = None
         client_error: Optional[str] = None
         try:
-            status, resp_headers, resp_body = transport(act["method"], base_url + act["path"], headers, body, timeout)
+            if alias in addr_of:
+                status, resp_headers, resp_body = transport(act["method"], base_url + act["path"], headers, body,
+                                                            timeout, source_address=addr_of[alias])
+            else:
+                status, resp_headers, resp_body = transport(act["method"], base_url + act["path"], headers, body,
+                                                            timeout)
             sess.absorb(resp_headers)
             request_id = response_request_id(resp_headers)
             summary = _summarize_body(resp_body)
@@ -518,9 +628,10 @@ def execute_plan(
             fut.result()
 
 
-def plan_summary(plan: Plan, credentials_count: int) -> Dict[str, Any]:
+def plan_summary(plan: Plan, credentials_count: int,
+                 source_map: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     users = plan.data["users"]
-    return {
+    out = {
         "scenario": plan.data["scenario"],
         "plan_sha256": plan.sha256,
         "payload_sha256": dict(sorted(plan.payload_sha256.items())),
@@ -528,6 +639,9 @@ def plan_summary(plan: Plan, credentials_count: int) -> Dict[str, Any]:
         "action_count": sum(len(u["actions"]) for u in users),
         "credentials_present": credentials_count,
     }
+    if source_map is not None:  # adres verilmediyse çıktı eskisiyle aynı kalır
+        out["source_addresses"] = dict(source_map)
+    return out
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -536,6 +650,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--base-url", default=None, help="https://<sunucu> (gerçek koşu)")
     p.add_argument("--origin", default=None, help="Origin başlığı (varsayılan: base-url kökü)")
     p.add_argument("--ca-file", default=None, help="Özel CA dosyası (TLS doğrulaması kapatılmaz)")
+    p.add_argument("--source-addresses", default=None,
+                   help="#418: kullanıcı başına kaynak adres; virgüllü liste, `ilk-son` aralığı (10.80.0.200-10.80.0.215) "
+                        "veya satır başına bir girdi içeren dosya. Plandaki n. kullanıcı n. adrese bağlanır")
     p.add_argument("--credentials-file", type=Path, default=None, help="0600/0400 JSON {alias: {username, password}}")
     p.add_argument("--out-dir", type=Path, default=None, help="reports/k4/<run_id>; var olan dizin kullanılmaz")
     p.add_argument("--run-id", default=None)
@@ -549,7 +666,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None, *, transport: Optional[Transport] = None,
-         environ: Optional[Dict[str, str]] = None) -> int:
+         environ: Optional[Dict[str, str]] = None,
+         address_probe: Callable[[str], None] = probe_bind) -> int:
     args = build_parser().parse_args(argv)
     try:
         plan = load_plan(args.plan)
@@ -557,7 +675,9 @@ def main(argv: Optional[List[str]] = None, *, transport: Optional[Transport] = N
         missing = [u["alias"] for u in plan.data["users"] if u["alias"] not in creds]
         if missing:
             raise K4GateError(f"plan kullanıcıları için kimlik bilgisi yok: {', '.join(missing)}")
-        summary = plan_summary(plan, len(creds))
+        source_map = (map_source_addresses(plan, parse_source_addresses(args.source_addresses))
+                      if args.source_addresses is not None else None)
+        summary = plan_summary(plan, len(creds), source_map)
         real = args.authorize_run or args.confirm_real_run
         if args.dry_run or not real:
             print(json.dumps({"mode": "DRY_RUN", "network": "NOT_OPENED", **summary}, ensure_ascii=False, sort_keys=True))
@@ -565,6 +685,8 @@ def main(argv: Optional[List[str]] = None, *, transport: Optional[Transport] = N
         check_real_run_gate(args, plan, environ)
         if args.out_dir is None:
             raise K4GateError("gerçek koşu için --out-dir gerekir")
+        for address in (source_map or {}).values():  # kanıt dizini açılmadan: adres yerelde yoksa koşu başlamaz
+            address_probe(address)
         run_id = args.run_id or time.strftime("k4-%Y%m%dT%H%M%SZ", time.gmtime()) + f"-{uuid.uuid4().hex[:6]}"
         out = Path(args.out_dir)
         if out.exists():
@@ -578,7 +700,7 @@ def main(argv: Optional[List[str]] = None, *, transport: Optional[Transport] = N
         try:
             execute_plan(plan, creds, base_url=args.base_url.rstrip("/"), origin=origin, run_id=run_id,
                          writer=writer, transport=transport or make_http_transport(args.ca_file),
-                         default_timeout_s=args.timeout_s)
+                         default_timeout_s=args.timeout_s, source_addresses=source_map)
         finally:
             writer.close()
         meta = {"run_id": run_id, "started_at_utc": started,

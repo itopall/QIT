@@ -455,7 +455,7 @@ def test_analyze_s9_needs_child_vmhwm_per_problem_type():
 
 
 def test_analyze_s3_nginx_429_source():
-    recs = [rec("S3", "page", 200, i, user=f"u{i:02d}") for i in range(10)]
+    recs = [rec("S3", "page", 200, i, user=f"u{i:02d}", source_address=f"10.80.0.{200 + i}") for i in range(10)]
     nginx_ok = [{"status": 429, "upstream_status": "429"}]  # uygulama kaynaklı (IMPORT_BUSY)
     nginx_bad = [{"status": 429, "upstream_status": "-"}]   # nginx kaynaklı
     base = (S0_RECS + recs, snaps("S0") + snaps("S3"), S0_EVENTS)
@@ -478,7 +478,7 @@ def test_analyze_overall_pass_requires_every_scenario():
     recs2, samples2, _ = s2_inputs()
     v = dict(result_status="VALID")
     recs = S0_RECS + s1_recs(3) + recs2
-    recs += [rec("S3", "page", 200, 300 + i, user=f"u{i:02d}") for i in range(10)]
+    recs += [rec("S3", "page", 200, 300 + i, user=f"u{i:02d}", source_address=f"10.80.0.{200 + i}") for i in range(10)]
     recs += [rec("S4", "cross_cookie", 403, 400), rec("S4", "cross_approval", 403, 401)]
     recs += [rec("S5", "import", 200, 500), rec("S5", "solve", 200, 501, **v)]
     recs += [rec("S6", "timeout_solve", 504, 600, latency_ms=31000.0), rec("S6", "after", 200, 601)]

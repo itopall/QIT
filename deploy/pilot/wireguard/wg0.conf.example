@@ -33,6 +33,8 @@ SaveConfig = false
 # Eşler: kullanıcı başına bir blok. Adres aralığı: .10–.199 kullanıcılar; .200–.215 K4 yük istemcisi
 # (koşu süresince, sonra kaldırılır; K4 protokolü S3); .2–.9 yönetici makineleri.
 # İptal: blok silinir ve `wg syncconf` ile canlı arayüzden de kaldırılır (Kılavuz Bölüm 13.4).
+# K4 yük eşi tek eştir ve AllowedIPs değeri .200–.215 bloğudur (/28); her sanal kullanıcı bloktan ayrı adres kullanır.
+# Eş bloğu ve komutlar Kılavuz Bölüm 13.9'dadır (bu şablondaki örnek eşler yalnız tek /32 adrestir).
 # ------------------------------------------------------------------------------
 
 # [Peer]
