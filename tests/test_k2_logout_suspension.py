@@ -414,15 +414,45 @@ def account(tmp_path):
     listing = etc / "suspended_users"
     listing.write_text("# askı listesi\n")
     log = var / "account_lifecycle.jsonl"
-    env = {"PATH": "/usr/bin:/bin", "QIT_SUSPENDED_USERS_FILE": str(listing), "QIT_ACCOUNT_LOG": str(log),
-           "LC_ALL": "C.UTF-8"}
+    # Sahte WireGuard: wg0.conf + wg/wg-quick (çağrıları ve uygulanan yapılandırmayı kaydeder).
+    wg_dir, fake = tmp_path / "wireguard", tmp_path / "bin"
+    wg_dir.mkdir()
+    fake.mkdir()
+    conf = wg_dir / "wg0.conf"
+    conf.write_text(WG_CONF)
+    conf.chmod(0o600)
+    calls = tmp_path / "wg.calls"
+    (fake / "wg-quick").write_text('#!/bin/sh\n[ "$1" = strip ] || exit 9\ncat "$2"\n')
+    (fake / "wg").write_text(f'#!/bin/sh\necho "$1 $2" >> {calls}\n'
+                             f'[ -f {tmp_path}/wg.fail ] && exit 1\ncat "$3" > {tmp_path}/wg.applied\n')
+    for f in fake.iterdir():
+        f.chmod(0o755)
+    env = {"PATH": f"{fake}:/usr/bin:/bin", "QIT_SUSPENDED_USERS_FILE": str(listing), "QIT_ACCOUNT_LOG": str(log),
+           "QIT_WG_CONF": str(conf), "QIT_WG_STASH_DIR": str(wg_dir / "qit-suspended"), "LC_ALL": "C.UTF-8"}
 
     def run(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run(["/bin/bash", str(SCRIPT), *args], env=env, capture_output=True, text=True,
                               timeout=30)
 
-    run.listing, run.log = listing, log
+    run.listing, run.log, run.conf, run.calls, run.tmp = listing, log, conf, calls, tmp_path
+    run.stash = wg_dir / "qit-suspended"
     return run
+
+
+WG_CONF = """[Interface]
+Address = 10.80.0.1/24
+ListenPort = 51820
+
+[Peer]
+# kullanıcı: alice · açılış: 2026-12-07 · açan: admin1
+PublicKey = QUxJQ0VfS0VZX0FBQUFBQUFBQUFBQUFBQUFBQUFBQUE=
+AllowedIPs = 10.80.0.10/32
+
+[Peer]
+# kullanıcı: bob · açılış: 2026-12-07 · açan: admin1
+PublicKey = Qk9CX0tFWV9BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE=
+AllowedIPs = 10.80.0.11/32
+"""
 
 
 def records(log: Path) -> list[dict]:
@@ -445,8 +475,9 @@ def test_account_suspend_resume_updates_list_atomically_and_records(account):
 
     rows = records(account.log)
     assert [r["action"] for r in rows] == ["suspend", "resume"]
-    assert set(rows[0]) == {"v", "at", "action", "user", "by", "ref"} and rows[0]["ref"] == "#366"
-    assert set(rows[1]) == {"v", "at", "action", "user", "by"}
+    assert set(rows[0]) == {"v", "at", "action", "user", "by", "ref", "wg_peer"} and rows[0]["ref"] == "#366"
+    assert set(rows[1]) == {"v", "at", "action", "user", "by", "wg_peer"}
+    assert [r["wg_peer"] for r in rows] == ["removed", "restored"] and {r["v"] for r in rows} == {2}
     assert all(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", r["at"]) for r in rows)
     assert stat.S_IMODE(account.log.stat().st_mode) == 0o600
 
@@ -461,7 +492,7 @@ def test_account_list_written_by_tool_is_enforced_by_app(account, monkeypatch):
         assert alice.get("/v1/capabilities").status_code == 200
 
 
-@pytest.mark.parametrize("action", ["open", "revoke", "password_reset", "review"])
+@pytest.mark.parametrize("action", ["revoke", "password_reset", "review"])
 def test_account_record_actions(account, action):
     result = account("record", action, "bob", "--by", "admin1")
     assert result.returncode == 0, result.stderr
@@ -478,6 +509,18 @@ def test_account_record_actions(account, action):
     ("record", "delete", "alice", "--by", "admin1"),
     ("suspend", 'a"b', "--by", "admin1"),
     ("bogus",),
+    # [KARAR-1]: open üç ek alanı zorunlu ister; değerler kalıpla doğrulanır.
+    ("record", "open", "carol", "--by", "admin1"),
+    ("record", "open", "carol", "--by", "admin1", "--wg-addr", "10.80.0.12", "--approved-by", "owner"),
+    ("record", "open", "carol", "--by", "admin1", "--wg-addr", "10.80.0.300", "--approved-by", "owner",
+     "--notice", "1.0"),
+    ("record", "open", "carol", "--by", "admin1", "--wg-addr", "10.80.0.12", "--approved-by", "Owner X",
+     "--notice", "1.0"),
+    ("record", "open", "carol", "--by", "admin1", "--wg-addr", "10.80.0.12", "--approved-by", "owner",
+     "--notice", 'v1","user":"eve'),
+    ("record", "review", "bob", "--by", "admin1", "--no-wg"),
+    ("suspend", "alice", "--by", "admin1", "--notice", "1.0"),
+    ("suspend", "carol", "--by", "admin1"),  # wg0.conf'ta eşi yok
 ])
 def test_account_rejects_invalid_input_without_writing(account, args):
     before = account.listing.read_text()
@@ -490,3 +533,68 @@ def test_account_missing_log_dir_fails_without_partial_write(account):
     account.log.parent.rmdir()
     assert account("suspend", "alice", "--by", "admin1").returncode != 0
     assert account.listing.read_text() == "# askı listesi\n"
+
+
+def test_account_open_record_carries_wg_address_approver_and_notice(account):
+    result = account("record", "open", "carol", "--by", "admin1", "--ref", "#366", "--wg-addr", "10.80.0.12",
+                     "--approved-by", "owner", "--notice", "1.0")
+    assert result.returncode == 0, result.stderr
+    row = records(account.log)[-1]
+    assert row == {"v": 2, "at": row["at"], "action": "open", "user": "carol", "by": "admin1", "ref": "#366",
+                   "wg_addr": "10.80.0.12", "approved_by": "owner", "notice": "1.0"}
+
+
+def test_account_suspend_moves_only_this_peer_and_resume_restores_same_key(account):
+    original = account.conf.read_text()
+    assert account("suspend", "alice", "--by", "owner").returncode == 0
+    conf = account.conf.read_text()
+    assert "QUxJQ0VfS0VZ" not in conf and "Qk9CX0tFWV9B" in conf and "[Interface]" in conf
+    assert stat.S_IMODE(account.conf.stat().st_mode) == 0o600
+    stash = account.stash / "alice.peer"
+    assert "QUxJQ0VfS0VZ" in stash.read_text() and stat.S_IMODE(stash.stat().st_mode) == 0o600
+    assert (account.tmp / "wg.applied").read_text() == conf  # canlı arayüze uygulanan = kalıcı dosya
+    assert account.calls.read_text().splitlines() == ["syncconf wg0"]
+
+    assert account("resume", "alice", "--by", "owner").returncode == 0
+    conf = account.conf.read_text()
+    assert conf.count("PublicKey = QUxJQ0VfS0VZX0FBQUFBQUFBQUFBQUFBQUFBQUFBQUE=") == 1
+    assert sorted(conf.splitlines()) == sorted(original.splitlines())
+    assert not stash.exists() and (account.tmp / "wg.applied").read_text() == conf
+
+
+def test_account_wg_apply_failure_restores_conf_and_does_not_suspend(account):
+    original = account.conf.read_text()
+    (account.tmp / "wg.fail").write_text("")
+    result = account("suspend", "alice", "--by", "owner")
+    assert result.returncode != 0 and "syncconf" in result.stderr
+    assert account.conf.read_text() == original
+    assert not (account.stash / "alice.peer").exists()
+    assert account("list").stdout == "" and records(account.log) == []
+
+
+def test_account_without_wireguard_requires_explicit_no_wg(account):
+    account.conf.unlink()
+    assert account("suspend", "alice", "--by", "owner").returncode != 0
+    assert account("list").stdout == ""
+    assert account("suspend", "alice", "--by", "owner", "--no-wg").returncode == 0
+    assert account("resume", "alice", "--by", "owner", "--no-wg").returncode == 0
+    assert [r["wg_peer"] for r in records(account.log)] == ["skipped", "skipped"]
+    assert not account.calls.exists()
+
+
+# ==============================================================================
+# 6. Arayüz: Çıkış düğmesi ve alt bilgi notu ([KARAR-3], 7 Aralık 2026)
+# ==============================================================================
+
+def test_page_has_logout_button_footer_note_and_script():
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
+        page = client.get("/").text
+        script = client.get("/static/session.js")
+    assert '<button id="logout" type="button"' in page and ">Çıkış</button>" in page
+    assert 'aria-describedby="logout-note"' in page and 'id="logout-status"' in page and 'role="status"' in page
+    note = re.search(r'<p id="logout-note"[^>]*>(.*?)</p>', page, re.S).group(1)
+    assert "tarayıcıyı kapatın" in note and "belleğinde" in note
+    assert '<script src="/static/session.js" defer></script>' in page
+    assert script.status_code == 200
+    assert "fetch('/v1/business/production/logout',{method:'POST'" in script.text
+    assert "innerHTML" not in script.text  # yalnız textContent

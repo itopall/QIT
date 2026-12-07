@@ -438,6 +438,7 @@ sudo nginx -t && sudo nginx -s reload
 - İptal edilen kullanıcının bir sonraki isteği Nginx'te `401 Unauthorized` ile reddedilir.
 - **QIT servisi yeniden başlatılmaz.** Kullanıcının bellekteki oturum kayıtlarına artık kimse erişemez (sahip kullanıcı + oturumdur) ve en geç **1800 sn** (oturum TTL'i) içinde düşer. Yeniden başlatma diğer kullanıcıların açık oturumlarını da silerdi.
 - **Kullanıcı adı yeniden kullanılmaz.** Aynı ad yeni bir kişiye verilmez; yeni kişiye yeni ad açılır. (Gerekçe: sahip kullanıcı adı + oturumdur; adın yeniden kullanılması eski sahibin hâlâ geçerli bir oturum çereziyle aynı tarayıcıda karışma riskini açık bırakır.)
+- Açılış ([KARAR-1], Bölüm 13.3'teki adımlardan sonra) kayda tünel adresi, onaylayan ve bildirim sürümüyle yazılır: `sudo qit-account record open <ad> --by <yönetici> --wg-addr 10.80.0.<N> --approved-by <onaylayan> --notice <sürüm> [--ref <issue/talep>]`. Kayıt hesap kapandıktan sonra 2 yıl saklanır ve üç ayda bir gözden geçirilir (`record review`).
 - İptal; tarih, iptal eden ve kullanıcı adıyla hesap yaşam döngüsü kaydına yazılır: `sudo qit-account record revoke pilot_user3 --by <yönetici> [--ref <issue/talep>]`.
 - Parola sızıntısı şüphesinde aynı prosedür uygulanır ve kişiye yeni adla yeni hesap açılır.
 
@@ -446,21 +447,23 @@ sudo nginx -t && sudo nginx -s reload
 Askı, adı ve htpasswd satırını korur; kullanıcı nginx'te kimliklenir ama uygulama tüm `/v1` isteklerini **çözücüye ve kuyruğa ulaşmadan** `403 ACCOUNT_SUSPENDED` ile reddeder. Servis yeniden başlatılmaz.
 
 ```bash
-sudo qit-account suspend pilot_user3 --by <yönetici> --ref '#366'   # askıya al
-sudo qit-account list                                               # askıdakiler
-sudo qit-account resume pilot_user3 --by <yönetici>                 # askıyı kaldır
+sudo qit-account suspend pilot_user3 --by <sahip> --ref '#366'   # askıya al (+ WireGuard eşi kaldırılır)
+sudo qit-account list                                            # askıdakiler
+sudo qit-account resume pilot_user3 --by <sahip>                 # askıyı kaldır (+ aynı eş geri eklenir)
 ```
+
+**Politika ([KARAR-2], sahip kararı 7 Aralık 2026, #366 yorumu 7490429604):** askıyı **yalnız proje sahibi** koyar (`--by` sahibin yönetici adıdır). Gerekçeler: ihlal şüphesi, cihaz kaybı, sözleşme veya ödeme sorunu (gerekçe metni kayda yazılmaz; `--ref` ile issue/talep kimliği verilir). **Azami süre 30 gündür;** sonunda hesap ya yeniden açılır (`resume`) ya iptal edilir (Bölüm 7). Süre takibi elle yapılır: `grep '"action":"suspend"' /var/lib/qit-admin/account_lifecycle.jsonl`.
 
 - Araç `/etc/qit/suspended_users` dosyasını atomik olarak (geçici dosya + `mv`) değiştirir ve olayı yaşam döngüsü kaydına yazar; dosyayı elle düzenlemeyin.
 - Her örnek listeyi bir sonraki `/v1` isteğinde okur. Listeye giren kullanıcının o örnekteki bellek kayıtları o anda silinir; hiç istek almayan örnekte kayıtlar en geç 1800 sn'de düşer (kimse erişemez).
 - Askı kaldırılınca kullanıcı boş bir oturumla başlar; eski kayıtlar geri gelmez.
-- Askı WireGuard eşini kapatmaz; tünel açık kalır (`[KARAR-4]`). Askı süresi ve kimin askıya alacağı sahip kararıdır (`[KARAR-2]`).
+- **WireGuard ([KARAR-4], sahip kararı 7 Aralık 2026, #366 yorumu 7490429604):** `suspend`, kullanıcının `[Peer]` bloğunu (`# kullanıcı: <ad>` yorumlu blok, Bölüm 13.3) `/etc/wireguard/wg0.conf`'tan `/etc/wireguard/qit-suspended/<ad>.peer` (0600) dosyasına taşır ve `wg syncconf` ile canlı arayüze uygular; tünel ilk pakette kapanır, diğer kullanıcılar etkilenmez. `resume` aynı bloğu (aynı genel anahtar ve tünel adresi) geri ekler ve uygular. Uygulama başarısız olursa araç `wg0.conf`'u eski hâline koyar ve askıyı uygulamaz. Blok bulunamazsa veya birden çoksa araç durur. WireGuard'sız kurulumda (yerel profil) `--no-wg` verilir; kayda `"wg_peer":"skipped"` yazılır. Sunucuda koşulmadı.
 - Askı listesi `qit-release` yapılandırma geçmişine bilerek alınmaz: eski bir kopyayı geri yüklemek askıyı kaldırırdı.
 - Olay günlüğünde reddedilen istek `account_rejected` olayıdır (yalnız `user_hash`).
 
 ### 7.2 Çıkış
 
-`POST /v1/business/production/logout` bu tarayıcı oturumunun sunucu kaydını ve `qit_production_v2` çerezini siler; kullanıcının başka tarayıcıdaki oturumu etkilenmez. nginx Basic Auth kimliği tarayıcıda kalır: sonraki istek yeniden kimliklenir ve boş bir oturum alır. Arayüzde çıkış düğmesi yoktur (`[KARAR-3]`).
+`POST /v1/business/production/logout` bu tarayıcı oturumunun sunucu kaydını ve `qit_production_v2` çerezini siler; kullanıcının başka tarayıcıdaki oturumu etkilenmez. nginx Basic Auth kimliği tarayıcıda kalır: sonraki istek yeniden kimliklenir ve boş bir oturum alır. **Arayüzde sağ üstte "Çıkış" düğmesi vardır** ([KARAR-3], sahip kararı 7 Aralık 2026, #366 yorumu 7490429604); alt bilgi, tarayıcının giriş bilgisini bellekte tuttuğunu ve tam çıkış için tarayıcının kapatılması gerektiğini yazar.
 
 ---
 
@@ -779,7 +782,7 @@ Pilotta kalıcı uygulama verisi yoktur: v2 oturumları ve onaylar bellektedir v
 | `/opt/qit/current/RELEASE`, `/opt/qit/current/pip-freeze.txt`, `/opt/qit/previous/RELEASE`, `/opt/qit/previous/pip-freeze.txt`, `/opt/qit/ACTIVATIONS` | Sürüm kimliği ve tam paket listesi. Kabul edilirse `requirements.lock` da (#364 soru 4) |
 | `/etc/qit/history/` | Yapılandırma geçmişi |
 | `/etc/qit/suspended_users` | Askı listesi (#366); `/etc/qit` arşiviyle gelir. Geri yüklemede güncel listeyle karşılaştırılır: eski liste askıdaki kullanıcıyı açabilir |
-| `/var/lib/qit-admin/account_lifecycle.jsonl` | Hesap yaşam döngüsü kaydı (#366; kişisel veri: kullanıcı ve yönetici adları); şifreli yedek. Yeri ve saklama süresi `[KARAR-1]` |
+| `/var/lib/qit-admin/account_lifecycle.jsonl` | Hesap yaşam döngüsü kaydı (#366; kişisel veri: kullanıcı ve yönetici adları); şifreli yedek. Hesap kapandıktan sonra 2 yıl saklanır (`[KARAR-1]`, 7 Aralık 2026) |
 | `/usr/local/sbin/qit-release`, `/usr/local/lib/qit/` | İşletim araçları (depodaki SHA'dan da yeniden kurulabilir) |
 
 Yedeklenmeyenler: sürüm dizinleri ve venv'ler (SHA ve `pip-freeze.txt` ile yeniden kurulur: `pip-freeze.txt` kaynak dizine kopyalanıp `qit-release install --requirements pip-freeze.txt` ile aynı paketler kurulur), journald ve nginx günlükleri (saklama politikasına tabi; K4 ham günlükleri D14 kararına göre arşivlenir), `/run` altındaki soketler.
