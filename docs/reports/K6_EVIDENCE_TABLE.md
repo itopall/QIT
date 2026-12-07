@@ -4,7 +4,7 @@
 - **Doğrulama tabanı:** `origin/main` `ef80c08f44e1c547e53043afe4ef58f7aa3b1ced` (PR #419 merge commit'i), 7 Aralık 2026.
 - **İzlenen iş:** #369 (K6), üst iş #357. Kapı issue'ları: #361 (K1), #366 (K2), #364 (K3), #372 (K4), #367 (K5).
 - **Yazan:** yürütücü ajan (Claude). İnceleme koordinatörün, onay ve merge insan operatörün işidir.
-- **Bağlı belgeler:** [`K6_PRODUCTION_APPROVAL_PREPARATION.md`](K6_PRODUCTION_APPROVAL_PREPARATION.md) (§2 kontrol listesi, §4 sınırlar), taslak karar kaydı [`DEC-0034`](../../sources/decisions/DEC-0034-solver-mvp-production-readiness-decision.md).
+- **Bağlı belgeler:** [`K6_PRODUCTION_APPROVAL_PREPARATION.md`](K6_PRODUCTION_APPROVAL_PREPARATION.md) (§2 kontrol listesi, §4 sınırlar), DEC-0034 iskeleti: `K6_PRODUCTION_APPROVAL_PREPARATION.md` §5 (DEC dosyası kanıtlar tamamlanınca ayrı dal ve taslak PR ile yazılır).
 
 ## 0. Nasıl okunur
 
@@ -29,7 +29,7 @@ Kanıt yeri sütunundaki `[BAĞLANACAK]` değeri, kanıtın henüz var olmadığ
 | # | Kapanış ölçütü | Gereken kanıt | Kanıtın yeri | Durum |
 | --- | --- | --- | --- | --- |
 | K1-1 | Onaylı yük hedefi #357'de yazılı | Sahibin onay yorumu + #357 kapsam tablosunda güncel yük hedefi | Sahip onayı: #357 yorumu 7460338782 (K1 kararları; #369 yorumu 7460372143 geçiş kuralı bunu onay sayar). #357 gövde tablosundaki "Yük hedefi" satırı **hâlâ "yer tutucu"** olarak okunuyor | `DOĞRULANAMADI` (onay yorumu var; #357 gövdesindeki güncelleme koordinatörce denetlenmeli) |
-| K1-2a | Seçilen worker/eşzamanlılık/bellek yapılandırması DEC kaydında gerekçesiyle | K1 için `sources/decisions/DEC-*` kaydı | `origin/main`'de K1'e ait DEC **yok** (son DEC: DEC-0033; DEC-0034 bu taslaktır, K6'dır) | `KANIT_BEKLİYOR` |
+| K1-2a | Seçilen worker/eşzamanlılık/bellek yapılandırması DEC kaydında gerekçesiyle | K1 için `sources/decisions/DEC-*` kaydı | `origin/main`'de K1'e ait DEC **yok** (son DEC: DEC-0033; DEC-0034 henüz yazılmadı, K6'dır) | `KANIT_BEKLİYOR` |
 | K1-2b | Task 20–22 testleri geçer; yeni tavanlar testli | CI/yerel koşu çıktısı + tavanları sınayan testler | Kod PR'ları: #365 (`37c3591`, LLM olay döngüsü + LLM tavanı), #396 (`7a5a344`, iki örnekli HA), #405 (`483e502`, `Retry-After`, `num_workers`/`time_limit` tavanı, `IMPORT_BUSY` ayrımı), #411 (`a9ce223`, çözüm kuyruğu ve kullanıcı başına tek çözüm), #414 (`c4930b5`, 40 sn tavan), #415 (`0732d1b`, WireGuard erişim). Testler: `tests/test_k1_*.py`. Tam kapı koşusu bu tabloda **yeniden koşulmadı** | `KISMEN_KOD_BİRLEŞTİ` |
 | K1-3 | K4 yük testi eşikleri K1'den türetilir | K4 protokolünde K1 kararlarından doldurulmuş eşikler, mühürlü | K4 protokolü `DRAFT — NOT SEALED`; bazı eşikler `null` (bkz. K4-1) | `KANIT_BEKLİYOR` |
 | K1-4 | (Açık kalemler, #361 son yorumu) hız sınırının canlıya alınması/VPN SNAT, kullanıcı başına kota, `MAX_ROWS`, tavan değerleri ve reddet/kırp | Sahip kararı kaydı | #361 yorumu (6 Aralık 2026, 13:50 UTC) bunları açık listeler; sonrasında kapandığına dair kayıt bu turda **bulunamadı** | `KARAR_BEKLİYOR` |
@@ -49,7 +49,7 @@ Kabul ölçütü: aşağıdaki negatif testlerin CI'da geçmesi. `tests/test_k2_
 | K2-7 | nginx şablonu: `X-QIT-User $remote_user` server düzeyinde, location'larda `proxy_set_header` yok | Şablon statik denetimi | Aday: PR #387; şablonlar `deploy/pilot/`. Eşleme `[BAĞLANACAK]` | `KISMEN_KOD_BİRLEŞTİ` |
 | K2-8 | İptal edilen kullanıcı adının yeniden kullanımı senaryosu (veya yeniden başlatmada deponun boşaldığının kanıtı) | Senaryo testi veya sunucu kanıtı | Hesap yaşam döngüsü belgesi: PR #404 (`68bf299`) — belge, kanıt değil. #366 son yorumu: "çıkış ve askıya alma yok" | `KANIT_BEKLİYOR` |
 | K2-9 | LLM: izin listesi dışı sağlayıcı 422; izin kapalıyken dış çağrı yok; sağlayıcı isteğinde kullanıcı adı/çerez/oturum kimliği yok; hatada anahtar/ham yanıt sızmaz | Test | PR #395 (`4de4ad3`, LLM veri çıkışı denetimleri), #397 (`89cbcb5`), #385 (`069fc3c`, alt süreç ortamı). Eşleme `[BAĞLANACAK]` | `KISMEN_KOD_BİRLEŞTİ` |
-| K2-10 | (Açık kalemler, #366 son yorumu) hesap açılış bildirimi `[KARAR-n]` yerleri; `QIT_LOG_HASH_KEY` pilot env örneğinde yok | Sahip kararı + düzeltme | PR #404 bunları açık olarak işaretler; sonraki kapanış kaydı bu turda **bulunamadı** | `KARAR_BEKLİYOR` |
+| K2-10 | (Açık kalemler, #366 son yorumu) hesap açılış bildirimi `[KARAR-n]` yerleri; `QIT_LOG_HASH_KEY` pilot env örneğinde yok | Sahip kararı + düzeltme | PR #404 bunları açık olarak işaretler; kapanış kaydı bulunamadı. Aday PR #422 (açık, merge edilmedi): `QIT_LOG_HASH_KEY` şablonu ve zorunluluğu | `KARAR_BEKLİYOR` |
 
 ## 3. K3 — İşletim asgarisi (#364, OPEN)
 
@@ -84,7 +84,7 @@ Hazırlık: PR #371 (`2394d64`), #375, #378, #394, #400 (`2a1ea1d`, paket yol li
 | --- | --- | --- | --- | --- |
 | K5-1 | İmzalı K5a raporu ve bağımsızlık beyanı; rapor dondurulmuş SHA'yı ve tehdit modelini kapsıyor | Rapor dosyası + SHA-256; imza (S3/SK-9: kurumsal antetli rapor veya doğrulanabilir PGP/SSH imzası + baş denetçinin tarihli imzası; tek başına GitHub yorumu yetmez) | `[BAĞLANACAK]`. Denetçi seçimi: `DOĞRULANAMADI` (bu turda kayıt bulunamadı) | `KANIT_BEKLİYOR` |
 | K5-2 | Her `BLOCKER_FOR_K6` bulgu kapatılmış ve kanıtı bağlı | Bulgu listesi + kapatan PR'lar/kabul edilen artık risk | `[BAĞLANACAK]` — denetim başlamadı | `KANIT_BEKLİYOR` |
-| K5-3 | Rapor SHA-256'sı K6 DEC kaydında | DEC-0034 §3 | `[BAĞLANACAK]` | `KANIT_BEKLİYOR` |
+| K5-3 | Rapor SHA-256'sı K6 DEC kaydında | DEC-0034 §3 (iskelet: K6 hazırlık belgesi §5) | `[BAĞLANACAK]` | `KANIT_BEKLİYOR` |
 | K5-4 | A1 statüsü yalnız insan karar kaydıyla değişir (ör. `A1_ACCEPTED_A2_NOT_AUTHORIZED`) | A1 insan karar kaydı (bağlantı) | `[BAĞLANACAK]`. A1 paketi: `docs/m3/WP7_A1_FINAL_DECISION_PACKAGE.md`; A1 statüsü bu turda değişmedi | `KANIT_BEKLİYOR` |
 | K5-5 | K5b: 13 bulgu (`A1-F-001`–`A1-F-013`) her biri bağımsız denetçi tarafından `ADEQUATE` + genel `RECOMMEND_APPROVAL` (K6 §2.6) | K5b imzalı raporu (dosya + SHA-256) | `[BAĞLANACAK]`. 35 test A4'e aittir, koşul değildir (K6 §2.6, SK-5) | `KANIT_BEKLİYOR` |
 | K5-6 | K5a ve K5b raporlarının her ikisinin SHA-256'sı (SK-1) | İki rapor SHA-256'sı | `[BAĞLANACAK]` | `KANIT_BEKLİYOR` |
@@ -99,7 +99,7 @@ Hazırlık: PR #371 (`2394d64`), #375, #378, #394, #400 (`2a1ea1d`, paket yol li
 | K6-3 | Ortam kaydı (donanım, OS/çekirdek, Python/paket, nginx/TLS, yapılandırma SHA-256'ları; sırlar maskeli) | Ortam kaydı | `[BAĞLANACAK]` | `KANIT_BEKLİYOR` |
 | K6-4 | UTC başlangıç–bitiş, `run_id`, yürüten, koşu onayı bağlantısı; sapma kaydı; `OPERATOR_REPORTED` ayrımı | Koşu kaydı | `[BAĞLANACAK]` | `KANIT_BEKLİYOR` |
 | K6-5 | Geçmiş kanıt istisnası yok (UAT-17 türü tarihsel kanıt kapının yerine geçmez) | — (olumsuz kural) | Kural: K6 hazırlık belgesi §2.1 | `KANIT_BEKLİYOR` (kanıt üretilmedi) |
-| K6-6 | §4 geçerlilik sınırları tablosunda boş satır kalmadı | Doldurulmuş tablo | Sayılar K1/K4 çıktılarına bağlı; DEC-0034 §5'te `[DOLDUR]` | `KANIT_BEKLİYOR` |
+| K6-6 | §4 geçerlilik sınırları tablosunda boş satır kalmadı | Doldurulmuş tablo | Sayılar K1/K4 çıktılarına bağlı; DEC-0034 iskeleti §5'te (K6 hazırlık belgesi §5) boş | `KANIT_BEKLİYOR` |
 | K6-7 | K6 sahip kararları S1–S11 onayı | Sahibin onay yorumu | #369 yorumu 7461025194 (6 Aralık 2026, 16:46 UTC) ve onay kaydı kuralı değişikliği #369 yorumu 7460372143 | `ONAY_KAYDI_MEVCUT` (nihai onay değildir; yorumun kendi notu) |
 | K6-8 | Dış denetçi imzası (S3/SK-9) | İmzalı rapor | Bkz. K5-1 | `KANIT_BEKLİYOR` |
 | K6-9 | Nihai onay: DEC-0034 PR'ının sahibince merge'ü **ve** #369'a ayrı onay yorumu | Merge kaydı + onay yorumu | `[BAĞLANACAK]` — verilmedi; ajan bu satırı dolduramaz | `KARAR_BEKLİYOR` |
