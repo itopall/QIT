@@ -930,3 +930,31 @@ Doğrulama (K4 S0 olgusu `outside_wireguard_tcp_closed`): WireGuard'ı **kapalı
 ### 13.8 Kişisel Veri
 
 Kullanıcı adı ↔ tünel adresi eşlemesi `wg0.conf` yorum satırlarındadır ve kişisel veridir: dosya `0600 root:root`, depoya gerçek eş listesi girmez. nginx erişim günlüğündeki `$remote_addr` artık tünel adresidir; kullanıcı adı zaten açık yazıldığından yeni bir tanımlayıcı eklenmez, aynı 30 günlük saklama geçerlidir. İptal edilen kullanıcının eş bloğu silinir; eşlemenin geçmişi hesap yaşam döngüsü kaydında (adres alanı) K2 saklama kararıyla tutulur (`K2_ACCOUNT_LIFECYCLE.md` §7).
+
+### 13.9 K4 Yük İstemcisinin Ayrı Kaynak Adresleri (#418)
+
+K4 S3, her sanal kullanıcının ayrı tünel adresinden gelmesini ister (nginx IP başına hız sınırı kullanıcı başınadır; K4 protokolü §4, #409 notu). Yük makinesi **tek** WireGuard eşidir; ayrı adresler bu eşin bloğundan gelir ve `run_k4_load.py --source-addresses` her sanal kullanıcıyı bir adrese bağlar. Aşağıdaki adımlar **gerçek makinede koşulmadı**; kiralık sunucu alınınca K4 provasında doğrulanır.
+
+```bash
+# SUNUCU: yük istemcisi için koşu süresince tek eş; AllowedIPs bir /28 bloğudur (.200–.215, wg0.conf.example)
+#   [Peer]
+#   # K4 yük istemcisi · açılış: <YYYY-AA-GG> · koşudan sonra KALDIRILIR
+#   PublicKey = <YUK_MAKINESI_GENEL_ANAHTARI>   # anahtar yük makinesinde üretilir (Bölüm 13.3 ilkesi)
+#   AllowedIPs = 10.80.0.200/28
+sudoedit /etc/wireguard/wg0.conf
+sudo sh -c 'wg syncconf wg0 <(wg-quick strip wg0)'
+sudo wg show wg0 allowed-ips   # beklenen: yük eşi 10.80.0.200/28
+
+# YÜK MAKİNESİ: istemci dosyasında Address satırına blok içindeki adresler yazılır (wg-quick virgüllü liste kabul eder);
+# AllowedIPs yine yalnız sunucunun tünel adresidir (10.80.0.1/32)
+#   Address = 10.80.0.200/32, 10.80.0.201/32, ..., 10.80.0.209/32   # S3: 10 kullanıcı için en az 10 adres
+sudo wg-quick up ./k4-load.conf
+ip -4 addr show dev k4-load | grep -c 'inet 10.80.0.2'   # beklenen: kullanıcı sayısı kadar adres
+
+# Kuru koşu: eşleme ve adres sayısı denetlenir, ağ açılmaz
+python3 scripts/run_k4_load.py --plan <plan> --credentials-file <0600 dosya> \
+  --source-addresses 10.80.0.200-10.80.0.215 --dry-run
+# Gerçek koşuda (protokol §9 adım 5) aynı seçenek eklenir; her adresin makinede tanımlı olduğu kanıt dizini açılmadan denetlenir.
+```
+
+Koşudan sonra yük eşi sunucudan kaldırılır (Bölüm 13.4 ile aynı yol: `wg set wg0 peer '<YUK_MAKINESI_GENEL_ANAHTARI>' remove`, bloğu `wg0.conf`'tan sil, `syncconf`) ve yük makinesinde `sudo wg-quick down ./k4-load.conf` çalıştırılır; adresler arayüzle birlikte kalkar. Her istek kaydındaki `source_address` değeri nginx `$remote_addr` ile aynı olmalıdır; `analyze_k4.py` S3'te yalnız istemci kaydındaki kullanıcı ↔ adres eşlemesinin bire bir olduğunu denetler.

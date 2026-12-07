@@ -523,7 +523,8 @@ def test_nginx_text_log_bad_line_is_fail_closed(tmp_path):
 
 
 def s3_recs(t0=1796493600.0):
-    return [rec("S3", "page", 200, i, user=f"u{i:02d}", t_start_epoch=t0 + i * 0.1, latency_ms=100.0) for i in range(10)]
+    return [rec("S3", "page", 200, i, user=f"u{i:02d}", t_start_epoch=t0 + i * 0.1, latency_ms=100.0,
+                source_address=f"10.80.0.{200 + i}") for i in range(10)]
 
 
 def test_s3_attributes_nginx_rows_by_window_and_counts_only_nginx_origin_429():

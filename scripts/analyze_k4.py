@@ -529,12 +529,42 @@ def nginx_rows_for_scenario(nginx: List[Dict[str, Any]], recs: List[Dict[str, An
     return out
 
 
+def s3_source_address_check(recs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """S3 (#418): her sanal kullanıcı tam bir kaynak adresten, her adres tam bir kullanıcıdan gelmeli.
+
+    Yük istemcisi `--source-addresses` ile koşmadıysa kayıtlarda `source_address` yoktur (`null`): ayrı adresler
+    kanıtlanamaz → `INCONCLUSIVE`. Bir kullanıcı birden çok adres kullandıysa veya iki kullanıcı aynı adresi
+    paylaştıysa eşleme bire bir değildir → `INCONCLUSIVE` (nginx IP başına hız sınırı kullanıcıları ayırmaz,
+    ölçüm S3'ün iddiasını taşımaz).
+    """
+    name = "source_address_per_user"
+    if not recs:
+        return check(name, INCONCLUSIVE, "S3 istemci kaydı yok")
+    unrecorded = sorted({str(r.get("user")) for r in recs
+                         if not isinstance(r.get("source_address"), str) or not r.get("source_address")})
+    if unrecorded:
+        return check(name, INCONCLUSIVE, {"source_address_missing_for_users": unrecorded})
+    by_user: Dict[str, set] = {}
+    by_addr: Dict[str, set] = {}
+    for r in recs:
+        user, addr = str(r.get("user")), r["source_address"]
+        by_user.setdefault(user, set()).add(addr)
+        by_addr.setdefault(addr, set()).add(user)
+    multi_addr = sorted(u for u, a in by_user.items() if len(a) > 1)
+    shared = sorted(a for a, u in by_addr.items() if len(u) > 1)
+    if multi_addr or shared:
+        return check(name, INCONCLUSIVE, {"users_with_multiple_addresses": multi_addr,
+                                          "addresses_shared_by_users": shared})
+    return check(name, PASS, {"users": len(by_user), "distinct_addresses": len(by_addr)})
+
+
 def eval_s3(recs, samples, events, nginx, th, ctx=None):
     out = common_checks("S3", samples, events, th)
     users = {r.get("user") for r in recs}
     exp = th.get("s3_expected_users")
     out.append(missing("user_count", "eşik s3_expected_users") if exp is None
                else check("user_count", PASS if len(users) >= exp else INCONCLUSIVE, len(users)))
+    out.append(s3_source_address_check(recs))
     if nginx is None:
         out.append(missing("nginx_429", "nginx/access_k4.jsonl veya nginx/access.log"))
     else:
