@@ -13,7 +13,7 @@
     try{
       const response=await fetch('/v1/business/production/logout',{method:'POST',credentials:'same-origin',cache:'no-store'});
       if(!response.ok)throw new Error(String(response.status));
-      status.textContent='Bu sekmenin sunucudaki oturumu silindi. Tam çıkış için tarayıcıyı kapatın.';
+      status.textContent='Bu tarayıcı oturumunun sunucudaki kaydı silindi. Tam çıkış için tarayıcıyı kapatın.';
     }catch(_error){
       status.className='session-status error';
       status.textContent='Çıkış tamamlanamadı. Sayfayı yenileyip yeniden deneyin.';
