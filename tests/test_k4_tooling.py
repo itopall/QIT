@@ -372,7 +372,8 @@ def test_analyze_s0_failure_marks_rest_not_run():
     bad = [rec("S0", "unauth", 200, 1)] + S0_RECS[1:]
     res = ak.analyze(bad + s1_recs(3), snaps("S1"), S0_EVENTS, None, thresholds(max_active=3))
     assert res["scenarios"]["S0"]["verdict"] == "FAIL"
-    assert all(res["scenarios"][f"S{i}"]["verdict"] == "NOT_RUN" for i in range(1, 12))
+    assert all(res["scenarios"][f"S{i}"]["verdict"] == "NOT_RUN" for i in range(1, 11))
+    assert res["scenarios"]["S11"]["verdict"] == "OUT_OF_SCOPE"  # pilotta LLM kapalı (#366)
     assert res["overall"] == "REWORK"
 
 
@@ -455,9 +456,12 @@ def test_analyze_s9_needs_child_vmhwm_per_problem_type():
 
 
 def test_analyze_s3_nginx_429_source():
-    recs = [rec("S3", "page", 200, i, user=f"u{i:02d}", source_address=f"10.80.0.{200 + i}") for i in range(10)]
-    nginx_ok = [{"status": 429, "upstream_status": "429"}]  # uygulama kaynaklı (IMPORT_BUSY)
-    nginx_bad = [{"status": 429, "upstream_status": "-"}]   # nginx kaynaklı
+    recs = [rec("S3", "page", 200, i, user=f"u{i:02d}", source_address=f"10.80.0.{200 + i}", request_id=f"r{i}")
+            for i in range(10)]
+    seen = [{"status": 200, "upstream_status": "200", "request_id": f"r{i}", "remote_addr": f"10.80.0.{200 + i}"}
+            for i in range(10)]
+    nginx_ok = seen + [{"status": 429, "upstream_status": "429"}]  # uygulama kaynaklı (IMPORT_BUSY)
+    nginx_bad = seen + [{"status": 429, "upstream_status": "-"}]   # nginx kaynaklı
     base = (S0_RECS + recs, snaps("S0") + snaps("S3"), S0_EVENTS)
     assert ak.analyze(*base, None, thresholds())["scenarios"]["S3"]["verdict"] == "INCONCLUSIVE"
     assert ak.analyze(*base, nginx_ok, thresholds())["scenarios"]["S3"]["verdict"] == "PASS"
@@ -478,7 +482,8 @@ def test_analyze_overall_pass_requires_every_scenario():
     recs2, samples2, _ = s2_inputs()
     v = dict(result_status="VALID")
     recs = S0_RECS + s1_recs(3) + recs2
-    recs += [rec("S3", "page", 200, 300 + i, user=f"u{i:02d}", source_address=f"10.80.0.{200 + i}") for i in range(10)]
+    recs += [rec("S3", "page", 200, 300 + i, user=f"u{i:02d}", source_address=f"10.80.0.{200 + i}", request_id=f"r{i}")
+             for i in range(10)]
     recs += [rec("S4", "cross_cookie", 403, 400), rec("S4", "cross_approval", 403, 401)]
     recs += [rec("S5", "import", 200, 500), rec("S5", "solve", 200, 501, **v)]
     recs += [rec("S6", "timeout_solve", 504, 600, latency_ms=31000.0), rec("S6", "after", 200, 601)]
@@ -498,13 +503,19 @@ def test_analyze_overall_pass_requires_every_scenario():
     samples += [{"scenario": "S5", "kind": "sample", "instance": inst, "worker_count": 5} for inst in INSTANCES]
     events = S0_EVENTS + [{"scenario": "S10", "kind": k, "value": val}
                           for k, val in (("fault_injected_epoch", 100.0), ("lost_sessions", 2), ("alarm_fired", True))]
-    nginx = [{"status": 200, "upstream_status": "200"}]
+    nginx = [{"status": 200, "upstream_status": "200", "request_id": f"r{i}", "remote_addr": f"10.80.0.{200 + i}"}
+             for i in range(10)]
     app = app_events_for([r for r in recs if r["scenario"] == "S1"], 3)
     app["a"]["events"] += s2_app(recs2)["a"]["events"]
     res = ak.analyze(recs, samples, events, nginx, th, app)
-    assert {k: v["verdict"] for k, v in res["scenarios"].items()} == {f"S{i}": "PASS" for i in range(12)}, res["scenarios"]
+    expected = {f"S{i}": "PASS" for i in range(11)}
+    expected["S11"] = "OUT_OF_SCOPE"  # pilotta LLM kapalı (#366); kapsam dışı senaryo genel hükmü bozmaz
+    assert {k: v["verdict"] for k, v in res["scenarios"].items()} == expected, res["scenarios"]
     assert res["overall"] == "PASS"
-    res2 = ak.analyze([r for r in recs if r["scenario"] != "S11"], samples, events, nginx, th, app)
+    th_llm = dict(th, out_of_scope_scenarios={})
+    res = ak.analyze(recs, samples, events, nginx, th_llm, app)
+    assert res["scenarios"]["S11"]["verdict"] == "PASS" and res["overall"] == "PASS"
+    res2 = ak.analyze([r for r in recs if r["scenario"] != "S10"], samples, events, nginx, th, app)
     assert res2["overall"] == "INCONCLUSIVE"
 
 
