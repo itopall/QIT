@@ -200,7 +200,7 @@ def test_nginx_defines_k4_json_log_format_and_optional_include():
     formats = [s for ctx, s in statements if ctx == () and s.startswith("log_format qit_k4 ")]
     assert len(formats) == 1
     assert "escape=json" in formats[0]
-    for variable in ("$time_iso8601", "$remote_user", "$status", "$request_time", "$upstream_response_time",
+    for variable in ("$time_iso8601", "$remote_addr", "$remote_user", "$status", "$request_time", "$upstream_response_time",
                      "$upstream_status", "$request_uri", "$request_id"):
         assert variable in formats[0]
     includes = [(ctx, s) for ctx, s in statements if s.startswith("include ")]
@@ -276,7 +276,7 @@ def test_k4_log_format_writes_parseable_json_that_separates_nginx_429(nginx_bin,
         proc.wait(timeout=10)
     lines = (d / "k4.log").read_text(encoding="utf-8").splitlines()
     record = json.loads(lines[-1])
-    assert set(record) == {"time", "remote_user", "status", "request_time", "upstream_response_time",
+    assert set(record) == {"time", "remote_addr", "remote_user", "status", "request_time", "upstream_response_time",
                            "upstream_status", "request_uri", "request_id"}
     assert record["status"] == 429
     assert record["upstream_status"] in ("", "-")

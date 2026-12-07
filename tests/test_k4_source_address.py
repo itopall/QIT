@@ -270,3 +270,75 @@ def test_s3_scenario_verdict_is_inconclusive_without_addresses_even_if_nginx_cle
     checks = ak.eval_s3(recs, [], [], [{"status": 200, "upstream_status": "200"}], th)
     by_name = {c["check"]: c["verdict"] for c in checks}
     assert by_name["source_address_per_user"] == "INCONCLUSIVE" and by_name["nginx_429"] == "PASS"
+
+
+# ---------------------------------------------------------------------------------------
+# nginx `$remote_addr` ↔ istemci `source_address` otomatik karşılaştırması (#372)
+# ---------------------------------------------------------------------------------------
+
+def rid_rec(user: str, addr: Any, seq: int) -> Dict[str, Any]:
+    r = rec(user, addr, seq)
+    r["request_id"] = f"rid{seq:03d}"
+    return r
+
+
+def nginx_row(seq: int, addr: Any) -> Dict[str, Any]:
+    row: Dict[str, Any] = {"status": 200, "upstream_status": "200", "request_id": f"rid{seq:03d}"}
+    if addr is not None:
+        row["remote_addr"] = addr
+    return row
+
+
+def test_nginx_address_check_passes_when_every_request_matches_its_source():
+    recs = [rid_rec(f"u{i:02d}", f"10.80.0.{200 + i}", i) for i in range(10)]
+    nginx = [nginx_row(i, f"10.80.0.{200 + i}") for i in range(10)]
+    c = ak.s3_nginx_address_check(recs, nginx)
+    assert c["check"] == "nginx_remote_addr_matches_source"
+    assert c["verdict"] == "PASS" and c["detail"] == {"checked": 10, "distinct_nginx_addresses": 10}
+
+
+def test_nginx_address_check_fails_when_nat_collapses_addresses():
+    recs = [rid_rec(f"u{i:02d}", f"10.80.0.{200 + i}", i) for i in range(3)]
+    nginx = [nginx_row(i, "10.80.0.1") for i in range(3)]
+    c = ak.s3_nginx_address_check(recs, nginx)
+    assert c["verdict"] == "FAIL" and len(c["detail"]["mismatched"]) == 3
+
+
+def test_nginx_address_check_fails_on_single_mismatch_even_with_incomplete_records():
+    recs = [rid_rec("u00", "10.80.0.200", 0), rid_rec("u01", "10.80.0.201", 1), rid_rec("u02", None, 2)]
+    nginx = [nginx_row(0, "10.80.0.200"), nginx_row(1, "10.80.0.250"), nginx_row(2, "10.80.0.202")]
+    c = ak.s3_nginx_address_check(recs, nginx)
+    assert c["verdict"] == "FAIL"
+    assert c["detail"]["mismatched"] == [{"seq": 1, "source_address": "10.80.0.201", "remote_addr": "10.80.0.250"}]
+    assert c["detail"]["source_address_missing_seq"] == [2]
+
+
+@pytest.mark.parametrize("recs,nginx,key", [
+    ([rid_rec("u00", "10.80.0.200", 0)], [], "not_in_nginx_seq"),
+    ([rid_rec("u00", "10.80.0.200", 0)], [nginx_row(0, None)], "nginx_remote_addr_missing_seq"),
+    ([rid_rec("u00", None, 0)], [nginx_row(0, "10.80.0.200")], "source_address_missing_seq"),
+])
+def test_nginx_address_check_is_inconclusive_when_evidence_is_incomplete(recs, nginx, key):
+    c = ak.s3_nginx_address_check(recs, nginx)
+    assert c["verdict"] == "INCONCLUSIVE" and c["detail"][key] == [0]
+
+
+def test_nginx_address_check_missing_inputs():
+    assert ak.s3_nginx_address_check([rid_rec("u00", "10.80.0.200", 0)], None)["verdict"] == "INCONCLUSIVE"
+    assert ak.s3_nginx_address_check([rec("u00", "10.80.0.200", 0)], [])["verdict"] == "INCONCLUSIVE"
+
+
+def test_text_log_parser_keeps_remote_addr(tmp_path: Path):
+    log = tmp_path / "access.log"
+    log.write_text('10.80.0.203 - u03 [05/Dec/2026:21:00:00 +0300] "GET / HTTP/1.1" 200 12 "-" "k4" '
+                   'rt=0.004 us=200 rid=abc\n', encoding="utf-8")
+    assert ak.parse_nginx_text(log)[0]["remote_addr"] == "10.80.0.203"
+
+
+def test_s3_scenario_includes_nginx_address_check():
+    th = json.loads((K4_DOCS / "thresholds.draft.json").read_text(encoding="utf-8"))
+    recs = [rid_rec(f"u{i:02d}", f"10.80.0.{200 + i}", i) for i in range(10)]
+    nginx = [nginx_row(i, f"10.80.0.{200 + i}") for i in range(10)]
+    by_name = {c["check"]: c["verdict"] for c in ak.eval_s3(recs, [], [], nginx, th)}
+    assert by_name["nginx_remote_addr_matches_source"] == "PASS"
+    assert by_name["source_address_per_user"] == "PASS" and by_name["nginx_429"] == "PASS"

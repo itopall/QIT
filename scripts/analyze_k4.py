@@ -20,7 +20,9 @@ Kurallar (#372):
 - Senaryo hükmü: herhangi bir `FAIL` → `FAIL`; yoksa herhangi bir `INCONCLUSIVE` → `INCONCLUSIVE`;
   hiç kayıt yoksa `NOT_RUN`; aksi hâlde `PASS`.
 - S0 `PASS` değilse S1–S11 `NOT_RUN` olur.
-- Genel hüküm: S0–S11 hepsi `PASS` → `PASS`; herhangi bir `FAIL` → `REWORK`; aksi hâlde `INCONCLUSIVE`.
+- Eşik dosyasının `out_of_scope_scenarios` nesnesindeki senaryolar (sahip kararı; ör. pilotta LLM kapalı → S11)
+  `OUT_OF_SCOPE` olur, değerlendirilmez ve genel hükme girmez.
+- Genel hüküm: kapsamdaki senaryoların hepsi `PASS` → `PASS`; herhangi bir `FAIL` → `REWORK`; aksi hâlde `INCONCLUSIVE`.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 PASS, FAIL, INCONCLUSIVE, NOT_RUN = "PASS", "FAIL", "INCONCLUSIVE", "NOT_RUN"
 SKIPPED_BY_PROTOCOL = "SKIPPED_BY_PROTOCOL"
+OUT_OF_SCOPE = "OUT_OF_SCOPE"
 SCENARIOS = tuple(f"S{i}" for i in range(12))
 THRESHOLDS_SCHEMA = "qit.k4.thresholds.v1"
 VERDICT_SCHEMA = "qit.k4.verdicts.v1"
@@ -110,7 +113,7 @@ def parse_nginx_text(path: Path) -> Optional[List[Dict[str, Any]]]:
             if epoch is None:
                 raise ValueError(f"{path.name}:{n} zaman damgası ayrıştırılamadı")
             rt = m.group("rt")
-            rows.append({"remote_user": m.group("remote_user"), "time_epoch": epoch, "status": int(m.group("status")),
+            rows.append({"remote_addr": m.group("remote_addr"), "remote_user": m.group("remote_user"), "time_epoch": epoch, "status": int(m.group("status")),
                          "upstream_status": m.group("us").strip(), "request_id": m.group("rid"),
                          "request_time_s": None if rt == "-" else float(rt)})
     return rows
@@ -558,6 +561,51 @@ def s3_source_address_check(recs: List[Dict[str, Any]]) -> Dict[str, Any]:
     return check(name, PASS, {"users": len(by_user), "distinct_addresses": len(by_addr)})
 
 
+def s3_nginx_address_check(recs: List[Dict[str, Any]], nginx: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+    """S3: istemcinin bağlandığı `source_address`, nginx'in gördüğü `$remote_addr` ile aynı olmalı.
+
+    Eşleşme `request_id` ile yapılır (uygulamanın yankıladığı `X-Request-ID`; nginx'in kendi 429'u kimliği istemciye
+    döndürmez, o kayıtlar bu denetime girmez). Kaynak adres kayıtlı olmayan, `request_id`'si nginx satırında
+    bulunmayan veya satırında `remote_addr` olmayan kayıt varsa ölçüm iddiayı taşımaz → `INCONCLUSIVE`. Eşleşen
+    satırda adresler farklıysa (ör. araya NAT girdi, bağlama tutmadı) nginx'in IP başına sınırı kullanıcıları
+    ayırmamıştır → `FAIL` (eksik kayıt olsa bile uyuşmazlık hükmü belirler). Hepsi aynıysa `PASS`.
+    """
+    name = "nginx_remote_addr_matches_source"
+    if nginx is None:
+        return missing(name, "nginx/access_k4.jsonl veya nginx/access.log")
+    with_rid = [r for r in recs if r.get("request_id")]
+    if not with_rid:
+        return check(name, INCONCLUSIVE, "request_id taşıyan S3 istemci kaydı yok")
+    rows = {n["request_id"]: n for n in nginx if n.get("request_id")}
+    no_source, unmatched, no_addr, mismatched = [], [], [], []
+    nginx_addr_by_user: Dict[str, set] = {}
+    for r in with_rid:
+        src = r.get("source_address")
+        row = rows.get(r["request_id"])
+        if not isinstance(src, str) or not src:
+            no_source.append(r.get("seq"))
+        elif row is None:
+            unmatched.append(r.get("seq"))
+        elif not isinstance(row.get("remote_addr"), str) or not row.get("remote_addr"):
+            no_addr.append(r.get("seq"))
+        elif row["remote_addr"] != src:
+            mismatched.append({"seq": r.get("seq"), "source_address": src, "remote_addr": row["remote_addr"]})
+        else:
+            nginx_addr_by_user.setdefault(str(r.get("user")), set()).add(row["remote_addr"])
+    detail: Dict[str, Any] = {"checked": len(with_rid),
+                              "distinct_nginx_addresses": len(set().union(*nginx_addr_by_user.values()))
+                              if nginx_addr_by_user else 0}
+    for key, value in (("source_address_missing_seq", no_source), ("not_in_nginx_seq", unmatched),
+                       ("nginx_remote_addr_missing_seq", no_addr), ("mismatched", mismatched)):
+        if value:
+            detail[key] = value
+    if mismatched:
+        return check(name, FAIL, detail)
+    if no_source or unmatched or no_addr:
+        return check(name, INCONCLUSIVE, detail)
+    return check(name, PASS, detail)
+
+
 def eval_s3(recs, samples, events, nginx, th, ctx=None):
     out = common_checks("S3", samples, events, th)
     users = {r.get("user") for r in recs}
@@ -565,6 +613,7 @@ def eval_s3(recs, samples, events, nginx, th, ctx=None):
     out.append(missing("user_count", "eşik s3_expected_users") if exp is None
                else check("user_count", PASS if len(users) >= exp else INCONCLUSIVE, len(users)))
     out.append(s3_source_address_check(recs))
+    out.append(s3_nginx_address_check(recs, nginx))
     if nginx is None:
         out.append(missing("nginx_429", "nginx/access_k4.jsonl veya nginx/access.log"))
     else:
@@ -811,10 +860,16 @@ def analyze(client: Optional[List[Dict[str, Any]]], samples: Optional[List[Dict[
     if thresholds.get("schema") != THRESHOLDS_SCHEMA:
         raise ValueError(f"eşik şeması {THRESHOLDS_SCHEMA} olmalı")
     ctx = {"app_solves": index_app_solves(app_events)}
+    out_of_scope = thresholds.get("out_of_scope_scenarios") or {}
+    if not isinstance(out_of_scope, dict) or not set(out_of_scope) <= set(SCENARIOS) - {"S0"}:
+        raise ValueError("out_of_scope_scenarios S1–S11 anahtarlı bir nesne olmalı")
     scenarios: Dict[str, Any] = {}
     s0_pass = False
     for sc in SCENARIOS:
         recs = [r for r in (client or []) if r.get("scenario") == sc]
+        if sc in out_of_scope:
+            scenarios[sc] = {"verdict": OUT_OF_SCOPE, "reason": str(out_of_scope[sc]), "records": len(recs), "checks": []}
+            continue
         if sc != "S0" and not s0_pass:
             scenarios[sc] = {"verdict": NOT_RUN, "reason": "S0 PASS değil", "records": len(recs), "checks": []}
             continue
@@ -826,7 +881,7 @@ def analyze(client: Optional[List[Dict[str, Any]]], samples: Optional[List[Dict[
         scenarios[sc] = {"verdict": verdict, "records": len(recs), "checks": checks}
         if sc == "S0":
             s0_pass = verdict == PASS
-    verdicts = [v["verdict"] for v in scenarios.values()]
+    verdicts = [v["verdict"] for v in scenarios.values() if v["verdict"] != OUT_OF_SCOPE]
     if all(v == PASS for v in verdicts):
         overall = PASS
     elif FAIL in verdicts:

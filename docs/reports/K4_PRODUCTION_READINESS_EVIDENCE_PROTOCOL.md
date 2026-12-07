@@ -17,7 +17,7 @@
 | D2 | İş yükü problem tipleri | verildi | **İkisi:** üretim çizelgeleme (iş × makine) ve kaynak atama (görev × kaynak, CRA) |
 | D3 | Problem boyutu varsayımı | verildi | Tipik **50 iş × 5 makine** (çizelgeleme), **50 görev × 10 kaynak** (atama); üst sınır 100 satır (`MAX_ROWS`, `business/import_files.py:34`); stres **120 × 8** (`fixtures/pilot_uat/pilot_large_feasible_120x8.json`) ve **500 × 100 CRA** (`experiments/p1/task_opt_21a/instances/PILOT_LARGE_*`, 12 örnek) |
 | D4 | Yüksek erişilebilirlik | verildi (gerekli) | Düzey verildi (D7) |
-| D5 | LLM yorumlama | verildi | **Açık** (S11 koşulur) |
+| D5 | LLM yorumlama | **değişti (7 Aralık 2026, #366 yorumu 7490429604)** | Pilotta **kapalı** (`QIT_LLM_PROVIDER` boş). **S11 kapsam dışıdır** (`out_of_scope_scenarios`, analiz `OUT_OF_SCOPE`, genel hükme girmez). İş yükü planlarına `/v1/interpret` eylemi yazılmaz; §2'deki LLM %20 oranı bu kararla düşer. 4 Aralık değeri: açık (S11 koşulur) |
 | D6 | Kullanıcı davranış modeli: kişi başına saatte çözüm, düşünme süresi, tepe saatte eşzamanlı "Çöz" oranı, iki tip arasındaki oran, LLM kullanım oranı | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | §2 önerisi olduğu gibi kabul: döngü başına 1 çözüm, düşünme süresi 60–180 s, tip oranı 50/50, LLM %20, tepe yükünde 10 kullanıcının hepsi aynı anda aktif. Değerler ajan tahminidir [V]; gerçek kullanım verisi yoktur, iddia bu modelle sınırlıdır |
 | D7 | HA düzeyi ve hedef RTO, kabul edilen oturum kaybı | **verildi (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | süreç arızası; tek makinede 2 ayrı Uvicorn örneği (ayrı systemd birimi `qit-pilot@a.service` ve `qit-pilot@b.service`, ayrı Unix soketi `/run/qit/a/qit.sock` ve `/run/qit/b/qit.sock`); nginx yapışkan yönlendirme `hash $remote_user consistent`; oturum imza anahtarı süreç başına; örnek başına `QIT_HTTP_SOLVER_MAX_ACTIVE=2` (toplam 4); RTO ≤ 30 s; çöken örnekteki oturumların kaybı kabul. Makine arızası kapsam dışı. **Uygulama biçimi notu (PR #396):** karardaki "ayrı `127.0.0.1` portu" uygulamada iki Unix soketidir, çünkü PR #387 sonrası pilot profilinde `/v1/*` yalnız Unix soketinden kabul edilir; kararın içeriği (iki örnek, yapışkan yönlendirme, `MAX_ACTIVE=2`, RTO) değişmedi. `s10_rto_s` = 30. RTO ölçütü: örnek `kill -9` ile öldürüldükten sonra yeni bir çözüm isteğinin 30 s içinde başarılı olması. `s10_expected_lost_sessions_max` boş: değer, S10'da öldürülen örnekte açık olan oturum sayısına bağlıdır ve iş yükü planıyla birlikte mühürde belirlenir |
 | D8 | Gerçek veriyle yük/UAT izni | **verildi: hayır (4 Aralık 2026, sohbette; sahibin kendi kaydı bekleniyor)** | Yük testi ve UAT yalnız sentetik/anonim veriyle; gerçek veri iddiası kurulmaz (§3). Üretim çizelgeleme tarafında 500 × 100 örnek olmadığı için o tipte iddia 120 × 8 ile sınırlıdır (§2) |
@@ -58,7 +58,7 @@ Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
 | S0 | `unauth` (401), `auth` (200), `bad_origin` (400) | `nginx_t_ok`, `port_8000_external_closed`, `outside_wireguard_tcp_closed` (#409) |
 | S1 | `solve*` + `concurrency`, `health`; her çözüm kaydında `request_id` | uygulama olay günlüğü (`server/app_events_<örnek>.jsonl`) |
 | S2 | `solve*` (çözüm), diğer etiketler (çözüm dışı) | — |
-| S3 | tüm kayıtlar (`user` sayısı); nginx `status`/`upstream_status` | `source_address_per_user` (#418; istemci kaydındaki kullanıcı ↔ kaynak adres bire bir); `s3_distinct_tunnel_addresses` (#409; nginx `$remote_addr`'den sayılır, operatör olgusu) |
+| S3 | tüm kayıtlar (`user` sayısı); nginx `status`/`upstream_status` | `source_address_per_user` (#418; istemci kaydındaki kullanıcı ↔ kaynak adres bire bir); `nginx_remote_addr_matches_source` (`request_id` ile eşleşen nginx satırındaki `remote_addr` = istemcinin `source_address`'i; otomatik); `s3_distinct_tunnel_addresses` (#409; nginx `$remote_addr`'den sayılır, operatör olgusu, betimleyici) |
 | S4 | `cross_cookie`, `cross_approval` | — |
 | S5 | `import`, `solve*` | — |
 | S6 | `timeout_solve`, `after` | — |
@@ -101,17 +101,17 @@ Ortak kurallar: her senaryo boşta ve `oom_kill` = 0 iken başlar (`--snapshot s
 | S0 | Ön kontrol: `nginx -t`, kimliksiz 401, kimlikli 200, Host/Origin 400, 8000 dışa kapalı; **WireGuard dışından TCP 22, 443 ve 8000 kapalı** (#409: WireGuard'ı kapalı bir dış makineden sunucunun genel adresine bu portlarda bağlantı kurulamaz; dışarıda yalnız UDP 51820 açık; olgu `outside_wireguard_tcp_closed`) | Hepsi beklenen; aksi hâlde S1–S11 `NOT_RUN` | — |
 | S1 | Kademeli eşzamanlılık (#408 kuyruğuyla): 1, 2, `MAX_ACTIVE`, `MAX_ACTIVE+QUEUE_MAX`, `MAX_ACTIVE+QUEUE_MAX+2` ağır çözüm (tek örneğe, her istek **ayrı kullanıcıdan**); ayrıca aynı kullanıcıdan eşzamanlı 2 çözüm (`solve_same_user`) | k ≤ `MAX_ACTIVE+QUEUE_MAX`: hepsi 200 `VALID`; k > `MAX_ACTIVE` kademesinde uygulama olayına göre tam k−`MAX_ACTIVE` istek `queue_outcome=queued`, her bekleme ≤ `queue_wait_s` ve hepsi tek örnekte; en üst kademe: tam `MAX_ACTIVE+QUEUE_MAX` × 200 ve 2 × 503 `solver_busy`, hepsi **tek örnekte**, 503'ler `outcome=busy` ve `queue_outcome=queue_full` (`configuration` değil), olaydaki `max_active` eşikle aynı; `solve_same_user`: biri 200 `VALID`, diğeri `s1_user_limit_status` + `s1_user_limit_error_code` (409 `solve_in_progress`); `/health` p95 < 500 ms; yetim 0. Ağır çözümün süre sınırı ≤ `queue_wait_s` / ⌈`QUEUE_MAX`/`MAX_ACTIVE`⌉ olmalıdır (2 slot, 5 bekleyen, 60 s → ≤ 20 s; plan 15 s), aksi hâlde kuyruktakiler `queue_timeout` alır | `max_active`, `queue_max`, `queue_wait_s`, `s1_user_limit_*` (K1, #408) |
 | S2 | Kararlılık ≥ 60 dk, hedef kullanıcı modeli, karışık iş yükü (iki tip) | **Her örnek için:** `memory.peak` < %75 `memory.max`; `oom_kill` = 0; ana RSS eğimi < 50 MiB/saat; `pids.peak` < %70 `pids.max`; çözüm içinde 503 (kuyruk dolu veya kuyruk zaman aşımı) ≤ %5; çözümde 200/503 dışı durum yok (kullanıcı döngüsü ardışık olduğundan 409 `solve_in_progress` `FAIL`); kuyruk bekleme p95 (uygulama olayı `queue_wait_ms`) ≤ `s2_queue_wait_p95_s`; çözüm dışı p95 < 500 ms; çözüm p95 (istemci gecikmesi, kuyruk beklemesi dahil) ≤ 0,8 × süre sınırı; `NRestarts` değişmez; yetim 0 | `solve_time_limit_s` (K1), `s2_queue_wait_p95_s` (#408), D6 |
-| S3 | 10 kullanıcı, **her biri ayrı WireGuard tünel adresinden** (#409; SNAT yok), gerçek sayfa yükü dahil. IP başına hız sınırının (5 r/sn, patlama 10) eşzamanlı meşru kullanıcıları birbirine bağlamadığını gösterir | nginx kaynaklı 429 (`upstream_status` boş/`-`) = 0; 10 kullanıcı kaydı; her kullanıcı tam bir kaynak adresten, her adres tam bir kullanıcıdan gelir (`source_address_per_user`, #418: bire bir değilse veya adres kayıtlı değilse `INCONCLUSIVE`); operatör olgusu `s3_distinct_tunnel_addresses` (nginx `$remote_addr`) ≥ 10 betimleyicidir (aşağıda #409 notu) | nginx K4 log biçimi (§6) |
-| S4 | K2 izolasyonu: A'nın çerezi B'nin kimliğiyle; A'nın `approval_id`'si B'den | K2'de tanımlı ret kodu %100; veri sızıntısı 0 | `s4_reject_statuses` (K2) |
+| S3 | 10 kullanıcı, **her biri ayrı WireGuard tünel adresinden** (#409; SNAT yok), gerçek sayfa yükü dahil. IP başına hız sınırının (5 r/sn, patlama 10) eşzamanlı meşru kullanıcıları birbirine bağlamadığını gösterir | nginx kaynaklı 429 (`upstream_status` boş/`-`) = 0; 10 kullanıcı kaydı; her kullanıcı tam bir kaynak adresten, her adres tam bir kullanıcıdan gelir (`source_address_per_user`, #418: bire bir değilse veya adres kayıtlı değilse `INCONCLUSIVE`); `request_id`'li her kayıtta nginx'in gördüğü `$remote_addr` istemcinin `source_address`'ine eşittir (`nginx_remote_addr_matches_source`: eşleşen satırda adres farklıysa `FAIL`; kaynak adres, nginx satırı veya `remote_addr` alanı yoksa `INCONCLUSIVE`; K4 JSON biçimi `remote_addr` alanını taşır); operatör olgusu `s3_distinct_tunnel_addresses` (nginx `$remote_addr`) ≥ 10 betimleyicidir (aşağıda #409 notu) | nginx K4 log biçimi (§6) |
+| S4 | K2 izolasyonu: A'nın çerezi B'nin kimliğiyle; A'nın `approval_id`'si B'den | K2'de tanımlı ret kodu %100; veri sızıntısı 0. `cross_cookie` istekleri sahiplik denetleyen yollara gider (`approve`, `decision/*`, `editor/canonical`); `editor/state` B'ye kendi boş durumunu 200 ile döndürür ve ret ölçütü değildir | `s4_reject_statuses` (K2) |
 | S5 | `MAX_ACTIVE` çözüm (aynı örneğe giden **ayrı kullanıcılardan**, #408) sürerken 2 içe aktarma | İçe aktarmalar 200 veya `IMPORT_BUSY` (içe aktarma kuyruğa girmez); çözümler 200 `VALID`; çocuk süreç tepe ≤ `MAX_ACTIVE+2` (her örnekte; kuyruktaki istek çocuk süreç başlatmaz) | `max_active` (K1) |
 | S6 | Zaman aşımı ucu | 504 ≤ TIMEOUT + 2 s; bitişte çocuk yok; sonraki istek 200 | `solver_timeout_s` (K1) |
 | S7 | Bellek ucu: (a) `RLIMIT_AS` aşımı; (b) düşük `MemoryMax` drop-in ile cgroup OOM | (a) 507, diğer çözüm 200 `VALID`; (b) düşük `MemoryMax` drop-in'i hedef örneğe konur: en az bir örnekte `oom_kill` artar; hiçbir örnekte ana PID ve `NRestarts` değişmez; diğer oturum 200 | `s7b_required` (D12); K1/K3 `OOMPolicy=continue` + OOM önceliği |
 | S8 | Çözüm sürerken istemci bağlantıyı keser | `ABORTED_BY_CLIENT` kaydı; bitişte çocuk yok; sonraki 200 | — |
 | S9 | Gerçek boyut belleği, iki problem tipi, sıralı | Her çocuk VmHWM < 384 MiB; hepsi 200 `VALID` (veya ön kayıtlı `FEASIBLE`); tip başına ayrı hüküm | çocuk VmHWM raporu (K1, §5) |
 | S10 | HA geçişi: yük altında iki örnekten biri `kill -9` (makine arızası kapsam dışı, D7) | Arızadan sonra gönderilen **yeni bir çözüm isteğinin** 200 `VALID` ile bitişi ≤ RTO (D7 ölçütü; `/health` ölçüt değildir); kaybolan oturum ≤ kabul; alarm üretildi; diğer örnek 200 | `s10_rto_s`, `s10_expected_lost_sessions_max` (D7) |
-| S11 | LLM: çözüm yükü altında `/v1/interpret`; sağlayıcı kesintisi; LLM tavanı; veri onayı (K2) | `/health` p95 < 500 ms; kesintide 502 `PROVIDER_FAILURE` ve çözümler 200 `VALID`; tavan aşılınca belirlenen ret kodu; her `interpret` isteği `llm_data_consent`'i açıkça bildirir ve onaysız (`false`/bildirimsiz) istekte 200 yanıtın `data_sent_to_provider` değeri `true` değildir (`true` ise `FAIL`; alan yoksa `INCONCLUSIVE`) | `s11_llm_cap_reject_status` (K1) |
+| S11 | LLM: çözüm yükü altında `/v1/interpret`; sağlayıcı kesintisi; LLM tavanı; veri onayı (K2) | `/health` p95 < 500 ms; kesintide 502 `PROVIDER_FAILURE` ve çözümler 200 `VALID`; tavan aşılınca belirlenen ret kodu; her `interpret` isteği `llm_data_consent`'i açıkça bildirir ve onaysız (`false`/bildirimsiz) istekte 200 yanıtın `data_sent_to_provider` değeri `true` değildir (`true` ise `FAIL`; alan yoksa `INCONCLUSIVE`) | `s11_llm_cap_reject_status` (K1). **Pilotta kapsam dışı** (D5, 7 Aralık 2026) |
 
-**Hüküm (`analyze_k4.py`):** senaryo başına `PASS` / `FAIL` / `INCONCLUSIVE` / `NOT_RUN`. Genel: S0–S11 hepsi `PASS` → `PASS`; herhangi bir `FAIL` → `REWORK`; aksi hâlde `INCONCLUSIVE`. Hükümler yalnız ham kayıtlardan, değiştirilmemiş analiz betiğiyle türetilir; elle hüküm yazılmaz.
+**Hüküm (`analyze_k4.py`):** senaryo başına `PASS` / `FAIL` / `INCONCLUSIVE` / `NOT_RUN` / `OUT_OF_SCOPE` (eşik dosyasındaki `out_of_scope_scenarios`; değerlendirilmez). Genel: kapsamdaki senaryoların hepsi `PASS` → `PASS`; herhangi bir `FAIL` → `REWORK`; aksi hâlde `INCONCLUSIVE`. Hükümler yalnız ham kayıtlardan, değiştirilmemiş analiz betiğiyle türetilir; elle hüküm yazılmaz.
 
 > [!NOTE]
 > **D7 uyum maddeleri (5 Aralık 2026 hizalamasında araca işlendi; plan tarafı mühürde kalır).**
@@ -135,7 +135,7 @@ Ortak kurallar: her senaryo boşta ve `oom_kill` = 0 iken başlar (`--snapshot s
 
 ### 4.1 Eşikler
 
-Eşikler `docs/reports/k4/thresholds.draft.json` dosyasındadır. K1'e (ve K2/sahibe) bağlı olanlar **boştur (`null`)** ve analiz onları `INCONCLUSIVE` sayar:
+Eşikler `docs/reports/k4/thresholds.draft.json` dosyasındadır. Boş (`null`) eşiği analiz `INCONCLUSIVE` sayar. Sahibin 7 Aralık 2026 kararları (#372 yorumu 7490430336; #364 ve #366 yorumları) boşları doldurdu; S11 kapsam dışıdır. Dosya hâlâ `DRAFT — NOT SEALED`'dır:
 
 | Eşik | Taslak değeri | Kaynak |
 |---|---|---|
@@ -143,16 +143,17 @@ Eşikler `docs/reports/k4/thresholds.draft.json` dosyasındadır. K1'e (ve K2/sa
 | `max_active` | 2 (örnek başına) | D7 (#361); D11: tek koşu |
 | `queue_max` / `queue_wait_s` | 5 / 60 (örnek başına) | #408 (sahip kararı, #357 yorumu); uygulama varsayılanları `QIT_HTTP_SOLVER_QUEUE_MAX`, `QIT_HTTP_SOLVER_QUEUE_WAIT_SECONDS` |
 | `s1_user_limit_status` / `s1_user_limit_error_code` | 409 / `solve_in_progress` | #408 |
-| `s2_queue_wait_p95_s` | _boş_ | #408; sahip kararı (mühürde). Boşken S2 `INCONCLUSIVE` |
-| `solver_timeout_s` | _boş_ | K1; öneri 30 |
-| `solve_time_limit_s` | _boş_ | K1; öneri 20 |
-| `s4_reject_statuses` | _boş_ | K2 (#366) kabul ölçütü |
+| `s2_queue_wait_p95_s` | 30 | #408; sahip kararı 7 Aralık 2026 (#372) |
+| `solver_timeout_s` | 30 | Sahip kararı 7 Aralık 2026 (#372) |
+| `solve_time_limit_s` | 20 | Sahip kararı 7 Aralık 2026 (#372) |
+| `s4_reject_statuses` | `[409]` | K2 kodundan okundu: `SnapshotError` varsayılan durumu 409 (`qit_solver/business/production_v2_snapshots.py`); başkasının kaydı `PREVIEW_OWNER_MISMATCH` / `APPROVAL_OWNER_MISMATCH`, öbür örnekte bulunmayan kayıt `*_NOT_FOUND`, ikisi de 409 |
 | `s7b_required` | `true` | D12 |
 | `s10_rto_s` | 30 | D7 |
-| `s10_expected_lost_sessions_max` | _boş_ | D7 + iş yükü planı (mühürde) |
-| `s11_llm_cap_reject_status` | _boş_ | K1 LLM tavanı (#365). Kodda gözlenen ret: 503 `LLM_BUSY` + `Retry-After`; değer sahip/K1 kararıyla mühürde yazılır |
+| `s10_expected_lost_sessions_max` | 7 | Sahip kararı 7 Aralık 2026 (#372): çöken örnekte 2 aktif çözüm + en çok 5 kuyruk isteği |
+| `out_of_scope_scenarios` | `{"S11": …}` | Pilotta LLM kapalı (#366 sahip kararı, 7 Aralık 2026) |
+| `s11_llm_cap_reject_status` | _boş_ (S11 kapsam dışı) | K1 LLM tavanı (#365). Kodda gözlenen ret: 503 `LLM_BUSY` + `Retry-After`; değer sahip/K1 kararıyla mühürde yazılır |
 | `s11_llm_cap_reject_error_code` | _boş_ (isteğe bağlı) | Doluysa tavan reddinde `error.code` de eşleşmelidir (ör. `LLM_BUSY`); boşsa yalnız durum kodu |
-| `rollback_recovery_s_max` / `rollback_outage_s_max` | _boş_ | §13: karardan kalıcı `/ready` 200'e süre (öneri 300) ve en uzun kesinti (öneri 30); K3 prosedürü sonrası mühürde yazılır |
+| `rollback_recovery_s_max` / `rollback_outage_s_max` | 300 / 30 | §13: karardan kalıcı `/ready` 200'e süre ve en uzun kesinti; sahip kararı 7 Aralık 2026 (#364, #372) |
 | `health_p95_ms`, `non_solve_p95_ms` | 500 | #372 |
 | `memory_peak_ratio_max` / `pids_peak_ratio_max` | 0,75 / 0,70 | #372 |
 | `main_rss_slope_mib_per_h_max` | 50 | #372 |

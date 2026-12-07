@@ -524,7 +524,13 @@ def test_nginx_text_log_bad_line_is_fail_closed(tmp_path):
 
 def s3_recs(t0=1796493600.0):
     return [rec("S3", "page", 200, i, user=f"u{i:02d}", t_start_epoch=t0 + i * 0.1, latency_ms=100.0,
-                source_address=f"10.80.0.{200 + i}") for i in range(10)]
+                source_address=f"10.80.0.{200 + i}", request_id=f"s3-rid-{i:02d}") for i in range(10)]
+
+
+def s3_nginx(t0=1796493600.0):
+    """S3 istemci kayıtlarının nginx satırları: `remote_addr` istemcinin `source_address`'i (#372)."""
+    return [{"time_epoch": t0 + i * 0.1, "status": 200, "upstream_status": "200", "request_id": f"s3-rid-{i:02d}",
+             "remote_addr": f"10.80.0.{200 + i}"} for i in range(10)]
 
 
 def test_s3_attributes_nginx_rows_by_window_and_counts_only_nginx_origin_429():
@@ -534,8 +540,8 @@ def test_s3_attributes_nginx_rows_by_window_and_counts_only_nginx_origin_429():
     app_429 = {"time_epoch": 1796493601.0, "status": 429, "upstream_status": "429", "request_id": "zzzzzzzz-app-429"}
     ok_row = {"time_epoch": 1796493601.0, "status": 200, "upstream_status": "200", "request_id": "zzzzzzzz-fine-200"}
     base = (s3_recs(), snaps("S3"), [])
-    assert verdict(run_scenario("S3", base[0], base[1], th, nginx=[ok_row, outside, app_429]), "S3") == "PASS"
-    assert verdict(run_scenario("S3", base[0], base[1], th, nginx=[ok_row, inside]), "S3") == "FAIL"
+    assert verdict(run_scenario("S3", base[0], base[1], th, nginx=s3_nginx() + [ok_row, outside, app_429]), "S3") == "PASS"
+    assert verdict(run_scenario("S3", base[0], base[1], th, nginx=s3_nginx() + [ok_row, inside]), "S3") == "FAIL"
     # Aralık dışındaki satır senaryoya atfedilmediği için tek başına satır yok → INCONCLUSIVE.
     assert verdict(run_scenario("S3", base[0], base[1], th, nginx=[outside]), "S3") == "INCONCLUSIVE"
 
@@ -612,7 +618,8 @@ def s11(interprets, **th_over):
     base = [rec("S11", "health", 200, 1, phase="llm_load"),
             rec("S11", "interpret", 502, 2, phase="provider_outage", error_code="PROVIDER_FAILURE", llm_data_consent=False),
             rec("S11", "solve", 200, 3, phase="provider_outage", result_status="VALID")]
-    th = thresholds(s11_llm_cap_reject_status=503, **th_over)
+    # S11 pilotta kapsam dışıdır (#366); mantığı LLM yeniden açılırsa diye kapsam boşaltılarak sınanır.
+    th = thresholds(s11_llm_cap_reject_status=503, out_of_scope_scenarios={}, **th_over)
     return run_scenario("S11", base + interprets, snaps("S11"), th)
 
 
@@ -692,13 +699,34 @@ def test_analyze_cli_refuses_two_nginx_sources(tmp_path, capsys):
     assert "birlikte" in capsys.readouterr().err and not (run / "derived").exists()
 
 
-def test_draft_thresholds_stay_unsealed_with_pending_values_null():
+def test_draft_thresholds_carry_owner_decisions_and_stay_unsealed():
     th = json.loads((K4_DOCS / "thresholds.draft.json").read_text(encoding="utf-8"))
     assert th["status"] == "DRAFT — NOT SEALED" and th["instances"] == ["a", "b"]
-    for key in ("solver_timeout_s", "solve_time_limit_s", "s4_reject_statuses", "s10_expected_lost_sessions_max",
-                "s11_llm_cap_reject_status", "s11_llm_cap_reject_error_code",
-                "rollback_recovery_s_max", "rollback_outage_s_max"):
-        assert th[key] is None, key
+    # Sahip kararları 7 Aralık 2026 (#372 yorumu 7490430336; #364, #366).
+    assert (th["s2_queue_wait_p95_s"], th["solve_time_limit_s"], th["solver_timeout_s"]) == (30, 20, 30)
+    assert th["s10_expected_lost_sessions_max"] == 7
+    assert (th["rollback_outage_s_max"], th["rollback_recovery_s_max"]) == (30, 300)
+    assert th["s4_reject_statuses"] == [409]
+    # Pilotta LLM kapalı: S11 kapsam dışı, tavan eşikleri boş kalır.
+    assert list(th["out_of_scope_scenarios"]) == ["S11"]
+    assert th["s11_llm_cap_reject_status"] is None and th["s11_llm_cap_reject_error_code"] is None
+
+
+def test_s4_reject_status_matches_k2_snapshot_error_default():
+    from qit_solver.business.production_v2_snapshots import SnapshotError
+    th = json.loads((K4_DOCS / "thresholds.draft.json").read_text(encoding="utf-8"))
+    for code in ("PREVIEW_OWNER_MISMATCH", "APPROVAL_OWNER_MISMATCH", "APPROVAL_NOT_FOUND"):
+        assert SnapshotError(code).status in th["s4_reject_statuses"], code
+
+
+def test_out_of_scope_scenario_is_not_evaluated_and_does_not_block_overall():
+    th = thresholds()
+    records = [rec("S11", "interpret", 500, phase="llm_cap")]
+    result = ak.analyze(records, [], [], [], th)
+    s11 = result["scenarios"]["S11"]
+    assert s11["verdict"] == "OUT_OF_SCOPE" and s11["checks"] == [] and s11["records"] == 1
+    with pytest.raises(ValueError):
+        ak.analyze([], [], [], [], thresholds(out_of_scope_scenarios={"S0": "x"}))
 
 
 # ---------------------------------------------------------------------------------------
