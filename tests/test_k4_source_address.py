@@ -297,11 +297,20 @@ def test_nginx_address_check_passes_when_every_request_matches_its_source():
     assert c["verdict"] == "PASS" and c["detail"] == {"checked": 10, "distinct_nginx_addresses": 10}
 
 
-def test_nginx_address_check_is_inconclusive_when_nat_collapses_addresses():
+def test_nginx_address_check_fails_when_nat_collapses_addresses():
     recs = [rid_rec(f"u{i:02d}", f"10.80.0.{200 + i}", i) for i in range(3)]
     nginx = [nginx_row(i, "10.80.0.1") for i in range(3)]
     c = ak.s3_nginx_address_check(recs, nginx)
-    assert c["verdict"] == "INCONCLUSIVE" and len(c["detail"]["mismatched"]) == 3
+    assert c["verdict"] == "FAIL" and len(c["detail"]["mismatched"]) == 3
+
+
+def test_nginx_address_check_fails_on_single_mismatch_even_with_incomplete_records():
+    recs = [rid_rec("u00", "10.80.0.200", 0), rid_rec("u01", "10.80.0.201", 1), rid_rec("u02", None, 2)]
+    nginx = [nginx_row(0, "10.80.0.200"), nginx_row(1, "10.80.0.250"), nginx_row(2, "10.80.0.202")]
+    c = ak.s3_nginx_address_check(recs, nginx)
+    assert c["verdict"] == "FAIL"
+    assert c["detail"]["mismatched"] == [{"seq": 1, "source_address": "10.80.0.201", "remote_addr": "10.80.0.250"}]
+    assert c["detail"]["source_address_missing_seq"] == [2]
 
 
 @pytest.mark.parametrize("recs,nginx,key", [

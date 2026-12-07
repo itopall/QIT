@@ -566,9 +566,9 @@ def s3_nginx_address_check(recs: List[Dict[str, Any]], nginx: Optional[List[Dict
 
     Eşleşme `request_id` ile yapılır (uygulamanın yankıladığı `X-Request-ID`; nginx'in kendi 429'u kimliği istemciye
     döndürmez, o kayıtlar bu denetime girmez). Kaynak adres kayıtlı olmayan, `request_id`'si nginx satırında
-    bulunmayan veya satırında `remote_addr` olmayan kayıt varsa ölçüm iddiayı taşımaz → `INCONCLUSIVE`. Adresler
-    farklıysa (ör. araya NAT girdi, bağlama tutmadı) nginx'in IP başına sınırı kullanıcıları ayırmamış olabilir →
-    `INCONCLUSIVE` (ölçüm aracı/ağ sorunu; D13 yeniden koşusu bu sınıftadır). Hepsi aynıysa `PASS`.
+    bulunmayan veya satırında `remote_addr` olmayan kayıt varsa ölçüm iddiayı taşımaz → `INCONCLUSIVE`. Eşleşen
+    satırda adresler farklıysa (ör. araya NAT girdi, bağlama tutmadı) nginx'in IP başına sınırı kullanıcıları
+    ayırmamıştır → `FAIL` (eksik kayıt olsa bile uyuşmazlık hükmü belirler). Hepsi aynıysa `PASS`.
     """
     name = "nginx_remote_addr_matches_source"
     if nginx is None:
@@ -599,7 +599,9 @@ def s3_nginx_address_check(recs: List[Dict[str, Any]], nginx: Optional[List[Dict
                        ("nginx_remote_addr_missing_seq", no_addr), ("mismatched", mismatched)):
         if value:
             detail[key] = value
-    if no_source or unmatched or no_addr or mismatched:
+    if mismatched:
+        return check(name, FAIL, detail)
+    if no_source or unmatched or no_addr:
         return check(name, INCONCLUSIVE, detail)
     return check(name, PASS, detail)
 
