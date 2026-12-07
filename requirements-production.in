@@ -1,0 +1,21 @@
+# Üretim (pilot sunucu) doğrudan bağımlılıkları — requirements.lock bu dosyadan üretilir (K3 #364).
+# Sahip kararı 7 Aralık 2026 (#364 yorumu 7490428753, soru 4): tam sabitleme; qiskit üretimden çıkar.
+# Dışarıda kalanlar (requirements.txt'te geliştirme/test/araştırma için durur):
+#   qiskit, qiskit-aer: HTTP çözüm yolu import etmez (quantum_local durum vektörünü saf Python hesaplar;
+#                       tests/test_k3_requirements_lock.py qiskit'siz çözümü sınar).
+#   openai:             pilotta LLM kapalı (#366, QIT_LLM_PROVIDER boş); paket yoksa sağlayıcı kaydedilmez,
+#                       /v1/interpret INTERPRETER_UNAVAILABLE döner. LLM yeniden açılırsa kilide eklenir.
+#   cryptography:       yalnız experiments/m3 kanıt araçları kullanır; qit_solver import etmez.
+# Yeniden üretme (hedef: Ubuntu 24.04, Python 3.12):
+#   uv pip compile requirements-production.in --python-version 3.12 \
+#     --python-platform x86_64-unknown-linux-gnu --generate-hashes -o requirements.lock
+fastapi>=0.141,<1
+# fastapi'nin dolaylı bağımlılığı; 1.46 fastapi 0.162.5 telemetrisini bozar (#383).
+opentelemetry-api<1.46
+uvicorn>=0.52,<1
+# qit_solver/lower_bound.py (HiGHS linprog).
+scipy>=1.15,<2
+# CP-SAT, birincil çözücü.
+ortools>=9.15,<10
+openpyxl>=3.1,<4
+python-multipart>=0.0.20,<1

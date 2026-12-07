@@ -10,7 +10,7 @@ Bu kılavuz, QIT Solver MVP'nin özel bir ağda (VPN/VLAN), 3 ila 5 yetkili kull
 ## 1. Ön Koşullar ve Sistem Gereksinimleri
 
 ### 1.1 Donanım ve Ağ Gereksinimleri
-- **İşletim Sistemi:** Linux (Ubuntu 22.04 LTS, Debian 12 veya RHEL 9 önerilir; Linux `RLIMIT_AS` ve process namespace desteği zorunludur).
+- **İşletim Sistemi:** **Ubuntu 24.04 LTS** (sahip kararı 7 Aralık 2026, #364 yorumu 7490428753, soru 7). Linux `RLIMIT_AS` ve process namespace desteği zorunludur. Dağıtım dosyaları Debian/Ubuntu varsayılanlarına göre yazılmıştır.
 - **CPU:** En az 4 vCPU (6–8 önerilir). İki Uvicorn örneğinde toplam 4 eşzamanlı çözüm vardır; aktif çözücü başına ~1 çekirdek (CP-SAT ve BLAS tek iş parçacığı).
 - **RAM:** En az 6 GiB (8 GiB önerilir). Bütçe örnek başınadır: (2 çözücü + 2 içe aktarma alt süreci) × 512 MiB `RLIMIT_AS` + 512 MiB ana süreç payı = `MemoryMax=2560M`; iki örnek toplamı 5 GiB (bkz. Bölüm 5.2.2).
 - **Disk Alanı:** En az 10 GB boş alan (sanal ortam ve journald logları için).
@@ -23,12 +23,13 @@ Bu kılavuz, QIT Solver MVP'nin özel bir ağda (VPN/VLAN), 3 ila 5 yetkili kull
   - Uvicorn TCP portu dinlemez; Nginx iki örnekle yalnız Unix soketleri üzerinden konuşur: `/run/qit/a/qit.sock` ve `/run/qit/b/qit.sock` (`0660 qit:www-data`, K2 #366, K1 #361). Kimlik başlığı (`X-QIT-User`) yalnız bu soketlerden gelen isteklerde geçerlidir.
 
 ### 1.2 Yazılım Bağımlılıkları
-- Python 3.10+ (`python3-venv`, `python3-pip`).
+- Python 3.12 (Ubuntu 24.04 sistem Python'u; `python3-venv`, `python3-pip`). Üretim kilidi `requirements.lock` Python 3.12 / x86_64 Linux için üretilmiştir (Bölüm 3.2).
 - Nginx (1.18+).
 - `apache2-utils` (`htpasswd` aracı için).
 - systemd (servis yönetimi ve cgroup kaynak sınırları için).
 - `curl` (7.40+, `--unix-socket`) ve `openssl`: sağlık denetimi, sertifika bitiş denetimi ve sürüm geçişinde `/ready` beklemesi (Bölüm 9, 11).
-- **İşletim sistemi sahip kararı bekliyor** (#364 soru 7). Dağıtım dosyaları Debian/Ubuntu varsayılanlarına göre yazıldı (`www-data`, `adm`, `invoke-rc.d`, `/etc/nginx/sites-available`); RHEL ailesinde grup adları (`nginx`), nginx site dizini ve logrotate `postrotate` komutu uyarlanır.
+- E-posta alarmı için sendmail arayüzü: `msmtp-mta` (Bölüm 11.3).
+- İşletim sistemi Ubuntu 24.04 LTS'tir (#364 soru 7). Dağıtım dosyaları buna göre yazılmıştır (`www-data`, `adm`, `invoke-rc.d`, `/etc/nginx/sites-available`).
 
 ---
 
@@ -94,11 +95,12 @@ sudo install -o root -g root -m 0755 /var/tmp/qit-src-${QIT_SHA:0:12}/deploy/pil
 ```bash
 sudo qit-release install --source /var/tmp/qit-src-${QIT_SHA:0:12} --sha "$QIT_SHA" --dry-run
 sudo qit-release install --source /var/tmp/qit-src-${QIT_SHA:0:12} --sha "$QIT_SHA"
+# Varsayılan bağımlılık dosyası requirements.lock'tur (tam sabitleme + karma denetimi).
 # Çevrimdışı kurulum (önceden indirilmiş tekerlekler): --wheelhouse /var/tmp/qit-wheels
 ```
 
 > [!NOTE]
-> Bağımlılık kilidi (`requirements.lock`, #364 soru 4) proje sahibinin kararını bekliyor ve bu sürümde yoktur. Şimdilik `requirements.txt` sürüm aralıkları kurulur; aynı SHA farklı günde farklı paketler üretebilir. Kurulan paketlerin tam listesi her sürümde `pip-freeze.txt` olarak saklanır ve SHA-256'sı `RELEASE` içindedir; rollback venv'i yeniden kurmadığı için önceki sürüme dönüş birebir aynı paketlere döner. Kilit kabul edilirse `--requirements requirements.lock` ile kurulur.
+> **Bağımlılık kilidi (sahip kararı 7 Aralık 2026, #364 yorumu 7490428753, soru 4): tam sabitleme.** `qit-release install` varsayılan olarak `requirements.lock`'u kurar: her paket `==` ile sabit ve SHA-256 karmalıdır; pip karma kipinde kurar, karması uymayan paket kurulmaz. Kilit `requirements-production.in`'den Python 3.12 / x86_64 Linux için üretilir (yeniden üretme komutu dosyanın başındadır). Üretim venv'inde **`qiskit` ve `qiskit-aer` yoktur** (üretim klasik çizelgelemedir; HTTP çözüm yolu onları import etmez, `quantum_local` durum vektörünü saf Python hesaplar). **`openai` de yoktur:** pilotta LLM kapalıdır (#366); paket yokken sağlayıcı kaydedilmez, `/v1/interpret` `INTERPRETER_UNAVAILABLE` döner ve `/ready` `llm: disabled` gösterir. LLM yeniden açılırsa paket kilide ayrı kararla eklenir. `requirements.txt` geliştirme, test ve araştırma ortamı içindir (qiskit dahil). Kurulan paketlerin tam listesi ayrıca `pip-freeze.txt` olarak saklanır; rollback venv'i yeniden kurmaz, önceki sürüme dönüş aynı paketlere döner.
 
 ### 3.3 Kurulum Bütünlüğü Doğrulaması
 
@@ -117,7 +119,37 @@ sudo sha256sum /opt/qit/releases/<sürüm>/pip-freeze.txt   # RELEASE'teki pip_f
 ## 4. TLS Sertifikası ve Kimlik Doğrulama Yapılandırması
 
 ### 4.1 TLS Sertifikasının Hazırlanması
-Kurumsal iç CA tarafından `pilot.example.internal` için üretilmiş sertifika ve özel anahtar ilgili güvenli dizinlere yerleştirilir:
+**Karar (sahip kararı 7 Aralık 2026, #364 yorumu 7490428753, soru 5):** sertifikayı kendi küçük **QIT CA**'mız imzalar; sunucu sertifikasının süresi **1 yıldır**. Kök sertifika WireGuard yapılandırmasıyla birlikte kullanıcı cihazına **bir kez** kurulur (Bölüm 13.3). CA özel anahtarı ve sunucu özel anahtarı **yalnız şifreli yedeğe** (`QIT-secure-backups`) girer; düz yedek arşivine girmez (Bölüm 12). Sunucuda koşulmadı.
+
+CA, sunucudan ayrı ve çevrimdışı bir yönetici makinesinde bir kez kurulur. Kök sertifika süresi aşağıda 10 yıldır: bu bir **öneridir, sahip kararı değildir**.
+
+```bash
+# --- Yönetici makinesinde, bir kez: QIT CA ---
+umask 077; mkdir -p ~/qit-ca && cd ~/qit-ca
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -aes-256-cbc -out qit-ca.key
+openssl req -x509 -new -key qit-ca.key -sha256 -days 3650 -subj "/CN=QIT Pilot CA" \
+  -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign" -out qit-ca.crt
+openssl x509 -in qit-ca.crt -noout -fingerprint -sha256   # parmak izi kullanıcıya ayrı kanaldan teyit edilir
+
+# --- Her yıl: sunucu anahtarı ve 1 yıllık sertifika (anahtar sunucuda üretilir, sunucudan çıkmaz) ---
+# Sunucuda:
+sudo openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out /etc/ssl/private/qit-pilot.key
+sudo chmod 600 /etc/ssl/private/qit-pilot.key
+sudo openssl req -new -key /etc/ssl/private/qit-pilot.key -subj "/CN=pilot.example.internal" -out /root/qit-pilot.csr
+# CSR yönetici makinesine taşınır; orada imzalanır (SAN zorunlu; 365 gün):
+printf 'subjectAltName=DNS:pilot.example.internal\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n' > qit-pilot.ext
+openssl x509 -req -in qit-pilot.csr -CA qit-ca.crt -CAkey qit-ca.key -CAcreateserial \
+  -days 365 -sha256 -extfile qit-pilot.ext -out qit-pilot.crt
+# İmzalı sertifika sunucuya geri taşınır:
+sudo install -o root -g root -m 0644 qit-pilot.crt /etc/ssl/certs/qit-pilot.crt
+sudo openssl verify -CAfile qit-ca.crt /etc/ssl/certs/qit-pilot.crt
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Bitişe 14 günden az kalınca sağlık denetimi uyarı alarmı üretir (`QIT_HC_CERT_MIN_DAYS=14`, Bölüm 11.2). Yenilemede aynı adımlar tekrarlanır; kök sertifika kullanıcı cihazında kaldığı için kullanıcı tarafında işlem gerekmez.
+
+Kurum CA'sından veya başka kaynaktan alınan hazır bir sertifika/anahtar çifti varsa dosyalar aynı yerlere yerleştirilir:
 
 ```bash
 # Sertifika dosyaları
@@ -129,7 +161,7 @@ sudo chmod 644 /etc/ssl/certs/qit-pilot.crt
 sudo chmod 600 /etc/ssl/private/qit-pilot.key
 ```
 
-*(Not: Test amaçlı self-signed sertifika gerekiyorsa:)*
+*(Not: Yalnız yerel deneme için kendinden imzalı sertifika; üretimde kullanılmaz:)*
 ```bash
 sudo openssl req -x509 -nodes -days 30 -newkey rsa:2048 \
   -keyout /etc/ssl/private/qit-pilot.key \
@@ -507,7 +539,7 @@ sudo tail -n 50 -f /var/log/nginx/qit/qit_pilot_error.log
 - Erişim günlüğü yapılandırması gözden geçirildi (K3 #364): `*.log` deseni isteğe bağlı K4 ölçüm günlüğünü (`qit_k4_access.log`, Bölüm 8.6) de kapsar; ek kural gerekmez.
 
 ### 8.4 journald Kalıcılık ve Saklama (K3 #364, tasarım 4)
-`deploy/pilot/journald-qit.conf`, journald'yi kalıcı (`Storage=persistent`) yapar ve saklamayı açıkça sınırlar. Değerler **öneridir; saklama süresi ve kişisel veri politikası sahip kararı bekliyor** (#364 soru 2): `MaxRetentionSec=30day` (nginx günlüğü için verilen 30 gün kararıyla hizalı), `SystemMaxUse=1G`, `SystemKeepFree=2G`. journald makine genelidir; ayar sunucudaki tüm birimleri etkiler.
+`deploy/pilot/journald-qit.conf`, journald'yi kalıcı (`Storage=persistent`) yapar ve saklamayı açıkça sınırlar. Saklama **30 gündür** (sahip kararı 7 Aralık 2026, #364 yorumu 7490428753, soru 2: journald ve nginx günlükleri 30 gün; kullanıcı adı uygulama günlüğünde karma `user_hash` olarak yer alır): `MaxRetentionSec=30day`. Disk tavanı `SystemMaxUse=1G` ve `SystemKeepFree=2G` öneridir. journald makine genelidir; ayar sunucudaki tüm birimleri etkiler.
 
 ```bash
 sudo install -d -m 0755 /etc/systemd/journald.conf.d
@@ -523,8 +555,8 @@ sudo journalctl -u 'qit-pilot@*.service' --since '-1h' -o cat | grep '"event": *
 sudo journalctl -u 'qit-pilot@*.service' -o cat | grep '<rid değeri>'
 ```
 
-### 8.5 Merkezi Günlük İletimi (varsayılan kapalı)
-Merkezi hedef (kurumsal syslog/SIEM) **sahip kararı bekliyor** (#364 soru 2); hedef belirlenene dek iletim kurulmaz. İki örnek hazırdır, ikisi de `.example` uzantılıdır ve kendiliğinden etkin olmaz:
+### 8.5 Merkezi Günlük İletimi (kurulmaz)
+**Karar (sahip kararı 7 Aralık 2026, #364 yorumu 7490428753, soru 2): merkezi günlük yok.** Günlükler yalnız sunucuda kalır ve 30 gün saklanır (Bölüm 8.3, 8.4). Aşağıdaki iki örnek yalnız ileride ayrı bir kararla gerekirse diye depoda durur; `.example` uzantılıdır, kendiliğinden etkin olmaz ve **kurulmaz**:
 
 | Dosya | Yol | Kapsam | Hedef kapalıyken |
 |---|---|---|---|
@@ -639,7 +671,8 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo systemctl is-active qit-pilot@a.service qit-pilot@b.service # Çıktı: inactive (iki satır)
 
 # 7. İşletim araçlarını ve QIT journald/logrotate ayarlarını kaldır
-sudo rm -f /usr/local/sbin/qit-release /usr/local/lib/qit/qit-alert.sh /usr/local/lib/qit/qit-healthcheck.sh
+sudo rm -f /usr/local/sbin/qit-release /usr/local/lib/qit/qit-alert.sh /usr/local/lib/qit/qit-healthcheck.sh \
+  /usr/local/lib/qit/qit-alert-mail.sh
 sudo rmdir /usr/local/lib/qit
 sudo rm -f /etc/systemd/journald.conf.d/qit.conf /etc/nginx/snippets/qit-pilot-k4-log.conf
 ```
@@ -690,14 +723,16 @@ Bu adımlarla sunucu başlangıç durumuna tamamen geri döndürülmüş olur.
 | `qit-alert@.service` | `/etc/systemd/system/` | `qit-pilot@a/b` veya sağlık denetimi `failed` olunca `OnFailure=` ile çalışır |
 | `qit-healthcheck.sh` | `/usr/local/lib/qit/qit-healthcheck.sh` | Dakikalık denetim (aşağıdaki tablo) |
 | `qit-healthcheck.service` / `.timer` | `/etc/systemd/system/` | Açılıştan 2 dk sonra, sonra her dakika; geçici kullanıcı (`DynamicUser`), ek gruplar `www-data` (soket) ve `adm` (nginx günlüğü) |
-| `alert.env.example` | `/etc/qit/alert.env` (0600 root) | Alarm kanalı |
+| `qit-alert-mail.sh` | `/usr/local/lib/qit/qit-alert-mail.sh` | E-posta kanalı (`QIT_ALERT_COMMAND`, Bölüm 11.3) |
+| `alert.env.example` | `/etc/qit/alert.env` (0600 root) | Alarm kanalı (e-posta alıcısı, SMTP parolası) |
 | `healthcheck.env.example` | `/etc/qit/healthcheck.env` (0644 root, isteğe bağlı) | Eşikler |
 
 Betikler sürüm dizininde değil `/usr/local/lib/qit` altındadır: bozuk bir sürüm alarm ve rollback araçlarını bozmaz.
 
 ```bash
 sudo install -o root -g root -m 0755 -t /usr/local/lib/qit \
-     /opt/qit/current/deploy/pilot/qit-alert.sh /opt/qit/current/deploy/pilot/qit-healthcheck.sh
+     /opt/qit/current/deploy/pilot/qit-alert.sh /opt/qit/current/deploy/pilot/qit-healthcheck.sh \
+     /opt/qit/current/deploy/pilot/qit-alert-mail.sh
 sudo install -o root -g root -m 0600 /opt/qit/current/deploy/pilot/alert.env.example /etc/qit/alert.env
 sudo install -o root -g root -m 0644 /opt/qit/current/deploy/pilot/healthcheck.env.example /etc/qit/healthcheck.env
 # Birimler Bölüm 5.2'de kopyalandı
@@ -734,17 +769,40 @@ Eşiklerin hepsi **öneridir** (#364 tasarımı, PR #398 varsayımları) ve K4 p
 
 Durum alarmları yalnız durum değişince iletilir (bir kez "alarm", düzelince bir kez "düzeldi"); her dakika yinelenmez. Sayaçlar (`NRestarts`, `oom_kill`) her artışta bir kez iletilir. Durum `/var/lib/qit-healthcheck/state` dosyasındadır; silinirse sayaçlar yeniden başlar ve açık alarmlar bir kez daha iletilebilir.
 
-### 11.3 Alarm Kanalı (sahip kararı bekliyor)
-Alarm kanalı ve mesai dışı beklenti **sahip kararı bekliyor** (#364 soru 1). Karar verilene dek `/etc/qit/alert.env` içindeki iki değişken boştur ve alarmlar **yalnız journal'a** yazılır:
+### 11.3 Alarm Kanalı: e-posta
+**Karar (sahip kararı 7 Aralık 2026, #364 yorumu 7490428753, soru 1):** alarm kanalı **e-postadır**; mesai dışında da gönderilir, anında müdahale beklentisi yoktur. Kanal `deploy/pilot/qit-alert-mail.sh`'tır (`QIT_ALERT_COMMAND`); e-postayı yerel `sendmail` arayüzüyle verir. Ubuntu 24.04'te bu arayüz `msmtp-mta` paketidir. Alarm birimleri geçici kullanıcıyla (`DynamicUser=yes`) çalıştığı için `/etc/msmtprc` **sır içermez** ve herkesçe okunur (0644); SMTP parolası yalnız `/etc/qit/alert.env` (0600 root; systemd onu root olarak okuyup ortam değişkeni verir) içindeki `QIT_SMTP_PASSWORD`'dadır ve `passwordeval` ile okunur. Hiçbiri depoya girmez. Sunucuda koşulmadı.
+
+```bash
+sudo apt install msmtp-mta
+sudoedit /etc/msmtprc        # 0644 root; parola YAZILMAZ:
+#   defaults
+#   tls on
+#   tls_trust_file /etc/ssl/certs/ca-certificates.crt
+#   account qit
+#   host <SMTP sunucusu>
+#   port 587
+#   auth on
+#   user <SMTP kullanıcısı>
+#   passwordeval "printenv QIT_SMTP_PASSWORD"
+#   from qit-alert@<alan adı>
+#   account default : qit
+sudo install -o root -g root -m 0755 /opt/qit/current/deploy/pilot/qit-alert-mail.sh /usr/local/lib/qit/qit-alert-mail.sh
+sudoedit /etc/qit/alert.env  # QIT_ALERT_MAIL_TO=<alıcı>, QIT_SMTP_PASSWORD=<parola>
+# Deneme iletisi, alarm biriminin ortamıyla (journal'da "QIT ALARM [info] ... kanal.deneme" ve e-posta beklenir):
+sudo systemd-run --wait --pipe -p DynamicUser=yes -p EnvironmentFile=/etc/qit/alert.env \
+     /usr/local/lib/qit/qit-alert.sh info kanal.deneme "e-posta kanalı denemesi"
+```
+
+Alarm her durumda önce journal'a yazılır; e-posta gönderilemezse alarm journal'da kalır:
 
 ```bash
 sudo journalctl -t qit-alert -t qit-healthcheck --since today --no-pager
 sudo journalctl -t qit-alert -p warning --since today --no-pager   # yalnız alarmlar
 ```
 
-Karar sonrası: `QIT_ALERT_COMMAND` (mutlak yollu program; argümanlar `<önem> <anahtar>`, ileti stdin'den; kabukla yorumlanmaz) veya `QIT_ALERT_WEBHOOK_URL` (yalnız `https://`; JSON gövde: `source`, `host`, `severity`, `key`, `message`, `time`). İletiler birim adı, denetim adı ve sayısal değer taşır; kullanıcı adı, IP, istek gövdesi veya sır taşımaz. Kanal başarısız olursa alarm journal'da kalır ve sağlık denetimi birimi `failed` olur.
+Kanal sözleşmesi: `QIT_ALERT_COMMAND` (mutlak yollu program; argümanlar `<önem> <anahtar>`, ileti stdin'den; kabukla yorumlanmaz) veya `QIT_ALERT_WEBHOOK_URL` (yalnız `https://`; JSON gövde: `source`, `host`, `severity`, `key`, `message`, `time`). İletiler birim adı, denetim adı ve sayısal değer taşır; kullanıcı adı, IP, istek gövdesi veya sır taşımaz. Kanal başarısız olursa alarm journal'da kalır ve sağlık denetimi birimi `failed` olur.
 
-**Süre bütçesi.** `QIT_ALERT_TIMEOUT` (15 sn) bir alarmın **tüm** kanalları için toplamdır (komut ve webhook bu süreyi paylaşır). Sağlık denetimi ayrıca toplam çalışmayı `QIT_HC_DEADLINE` (40 sn; birimin `TimeoutStartSec=50` değerinin altında) ile sınırlar: kalan süre 3 sn'nin altına inince sonraki alarmlar kanala gitmez, yalnız journal'a yazılır ve çıkış kodu 1 olur (`kanal teslimi atlanan: N` satırı). Böylece askıdaki bir kanal çalışmayı öldürüp durum dosyasının yazılmasını engelleyemez; atlanan alarmlar yalnız journal'da görünür ve kanala yeniden iletilmez. Bu, kanal seçilince (#364 soru 1) K4 provasında yeniden ölçülmelidir.
+**Süre bütçesi.** `QIT_ALERT_TIMEOUT` (15 sn) bir alarmın **tüm** kanalları için toplamdır (komut ve webhook bu süreyi paylaşır). Sağlık denetimi ayrıca toplam çalışmayı `QIT_HC_DEADLINE` (40 sn; birimin `TimeoutStartSec=50` değerinin altında) ile sınırlar: kalan süre 3 sn'nin altına inince sonraki alarmlar kanala gitmez, yalnız journal'a yazılır ve çıkış kodu 1 olur (`kanal teslimi atlanan: N` satırı). Böylece askıdaki bir kanal çalışmayı öldürüp durum dosyasının yazılmasını engelleyemez; atlanan alarmlar yalnız journal'da görünür ve kanala yeniden iletilmez. Bu süre e-posta kanalıyla K4 provasında yeniden ölçülmelidir.
 
 ### 11.4 `/ready`, iki örnek (HA) ve LLM
 Her örnek kendi `/ready`'sini verir (süreç içi durum); nginx'e değil, örneğin Unix soketine sorulur: `curl --unix-socket /run/qit/a/qit.sock http://localhost/ready` (`b` için `/run/qit/b/qit.sock`). Gövde (kimliksiz alanlar): `status` (`ready`, `degraded`, `not_ready`), `saturated`, `checks` (`solver_config`, `solver_spawn`, `memory`, `disk`; kimlik modu `proxy` iken ayrıca `log_hash_key` ve, askı listesi tanımlıysa, `suspension_list`: boolean; biri `false` ise `not_ready`) ve `llm` (`disabled`, `ok`, `degraded`). `not_ready` HTTP 503'tür; diğerleri 200.
@@ -754,7 +812,7 @@ Her örnek kendi `/ready`'sini verir (süreç içi durum); nginx'e değil, örne
 - **LLM (isteğe bağlı bağımlılık).** `llm` alanı `status` ve `checks`'i **etkilemez**: sağlayıcı kapalı, yapılandırılmamış veya hatalıyken çözümler (`/v1/solve*`) ve `/ready` sonucu aynı kalır. `disabled`: sunucuda kullanılabilir sağlayıcı yok (anahtar, `openai` paketi, `QIT_LLM_PROVIDER` izin listesi); LLM kullanılmıyorsa beklenen durumdur. `ok`: sağlayıcı var. `degraded`: son 5 dakikada en az 5 `/v1/interpret` LLM çağrısında hata oranı ≥ %50 (hata = `PROVIDER_FAILURE` veya `INVALID_PROVIDER_OUTPUT`; doğrulamanın reddettiği öneri ve kullanıcı girdisi hatası sayılmaz). `/ready` sağlayıcıya **çağrı yapmaz** (maliyet, kota ve veri çıkışı yok); durum yalnız gerçek çağrıların sonucundan türetilir, örnek başınadır ve yeniden başlatmada sıfırlanır. Ayrıntı olay günlüğündedir: `journalctl -u 'qit-pilot@*' | grep '"event":"interpret"'` (`provider`, `outcome`, `status`, `duration_ms`, `active`, `max_active`, `user_hash`; metin, veri ve hata iletisi yok). Kota hatası ile genel sağlayıcı hatası şu an ayrışmaz (ikisi de `provider_failure`); kota alarmı ayrımı sağlayıcı katmanında hata sınıfı gerektirir.
 
 ### 11.5 Sınırlar
-- Denetim sunucunun içinden ve Unix soketinden yapılır; dış izleme sisteminin `/health` veya `/ready`'ye kimliksiz erişmesi **sahip kararı bekliyor** (#364 soru 6). Şimdilik iki uç nokta nginx'te Basic Auth arkasındadır.
+- **Karar (sahip kararı 7 Aralık 2026, #364 yorumu 7490428753, soru 6): `/health` ve `/ready` yalnız sunucu içinden denetlenir; kimliksiz dış erişim yoktur.** Denetim zamanlayıcısı örneklerin Unix soketine sorar; dış izleme sistemi bağlanmaz. nginx'te iki uç nokta, diğer bütün yollar gibi Basic Auth ve WireGuard tüneli arkasındadır; kimliksiz istek 401 alır. (K4 S1'in `/health` p95 ölçümü kimlikli istemciyle tünelden yapılır.)
 - Zamanlayıcının kendisi durursa alarm üretilmez; `systemctl list-timers qit-healthcheck.timer` operasyon kontrol listesine girer.
 - Alarm nginx yönlendirmesini değiştirmez; askıdaki örnek elle yeniden başlatılır.
 - Kabul provaları (#364 kabul ölçütü; K4'te veya ondan önce sunucuda): `kill -9` → yeniden başlatma; 6 ardışık çöküş → `failed` ve `qit-alert@`; düşük `MemoryMax` ile cgroup OOM → `oom_kill` alarmı; `kill -STOP` → 3 dk içinde alarm; kısa ömürlü sertifika; disk eşiği. Bu provalar **koşulmadı**.
@@ -774,9 +832,9 @@ Pilotta kalıcı uygulama verisi yoktur: v2 oturumları ve onaylar bellektedir v
 | `/etc/wireguard/wg0.conf`, `/etc/nftables.conf`, `/etc/nftables.d/qit-wireguard.conf`, `/etc/systemd/system/nginx.service.d/qit-wireguard.conf` | #409, Bölüm 13. `wg0.conf` kullanıcı adı ↔ tünel adresi eşlemesi (kişisel veri) ve kullanıcı genel anahtarlarını içerir; şifreli yedek. Geri yüklemede iptal edilen eşlerin dosyada olmadığı denetlenir |
 | `/etc/wireguard/server.key` | Sunucu WireGuard özel anahtarı: **yalnız şifreli yedekte**, aşağıdaki düz arşive girmez |
 | `/etc/nginx/qit_pilot.htpasswd` | bcrypt karmaları; şifreli yedek. Geri yüklemede iptal edilen kullanıcıların (Bölüm 7) dosyada olmadığı denetlenir |
-| `/etc/ssl/certs/qit-pilot.crt` | Sertifika. **Özel anahtarın yedeklenip yedeklenmeyeceği ve sertifika kaynağı sahip kararı bekliyor** (#364 soru 5); kurum politikası anahtarın yeniden üretilmesini isteyebilir |
+| `/etc/ssl/certs/qit-pilot.crt` | Sertifika (QIT CA imzalı, 1 yıl; sahip kararı 7 Aralık 2026, #364 yorumu 7490428753, soru 5). Sunucu özel anahtarı `/etc/ssl/private/qit-pilot.key` ve QIT CA özel anahtarı (`qit-ca.key`, yönetici makinesinde) **yalnız şifreli yedeğe** (`QIT-secure-backups`) girer, düz arşive girmez |
 | `/etc/logrotate.d/qit-nginx`, `/etc/systemd/journald.conf.d/qit.conf`, etkinse `/etc/rsyslog.d/60-qit-forward.conf` veya `/etc/systemd/journal-upload.conf.d/qit.conf` | |
-| `/opt/qit/current/RELEASE`, `/opt/qit/current/pip-freeze.txt`, `/opt/qit/previous/RELEASE`, `/opt/qit/previous/pip-freeze.txt`, `/opt/qit/ACTIVATIONS` | Sürüm kimliği ve tam paket listesi. Kabul edilirse `requirements.lock` da (#364 soru 4) |
+| `/opt/qit/current/RELEASE`, `/opt/qit/current/pip-freeze.txt`, `/opt/qit/previous/RELEASE`, `/opt/qit/previous/pip-freeze.txt`, `/opt/qit/ACTIVATIONS` | Sürüm kimliği ve tam paket listesi; kilit (`requirements.lock`) sürüm dizinindedir ve SHA-256'sı `RELEASE` içindedir |
 | `/etc/qit/history/` | Yapılandırma geçmişi |
 | `/etc/qit/suspended_users` | Askı listesi (#366); `/etc/qit` arşiviyle gelir. Geri yüklemede güncel listeyle karşılaştırılır: eski liste askıdaki kullanıcıyı açabilir |
 | `/var/lib/qit-admin/account_lifecycle.jsonl` | Hesap yaşam döngüsü kaydı (#366; kişisel veri: kullanıcı ve yönetici adları); şifreli yedek. Yeri ve saklama süresi `[KARAR-1]` |
@@ -865,7 +923,8 @@ sudo wg show wg0 allowed-ips
 test "$(sudo wg show wg0 public-key)" = "$(cat /etc/wireguard/server.pub)" && echo 'sunucu anahtarı yerinde'
 # 4. Kullanıcıya iletilenler: tünel adresi, sunucu genel anahtarı (/etc/wireguard/server.pub),
 #    uç nokta <sunucu genel adresi>:51820, hosts satırı "10.80.0.1 pilot.example.internal",
-#    TLS sertifikasının parmak izi (kendinden imzalıysa) ve Basic Auth parolası (ayrı kanaldan, Bölüm 4.2)
+#    QIT CA kök sertifikası (qit-ca.crt; cihaza BİR KEZ güvenilen kök olarak kurulur, SHA-256 parmak izi
+#    telefonla teyit edilir; Bölüm 4.1) ve Basic Auth parolası (ayrı kanaldan, Bölüm 4.2)
 ```
 
 ### 13.4 İptal

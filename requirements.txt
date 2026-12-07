@@ -1,5 +1,7 @@
-# Runtime dependencies for the current MVP. The local quantum path is imported
-# by the public package, so Qiskit and Aer are required even for core imports.
+# Development, test and research dependencies (version ranges). The production pilot server installs
+# requirements.lock instead (exact pins with hashes, no qiskit/qiskit-aer/openai; generated from
+# requirements-production.in; #364). Qiskit and Aer stay here for the quantum research paths and tests
+# (qit_solver.constraint_preserving_quantum, explicit QuantumCircuit construction).
 fastapi>=0.141,<1
 # Not a direct dependency: fastapi 0.162.x requires it. 1.46.0 changed get_logger() and fastapi 0.162.5's
 # built-in telemetry fails every request with TypeError (#383). Revisit once fastapi supports 1.46.
