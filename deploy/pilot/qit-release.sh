@@ -55,7 +55,8 @@ PYTHON=${QIT_PYTHON:-python3}
 
 # Yedeklenen ve geri yüklenen yapılandırma (kökten göreli). htpasswd ve özel anahtarlar
 # BİLEREK yoktur: eski htpasswd'yi geri yüklemek iptal edilmiş kullanıcıları geri getirirdi;
-# anahtarlar kurum politikasına göre ayrı yedeklenir (kılavuz §12).
+# anahtarlar kurum politikasına göre ayrı yedeklenir (kılavuz §12). Askı listesi
+# (/etc/qit/suspended_users, #366) da aynı nedenle yoktur: eski liste askıdaki kullanıcıyı açardı.
 CONFIG_PATHS=(
     etc/qit/pilot.env
     etc/qit/alert.env

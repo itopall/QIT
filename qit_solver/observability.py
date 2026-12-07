@@ -83,6 +83,18 @@ def user_hash(user: str | None) -> str | None:
     return digest.hexdigest()[:16]
 
 
+LOG_HASH_KEY_MIN_LENGTH = 32
+
+
+def log_hash_key_configured() -> bool:
+    """``QIT_LOG_HASH_KEY`` en az 32 karakter mi (``openssl rand -hex 32`` 64 verir). Anahtarın kendisi dönmez.
+
+    Kimlik modu ``proxy`` iken /ready bunu zorunlu tutar (K2, #366): anahtarsız karma küçük kullanıcı kümesinde
+    sözlükle geri çözülebilir. Anahtar yoksa ``user_hash`` geriye uyumlu olarak düz SHA-256 üretmeyi sürdürür.
+    """
+    return len(os.getenv("QIT_LOG_HASH_KEY", "")) >= LOG_HASH_KEY_MIN_LENGTH
+
+
 def safe_label(value: Any, pattern: re.Pattern[str] = _OUTCOME_PATTERN, default: str = "unknown") -> str:
     """Olay alanına yalnız küçük harf/rakam/alt çizgi etiketi girer; serbest metin sızdırmaz."""
     return value if isinstance(value, str) and pattern.fullmatch(value) else default
@@ -231,6 +243,7 @@ async def readiness(*, probe: Callable[[], Awaitable[bool]],
                     capacity_snapshot: Callable[[], tuple[int, int | None]],
                     queue_snapshot: Callable[[], tuple[int, int | None]] | None = None,
                     llm_providers: Callable[[], Any] | None = None,
+                    config_checks: Callable[[], dict[str, bool]] | None = None,
                     cgroup_root: str | None = None, self_cgroup: str | None = None,
                     status_path: str | None = None, disk_path: str | None = None) -> tuple[int, dict[str, Any]]:
     """(HTTP durumu, kimliksiz yanıt gövdesi).
@@ -241,6 +254,8 @@ async def readiness(*, probe: Callable[[], Awaitable[bool]],
       ``queue_full: true`` (#408): slotlar ve çözüm kuyruğu dolu; yeni çözüm isteği şu an 503 alır.
     * ``llm`` (ayrı alan): ``disabled|ok|degraded``; ``status``u ve ``checks``i **etkilemez** (LLM isteğe bağlıdır,
       çözücü hazırlığı LLM sağlayıcısına bağlı değildir). Ayrıntı için ``llm_state``.
+    * ``config_checks`` (K2, #366): ek yapılandırma denetimleri (ör. kimlik modunda ``log_hash_key``,
+      ``suspension_list``); ``checks``e eklenir, biri ``False`` ise ``not_ready`` (503). Boş sözlük şekli değiştirmez.
     Sayısal ayrıntılar yanıta girmez; durum değişince ``ready_state`` olayı olarak günlüğe yazılır.
     """
     active, max_active = capacity_snapshot()
@@ -256,7 +271,9 @@ async def readiness(*, probe: Callable[[], Awaitable[bool]],
     queue_full = bool(saturated and queue_max is not None and queued >= queue_max)
 
     checks = {"solver_config": config_ok, "solver_spawn": spawn_ok, "memory": memory_ok, "disk": disk_ok}
-    if not (config_ok and spawn_ok):
+    extra = config_checks() if config_checks is not None else {}
+    checks.update({name: bool(ok) for name, ok in extra.items()})
+    if not (config_ok and spawn_ok and all(extra.values())):
         status, code = "not_ready", 503
     elif not (memory_ok and disk_ok):
         status, code = "degraded", 200

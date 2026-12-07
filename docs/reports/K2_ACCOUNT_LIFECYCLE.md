@@ -1,6 +1,6 @@
 # K2 — Hesap Yaşam Döngüsü (#366)
 
-**Durum:** Belge taslağı; `origin/main` `cb0892a` kodu okunarak yazıldı (kod değişmedi). Sunucuda hiçbir şey koşulmadı. Sahip kararı bekleyen yerler `[KARAR: …]` ile işaretlidir ve uydurulmadı.
+**Durum:** Belge taslağı; `origin/main` `cb0892a` kodu okunarak yazıldı. 7 Aralık 2026 güncellemesi (dal `feat/366-logout-suspension-and-hash-key`): çıkış, askı, kullanıcı karması anahtarı zorunluluğu ve yaşam döngüsü kaydı biçimi uygulandı; testleri `tests/test_k2_logout_suspension.py`. Sunucuda hiçbir şey koşulmadı. Sahip kararı bekleyen yerler `[KARAR: …]` ile işaretlidir ve uydurulmadı.
 **İlgili:** `deploy/pilot/PILOT_OPERATIONS_GUIDE.md` §4.2, §4.3, §7, §8.3 (işletim komutları orada kalır; bu belge yaşam döngüsünün bütününü ve kodla karşılığını verir). Kullanıcı bildirimi: `K2_ACCOUNT_OPENING_NOTICE_DRAFT.md`.
 
 Durum etiketleri: **Uygulandı** (kodda/şablonda var, dosya:satır verilmiş) · **Belgeli, elle** (yönetici prosedürü; otomasyon yok) · **Yapılmadı** (kodda yok) · **Karar bekliyor**.
@@ -14,7 +14,11 @@ Durum etiketleri: **Uygulandı** (kodda/şablonda var, dosya:satır verilmiş) �
 | Depo anahtarı `kullanıcı\0oturum`, kota, TTL | `qit_solver/business/production_v2_snapshots.py:23-48` |
 | Süre dolumu ve kayıt silme | `production_v2_snapshots.py:120-151` (`_clean`, `invalidate`) |
 | LLM izin listesi ve onay | `qit_solver/providers/policy.py`, `api.py:1424-1456` |
-| Olay günlüğünde kullanıcı karması | `qit_solver/observability.py:70-113` |
+| Olay günlüğünde kullanıcı karması | `qit_solver/observability.py` (`user_hash`, `log_hash_key_configured`) |
+| Çıkış ucu, askı denetimi, /ready kimlik denetimleri | `qit_solver/api.py` (`production_v2_logout`, `_suspension_problem`, `_identity_config_checks`) |
+| Askı listesi okuma (önbellek, fail-closed) | `qit_solver/account_suspension.py` |
+| Oturum/kullanıcı bazlı kayıt silme | `production_v2_snapshots.py` (`purge_session`, `purge_user`) |
+| Askı ve yaşam döngüsü kaydı aracı | `deploy/pilot/qit-account.sh` (Kılavuz §7.1) |
 | nginx kimlik başlığı, hız sınırı | `deploy/pilot/nginx-qit-pilot.conf:~168`; testler `tests/test_k2_identity_isolation.py`, `test_k2_v2_cookie_hardening.py`, `test_k2_llm_data_controls.py` |
 
 ## 1. Hesap modeli (özet)
@@ -31,8 +35,26 @@ Durum etiketleri: **Uygulandı** (kodda/şablonda var, dosya:satır verilmiş) �
 | WireGuard eşi ve tünel adresi (#409) | Belgeli, elle | Kılavuz §13.3: sıradaki boş adres (`.10–.199`, iptal edilen adres yeniden kullanılmaz), eş `wg0.conf`'a eklenir ve `wg syncconf` ile canlı uygulanır. Kullanıcı ad ↔ adres eşlemesi kişisel veridir (`wg0.conf` `0600 root:root`). Sunucuda koşulmadı |
 | WireGuard anahtar dağıtımı | Belgeli, elle (sahip kararı 6 Aralık 2026, #409 yorumu 7461360184) | Kullanıcı anahtar çiftini kendi cihazında üretir, yöneticiye yalnız genel anahtarı gönderir; yönetici eklemeden önce genel anahtarı telefonla (ilk/son 6 karakter) teyit eder. Özel anahtar hiçbir kanaldan geçmez, sunucuda/yedekte kopyası yoktur; yönetici anahtar üretmez, QR/e-posta ile dağıtmaz. Kullanıcı belgesi: `docs/wireguard_client_setup_tr.md` |
 | Açılış bildirimi | Taslak | `K2_ACCOUNT_OPENING_NOTICE_DRAFT.md`; yayımlanması ve kullanıcıya verilmesi **Karar bekliyor** (yer tutucular) |
-| Açılış kaydı | **Yapılmadı** | Kılavuz kayıt tutulmasını söyler (tarih, açan, kullanıcı) ama kayıt biçimi/yeri yok. Önerilen alanlar: kullanıcı adı, WireGuard tünel adresi ve genel anahtar parmak izi (#409), açılış tarihi, açan, onaylayan, bildirim sürümü ve verilme tarihi, iptal tarihi ve iptal eden. `[KARAR: kayıt yeri (yalnız yönetici erişimli; depoda değil) ve saklama süresi]` |
+| Açılış kaydı | **Uygulandı (biçim ve araç)**; yer ve saklama **Karar bekliyor** | Biçim §2.1. Yönetici `qit-account record open <kullanıcı> --by <yönetici> [--ref <issue/talep>]` ile yazar (elle tetiklenir; htpasswd/WireGuard adımlarını araç yapmaz). WireGuard adresi/parmak izi, onaylayan, bildirim sürümü alanları **yok** (serbest alan eklenmedi): `[KARAR-1]` |
 | Açma onayı ve periyodik gözden geçirme | **Yapılmadı** | Issue'nun "açma onayı kaydı, periyodik gözden geçirme" maddesi için sahip kararı yok: `[KARAR: kim onaylar, gözden geçirme sıklığı]` |
+
+### 2.1 Yaşam döngüsü kaydı biçimi (**Uygulandı**, `deploy/pilot/qit-account.sh`)
+
+JSON Lines; satır başına bir olay; serbest metin yok:
+
+```json
+{"v":1,"at":"2026-12-07T10:00:00Z","action":"suspend","user":"alice","by":"admin1","ref":"#366"}
+```
+
+| Alan | Kural |
+| --- | --- |
+| `v` | Biçim sürümü (1) |
+| `at` | UTC, saniye çözünürlüğü (araç yazar) |
+| `action` | `open`, `suspend`, `resume`, `revoke`, `password_reset`, `review` |
+| `user`, `by` | `^[a-z0-9._-]{1,64}$` (kullanıcı ve işlemi yapan yönetici) |
+| `ref` | İsteğe bağlı, `^[A-Za-z0-9#._:-]{1,40}$`: issue/talep kimliği. **Gerekçe metni yazılmaz** (kişisel veri sızıntısı riski) |
+
+Ekleme `flock` ile kilitlenir; dosya `0600`. `suspend`/`resume` askı listesini aynı kilit altında değiştirir. Yer: araç `QIT_ACCOUNT_LOG` ile alır, varsayılan **öneri** `/var/lib/qit-admin/account_lifecycle.jsonl` (root `0700` dizin; depoda değil). `[KARAR-1]`: yer, saklama süresi, eklenecek alanlar (WireGuard adresi/parmak izi, onaylayan, bildirim sürümü). Kayıt kişisel veridir; uygulama olay günlüğüne girmez.
 
 ## 3. Yetki
 
@@ -55,15 +77,19 @@ Durum etiketleri: **Uygulandı** (kodda/şablonda var, dosya:satır verilmiş) �
 | v2 oturum çerezi | **Uygulandı** | Ad `qit_production_v2`; değer sunucunun imzaladığı `belirteç.HMAC`; imzasız/bozuk çerez yok sayılır (oturum sabitleme kapalı). `HttpOnly`, `SameSite=Strict`, `Path=/v1/business/production`, `Max-Age=1800`; pilotta `QIT_SECURE_COOKIES=1` ile `Secure` |
 | İmza anahtarı | **Uygulandı** | Süreç başına rastgele; servis yeniden başlayınca ve **iki örnek** arasında çerez geçerli değildir: örnek düşünce kullanıcı yeni oturum alır, açık verisi kaybolur (K1 HA) |
 | Oturum süresi | **Uygulandı** | Sunucu kaydı: önizleme 300 sn, onay ve editör oturumu `SESSION_TTL_SECONDS = 1800` sn (`production_v2_snapshots.py:226,291,328`); süre kullanımla uzamaz, onayda yeniden başlar. Basic Auth tarayıcı oturumu uygulamanın dışındadır |
-| Oturum kapatma (logout) | **Yapılmadı** | Çıkış ucu yok. Tarayıcıda hesap değişen kullanıcı, çerez B'ye geçmeyecek biçimde kimlikle bağlıdır (A'nın çerezi B'de farklı sahip); ancak Basic Auth kimlik bilgisini tarayıcı bellekten silme bu belgede **vaat edilmez**. `[KARAR: arayüze çıkış/oturumu temizle]` |
+| Oturum kapatma (logout) | **Uygulandı (API)**; arayüz düğmesi **Karar bekliyor** | `POST /v1/business/production/logout`: bu tarayıcı oturumunun sunucu kaydını siler (`purge_session`) ve çerezi siler (`Max-Age=0`, aynı `Path`, `HttpOnly`, `SameSite=Strict`); başka oturum ve kullanıcı etkilenmez; çerezsiz çağrı da 200 (idempotent); olay `account_logout` yalnız `user_hash` taşır. Basic Auth kimlik bilgisini tarayıcı bellekten silme **vaat edilmez**: sonraki istek yeniden kimliklenir ve boş oturum alır. `[KARAR-3]`: arayüze çıkış düğmesi |
 | Kendi verisini erken silme | **Uygulandı (kısmi)** | `POST /v1/business/production/invalidate` kullanıcının kendi aktif kaydını geçersiz kılar (başkasınınkini etkilemez); web arayüzü bu ucu `qit_solver/web/production_import.js` içinden çağırır; kullanıcıya görünen ayrı bir "verimi sil" düğmesi olup olmadığı doğrulanmadı |
 
 ## 5. Askıya alma
 
-**Yapılmadı (ayrı durum yok).** Hesabın "askıda" durumu yoktur; yalnız htpasswd satırı vardır/yoktur.
+**Uygulandı (mekanizma); politika Karar bekliyor.** Geri dönüşlü askı, ad ve htpasswd satırı korunarak yapılır; ad yeniden kullanma kuralıyla çelişmez.
 
-- Geçici erişim kesme gerekirse: satır `htpasswd -D` ile silinir (§6) ve kullanıcı adı **yeniden kullanılmaz** kuralı gereği geri açma aynı adla yapılmaz; kişiye yeni ad açılır. Parolayı geçersiz kılıp adı koruyan "kilitli satır" (ör. `!` önekli karma) yöntemi test edilmedi, önerilmez.
-- `[KARAR: geri dönüşlü askıya alma gerekli mi; gerekirse ad yeniden kullanma kuralıyla çelişmeyen yöntem]`.
+- **Liste:** `QIT_SUSPENDED_USERS_FILE` (pilot `/etc/qit/suspended_users`, `root:qit 0640`); satır başına bir ad, `#` yorum. Yalnız `qit-account suspend|resume` ile değiştirilir (atomik `mv` + kayıt, §2.1). Kılavuz §7.1.
+- **Etki:** kimlik modu `proxy` iken listedeki kullanıcının **tüm** `/v1` istekleri ara katmanda, çözücüye/kuyruğa/içe aktarmaya/yorumlayıcıya ulaşmadan `403 ACCOUNT_SUSPENDED` alır (testte solve, solve-intake, model, interpret, solve-draft, decision, business solve/import, production import/preview/invalidate/logout/editor/decision, workforce import, capabilities, şablon). `/`, `/health`, `/ready` etkilenmez. Olay `account_rejected` yalnız `user_hash` taşır; yanıt ve günlükte kullanıcı adı yok.
+- **Veri:** liste değişince listeye giren kullanıcının o örnekteki bellek kayıtları silinir (`purge_user`); okuma bir sonraki `/v1` isteğinde olur, istek almayan örnekte kayıtlar en geç 1800 sn'de düşer. Askı kaldırılınca eski kayıt geri gelmez.
+- **Fail-closed:** değişken tanımlı ama dosya yok/okunamıyor/dizin/64 KiB üstü/geçersiz satır → tüm `/v1` `500 SUSPENSION_CONFIG_INVALID`, `/ready` `checks.suspension_list=false` (503). Değişken tanımsız → özellik kapalı (localhost profili).
+- **Kapsam dışı:** nginx Basic Auth ve WireGuard tüneli açık kalır (kullanıcı kimliklenir, sonra 403). Süren bir çözüm askı anında kesilmez; yeni istek reddedilir.
+- `[KARAR-2]`: kim askıya alır, ne zaman (ör. inceleme, ödeme, ihlal şüphesi), azami süre ve sonunda iptal mi. `[KARAR-4]`: askıda WireGuard eşi de geçici kaldırılsın mı.
 
 ## 6. Kapatma (iptal)
 
@@ -74,7 +100,7 @@ Durum etiketleri: **Uygulandı** (kodda/şablonda var, dosya:satır verilmiş) �
 2. `sudo nginx -t && sudo nginx -s reload` (servis yeniden başlatılmaz).
 3. Sonraki istek nginx'te `401`. Bellekteki kayıtlar kullanıcı+oturum anahtarlı olduğundan kimse erişemez ve en geç **1800 sn**'de düşer.
 4. Kullanıcı adı yeniden kullanılmaz. Parola sızıntısı şüphesinde de aynı prosedür; kişiye yeni ad açılır.
-5. İptal tarihi, iptal eden ve ad kayda yazılır (kayıt yeri için bkz. §2 **Karar bekliyor**).
+5. İptal tarihi, iptal eden ve ad kayda yazılır: `qit-account record revoke <kullanıcı> --by <yönetici>` (biçim §2.1; yer `[KARAR-1]`). Kullanıcı askıdaysa listede kalabilir; ad yeniden kullanılmadığından zararsızdır.
 6. Yedekten geri yüklemede htpasswd dosyasının iptal edilmiş adları ve `wg0.conf`'un iptal edilmiş eşleri geri getirmediği denetlenir (Kılavuz §12 / yedek tablosu).
 7. Cihaz kaybı veya özel anahtar sızıntısı şüphesinde 0. adım hemen uygulanır; kişiye yeni adres ve yeni anahtarla yeni eş açılır.
 
@@ -86,10 +112,11 @@ Durum etiketleri: **Uygulandı** (kodda/şablonda var, dosya:satır verilmiş) �
 | --- | --- | --- |
 | Oturum verisi (bellekte) | Otomatik: TTL 1800 sn; servis yeniden başlatma; kullanıcının `invalidate` çağrısı. **Diske yazılmaz.** Kullanıcı bazlı "tümünü sil" yöneticisi için ayrı ucu **yok** | Kullanıcı sonuçları `decision/export` ile kendisi dışa aktarır (dosya kullanıcıdadır). Kullanıcının tüm verisini toplu verme ucu **yok** (sunucuda başka kullanıcı verisi tutulmaz) |
 | nginx erişim günlüğü (kullanıcı adı açık) | Otomatik: `logrotate`, 30 gün (`deploy/pilot/logrotate-qit-nginx`). Kullanıcı bazlı erken silme **Yapılmadı**; yönetici elle `grep -v` ile günlüğü kurcalamaz (denetim bütünlüğü); `[KARAR: KVKK silme/itiraz talebinde günlük satırı politikası]` | Kullanıcı bazlı dışa aktarma aracı **yok**; yönetici elle süzer `[KARAR: talep prosedürü]` |
-| Uygulama olay günlüğü (kullanıcı karması) | journald saklama K3 kararı (#364); anahtar `QIT_LOG_HASH_KEY` pilot `pilot.env.example`'da **tanımlı değil**, yani karma anahtarsız SHA-256 (küçük kullanıcı kümesinde geri çözülebilir; `observability.py:70-81`) | Yok |
+| Uygulama olay günlüğü (kullanıcı karması) | journald saklama K3 kararı (#364). Karma `QIT_LOG_HASH_KEY` ile HMAC-SHA256: **Uygulandı** — şablonlarda satır var (değer boş, `openssl rand -hex 32`); kimlik modu `proxy` iken anahtar < 32 karakterse `/ready` 503 (`checks.log_hash_key=false`) ve `qit-release activate` durur. `/v1` davranışı geriye uyumlu: anahtarsız örnekte karma hâlâ düz SHA-256 üretir (yalnız hazırlık reddi). Anahtar değişimi eski karmalarla eşleşmeyi bozar; rotasyon politikası K3 | Yok |
 | WireGuard eş listesi (`wg0.conf`: kullanıcı adı ↔ tünel adresi, genel anahtar; #409) | Eş, iptalde silinir. Dosya yalnız root okur; şifreli yedekte, yedek saklama süresince kalır. Eşleme geçmişi yaşam döngüsü kaydındadır (aynı saklama kararı) | Yönetici elle |
 | nginx günlüğünde istemci adresi | WireGuard'da `$remote_addr` kullanıcının tünel adresidir; kullanıcı adı zaten açık yazıldığından yeni tanımlayıcı eklenmez. 30 gün (yukarıdaki satır) | Aynı |
-| Hesap yaşam döngüsü kaydı | `[KARAR: saklama süresi]` | `[KARAR]` |
+| Hesap yaşam döngüsü kaydı (§2.1) | `[KARAR-1]` saklama süresi | Yönetici elle süzer (`grep '"user":"<ad>"'`) |
+| Askı listesi | `resume` ile satır silinir; dosya yalnız root/qit okur | Yönetici elle |
 | LLM sağlayıcısına gönderilmiş veri | **Sunucudan silinemez.** İstek `store=False` ile gider; sağlayıcı tarafındaki tutma/silme sözleşmeye bağlıdır `[KARAR-4]` | Yok |
 | Yedekler | htpasswd ve `pilot.env` yedeği iptalleri geri getirmeyecek biçimde (Kılavuz §12); kullanıcı verisi yedeklenmez çünkü diske yazılmaz | Yok |
 
@@ -97,21 +124,21 @@ Durum etiketleri: **Uygulandı** (kodda/şablonda var, dosya:satır verilmiş) �
 
 | İş | Durum |
 | --- | --- |
-| htpasswd ile yaşam döngüsü kaydının uzlaştırılması (kayıtta olmayan hesap var mı, iptal edilen dosyada mı) | **Yapılmadı** · `[KARAR: sıklık]` |
+| htpasswd ile yaşam döngüsü kaydının uzlaştırılması (kayıtta olmayan hesap var mı, iptal edilen dosyada mı, askı listesi kayıtla tutarlı mı) | **Yapılmadı** (kayıt biçimi artık var; otomatik uzlaştırma aracı yok) · `[KARAR: sıklık]` |
 | `OPENAI_API_KEY` rotasyonu (SK-14: 90 günde bir ve şüphede) | Karar verildi; prosedürün K3 işletim belgesine girişi #364'te |
 | pilot ve localhost htpasswd ayrımı | Belgeli (Kılavuz §4.2 ve localhost kılavuzu); localhost profilinde kimlik modu kapalıdır, kullanıcı ayrımı yoktur |
 
 ## 9. Açık kararlar özeti
 
-1. Hesap yaşam döngüsü kaydı: yeri, alanları, saklama süresi, açma onayı, gözden geçirme sıklığı.
+1. **[KARAR-1]** Hesap yaşam döngüsü kaydı: yeri, ek alanları, saklama süresi, açma onayı, gözden geçirme sıklığı (biçim ve araç uygulandı, §2.1).
 2. Bildirim metninin doldurulması (veri sorumlusu, KVKK dayanağı, sağlayıcı/sözleşme, haklar başvuru kanalı) — `K2_ACCOUNT_OPENING_NOTICE_DRAFT.md`.
 3. Kullanıcı başına LLM hız/kota ve aylık maliyet; dışa çıkış kısıtı; web alt bilgi metni; CLI onay bayrağı (sahibin #395 kararları).
-4. Askıya alma ihtiyacı ve yöntemi; arayüzde çıkış / oturumu temizle.
-5. Günlük satırı için erişim/silme talebi prosedürü; `QIT_LOG_HASH_KEY` (K3).
+4. **[KARAR-2]** Askı politikası (kim, ne zaman, azami süre); **[KARAR-3]** arayüzde çıkış düğmesi; **[KARAR-4]** askıda WireGuard eşi (mekanizma ve API uygulandı).
+5. Günlük satırı için erişim/silme talebi prosedürü; `QIT_LOG_HASH_KEY` rotasyonu (K3). Anahtar zorunluluğu uygulandı.
 6. ~~WireGuard anahtar dağıtım yolu ve yönetim SSH'ı~~ — karar verildi (sahip kararı 6 Aralık 2026, #409 yorumu 7461360184): cihazda üretim + yalnız genel anahtar + telefonla teyit; SSH yalnız WireGuard'dan, kurtarma yolu sağlayıcı konsolu.
 
-## 10. Kod değişikliği önerileri (bu PR'da yapılmadı)
+## 10. Kod değişikliği önerileri
 
-- `QIT_LOG_HASH_KEY` için `pilot.env.example` satırı ve kılavuz notu (K3 ile).
-- Arayüzde "oturumu temizle" düğmesi (`invalidate` ucunu çağırır) ve alt bilgi metni (sahip kararı sonrası).
+- ~~`QIT_LOG_HASH_KEY` için `pilot.env.example` satırı ve kılavuz notu~~ — uygulandı (7 Aralık 2026; /ready zorunluluğu dahil).
+- Arayüzde "çıkış" düğmesi (`logout` ucunu çağırır) ve alt bilgi metni (sahip kararı sonrası, `[KARAR-3]`).
 - LLM kullanımı için kullanıcı bazlı sayaç/kota (sahip kararı sonrası).
