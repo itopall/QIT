@@ -579,7 +579,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## 9. Sürüm Geçişi, Geri Dönüş (Rollback) ve Kaldırma (K3 #364, tasarım 5)
 
-Sürüm düzeni ve `qit-release` aracı Bölüm 3'tedir. Her komut önce `--dry-run` ile denenir. Ölçüm eşikleri (karar anından `/ready` 200'e ≤ 5 dk, 1 sn yoklamayla kesinti ≤ 30 sn, nginx geri yüklemesinde hata 0) K4 protokolü §13'tedir; **rollback hedef süreleri ve sürüm geçişinde açık oturum kaybının kabulü sahip kararı bekliyor** (#364 soru 3).
+Sürüm düzeni ve `qit-release` aracı Bölüm 3'tedir. Her komut önce `--dry-run` ile denenir. Ölçüm eşikleri (karar anından `/ready` 200'e ≤ 5 dk, 1 sn yoklamayla kesinti ≤ 30 sn, nginx geri yüklemesinde hata 0) K4 protokolü §13'tedir. **Sahip kararı (#364 yorumu 7490428753, 7 Aralık 2026):** en uzun kesinti ≤ 30 sn, karardan kalıcı `/ready` 200'e ≤ 5 dk; sürüm geçişinde açık oturum kaybı kabul edilir; bakım penceresi duyurusu yapılmaz; iki örnekte geçiş sırayla yapılır.
 
 **Oturum etkisi:** örnekler sırayla yeniden başlatıldığı için hizmet kesilmez (biri yeniden başlarken diğeri yanıt verir), ama her iki örnekteki bellek içi oturumlar (açık önizleme/onaylar) kaybolur. Kullanıcı `409 APPROVAL_NOT_FOUND` veya yeni oturum görür ve dosyasını yeniden yükler. Bu yüzden sürüm geçişi duyurulu bir bakım aralığında yapılır.
 
