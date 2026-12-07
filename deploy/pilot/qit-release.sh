@@ -14,6 +14,7 @@
 #
 # Komutlar:
 #   install --source DIR --sha SHA40 [--requirements DOSYA] [--wheelhouse DIR]
+#       Varsayılan bağımlılık dosyası requirements.lock (tam sabitleme, karmalı; #364 soru 4).
 #       Yerel bir kaynak dizinden (git clone/arşiv) yeni sürüm dizini kurar; ETKİNLEŞTİRMEZ.
 #       Kaynak git deposuysa içerik `git archive <sha>` ile alınır (izlenmeyen dosya girmez).
 #   activate SÜRÜM [--no-restart]
@@ -239,7 +240,7 @@ rolling_restart() {
 
 # --- komutlar ------------------------------------------------------------------------
 cmd_install() {
-    local src="" sha="" req="requirements.txt" wheelhouse="" verified=no
+    local src="" sha="" req="requirements.lock" wheelhouse="" verified=no
     while (( $# )); do
         case "$1" in
             --source) src=${2:-}; shift 2 ;;

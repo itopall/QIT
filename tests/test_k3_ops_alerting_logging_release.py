@@ -293,7 +293,8 @@ def test_journald_dropin_is_persistent_with_explicit_retention():
     assert journal["Storage"] == "persistent"
     assert journal["MaxRetentionSec"] == "30day"
     assert journal["SystemMaxUse"] and journal["SystemKeepFree"]
-    assert "ÖNERİ" in (PILOT / "journald-qit.conf").read_text(encoding="utf-8")
+    # Saklama süresi sahip kararıdır (7 Aralık 2026, #364 soru 2); disk tavanı değerleri öneridir.
+    assert "Sahip kararı: 30 gün" in (PILOT / "journald-qit.conf").read_text(encoding="utf-8")
 
 
 def test_central_forwarding_examples_are_tls_and_off_by_default():
@@ -311,10 +312,12 @@ def test_central_forwarding_examples_are_tls_and_off_by_default():
     assert "/etc/rsyslog.d/60-qit-forward.conf" not in guide.split("## 8.")[0]
 
 
-def test_alert_env_example_leaves_channel_empty():
+def test_alert_env_example_selects_mail_channel_and_leaves_secrets_empty():
+    # Sahip kararı 7 Aralık 2026 (#364): alarm kanalı e-posta; webhook seçilmedi.
     text = (PILOT / "alert.env.example").read_text(encoding="utf-8")
-    assert re.search(r"^QIT_ALERT_COMMAND=$", text, re.M)
-    assert re.search(r"^QIT_ALERT_WEBHOOK_URL=$", text, re.M)
+    assert re.search(r"^QIT_ALERT_COMMAND=/usr/local/lib/qit/qit-alert-mail\.sh$", text, re.M)
+    for empty in ("QIT_ALERT_WEBHOOK_URL", "QIT_ALERT_MAIL_TO", "QIT_SMTP_PASSWORD"):
+        assert re.search(rf"^{empty}=$", text, re.M), empty
 
 
 # ==============================================================================
@@ -689,7 +692,7 @@ class Releases:
         self.src = tmp_path / "src"
         (self.src / "qit_solver").mkdir(parents=True)
         (self.src / "qit_solver/__init__.py").write_text("__version__ = '0.1.0'\n")
-        (self.src / "requirements.txt").write_text("ortools>=9\n")
+        (self.src / "requirements.lock").write_text("ortools>=9\n")
         (self.src / ".venv").mkdir()
         (self.src / ".venv/junk").write_text("x")
         for inst in ("a", "b"):
@@ -771,7 +774,7 @@ def test_release_install_verifies_git_head_and_cleanliness(rel):
     assert not (rel.root / "opt/qit/releases" / rid / ".git").exists()
     assert not (rel.root / "opt/qit/releases" / rid / "qit_solver/untracked_patch.py").exists()
     assert (rel.root / "opt/qit/releases" / rid / "qit_solver/__init__.py").is_file()
-    (rel.src / "requirements.txt").write_text("changed\n")
+    (rel.src / "requirements.lock").write_text("changed\n")
     dirty = rel.run("install", "--source", str(rel.src), "--sha", head)
     assert dirty.returncode != 0 and "commit edilmemiş" in dirty.stderr
 
@@ -809,7 +812,7 @@ def test_release_install_with_real_python_venv_offline(tmp_path):
     (src / "qit_solver").mkdir(parents=True)
     (src / "qit_solver/__init__.py").write_text("")
     (src / "qit_solver/__main__.py").write_text("print('qit-solver test')\n")
-    (src / "requirements.txt").write_text("")
+    (src / "requirements.lock").write_text("")
     wheelhouse = tmp_path / "wheels"
     wheelhouse.mkdir()
     root = tmp_path / "root"
