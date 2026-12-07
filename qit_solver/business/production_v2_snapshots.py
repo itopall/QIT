@@ -141,6 +141,38 @@ class SnapshotStore:
             self._set_editor_epoch(owner, self.editor_epochs.get(owner, 0) + 1)
             return generation
 
+    def _purge_owner(self, owner: str) -> bool:
+        """Sahibin aktif kaydını (mezar taşıyla) ve yan tablo satırlarını siler; bir şey silindiyse ``True``."""
+        found = False
+        if owner in self.active:
+            self._tombstone(self.active.pop(owner), "STALE")
+            found = True
+        for table in (self.generations, self.editor_epochs):
+            if table.pop(owner, None) is not None:
+                found = True
+        self.editor_operations.pop(owner, None)
+        self.principals.pop(owner, None)
+        return found
+
+    def purge_session(self, session: str) -> bool:
+        """Çıkış (K2, #366): bu oturumun kaydını ve yan tablo satırlarını siler; başka oturumlara dokunmaz."""
+        with self.lock:
+            self._clean()
+            return self._purge_owner(self.owner(session))
+
+    def purge_user(self, user: str) -> int:
+        """Askı (K2, #366): kullanıcının tüm oturumlarındaki kayıtları siler; silinen sahip sayısını döndürür.
+
+        Yalnız kimlik modundaki anahtarlar (``kullanıcı\\0oturum``) kullanıcıya bağlıdır; ortak sorumlu (``None``)
+        kayıtlarına ve başka kullanıcılara dokunulmaz.
+        """
+        who = hashlib.sha256(user.encode()).hexdigest()
+        with self.lock:
+            self._clean()
+            owners = {owner for owner, record in self.active.items() if record["principal"] == who}
+            owners |= {owner for owner, item in self.principals.items() if item == who}
+            return sum(1 for owner in owners if self._purge_owner(owner))
+
     def legacy_invalidate(self, session: str) -> int:
         """Keep a legacy invalidate from racing an editor start in the same slot."""
         with self.lock:

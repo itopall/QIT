@@ -193,7 +193,22 @@ QIT_HTTP_SOLVER_MEMORY_MB=512
 PYTHONUNBUFFERED=1
 QIT_SECURE_COOKIES=1
 QIT_IDENTITY_MODE=proxy
+QIT_LOG_HASH_KEY=<openssl rand -hex 32 çıktısı>
+QIT_SUSPENDED_USERS_FILE=/etc/qit/suspended_users
 ```
+
+Kullanıcı karması anahtarı, askı listesi ve yaşam döngüsü kaydı (K2, #366):
+
+```bash
+# Anahtar: yalnız canlı pilot.env'e yazılır, şablona ve depoya yazılmaz
+openssl rand -hex 32
+# Askı listesi (boş başlar; yalnız qit-account ile değiştirilir) ve yaşam döngüsü kaydı dizini
+sudo install -o root -g qit -m 0640 /dev/null /etc/qit/suspended_users
+sudo install -d -o root -g root -m 0700 /var/lib/qit-admin
+sudo install -o root -g root -m 0755 /opt/qit/current/deploy/pilot/qit-account.sh /usr/local/sbin/qit-account
+```
+
+`QIT_IDENTITY_MODE=proxy` iken `QIT_LOG_HASH_KEY` en az 32 karakter değilse `/ready` `503 not_ready` (`checks.log_hash_key=false`) döner ve `qit-release activate` örneği etkinleştirmez; anahtarsız kullanıcı karması düz SHA-256'dır ve küçük kullanıcı kümesinde geri çözülebilir. Anahtar değişirse eski ve yeni günlük satırlarındaki karmalar eşleşmez. `QIT_SUSPENDED_USERS_FILE` tanımlı ama dosya yok, okunamıyor veya geçersiz satır içeriyorsa tüm `/v1` istekleri `500 SUSPENSION_CONFIG_INVALID` alır ve `/ready` `checks.suspension_list=false` ile 503 döner (fail-closed). Yaşam döngüsü kaydının yeri (`/var/lib/qit-admin/account_lifecycle.jsonl` öneridir) ve saklama süresi sahip kararıdır (`docs/reports/K2_ACCOUNT_LIFECYCLE.md` [KARAR-1]).
 
 `QIT_IDENTITY_MODE=proxy` açıkken `/v1/*` istekleri yalnız Unix soketinden ve geçerli tek bir `X-QIT-User` başlığıyla kabul edilir (fail-closed): TCP bağlantısı `401 IDENTITY_UNTRUSTED_CONNECTION`, başlık yok/boş `401 IDENTITY_REQUIRED`, geçersiz veya çift başlık `400 IDENTITY_INVALID`, tanınmayan mod değeri `500 IDENTITY_CONFIG_INVALID`. v2 oturum kaydının sahibi `sha256(kullanıcı + "\0" + oturum)` olur; kullanıcı başına en çok **2**, örnek başına toplam **8** aktif kayıt tutulur (aşımda `413 SNAPSHOT_USER_CAPACITY` / `SNAPSHOT_CAPACITY`). Oturum çerezi sunucu imzalıdır (HMAC), `max_age=1800`, `Secure`, `HttpOnly`, `SameSite=Strict`.
 
@@ -423,8 +438,29 @@ sudo nginx -t && sudo nginx -s reload
 - İptal edilen kullanıcının bir sonraki isteği Nginx'te `401 Unauthorized` ile reddedilir.
 - **QIT servisi yeniden başlatılmaz.** Kullanıcının bellekteki oturum kayıtlarına artık kimse erişemez (sahip kullanıcı + oturumdur) ve en geç **1800 sn** (oturum TTL'i) içinde düşer. Yeniden başlatma diğer kullanıcıların açık oturumlarını da silerdi.
 - **Kullanıcı adı yeniden kullanılmaz.** Aynı ad yeni bir kişiye verilmez; yeni kişiye yeni ad açılır. (Gerekçe: sahip kullanıcı adı + oturumdur; adın yeniden kullanılması eski sahibin hâlâ geçerli bir oturum çereziyle aynı tarayıcıda karışma riskini açık bırakır.)
-- İptal; tarih, iptal eden ve kullanıcı adıyla hesap yaşam döngüsü kaydına yazılır.
+- İptal; tarih, iptal eden ve kullanıcı adıyla hesap yaşam döngüsü kaydına yazılır: `sudo qit-account record revoke pilot_user3 --by <yönetici> [--ref <issue/talep>]`.
 - Parola sızıntısı şüphesinde aynı prosedür uygulanır ve kişiye yeni adla yeni hesap açılır.
+
+### 7.1 Askıya Alma (geri dönüşlü, K2 #366)
+
+Askı, adı ve htpasswd satırını korur; kullanıcı nginx'te kimliklenir ama uygulama tüm `/v1` isteklerini **çözücüye ve kuyruğa ulaşmadan** `403 ACCOUNT_SUSPENDED` ile reddeder. Servis yeniden başlatılmaz.
+
+```bash
+sudo qit-account suspend pilot_user3 --by <yönetici> --ref '#366'   # askıya al
+sudo qit-account list                                               # askıdakiler
+sudo qit-account resume pilot_user3 --by <yönetici>                 # askıyı kaldır
+```
+
+- Araç `/etc/qit/suspended_users` dosyasını atomik olarak (geçici dosya + `mv`) değiştirir ve olayı yaşam döngüsü kaydına yazar; dosyayı elle düzenlemeyin.
+- Her örnek listeyi bir sonraki `/v1` isteğinde okur. Listeye giren kullanıcının o örnekteki bellek kayıtları o anda silinir; hiç istek almayan örnekte kayıtlar en geç 1800 sn'de düşer (kimse erişemez).
+- Askı kaldırılınca kullanıcı boş bir oturumla başlar; eski kayıtlar geri gelmez.
+- Askı WireGuard eşini kapatmaz; tünel açık kalır (`[KARAR-4]`). Askı süresi ve kimin askıya alacağı sahip kararıdır (`[KARAR-2]`).
+- Askı listesi `qit-release` yapılandırma geçmişine bilerek alınmaz: eski bir kopyayı geri yüklemek askıyı kaldırırdı.
+- Olay günlüğünde reddedilen istek `account_rejected` olayıdır (yalnız `user_hash`).
+
+### 7.2 Çıkış
+
+`POST /v1/business/production/logout` bu tarayıcı oturumunun sunucu kaydını ve `qit_production_v2` çerezini siler; kullanıcının başka tarayıcıdaki oturumu etkilenmez. nginx Basic Auth kimliği tarayıcıda kalır: sonraki istek yeniden kimliklenir ve boş bir oturum alır. Arayüzde çıkış düğmesi yoktur (`[KARAR-3]`).
 
 ---
 
@@ -711,7 +747,7 @@ Karar sonrası: `QIT_ALERT_COMMAND` (mutlak yollu program; argümanlar `<önem> 
 **Süre bütçesi.** `QIT_ALERT_TIMEOUT` (15 sn) bir alarmın **tüm** kanalları için toplamdır (komut ve webhook bu süreyi paylaşır). Sağlık denetimi ayrıca toplam çalışmayı `QIT_HC_DEADLINE` (40 sn; birimin `TimeoutStartSec=50` değerinin altında) ile sınırlar: kalan süre 3 sn'nin altına inince sonraki alarmlar kanala gitmez, yalnız journal'a yazılır ve çıkış kodu 1 olur (`kanal teslimi atlanan: N` satırı). Böylece askıdaki bir kanal çalışmayı öldürüp durum dosyasının yazılmasını engelleyemez; atlanan alarmlar yalnız journal'da görünür ve kanala yeniden iletilmez. Bu, kanal seçilince (#364 soru 1) K4 provasında yeniden ölçülmelidir.
 
 ### 11.4 `/ready`, iki örnek (HA) ve LLM
-Her örnek kendi `/ready`'sini verir (süreç içi durum); nginx'e değil, örneğin Unix soketine sorulur: `curl --unix-socket /run/qit/a/qit.sock http://localhost/ready` (`b` için `/run/qit/b/qit.sock`). Gövde (kimliksiz alanlar): `status` (`ready`, `degraded`, `not_ready`), `saturated`, `checks` (`solver_config`, `solver_spawn`, `memory`, `disk`: boolean) ve `llm` (`disabled`, `ok`, `degraded`). `not_ready` HTTP 503'tür; diğerleri 200.
+Her örnek kendi `/ready`'sini verir (süreç içi durum); nginx'e değil, örneğin Unix soketine sorulur: `curl --unix-socket /run/qit/a/qit.sock http://localhost/ready` (`b` için `/run/qit/b/qit.sock`). Gövde (kimliksiz alanlar): `status` (`ready`, `degraded`, `not_ready`), `saturated`, `checks` (`solver_config`, `solver_spawn`, `memory`, `disk`; kimlik modu `proxy` iken ayrıca `log_hash_key` ve, askı listesi tanımlıysa, `suspension_list`: boolean; biri `false` ise `not_ready`) ve `llm` (`disabled`, `ok`, `degraded`). `not_ready` HTTP 503'tür; diğerleri 200.
 
 - **Yönlendirme.** nginx açık kaynak sürümünde etkin sağlık denetimi yoktur: `upstream` pasif çalışır (`max_fails=1 fail_timeout=10s`, `proxy_next_upstream error timeout`), yani yalnız bağlantı hatası ve zaman aşımında örneği atlar. `/ready`'nin `not_ready` (503) sonucu nginx yönlendirmesini **değiştirmez**; alarm ve elle müdahale içindir. Dış bir yük dengeleyici eklenirse `/ready` onun denetim hedefi olarak kullanılabilir (200 = trafik al; `degraded` hâlâ 200'dür, çıkarma ölçütü sahip kararıdır); bu **sahip kararı bekliyor** (HA modeli, #364 HA maddesi).
 - **Küme alarmları.** Hizmet veren örnek = `/health` 200 ve `/ready` 200 ile `not_ready` değil (`degraded` ve `saturated` hizmet verir). Hiçbir örnek hizmet vermiyorsa `ha.down` (critical) hemen; bir kısmı vermiyorsa `QIT_HC_HA_PARTIAL_MINUTES` dakika sonra `ha.partial` (warning: hizmet sürer, kalan örnek tüm yükü taşır). Sıralı sürüm geçişinde (Bölüm 9.1) örnek başına yeniden başlatma bu eşiğin altında kalır; geçiş uzarsa uyarı beklenen davranıştır. Örnek alarmları (`health.*`, `ready.*`, `unit.*`) ayrıca sürer.
@@ -742,6 +778,8 @@ Pilotta kalıcı uygulama verisi yoktur: v2 oturumları ve onaylar bellektedir v
 | `/etc/logrotate.d/qit-nginx`, `/etc/systemd/journald.conf.d/qit.conf`, etkinse `/etc/rsyslog.d/60-qit-forward.conf` veya `/etc/systemd/journal-upload.conf.d/qit.conf` | |
 | `/opt/qit/current/RELEASE`, `/opt/qit/current/pip-freeze.txt`, `/opt/qit/previous/RELEASE`, `/opt/qit/previous/pip-freeze.txt`, `/opt/qit/ACTIVATIONS` | Sürüm kimliği ve tam paket listesi. Kabul edilirse `requirements.lock` da (#364 soru 4) |
 | `/etc/qit/history/` | Yapılandırma geçmişi |
+| `/etc/qit/suspended_users` | Askı listesi (#366); `/etc/qit` arşiviyle gelir. Geri yüklemede güncel listeyle karşılaştırılır: eski liste askıdaki kullanıcıyı açabilir |
+| `/var/lib/qit-admin/account_lifecycle.jsonl` | Hesap yaşam döngüsü kaydı (#366; kişisel veri: kullanıcı ve yönetici adları); şifreli yedek. Yeri ve saklama süresi `[KARAR-1]` |
 | `/usr/local/sbin/qit-release`, `/usr/local/lib/qit/` | İşletim araçları (depodaki SHA'dan da yeniden kurulabilir) |
 
 Yedeklenmeyenler: sürüm dizinleri ve venv'ler (SHA ve `pip-freeze.txt` ile yeniden kurulur: `pip-freeze.txt` kaynak dizine kopyalanıp `qit-release install --requirements pip-freeze.txt` ile aynı paketler kurulur), journald ve nginx günlükleri (saklama politikasına tabi; K4 ham günlükleri D14 kararına göre arşivlenir), `/run` altındaki soketler.
@@ -757,7 +795,7 @@ sudo tar --ignore-failed-read -czf /root/qit-config-$(date -u +%Y%m%dT%H%M%SZ).t
   /etc/wireguard/wg0.conf /etc/nftables.conf /etc/nftables.d/qit-wireguard.conf \
   /etc/systemd/system/nginx.service.d/qit-wireguard.conf \
   /opt/qit/current/RELEASE /opt/qit/current/pip-freeze.txt /opt/qit/ACTIVATIONS \
-  /usr/local/sbin/qit-release /usr/local/lib/qit
+  /usr/local/sbin/qit-release /usr/local/sbin/qit-account /usr/local/lib/qit /var/lib/qit-admin
 sudo chmod 600 /root/qit-config-*.tar.gz
 ```
 

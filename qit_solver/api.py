@@ -40,8 +40,10 @@ from qit_solver.decision import solve_and_analyze, compare_solvers, scenario
 from qit_solver.http_execution import (execute, ExecutionConfig, ExecutionFailure, QueueTicket, SolverCapacity, admission,
                                        capacity_snapshot, probe_worker_launch, queue_snapshot)
 from qit_solver.observability import (
-    REQUEST_ID_HEADER, configure_event_logging, readiness, record_interpret, solve_event, valid_request_id,
+    REQUEST_ID_HEADER, configure_event_logging, emit_event, log_hash_key_configured, readiness, record_interpret,
+    solve_event, user_hash, valid_request_id,
 )
+from qit_solver.account_suspension import SuspensionConfigError, suspensions as account_suspensions
 from qit_solver.business.workforce import WorkforceInputError, build_workforce_model
 from qit_solver.business.import_files import ImportError as WorkforceImportError, MAX_FILE_BYTES, import_workforce, template_bytes
 from qit_solver.business.production_import import import_production, template_bytes as production_template_bytes
@@ -508,8 +510,51 @@ def _identity_problem(scope: dict) -> tuple[str, str, int] | None:
     user = values[0].decode("latin-1")
     if not _IDENTITY_PATTERN.fullmatch(user):
         return "IDENTITY_INVALID", "Kullanıcı kimliği geçersiz.", 400
+    suspension = _suspension_problem(scope, user)
+    if suspension is not None:
+        return suspension
     scope.setdefault("state", {})[_IDENTITY_STATE_KEY] = user
     return None
+
+
+def _purge_suspended(users: frozenset[str]) -> None:
+    """Askı listesine yeni giren kullanıcıların bu örnekteki bellek kayıtlarını siler (K2, #366)."""
+    for user in users:
+        v2_store.purge_user(user)
+
+
+account_suspensions.on_added = _purge_suspended
+
+
+def _suspension_problem(scope: dict, user: str) -> tuple[str, str, int] | None:
+    """Askıdaki kullanıcıyı tüm /v1 uçlarında, kuyruğa ve çözücüye ulaşmadan reddeder (K2, #366).
+
+    Liste tanımlı ama okunamıyorsa fail-closed: hiçbir /v1 isteği kabul edilmez. Günlüğe kullanıcı adı yazılmaz.
+    """
+    try:
+        suspended = account_suspensions.load()
+    except SuspensionConfigError as exc:
+        logger.error("Suspended users list unusable (%s); rejecting /v1 requests (fail-closed).", exc)
+        return "SUSPENSION_CONFIG_INVALID", "Hesap askı listesi yapılandırması geçersiz.", 500
+    if suspended is None or user not in suspended:
+        return None
+    emit_event("account_rejected", reason="suspended", request_id=_scope_request_id(scope), user_hash=user_hash(user))
+    return "ACCOUNT_SUSPENDED", "Hesap askıya alınmış.", 403
+
+
+def _identity_config_checks() -> dict[str, bool]:
+    """/ready için kimlik yapılandırma denetimleri; kimlik modu kapalıyken boş (yanıt şekli değişmez).
+
+    ``proxy`` modunda olay günlüğündeki kullanıcı karması anahtarlı olmalıdır (``log_hash_key``); askı listesi
+    tanımlıysa okunabilir olmalıdır (``suspension_list``). Biri ``False`` ise örnek ``not_ready`` olur.
+    """
+    if _identity_mode() != "proxy":
+        return {}
+    checks = {"log_hash_key": log_hash_key_configured()}
+    suspension = account_suspensions.healthy()
+    if suspension is not None:
+        checks["suspension_list"] = suspension
+    return checks
 
 
 def _request_user(request: Request) -> str | None:
@@ -969,7 +1014,8 @@ async def ready() -> JSONResponse:
     Her örnek yalnız kendi durumunu bildirir (iki örnekli HA'da örnek başına).
     """
     code, body = await readiness(probe=probe_worker_launch, capacity_snapshot=capacity_snapshot,
-                                queue_snapshot=queue_snapshot, llm_providers=configured_llm_providers)
+                                queue_snapshot=queue_snapshot, llm_providers=configured_llm_providers,
+                                config_checks=_identity_config_checks)
     return JSONResponse(body, status_code=code, headers={"Cache-Control": "no-store"})
 
 
@@ -1348,6 +1394,27 @@ async def production_v2_preview(request: Request) -> JSONResponse:
     except SnapshotError as exc:
         return _v2_error(exc.code, {'file': 'yükleme', 'row': None, 'column': None,
                                     'code': exc.code, 'message': exc.code}, exc.status)
+
+
+@app.post('/v1/business/production/logout')
+async def production_v2_logout(request: Request) -> JSONResponse:
+    """Çıkış (K2, #366): bu tarayıcı oturumunun sunucu kaydını siler ve v2 oturum çerezini siler.
+
+    Yalnız bu oturum etkilenir; kullanıcının başka tarayıcıdaki oturumu ve başka kullanıcılar etkilenmez.
+    nginx Basic Auth kimliği tarayıcıda kalır: sonraki istek yeniden kimliklenir ve yeni, boş bir oturum alır.
+    Çerezsiz veya geçersiz çerezle çağrı da başarılıdır (idempotent).
+    """
+    _v2_origin(request)
+    session = _v2_session(request)
+    removed = v2_store.purge_session(session) if session else False
+    user = _request_user(request)
+    if user is not None:
+        emit_event('account_logout', request_id=_scope_request_id(request.scope), user_hash=user_hash(user),
+                   had_session=bool(removed))
+    response = JSONResponse({'logged_out': True}, headers={'Cache-Control': 'no-store'})
+    response.delete_cookie(_V2_COOKIE, path=_V2_COOKIE_PATH, secure=_cookie_secure(request), httponly=True,
+                           samesite='strict')
+    return response
 
 
 @app.post('/v1/business/production/invalidate')
