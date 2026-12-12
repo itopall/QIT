@@ -3,7 +3,7 @@
 - **Issue:** #380 (iş değeri ölçümü). Bu çalışma #380'in **gerçek veri protokolü değildir** ve onun mührünün yerine geçmez; o protokol pilot şirket bulunduğunda ayrıca yazılır ve mühürlenir.
 - **Tarih:** 2026-12-12
 - **Taban:** `origin/main` `cbc7f1a` (PR #428 merge commit'i). Sınanan çözücü kodu bu SHA'daki `qit_solver/scheduling.py` (`solve_scheduling_cp_sat`, amaç `min_tardy_jobs`, PR #382) ve `qit_solver/dispatching.py` (`solve_scheduling_edd`, `solve_scheduling_spt`, PR #386) dosyalarıdır. Bu çalışma `qit_solver/` altında hiçbir dosyayı değiştirmez.
-- **Durum:** `PREREGISTERED / NOT_RUN`. Bu belge, üreteç, koşucu ve analiz betikleri yazılmadan ve sayılan ilk koşudan önce commit'lenmiştir. Koşucunun commit SHA'sı sonuç raporuna yazılır.
+- **Durum:** `PREREGISTERED / EXECUTED`. Koşu 2026-12-12'de koşucu commit'i `ff0effb` ile yapıldı; sonuç ve iddia denetimi `docs/reports/380_SYNTHETIC_ON_TIME_BENCHMARK_RESULT.md`. Ön kayıt commit'i `86ef462`; koşudan sonra bu belgede yalnız bu durum satırı değişti. Bu belge, üreteç, koşucu ve analiz betikleri yazılmadan ve sayılan ilk koşudan önce commit'lenmiştir. Koşucunun commit SHA'sı sonuç raporuna yazılır.
 - **Yürütücü:** Claude (yürütücü oturum). Onay, inceleme ve merge koordinatör oturumunda ve insan operatördedir.
 - **Dayanak kararlar (proje sahibi, 4 Aralık 2026, #380):** birincil ölçüt zamanında teslim oranı; fiili plan yoksa taban EDD/SPT; çözücü amacı `min_tardy_jobs`.
 
