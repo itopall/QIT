@@ -4,7 +4,7 @@
 - **Tarih:** 2026-12-12
 - **Önceki koşu (R1):** `docs/reports/380_SYNTHETIC_ON_TIME_BENCHMARK_PROTOCOL.md` ve `..._RESULT.md` (PR #429). R1'in `NOT_SUPPORTED` sonucu, kanıt dosyaları ve raporu **değişmez**; bu belge onlara geriye dönük hiçbir şey eklemez.
 - **Durum:** `PREREGISTERED / NOT_RUN`. §0'daki K1–K4 kararları 2026-12-12'de onaylandı; K5 (çalıştırma) ve §8'deki diğer ön koşullar sağlanmadan koşu başlamaz.
-- **Sınanacak çözücü:** PR #431'in (`fix/430-cp-sat-dispatching-warm-start-hint`) `main`'e girdiği sürüm. Bu belge yazılırken #429 ve #431 açıktır; sınanan commit SHA'sı ve `qit_solver/scheduling.py` ile `qit_solver/dispatching.py` dosyalarının SHA-256 değerleri koşucu tarafından manifeste yazılır ve sonuç raporuna işlenir.
+- **Sınanacak çözücü:** PR #431'in (`fix/430-cp-sat-dispatching-warm-start-hint`) `main`'e girdiği sürüm. Bu belge yazılırken #429 ve #431 açıktı; ikisi de 2026-12-12'de `main`'e girdi (#431 → `7a7ff7c`, #429 → `8f1e132`) ve bu dal `origin/main` `8f1e132` ile güncellendi. Sınanan commit SHA'sı ve `qit_solver/scheduling.py` ile `qit_solver/dispatching.py` dosyalarının SHA-256 değerleri koşucu tarafından manifeste yazılır ve sonuç raporuna işlenir.
 - **Yürütücü:** Claude (yürütücü oturum). Onay, inceleme ve merge koordinatör oturumunda ve insan operatördedir.
 
 ---
@@ -145,9 +145,9 @@ Bunlar ortalama ve düzeltilmemiş %95 bootstrap aralığıyla **betimleyici** o
 1. Bu belge commit'lenir.
 2. İkinci koşunun koşucusu ve analizi yazılır, birim testleriyle commit'lenir (R1 koşucusu ve analizi değişmez).
 3. **Ön koşullar (hepsi sağlanmadan koşu başlamaz):**
-   - PR #429 (üreteç ve R1 kanıtı) ve PR #431 (sıcak başlangıç) `main`'de; bu dal ikisini de içerecek biçimde güncel.
+   - PR #429 (üreteç ve R1 kanıtı) ve PR #431 (sıcak başlangıç) `main`'de; bu dal ikisini de içerecek biçimde güncel. **Sağlandı (2026-12-12, `origin/main` `8f1e132`).**
    - §0'daki K1–K4 kararları proje sahibince onaylı ve bu belgeye işli. **Sağlandı (2026-12-12).**
-   - Koşucunun başlangıç denetimi geçer: bir geliştirme örneğinde sıcak kol `warm_start.status == "APPLIED"` ve ipucu tam; soğuk kol `NOT_APPLIED / DISABLED` verir. Böylece düzeltmesiz bir çözücüyle yanlışlıkla koşu yapılamaz.
+   - Koşucunun başlangıç denetimi geçer (güncel dalda geliştirme tohumlarıyla 2026-12-12'de geçti; sayılan koşunun başında yeniden çalışır): bir geliştirme örneğinde sıcak kol `warm_start.status == "APPLIED"` ve ipucu tam; soğuk kol `NOT_APPLIED / DISABLED` verir. Böylece düzeltmesiz bir çözücüyle yanlışlıkla koşu yapılamaz.
    - K5: çalıştırma için ayrı ve açık onay.
 4. Sayılan koşu: 360 örnek, `flock` altında, arka planda. Ham çıktı `reports/380_synthetic_on_time_r2/` altına yazılır.
 5. Analiz ve sonuç raporu: `docs/reports/380_SYNTHETIC_ON_TIME_BENCHMARK_R2_RESULT.md`; her ön kayıtlı ölçüt, 1440 kol koşusunun durumu, sapma kaydı, ham dosyaların SHA-256 değerleri ve iddia denetimi.
