@@ -3,7 +3,7 @@
 - **Issue:** #380 (iş değeri ölçümü), #430 (CP-SAT'ın hazırlık süreli örneklerdeki zayıflığı). Bu çalışma #380'in **gerçek veri protokolü değildir** ve onun mührünün yerine geçmez.
 - **Tarih:** 2026-12-12
 - **Önceki koşu (R1):** `docs/reports/380_SYNTHETIC_ON_TIME_BENCHMARK_PROTOCOL.md` ve `..._RESULT.md` (PR #429). R1'in `NOT_SUPPORTED` sonucu, kanıt dosyaları ve raporu **değişmez**; bu belge onlara geriye dönük hiçbir şey eklemez.
-- **Durum:** `PREREGISTERED / NOT_RUN`. §0'daki K1–K4 kararları ve K5 (çalıştırma) 2026-12-12'de onaylandı; §8'deki ön koşullar sağlandı. Koşu bu commit'ten sonra başlar; sonuç raporu yazılınca bu satır güncellenir.
+- **Durum:** `PREREGISTERED / EXECUTED`. Koşu 2026-12-12'de commit `753c1b0` üzerinde yapıldı; sonuç ve iddia denetimi: `docs/reports/380_SYNTHETIC_ON_TIME_BENCHMARK_R2_RESULT.md`. Bu satır dışında belge koşudan sonra değişmedi.
 - **Sınanacak çözücü:** PR #431'in (`fix/430-cp-sat-dispatching-warm-start-hint`) `main`'e girdiği sürüm. Bu belge yazılırken #429 ve #431 açıktı; ikisi de 2026-12-12'de `main`'e girdi (#431 → `7a7ff7c`, #429 → `8f1e132`) ve bu dal `origin/main` `8f1e132` ile güncellendi. Sınanan commit SHA'sı ve `qit_solver/scheduling.py` ile `qit_solver/dispatching.py` dosyalarının SHA-256 değerleri koşucu tarafından manifeste yazılır ve sonuç raporuna işlenir.
 - **Yürütücü:** Claude (yürütücü oturum). Onay, inceleme ve merge koordinatör oturumunda ve insan operatördedir.
 
