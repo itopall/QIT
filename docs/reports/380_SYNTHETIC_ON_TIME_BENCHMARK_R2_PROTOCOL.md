@@ -3,7 +3,7 @@
 - **Issue:** #380 (iş değeri ölçümü), #430 (CP-SAT'ın hazırlık süreli örneklerdeki zayıflığı). Bu çalışma #380'in **gerçek veri protokolü değildir** ve onun mührünün yerine geçmez.
 - **Tarih:** 2026-12-12
 - **Önceki koşu (R1):** `docs/reports/380_SYNTHETIC_ON_TIME_BENCHMARK_PROTOCOL.md` ve `..._RESULT.md` (PR #429). R1'in `NOT_SUPPORTED` sonucu, kanıt dosyaları ve raporu **değişmez**; bu belge onlara geriye dönük hiçbir şey eklemez.
-- **Durum:** `PREREGISTERED / NOT_RUN`. §0'daki K1–K4 kararları 2026-12-12'de onaylandı; K5 (çalıştırma) ve §8'deki diğer ön koşullar sağlanmadan koşu başlamaz.
+- **Durum:** `PREREGISTERED / NOT_RUN`. §0'daki K1–K4 kararları ve K5 (çalıştırma) 2026-12-12'de onaylandı; §8'deki ön koşullar sağlandı. Koşu bu commit'ten sonra başlar; sonuç raporu yazılınca bu satır güncellenir.
 - **Sınanacak çözücü:** PR #431'in (`fix/430-cp-sat-dispatching-warm-start-hint`) `main`'e girdiği sürüm. Bu belge yazılırken #429 ve #431 açıktı; ikisi de 2026-12-12'de `main`'e girdi (#431 → `7a7ff7c`, #429 → `8f1e132`) ve bu dal `origin/main` `8f1e132` ile güncellendi. Sınanan commit SHA'sı ve `qit_solver/scheduling.py` ile `qit_solver/dispatching.py` dosyalarının SHA-256 değerleri koşucu tarafından manifeste yazılır ve sonuç raporuna işlenir.
 - **Yürütücü:** Claude (yürütücü oturum). Onay, inceleme ve merge koordinatör oturumunda ve insan operatördedir.
 
@@ -13,7 +13,7 @@
 
 Her madde için bir öneri vardır. Kararlar koşudan sonra değiştirilemez.
 
-**Onay:** Proje sahibi 2026-12-12'de sohbette K1–K4 önerilerinin tamamını olduğu gibi kabul etti ("Önerileri onayla"). Bu kararlar bundan sonra değiştirilemez. K5 (çalıştırma) bu onayın kapsamında değildir ve ayrı onay bekler. Onay, bu belgenin ilk commit'inden (`3d85f42`) ve koşucunun commit'inden (`990dba7`) sonra, sayılan koşudan önce işlenmiştir; onayla birlikte belgede yalnız durum satırı, bu paragraf, tablonun "Durum" sütunu ve §8'deki onay maddesi değişti.
+**Onay:** Proje sahibi 2026-12-12'de sohbette K1–K4 önerilerinin tamamını olduğu gibi kabul etti ("Önerileri onayla"). Bu kararlar bundan sonra değiştirilemez. K5 (çalıştırma) bu onayın kapsamında değildi; proje sahibi K5'i aynı gün, ön koşullar sağlandıktan sonra ayrıca onayladı ("Koşuyu başlat"). Onay, bu belgenin ilk commit'inden (`3d85f42`) ve koşucunun commit'inden (`990dba7`) sonra, sayılan koşudan önce işlenmiştir; onayla birlikte belgede yalnız durum satırı, bu paragraf, tablonun "Durum" sütunu ve §8'deki onay maddesi değişti.
 
 | # | Karar | Öneri | Değerlendirilen seçenekler | Durum |
 |---|---|---|---|---|
@@ -21,7 +21,7 @@ Her madde için bir öneri vardır. Kararlar koşudan sonra değiştirilemez.
 | K2 | Örnek kümesi | **Yeni tohumlar `k = 11..20`**, aynı üreteç ve ızgara | (a) 11–20 · (b) 1–10 yeniden (önerilmez: teşhis ve düzeltme bu örnekler görülerek yapıldı) | onaylandı |
 | K3 | Soğuk kol (`warm_start=false`) | **Eklenir**, doğrulayıcı üçüncü karşılaştırma olarak (§5) | (a) ekle: düzeltmenin etkisi aynı örneklerde eşleştirilmiş ölçülür, koşu süresi iki katına çıkar · (b) ekleme | onaylandı |
 | K4 | Pratik eşik | **5 yüzde puanı** (R1 ile aynı yer tutucu) | (a) 5 puan · (b) başka bir değer | onaylandı |
-| K5 | Çalıştırma | **Ayrı ve açık onay** (§8) | — | bekliyor |
+| K5 | Çalıştırma | **Ayrı ve açık onay** (§8) | — | onaylandı |
 
 ## 1. İddialar
 
@@ -148,7 +148,7 @@ Bunlar ortalama ve düzeltilmemiş %95 bootstrap aralığıyla **betimleyici** o
    - PR #429 (üreteç ve R1 kanıtı) ve PR #431 (sıcak başlangıç) `main`'de; bu dal ikisini de içerecek biçimde güncel. **Sağlandı (2026-12-12, `origin/main` `8f1e132`).**
    - §0'daki K1–K4 kararları proje sahibince onaylı ve bu belgeye işli. **Sağlandı (2026-12-12).**
    - Koşucunun başlangıç denetimi geçer (güncel dalda geliştirme tohumlarıyla 2026-12-12'de geçti; sayılan koşunun başında yeniden çalışır): bir geliştirme örneğinde sıcak kol `warm_start.status == "APPLIED"` ve ipucu tam; soğuk kol `NOT_APPLIED / DISABLED` verir. Böylece düzeltmesiz bir çözücüyle yanlışlıkla koşu yapılamaz.
-   - K5: çalıştırma için ayrı ve açık onay.
+   - K5: çalıştırma için ayrı ve açık onay. **Sağlandı (2026-12-12).**
 4. Sayılan koşu: 360 örnek, `flock` altında, arka planda. Ham çıktı `reports/380_synthetic_on_time_r2/` altına yazılır.
 5. Analiz ve sonuç raporu: `docs/reports/380_SYNTHETIC_ON_TIME_BENCHMARK_R2_RESULT.md`; her ön kayıtlı ölçüt, 1440 kol koşusunun durumu, sapma kaydı, ham dosyaların SHA-256 değerleri ve iddia denetimi.
 6. Taslak PR (`Refs #380`, `Refs #430`). Ready, CI ve merge koordinatör oturumunda ve insan operatördedir.
