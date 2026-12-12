@@ -1361,6 +1361,31 @@ def solve_scheduling_heuristic(p: SchedulingProblem) -> SchedulingCandidate:
                                 "machine_evaluations": evaluations, "budget": sum(len(p.eligible(j)) for j in p.jobs)})
 
 
+def _best_dispatching_plan(p: SchedulingProblem, objective: str) -> Tuple[Optional["SchedulingCandidate"], Dict[str, str]]:
+    """Better of the EDD and SPT dispatching plans on ``objective`` (ties: EDD), for the CP-SAT warm start.
+
+    A rule that cannot run (EDD without due dates, a job that fits nowhere) is skipped and its reason
+    is returned; the caller records it instead of failing the solve.
+    """
+    from qit_solver.dispatching import DISPATCHING_RULES, solve_scheduling_dispatching
+
+    best: Optional[SchedulingCandidate] = None
+    best_key: Optional[Tuple[Any, ...]] = None
+    errors: Dict[str, str] = {}
+    for rule in DISPATCHING_RULES:
+        try:
+            candidate = solve_scheduling_dispatching(p, rule, objective)
+        except (ProblemValidationError, SolverExecutionError) as exc:
+            errors[rule] = str(exc)[:200]
+            continue
+        key: Tuple[Any, ...] = (candidate.reported_objective,)
+        if objective == "min_tardy_jobs":
+            key = (candidate.reported_objective, candidate.metadata["total_tardiness"])
+        if best_key is None or key < best_key:
+            best, best_key = candidate, key
+    return best, errors
+
+
 def solve_scheduling_cp_sat(
     p: SchedulingProblem,
     config: Optional[Dict[str, Any]] = None,
@@ -1422,10 +1447,17 @@ def solve_scheduling_cp_sat(
             f"Invalid CP-SAT num_workers: {num_workers_raw!r}. Must be an integer >= 1."
         )
 
+    warm_start_raw = cfg.get("warm_start", True)
+    if not isinstance(warm_start_raw, bool):
+        raise SolverExecutionError(f"Invalid CP-SAT warm_start: {warm_start_raw!r}. Must be a boolean.")
+
     model = cp_model.CpModel()
     time_scale = 1
     weight_scale = 1
     ops = p.get_operations()
+    # Dispatching warm start (#430): filled by the model branch that supports it.
+    warm_start_info: Dict[str, Any] = {"status": "NOT_APPLIED", "reason": "DISABLED"}
+    complete_hint_vars: List[Any] = []
     # Filled by the due-date objectives; min_tardy_jobs uses both for its two lexicographic stages.
     tardiness_vars: Dict[str, Any] = {}
     late_vars: Dict[str, Any] = {}
@@ -1695,6 +1727,14 @@ def solve_scheduling_cp_sat(
         global_op_ends = {}
         job_completion_vars = {}
         machine_intervals = {m: [] for m in p.machines}
+        # Kept only to build a complete warm-start hint (#430).
+        empty_vars: Dict[str, Any] = {}
+        first_vars: Dict[Tuple[str, str], Any] = {}
+        last_vars: Dict[Tuple[str, str], Any] = {}
+        succ_vars: Dict[Tuple[str, str, str], Any] = {}
+        diff_vars: Dict[str, Any] = {}
+        makespan_var = None
+        zero_const = None
 
         for op in ops:
             op_id = op.operation_id
@@ -1742,6 +1782,7 @@ def solve_scheduling_cp_sat(
                 K = len(cand_ops)
                 arcs = []
                 empty_m = model.NewBoolVar(f"empty_{m}")
+                empty_vars[m] = empty_m
                 model.Add(sum(assigned[op.operation_id, m] for op in cand_ops) == 0).OnlyEnforceIf(empty_m)
                 model.Add(sum(assigned[op.operation_id, m] for op in cand_ops) >= 1).OnlyEnforceIf(empty_m.Not())
                 arcs.append((0, 0, empty_m))
@@ -1751,18 +1792,21 @@ def solve_scheduling_cp_sat(
                     fam_i = p.get_family(op_i.operation_id)
 
                     b_0_i = model.NewBoolVar(f"first_{op_i.operation_id}_{m}")
+                    first_vars[op_i.operation_id, m] = b_0_i
                     arcs.append((0, idx_i, b_0_i))
                     init_s = scaled_times[p.get_initial_setup(m, fam_i)]
                     if init_s > 0:
                         model.Add(job_start_vars[op_i.operation_id, m] >= init_s).OnlyEnforceIf(b_0_i)
 
                     b_i_0 = model.NewBoolVar(f"last_{op_i.operation_id}_{m}")
+                    last_vars[op_i.operation_id, m] = b_i_0
                     arcs.append((idx_i, 0, b_i_0))
 
                     for idx_j, op_j in enumerate(cand_ops, 1):
                         if idx_i != idx_j:
                             fam_j = p.get_family(op_j.operation_id)
                             b_i_j = model.NewBoolVar(f"succ_{op_i.operation_id}_{op_j.operation_id}_{m}")
+                            succ_vars[op_i.operation_id, op_j.operation_id, m] = b_i_j
                             arcs.append((idx_i, idx_j, b_i_j))
                             s_val = scaled_times[p.get_setup_time(m, fam_i, fam_j)]
                             model.Add(job_start_vars[op_j.operation_id, m] >= job_end_vars[op_i.operation_id, m] + s_val).OnlyEnforceIf(b_i_j)
@@ -1794,6 +1838,7 @@ def solve_scheduling_cp_sat(
             for j in p.jobs:
                 d_j = scaled_times[p.due_dates[j]]
                 diff_var = model.NewIntVar(-upper_bound, upper_bound, f"diff_{j}")
+                diff_vars[j] = diff_var
                 model.Add(diff_var == job_completion_vars[j] - d_j)
                 t_var = model.NewIntVar(0, upper_bound, f"tardiness_{j}")
                 model.AddMaxEquality(t_var, [diff_var, zero_const])
@@ -1809,6 +1854,87 @@ def solve_scheduling_cp_sat(
                 model.Minimize(sum(late_vars.values()))
             else:
                 model.Minimize(sum(tardiness_terms))
+
+        # Warm start (#430): the better EDD/SPT plan becomes a complete solution hint, so the first
+        # incumbent is never worse than the dispatching rules. Single-worker search otherwise starts
+        # from a plan where every job is late and improves one job at a time. The hint must cover
+        # every variable: CP-SAT does not complete a partial hint on large setup models in time.
+        if not warm_start_raw:
+            pass
+        elif p.has_multi_operations():
+            warm_start_info = {"status": "NOT_APPLIED", "reason": "MULTI_OPERATION"}
+        else:
+            plan, rule_errors = _best_dispatching_plan(p, eff_obj)
+            if plan is None:
+                warm_start_info = {"status": "NOT_APPLIED", "reason": "NO_DISPATCHING_PLAN", "rule_errors": rule_errors}
+            else:
+                hint: Dict[int, Tuple[Any, int]] = {}
+
+                def put(var: Any, value: int) -> None:
+                    hint[var.Index()] = (var, int(value))
+
+                sequences: Dict[str, List[str]] = {m: [] for m in p.machines}
+                for sj in plan.scheduled_jobs:  # dispatch order is the per-machine sequence
+                    sequences[sj.machine_id].append(sj.job_id)
+                completion: Dict[str, int] = {}
+                for m in p.machines:
+                    clock = 0
+                    prev = None
+                    for j in sequences[m]:
+                        setup_scaled = 0
+                        if p.has_setup_times():  # scaled_times holds setup values only for setup problems
+                            fam = p.get_family(j)
+                            setup = p.get_initial_setup(m, fam) if prev is None else p.get_setup_time(m, p.get_family(prev), fam)
+                            setup_scaled = scaled_times[setup]
+                        # Recomputed in scaled integers: no float rounding between the plan and the model.
+                        start = max(clock + setup_scaled, scaled_release[j])
+                        clock = start + scaled_durations[j][m]
+                        completion[j] = clock
+                        put(job_start_vars[j, m], start)
+                        put(job_end_vars[j, m], clock)
+                        put(global_op_starts[j], start)
+                        put(global_op_ends[j], clock)
+                        put(job_completion_vars[j], clock)
+                        prev = j
+                    if m in empty_vars:
+                        put(empty_vars[m], 0 if sequences[m] else 1)
+                chosen = {sj.job_id: sj.machine_id for sj in plan.scheduled_jobs}
+                for (j, m), var in assigned.items():
+                    put(var, 1 if chosen[j] == m else 0)
+                    if chosen[j] != m:  # optional interval that is not used: any in-domain value
+                        put(job_start_vars[j, m], scaled_release[j])
+                        put(job_end_vars[j, m], scaled_release[j] + scaled_durations[j][m])
+                for (j, m), var in first_vars.items():
+                    put(var, 1 if sequences[m] and sequences[m][0] == j else 0)
+                for (j, m), var in last_vars.items():
+                    put(var, 1 if sequences[m] and sequences[m][-1] == j else 0)
+                follows = {(a, b, m) for m in p.machines for a, b in zip(sequences[m], sequences[m][1:])}
+                for key, var in succ_vars.items():
+                    put(var, 1 if key in follows else 0)
+                if makespan_var is not None:
+                    put(makespan_var, max(completion.values()))
+                if zero_const is not None:
+                    put(zero_const, 0)
+                for j, var in diff_vars.items():
+                    late_by = completion[j] - scaled_times[p.due_dates[j]]
+                    put(var, late_by)
+                    put(tardiness_vars[j], max(0, late_by))
+                    if j in late_vars:
+                        put(late_vars[j], 1 if late_by > 0 else 0)
+                for var, value in hint.values():
+                    model.AddHint(var, value)
+                complete_hint_vars = [var for var, _ in hint.values()]
+                warm_start_info = {
+                    "status": "APPLIED",
+                    "rule": plan.metadata["rule"],
+                    "objective_value": plan.reported_objective,
+                    "hinted_variables": len(hint),
+                    "model_variables": len(model.Proto().variables),
+                    "rule_errors": rule_errors,
+                }
+    if warm_start_raw and p.machine_calendars is not None:
+        # The calendar model (window variables) is not covered by #430's diagnosis; left unchanged.
+        warm_start_info = {"status": "NOT_APPLIED", "reason": "MACHINE_CALENDARS"}
 
     def new_solver(limit: float) -> Any:
         s = cp_model.CpSolver()
@@ -1828,8 +1954,10 @@ def solve_scheduling_cp_sat(
         stage1_count = int(round(solver.ObjectiveValue()))
         remaining = time_limit - (time.perf_counter() - t0)
         if remaining > 0.05:
-            hint_vars = (list(assigned.values()) + list(job_start_vars.values()) + list(job_end_vars.values())
-                         + list(job_completion_vars.values()) + list(late_vars.values()) + list(tardiness_vars.values()))
+            hint_vars = complete_hint_vars or (
+                list(assigned.values()) + list(job_start_vars.values()) + list(job_end_vars.values())
+                + list(job_completion_vars.values()) + list(late_vars.values()) + list(tardiness_vars.values()))
+            model.ClearHints()  # the dispatching warm start (#430) must not collide with these hints
             for v in hint_vars:
                 model.AddHint(v, solver.Value(v))
             model.Add(sum(late_vars.values()) <= stage1_count)
@@ -1955,6 +2083,7 @@ def solve_scheduling_cp_sat(
             "integer_weight_scaling_factor": weight_scale,
             "objective_name": eff_obj,
             "reported_makespan": makespan_val,
+            "warm_start": warm_start_info,
         }
         if eff_obj == "min_tardy_jobs":
             metadata.update({
