@@ -497,6 +497,10 @@ sudo qit-account resume pilot_user3 --by <sahip>                 # askıyı kald
 
 `POST /v1/business/production/logout` bu tarayıcı oturumunun sunucu kaydını ve `qit_production_v2` çerezini siler; kullanıcının başka tarayıcıdaki oturumu etkilenmez. nginx Basic Auth kimliği tarayıcıda kalır: sonraki istek yeniden kimliklenir ve boş bir oturum alır. **Arayüzde sağ üstte "Çıkış" düğmesi vardır** ([KARAR-3], sahip kararı 7 Aralık 2026, #366 yorumu 7490429604); alt bilgi, tarayıcının giriş bilgisini bellekte tuttuğunu ve tam çıkış için tarayıcının kapatılması gerektiğini yazar.
 
+### 7.3 Kişisel veri talebi ve karma anahtarı rotasyonu
+
+Erişim/silme/itiraz talebi adımları ve `QIT_LOG_HASH_KEY` rotasyonu `docs/reports/K2_ACCOUNT_LIFECYCLE.md` §7.1 ve §7.2'dedir (öneri; sahip onayı `[KARAR-5]` bekliyor). Günlük satırı tek tek silinmez; saklama süresi (30 gün) dolunca düşer.
+
 ---
 
 ## 8. Hata Loglarının Güvenli İncelenmesi
