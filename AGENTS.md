@@ -67,7 +67,7 @@ Ajanlar, kuantum hesaplama ve Ar-Ge çalışmalarında onaylanmış harici refer
 4. **Lisans ve Bağımlılık Koruma Kuralı:**
    - Lisans durumu doğrulanmamış hiçbir harici kaynak kullanılamaz.
    - Referans depolarındaki kodlar doğrudan QIT üretim çekirdeğine kopyalanamaz veya `requirements.txt` içine doğrudan zorunlu bağımlılık olarak eklenemez.
-   - QIT'in Linux alt-süreç `RLIMIT_AS` 512 MiB sanal bellek tavanı ve hafif yerel mimarisi katı şekilde korunur.
+   - QIT'in Linux alt-süreç `RLIMIT_AS` 1 GiB sanal bellek tavanı (çözücü; sahip kararı #448, 13 Aralık 2026; önceden 512 MiB; içe aktarma alt süreçleri 512 MiB kalır) ve hafif yerel mimarisi katı şekilde korunur.
 5. **Üretim Çizelgeleme Önceliği:** QIT Solver MVP'nin birincil operasyonel odağı klasik paralel makine çizelgelemedir. Kuantum Ar-Ge referansları bu operasyonel önceliği hiçbir şekilde değiştiremez veya gölgeleyemez.
 
 ---

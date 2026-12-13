@@ -35,6 +35,7 @@ INSTANCES = ("a", "b")
 RTO_SECONDS = 30.0
 MAIN_PROCESS_BUDGET_MIB = 512
 IMPORT_CHILDREN = 2  # üretim v2 + p2a içe aktarma, her biri en çok 1 (#361 bellek notu)
+IMPORT_CHILD_MIB = 512  # içe aktarma çocuklarının RLIMIT_AS değeri koda gömülüdür (çözücüden bağımsız)
 
 
 def _unit() -> configparser.ConfigParser:
@@ -122,8 +123,9 @@ def test_memory_budget_is_per_instance_and_matches_env():
     max_active = int(env["QIT_HTTP_SOLVER_MAX_ACTIVE"])
     child_mib = int(env["QIT_HTTP_SOLVER_MEMORY_MB"])
     assert max_active == 2  # örnek başına; iki örnekte toplam 4 (sahip kararı)
-    expected_max = (max_active + IMPORT_CHILDREN) * child_mib + MAIN_PROCESS_BUDGET_MIB
-    assert _mib(service["MemoryMax"]) == expected_max == 2560
+    expected_max = max_active * child_mib + IMPORT_CHILDREN * IMPORT_CHILD_MIB + MAIN_PROCESS_BUDGET_MIB
+    assert child_mib == 1024  # #448 sahip kararı
+    assert _mib(service["MemoryMax"]) == expected_max == 3584
     assert _mib(service["MemoryHigh"]) == expected_max - MAIN_PROCESS_BUDGET_MIB
     assert int(service["TasksMax"]) == 96
     # Önceki tek örnek sertleştirmesi korunur.

@@ -21,7 +21,7 @@ from qit_solver.subprocess_env import child_environment
 class ExecutionConfig:
     timeout_seconds: float = 30.0
     max_timeout_seconds: float = 40.0
-    memory_mb: int = 512
+    memory_mb: int = 1024  # #448: 2 iş parçacıklı CP-SAT sanal adres tepesi ~605 MiB; sahip kararı 1 GiB
     max_active: int = 2
     # #408: örnek başına çözüm kuyruğu. queue_max=0 kuyruğu kapatır (kapasite doluysa anında 503).
     queue_max: int = 5
@@ -31,7 +31,7 @@ class ExecutionConfig:
     def from_environment(cls) -> "ExecutionConfig":
         config = cls(float(os.getenv("QIT_HTTP_SOLVER_TIMEOUT_SECONDS", "30")),
                      float(os.getenv("QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS", "40")),
-                     int(os.getenv("QIT_HTTP_SOLVER_MEMORY_MB", "512")),
+                     int(os.getenv("QIT_HTTP_SOLVER_MEMORY_MB", "1024")),
                      int(os.getenv("QIT_HTTP_SOLVER_MAX_ACTIVE", "2")),
                      int(os.getenv("QIT_HTTP_SOLVER_QUEUE_MAX", "5")),
                      float(os.getenv("QIT_HTTP_SOLVER_QUEUE_WAIT_SECONDS", "60")))

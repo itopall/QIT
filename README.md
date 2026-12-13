@@ -43,7 +43,7 @@ The default wall-clock budget is 30 seconds, measured from subprocess launch
 through result serialization and validation. `QIT_HTTP_SOLVER_TIMEOUT_SECONDS`
 sets it up to `QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS` (default and hard ceiling:
 40 seconds, #412). Clients cannot request a larger budget. The Linux child process
-has a 512 MiB `RLIMIT_AS` address-space limit by default, configured with
+has a 1 GiB `RLIMIT_AS` address-space limit by default (512 MiB before #448; two-thread CP-SAT peaks at ~605 MiB), configured with
 `QIT_HTTP_SOLVER_MEMORY_MB` (minimum 128). Failure to apply isolation fails
 the request. Timeouts and cancellations terminate the entire process group,
 first with SIGTERM and then SIGKILL after a short grace period. A process that

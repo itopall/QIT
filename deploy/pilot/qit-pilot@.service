@@ -97,20 +97,23 @@ SyslogIdentifier=qit-api-%i
 
 # ------------------------------------------------------------------------------
 # Kaynak Sınırları (örnek başına; Solver Alt Süreç Modeli ile Uyumlu)
-# Bütçe formülü (#361 bellek notu): (MAX_ACTIVE + 2 içe aktarma çocuğu) x 512 MiB RLIMIT_AS
-# + 512 MiB ana süreç payı (ölçülen RSS ~123 MiB + bellek içi oturum deposu ve iş parçacıkları).
-# - Örnek başına QIT_HTTP_SOLVER_MAX_ACTIVE=2: (2 + 2) x 512 + 512 = 2560 MiB -> MemoryMax=2560M.
-# - MemoryHigh=2G: ana süreç payı kadar altta; çocuklar tavana yaklaşınca önce geri kazanım
+# Bütçe formülü (#361 bellek notu, #448 ile güncellendi): MAX_ACTIVE x çözücü RLIMIT_AS (1024 MiB)
+# + 2 içe aktarma çocuğu x 512 MiB + 512 MiB ana süreç payı (ölçülen RSS ~123 MiB + bellek içi oturum
+# deposu ve iş parçacıkları). Formül en kötü durum (RLIMIT_AS >= RSS) varsayar; ölçülen çözücü RSS tepesi
+# (VmHWM) <= 496 MiB'dir (docs/reports/448_BAD_ALLOC_MEASUREMENT.md).
+# - Örnek başına QIT_HTTP_SOLVER_MAX_ACTIVE=2: 2 x 1024 + 2 x 512 + 512 = 3584 MiB -> MemoryMax=3584M.
+# - MemoryHigh=3G: ana süreç payı kadar altta; çocuklar tavana yaklaşınca önce geri kazanım
 #   baskısı başlar, sert OOM tavanı (MemoryMax) sonra gelir.
-# - İki örnek toplamı: MemoryMax 5 GiB, MemoryHigh 4 GiB. Sunucu >= 6 GiB RAM (öneri 8 GiB).
-# - Her solver alt süreci 512 MiB RLIMIT_AS uygular; cgroup tavanı tekil RLIMIT_AS kısıtını ezmez.
+# - İki örnek toplamı: MemoryMax 7 GiB, MemoryHigh 6 GiB. Sunucu >= 8 GiB RAM (öneri 10 GiB).
+# - Her çözücü alt süreci 1024 MiB, içe aktarma çocukları 512 MiB RLIMIT_AS uygular; cgroup tavanı
+#   tekil RLIMIT_AS kısıtını ezmez.
 # - TasksMax=96 [V]: ana süreç + AnyIO iş parçacığı havuzu (varsayılan 40) + 4 çocuk süreç ve
 #   iş parçacıkları için pay; fork-bomb sınırı olarak kalır. K4'te pids.peak ile doğrulanır.
 # ------------------------------------------------------------------------------
 LimitNOFILE=65536
 TasksMax=96
-MemoryHigh=2G
-MemoryMax=2560M
+MemoryHigh=3G
+MemoryMax=3584M
 
 # ------------------------------------------------------------------------------
 # OOM Davranışı ve Çekirdek Dökümü

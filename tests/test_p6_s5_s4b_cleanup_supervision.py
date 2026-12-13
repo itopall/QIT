@@ -192,7 +192,7 @@ def test_default_config_is_inert_and_preserves_512_mib_and_canonical_sha():
 
     # Mevcut üretim ExecutionConfig değişmemiştir.
     prod_cfg = ExecutionConfig()
-    assert prod_cfg.memory_mb == 512
+    assert prod_cfg.memory_mb == 1024  # #448 sahip kararı (önceki 512)
     assert prod_cfg.timeout_seconds == 30.0
     assert prod_cfg.max_timeout_seconds == 40.0  # #412 sahip kararı (önceki 120)
     assert prod_cfg.max_active == 2
