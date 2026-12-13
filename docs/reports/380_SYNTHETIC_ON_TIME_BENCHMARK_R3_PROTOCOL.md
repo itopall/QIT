@@ -3,7 +3,7 @@
 - **Issue:** #430 (CP-SAT'ın hazırlık süreli örneklerdeki zayıflığı), #380 (iş değeri ölçümü). Bu çalışma #380'in **gerçek veri protokolü değildir** ve onun mührünün yerine geçmez.
 - **Tarih:** 2026-12-13
 - **Önceki koşular:** R1 (`..._PROTOCOL.md`, `..._RESULT.md`, PR #429) ve R2 (`..._R2_PROTOCOL.md`, `..._R2_RESULT.md`, PR #432). Sonuçları, kanıt dosyaları ve raporları **değişmez**; bu belge onlara geriye dönük hiçbir şey eklemez.
-- **Durum:** `PREREGISTERED / AWAITING_RUN_APPROVAL`. §0'daki K1–K3 proje sahibince 2026-12-13'te sohbette seçildi; K4 ve K5 aşağıda belirtildiği gibidir. Koşu henüz yapılmadı.
+- **Durum:** `PREREGISTERED / AWAITING_RUN_APPROVAL`. §0'daki K1–K4 proje sahibince 2026-12-13'te sohbette onaylandı; K5 (çalıştırma) bekliyor. Koşu henüz yapılmadı.
 - **Sınanacak çözücü:** `origin/main` `7fd8b5c` sürümü (PR #434 model küçültme, #436 iki iş parçacığı varsayılanı, #438 takvimli sıcak başlangıç, #440 çok operasyonlu sıcak başlangıç dahil). Koşucu, sınanan commit SHA'sını ve `qit_solver/scheduling.py` ile `qit_solver/dispatching.py` dosyalarının SHA-256 değerlerini manifeste yazar.
 - **Yürütücü:** Claude (yürütücü oturum). Onay, inceleme ve merge koordinatör oturumunda ve insan operatördedir.
 
@@ -18,7 +18,7 @@ Her madde için bir öneri vardır. Kararlar koşudan sonra değiştirilemez.
 | K1 | CP-SAT süre sınırı | **10 s** (R1, R2 ile aynı) | onaylandı (2026-12-13, sohbet) |
 | K2 | Örnek kümesi | **Yeni tohumlar `k = 21..30`**, aynı üreteç ve ızgara | onaylandı (2026-12-13, sohbet) |
 | K3 | CP-SAT iş parçacığı | **2** (#436'dan beri takvimsiz modellerde `solve_scheduling_cp_sat` varsayılanı; R2 1 ile koştu) | onaylandı (2026-12-13, sohbet) |
-| K4 | Soğuk kol (`warm_start=false`) ve pratik eşik | Soğuk kol **eklenir** (C3); eşik **5 yüzde puanı** (R2 ile aynı) | **öneri; onay bekliyor** |
+| K4 | Soğuk kol (`warm_start=false`) ve pratik eşik | Soğuk kol **eklenir** (C3); eşik **5 yüzde puanı** (R2 ile aynı) | onaylandı (2026-12-13, sohbet) |
 | K5 | Çalıştırma | **Ayrı ve açık onay** (§8) | **bekliyor** |
 
 ## 1. İddialar
@@ -116,7 +116,7 @@ R2 §6 ile aynıdır: sabit örneklem (ara analiz yok); kesintide aynı çıktı
 
 1. Bu belge ve R3 koşucusu/analizi/testleri taslak PR ile commit'lenir (R1 ve R2 dosyaları değişmez).
 2. **Ön koşullar (hepsi sağlanmadan koşu başlamaz):**
-   - Bu PR `main`'de ve K4 proje sahibince onaylı ve belgeye işli.
+   - Bu PR `main`'de (K1–K4 onaylı ve belgeye işli).
    - K5: çalıştırma için ayrı ve açık onay.
    - Koşucunun başlangıç denetimi geçer: bir geliştirme örneğinde sıcak kol `APPLIED` ve ipucu tam; soğuk kol `NOT_APPLIED / DISABLED`.
 3. Sayılan koşu: 360 örnek, `flock` altında, arka planda; tahmini süre R2 gibi yaklaşık 2,1 saat. Ham çıktı `reports/380_synthetic_on_time_r3/` altına yazılır.
