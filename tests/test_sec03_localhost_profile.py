@@ -182,7 +182,7 @@ def test_pilot_localhost_env_example_integrity():
     assert "QIT_HTTP_SOLVER_MAX_ACTIVE=2" in content
     assert "QIT_HTTP_SOLVER_TIMEOUT_SECONDS=30.0" in content
     assert "QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS=40.0" in content
-    assert "QIT_HTTP_SOLVER_MEMORY_MB=512" in content
+    assert "QIT_HTTP_SOLVER_MEMORY_MB=1024" in content  # #448
 
 
 # ==============================================================================
