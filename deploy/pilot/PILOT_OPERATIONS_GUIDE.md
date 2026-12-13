@@ -12,7 +12,7 @@ Bu kılavuz, QIT Solver MVP'nin özel bir ağda (VPN/VLAN), 3 ila 5 yetkili kull
 ### 1.1 Donanım ve Ağ Gereksinimleri
 - **İşletim Sistemi:** **Ubuntu 24.04 LTS** (sahip kararı 7 Aralık 2026, #364 yorumu 7490428753, soru 7). Linux `RLIMIT_AS` ve process namespace desteği zorunludur. Dağıtım dosyaları Debian/Ubuntu varsayılanlarına göre yazılmıştır.
 - **CPU:** En az 4 vCPU (6–8 önerilir). İki Uvicorn örneğinde toplam 4 eşzamanlı çözüm vardır; aktif çözücü başına ~1 çekirdek (CP-SAT ve BLAS tek iş parçacığı).
-- **RAM:** En az 6 GiB (8 GiB önerilir). Bütçe örnek başınadır: (2 çözücü + 2 içe aktarma alt süreci) × 512 MiB `RLIMIT_AS` + 512 MiB ana süreç payı = `MemoryMax=2560M`; iki örnek toplamı 5 GiB (bkz. Bölüm 5.2.2).
+- **RAM:** En az 8 GiB (10 GiB önerilir; #448 ile 6/8 GiB'den yükseltildi). Bütçe örnek başınadır: 2 çözücü × 1024 MiB + 2 içe aktarma alt süreci × 512 MiB `RLIMIT_AS` + 512 MiB ana süreç payı = `MemoryMax=3584M`; iki örnek toplamı 7 GiB (bkz. Bölüm 5.2.2).
 - **Disk Alanı:** En az 10 GB boş alan (sanal ortam ve journald logları için).
 - **Ağ İzolasyonu:** Sunucu kesinlikle genel internete doğrudan maruz kalmamalıdır. Üretimde (kiralık sunucu, sahip kararı 6 Aralık 2026, #409) kullanıcılar yalnız **sunucunun kendi WireGuard tüneliyle** erişir; dışarıya yalnız WireGuard UDP portu açıktır; yönetim SSH'ı da yalnız tünelden (sahip kararı 6 Aralık 2026, #409 yorumu 7461360184; Bölüm 13). Kontrollü yerel pilotta dahili VLAN veya kurumsal VPN de olabilir.
 - **Port Kısıtları:**
@@ -221,7 +221,7 @@ QIT_HTTP_SOLVER_QUEUE_MAX=5
 QIT_HTTP_SOLVER_QUEUE_WAIT_SECONDS=60
 QIT_HTTP_SOLVER_TIMEOUT_SECONDS=30.0
 QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS=40.0
-QIT_HTTP_SOLVER_MEMORY_MB=512
+QIT_HTTP_SOLVER_MEMORY_MB=1024
 PYTHONUNBUFFERED=1
 QIT_SECURE_COOKIES=1
 QIT_IDENTITY_MODE=proxy
@@ -305,7 +305,7 @@ Bu ayarlar `daemon-reload` ve servis yeniden başlatması sonrası geçerli olur
 
 #### 5.2.2 İki Örnek: Çalışma Dizini, Kaynak Bütçesi ve Yönlendirme
 - **Çalışma dizini örnek başınadır:** `RuntimeDirectory=qit/%i` her örneğe `/run/qit/a` veya `/run/qit/b` dizinini (`0750 qit:www-data`) açar. systemd bir örnek durunca yalnız onun dizinini siler; ortak üst dizin `/run/qit` (root, `0755`) kalır. Tek paylaşılan `RuntimeDirectory=qit` olsaydı ilk duran örnek iki soketi birden silerdi.
-- **Kaynak bütçesi örnek başınadır** (#361 bellek notu): (`QIT_HTTP_SOLVER_MAX_ACTIVE` 2 + 2 içe aktarma alt süreci) × 512 MiB + 512 MiB ana süreç payı = `MemoryMax=2560M`; `MemoryHigh=2G`; `TasksMax=96` [V, K4'te `pids.peak` ile doğrulanır]. İki örnek toplamı: `MemoryMax` 5 GiB, `MemoryHigh` 4 GiB.
+- **Kaynak bütçesi örnek başınadır** (#361 bellek notu): (`QIT_HTTP_SOLVER_MAX_ACTIVE` 2 × 1024 MiB çözücü + 2 içe aktarma alt süreci × 512 MiB + 512 MiB ana süreç payı = `MemoryMax=3584M`; `MemoryHigh=3G`; `TasksMax=96` [V, K4'te `pids.peak` ile doğrulanır]. İki örnek toplamı: `MemoryMax` 7 GiB, `MemoryHigh` 6 GiB. #448 öncesi 512 MiB çözücü tavanıyla 2560M / 5 GiB idi; ölçülen çözücü RSS tepesi ≤ 496 MiB'dir, formül `RLIMIT_AS`'ı en kötü durum alır.
 - **Eşzamanlılık örnek başınadır:** `QIT_HTTP_SOLVER_MAX_ACTIVE=2`, toplam 4. Küresel koordinatör yoktur; bir örnek doluyken diğeri boş olabilir. Dolu örnekte çözüm isteği bağlantı açıkken sırada bekler (#408: örnek başına en çok `QIT_HTTP_SOLVER_QUEUE_MAX=5` bekleyen, en çok `QIT_HTTP_SOLVER_QUEUE_WAIT_SECONDS=60` s; uygulama tavanı 75 s). Sıra doluysa veya bekleme dolarsa kullanıcı `503 solver_busy` alır (`details.reason`: `queue_full` / `queue_timeout`). `503` başka örneğe aktarılmaz (kullanıcı oturumunu kaybederdi). Kimlik modunda kullanıcı başına aynı anda bir çözüm çalışır veya bekler; ikincisi `409 solve_in_progress` alır. Kuyruk süreç içindedir: örnek çökerse sıradaki istekler kaybolur (oturum kaybı kabulüyle aynı). nginx `proxy_read_timeout 120s`, en uzun bekleme + çözücü sert tavanını (75 + 40 s, #412) kapsar; bekleme veya çözüm tavanı artırılırsa nginx de artırılmalıdır. Olay günlüğündeki `solve` satırı `queue_outcome` ve `queue_wait_ms` taşır; `/ready` gövdesindeki `queue_full: true` sıranın da dolu olduğunu gösterir.
 - **Yapışkan yönlendirme:** Nginx `hash $remote_user consistent` her Basic Auth kullanıcısını aynı örneğe bağlar. v2 oturum deposu ve çerez imza anahtarı örnek başına olduğu için kullanıcının her isteği aynı örneğe gitmelidir.
 

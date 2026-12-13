@@ -414,7 +414,7 @@ def test_execution_config_enforces_rlimit_and_timeout_bounds(monkeypatch):
         monkeypatch.delenv(key, raising=False)
 
     cfg = ExecutionConfig.from_environment()
-    assert cfg.memory_mb == 512
+    assert cfg.memory_mb == 1024  # #448
     assert cfg.timeout_seconds == 30.0
     assert cfg.max_timeout_seconds == 40.0
     assert cfg.max_active == 2
