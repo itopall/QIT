@@ -15,6 +15,7 @@ from qit_solver.constants import (
     DEFAULT_CP_SAT_SEED,
     DEFAULT_CP_SAT_TIME_LIMIT,
     DEFAULT_CP_SAT_WORKERS,
+    DEFAULT_SCHEDULING_CP_SAT_WORKERS,
 )
 from qit_solver.exceptions import ProblemValidationError, SolutionValidationError, SolverExecutionError
 from qit_solver.model import is_finite_number
@@ -1437,7 +1438,9 @@ def solve_scheduling_cp_sat(
             f"Invalid CP-SAT random_seed: {seed_raw!r}. Must be a non-negative integer."
         )
 
-    num_workers_raw = cfg.get("num_workers", DEFAULT_CP_SAT_WORKERS)
+    # Calendar models were not part of #430's diagnosis and stay single-worker (deterministic) by default.
+    default_workers = DEFAULT_CP_SAT_WORKERS if p.machine_calendars is not None else DEFAULT_SCHEDULING_CP_SAT_WORKERS
+    num_workers_raw = cfg.get("num_workers", default_workers)
     try:
         num_workers = int(num_workers_raw)
         if num_workers < 1 or isinstance(num_workers_raw, bool):

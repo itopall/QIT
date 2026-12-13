@@ -80,6 +80,9 @@ DEFAULT_QUANTUM_MAX_QUBITS: int = 16
 # CP-SAT classical solver defaults
 DEFAULT_CP_SAT_TIME_LIMIT: float = 30.0
 DEFAULT_CP_SAT_WORKERS: int = 1
+# Scheduling CP-SAT default (#430): 2 workers lift the setup-time model above the dispatching floor and stay
+# inside the 512 MiB RLIMIT_AS (4 and 8 workers abort there). The generic CP-SAT default stays 1.
+DEFAULT_SCHEDULING_CP_SAT_WORKERS: int = 2
 DEFAULT_CP_SAT_SEED: int = 20261015
 
 # Adaptive LNS defaults
