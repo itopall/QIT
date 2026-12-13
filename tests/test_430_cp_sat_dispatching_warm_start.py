@@ -116,15 +116,7 @@ def test_invalid_warm_start_option_is_rejected(bad):
         solve_scheduling_cp_sat(p, {"objective": "makespan", "warm_start": bad})
 
 
-def test_calendar_and_multi_operation_models_are_left_without_warm_start():
-    calendar = parse_scheduling_dict({
-        "problem_id": "warm_calendar", "problem_type": "parallel_machine_scheduling",
-        "jobs": ["A", "B"], "machines": ["M1"],
-        "processing_times": {"A": {"M1": 2}, "B": {"M1": 3}},
-        "machine_calendars": {"M1": {"available": [[0, 20]]}}, "horizon": 20, "time_unit": "minute",
-    })
-    assert solve_scheduling_cp_sat(calendar, {"objective": "makespan"}).metadata["warm_start"] == {
-        "status": "NOT_APPLIED", "reason": "MACHINE_CALENDARS"}
+def test_multi_operation_models_are_left_without_warm_start():
     routed = parse_scheduling_dict({
         "problem_id": "warm_route", "problem_type": "parallel_machine_scheduling",
         "jobs": ["A"], "machines": ["M1", "M2"],
