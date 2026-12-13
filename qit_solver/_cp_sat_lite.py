@@ -232,6 +232,20 @@ class CpModel:
 
     add_circuit = AddCircuit
 
+    def AddMultipleCircuit(self, arcs: Sequence[Tuple[int, int, Any]]) -> Constraint:
+        """Routes constraint: node 0 is the depot of any number of routes covering all other nodes."""
+        arc_list = list(arcs)
+        if not arc_list:
+            raise ValueError("AddMultipleCircuit expects a non-empty sequence of arcs")
+        wrap, ct_proto = self._add_constraint()
+        for tail, head, lit in arc_list:
+            ct_proto.routes.tails.append(int(tail))
+            ct_proto.routes.heads.append(int(head))
+            ct_proto.routes.literals.append(_literal_index(lit, self))
+        return wrap
+
+    add_multiple_circuit = AddMultipleCircuit
+
     def _add_bool_literals(self, attr: str, literals: Iterable[Any]) -> Constraint:
         wrap, ct_proto = self._add_constraint()
         target = getattr(ct_proto, attr).literals

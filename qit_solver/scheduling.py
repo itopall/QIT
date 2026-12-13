@@ -1728,10 +1728,11 @@ def solve_scheduling_cp_sat(
         job_completion_vars = {}
         machine_intervals = {m: [] for m in p.machines}
         # Kept only to build a complete warm-start hint (#430).
-        empty_vars: Dict[str, Any] = {}
-        first_vars: Dict[Tuple[str, str], Any] = {}
-        last_vars: Dict[Tuple[str, str], Any] = {}
-        succ_vars: Dict[Tuple[str, str, str], Any] = {}
+        first_vars: Dict[str, Any] = {}
+        last_vars: Dict[str, Any] = {}
+        succ_vars: Dict[Tuple[str, str], Any] = {}
+        route_vars: Dict[Tuple[str, str], Any] = {}
+        machine_index_vars: Dict[str, Any] = {}
         diff_vars: Dict[str, Any] = {}
         makespan_var = None
         zero_const = None
@@ -1767,51 +1768,63 @@ def solve_scheduling_cp_sat(
                 model.AddNoOverlap(machine_intervals[m])
 
         if p.has_setup_times():
-            for m in p.machines:
-                cand_ops = [op for op in ops if m in op.eligible(p.machines)]
-                if not cand_ops:
-                    continue
-                if len(cand_ops) == 1:
-                    op = cand_ops[0]
-                    fam = p.get_family(op.operation_id)
-                    s0 = scaled_times[p.get_initial_setup(m, fam)]
-                    if s0 > 0:
-                        model.Add(job_start_vars[op.operation_id, m] >= s0).OnlyEnforceIf(assigned[op.operation_id, m])
-                    continue
+            # One multiple circuit over all operations instead of one circuit per machine (#430): the
+            # successor literal exists once per operation pair, not once per pair and machine, so the
+            # model has O(n^2) instead of O(m * n^2) literals. Every route is one machine's sequence:
+            # a successor arc forces equal machines and each machine starts at most one route, so all
+            # operations of a machine lie on a single route and consecutive operations pay the setup.
+            node = {op.operation_id: idx for idx, op in enumerate(ops, 1)}
+            eligible_of = {op.operation_id: op.eligible(p.machines) for op in ops}
+            machine_pos = {m: k for k, m in enumerate(p.machines)}
+            arcs = []
+            for op in ops:
+                oid = op.operation_id
+                mach_var = model.NewIntVar(0, max(len(p.machines) - 1, 0), f"mach_{oid}")
+                model.Add(mach_var == sum(machine_pos[m] * assigned[oid, m] for m in eligible_of[oid]))
+                machine_index_vars[oid] = mach_var
 
-                K = len(cand_ops)
-                arcs = []
-                empty_m = model.NewBoolVar(f"empty_{m}")
-                empty_vars[m] = empty_m
-                model.Add(sum(assigned[op.operation_id, m] for op in cand_ops) == 0).OnlyEnforceIf(empty_m)
-                model.Add(sum(assigned[op.operation_id, m] for op in cand_ops) >= 1).OnlyEnforceIf(empty_m.Not())
-                arcs.append((0, 0, empty_m))
-
-                for idx_i, op_i in enumerate(cand_ops, 1):
-                    arcs.append((idx_i, idx_i, assigned[op_i.operation_id, m].Not()))
-                    fam_i = p.get_family(op_i.operation_id)
-
-                    b_0_i = model.NewBoolVar(f"first_{op_i.operation_id}_{m}")
-                    first_vars[op_i.operation_id, m] = b_0_i
-                    arcs.append((0, idx_i, b_0_i))
+            for op_i in ops:
+                oi = op_i.operation_id
+                fam_i = p.get_family(oi)
+                b_0_i = model.NewBoolVar(f"first_{oi}")
+                first_vars[oi] = b_0_i
+                arcs.append((0, node[oi], b_0_i))
+                b_i_0 = model.NewBoolVar(f"last_{oi}")
+                last_vars[oi] = b_i_0
+                arcs.append((node[oi], 0, b_i_0))
+                for m in eligible_of[oi]:
                     init_s = scaled_times[p.get_initial_setup(m, fam_i)]
+                    route = model.NewBoolVar(f"route_{oi}_{m}")  # operation oi opens machine m's route
+                    route_vars[oi, m] = route
+                    model.AddBoolAnd([b_0_i, assigned[oi, m]]).OnlyEnforceIf(route)
+                    model.AddBoolOr([b_0_i.Not(), assigned[oi, m].Not(), route])
                     if init_s > 0:
-                        model.Add(job_start_vars[op_i.operation_id, m] >= init_s).OnlyEnforceIf(b_0_i)
-
-                    b_i_0 = model.NewBoolVar(f"last_{op_i.operation_id}_{m}")
-                    last_vars[op_i.operation_id, m] = b_i_0
-                    arcs.append((idx_i, 0, b_i_0))
-
-                    for idx_j, op_j in enumerate(cand_ops, 1):
-                        if idx_i != idx_j:
-                            fam_j = p.get_family(op_j.operation_id)
-                            b_i_j = model.NewBoolVar(f"succ_{op_i.operation_id}_{op_j.operation_id}_{m}")
-                            succ_vars[op_i.operation_id, op_j.operation_id, m] = b_i_j
-                            arcs.append((idx_i, idx_j, b_i_j))
+                        model.Add(job_start_vars[oi, m] >= init_s).OnlyEnforceIf(route)
+                for op_j in ops:
+                    oj = op_j.operation_id
+                    if oi == oj:
+                        continue
+                    common = [m for m in eligible_of[oi] if m in eligible_of[oj]]
+                    if not common:
+                        continue
+                    fam_j = p.get_family(oj)
+                    b_i_j = model.NewBoolVar(f"succ_{oi}_{oj}")
+                    succ_vars[oi, oj] = b_i_j
+                    arcs.append((node[oi], node[oj], b_i_j))
+                    model.Add(machine_index_vars[oi] == machine_index_vars[oj]).OnlyEnforceIf(b_i_j)
+                    if p.is_machine_dependent_setup():
+                        for m in common:
                             s_val = scaled_times[p.get_setup_time(m, fam_i, fam_j)]
-                            model.Add(job_start_vars[op_j.operation_id, m] >= job_end_vars[op_i.operation_id, m] + s_val).OnlyEnforceIf(b_i_j)
-
-                model.AddCircuit(arcs)
+                            model.Add(job_start_vars[oj, m] >= job_end_vars[oi, m] + s_val).OnlyEnforceIf(
+                                [b_i_j, assigned[oi, m]])
+                    else:
+                        s_val = scaled_times[p.get_setup_time(common[0], fam_i, fam_j)]
+                        model.Add(global_op_starts[oj] >= global_op_ends[oi] + s_val).OnlyEnforceIf(b_i_j)
+            model.AddMultipleCircuit(arcs)
+            for m in p.machines:
+                opens = [route_vars[oid, m] for oid in node if (oid, m) in route_vars]
+                if len(opens) > 1:
+                    model.AddAtMostOne(opens)
 
         # Precedence constraints: op_start[succ] >= op_end[pred]
         for op in ops:
@@ -1896,19 +1909,22 @@ def solve_scheduling_cp_sat(
                         put(global_op_ends[j], clock)
                         put(job_completion_vars[j], clock)
                         prev = j
-                    if m in empty_vars:
-                        put(empty_vars[m], 0 if sequences[m] else 1)
                 chosen = {sj.job_id: sj.machine_id for sj in plan.scheduled_jobs}
                 for (j, m), var in assigned.items():
                     put(var, 1 if chosen[j] == m else 0)
                     if chosen[j] != m:  # optional interval that is not used: any in-domain value
                         put(job_start_vars[j, m], scaled_release[j])
                         put(job_end_vars[j, m], scaled_release[j] + scaled_durations[j][m])
-                for (j, m), var in first_vars.items():
-                    put(var, 1 if sequences[m] and sequences[m][0] == j else 0)
-                for (j, m), var in last_vars.items():
-                    put(var, 1 if sequences[m] and sequences[m][-1] == j else 0)
-                follows = {(a, b, m) for m in p.machines for a, b in zip(sequences[m], sequences[m][1:])}
+                machine_pos_h = {m: k for k, m in enumerate(p.machines)}
+                for j, var in first_vars.items():
+                    put(var, 1 if sequences[chosen[j]][0] == j else 0)
+                for j, var in last_vars.items():
+                    put(var, 1 if sequences[chosen[j]][-1] == j else 0)
+                for (j, m), var in route_vars.items():
+                    put(var, 1 if chosen[j] == m and sequences[m][0] == j else 0)
+                for j, var in machine_index_vars.items():
+                    put(var, machine_pos_h[chosen[j]])
+                follows = {(a, b) for m in p.machines for a, b in zip(sequences[m], sequences[m][1:])}
                 for key, var in succ_vars.items():
                     put(var, 1 if key in follows else 0)
                 if makespan_var is not None:
