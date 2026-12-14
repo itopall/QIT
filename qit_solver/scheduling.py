@@ -1387,6 +1387,43 @@ def _best_dispatching_plan(p: SchedulingProblem, objective: str) -> Tuple[Option
     return best, errors
 
 
+# #430 model size guard. CP-SAT aborts the process (no Python exception) when it cannot reserve
+# address space for a worker thread under RLIMIT_AS (#448). Peak virtual memory grows with the model
+# and the worker count; the coefficients below are fitted on #430 R4 development instances (seeds
+# 9101-9102, n <= 100, m <= 6, 2 workers, unlimited address space): VmPeak ~ 360 MiB + 18-20 KiB
+# per variable without calendars, + 6-7 KiB per variable with calendars. The guard only applies
+# when an address-space limit is set and a complete warm-start plan exists.
+CP_SAT_VM_BASE_MIB = 60.0
+CP_SAT_VM_PER_WORKER_MIB = 150.0
+CP_SAT_VM_KIB_PER_VARIABLE = {False: 20.0, True: 7.5}  # keyed by "model has machine calendars"
+CP_SAT_VM_SAFETY_FRACTION = 0.85
+
+
+def _address_space_limit_mib() -> Optional[float]:
+    try:
+        import resource
+    except ImportError:  # not POSIX: no RLIMIT_AS
+        return None
+    soft, _ = resource.getrlimit(resource.RLIMIT_AS)
+    if soft == resource.RLIM_INFINITY or soft <= 0:
+        return None
+    return soft / (1024.0 * 1024.0)
+
+
+def cp_sat_model_size_check(variables: int, calendar: bool, num_workers: int,
+                            limit_mib: Optional[float]) -> Dict[str, Any]:
+    """Estimated CP-SAT peak address space against the process limit; ``exceeds`` decides the guard."""
+    estimate = (CP_SAT_VM_BASE_MIB + CP_SAT_VM_PER_WORKER_MIB * num_workers
+                + CP_SAT_VM_KIB_PER_VARIABLE[calendar] * variables / 1024.0)
+    budget = None if limit_mib is None else CP_SAT_VM_SAFETY_FRACTION * limit_mib
+    return {
+        "estimated_peak_address_space_mib": round(estimate, 1),
+        "address_space_limit_mib": None if limit_mib is None else round(limit_mib, 1),
+        "budget_mib": None if budget is None else round(budget, 1),
+        "exceeds": budget is not None and estimate > budget,
+    }
+
+
 class _HintSolution:
     """Reads a complete warm-start hint like a CP-SAT solver's solution (#430 fallback)."""
 
@@ -2243,8 +2280,15 @@ def solve_scheduling_cp_sat(
     t0 = time.perf_counter()
     solution_source = "CP_SAT_SEARCH"
     fallback_reason: Optional[str] = None
+    size_check: Optional[Dict[str, Any]] = None
+    if warm_hint_values:
+        size_check = cp_sat_model_size_check(
+            len(model.Proto().variables), p.machine_calendars is not None, num_workers, _address_space_limit_mib())
     try:
-        status = solver.Solve(model)
+        if size_check is not None and size_check["exceeds"]:
+            status, fallback_reason = cp_model.UNKNOWN, "MODEL_SIZE_LIMIT"
+        else:
+            status = solver.Solve(model)
     except MemoryError:
         if not warm_hint_values:
             raise
@@ -2403,6 +2447,8 @@ def solve_scheduling_cp_sat(
         }
         if fallback_reason is not None:
             metadata["warm_start_fallback_reason"] = fallback_reason
+        if size_check is not None:
+            metadata["model_size_check"] = size_check
         if eff_obj == "min_tardy_jobs":
             metadata.update({
                 "lexicographic_objectives": ["tardy_jobs_count", TARDY_JOBS_TIE_BREAKER],

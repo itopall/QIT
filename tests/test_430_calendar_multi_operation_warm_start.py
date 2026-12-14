@@ -249,3 +249,56 @@ def test_without_warm_start_a_timeout_still_fails(monkeypatch):
 def test_a_found_solution_is_reported_as_cp_sat_search():
     p = parse_scheduling_dict(_calendar_route_instance(5, n=4, m=2, setups=True))
     assert _solve(p, "makespan").metadata["solution_source"] == "CP_SAT_SEARCH"
+
+
+# --- Model size guard -----------------------------------------------------------------------------
+
+
+def test_size_check_estimate_and_budget():
+    from qit_solver.scheduling import cp_sat_model_size_check
+
+    no_limit = cp_sat_model_size_check(10**7, False, 2, None)
+    assert no_limit["exceeds"] is False and no_limit["budget_mib"] is None
+    # R4 development measurements (#430): non-calendar route+setup n=100 (~42-45k variables) aborted
+    # or came close under 1 GiB; calendar route+setup n=50, m=6 (~48-51k variables) ran within it.
+    assert cp_sat_model_size_check(42_000, False, 2, 1024.0)["exceeds"] is True
+    assert cp_sat_model_size_check(12_741, False, 2, 1024.0)["exceeds"] is False
+    assert cp_sat_model_size_check(50_816, True, 2, 1024.0)["exceeds"] is False
+    assert cp_sat_model_size_check(99_640, True, 2, 1024.0)["exceeds"] is True
+    one, two = cp_sat_model_size_check(1000, True, 1, 1024.0), cp_sat_model_size_check(1000, True, 2, 1024.0)
+    assert two["estimated_peak_address_space_mib"] > one["estimated_peak_address_space_mib"]
+
+
+@pytest.mark.parametrize("calendar", [False, True])
+@pytest.mark.parametrize("objective", ["makespan", "min_tardy_jobs"])
+def test_model_over_the_address_space_budget_returns_the_plan_without_solving(monkeypatch, calendar, objective):
+    import qit_solver.scheduling as scheduling
+    from qit_solver.cp_sat import _get_cp_model
+
+    data = _calendar_route_instance(17, n=10, m=3, setups=True)
+    if not calendar:
+        for key in ("machine_calendars", "horizon", "time_unit"):
+            data.pop(key)
+    p = parse_scheduling_dict(data)
+    monkeypatch.setattr(scheduling, "_address_space_limit_mib", lambda: 100.0)
+
+    def must_not_solve(self, model, *args, **kwargs):
+        raise AssertionError("CP-SAT must not run over the size budget")
+
+    monkeypatch.setattr(_get_cp_model().CpSolver, "Solve", must_not_solve)
+    candidate = _solve(p, objective)
+    meta = candidate.metadata
+    assert meta["solution_source"] == "WARM_START_PLAN" and meta["warm_start_fallback_reason"] == "MODEL_SIZE_LIMIT"
+    assert meta["model_size_check"]["exceeds"] is True and meta["model_size_check"]["address_space_limit_mib"] == 100.0
+    assert candidate.reported_objective == pytest.approx(meta["warm_start"]["objective_value"])
+
+
+def test_without_an_address_space_limit_the_guard_never_skips(monkeypatch):
+    import qit_solver.scheduling as scheduling
+
+    monkeypatch.setattr(scheduling, "_address_space_limit_mib", lambda: None)
+    p = parse_scheduling_dict(_calendar_route_instance(17, n=6, m=2, setups=True))
+    meta = _solve(p, "makespan").metadata
+    assert meta["solution_source"] == "CP_SAT_SEARCH"
+    assert meta["model_size_check"]["exceeds"] is False
+    assert "model_size_check" not in _solve(p, "makespan", warm_start=False).metadata
