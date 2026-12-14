@@ -20,12 +20,43 @@ function number(raw){ if(raw.trim()==='') return null; const value=Number(raw); 
 function collect(){saveGrid();const family=$('family').value,entities=ids($('entities').value),targets=ids($('targets').value),out={problem_id:'web-local',problem_kind:family,objective:family===RA?'total_cost':'makespan'};out[family===RA?'tasks':'jobs']=entities;out[family===RA?'resources':'machines']=targets;const matrix={};for(const entity of entities){matrix[entity]={};for(const target of targets){const raw=matrixValues[family+'|'+entity+'|'+target]??'';if(raw.trim()!=='') matrix[entity][target]=number(raw)}if(family===RA&&$('drop').checked){const raw=matrixValues[family+'|'+entity+'|DROP']??'';if(raw.trim()!=='')matrix[entity].DROP=number(raw)}}out[family===RA?'cost_matrix':'processing_times']=matrix;if(family===SCHED){const eligibility={};for(const entity of entities){const eligible=targets.filter(target=>Object.hasOwn(matrix[entity],target));if(eligible.length&&eligible.length<targets.length)eligibility[entity]=eligible}if(Object.keys(eligibility).length)out.job_eligibility=eligibility}if(family===RA){out.drop_enabled=$('drop').checked;out.capacities={};for(const target of targets){const raw=capacityValues[target]??'';if(raw.trim()!=='')out.capacities[target]=number(raw)}}return out;}
 // #408: kapasite doluyken çözüm isteği sunucuda sırada bekler (bağlantı açık kalır).
 const SOLVE_QUEUE_HINT=' Çözücü doluysa sıranız gelene kadar (en çok 1 dk) beklenir.';
+// #467: canlı sıra numarası. Çözüm isteği rastgele bir jetonla gider; istek sürerken sunucuya kuyruktaki yeri
+// sorulur. Yalnız gerçekten sırada beklerken gösterilir (anında başlayan çözümde gösterge hiç açılmaz).
+const SOLVE_PATH=/^\/v1\/(solve|solve-draft|solve-intake|business\/solve|business\/allocation\/solve|decision\/(solve|compare|scenario)|business\/production\/decision\/(solve|compare|scenario))$/;
+window.QITSolveQueue=(()=>{
+  const POLL_MS=1500,FIRST_POLL_MS=1000;let active=null;
+  const node=()=>document.getElementById('solve-queue-status');
+  function show(text){const n=node();if(!n)return;if(n.textContent!==text)n.textContent=text;n.hidden=!text}
+  function newToken(){const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')}
+  function begin(){
+    const token=newToken(),run={token,done:false,queued:false,timer:null};
+    if(active)active.done=true;active=run;
+    async function poll(){
+      if(run.done)return;
+      try{
+        const response=await fetch('/v1/solver/queue/'+token,{cache:'no-store',credentials:'same-origin'});
+        if(run.done)return;
+        if(response.ok){
+          const data=await response.json();
+          if(run.done)return;
+          if(data.state==='queued'){run.queued=true;show(data.position===1?'Çözücü dolu: sıradaki sizsiniz.':`Çözücü dolu: sıranız ${data.position}. Önünüzde ${data.queued_ahead} istek var.`)}
+          else if(run.queued)show('Sıranız geldi, çözüm hesaplanıyor…');
+        }
+      }catch{}
+      if(!run.done)run.timer=setTimeout(poll,POLL_MS);
+    }
+    run.timer=setTimeout(poll,FIRST_POLL_MS);
+    return{headers:{'X-QIT-Queue-Token':token},end(){run.done=true;clearTimeout(run.timer);if(active===run){active=null;show('')}}};
+  }
+  return{begin};
+})();
 async function post(path,payload){
   const approval=productionV2Approval,editor=window.QITCalendarEditor;
+  const queue=SOLVE_PATH.test(path)?window.QITSolveQueue.begin():null;
   const editorDecision=path.startsWith('/v1/business/production/decision/')&&editor?.state.status==='APPROVED';
   let requestEpoch=null,requestDigest=null,requestGeneration=null;
   try{
-    let headers={'Content-Type':'application/json'};
+    let headers={'Content-Type':'application/json',...(queue?queue.headers:{})};
     if(editorDecision){
       if(!await editor.beforeDecision())throw new Error('Takvim onayı güncel değil.');
       requestEpoch=editor.state.epoch;requestDigest=editor.state.digest;
@@ -52,7 +83,7 @@ async function post(path,payload){
       approval===productionV2Approval&&(!payload.operation_id||payload.operation_id===productionV2ScenarioOperationId))
       clearProductionPreview();
     throw error;
-  }
+  }finally{queue?.end()}
 }
 function setBusy(value){busy=value;for(const id of ['validate','interpret','interpret-llm','example'])$(id).disabled=value;$('solve').disabled=value||!canonical;$('solve-draft').disabled=value||!draft||draft.status!=='DRAFT_READY'||!$('approve').checked;syncLlmConsent();}
 function pair(dl,key,value){const wrap=el('div');wrap.append(el('dt',key),el('dd',value));dl.append(wrap)}
