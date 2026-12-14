@@ -1,9 +1,9 @@
 # DEC-0035 — K1 Üretim Boyutlandırması: Yük Hedefi, Örnek ve Eşzamanlılık Sınırları
 
-- **Status:** `PROPOSED / PENDING_HUMAN_APPROVAL` (proje sahibinin onayı ve bu PR'ın merge'üyle `ACCEPTED / CANONICAL_DECISION_RECORDED` olur)
+- **Status:** `ACCEPTED / CANONICAL_DECISION_RECORDED` (proje sahibi 14 Aralık 2026'da sohbette kabul etti ve bu kaydın merge'üne izin verdi; kayıt bu PR'ın merge SHA'sıyla geçerlidir. Ayrı koordinatör incelemesi yapılmadı; sahibin açık izniyle merge edildi)
 - **Date:** 2026-12-14
 - **Scope:** #357 K1 kapısı (#361): üretim hizmetinin yük hedefi, örnek (worker) sayısı, örnek başına eşzamanlılık, istek tavanları, kuyruk, kullanıcı başına sınırlar, hız sınırı, alt süreç belleği ve systemd kaynak bütçesi. Sunucuda ölçüm bu kaydın kapsamında değildir; K4'te (#372) yapılır.
-- **Repository Base:** `a1d8720772af55c5f31d7d90467db24abbc1341a` (`origin/main`). `num_workers` tavanı için PR #453'ün merge'ü gerekir (§2.4).
+- **Repository Base:** `741c9ec4987036a26dbed242911130ab6208dc12` (`origin/main`, PR #453 merge'ü dahil).
 - **Related Documents:**
   - Kapı issue'ları: #357 (şemsiye), #361 (K1), #372 (K4), #409 (WireGuard), #448 (bellek tavanı)
   - Sahip kararları: #357 yorumu 7460050031 (6 Aralık 2026 K1 kararları) ve sahibin onayı #357 yorumu 7460338782; #357 yorumu 7460269285 (WireGuard erişimi); #361 yorumu 7689804129 (14 Aralık 2026, `num_workers` 4 → 2); K5 SK-4 (#367 yorumu, 10 kullanıcı); #448 seçenek B (`RLIMIT_AS` 1 GiB)
@@ -51,7 +51,7 @@ Değerler tahmindir; gerçek ihtiyaç bilinmiyor. Pilot şirket verisi (#380) ge
 
 | Tavan | Değer | Aşımda | Kaynak |
 |---|---|---|---|
-| `cp_sat.num_workers` | 2 (`QIT_HTTP_SOLVER_MAX_NUM_WORKERS`) | 400 `INVALID_REQUEST`, kırpma yok | 14 Aralık kararı; PR #453 (merge bekliyor). Önce 4 (PR #405) |
+| `cp_sat.num_workers` | 2 (`QIT_HTTP_SOLVER_MAX_NUM_WORKERS`) | 400 `INVALID_REQUEST`, kırpma yok | 14 Aralık kararı; PR #453 (`741c9ec`). Önce 4 (PR #405) |
 | `time_limit` | 30 sn (yürütme süresi) | 400 `INVALID_REQUEST`, kırpma yok | 6 Aralık karar 1; PR #405 |
 | Duvar saati sert tavanı | 40 sn | süreç sonlandırılır | #412, PR #414 (`c4930b5`) |
 
@@ -89,9 +89,9 @@ Gerekçe (`num_workers`): ölçülen en yüksek değer 2 iş parçacığıdır (
 | Bellek tavanı × iş parçacığı ölçümü (480 ölçüm) | `docs/reports/448_BAD_ALLOC_MEASUREMENT.md` | `fb03219ebe761bb5e10b16adb891d315a5a96b5b71de442ae80b5b37be3adb3b` |
 | Ölçüm ham kaydı | `reports/448_bad_alloc/sweep.jsonl` | `6dc158f0b5abc3476eb88c13466ef33c1d2ab1a53d1bc4bde772ed660b0880c8` |
 
-SHA-256 değerleri `a1d8720` ağacından hesaplandı. Bu iki dosyadan biri değişirse §2.4 ve §2.8'in ölçüm gerekçesi düşer ve yeniden değerlendirilir.
+SHA-256 değerleri `a1d8720` ağacından hesaplandı; iki dosya PR #453'te değişmedi, `741c9ec`'de aynıdır. Bu iki dosyadan biri değişirse §2.4 ve §2.8'in ölçüm gerekçesi düşer ve yeniden değerlendirilir.
 
-Uygulama PR'ları (merge SHA): #365 `37c3591` (LLM çağrısı olay döngüsü dışında, LLM tavanı), #368 `f4c1ea5`, #396 `7a5a344`, #405 `483e502`, #411 `a9ce223`, #414 `c4930b5`, #415 `0732d1b`, #451 `89b4f94`; PR #453 merge bekliyor.
+Uygulama PR'ları (merge SHA): #365 `37c3591` (LLM çağrısı olay döngüsü dışında, LLM tavanı), #368 `f4c1ea5`, #396 `7a5a344`, #405 `483e502`, #411 `a9ce223`, #414 `c4930b5`, #415 `0732d1b`, #451 `89b4f94`, #453 `741c9ec`.
 
 Kanıt sınıfı `AGENT_REPORTED`: sunucuda hiçbir şey koşulmadı. Yük, RTO ve bellek davranışı K4'te (#372) ölçülür.
 
