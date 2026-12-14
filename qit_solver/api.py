@@ -96,7 +96,9 @@ def _error(code: str, message: str, status: int, details: dict[str, Any] | None 
 # ortam değişkenleriyle yapılandırılır, geçersiz değer varsayılana düşer.
 SOLVER_BUSY_RETRY_AFTER_DEFAULT = 5
 IMPORT_BUSY_RETRY_AFTER_DEFAULT = 2
-MAX_REQUEST_NUM_WORKERS_DEFAULT = 4
+# #361 sahip kararı (sohbet, 14 Aralık 2026): tavan 4 → 2. Ölçülen en yüksek 2 iş parçacığı (VmPeak ≈ 605 MiB, #450);
+# 4 iş parçacığı 1 GiB RLIMIT_AS altında ölçülmedi (#448 çöküşü dönebilir).
+MAX_REQUEST_NUM_WORKERS_DEFAULT = 2
 _RETRY_AFTER_MAX_SECONDS = 300
 
 
