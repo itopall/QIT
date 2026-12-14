@@ -455,6 +455,42 @@ def response_request_id(headers: List[Tuple[str, str]]) -> Optional[str]:
     return values[0]
 
 
+def _status_of(src: Any) -> Optional[str]:
+    if not isinstance(src, dict):
+        return None
+    return next((src[k] for k in RESULT_STATUS_KEYS if isinstance(src.get(k), str)), None)
+
+
+def _decision_compare_status(data: Dict[str, Any]) -> Optional[str]:
+    """`/v1/decision/compare`: üst düzeyde durum yok; kazanan çözücünün `rows[].status` değeri okunur.
+
+    `compare_solvers` kabul edilen aday satırına `status="VALID"` yazar; çalışan kazanan yoksa
+    istek hata ile döner. Kazanan satırı bulunamazsa durum `None` kalır.
+    """
+    winner, rows = data.get("winner_solver"), data.get("rows")
+    if not isinstance(winner, str) or not isinstance(rows, list):
+        return None
+    row = next((r for r in rows if isinstance(r, dict) and r.get("solver") == winner), None)
+    return row.get("status") if isinstance(row, dict) and isinstance(row.get("status"), str) else None
+
+
+def _decision_scenario_status(data: Dict[str, Any]) -> Optional[str]:
+    """`/v1/decision/scenario`: `baseline.result` ve varsa `scenario.result` durumu okunur.
+
+    `scenario=None` (senaryonun uygulanamaz çıkması) meşru bir sonuçtur; o zaman baseline durumu
+    geçerlidir. İkisi de varsa ve biri `VALID` değilse o değer döner (kötü olan kazanır).
+    """
+    baseline = data.get("baseline")
+    if not isinstance(baseline, dict) or "scenario" not in data:
+        return None
+    statuses = [_status_of(baseline.get("result"))]
+    if isinstance(data.get("scenario"), dict):
+        statuses.append(_status_of(data["scenario"].get("result")))
+    if any(s is None for s in statuses):
+        return None
+    return next((s for s in statuses if s != "VALID"), statuses[0])
+
+
 def _summarize_body(body: bytes) -> Dict[str, Any]:
     out: Dict[str, Any] = {"error_code": None, "result_status": None, "child_vmhwm_kib": None,
                            "data_sent_to_provider": None}
@@ -471,10 +507,12 @@ def _summarize_body(body: bytes) -> Dict[str, Any]:
     # üst düzeyde durum yoksa iç içe sonuca bakılır.
     nested = data.get("result")
     for src in (data, nested if isinstance(nested, dict) else {}):
-        status = next((src[k] for k in RESULT_STATUS_KEYS if isinstance(src.get(k), str)), None)
+        status = _status_of(src)
         if status is not None:
             out["result_status"] = status
             break
+    if out["result_status"] is None:
+        out["result_status"] = _decision_compare_status(data) or _decision_scenario_status(data)
     if type(data.get("data_sent_to_provider")) is bool:  # K2: yanıtın "ne gönderildi" bildirimi
         out["data_sent_to_provider"] = data["data_sent_to_provider"]
     raw_meta = data.get("metadata")

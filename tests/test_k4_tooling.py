@@ -594,3 +594,35 @@ def test_summarize_body_reads_nested_decision_result_status():
     top = json.dumps({"validation_status": "INVALID", "result": {"validation_status": "VALID"}}).encode()
     assert rk._summarize_body(top)["result_status"] == "INVALID"
     assert rk._summarize_body(json.dumps({"result": "x"}).encode())["result_status"] is None
+
+
+def test_summarize_body_reads_decision_compare_winner_status():
+    """`/v1/decision/compare` üst düzeyde durum taşımaz; kazanan çözücünün `rows[].status` değeri okunur."""
+    body = {"problem": {}, "best_valid_objective": 5, "winner_solver": "b", "quantum_included": False,
+            "rows": [{"solver": "a", "status": "SKIPPED: x"}, {"solver": "b", "status": "VALID"}]}
+    assert rk._summarize_body(json.dumps(body).encode())["result_status"] == "VALID"
+    body["winner_solver"] = "missing"
+    assert rk._summarize_body(json.dumps(body).encode())["result_status"] is None
+
+
+def test_summarize_body_reads_decision_scenario_status():
+    """`/v1/decision/scenario`: baseline durumu; senaryo varsa ve `VALID` değilse onun durumu."""
+    base = {"problem": {}, "result": {"validation_status": "VALID"}, "analysis": {}}
+    infeasible = {"baseline": base, "operation": {}, "scenario": None, "impact": {"feasible": False}}
+    assert rk._summarize_body(json.dumps(infeasible).encode())["result_status"] == "VALID"
+    bad = {"baseline": base, "scenario": {"result": {"validation_status": "INVALID"}}, "impact": {}}
+    assert rk._summarize_body(json.dumps(bad).encode())["result_status"] == "INVALID"
+    unknown = {"baseline": base, "scenario": {"result": {}}, "impact": {}}
+    assert rk._summarize_body(json.dumps(unknown).encode())["result_status"] is None
+
+
+def test_summarize_body_matches_real_decision_compare_and_scenario_shapes():
+    """Gerçek `compare_solvers` ve `scenario` çıktısı (worker'ın döndürdüğü gövde) `VALID` okunur."""
+    from qit_solver.decision import compare_solvers, scenario
+    from qit_solver.model import parse_problem_dict
+    raw = json.loads((REPO / "examples" / "parallel_machine_scheduling_sample.json").read_text(encoding="utf-8"))
+    problem = parse_problem_dict(raw)
+    cmp_body = json.dumps(compare_solvers(problem)).encode()
+    assert rk._summarize_body(cmp_body)["result_status"] == "VALID"
+    sc = scenario(problem, {"type": "due_date", "job": "A", "due_date": 1})
+    assert rk._summarize_body(json.dumps(sc).encode())["result_status"] == "VALID"
