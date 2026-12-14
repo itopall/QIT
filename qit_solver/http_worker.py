@@ -135,6 +135,24 @@ def _evidence(problem, result, report, seconds):
     return ev
 
 
+def _cp_sat_config(request, solves):
+    """#372: CP-SAT config with a time limit that fits inside the parent's execution timeout.
+
+    A client-set ``time_limit`` is kept as is (the API already enforced its ceiling). Without one, CP-SAT's 30 s
+    library default equals the default HTTP timeout and the parent kills the child before the result is written.
+    Adaptive LNS falls back to the CP-SAT config when it has none (``service.solve``), so its sealed wall budget
+    (#335) is left untouched; direct worker calls without ``timeout_seconds`` keep the old behaviour.
+    """
+    cfg = request.get("cp_sat")
+    timeout = request.get("timeout_seconds")
+    if timeout is None or request.get("solver") in ADAPTIVE_LNS_EVIDENCE_SOLVERS:
+        return cfg
+    if cfg and ("time_limit" in cfg or "max_time_in_seconds" in cfg):
+        return cfg
+    from qit_solver.http_execution import default_cp_sat_time_limit
+    return {**(cfg or {}), "time_limit": default_cp_sat_time_limit(float(timeout), solves)}
+
+
 def run(request):
     problem = parse_problem_dict(request["problem"])
     kind = request["kind"]
@@ -145,7 +163,7 @@ def run(request):
             problem,
             solver_id=request["solver"],
             quantum_config=request.get("quantum"),
-            cp_sat_config=request.get("cp_sat"),
+            cp_sat_config=_cp_sat_config(request, 1),
             adaptive_lns_config=request.get("adaptive_lns"),
         )
         data = result.to_dict()
@@ -156,18 +174,21 @@ def run(request):
         return data
     if kind == "decision_solve":
         from qit_solver.decision import solve_and_analyze
-        data = solve_and_analyze(problem, request["solver"])
+        data = solve_and_analyze(problem, request["solver"], cp_sat_config=_cp_sat_config(request, 1))
         _verify(problem, data["result"])
         return data
     if kind == "decision_compare":
         from qit_solver.decision import compare_solvers
-        data = compare_solvers(problem)
+        # The scheduling compare plan runs at most one CP-SAT solve (setup-time problems: exact_reference within
+        # its 50,000-state safety bound, ~0.8 s locally at 46,080 states, then cp_sat); allocation compare runs none.
+        data = compare_solvers(problem, cp_sat_config=_cp_sat_config(request, 1))
         if data["winner_solver"] is None or data["best_valid_objective"] is None:
             raise SolutionValidationError("No validated comparison winner")
         return data
     if kind == "decision_scenario":
         from qit_solver.decision import scenario
-        data = scenario(problem, request["operation"], request["solver"])
+        # Baseline and modified problem are solved one after the other inside one timeout.
+        data = scenario(problem, request["operation"], request["solver"], cp_sat_config=_cp_sat_config(request, 2))
         _verify(problem, data["baseline"]["result"])
         if data["scenario"] is not None:
             _verify(parse_problem_dict(data["scenario_problem"]), data["scenario"]["result"])

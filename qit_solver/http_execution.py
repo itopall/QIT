@@ -53,6 +53,27 @@ QUEUE_WAIT_LIMIT_SECONDS = 75.0
 # (sahip kararı 40 s; önceki değer 120 s). İstemci bu süreyi isteyemez; istek time_limit tavanı ayrıdır.
 MAX_TIMEOUT_LIMIT_SECONDS = 40.0
 
+# #372 (K4 yerel ön prova R1): istemci CP-SAT süre sınırı vermediğinde kütüphane varsayılanı 30 s'dir ve
+# QIT_HTTP_SOLVER_TIMEOUT_SECONDS'ın varsayılanına (30 s) eşittir; alt süreç başlatma, model kurma, bağımsız
+# doğrulama ve JSON yazımı bu süreye eklenince üst süreç çocuğu öldürür, CP-SAT'ın bulduğu çözüm kaybolur ve
+# istek 504 ile biter. HTTP yolunda varsayılan süre sınırı bu yüzden yürütme süresinin kalanından türetilir.
+# Bu sabit sahip kararı değil, uygulama payıdır (yerel 120x8 ölçümünde ek yük ~0,25 s).
+HTTP_SOLVER_TIME_RESERVE_SECONDS = 5.0
+
+
+def default_cp_sat_time_limit(timeout_seconds: float, solves: int = 1) -> float:
+    """İstemci ``time_limit`` vermediğinde HTTP alt sürecinde CP-SAT'a verilecek süre sınırı (sn).
+
+    Yürütme süresinden en az ``HTTP_SOLVER_TIME_RESERVE_SECONDS`` (kısa sürelerde sürenin yarısı) pay ayrılır,
+    kalan ardışık ``solves`` çözüme bölünür ve CP-SAT kütüphane varsayılanını aşmaz. İstemcinin açıkça verdiği
+    ``time_limit`` bu işlevden etkilenmez.
+    """
+    from qit_solver.constants import DEFAULT_CP_SAT_TIME_LIMIT
+    if not (timeout_seconds > 0) or solves < 1:
+        raise ValueError("timeout_seconds must be positive and solves >= 1")
+    usable = max(timeout_seconds - HTTP_SOLVER_TIME_RESERVE_SECONDS, timeout_seconds / 2.0)
+    return min(DEFAULT_CP_SAT_TIME_LIMIT, usable / solves)
+
 
 class ExecutionFailure(Exception):
     def __init__(self, kind: str):
@@ -399,7 +420,8 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
             raise ExecutionFailure("crash") from None
         request = json.dumps({"kind": kind, "problem": problem, "solver": solver,
                               "operation": operation, "quantum": quantum, "cp_sat": cp_sat,
-                              "adaptive_lns": adaptive_lns, "evidence": evidence}, allow_nan=False).encode()
+                              "adaptive_lns": adaptive_lns, "evidence": evidence,
+                              "timeout_seconds": config.timeout_seconds}, allow_nan=False).encode()
         try:
             stdout, stderr = await asyncio.wait_for(proc.communicate(request),
                                                      max(0, deadline - asyncio.get_running_loop().time()))
