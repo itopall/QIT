@@ -1,0 +1,221 @@
+{
+ "descriptive_by_route_calendar": {
+  "route=1|cal=0": {
+   "CP_SAT-EDD": {
+    "ci95": [
+     0.20958333333333332,
+     0.23324999999999982
+    ],
+    "mean": 0.22133333333333327,
+    "n": 120
+   },
+   "CP_SAT-SPT": {
+    "ci95": [
+     0.13941666666666672,
+     0.1501666666666667
+    ],
+    "mean": 0.14466666666666672,
+    "n": 120
+   },
+   "cp_sat_solution_source_counts": {
+    "CP_SAT_SEARCH": 120
+   },
+   "cp_sat_status_counts": {
+    "FEASIBLE": 85,
+    "OPTIMAL": 35
+   },
+   "cp_sat_strictly_better_than_both_rules": 120,
+   "instances": 120,
+   "max_cp_sat_rss_kib": 397964,
+   "mean_cp_sat_seconds": 9.979601531183773,
+   "mean_on_time": {
+    "CP_SAT": 0.8502500000000007,
+    "EDD": 0.6289166666666666,
+    "SPT": 0.7055833333333331
+   },
+   "model_size_limit_estimate_to_budget": {
+    "instances": 0,
+    "max": null,
+    "median": null,
+    "min": null,
+    "with_size_check": 0
+   }
+  },
+  "route=1|cal=1": {
+   "CP_SAT-EDD": {
+    "ci95": [
+     0.28691666666666676,
+     0.3125833333333335
+    ],
+    "mean": 0.29966666666666675,
+    "n": 120
+   },
+   "CP_SAT-SPT": {
+    "ci95": [
+     0.1385,
+     0.14966666666666675
+    ],
+    "mean": 0.14400000000000002,
+    "n": 120
+   },
+   "cp_sat_solution_source_counts": {
+    "CP_SAT_SEARCH": 120
+   },
+   "cp_sat_status_counts": {
+    "FEASIBLE": 90,
+    "OPTIMAL": 30
+   },
+   "cp_sat_strictly_better_than_both_rules": 119,
+   "instances": 120,
+   "max_cp_sat_rss_kib": 453304,
+   "mean_cp_sat_seconds": 9.989762678467377,
+   "mean_on_time": {
+    "CP_SAT": 0.7804166666666669,
+    "EDD": 0.48075000000000007,
+    "SPT": 0.6364166666666667
+   },
+   "model_size_limit_estimate_to_budget": {
+    "instances": 0,
+    "max": null,
+    "median": null,
+    "min": null,
+    "with_size_check": 0
+   }
+  },
+  "route=2|cal=0": {
+   "CP_SAT-EDD": {
+    "ci95": [
+     0.31549999999999995,
+     0.3425833333333335
+    ],
+    "mean": 0.32883333333333337,
+    "n": 120
+   },
+   "CP_SAT-SPT": {
+    "ci95": [
+     0.13150000000000003,
+     0.1439166666666666
+    ],
+    "mean": 0.13766666666666666,
+    "n": 120
+   },
+   "cp_sat_solution_source_counts": {
+    "CP_SAT_SEARCH": 100,
+    "WARM_START_PLAN": 20
+   },
+   "cp_sat_status_counts": {
+    "FEASIBLE": 120
+   },
+   "cp_sat_strictly_better_than_both_rules": 99,
+   "instances": 120,
+   "max_cp_sat_rss_kib": 400212,
+   "mean_cp_sat_seconds": 8.69754455052583,
+   "mean_on_time": {
+    "CP_SAT": 0.7660833333333333,
+    "EDD": 0.4372500000000001,
+    "SPT": 0.6284166666666666
+   },
+   "model_size_limit_estimate_to_budget": {
+    "instances": 20,
+    "max": 1.4240579044117647,
+    "median": 1.3903952205882355,
+    "min": 1.3401884191176472,
+    "with_size_check": 20
+   }
+  },
+  "route=2|cal=1": {
+   "CP_SAT-EDD": {
+    "ci95": [
+     0.3249999999999998,
+     0.3481666666666664
+    ],
+    "mean": 0.33666666666666684,
+    "n": 120
+   },
+   "CP_SAT-SPT": {
+    "ci95": [
+     0.11533333333333325,
+     0.1284999999999999
+    ],
+    "mean": 0.12183333333333325,
+    "n": 120
+   },
+   "cp_sat_solution_source_counts": {
+    "CP_SAT_SEARCH": 100,
+    "WARM_START_PLAN": 20
+   },
+   "cp_sat_status_counts": {
+    "FEASIBLE": 118,
+    "OPTIMAL": 2
+   },
+   "cp_sat_strictly_better_than_both_rules": 95,
+   "instances": 120,
+   "max_cp_sat_rss_kib": 436904,
+   "mean_cp_sat_seconds": 9.496040911881574,
+   "mean_on_time": {
+    "CP_SAT": 0.7012499999999998,
+    "EDD": 0.3645833333333333,
+    "SPT": 0.5794166666666665
+   },
+   "model_size_limit_estimate_to_budget": {
+    "instances": 20,
+    "max": 2.0180376838235294,
+    "median": 1.6239659926470589,
+    "min": 1.2494255514705883,
+    "with_size_check": 20
+   }
+  }
+ },
+ "descriptive_overall": {
+  "CP_SAT-EDD": {
+   "ci95": [
+    0.29041666666666643,
+    0.30295833333333305
+   ],
+   "mean": 0.2966249999999995,
+   "n": 480
+  },
+  "CP_SAT-SPT": {
+   "ci95": [
+    0.134083333333333,
+    0.13999999999999999
+   ],
+   "mean": 0.13704166666666645,
+   "n": 480
+  },
+  "cp_sat_solution_source_counts": {
+   "CP_SAT_SEARCH": 440,
+   "WARM_START_PLAN": 40
+  },
+  "cp_sat_status_counts": {
+   "FEASIBLE": 413,
+   "OPTIMAL": 67
+  },
+  "cp_sat_strictly_better_than_both_rules": 433,
+  "instances": 480,
+  "max_cp_sat_rss_kib": 453304,
+  "mean_cp_sat_seconds": 9.540737418014638,
+  "mean_on_time": {
+   "CP_SAT": 0.7745000000000007,
+   "EDD": 0.4778749999999997,
+   "SPT": 0.6374583333333327
+  },
+  "model_size_limit_estimate_to_budget": {
+   "instances": 40,
+   "max": 2.0180376838235294,
+   "median": 1.3903952205882355,
+   "min": 1.2494255514705883,
+   "with_size_check": 40
+  }
+ },
+ "h1": {
+  "excluded": [],
+  "max_excluded_fraction": 0.01,
+  "met": 480,
+  "verdict": "SUPPORTED",
+  "violations": []
+ },
+ "instances": 480,
+ "results_sha256": "65b67103dc9be6a313e0b07b6614408036c729265d0a87aeff52a7a2dfb707b6",
+ "run": "R4"
+}
