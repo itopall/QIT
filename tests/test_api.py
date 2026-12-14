@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from qit_solver.api import app
+from qit_solver.http_execution import ExecutionConfig, default_cp_sat_time_limit
 from qit_solver.intake import intake, solve_intake
 from qit_solver.model import parse_problem_dict
 from qit_solver.registry import create_default_registry
@@ -71,8 +72,11 @@ def test_model_isolation_both_families(client):
 @pytest.mark.parametrize("data,objective", [(RA, "total_cost"), (SCHED, "makespan")])
 def test_equivalence_and_compare(client, data, objective):
     canonical = intake(data).canonical_problem.to_dict()
+    # #372: without a client time_limit the HTTP worker bounds CP-SAT inside its execution timeout;
+    # the in-process reference runs with the same configuration.
+    http_cp_sat = {"time_limit": default_cp_sat_time_limit(ExecutionConfig.from_environment().timeout_seconds)}
     for mode in ("auto", "compare"):
-        direct = solve(parse_problem_dict(canonical), solver_id=mode).to_dict()
+        direct = solve(parse_problem_dict(canonical), solver_id=mode, cp_sat_config=dict(http_cp_sat)).to_dict()
         via = post(client, "/v1/solve", canonical, solver=mode)
         def _strip_timing(d):
             m = d.get("metadata") or {}
@@ -86,7 +90,7 @@ def test_equivalence_and_compare(client, data, objective):
         assert via.json()["selected_solver"] in ("exact_reference", "classical_heuristic", "cp_sat")
         if mode == "compare":
             assert "competition" in via.json()["metadata"]
-        direct_intake = solve_intake(data, solver_id=mode).to_dict()
+        direct_intake = solve_intake(data, solver_id=mode, cp_sat_config=dict(http_cp_sat)).to_dict()
         via_intake = post(client, "/v1/solve-intake", data, solver=mode)
         assert via_intake.status_code == 200 and _strip_timing(via_intake.json()) == _strip_timing(direct_intake)
 
