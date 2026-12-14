@@ -2,13 +2,14 @@
 
 - **Durum:** `DRAFT / EVIDENCE_PENDING` — bu belge bir karar değildir; hiçbir kapıyı kapalı göstermez, üretim onayı vermez veya önermez.
 - **Doğrulama tabanı:** `origin/main` `ef80c08f44e1c547e53043afe4ef58f7aa3b1ced` (PR #419 merge commit'i), 7 Aralık 2026.
+- **K1 güncellemesi:** §1, 14 Aralık 2026'da `origin/main` `b9d01bf` (PR #454 merge commit'i) ile güncellendi; #361 CLOSED. Diğer bölümler 7 Aralık tabanındadır.
 - **İzlenen iş:** #369 (K6), üst iş #357. Kapı issue'ları: #361 (K1), #366 (K2), #364 (K3), #372 (K4), #367 (K5).
 - **Yazan:** yürütücü ajan (Claude). İnceleme koordinatörün, onay ve merge insan operatörün işidir.
 - **Bağlı belgeler:** [`K6_PRODUCTION_APPROVAL_PREPARATION.md`](K6_PRODUCTION_APPROVAL_PREPARATION.md) (§2 kontrol listesi, §4 sınırlar), DEC-0034 iskeleti: `K6_PRODUCTION_APPROVAL_PREPARATION.md` §5 (DEC dosyası kanıtlar tamamlanınca ayrı dal ve taslak PR ile yazılır).
 
 ## 0. Nasıl okunur
 
-Her satır, ilgili kapı issue'sunun **Kabul ölçütü** (K1–K5) veya K6 hazırlık belgesinin §2 kontrol listesinden (K6) bir maddesidir. Satırlar bu tablonun yazıldığı gün `gh issue view` ve `gh pr view` ile doğrulanmıştır. Beş kapı issue'sunun (#361, #366, #364, #372, #367) hepsi **OPEN**'dır.
+Her satır, ilgili kapı issue'sunun **Kabul ölçütü** (K1–K5) veya K6 hazırlık belgesinin §2 kontrol listesinden (K6) bir maddesidir. Satırlar bu tablonun yazıldığı gün `gh issue view` ve `gh pr view` ile doğrulanmıştır. 7 Aralık'ta beş kapı issue'sunun (#361, #366, #364, #372, #367) hepsi **OPEN** idi; #361 14 Aralık 2026'da CLOSED oldu (bkz. §1).
 
 **Durum sözlüğü (yalnız bunlar kullanılır):**
 
@@ -24,15 +25,17 @@ Her satır, ilgili kapı issue'sunun **Kabul ölçütü** (K1–K5) veya K6 haz�
 
 Kanıt yeri sütunundaki `[BAĞLANACAK]` değeri, kanıtın henüz var olmadığını gösterir; tahminle doldurulmaz.
 
-## 1. K1 — Boyutlandırma (#361, OPEN)
+## 1. K1 — Boyutlandırma (#361, CLOSED 14 Aralık 2026)
+
+Issue'nun kapanışı proje sahibinin kararıdır (#361 kapanış yorumu, 14 Aralık 2026). Satırlar yine durum sözlüğüyle okunur; `KAPANDI` yoktur. Kanıt sınıfı `AGENT_REPORTED`: sunucuda hiçbir şey koşulmadı, yük, RTO ve bellek davranışı K4'te ölçülür.
 
 | # | Kapanış ölçütü | Gereken kanıt | Kanıtın yeri | Durum |
 | --- | --- | --- | --- | --- |
-| K1-1 | Onaylı yük hedefi #357'de yazılı | Sahibin onay yorumu + #357 kapsam tablosunda güncel yük hedefi | Sahip onayı: #357 yorumu 7460338782 (K1 kararları; #369 yorumu 7460372143 geçiş kuralı bunu onay sayar). #357 gövde tablosundaki "Yük hedefi" satırı **hâlâ "yer tutucu"** olarak okunuyor | `DOĞRULANAMADI` (onay yorumu var; #357 gövdesindeki güncelleme koordinatörce denetlenmeli) |
-| K1-2a | Seçilen worker/eşzamanlılık/bellek yapılandırması DEC kaydında gerekçesiyle | K1 için `sources/decisions/DEC-*` kaydı | `origin/main`'de K1'e ait DEC **yok** (son DEC: DEC-0033; DEC-0034 henüz yazılmadı, K6'dır) | `KANIT_BEKLİYOR` |
-| K1-2b | Task 20–22 testleri geçer; yeni tavanlar testli | CI/yerel koşu çıktısı + tavanları sınayan testler | Kod PR'ları: #365 (`37c3591`, LLM olay döngüsü + LLM tavanı), #396 (`7a5a344`, iki örnekli HA), #405 (`483e502`, `Retry-After`, `num_workers`/`time_limit` tavanı, `IMPORT_BUSY` ayrımı), #411 (`a9ce223`, çözüm kuyruğu ve kullanıcı başına tek çözüm), #414 (`c4930b5`, 40 sn tavan), #415 (`0732d1b`, WireGuard erişim). Testler: `tests/test_k1_*.py`. Tam kapı koşusu bu tabloda **yeniden koşulmadı** | `KISMEN_KOD_BİRLEŞTİ` |
-| K1-3 | K4 yük testi eşikleri K1'den türetilir | K4 protokolünde K1 kararlarından doldurulmuş eşikler, mühürlü | K4 protokolü `DRAFT — NOT SEALED`; bazı eşikler `null` (bkz. K4-1) | `KANIT_BEKLİYOR` |
-| K1-4 | (Açık kalemler, #361 son yorumu) hız sınırının canlıya alınması/VPN SNAT, kullanıcı başına kota, `MAX_ROWS`, tavan değerleri ve reddet/kırp | Sahip kararı kaydı | #361 yorumu (6 Aralık 2026, 13:50 UTC) bunları açık listeler; sonrasında kapandığına dair kayıt bu turda **bulunamadı** | `KARAR_BEKLİYOR` |
+| K1-1 | Onaylı yük hedefi #357'de yazılı | Sahibin onay yorumu + #357 kapsam tablosunda güncel yük hedefi | Sahip onayı: #357 yorumu 7460338782 (K1 kararları 7460050031). #357 gövde tablosundaki "Yük hedefi" satırı 14 Aralık 2026'da güncellendi: 10 kullanıcı, en çok 4 eşzamanlı çözüm, örnek başına 5 bekleyen | `ONAY_KAYDI_MEVCUT` (yük hedefi yazılı; değerler tahmin, K4'te ölçülür) |
+| K1-2a | Seçilen worker/eşzamanlılık/bellek yapılandırması DEC kaydında gerekçesiyle | K1 için `sources/decisions/DEC-*` kaydı | `sources/decisions/DEC-0035-k1-production-sizing.md`, `ACCEPTED / CANONICAL_DECISION_RECORDED`, PR #454 merge `b9d01bf` (sahibin açık izniyle merge; ayrı koordinatör incelemesi yapılmadı) | `ONAY_KAYDI_MEVCUT` |
+| K1-2b | Task 20–22 testleri geçer; yeni tavanlar testli | CI/yerel koşu çıktısı + tavanları sınayan testler | Kod PR'ları: #365 (`37c3591`, LLM olay döngüsü + LLM tavanı), #396 (`7a5a344`, iki örnekli HA), #405 (`483e502`, `Retry-After`, `num_workers`/`time_limit` tavanı, `IMPORT_BUSY` ayrımı), #411 (`a9ce223`, çözüm kuyruğu ve kullanıcı başına tek çözüm), #414 (`c4930b5`, 40 sn tavan), #415 (`0732d1b`, WireGuard erişim), #451 (`89b4f94`, `RLIMIT_AS` 1 GiB), #453 (`741c9ec`, `num_workers` ≤ 2). Testler: `tests/test_k1_*.py`; #453 ve #454 head'lerinde `pytest-fast` SUCCESS; `systemd-analyze verify` yerelde çıkış 0 (#361 yorumu 7690193374). Birleşik `main`'de tam kapı koşusu bu tabloda **yeniden koşulmadı** | `KISMEN_KOD_BİRLEŞTİ` |
+| K1-3 | K4 yük testi eşikleri K1'den türetilir | K4 protokolünde K1 kararlarından doldurulmuş eşikler, mühürlü | K4 protokolü `DRAFT — NOT SEALED`; bazı eşikler `null` (bkz. K4-1). `DEC-0035` §7: protokol mühürden önce `num_workers` 2, kuyruk 5 / 60 sn ve bellek bütçesini işler | `KANIT_BEKLİYOR` |
+| K1-4 | (Açık kalemler, #361'in 6 Aralık yorumu) hız sınırının canlıya alınması/VPN SNAT, kullanıcı başına kota, `MAX_ROWS`, tavan değerleri ve reddet/kırp | Sahip kararı kaydı | 6 Aralık kararları: #357 yorumu 7460050031 (tavanlar ve reddetme, kuyruk, `MAX_ROWS = 100`, kullanıcı başına 1 çözüm), onay 7460338782; WireGuard ile SNAT yok, IP başına sınır değişmez (#357 yorumu 7460269285); `num_workers` ≤ 2 (#361 yorumu 7689804129). Hepsi `DEC-0035` §2'de | `ONAY_KAYDI_MEVCUT` |
 
 ## 2. K2 — Bireysel kimlik ve veri ayrımı (#366, OPEN)
 
@@ -106,7 +109,7 @@ Hazırlık: PR #371 (`2394d64`), #375, #378, #394, #400 (`2a1ea1d`, paket yol li
 
 ## 7. Özet
 
-- Kapı issue'ları: #361, #366, #364, #372, #367 — **beşi de OPEN**. Hiçbir kapı bu tabloyla kapanmış sayılmaz.
+- Kapı issue'ları: #361 14 Aralık 2026'da CLOSED (sahip kararı; sunucu ölçümü K4'te); #366, #364, #372, #367 OPEN. Hiçbir kapı bu tabloyla kapanmış sayılmaz.
 - Kodun büyük kısmı `origin/main`'de (yukarıdaki PR'lar); ancak ölçütlerin gerektirdiği **sunucu koşuları, mühür, UAT, rollback provası, dış denetim raporları ve K6 nihai onayı henüz yok.**
 - `PRODUCTION_READINESS` değeri bu tablodan türetilemez; mevcut durumda dört kanıttan hiçbiri üretilmediği için K6 hazırlık belgesi §2 uyarınca `READY` yazılamaz.
 - Bu tablonun güncellenmesi, kanıt üretildikçe ve koordinatör incelemesinden geçtikçe ayrı PR'larla yapılır.
