@@ -65,7 +65,7 @@ Bu kararlar mühürden önce kesinleşir; mühürden sonra değiştirilemez.
 | S7 | `rlimit`, `solve*`; S7(b): `survivor`, örnekleyici `phase=s7b` | — |
 | S8 | `abort` (`abort_after_s`), `after` | — |
 | S9 | `solve*` + `problem_type` + `child_vmhwm_kib` | — |
-| S10 | `recovery_solve` (`t_start_epoch`, `latency_ms`; arızadan sonra gönderilen yeni çözüm), `health` (bilgi), `other_instance` | `fault_injected_epoch`, `lost_sessions`, `alarm_fired` |
+| S10 | `recovery_solve` (`t_start_epoch`, `latency_ms`; arızadan sonra gönderilen yeni çözüm), `health` (bilgi), `other_instance` | `fault_injected_epoch`, `fault_instance` (öldürülen örnek, ör. `a`; arıza etkisi o örneğin `server/cgroup.jsonl` kayıtlarında arıza sonrası `nrestarts` artışı veya `main_pid` değişimiyle doğrulanır, kanıt yoksa `fault_effect` ve `rto` `INCONCLUSIVE`), `lost_sessions`, `alarm_fired` |
 | S11 | `phase=llm_load` `health`; `phase=provider_outage` `interpret`, `solve*`; `phase=llm_cap` `interpret`; her `interpret` kaydında `llm_data_consent` (bool) | — |
 | Hepsi | örnekleyici `--snapshot start` / `--snapshot end` (her örnek için ayrı satır, `instance` alanı) | `manual_stop` |
 

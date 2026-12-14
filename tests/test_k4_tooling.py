@@ -519,8 +519,8 @@ def test_analyze_overall_pass_requires_every_scenario():
              rec("S11", "interpret", 429, 1103, phase="llm_cap", llm_data_consent=False)]
     samples = samples2 + [s for i in range(12) if i != 2 for s in snaps(f"S{i}")]
     samples += [{"scenario": "S5", "kind": "sample", "instance": inst, "worker_count": 5} for inst in INSTANCES]
-    events = S0_EVENTS + [{"scenario": "S10", "kind": k, "value": val}
-                          for k, val in (("fault_injected_epoch", 100.0), ("lost_sessions", 2), ("alarm_fired", True))]
+    samples += s10_samples(restarted=True)
+    events = S0_EVENTS + s10_events()
     nginx = [{"status": 200, "upstream_status": "200", "request_id": f"r{i}", "remote_addr": f"10.80.0.{200 + i}"}
              for i in range(10)]
     app = app_events_for([r for r in recs if r["scenario"] == "S1"], 3)
@@ -535,6 +535,67 @@ def test_analyze_overall_pass_requires_every_scenario():
     assert res["scenarios"]["S11"]["verdict"] == "PASS" and res["overall"] == "PASS"
     res2 = ak.analyze([r for r in recs if r["scenario"] != "S10"], samples, events, nginx, th, app)
     assert res2["overall"] == "INCONCLUSIVE"
+
+
+def s10_events(instance: Any = "a") -> List[Dict[str, Any]]:
+    facts = [("fault_injected_epoch", 100.0), ("lost_sessions", 2), ("alarm_fired", True)]
+    if instance is not None:
+        facts.append(("fault_instance", instance))
+    return [{"scenario": "S10", "kind": k, "value": v} for k, v in facts]
+
+
+def s10_samples(restarted: bool) -> List[Dict[str, Any]]:
+    """Öldürülen `a` örneğinin cgroup örnekleri; arızasızda `main_pid`/`nrestarts` değişmez (R2 ön provası)."""
+    rows = [(90.0, 500, 0), (98.0, 500, 0)]
+    rows += [(102.0, None, 0), (106.0, 777, 1)] if restarted else [(102.0, 500, 0), (106.0, 500, 0)]
+    out = [{"scenario": "S10", "kind": "sample", "instance": "a", "t_epoch": t, "main_pid": pid, "nrestarts": nr}
+           for t, pid, nr in rows]
+    out += [{"scenario": "S10", "kind": "sample", "instance": "b", "t_epoch": t, "main_pid": 600, "nrestarts": 0}
+            for t in (90.0, 106.0)]
+    return out
+
+
+def s10_result(samples, events, solve_start=105.0):
+    th = thresholds(s10_rto_s=30, s10_expected_lost_sessions_max=5)
+    recs = S0_RECS + [rec("S10", "recovery_solve", 200, 1000, t_start_epoch=solve_start, result_status="VALID"),
+                      rec("S10", "other_instance", 200, 1001)]
+    res = ak.analyze(recs, snaps("S0") + snaps("S10") + samples, S0_EVENTS + events, None, th)
+    checks = {c["check"]: c for c in res["scenarios"]["S10"]["checks"]}
+    return res["scenarios"]["S10"]["verdict"], checks
+
+
+def test_s10_fault_effect_proven_by_restart_passes():
+    v, c = s10_result(s10_samples(restarted=True), s10_events())
+    assert c["fault_effect"]["verdict"] == "PASS" and c["fault_effect"]["detail"]["nrestarts"] == 1
+    assert c["rto"]["verdict"] == "PASS" and v == "PASS"
+
+
+def test_s10_ineffective_fault_makes_rto_inconclusive_not_pass():
+    """R2 ön provası: arıza komutu etkisizken RTO ölçülse de hüküm verilmez (#372)."""
+    v, c = s10_result(s10_samples(restarted=False), s10_events())
+    assert c["fault_effect"]["verdict"] == "INCONCLUSIVE"
+    assert c["rto"]["verdict"] == "INCONCLUSIVE" and c["rto"]["detail"]["measured"]["value"] == pytest.approx(5.05)
+    assert v == "INCONCLUSIVE"
+    # Etkisiz arızada kurtarma hiç olmasa bile FAIL değil INCONCLUSIVE.
+    v, c = s10_result(s10_samples(restarted=False), s10_events(), solve_start=90.0)
+    assert c["rto"]["verdict"] == "INCONCLUSIVE" and v == "INCONCLUSIVE"
+
+
+def test_s10_fault_effect_requires_instance_fact_and_samples():
+    v, c = s10_result(s10_samples(restarted=True), s10_events(instance=None))
+    assert c["fault_effect"]["verdict"] == "INCONCLUSIVE" and "fault_instance" in c["fault_effect"]["detail"]
+    assert c["rto"]["verdict"] == "INCONCLUSIVE" and v == "INCONCLUSIVE"
+    # Yanlış örnek adlandırılırsa (b yeniden başlamadı) kanıt yok.
+    _, c = s10_result(s10_samples(restarted=True), s10_events(instance="b"))
+    assert c["fault_effect"]["verdict"] == "INCONCLUSIVE"
+    # Arıza öncesi taban yoksa (yalnız arıza sonrası örnekler) kanıt sayılmaz.
+    late = [s for s in s10_samples(restarted=True) if s["t_epoch"] > 100.0]
+    _, c = s10_result(late, s10_events())
+    assert c["fault_effect"]["verdict"] == "INCONCLUSIVE"
+    # main_pid değişimi tek başına yeterli (nrestarts alanı yok).
+    pid_only = [{k: v for k, v in s.items() if k != "nrestarts"} for s in s10_samples(restarted=True)]
+    _, c = s10_result(pid_only, s10_events())
+    assert c["fault_effect"]["verdict"] == "PASS" and c["fault_effect"]["detail"]["main_pid"] == 777
 
 
 def test_analyze_cli_fail_closed_and_no_overwrite(tmp_path, capsys):

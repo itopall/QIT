@@ -734,6 +734,8 @@ def eval_s10(recs, samples, events, nginx, th, ctx=None):
     # D7: RTO ölçütü, arızadan sonra gönderilen YENİ bir çözüm isteğinin başarılı (200 VALID) tamamlanmasıdır;
     # `/health` nginx'te sağlam örnekten hemen yanıtlanabileceği için ölçüt değildir. Başarı anı = isteğin bitişi.
     solves = sorted(by_label(recs, "recovery_solve"), key=lambda r: r.get("t_start_epoch", 0))
+    effect = s10_fault_effect_check(samples, events, fault)
+    out.append(effect)
     if rto is None:
         out.append(missing("rto", "eşik s10_rto_s (HA kararı)"))
     elif fault is None or not solves:
@@ -742,8 +744,13 @@ def eval_s10(recs, samples, events, nginx, th, ctx=None):
         done = [r["t_start_epoch"] + r.get("latency_ms", 0.0) / 1000.0 for r in solves
                 if r.get("t_start_epoch", 0) > fault and ok_valid(r)]
         recovery = (min(done) - fault) if done else None
-        out.append(check("rto", FAIL, "arızadan sonra başarılı çözüm yok") if recovery is None
-                   else threshold_le("rto", recovery, rto, "RTO", strict=False))
+        rto_check = (check("rto", FAIL, "arızadan sonra başarılı çözüm yok") if recovery is None
+                     else threshold_le("rto", recovery, rto, "RTO", strict=False))
+        if effect["verdict"] != PASS:
+            # Arıza uygulanmadıysa ölçülen süre bir geçiş süresi değildir: hüküm verilmez (FAIL da PASS da değil).
+            rto_check = check("rto", INCONCLUSIVE, {"reason": "arıza kanıtlanmadı (fault_effect)",
+                                                    "measured": rto_check["detail"]})
+        out.append(rto_check)
     lost = fact(events, "S10", "lost_sessions")
     lost_max = th.get("s10_expected_lost_sessions_max")
     out.append(threshold_le("lost_sessions", lost, lost_max, "kaybolan oturum", strict=False))
@@ -751,6 +758,43 @@ def eval_s10(recs, samples, events, nginx, th, ctx=None):
     out.append(missing("alarm", "operatör olgusu alarm_fired") if alarm is None else check("alarm", PASS if alarm is True else FAIL, alarm))
     out.append(all_expected("other_instance", by_label(recs, "other_instance"), lambda r: r.get("http_status") == 200, "diğer örnek"))
     return out
+
+
+def s10_fault_effect_check(samples: Optional[List[Dict[str, Any]]], events: Optional[List[Dict[str, Any]]],
+                           fault: Optional[float]) -> Dict[str, Any]:
+    """S10 arızasının gerçekten uygulandığını sunucu örneklerinden doğrular (`fault_effect`).
+
+    Operatör olgusu `fault_instance` öldürülen örneği (ör. "a") adlandırır. O örneğin `server/cgroup.jsonl`
+    kayıtlarında (anlık görüntü ve örnek) arıza anına kadarki son `main_pid`/`nrestarts` taban alınır; arıza
+    anından sonra `nrestarts` artışı veya boş olmayan farklı bir `main_pid` görülürse `PASS`. Olgu, örnek veya
+    taban eksikse ya da değişim görülmezse `INCONCLUSIVE`: etkisiz bir arıza komutu RTO `PASS` üretemez.
+    """
+    name = "fault_effect"
+    inst = fact(events, "S10", "fault_instance")
+    if fault is None:
+        return missing(name, "operatör olgusu fault_injected_epoch")
+    if inst is None:
+        return missing(name, "operatör olgusu fault_instance (öldürülen örnek)")
+    if samples is None:
+        return missing(name, "server/cgroup.jsonl")
+    rows = sorted((s for s in samples if s.get("scenario") == "S10" and s.get("instance") == inst
+                   and isinstance(s.get("t_epoch"), (int, float))), key=lambda s: s["t_epoch"])
+    before = [s for s in rows if s["t_epoch"] <= fault]
+    after = [s for s in rows if s["t_epoch"] > fault]
+    base_pid = next((s["main_pid"] for s in reversed(before) if s.get("main_pid") is not None), None)
+    base_nr = next((s["nrestarts"] for s in reversed(before) if s.get("nrestarts") is not None), None)
+    if (base_pid is None and base_nr is None) or not after:
+        return missing(name, f"arıza öncesi taban (main_pid/nrestarts) ve arıza sonrası örnekler, örnek {inst}")
+    for s in after:
+        pid, nr = s.get("main_pid"), s.get("nrestarts")
+        restarted = base_nr is not None and nr is not None and nr > base_nr
+        replaced = base_pid is not None and pid is not None and pid != base_pid
+        if restarted or replaced:
+            return check(name, PASS, {"instance": inst, "base_main_pid": base_pid, "base_nrestarts": base_nr,
+                                      "t_epoch": s["t_epoch"], "main_pid": pid, "nrestarts": nr})
+    return check(name, INCONCLUSIVE, {"reason": "arıza sonrası nrestarts artışı veya main_pid değişimi yok",
+                                      "instance": inst, "base_main_pid": base_pid, "base_nrestarts": base_nr,
+                                      "n_after": len(after)})
 
 
 def eval_s11(recs, samples, events, nginx, th, ctx=None):
