@@ -587,9 +587,12 @@ def test_correlate_matches_client_nginx_and_app_by_request_id():
 def s10(solves, rto=30, lost=1):
     th = thresholds(s10_rto_s=rto, s10_expected_lost_sessions_max=5)
     events = [{"scenario": "S10", "kind": k, "value": v}
-              for k, v in (("fault_injected_epoch", 100.0), ("lost_sessions", lost), ("alarm_fired", True))]
+              for k, v in (("fault_injected_epoch", 100.0), ("fault_instance", "a"), ("lost_sessions", lost),
+                           ("alarm_fired", True))]
     recs = solves + [rec("S10", "other_instance", 200, 99)]
-    return run_scenario("S10", recs, snaps("S10"), th, events=events)
+    restart = [{"scenario": "S10", "kind": "sample", "instance": "a", "t_epoch": t, "main_pid": pid, "nrestarts": nr}
+               for t, pid, nr in ((95.0, 10, 0), (105.0, 11, 1))]
+    return run_scenario("S10", recs, snaps("S10") + restart, th, events=events)
 
 
 def test_s10_rto_measures_a_successful_new_solve_not_health():
