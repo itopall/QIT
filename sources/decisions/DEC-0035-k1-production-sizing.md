@@ -122,7 +122,7 @@ Kapsam dışı: sunucuda ölçüm ve prova (K4, #372), WireGuard kurulumu (#409)
 - **Bellek:** formül en kötü durumu varsayar; ölçülen RSS daha düşüktür. 2 iş parçacıklı soğuk kolun en yüksek `VmPeak` değeri (735 MiB) 1024 MiB tavanın altındadır ama gerçek veri boyutunda (500 görev / 100 kaynak) HTTP yolunda ölçüm yoktur.
 - **Sunucu:** RAM gereksinimi #451 ile 6 → 8 GiB'a çıktı; kiralama bütçe nedeniyle ertelendi (12 Aralık 2026). RSS'e dayalı daha küçük `MemoryMax` ayrı sahip kararı ister.
 - **Oturum kaybı:** örnek çökmesinde ve sürüm geçişinde açık oturumlar ve kuyruktaki istekler kaybolur (kabul).
-- **`systemd-analyze verify`** #451 sonrası birim dosyalarında koşulmadı.
+- **`systemd-analyze verify`:** #451 sonrası birim dosyaları 14 Aralık 2026'da `a1d8720` üzerinde yerelde (systemd 249) doğrulandı: çıkış 0, QIT birimlerinde uyarı yok (#361 yorumu 7690193374). Bu yalnız sözdizimi denetimidir; hedef sunucu Ubuntu 24.04'te `User=qit`, `ExecStart` yolları ve `MemoryMax`/`OOMPolicy` davranışı K4'te doğrulanır.
 
 ---
 
