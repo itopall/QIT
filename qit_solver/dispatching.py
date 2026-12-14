@@ -15,9 +15,15 @@ Algorithm (static priority list scheduling):
 
 Honoured constraints: ``job_eligibility``, release times, machine calendars and maintenance
 (the setup and the operation are placed together inside one maintenance-free window), and
-sequence-dependent and initial setup times. Multi-operation routes are not supported and are
-rejected before any plan is built. When a job fits on no machine the rule fails with
+sequence-dependent and initial setup times. When a job fits on no machine the rule fails with
 ``DISPATCHING_NO_SCHEDULE``; this is not a proof that the problem is infeasible.
+
+Multi-operation routes (#430) are scheduled at operation level: an operation is ready once all its
+predecessors are placed; among ready operations the one whose job has the best rule key goes next
+(ties: the operation's position in the problem), onto the eligible machine where it completes
+earliest, no earlier than its release and its predecessors' completion. The SPT key of a routed job
+is the sum over its operations of the shortest eligible processing time. This is the same plan the
+CP-SAT warm start builds for routes, written here independently in input time units.
 """
 
 from __future__ import annotations
@@ -67,6 +73,11 @@ def dispatch_order(p: SchedulingProblem, rule: str) -> List[str]:
         if missing:
             raise ProblemValidationError(f"EDD dispatching requires due dates for all jobs; missing: {missing}")
         return sorted(p.jobs, key=lambda j: (p.due_dates[j], j))
+    if p.has_multi_operations():
+        ops = p.get_operations()
+        work = {j: sum(min(op.processing_times[m] for m in op.eligible(p.machines)) for op in ops if op.job_id == j)
+                for j in p.jobs}
+        return sorted(p.jobs, key=lambda j: (work[j], j))
     return sorted(p.jobs, key=lambda j: (min(p.processing_times[j][m] for m in p.eligible(j)), j))
 
 
@@ -79,11 +90,73 @@ def _schedule_metrics(p: SchedulingProblem, schedule: List[ScheduledJob]) -> Dic
         "tardy_jobs_count": None,
     }
     if p.due_dates is not None and not _missing_due_dates(p):
-        tardiness = {x.job_id: max(zero, x.completion_time - p.due_dates[x.job_id]) for x in schedule}
+        completion: Dict[str, Any] = {}
+        for x in schedule:  # a routed job completes with its last operation
+            completion[x.job_id] = max(completion.get(x.job_id, x.completion_time), x.completion_time)
+        tardiness = {j: max(zero, c - p.due_dates[j]) for j, c in completion.items()}
         metrics["total_tardiness"] = sum(tardiness.values(), zero)
         metrics["weighted_tardiness"] = sum((p.priority_weight(j) * t for j, t in tardiness.items()), zero)
         metrics["tardy_jobs_count"] = sum(1 for t in tardiness.values() if t > 0)
     return metrics
+
+
+def _dispatch_operations(
+    p: SchedulingProblem,
+    rule: str,
+    job_order: List[str],
+    windows: Optional[Dict[str, List[Tuple[int, int]]]],
+    budget: List[int],
+    available: Dict[str, Any],
+    last_family: Dict[str, Optional[str]],
+) -> Tuple[List[ScheduledJob], int]:
+    """Operation-level list schedule of a multi-operation route (#430); see the module docstring."""
+    ops = p.get_operations()
+    op_by_id = {op.operation_id: op for op in ops}
+    position = {op.operation_id: i for i, op in enumerate(ops)}
+    job_rank = {j: i for i, j in enumerate(job_order)}
+    calendar = windows is not None
+    end: Dict[str, Any] = {}
+    pending = set(op_by_id)
+    schedule: List[ScheduledJob] = []
+    evaluations = 0
+    while pending:
+        ready = [o for o in pending if all(pr in end for pr in op_by_id[o].predecessors if pr in op_by_id)]
+        if not ready:
+            raise SolverExecutionError(f"DISPATCHING_NO_SCHEDULE: {rule} found no ready operation (precedence cycle)")
+        oid = min(ready, key=lambda o: (job_rank[op_by_id[o].job_id], position[o]))
+        pending.discard(oid)
+        op = op_by_id[oid]
+        family = p.get_family(oid)
+        release = op.release_time if op.release_time is not None else p.release(op.job_id)
+        earliest = max([release] + [end[pr] for pr in op.predecessors if pr in end])
+        choices = []
+        for m in sorted(op.eligible(p.machines)):
+            setup = p.get_initial_setup(m, family) if last_family[m] is None else p.get_setup_time(m, last_family[m], family)
+            duration = op.processing_times[m]
+            if calendar:
+                setup, duration = int(setup), int(duration)
+                placement = _place(windows[m], max(available[m], int(earliest) - setup, 0), setup + duration, budget)
+                if placement is None:
+                    continue
+                block_start, e = placement
+                s = block_start + setup
+            else:
+                s = max(available[m] + setup, earliest)
+                e = s + duration
+            evaluations += 1
+            choices.append((e, s, m, setup))
+        if not choices:
+            raise SolverExecutionError(
+                f"DISPATCHING_NO_SCHEDULE: {rule} could not place operation {oid!r} on any eligible machine; "
+                "this is not a proof of infeasibility"
+            )
+        e, s, m, setup = min(choices)
+        schedule.append(ScheduledJob(op.job_id, m, s, e, operation_id=oid,
+                                     setup_time=setup if p.has_setup_times() else None))
+        end[oid] = e
+        available[m] = e
+        last_family[m] = family
+    return schedule, evaluations
 
 
 def solve_scheduling_dispatching(
@@ -104,12 +177,6 @@ def solve_scheduling_dispatching(
         raise ProblemValidationError(
             f"Scheduling tardiness objective requires due dates for all jobs; missing: {_missing_due_dates(p)}"
         )
-    if p.has_multi_operations():
-        raise SolverExecutionError(
-            "UNSUPPORTED_MULTI_OPERATION: dispatching rules schedule single-operation jobs only; "
-            "multi-operation routes are not supported"
-        )
-
     order = dispatch_order(p, eff_rule)
     calendar = p.machine_calendars is not None
     windows = {m: _windows(p.machine_calendars[m]) for m in p.machines} if calendar else None
@@ -118,6 +185,10 @@ def solve_scheduling_dispatching(
     last_family: Dict[str, Optional[str]] = {m: None for m in p.machines}
     schedule: List[ScheduledJob] = []
     evaluations = 0
+
+    if p.has_multi_operations():
+        schedule, evaluations = _dispatch_operations(p, eff_rule, order, windows, budget, available, last_family)
+        order = []  # the per-job loop below is the single-operation path
 
     for j in order:
         family = p.get_family(j)
@@ -165,7 +236,7 @@ def solve_scheduling_dispatching(
         "rule": eff_rule,
         "priority_key": PRIORITY_KEYS[eff_rule],
         "machine_choice": "earliest_completion, then earliest_start, then machine_id",
-        "dispatch_order": list(order),
+        "dispatch_order": dispatch_order(p, eff_rule),
         "objective_name": eff_obj,
         "proof_status": NO_PROOF,
         "optimality_claim": False,
@@ -174,6 +245,8 @@ def solve_scheduling_dispatching(
     }
     if calendar:
         metadata["window_accesses"] = budget[0]
+    if p.has_multi_operations():
+        metadata["route_level"] = "operation"
     if eff_obj == "min_tardy_jobs":
         metadata.update({
             "lexicographic_objectives": ["tardy_jobs_count", TARDY_JOBS_TIE_BREAKER],

@@ -197,11 +197,14 @@ def test_calendar_maintenance_and_setup_by_hand():
 # --- Fail-closed behaviour ------------------------------------------------------------------------
 
 
-def test_multi_operation_routes_fail_closed():
+def test_multi_operation_routes_are_dispatched_at_operation_level():
+    # #430: routes are no longer rejected; every operation is placed after its predecessors.
     p = ms.load_scenario_problem("mfg_scenario_b_multi_op_routing")
-    for rule in RULES:
-        with pytest.raises(SolverExecutionError, match="UNSUPPORTED_MULTI_OPERATION"):
-            solve_scheduling_dispatching(p, rule)
+    for rule in ("SPT",) if not p.due_dates else RULES:
+        candidate = solve_scheduling_dispatching(p, rule)
+        _assert_valid(p, candidate, "makespan")
+        assert candidate.metadata["route_level"] == "operation"
+        assert {x.operation_id for x in candidate.scheduled_jobs} == {op.operation_id for op in p.get_operations()}
 
 
 def test_edd_requires_all_due_dates():
@@ -257,10 +260,6 @@ def test_every_manufacturing_scenario(scenario_id, rule):
             ms.load_scenario_problem(scenario_id)
         return
     p = _scenario_with_due_dates(scenario_id)
-    if p.has_multi_operations():
-        with pytest.raises(SolverExecutionError, match="UNSUPPORTED_MULTI_OPERATION"):
-            solve_scheduling_dispatching(p, rule)
-        return
     if entry["expected_status"] == "INFEASIBLE":
         with pytest.raises(SolverExecutionError, match="DISPATCHING_NO_SCHEDULE"):
             solve_scheduling_dispatching(p, rule)
