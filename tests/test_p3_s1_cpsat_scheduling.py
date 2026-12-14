@@ -514,7 +514,39 @@ def test_cpsat_unknown_returns_the_warm_start_plan():
 
     # The HTTP API has no warm_start switch: a timeout there now returns the plan, not 504.
     client = TestClient(app, base_url="http://127.0.0.1")
-    payload = {"problem": raw, "solver": "cp_sat", "cp_sat": {"time_limit": 0.0001, "random_seed": 501}}
+    payload = {"problem": raw, "solver": "cp_sat", "include_evidence": True,
+               "cp_sat": {"time_limit": 0.0001, "random_seed": 501}}
     response = client.post("/v1/solve", json=payload, headers={"host": "127.0.0.1"})
     assert response.status_code == 200, response.text
-    assert "WARM_START_PLAN" in response.text
+    data = response.json()
+    assert data["metadata"]["solution_source"] == "WARM_START_PLAN"
+    # The evidence names the plan's origin and never claims a CP-SAT search result, bound or optimality.
+    ev = data["evidence"]
+    assert ev["solution_source"] == "WARM_START_PLAN"
+    assert ev["warm_start_fallback_reason"] == "CP_SAT_NO_SOLUTION_IN_TIME_LIMIT"
+    assert ev["evidence_class"] == "VALIDATED_FEASIBLE_HEURISTIC"
+    assert ev["proof_status"] != "PROVEN_OPTIMAL"
+    assert ev["best_objective_bound"] is None and ev["optimality_gap"] is None
+    assert "warm-start plan" in ev["limitations"] and "validated by CP-SAT" not in ev["limitations"]
+
+
+def test_cpsat_search_evidence_reports_its_source():
+    """A plan CP-SAT itself returned keeps its CP-SAT evidence class and says so."""
+    client = TestClient(app, base_url="http://127.0.0.1")
+    raw = large_scale_fixture(seed=502, num_jobs=8, num_machines=2)
+    payload = {"problem": raw, "solver": "cp_sat", "include_evidence": True,
+               "cp_sat": {"time_limit": 5.0, "random_seed": 502}}
+    response = client.post("/v1/solve", json=payload, headers={"host": "127.0.0.1"})
+    assert response.status_code == 200, response.text
+    ev = response.json()["evidence"]
+    assert ev["solution_source"] == "CP_SAT_SEARCH"
+    assert ev["warm_start_fallback_reason"] is None
+    assert ev["evidence_class"] in ("VALIDATED_PROVEN_OPTIMAL", "VALIDATED_FEASIBLE_CP_SAT")
+
+
+def test_evidence_class_labels_a_warm_start_fallback_as_heuristic():
+    from qit_solver.evidence_classification import evidence_class
+    ok = {"status": "SUCCESS", "proof_status": "NO_PROOF"}
+    assert evidence_class("cp_sat", ok) == "VALIDATED_FEASIBLE_CP_SAT"
+    assert evidence_class("cp_sat", ok | {"solution_source": "CP_SAT_SEARCH"}) == "VALIDATED_FEASIBLE_CP_SAT"
+    assert evidence_class("cp_sat", ok | {"solution_source": "WARM_START_PLAN"}) == "VALIDATED_FEASIBLE_HEURISTIC"

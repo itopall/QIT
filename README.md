@@ -74,6 +74,25 @@ unchanged. Error details mark completed failure classes as `TIMEOUT`,
 `RESOURCE_LIMIT`, `SOLVER_ERROR`, or `VALIDATION_FAILED`. Unsupported quantum
 requests remain rejected by capability checks.
 
+CP-SAT warm-start fallback (#430): CP-SAT scheduling builds a complete
+operation-level EDD/SPT warm-start plan and gives it to the model as a hint.
+If CP-SAT returns no solution within its own `time_limit`, raises `MemoryError`,
+or is skipped because the model's estimated peak address space exceeds 85% of
+the process `RLIMIT_AS` (size guard), and that plan is complete, the response is
+HTTP 200 with the plan instead of an error. The worker revalidates the plan
+like any result. Such a response carries `metadata.solution_source`
+`WARM_START_PLAN` (otherwise `CP_SAT_SEARCH`), `metadata.warm_start_fallback_reason`
+(`CP_SAT_NO_SOLUTION_IN_TIME_LIMIT`, `CP_SAT_MEMORY_ERROR` or `MODEL_SIZE_LIMIT`)
+and `metadata.model_size_check` (estimated peak, limit and budget in MiB, when
+the guard ran), with status `FEASIBLE`, `is_optimal` false and
+`best_objective_bound` and `optimality_gap` `null`. `solver_timeout` (504) now
+returns for CP-SAT only when the supervisor's wall-clock budget expires, or when
+CP-SAT finds no solution and no complete plan exists. Model and plan
+construction run outside CP-SAT's `time_limit`, so on a large model the total
+time can exceed `time_limit`; when it exceeds the supervisor budget
+(`QIT_HTTP_SOLVER_TIMEOUT_SECONDS`), the plan is lost too and the request
+returns 504.
+
 ## Performance benchmark (Task 19)
 
 Run the offline, sequential benchmark with `python3 -m qit_solver.benchmark --timeout 2 --total 90 --memory-mb 768 --repeats 3`. It writes `reports/task19_benchmark.json` and `reports/task19_benchmark.md`. The dataset seed defaults to `20261008`; allocation sizes are 10/5, 25/10, 50/20, 100/30 tasks/resources and scheduling sizes are 10/3, 25/5, 50/10, 100/15 jobs/machines. Each allocation task has two eligible workers and costs drawn uniformly as integers from 10 to 100. Capacities cover a validated round-robin witness plus one spare slot per worker. Scheduling jobs have two eligible machines, durations drawn uniformly as integers from 1 to 24, and release times cycling from 0 to 6. A separate allocation dataset is canonically valid but infeasible because all ten tasks require one worker with capacity one. Valid scheduling instances with positive finite durations and nonempty eligibility are always schedulable.
@@ -523,7 +542,7 @@ For Scheduling intake:
 
 Send either example to `POST /v1/solve-intake`. `POST /v1/model` accepts `problem` and optional boolean `strict`; `POST /v1/solve` requires a canonical problem and accepts `solver`. Solve routes accept `auto`, `exact_reference`, `classical_heuristic`, `compare`, and `quantum_local`. Quantum is `EXPERIMENTAL_ONLY`, available only for Resource Allocation, and uses the existing local simulator and safety bounds. Explicit quantum requests may include a bounded `quantum` object with `quantum_strategy` (`fixed` or `parameter_search`), `shots`, `seed`, `gamma`, `beta`, `gamma_grid`, `beta_grid`, `max_parameter_evaluations`, and `max_total_shots`. The HTTP API has no unsafe exact option.
 
-`POST /v1/solve` also accepts optional boolean `include_evidence`. When true, the isolated solver worker adds an `evidence` object after its own independent revalidation: `solver`, `requested_solver`, `solver_status`, `objective_name`, `objective`, `feasible`, `validation_status`, `objective_integrity_status`, `proof_status`, `evidence_class` (`VALIDATED_PROVEN_OPTIMAL`, `VALIDATED_FEASIBLE_HEURISTIC` or `VALIDATED_FEASIBLE_LOCAL_SIMULATOR`), `solver_wall_seconds` (solve time inside the worker), the quantum `seed` and a `limitations` note. Without the flag the response is unchanged. A result that fails revalidation, an invalid problem or an unsupported solver returns an error and never an `evidence` object. Example: `qit web` (binds 127.0.0.1), then `curl -s -X POST http://127.0.0.1:8000/v1/solve -H 'Content-Type: application/json' -d '{"problem": <examples/resource_allocation_sample.json>, "solver": "exact_reference", "include_evidence": true}'`.
+`POST /v1/solve` also accepts optional boolean `include_evidence`. When true, the isolated solver worker adds an `evidence` object after its own independent revalidation: `solver`, `requested_solver`, `solver_status`, `objective_name`, `objective`, `feasible`, `validation_status`, `objective_integrity_status`, `proof_status`, `evidence_class` (`VALIDATED_PROVEN_OPTIMAL`, `VALIDATED_FEASIBLE_CP_SAT`, `VALIDATED_FEASIBLE_HEURISTIC` or `VALIDATED_FEASIBLE_LOCAL_SIMULATOR`), `solver_wall_seconds` (solve time inside the worker), the quantum `seed` and a `limitations` note. For `cp_sat` it also carries `best_objective_bound`, `optimality_gap`, `solution_source` and `warm_start_fallback_reason`; a `WARM_START_PLAN` fallback is classed `VALIDATED_FEASIBLE_HEURISTIC`, because the plan comes from the EDD/SPT rules and not from CP-SAT search, and its `limitations` note says that CP-SAT returned no solution. Without the flag the response is unchanged. A result that fails revalidation, an invalid problem or an unsupported solver returns an error and never an `evidence` object. Example: `qit web` (binds 127.0.0.1), then `curl -s -X POST http://127.0.0.1:8000/v1/solve -H 'Content-Type: application/json' -d '{"problem": <examples/resource_allocation_sample.json>, "solver": "exact_reference", "include_evidence": true}'`.
 
 Errors use `{"error":{"code":"...","message":"...","details":{}}}`. Invalid envelopes and canonical problems return 400; intake states needing clarification or ambiguous classification return 409 from solve-intake; unsupported intake, capabilities, exact safety limits, and solver or validation failures return 422; unexpected internal failures return 500. The model route returns its structured Task 7 status with HTTP 200. OpenAPI is available at `/openapi.json`. This is a local MVP API, not a production deployment.
 

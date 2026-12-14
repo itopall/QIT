@@ -8,6 +8,8 @@ const EXAMPLES = {
 const COMPARED = ['cp_sat', 'exact_reference', 'classical_heuristic', 'quantum_local'];
 const EVIDENCE = {VALIDATED_PROVEN_OPTIMAL:'Doğrulanmış, kanıtlanmış optimum',VALIDATED_FEASIBLE_CP_SAT:'Doğrulanmış uygulanabilir (CP-SAT)',VALIDATED_FEASIBLE_HEURISTIC:'Doğrulanmış uygulanabilir (sezgisel)',VALIDATED_FEASIBLE_LOCAL_SIMULATOR:'Doğrulanmış uygulanabilir (yerel kuantum simülatörü)'};
 const LIMITS = {VALIDATED_PROVEN_OPTIMAL:'Kesin arama veya CP-SAT kanıtı ile optimum kanıtlandı.',VALIDATED_FEASIBLE_CP_SAT:'Çözüm CP-SAT tarafından bulundu ve bağımsız doğrulandı; optimumluk aralığı kapanmadı.',VALIDATED_FEASIBLE_HEURISTIC:'Çözüm geçerli ve bağımsız doğrulandı; optimum olduğu kanıtlanmadı.',VALIDATED_FEASIBLE_LOCAL_SIMULATOR:'Yerel CPU simülatöründeki en iyi uygulanabilir örnek; optimum kanıtlanmadı. Gerçek QPU çalıştırılmadı; donanım hazırlığı veya kuantum avantajı iddiası yoktur.'};
+const SOURCES = {CP_SAT_SEARCH:'CP-SAT araması',WARM_START_PLAN:'EDD/SPT sıcak başlangıç planı (CP-SAT çözüm döndürmedi)'};
+const WARM_START_LIMIT = 'CP-SAT süre ya da bellek sınırında çözüm döndürmedi; bağımsız doğrulanmış EDD/SPT sıcak başlangıç planı döndü. CP-SAT arama sonucu, sınır veya optimumluk iddiası yoktur.';
 const ERRORS = {INVALID_PROBLEM:'Problem geçersiz',INVALID_REQUEST:'İstek geçersiz',INVALID_JSON:'İstek geçersiz',UNSUPPORTED_SOLVER:'Desteklenmeyen çözücü',UNSUPPORTED_CAPABILITY:'Seçilen çözücü bu problemi desteklemiyor',EXACT_SAFETY_BOUND:'Problem kesin çözüm güvenlik sınırını aşıyor',SOLUTION_VALIDATION_FAILED:'Çözüm bağımsız doğrulamadan geçemedi',solver_validation_failed:'Çözüm bağımsız doğrulamadan geçemedi',NO_FEASIBLE_SCHEDULE:'Uygulanabilir çizelge yok',HEURISTIC_NO_SCHEDULE:'Sezgisel yöntem çizelge bulamadı',NO_FEASIBLE_ALLOCATION:'Uygulanabilir kaynak tahsisi yok',SOLVER_TIMEOUT:'Süre doldu (Zaman aşımı)',SOLVER_UNKNOWN:'Çözücü uygun bir çözüm bulamadı',solver_timeout:'Süre doldu',solver_busy:'Çözücü ve bekleme sırası dolu',solve_in_progress:'Önceki çözümünüz henüz bitmedi',solver_resource_limit:'Bellek sınırı aşıldı'};
 let revision = 0;
 const seconds = s => s < 1 ? displayNumber(s * 1000) + ' ms' : displayNumber(s) + ' s';
@@ -68,9 +70,11 @@ function render(result) {
   if (ev.best_objective_bound !== null && ev.best_objective_bound !== undefined) pair(dl, 'En İyi Sınır (Dual Bound)', displayNumber(ev.best_objective_bound));
   if (ev.optimality_gap !== null && ev.optimality_gap !== undefined) pair(dl, 'Optimumluk Farkı (Gap)', displayNumber(ev.optimality_gap) + (ev.optimality_gap_percent !== undefined && ev.optimality_gap_percent !== null ? ` (%${displayNumber(ev.optimality_gap_percent)})` : ''));
   pair(dl, 'Kanıt Sınıfı', ev.evidence_class);
+  if (ev.solution_source) pair(dl, 'Çözüm Kaynağı', SOURCES[ev.solution_source] || ev.solution_source);
   pair(dl, 'Çözücü Süresi', seconds(ev.solver_wall_seconds));
   if (ev.seed !== null && ev.seed !== undefined) pair(dl, 'Seed', ev.seed);
-  node.append(dl, el('p', (EVIDENCE[ev.evidence_class] || ev.evidence_class) + ': ' + (LIMITS[ev.evidence_class] || ev.limitations), 'muted'));
+  const limit = ev.solution_source === 'WARM_START_PLAN' ? WARM_START_LIMIT : (LIMITS[ev.evidence_class] || ev.limitations);
+  node.append(dl, el('p', (EVIDENCE[ev.evidence_class] || ev.evidence_class) + ': ' + limit, 'muted'));
   if (ev.optimality_scope) node.append(el('p', 'Optimumluk kapsamı: ' + ev.optimality_scope.statement_tr, ev.optimality_scope.not_enforced_input_fields?.length ? 'message warning optimality-scope' : 'muted optimality-scope'));
   if (ev.solver === 'quantum_local') {
     node.append(el('h3', 'Kuantum simülasyonu'));
