@@ -11,6 +11,13 @@
 | `baseline_guard_off.jsonl` | 160 | `0f0f1a3b1752aae929c8de84399693699697df91fa252eeb60fe09860e0e6626` |
 | `probes_guard_off.jsonl` | 120 | `d86d03c0980cb11b7de43ab4ff6bb13d78ace4f4d040856221c987efb8dfccaa` |
 | `fixed_guard_on.jsonl` | 40 | `10beda825fb63175fbd8b9e8bbe5c625031e549db7c4188c685f89d388ca4d87` |
+| `region_guard_on.jsonl` (#463 REWORK) | 60 | `ab4b6b37d10199c80c7e8fc5bbfbe679ac6e41e40ce3ffaeb62de4753bb6cd72` |
+
+**#463 REWORK (koordinatör incelemesi) sonrası değişenler:**
+- İkinci kapı artık yalnız ölçülen bölgede kabul ediyor (§5).
+- Bölge ölçümü eklendi (§3.5).
+- §3.3'e veri boşluğu notu eklendi.
+- §5–§8 metinleri kodla ve incelemeyle tutarlı hâle getirildi.
 
 ## 1. Soru
 
@@ -106,6 +113,11 @@ S = Σ_(i≠j) |uygun(i) ∩ uygun(j)| = Σ_m k_m (k_m − 1), burada k_m = maki
 
 - Tüm noktalar, eğim 4,5 KiB/çift ile 268 MiB taban altında kalıyor. Kodda taban 320 MiB alındı (~50 MiB pay).
 - Yeni tahminin gerçeğe en küçük oranı 1,06'dır (m=6 takvimli, 30 s, 956 MiB).
+- **Veri boşluğu:** 82k–142k arasında hiç ölçüm yok. 870 MiB bütçesinin S tahminiyle kabul eşiği (S < ~125k) tam bu boşlukta kalıyor.
+- **S tek başına yeterli değil.** Koordinatör incelemesi (#463) bu hücrelerin dışında S'nin tepeyi sınırlamadığını gösterdi: tohum 41, 1 örnek/hücre.
+  - n=150, m=2, takvimli: tahmin 852 MiB, ölçülen `VmPeak` 923 MiB (oran 0,92).
+  - n=100, m=4, takvimsiz: 731 MiB. Bu, yukarıdaki zarfın (o noktada 704 MiB) üstünde.
+  - Bu yüzden ikinci kapı ölçülen bölgeyle sınırlandı (§5).
 
 ### 3.4 Düzeltilmiş koruma açık: 1 GiB, 2 iş parçacığı istendi (R4 ayarı), 10 s, 40 koşu
 
@@ -118,6 +130,26 @@ S = Σ_(i≠j) |uygun(i) ∩ uygun(j)| = Σ_m k_m (k_m − 1), burada k_m = maki
 
 - m=3 hücrelerinde aramalar 1 iş parçacığıyla koştu. Takvimli m=3'te 5 örnek 10 s içinde presolve'u bitiremedi ve `CP_SAT_NO_SOLUTION_IN_TIME_LIMIT` geri dönüşüne düştü; sessiz çökme olmadı.
 - m=6 hücreleri `MODEL_SIZE_LIMIT` geri dönüşünde kaldı. Çözücü koşmadığı için `VmPeak` düşüktür.
+- Bu ölçüm bölge sınırı eklenmeden önceki kodla koştu. Bu 40 örneğin tümü yeni bölgenin içindedir (m=3: S, operasyon ve değişken sınırları içinde) ya da m=6 olduğu için dışındadır. Bu yüzden yeni kodla kararlar aynı kalır.
+
+### 3.5 Bölge ölçümü (#463 REWORK): koruma açık, 1 GiB, 2 iş parçacığı istendi, 30 s, 60 koşu
+
+Koşu üretim yolunda, bölge sınırlı kodla yapıldı. Hücreler: m=3, hazırlık, rota=2, n ∈ {94, 96, 100}, takvim yok/var, tohum 41–50. «Kabul» satırları ikinci kapının kabul ettiği örneklerdir.
+
+| n | takvim | koşu | çöküş | bölgede / kabul | S en az–en çok (kabul) | değişken en çok (kabul) | `VmPeak` en çok (kabul) | tahmin/gerçek en küçük (kabul) | arama / plan (kabul) | bölge dışı nedenleri |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 94 | yok | 10 | 0 | 3 / 3 | 69234–70126 | 37571 | 547 | 1.15 | 3 / 0 | SHARED_MACHINE_PAIRS 7 |
+| 94 | var | 10 | 0 | 3 / 3 | 68006–68870 | 93719 | 534 | 1.16 | 3 / 0 | SHARED_MACHINE_PAIRS 7 |
+| 96 | yok | 10 | 0 | 9 / 9 | 68918–76146 | 39073 | 576 | 1.14 | 9 / 0 | SHARED_MACHINE_PAIRS 1 |
+| 96 | var | 10 | 0 | 8 / 8 | 68912–76704 | 104672 | 577 | 1.14 | 8 / 0 | SHARED_MACHINE_PAIRS 2 |
+| 100 | yok | 10 | 0 | 10 / 10 | 68566–79612 | 42375 | 598 | 1.12 | 10 / 0 | – |
+| 100 | var | 10 | 0 | 10 / 10 | 75440–82028 | 111075 | 613 | 1.11 | 10 / 0 | – |
+
+- Kabul edilen 43 koşunun tümü bir iş parçacığıyla aramaya girdi (`worker_downgrade` = `{"requested": 2, "used": 1}`). Çöküş yok.
+- Kabul edilen her hücrede en küçük tahmin/gerçek oranı ≥ 1,11.
+- Bölge dışı kalan 17 koşu `MODEL_SIZE_LIMIT` ile planı döndürdü.
+- Bölge taraması (`analyze_460_model_size.py`, model kurmadan): n ∈ {50, 100, 150, 200} × m ∈ {2, 3, 4, 6, 8, 12} × takvim yok/var, tohum 41–50. Bölgeye yalnız **n=100, m=3** hücreleri giriyor (10/10).
+  - Koordinatörün sorun bulduğu tüm hücreler artık bölge dışı: n=150 m=2, n=100 m=4, n=100 m=2, n=50 m=12.
 
 ## 4. Teşhis
 
@@ -139,23 +171,35 @@ S = Σ_(i≠j) |uygun(i) ∩ uygun(j)| = Σ_m k_m (k_m − 1), burada k_m = maki
 `qit_solver/scheduling.py` dosyasına rota + hazırlık modelleri için **tek iş parçacıklı ikinci boyut kontrolü** eklendi:
 
 - Mevcut değişken tahmini (`cp_sat_model_size_check`) değişmedi ve ilk kapı olarak kaldı. Onun kabul ettiği her model eskisi gibi koşar.
-- Tahmin bütçeyi aşarsa ve model hem çok operasyonlu hem hazırlık süreliyse, `cp_sat_route_setup_single_worker_check` çalışır: 320 MiB + 4,5 KiB × S, aynı bütçeye (0,85 × `RLIMIT_AS`) karşı.
-  - **Sığarsa:** CP-SAT bir iş parçacığıyla koşar. `min_tardy_jobs` iki aşamasının ikisi de bir iş parçacığı kullanır. Kanıta `model_size_check.route_setup_single_worker` ve `model_size_check.worker_downgrade` = `{"requested": N, "used": 1}` yazılır; `worker_count` 1 olur.
-  - **Sığmazsa:** davranış değişmez. Doğrulanmış sıcak başlangıç planı `MODEL_SIZE_LIMIT` ile döner, sessiz çökme olmaz.
+- Tahmin bütçeyi aşarsa ve model hem çok operasyonlu hem hazırlık süreliyse, `cp_sat_route_setup_single_worker_check` hesaplanır: 320 MiB + 4,5 KiB × S, aynı bütçeye (0,85 × `RLIMIT_AS`) karşı.
+- İkinci kapı yalnız **ölçülen bölgede** kabul eder. Bölge `route_setup_calibrated_region` ile koddadır:
+
+  | sınır | değer | kaynak |
+  |---|---|---|
+  | makine sayısı | tam 3 | kabul edilen ölçülen hücrelerin hepsi m=3 |
+  | operasyon sayısı | ≤ 200 | n=100, rota=2 |
+  | S | 68 000 – 82 100 | ölçülen m=3 aralığı 68 006 – 82 028 |
+  | değişken sayısı | ≤ 42 400 (takvimsiz) / ≤ 111 100 (takvimli) | ölçülen en çok 42 375 / 111 075 |
+
+  Bölge dışındaki her model, bütçe ikinci tahmini kabul etse bile eskisi gibi `MODEL_SIZE_LIMIT` ile planı döndürür. Hangi sınırın aşıldığı kanıta yazılır: `model_size_check.route_setup_single_worker.outside_calibrated_region` = `MACHINE_COUNT` | `OPERATION_COUNT` | `SHARED_MACHINE_PAIRS` | `VARIABLE_COUNT`.
+- **Bölgede ve sığarsa:** CP-SAT bir iş parçacığıyla koşar; `min_tardy_jobs` iki aşamasının ikisi de bir iş parçacığı kullanır. Kanıta `model_size_check.route_setup_single_worker` yazılır; `worker_count` 1 olur.
+  - İstenen iş parçacığı 1'den fazlaysa ayrıca `worker_downgrade` = `{"requested": N, "used": 1}` yazılır.
+  - İstenen zaten 1 ise `worker_downgrade` yazılmaz.
+- **Sığmazsa ya da bölge dışındaysa:** davranış değişmez. Doğrulanmış sıcak başlangıç planı `MODEL_SIZE_LIMIT` ile döner, sessiz çökme olmaz.
 - Diğer model sınıfları ikinci kontrole girmez: tek operasyonlu, hazırlıksız ve rotasız modeller.
-- Kalibrasyon aralığı S ∈ [68k, 166k]. 1 GiB'de kabul sınırı S < ~125k ve bu aralığın içinde.
-  - Daha büyük modeller (n > 100, daha çok makine) S ile büyüdükleri için reddedilir.
-  - Daha küçük modelleri zaten ilk kapı kabul ediyordu.
+- Bölge tarama ızgarasında (§3.5) yalnız n=100, m=3 hücreleri bölgeye giriyor. 82k–142k boşluğundaki modeller (ör. n=100, m=4) ve S < 68k modeller (ör. n=100, m=2) bölge dışıdır.
 - **Değişmeyenler:** `RLIMIT_AS` 1 GiB tavanı, `MemoryMax`, `DEC-0035`, `CP_SAT_VM_SAFETY_FRACTION` (0,85), varsayılan iş parçacığı sayıları ve çözücü parametreleri. Hafif presolve ayarı uygulanmadı.
 - Beklenen etki (R4 tohumlarında ölçülmedi, sınıf düzeyinde öngörü):
-  - R4'ün 40 `MODEL_SIZE_LIMIT` örneğinden m=3'tekiler (20) artık 1 iş parçacığıyla aramaya girer.
+  - R4'ün 40 `MODEL_SIZE_LIMIT` örneğinden m=3'tekiler (20) bölge sınırları içinde kalırsa 1 iş parçacığıyla aramaya girer.
   - m=6'dakiler (20) geri dönüşte kalır.
   - 10 s'de bunun geciken iş sayısına etkisi §3.4'te ayar tohumlarında 0/40'tır.
 
 ## 6. Sınırlar
 
 - Yalnız sentetik veri ve yalnız n=100, rota=2, hazırlık süreli dört hücre. Gerçek şirket verisinde bu hücrelerin sıklığı bilinmiyor (#380).
-- Katsayılar 41–50 tohumlarında ölçülen 200 koşunun üst zarfıdır. Yeni tahminin en kötü durumda gerçeğe oranı 1,06'dır; kabul edilen m=3 bölgesinde oran ≥ 1,08, mutlak marj 1 GiB'e karşı ≥ 400 MiB.
+- Katsayılar 41–50 tohumlarında ölçülen 200 koşunun üst zarfıdır. Tüm ölçümlerde en kötü tahmin/gerçek oranı 1,06'dır (m=6; bölge dışı).
+- Kabul edilen bölgede oran ≥ 1,08 (§3.3) ve üretim yolunda ≥ 1,11 (§3.5). Mutlak marj 1 GiB'e karşı ≥ 400 MiB.
+- Bölge, R4 üreticisinin yapısına (uygunluk olasılığı 0,8, iki operasyonlu rota) göre ölçüldü. Gerçek veride aynı sınırlar içindeki farklı bir yapı (ör. başka bir uygunluk deseni) ölçülmedi.
 - Yerel makine, OR-Tools 9.15.6755. Başka bir OR-Tools sürümü veya glibc arena ayarı tepeyi değiştirebilir (#448: `MALLOC_ARENA_MAX`).
 - «Arama / plan» sayıları CPU yüküne ve süreye duyarlıdır. Ölçümlerin bir kısmı başka yükle aynı anda koştu.
 
@@ -165,15 +209,20 @@ S = Σ_(i≠j) |uygun(i) ∩ uygun(j)| = Σ_m k_m (k_m − 1), burada k_m = maki
    - `RLIMIT_AS` artışı (K1 / `DEC-0035` / `MemoryMax`), ya da
    - modelin küçültülmesi (takvimli dalın makine başına `AddCircuit` yapısını takvimsiz daldaki gibi tek `AddMultipleCircuit` yapısına taşımak; ayrı kod işi), ya da
    - güvenlik payının 0,85'ten yükseltilmesi (önerilmez: marj %7–10'a düşer).
-2. **Süre:** R4 ayarı olan 10 s, bu boyutta presolve için yetersiz. Üretim varsayılanı 30 s'dir. Hafif presolve ayarı 10 s'de 30 s'nin sonucunu verdi, ama başka sınıflardaki arama kalitesine etkisi ölçülmedi.
+2. **Süre:** R4 ayarı olan 10 s, bu boyutta presolve için yetersiz. Üretim varsayılanı 30 s'dir. Hafif presolve ayarı 10 s'de 30 s'nin sonucunu verdi.
+   - Ayarın başka sınıflardaki arama kalitesine etkisi ölçülmedi. Bu yüzden şu an karar değil, ölçüm önerisidir: önce diğer R4 sınıflarında ölçülmeli.
+   - Üretim varsayılanını ya da çözücü parametrelerini değiştirmek ürün davranışını değiştirir; o aşamada sahip kararı gerekir.
+3. **Bölgeyi genişletmek** (m=2/4, n > 100) yeni hücrelerin ölçülmesini ve yeniden kalibrasyonu ister. Takvim veya n terimi gerekiyor (§3.3). Öncelik sahibindir.
 
 ## 8. Sonraki adım
 
-Bu belge bir **iyileşme iddiası kurmaz**. CP-SAT'ın bu sınıfta kazanç sağladığı iddiası ancak ayrı ve ön kayıtlı bir koşuyla yapılabilir. Koşu şu koşulları taşımalı:
+Bu belge bir **iyileşme iddiası kurmaz**. CP-SAT'ın bu sınıfta kazanç sağladığı iddiası ancak ayrı ve ön kayıtlı bir koşuyla yapılabilir.
+
+Bu koşu #460'ın kendi şartıdır: «Herhangi bir değişiklik yeni tohumlarla ön kayıtlı bir ölçüm ister.» #460 kapanmadan ve bu sınıf için herhangi bir iddiadan önce **zorunludur**; sahibe kalan yalnız zamanlaması ve önceliğidir. Bu PR #460'ı kapatmaz. Koşu şu koşulları taşımalı:
 
 - yeni tohumlar (≥ 51);
 - protokol bu PR'dan sonra mühürlenir;
 - süre sınırı ve iş parçacığı sayısı önceden yazılır;
 - ölçüt kural planına karşı geciken iş sayısıdır.
 
-Böyle bir koşu önerilir.
+Koşu, kabul bölgesini (§5) olduğu gibi kullanmalıdır.

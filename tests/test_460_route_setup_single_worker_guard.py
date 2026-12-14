@@ -3,8 +3,8 @@
 The #430 size guard (`MODEL_SIZE_LIMIT`) estimates peak address space from the variable count. For
 models with routes and setup times that estimate does not follow the measured peak (#460 diagnosis,
 tuning seeds 41-50). When it exceeds the budget, a second estimate from the number of (operation pair,
-shared machine) combinations decides whether CP-SAT can run with one worker; if not, the validated
-warm-start plan is returned as before.
+shared machine) combinations decides whether CP-SAT can run with one worker, but only inside the region
+where that estimate was measured (#463 review); otherwise the validated warm-start plan is returned.
 """
 
 from __future__ import annotations
@@ -43,6 +43,22 @@ def _record_workers(monkeypatch):
     return seen
 
 
+def _forbid_solve(monkeypatch):
+    from qit_solver.cp_sat import _get_cp_model
+
+    monkeypatch.setattr(_get_cp_model().CpSolver, "Solve",
+                        lambda self, model, *a, **k: pytest.fail("CP-SAT must not run over the size budget"))
+
+
+def _widen_region(monkeypatch):
+    """Let the small test instances (n=20, m=3) fall inside the calibrated region."""
+    import qit_solver.scheduling as scheduling
+
+    monkeypatch.setattr(scheduling, "CP_SAT_ROUTE_SETUP_REGION_PAIRS", (0, 10**9))
+    monkeypatch.setattr(scheduling, "CP_SAT_ROUTE_SETUP_REGION_MAX_OPERATIONS", 10**9)
+    monkeypatch.setattr(scheduling, "CP_SAT_ROUTE_SETUP_REGION_MAX_VARIABLES", {False: 10**9, True: 10**9})
+
+
 def test_shared_machine_pair_count_matches_pairwise_definition():
     from qit_solver.scheduling import shared_machine_pair_count
 
@@ -55,12 +71,31 @@ def test_shared_machine_pair_count_matches_pairwise_definition():
 def test_single_worker_estimate_against_the_1_gib_budget():
     from qit_solver.scheduling import cp_sat_route_setup_single_worker_check
 
-    # #460 tuning instances: m=3 cells had S in [68k, 82k] (peak <= 608 MiB), m=6 cells S in
+    # #460 tuning instances: m=3 cells had S in [68k, 82k] (peak <= 618 MiB), m=6 cells S in
     # [142k, 166k] (peak up to 956 MiB, above the 870.4 MiB budget of a 1 GiB limit).
     assert cp_sat_route_setup_single_worker_check(82_028, 1024.0)["exceeds"] is False
     assert cp_sat_route_setup_single_worker_check(142_034, 1024.0)["exceeds"] is True
     no_limit = cp_sat_route_setup_single_worker_check(10**9, None)
     assert no_limit["exceeds"] is False and no_limit["budget_mib"] is None
+
+
+def test_calibrated_region_bounds():
+    from qit_solver.scheduling import route_setup_calibrated_region as region
+
+    # Measured cells: n=100, m=3, 200 operations, S in [68.5k, 82.0k], variables <= 42.4k / 111.1k.
+    assert region(200, 3, 68_566, 42_375, False) is None
+    assert region(200, 3, 82_028, 111_075, True) is None
+    # #463 review cells the budget alone admitted: all outside the measured region now.
+    assert region(300, 2, 121_116, 100_000, True) == "MACHINE_COUNT"   # n=150, m=2, calendars (923 MiB)
+    assert region(200, 4, 99_160, 43_000, False) == "MACHINE_COUNT"    # n=100, m=4 (731 MiB)
+    assert region(200, 2, 54_454, 30_000, False) == "MACHINE_COUNT"    # n=100, m=2
+    assert region(100, 12, 77_606, 90_000, True) == "MACHINE_COUNT"    # n=50, m=12, calendars
+    # Each remaining bound on its own.
+    assert region(202, 3, 70_000, 40_000, False) == "OPERATION_COUNT"
+    assert region(200, 3, 67_999, 40_000, False) == "SHARED_MACHINE_PAIRS"
+    assert region(200, 3, 82_101, 40_000, False) == "SHARED_MACHINE_PAIRS"  # the 82k-142k gap is unmeasured
+    assert region(200, 3, 70_000, 42_401, False) == "VARIABLE_COUNT"
+    assert region(200, 3, 70_000, 111_101, True) == "VARIABLE_COUNT"
 
 
 def _limit_between_estimates(monkeypatch, p, workers: int = 2) -> float:
@@ -78,30 +113,59 @@ def _limit_between_estimates(monkeypatch, p, workers: int = 2) -> float:
 
 
 @pytest.mark.parametrize("calendar", [False, True])
-def test_route_setup_model_over_the_variable_budget_runs_with_one_worker(monkeypatch, calendar):
+def test_route_setup_model_in_the_region_over_the_variable_budget_runs_with_one_worker(monkeypatch, calendar):
     p = _problem(route=2, setup=True, calendar=calendar)
+    _widen_region(monkeypatch)
     _limit_between_estimates(monkeypatch, p)
     seen = _record_workers(monkeypatch)
     meta = _solve(p, workers=2).metadata
     check = meta["model_size_check"]
     assert meta["solution_source"] == "CP_SAT_SEARCH"
-    assert check["exceeds"] is False and check["route_setup_single_worker"]["exceeds"] is False
+    single = check["route_setup_single_worker"]
+    assert check["exceeds"] is False and single["exceeds"] is False and single["outside_calibrated_region"] is None
     assert check["worker_downgrade"] == {"requested": 2, "used": 1}
     assert meta["worker_count"] == 1
     assert seen and set(seen) == {1}  # every solve (both min_tardy_jobs stages) ran with one worker
 
 
+def test_one_requested_worker_is_not_reported_as_a_downgrade(monkeypatch):
+    import qit_solver.scheduling as scheduling
+
+    p = _problem(route=2, setup=True, calendar=True)
+    _widen_region(monkeypatch)
+    # The small instance's single-worker variable estimate is below the second estimate's base; drop
+    # the base so that a limit between the two exists. Only the recorded fields are under test here.
+    monkeypatch.setattr(scheduling, "CP_SAT_ROUTE_SETUP_VM_BASE_MIB", 0.0)
+    _limit_between_estimates(monkeypatch, p, workers=1)
+    meta = _solve(p, workers=1).metadata
+    assert meta["solution_source"] == "CP_SAT_SEARCH"
+    assert meta["model_size_check"]["route_setup_single_worker"]["exceeds"] is False
+    assert "worker_downgrade" not in meta["model_size_check"] and meta["worker_count"] == 1
+
+
+@pytest.mark.parametrize("calendar", [False, True])
+def test_route_setup_model_outside_the_region_returns_the_plan_even_when_the_budget_admits_it(monkeypatch, calendar):
+    # n=20, m=3: S is far below the measured region. The budget admits the single-worker estimate,
+    # but the estimate is not trusted outside the region (#463), so the guard keeps the plan.
+    p = _problem(route=2, setup=True, calendar=calendar)
+    _limit_between_estimates(monkeypatch, p)
+    _forbid_solve(monkeypatch)
+    meta = _solve(p).metadata
+    check = meta["model_size_check"]
+    assert meta["solution_source"] == "WARM_START_PLAN" and meta["warm_start_fallback_reason"] == "MODEL_SIZE_LIMIT"
+    assert check["exceeds"] is True
+    assert check["route_setup_single_worker"]["exceeds"] is False
+    assert check["route_setup_single_worker"]["outside_calibrated_region"] == "SHARED_MACHINE_PAIRS"
+    assert "worker_downgrade" not in check
+
+
 def test_route_setup_model_over_both_budgets_still_returns_the_plan(monkeypatch):
     import qit_solver.scheduling as scheduling
-    from qit_solver.cp_sat import _get_cp_model
 
     p = _problem(route=2, setup=True, calendar=False)
+    _widen_region(monkeypatch)
     monkeypatch.setattr(scheduling, "_address_space_limit_mib", lambda: 100.0)
-
-    def must_not_solve(self, model, *args, **kwargs):
-        raise AssertionError("CP-SAT must not run over the size budget")
-
-    monkeypatch.setattr(_get_cp_model().CpSolver, "Solve", must_not_solve)
+    _forbid_solve(monkeypatch)
     meta = _solve(p).metadata
     assert meta["solution_source"] == "WARM_START_PLAN" and meta["warm_start_fallback_reason"] == "MODEL_SIZE_LIMIT"
     assert meta["model_size_check"]["exceeds"] is True
@@ -112,12 +176,10 @@ def test_route_setup_model_over_both_budgets_still_returns_the_plan(monkeypatch)
 @pytest.mark.parametrize("route,setup", [(1, True), (2, False)])
 def test_other_model_classes_get_no_second_check(monkeypatch, route, setup):
     import qit_solver.scheduling as scheduling
-    from qit_solver.cp_sat import _get_cp_model
 
     p = _problem(route=route, setup=setup, calendar=False)
     monkeypatch.setattr(scheduling, "_address_space_limit_mib", lambda: 100.0)
-    monkeypatch.setattr(_get_cp_model().CpSolver, "Solve",
-                        lambda self, model, *a, **k: pytest.fail("CP-SAT must not run over the size budget"))
+    _forbid_solve(monkeypatch)
     meta = _solve(p).metadata
     assert meta["warm_start_fallback_reason"] == "MODEL_SIZE_LIMIT"
     assert "route_setup_single_worker" not in meta["model_size_check"]

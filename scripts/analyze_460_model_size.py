@@ -114,16 +114,89 @@ def pair_envelope(baseline: List[Dict[str, Any]], probes: List[Dict[str, Any]]) 
     print(f"  yeni tahmin / gerçek en küçük oran: {worst:.2f}")
 
 
+def region_table(rows: List[Dict[str, Any]]) -> None:
+    """#463: production path (guard on, 1 GiB, 2 workers requested, 30 s) on m=3, n in {94, 96, 100}."""
+    print(f"\n## Bölge ölçümü: koruma açık, 1 GiB, 2 iş p. istendi, 30 s ({len(rows)} koşu)")
+    print("| n | takvim | koşu | çöküş | bölgede / kabul | S en az–en çok (kabul) | değişken en çok (kabul) "
+          "| `VmPeak` en çok (kabul) | tahmin/gerçek en küçük (kabul) | arama / plan (kabul) | bölge dışı nedenleri |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    groups: Dict[Tuple[Any, ...], List[Dict[str, Any]]] = {}
+    for r in rows:
+        groups.setdefault((r["n"], r["calendar"]), []).append(r)
+    worst = None
+    for key in sorted(groups):
+        g = groups[key]
+        admitted, reasons = [], {}
+        for r in g:
+            single = ((r.get("model_size_check") or {}).get("route_setup_single_worker")) or {}
+            reason = single.get("outside_calibrated_region")
+            if single and reason is None and not single.get("exceeds"):
+                admitted.append(r)
+            elif reason:
+                reasons[reason] = reasons.get(reason, 0) + 1
+        ok = [r for r in admitted if not r["crashed"] and r.get("vm_peak_kb")]
+        ratios = [r["model_size_check"]["route_setup_single_worker"]["estimated_peak_address_space_mib"]
+                  / (r["vm_peak_kb"] / 1024) for r in ok]
+        if ratios:
+            worst = min(ratios) if worst is None else min(worst, min(ratios))
+        in_region = sum(1 for r in g if ((r.get("model_size_check") or {}).get("route_setup_single_worker") or {})
+                        .get("outside_calibrated_region", "x") is None)
+        search = sum(1 for r in ok if r.get("solution_source") == "CP_SAT_SEARCH")
+        pairs = [r["shared_machine_pairs"] for r in admitted]
+        cells = [
+            str(key[0]), "var" if key[1] else "yok", str(len(g)), str(sum(r["crashed"] for r in g)),
+            f"{in_region} / {len(admitted)}",
+            f"{min(pairs)}–{max(pairs)}" if pairs else "–",
+            str(max(r["model_variables"] for r in admitted)) if admitted else "–",
+            f"{max(r['vm_peak_kb'] / 1024 for r in ok):.0f}" if ok else "–",
+            f"{min(ratios):.2f}" if ratios else "–",
+            f"{search} / {len(ok) - search}",
+            ", ".join(f"{k} {v}" for k, v in sorted(reasons.items())) or "–",
+        ]
+        print("| " + " | ".join(cells) + " |")
+    if worst is not None:
+        print(f"  kabul edilen tüm koşularda en küçük tahmin/gerçek: {worst:.3f}")
+
+
+def region_scan() -> None:
+    """#463: which R4-generator cells can enter the region (machine count, operation count, S only)."""
+    from qit_solver.scheduling import (CP_SAT_ROUTE_SETUP_REGION_MACHINES, CP_SAT_ROUTE_SETUP_REGION_MAX_OPERATIONS,
+                                       CP_SAT_ROUTE_SETUP_REGION_PAIRS, parse_scheduling_dict,
+                                       shared_machine_pair_count)
+
+    print("\n## Bölge taraması: hazırlık, rota=2, tohum 41–50 (değişken sınırı hariç)")
+    print("| n | m | takvim | bölgeye giren örnek |")
+    print("|---|---|---|---|")
+    low, high = CP_SAT_ROUTE_SETUP_REGION_PAIRS
+    for n in (50, 100, 150, 200):
+        for m in (2, 3, 4, 6, 8, 12):
+            for cal in (False, True):
+                if m != CP_SAT_ROUTE_SETUP_REGION_MACHINES or 2 * n > CP_SAT_ROUTE_SETUP_REGION_MAX_OPERATIONS:
+                    inside = 0
+                else:
+                    inside = 0
+                    for seed in range(41, 51):
+                        p = parse_scheduling_dict(generate_instance(n, m, True, 2, cal, seed))
+                        ops = p.get_operations()
+                        pairs = shared_machine_pair_count([op.eligible(p.machines) for op in ops])
+                        inside += int(low <= pairs <= high)
+                print(f"| {n} | {m} | {'var' if cal else 'yok'} | {inside}/10 |")
+
+
 def main(argv: List[str]) -> int:
     root = Path(argv[1]) if len(argv) > 1 else REPO_ROOT / "reports" / "460_model_size_limit"
     baseline = _load(root / "baseline_guard_off.jsonl")
     probes = _load(root / "probes_guard_off.jsonl")
     fixed = _load(root / "fixed_guard_on.jsonl")
+    region = _load(root / "region_guard_on.jsonl")
     measurement_table(baseline, "Temel ölçüm, koruma kapalı, 10 s")
     probe_table(probes)
     pair_envelope(baseline, probes)
     if fixed:
-        measurement_table(fixed, "Düzeltilmiş koruma açık, 1 GiB, 2 iş parçacığı istendi, 10 s")
+        measurement_table(fixed, "Düzeltilmiş koruma açık (bölge sınırı öncesi kod), 1 GiB, 2 iş parçacığı istendi, 10 s")
+    if region:
+        region_table(region)
+    region_scan()
     return 0
 
 

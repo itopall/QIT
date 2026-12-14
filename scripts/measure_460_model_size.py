@@ -1,6 +1,7 @@
 """#460: CP-SAT boyut koruması (`MODEL_SIZE_LIMIT`) tahmini ile gerçek bellek tepesinin karşılaştırması.
 
-Hücreler: R4 üreticisi (`qit-430-r4-v1`), n=100, hazırlık süreli, rota=2, m ∈ {3, 6}, takvim yok/var.
+Hücreler: R4 üreticisi (`qit-430-r4-v1`), n=100 (``--n`` ile değişir), hazırlık süreli, rota=2, m ∈ {3, 6},
+takvim yok/var.
 Tohumlar 41..50: teşhis/ayar verisi. R4 değerlendirme tohumları (31..40) ve önceki 1..40 kullanılmaz.
 
 Her ölçüm ayrı bir alt süreçtir ve yalnız sıcak başlangıçlı CP-SAT kolunu koşar (`min_tardy_jobs`, 10 s):
@@ -71,7 +72,10 @@ def worker_main(spec_json: str) -> int:
         return result
 
     scheduling.cp_sat_model_size_check = recording_check
-    problem = parse_scheduling_dict(generate_instance(N, spec["m"], SETUP, ROUTE, spec["calendar"], spec["seed"]))
+    problem = parse_scheduling_dict(generate_instance(spec.get("n", N), spec["m"], SETUP, ROUTE, spec["calendar"],
+                                                      spec["seed"]))
+    seen["shared_machine_pairs"] = scheduling.shared_machine_pair_count(
+        [op.eligible(problem.machines) for op in problem.get_operations()])
     config: Dict[str, Any] = {"objective": OBJECTIVE, "time_limit": spec["time_limit"], "num_workers": spec["workers"]}
     out: Dict[str, Any] = {"status": "FAILED", "error": None}
     try:
@@ -84,6 +88,8 @@ def worker_main(spec_json: str) -> int:
         out["fallback_reason"] = meta.get("warm_start_fallback_reason")
         out["solver_status"] = meta.get("solver_status")
         out["warm_rule_objective"] = (meta.get("warm_start") or {}).get("objective_value")
+        out["worker_count"] = meta.get("worker_count")
+        out["model_size_check"] = meta.get("model_size_check")
     except MemoryError:
         out["error"] = "MEMORY_ERROR"
     except Exception as exc:  # kayıt altına alınır, saklanmaz
@@ -124,12 +130,12 @@ def run_case(spec: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def build_specs(limits: List[int], workers: List[int], seeds: List[int], machines: List[int],
-                calendars: List[bool], guard: str) -> List[Dict[str, Any]]:
+                calendars: List[bool], guard: str, n: int = N, time_limit: float = TIME_LIMIT) -> List[Dict[str, Any]]:
     bad = sorted(set(seeds) & FORBIDDEN_SEEDS)
     if bad:
         raise ValueError(f"Seeds {bad} are reserved (R4 evaluation 31..40 and earlier 1..40); use 41 or above.")
-    return [{"m": m, "calendar": cal, "seed": seed, "limit_mib": limit, "workers": w, "guard": guard,
-             "time_limit": TIME_LIMIT}
+    return [{"n": n, "m": m, "calendar": cal, "seed": seed, "limit_mib": limit, "workers": w, "guard": guard,
+             "time_limit": time_limit}
             for m in machines for cal in calendars for seed in seeds for limit in limits for w in workers]
 
 
@@ -144,6 +150,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--calendars", default="0,1")
     parser.add_argument("--guard", choices=("off", "on"), default="off")
     parser.add_argument("--parallel", type=int, default=2)
+    parser.add_argument("--n", type=int, default=N, help="iş sayısı (rota=2: operasyon sayısı 2n)")
+    parser.add_argument("--time-limit", type=float, default=TIME_LIMIT)
     args = parser.parse_args(argv)
     if args.worker is not None:
         return worker_main(args.worker)
@@ -151,7 +159,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         parser.error("--out gerekli")
     specs = build_specs([int(x) for x in args.limits.split(",")], [int(x) for x in args.workers.split(",")],
                         [int(x) for x in args.seeds.split(",")], [int(x) for x in args.machines.split(",")],
-                        [x == "1" for x in args.calendars.split(",")], args.guard)
+                        [x == "1" for x in args.calendars.split(",")], args.guard, args.n, args.time_limit)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     done = 0
     with args.out.open("w", encoding="utf-8") as handle, ThreadPoolExecutor(max_workers=args.parallel) as pool:
