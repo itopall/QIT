@@ -1,7 +1,8 @@
 """#460 teşhis ölçümlerinin özeti: docs/reports/460_MODEL_SIZE_LIMIT_DIAGNOSIS.md tablolarını üretir.
 
 Girdi: reports/460_model_size_limit/ altındaki JSONL dosyaları (measure_460_model_size.py ve
-probe_460_cp_sat_params.py çıktıları). Ayrıca her örnek için S = Σ_m k_m (k_m − 1) (ortak uygun makineli
+probe_460_cp_sat_params.py çıktıları). `shrink_*` dosyaları küçültülmüş modelin ölçümleridir
+(docs/reports/460_M6_MODEL_SHRINK.md); önceki tablolar #463 katsayılarıyla basılır. Ayrıca her örnek için S = Σ_m k_m (k_m − 1) (ortak uygun makineli
 sıralı operasyon çifti sayısı) üreticiden yeniden hesaplanır ve 1 iş parçacıklı tepe `VmPeak` ile
 karşılaştırılır. Yalnız sentetik veri; sonuçlar bir iyileşme iddiasını desteklemez.
 
@@ -99,7 +100,9 @@ def pair_envelope(baseline: List[Dict[str, Any]], probes: List[Dict[str, Any]]) 
     print(f"\n## 1 iş parçacıklı tepe `VmPeak` ve S ({len(points)} koşu)")
     print("| m | takvim | S en az–en çok | `VmPeak` en çok (MiB) | yeni tahmin en az–en çok (MiB) |")
     print("|---|---|---|---|---|")
-    from qit_solver.scheduling import cp_sat_route_setup_single_worker_check as single
+    def single(pairs: int, _limit: Any) -> Dict[str, float]:
+        # #463 coefficients (model before the #460 shrink); the shrunk model's estimate is in shrink_envelope.
+        return {"estimated_peak_address_space_mib": 320.0 + 4.5 * pairs / 1024.0}
 
     for m in (3, 6):
         for cal in (False, True):
@@ -158,23 +161,115 @@ def region_table(rows: List[Dict[str, Any]]) -> None:
         print(f"  kabul edilen tüm koşularda en küçük tahmin/gerçek: {worst:.3f}")
 
 
+def shrink_table(rows: List[Dict[str, Any]]) -> None:
+    """#460 model shrink: guard off, 1 GiB, 30 s; the second estimate and its ratio to the peak."""
+    from qit_solver.scheduling import cp_sat_route_setup_single_worker_check as single
+
+    print(f"\n## Küçültülmüş model: koruma kapalı, 1 GiB, 30 s ({len(rows)} koşu)")
+    print("| m | takvim | iş p. | n | çöküş | S en az–en çok | değişken en az–en çok | `VmPeak` en az–en çok "
+          "| `VmHWM` en çok | ikinci tahmin en az–en çok | tahmin/gerçek en küçük | arama / plan | iyileşme |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    groups: Dict[Tuple[Any, ...], List[Dict[str, Any]]] = {}
+    for r in rows:
+        groups.setdefault((r["m"], r["calendar"], r["workers"]), []).append(r)
+    for key in sorted(groups):
+        g = groups[key]
+        ok = [r for r in g if not r["crashed"] and r.get("vm_peak_kb")]
+        pairs = [r["shared_machine_pairs"] for r in g if r.get("shared_machine_pairs")]
+        vars_ = [r["model_variables"] for r in ok if r.get("model_variables")]
+        peak = [r["vm_peak_kb"] / 1024 for r in ok]
+        est = [single(r["shared_machine_pairs"], r["calendar"], None)["estimated_peak_address_space_mib"] for r in ok]
+        ratio = [e / pk for e, pk in zip(est, peak)]
+        search = sum(1 for r in ok if r.get("solution_source") == "CP_SAT_SEARCH")
+        imp = sum(1 for r in ok if r.get("solution_source") == "CP_SAT_SEARCH"
+                  and _improved(r.get("tardy_jobs_count"), r.get("warm_rule_objective")))
+        reasons: Dict[str, int] = {}
+        for r in ok:
+            if r.get("fallback_reason"):
+                reasons[r["fallback_reason"]] = reasons.get(r["fallback_reason"], 0) + 1
+        cells = [
+            str(key[0]), "var" if key[1] else "yok", str(key[2]), str(len(g)), str(len(g) - len(ok)),
+            f"{min(pairs)}–{max(pairs)}" if pairs else "–",
+            f"{min(vars_)}–{max(vars_)}" if vars_ else "–",
+            f"{min(peak):.0f}–{max(peak):.0f}" if peak else "–",
+            f"{max(r['vm_hwm_kb'] / 1024 for r in ok):.0f}" if ok else "–",
+            f"{min(est):.0f}–{max(est):.0f}" if est else "–",
+            f"{min(ratio):.2f}" if ratio else "–",
+            f"{search} / {len(ok) - search}" + (f" ({', '.join(f'{k} {v}' for k, v in sorted(reasons.items()))})"
+                                                 if reasons else ""),
+            str(imp),
+        ]
+        print("| " + " | ".join(cells) + " |")
+    one = [(r["shared_machine_pairs"], r["vm_peak_kb"] / 1024, r["calendar"]) for r in rows
+           if r["workers"] == 1 and not r["crashed"] and r.get("vm_peak_kb")]
+    for cal in (False, True):
+        pts = [x for x in one if x[2] == cal]
+        if pts:
+            need = max(pk - 2.5 * s_ / 1024 for s_, pk, _ in pts)
+            print(f"  takvim={'var' if cal else 'yok'}: eğim 2,5 KiB/çift ile tüm noktaları kapsayan en küçük taban {need:.0f} MiB")
+
+
+def shrink_region_table(rows: List[Dict[str, Any]]) -> None:
+    """#460 model shrink: production path (guard on, 1 GiB, 2 workers requested, 30 s)."""
+    print(f"\n## Küçültülmüş model, bölge ölçümü: koruma açık, 1 GiB, 2 iş p. istendi, 30 s ({len(rows)} koşu)")
+    print("| n | m | takvim | koşu | çöküş | kabul | S en az–en çok (kabul) | değişken en çok (kabul) "
+          "| `VmPeak` en çok (kabul) | tahmin/gerçek en küçük (kabul) | arama / plan (kabul) | bölge dışı / ilk kapı |")
+    # model_variables at the top level is what the first check read (the pre-shrink count); the shrunk
+    # model's own count is model_size_check.model_variables.
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+    groups: Dict[Tuple[Any, ...], List[Dict[str, Any]]] = {}
+    for r in rows:
+        groups.setdefault((r["n"], r["m"], r["calendar"]), []).append(r)
+    worst = None
+    for key in sorted(groups):
+        g = groups[key]
+        admitted, other = [], {}
+        for r in g:
+            check = r.get("model_size_check") or {}
+            single = check.get("route_setup_single_worker") or {}
+            if not check.get("exceeds", True) and not single:
+                other["ilk kapı kabul"] = other.get("ilk kapı kabul", 0) + 1
+            elif single and single.get("outside_calibrated_region") is None and not single.get("exceeds"):
+                admitted.append(r)
+            else:
+                reason = single.get("outside_calibrated_region") or ("ESTIMATE_OVER_BUDGET" if single else "?")
+                other[reason] = other.get(reason, 0) + 1
+        ok = [r for r in admitted if not r["crashed"] and r.get("vm_peak_kb")]
+        ratios = [r["model_size_check"]["route_setup_single_worker"]["estimated_peak_address_space_mib"]
+                  / (r["vm_peak_kb"] / 1024) for r in ok]
+        if ratios:
+            worst = min(ratios) if worst is None else min(worst, min(ratios))
+        search = sum(1 for r in ok if r.get("solution_source") == "CP_SAT_SEARCH")
+        pairs = [r["shared_machine_pairs"] for r in admitted]
+        cells = [
+            str(key[0]), str(key[1]), "var" if key[2] else "yok", str(len(g)), str(sum(r["crashed"] for r in g)),
+            str(len(admitted)),
+            f"{min(pairs)}–{max(pairs)}" if pairs else "–",
+            str(max(r["model_size_check"].get("model_variables", r["model_variables"]) for r in admitted)) if admitted else "–",
+            f"{max(r['vm_peak_kb'] / 1024 for r in ok):.0f}" if ok else "–",
+            f"{min(ratios):.2f}" if ratios else "–",
+            f"{search} / {len(ok) - search}",
+            ", ".join(f"{k} {v}" for k, v in sorted(other.items())) or "–",
+        ]
+        print("| " + " | ".join(cells) + " |")
+    if worst is not None:
+        print(f"  kabul edilen tüm koşularda en küçük tahmin/gerçek: {worst:.3f}")
+
+
 def region_scan() -> None:
     """#463: which R4-generator cells can enter the region (machine count, operation count, S only)."""
-    from qit_solver.scheduling import (CP_SAT_ROUTE_SETUP_REGION_MACHINES, CP_SAT_ROUTE_SETUP_REGION_MAX_OPERATIONS,
-                                       CP_SAT_ROUTE_SETUP_REGION_PAIRS, parse_scheduling_dict,
-                                       shared_machine_pair_count)
+    from qit_solver.scheduling import (CP_SAT_ROUTE_SETUP_REGION_MAX_OPERATIONS, CP_SAT_ROUTE_SETUP_REGIONS,
+                                       parse_scheduling_dict, shared_machine_pair_count)
 
     print("\n## Bölge taraması: hazırlık, rota=2, tohum 41–50 (değişken sınırı hariç)")
     print("| n | m | takvim | bölgeye giren örnek |")
     print("|---|---|---|---|")
-    low, high = CP_SAT_ROUTE_SETUP_REGION_PAIRS
     for n in (50, 100, 150, 200):
         for m in (2, 3, 4, 6, 8, 12):
             for cal in (False, True):
-                if m != CP_SAT_ROUTE_SETUP_REGION_MACHINES or 2 * n > CP_SAT_ROUTE_SETUP_REGION_MAX_OPERATIONS:
-                    inside = 0
-                else:
-                    inside = 0
+                inside = 0
+                if m in CP_SAT_ROUTE_SETUP_REGIONS and 2 * n <= CP_SAT_ROUTE_SETUP_REGION_MAX_OPERATIONS:
+                    low, high = CP_SAT_ROUTE_SETUP_REGIONS[m]["pairs"]
                     for seed in range(41, 51):
                         p = parse_scheduling_dict(generate_instance(n, m, True, 2, cal, seed))
                         ops = p.get_operations()
@@ -189,6 +284,8 @@ def main(argv: List[str]) -> int:
     probes = _load(root / "probes_guard_off.jsonl")
     fixed = _load(root / "fixed_guard_on.jsonl")
     region = _load(root / "region_guard_on.jsonl")
+    shrink = _load(root / "shrink_guard_off.jsonl")
+    shrink_region = _load(root / "shrink_region_guard_on.jsonl")
     measurement_table(baseline, "Temel ölçüm, koruma kapalı, 10 s")
     probe_table(probes)
     pair_envelope(baseline, probes)
@@ -196,6 +293,10 @@ def main(argv: List[str]) -> int:
         measurement_table(fixed, "Düzeltilmiş koruma açık (bölge sınırı öncesi kod), 1 GiB, 2 iş parçacığı istendi, 10 s")
     if region:
         region_table(region)
+    if shrink:
+        shrink_table(shrink)
+    if shrink_region:
+        shrink_region_table(shrink_region)
     region_scan()
     return 0
 
