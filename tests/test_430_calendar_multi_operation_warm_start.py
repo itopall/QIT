@@ -158,3 +158,94 @@ def test_calendar_route_warm_start_can_be_disabled():
     p = parse_scheduling_dict(_calendar_route_instance(5, n=4, m=2, setups=True))
     assert _solve(p, "makespan", warm_start=False).metadata["warm_start"] == {
         "status": "NOT_APPLIED", "reason": "DISABLED"}
+
+
+# --- Calendar setup model shrink (setup_in variables) ---------------------------------------------
+
+
+def _small_calendar_setup_instance(seed: int) -> Dict[str, Any]:
+    rng = random.Random(seed)
+    jobs = [f"J{i}" for i in range(1, 6)]
+    machines = ["M1", "M2"]
+    return {
+        "problem_id": f"cal_shrink_{seed}", "problem_type": "parallel_machine_scheduling",
+        "jobs": jobs, "machines": machines,
+        "processing_times": {j: {m: rng.randint(2, 9) for m in machines} for j in jobs},
+        "due_dates": {j: rng.randint(8, 30) for j in jobs},
+        "release_times": {j: rng.randint(0, 6) for j in jobs},
+        "machine_calendars": {m: {"available": [[0, 200]], "maintenance": [[rng.randint(6, 14), rng.randint(16, 20)]]}
+                              for m in machines},
+        "horizon": 200, "time_unit": "minute",
+        "setup_families": {j: rng.choice(FAMILIES) for j in jobs},
+        "setup_times": {f: {g: (0 if f == g else rng.randint(1, 6)) for g in FAMILIES} for f in FAMILIES},
+        "initial_setup_times": {f: rng.randint(0, 4) for f in FAMILIES},
+    }
+
+
+@pytest.mark.parametrize("objective", ["makespan", "min_total_tardiness"])
+@pytest.mark.parametrize("seed", [1, 2, 3, 4])
+def test_shrunk_calendar_setup_model_keeps_the_exact_optimum(objective, seed):
+    # Setups straddling a maintenance break and initial setups: the one-variable-per-operation
+    # formulation must reach the same optimum as the complete exact calendar search.
+    from qit_solver.scheduling import solve_scheduling_exact
+
+    p = parse_scheduling_dict(_small_calendar_setup_instance(seed))
+    exact = solve_scheduling_exact(p, objective=objective)
+    for warm in (False, True):
+        cp = _solve(p, objective, warm_start=warm)
+        assert cp.metadata["is_optimal"]
+        assert cp.reported_objective == exact.reported_objective
+
+
+# --- Fallback to the warm-start plan --------------------------------------------------------------
+
+
+def _patch_solve(monkeypatch, behaviour):
+    from qit_solver.cp_sat import _get_cp_model
+
+    cp_model = _get_cp_model()
+
+    def fake_solve(self, model, *args, **kwargs):
+        if behaviour == "memory":
+            raise MemoryError("std::bad_alloc")
+        return cp_model.UNKNOWN
+
+    monkeypatch.setattr(cp_model.CpSolver, "Solve", fake_solve)
+
+
+@pytest.mark.parametrize("behaviour,reason", [("unknown", "CP_SAT_NO_SOLUTION_IN_TIME_LIMIT"),
+                                              ("memory", "CP_SAT_MEMORY_ERROR")])
+@pytest.mark.parametrize("calendar", [False, True])
+@pytest.mark.parametrize("objective", OBJECTIVES)
+def test_no_cp_sat_solution_returns_the_validated_warm_plan(monkeypatch, behaviour, reason, calendar, objective):
+    data = _calendar_route_instance(13, n=10, m=3, setups=True)
+    if not calendar:
+        for key in ("machine_calendars", "horizon", "time_unit"):
+            data.pop(key)
+    p = parse_scheduling_dict(data)
+    _patch_solve(monkeypatch, behaviour)
+    candidate = _solve(p, objective)  # _solve validates the schedule independently
+    meta = candidate.metadata
+    assert meta["solution_source"] == "WARM_START_PLAN" and meta["warm_start_fallback_reason"] == reason
+    assert meta["is_optimal"] is False and meta["best_objective_bound"] is None
+    assert candidate.reported_objective == pytest.approx(meta["warm_start"]["objective_value"])
+    if objective == "min_tardy_jobs":
+        assert meta["tie_breaker_status"] == "NOT_RUN_NO_CP_SAT_SOLUTION"
+        assert candidate.reported_objective <= min(_rule_values(p, objective))
+
+
+def test_without_warm_start_a_timeout_still_fails(monkeypatch):
+    from qit_solver.exceptions import SolverExecutionError
+
+    p = parse_scheduling_dict(_calendar_route_instance(13, n=6, m=2, setups=True))
+    _patch_solve(monkeypatch, "unknown")
+    with pytest.raises(SolverExecutionError, match="TIMEOUT_UNKNOWN"):
+        solve_scheduling_cp_sat(p, {"objective": "makespan", "time_limit": 1.0, "warm_start": False})
+    _patch_solve(monkeypatch, "memory")
+    with pytest.raises(MemoryError):
+        solve_scheduling_cp_sat(p, {"objective": "makespan", "time_limit": 1.0, "warm_start": False})
+
+
+def test_a_found_solution_is_reported_as_cp_sat_search():
+    p = parse_scheduling_dict(_calendar_route_instance(5, n=4, m=2, setups=True))
+    assert _solve(p, "makespan").metadata["solution_source"] == "CP_SAT_SEARCH"

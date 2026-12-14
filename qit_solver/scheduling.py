@@ -1387,6 +1387,21 @@ def _best_dispatching_plan(p: SchedulingProblem, objective: str) -> Tuple[Option
     return best, errors
 
 
+class _HintSolution:
+    """Reads a complete warm-start hint like a CP-SAT solver's solution (#430 fallback)."""
+
+    def __init__(self, values: Dict[int, int], makespan_var: Any) -> None:
+        self._values = values
+        self._makespan_var = makespan_var
+
+    def Value(self, var: Any) -> int:
+        return self._values[var.Index()]
+
+    def ObjectiveValue(self) -> float:
+        # Only the makespan objective is read back from the solver; the others are recomputed.
+        return float(self._values[self._makespan_var.Index()]) if self._makespan_var is not None else 0.0
+
+
 class _IntegerTimes(dict):
     """Identity time map for the calendar model, whose times are already integers (scale 1)."""
 
@@ -1582,6 +1597,9 @@ def solve_scheduling_cp_sat(
     # Dispatching warm start (#430): filled by the model branch that supports it.
     warm_start_info: Dict[str, Any] = {"status": "NOT_APPLIED", "reason": "DISABLED"}
     complete_hint_vars: List[Any] = []
+    # Values of the applied warm-start hint, by variable index: the fallback solution when CP-SAT
+    # returns none (#430).
+    warm_hint_values: Dict[int, int] = {}
     # Filled by the due-date objectives; min_tardy_jobs uses both for its two lexicographic stages.
     tardiness_vars: Dict[str, Any] = {}
     late_vars: Dict[str, Any] = {}
@@ -1612,6 +1630,7 @@ def solve_scheduling_cp_sat(
         first_vars: Dict[Tuple[str, str], Any] = {}
         last_vars: Dict[Tuple[str, str], Any] = {}
         succ_vars: Dict[Tuple[str, str, str], Any] = {}
+        setup_in_vars: Dict[Tuple[str, str], Any] = {}
         diff_vars: Dict[str, Any] = {}
         makespan_var = None
         zero_const = None
@@ -1720,6 +1739,19 @@ def solve_scheduling_cp_sat(
                 model.Add(sum(assigned[op.operation_id, m] for op in cand_ops) == 0).OnlyEnforceIf(empty_m)
                 model.Add(sum(assigned[op.operation_id, m] for op in cand_ops) >= 1).OnlyEnforceIf(empty_m.Not())
                 arcs.append((0, 0, empty_m))
+                # #430 model shrink: the setup in front of an operation is one variable per (operation,
+                # machine), bounded below by the incoming arc's setup, and every window bounds the
+                # block start once (start >= window start + setup). This replaces one window constraint
+                # per arc and window (O(K^2 * W)) with O(K^2 + K * W); a block that does not fit a window
+                # is ruled out by that window's start and end bounds alone.
+                max_setup = max([int(p.get_initial_setup(m, p.get_family(op.operation_id))) for op in cand_ops]
+                                + [int(p.get_setup_time(m, p.get_family(a.operation_id), p.get_family(b.operation_id)))
+                                   for a in cand_ops for b in cand_ops if a is not b])
+                for op_i in cand_ops:
+                    setup_in = model.NewIntVar(0, max_setup, f"setup_in_{op_i.operation_id}_{m}")
+                    setup_in_vars[op_i.operation_id, m] = setup_in
+                    for w, w_var in op_machine_windows.get((op_i.operation_id, m), []):
+                        model.Add(job_start_vars[op_i.operation_id, m] >= w[0] + setup_in).OnlyEnforceIf(w_var)
 
                 for idx_i, op_i in enumerate(cand_ops, 1):
                     arcs.append((idx_i, idx_i, assigned[op_i.operation_id, m].Not()))
@@ -1730,17 +1762,7 @@ def solve_scheduling_cp_sat(
                     arcs.append((0, idx_i, b_0_i))
                     init_s = int(p.get_initial_setup(m, fam_i))
                     if init_s > 0:
-                        model.Add(job_start_vars[op_i.operation_id, m] >= init_s).OnlyEnforceIf(b_0_i)
-                        rel_i = int(op_i.release_time if op_i.release_time is not None else p.release(op_i.job_id))
-                        dur_i = int(op_i.processing_times[m])
-                        for w, w_var in op_machine_windows.get((op_i.operation_id, m), []):
-                            if min(w[1], horizon) - max(w[0] + init_s, rel_i) < dur_i:
-                                if w_var is assigned[op_i.operation_id, m]:
-                                    model.Add(b_0_i == 0)
-                                else:
-                                    model.AddImplication(b_0_i, w_var.Not())
-                            else:
-                                model.Add(job_start_vars[op_i.operation_id, m] >= w[0] + init_s).OnlyEnforceIf([w_var, b_0_i])
+                        model.Add(setup_in_vars[op_i.operation_id, m] >= init_s).OnlyEnforceIf(b_0_i)
 
                     b_i_0 = model.NewBoolVar(f"last_{op_i.operation_id}_{m}")
                     last_vars[op_i.operation_id, m] = b_i_0
@@ -1755,16 +1777,7 @@ def solve_scheduling_cp_sat(
                             s_val = int(p.get_setup_time(m, fam_i, fam_j))
                             model.Add(job_start_vars[op_j.operation_id, m] >= job_end_vars[op_i.operation_id, m] + s_val).OnlyEnforceIf(b_i_j)
                             if s_val > 0:
-                                rel_j = int(op_j.release_time if op_j.release_time is not None else p.release(op_j.job_id))
-                                dur_j = int(op_j.processing_times[m])
-                                for w, w_var in op_machine_windows.get((op_j.operation_id, m), []):
-                                    if min(w[1], horizon) - max(w[0] + s_val, rel_j) < dur_j:
-                                        if w_var is assigned[op_j.operation_id, m]:
-                                            model.Add(b_i_j == 0)
-                                        else:
-                                            model.AddImplication(b_i_j, w_var.Not())
-                                    else:
-                                        model.Add(job_start_vars[op_j.operation_id, m] >= w[0] + s_val).OnlyEnforceIf([w_var, b_i_j])
+                                model.Add(setup_in_vars[op_j.operation_id, m] >= s_val).OnlyEnforceIf(b_i_j)
 
                 model.AddCircuit(arcs)
 
@@ -1893,6 +1906,8 @@ def solve_scheduling_cp_sat(
                     follows = {(a, b, m) for m in p.machines for a, b in zip(sequences[m], sequences[m][1:])}
                     for key, var in succ_vars.items():
                         put(var, 1 if key in follows else 0)
+                    for (o, m), var in setup_in_vars.items():
+                        put(var, int(cal_plan["setup"].get(o, 0)) if chosen.get(o) == m else 0)
                     for o in chosen:
                         put(global_op_starts[o], int(cal_plan["start"][o]))
                         put(global_op_ends[o], int(cal_plan["end"][o]))
@@ -1912,6 +1927,7 @@ def solve_scheduling_cp_sat(
                     for var, value in hint.values():
                         model.AddHint(var, value)
                     complete_hint_vars = [var for var, _ in hint.values()]
+                    warm_hint_values = {var.Index(): value for var, value in hint.values()}
                     warm_start_info = {
                         "status": "APPLIED",
                         "rule": cal_plan["rule"],
@@ -2206,6 +2222,7 @@ def solve_scheduling_cp_sat(
                 for var, value in hint.values():
                     model.AddHint(var, value)
                 complete_hint_vars = [var for var, _ in hint.values()]
+                warm_hint_values = {var.Index(): value for var, value in hint.values()}
                 warm_start_info = {
                     "status": "APPLIED",
                     "rule": plan["rule"],
@@ -2224,10 +2241,29 @@ def solve_scheduling_cp_sat(
 
     solver = new_solver(time_limit)
     t0 = time.perf_counter()
-    status = solver.Solve(model)
-    primary_bound_raw = solver.BestObjectiveBound() if status in (cp_model.OPTIMAL, cp_model.FEASIBLE) else None
+    solution_source = "CP_SAT_SEARCH"
+    fallback_reason: Optional[str] = None
+    try:
+        status = solver.Solve(model)
+    except MemoryError:
+        if not warm_hint_values:
+            raise
+        status, fallback_reason = cp_model.UNKNOWN, "CP_SAT_MEMORY_ERROR"
+    if status == cp_model.UNKNOWN and warm_hint_values:
+        # Fallback (#430): CP-SAT returned no solution within its limits (large calendar or route
+        # models can spend the budget in presolve), so the validated warm-start plan is returned.
+        # It is no worse than the better dispatching rule; it carries no bound and no proof.
+        fallback_reason = fallback_reason or "CP_SAT_NO_SOLUTION_IN_TIME_LIMIT"
+        solver = _HintSolution(warm_hint_values, makespan_var)
+        status = cp_model.FEASIBLE
+        solution_source = "WARM_START_PLAN"
+    primary_bound_raw = (solver.BestObjectiveBound()
+                         if status in (cp_model.OPTIMAL, cp_model.FEASIBLE) and solution_source == "CP_SAT_SEARCH"
+                         else None)
     tie_breaker_status = None
-    if eff_obj == "min_tardy_jobs" and status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+    if solution_source == "WARM_START_PLAN":
+        tie_breaker_status = "NOT_RUN_NO_CP_SAT_SOLUTION" if eff_obj == "min_tardy_jobs" else None
+    elif eff_obj == "min_tardy_jobs" and status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         # Stage 2 (tie-breaker): keep the tardy count at most the stage-1 value and minimize total
         # tardiness within the remaining time budget. The stage-1 status and bound stay the proof basis.
         stage1_count = int(round(solver.ObjectiveValue()))
@@ -2338,7 +2374,7 @@ def solve_scheduling_cp_sat(
 
         # For min_tardy_jobs the bound is the stage-1 (tardy count) bound, never the tie-breaker's.
         raw_bound = primary_bound_raw
-        best_bound = float(raw_bound) / total_divisor
+        best_bound = float(raw_bound) / total_divisor if raw_bound is not None else None
 
         is_optimal = (status == cp_model.OPTIMAL)
         solver_status = "OPTIMAL" if is_optimal else "FEASIBLE"
@@ -2363,7 +2399,10 @@ def solve_scheduling_cp_sat(
             "objective_name": eff_obj,
             "reported_makespan": makespan_val,
             "warm_start": warm_start_info,
+            "solution_source": solution_source,
         }
+        if fallback_reason is not None:
+            metadata["warm_start_fallback_reason"] = fallback_reason
         if eff_obj == "min_tardy_jobs":
             metadata.update({
                 "lexicographic_objectives": ["tardy_jobs_count", TARDY_JOBS_TIE_BREAKER],
