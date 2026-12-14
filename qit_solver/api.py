@@ -913,6 +913,7 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
     # #408: kimlik modu açıkken doğrulanmış kullanıcı başına tek çözüm (çalışan + kuyruktaki); kapalıyken sınır yok.
     user = (request.scope.get("state") or {}).get(_IDENTITY_STATE_KEY) if _identity_mode() == "proxy" else None
     ticket = QueueTicket()
+    queue_token = _queue_token((getattr(request, "headers", None) or {}).get(QUEUE_TOKEN_HEADER))
 
     async def admitted() -> dict:
         try:
@@ -922,7 +923,7 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
         # Kapasite doluysa bağlantı açıkken sırada bekler (en çok queue_wait_seconds); istemci koparsa
         # aşağıdaki disconnect yarışı görevi iptal eder ve istek kuyruktan düşer.
         async with admission.slot(user, max_active=config.max_active, queue_max=config.queue_max,
-                                  wait_seconds=config.queue_wait_seconds, ticket=ticket):
+                                  wait_seconds=config.queue_wait_seconds, ticket=ticket, token=queue_token):
             return await execute(kind, problem.to_dict(), solver=solver, operation=operation, quantum=quantum,
                                  cp_sat=cp_sat, adaptive_lns=adaptive_lns, evidence=evidence, slot_held=True)
 
@@ -1019,6 +1020,33 @@ async def ready() -> JSONResponse:
                                 queue_snapshot=queue_snapshot, llm_providers=configured_llm_providers,
                                 config_checks=_identity_config_checks)
     return JSONResponse(body, status_code=code, headers={"Cache-Control": "no-store"})
+
+
+# #467: canlı sıra numarası. İstemci her çözüm isteğine kendi ürettiği rastgele jetonu bu başlıkla ekler ve
+# istek sürerken GET /v1/solver/queue/{jeton} ile kuyruktaki yerini sorar. Sıra örnek başınadır; nginx
+# `hash $remote_user consistent` aynı kullanıcının yoklamasını çözüm isteğiyle aynı örneğe yönlendirir.
+QUEUE_TOKEN_HEADER = "X-QIT-Queue-Token"
+_QUEUE_TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{32,64}")
+
+
+def _queue_token(raw: str | None) -> str | None:
+    """Geçerli biçimdeki jeton; değilse ``None`` (çözüm isteği jetonsuz sürer, reddedilmez)."""
+    return raw if raw is not None and _QUEUE_TOKEN_RE.fullmatch(raw) else None
+
+
+@app.get("/v1/solver/queue/{token}")
+def solver_queue_position(token: str, request: Request) -> JSONResponse:
+    """Kuyruktaki yer: ``queued`` (``position`` 1'den başlar, ``queued_ahead``) veya ``running``.
+
+    Bilinmeyen, biten, başka kullanıcıya ait veya geçersiz jeton aynı 404'ü alır; yanıt başka kullanıcı
+    hakkında önündeki bekleyen sayısı dışında bilgi taşımaz.
+    """
+    user = (request.scope.get("state") or {}).get(_IDENTITY_STATE_KEY) if _identity_mode() == "proxy" else None
+    status = admission.position(token, user) if _queue_token(token) else None
+    if status is None:
+        raise APIError("queue_token_not_found", "Bu jetonla sırada bekleyen veya çalışan çözüm yok.", 404,
+                       headers={"Cache-Control": "no-store"})
+    return JSONResponse(status, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/v1/capabilities")

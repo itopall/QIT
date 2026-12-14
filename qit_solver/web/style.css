@@ -61,3 +61,6 @@
 .scheduling-extra-metrics{margin-top:10px}
 select,label,.actions label,.actions select{max-width:100%}
 .llm-block{margin-top:20px;padding-top:6px;border-top:1px solid #d9e3dc}.llm-block[hidden]{display:none}.llm-block h3{margin-top:14px}.llm-block .message{margin:0 0 4px}
+
+/* #467: çözüm kuyruğunda canlı sıra; kart bağımsız, ekranın altında sabit (hangi bölümden çözüldüğünden bağımsız görünür) */
+.queue-status{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;max-width:min(560px,calc(100vw - 32px));padding:12px 18px;border-radius:12px;background:#123c34;color:#fff;font-weight:650;line-height:1.4;box-shadow:0 6px 24px #12302a40;font-variant-numeric:tabular-nums}.queue-status[hidden]{display:none}

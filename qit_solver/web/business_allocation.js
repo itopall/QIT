@@ -1155,12 +1155,18 @@
 
     try {
       // Canlı currentTables değil, doğrulanmış değişmez gövde gönderilir.
-      const res = await fetch('/v1/business/allocation/solve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: validated.body,
-        signal: controller.signal
-      });
+      const queue = window.QITSolveQueue?.begin();
+      let res;
+      try {
+        res = await fetch('/v1/business/allocation/solve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(queue ? queue.headers : {}) },
+          body: validated.body,
+          signal: controller.signal
+        });
+      } finally {
+        queue?.end();
+      }
 
       let data;
       try {
@@ -1581,11 +1587,18 @@
     setStatus('CP-SAT optimizasyonu izole süreçte yürütülüyor…' + SOLVE_QUEUE_HINT);
 
     try {
-      const res = await fetch('/v1/business/allocation/solve', {
-        method: 'POST',
-        body: form,
-        signal: activeSolveController.signal
-      });
+      const queue = window.QITSolveQueue?.begin();
+      let res;
+      try {
+        res = await fetch('/v1/business/allocation/solve', {
+          method: 'POST',
+          headers: queue ? queue.headers : {},
+          body: form,
+          signal: activeSolveController.signal
+        });
+      } finally {
+        queue?.end();
+      }
 
       let data;
       try {

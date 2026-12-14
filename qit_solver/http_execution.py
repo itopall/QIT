@@ -128,6 +128,9 @@ class SolverAdmission:
         self._lock = threading.Lock()
         self._waiters: deque[_Waiter] = deque()
         self._users: dict[str, int] = {}
+        # #467: canlı sıra numarası için istemci jetonu -> (sahip kullanıcı, bekleyen | None). Yalnız kuyruğa
+        # alınan veya slot alan istek kaydedilir; istek bitince (her yoldan) silinir.
+        self._tokens: dict[str, tuple[str | None, _Waiter | None]] = {}
         self._clock = clock
         self._timer = timer
 
@@ -135,6 +138,25 @@ class SolverAdmission:
         """Kuyruktaki bekleyen sayısı."""
         with self._lock:
             return len(self._waiters)
+
+    def position(self, token: str, user: str | None) -> dict[str, Any] | None:
+        """#467: jetonun kuyruk durumu; jeton yoksa veya başka kullanıcınınsa ``None``.
+
+        Dönen bilgi yalnız isteğin kendisi ve önündeki bekleyen sayısıdır; arkasındakiler, toplam kuyruk ve
+        başka kullanıcıların kimliği verilmez.
+        """
+        with self._lock:
+            entry = self._tokens.get(token)
+            if entry is None or entry[0] != user:
+                return None
+            waiter = entry[1]
+            if waiter is None or waiter.state != "waiting":
+                return {"state": "running"}
+            try:
+                ahead = self._waiters.index(waiter)
+            except ValueError:  # pragma: no cover - bekleyen kuyrukta değilse state "waiting" kalmaz
+                return {"state": "running"}
+            return {"state": "queued", "position": ahead + 1, "queued_ahead": ahead}
 
     def user_active(self, user: str) -> bool:
         with self._lock:
@@ -188,10 +210,11 @@ class SolverAdmission:
 
     @asynccontextmanager
     async def slot(self, user: str | None, *, max_active: int, queue_max: int, wait_seconds: float,
-                   ticket: QueueTicket | None = None) -> AsyncIterator[QueueTicket]:
+                   ticket: QueueTicket | None = None, token: str | None = None) -> AsyncIterator[QueueTicket]:
         ticket = ticket if ticket is not None else QueueTicket()
         loop = asyncio.get_running_loop()
         waiter: _Waiter | None = None
+        registered = False
         with self._lock:
             if user is not None and self._users.get(user, 0) > 0:
                 ticket.outcome = "user_limit"
@@ -208,6 +231,10 @@ class SolverAdmission:
                 self._waiters.append(waiter)
             if user is not None:
                 self._users[user] = self._users.get(user, 0) + 1
+            # Çakışan jeton (kullanımda) üzerine yazılmaz: başkasının kaydı ele geçirilemez.
+            if token is not None and token not in self._tokens:
+                self._tokens[token] = (user, waiter)
+                registered = True
         try:
             if waiter is not None:
                 started = self._clock()
@@ -229,6 +256,9 @@ class SolverAdmission:
             finally:
                 self._release()
         finally:
+            if registered:
+                with self._lock:
+                    self._tokens.pop(token, None)
             if user is not None:
                 with self._lock:
                     remaining = self._users.get(user, 0) - 1
