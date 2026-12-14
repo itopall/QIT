@@ -255,6 +255,24 @@ def test_sampler_cli_snapshot_appends_jsonl(tmp_path):
     assert [r["kind"] for r in rows] == ["snapshot", "sample", "sample"] and rows[0]["point"] == "start"
 
 
+def test_sampler_user_manager_flag_reads_user_units(tmp_path):
+    """Yerel ön prova: `--user-manager` birimleri `systemctl --user show` ile okur; varsayılan sistem yöneticisidir."""
+    fs = fake_server(tmp_path)
+    seen: List[List[str]] = []
+
+    def runner(cmd):
+        seen.append(cmd)
+        return systemctl_runner([cmd[0]] + [c for c in cmd[1:] if c != "--user"])
+
+    out = tmp_path / "server" / "cgroup.jsonl"
+    base = ["--cgroup-dir", str(fs["cgroup"]), "--proc-root", str(fs["proc"]), "--out", str(out), "--snapshot", "start"]
+    assert samp.main(base, runner=runner) == 0
+    assert samp.main(base + ["--user-manager"], runner=runner) == 0
+    assert "--user" not in seen[0] and seen[1][1:3] == ["--user", "show"]
+    rows = [json.loads(x) for x in out.read_text().splitlines()]
+    assert [r["main_pid"] for r in rows] == [100, 100]
+
+
 # ---------------------------------------------------------------------------------------
 # analyze_k4
 # ---------------------------------------------------------------------------------------
@@ -567,3 +585,12 @@ def test_load_client_default_timeout_exceeds_nginx_read_timeout():
     read = int(re.search(r"^\s*proxy_read_timeout\s+(\d+)s;", text, re.M).group(1))
     assert rk.DEFAULT_TIMEOUT_S > read > QUEUE_WAIT_LIMIT_SECONDS + MAX_TIMEOUT_LIMIT_SECONDS
     assert rk.build_parser().parse_args(["--plan", "p"]).timeout_s == rk.DEFAULT_TIMEOUT_S
+
+
+def test_summarize_body_reads_nested_decision_result_status():
+    """`/v1/decision/solve` sonucu `result` altında döner (yerel ön prova bulgusu); üst düzey durum önceliklidir."""
+    nested = json.dumps({"analysis": {}, "problem": {}, "result": {"validation_status": "VALID"}}).encode()
+    assert rk._summarize_body(nested)["result_status"] == "VALID"
+    top = json.dumps({"validation_status": "INVALID", "result": {"validation_status": "VALID"}}).encode()
+    assert rk._summarize_body(top)["result_status"] == "INVALID"
+    assert rk._summarize_body(json.dumps({"result": "x"}).encode())["result_status"] is None
