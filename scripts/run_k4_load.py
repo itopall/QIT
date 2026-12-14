@@ -467,9 +467,13 @@ def _summarize_body(body: bytes) -> Dict[str, Any]:
     err = data.get("error")
     if isinstance(err, dict) and isinstance(err.get("code"), str):
         out["error_code"] = err["code"]
-    for key in RESULT_STATUS_KEYS:
-        if isinstance(data.get(key), str):
-            out["result_status"] = data[key]
+    # `/v1/decision/*` yanıtları sonucu `result` altında taşır (yerel ön prova bulgusu, 14 Aralık 2026);
+    # üst düzeyde durum yoksa iç içe sonuca bakılır.
+    nested = data.get("result")
+    for src in (data, nested if isinstance(nested, dict) else {}):
+        status = next((src[k] for k in RESULT_STATUS_KEYS if isinstance(src.get(k), str)), None)
+        if status is not None:
+            out["result_status"] = status
             break
     if type(data.get("data_sent_to_provider")) is bool:  # K2: yanıtın "ne gönderildi" bildirimi
         out["data_sent_to_provider"] = data["data_sent_to_provider"]

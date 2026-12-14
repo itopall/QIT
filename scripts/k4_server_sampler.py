@@ -156,8 +156,11 @@ def _default_runner(cmd: List[str]) -> Optional[str]:
     return res.stdout if res.returncode == 0 else None
 
 
-def read_systemd(unit: str, runner: Runner = _default_runner, systemctl: str = "/usr/bin/systemctl") -> Dict[str, Any]:
-    text = runner([systemctl, "show", unit, "-p", ",".join(SYSTEMCTL_PROPERTIES)])
+def read_systemd(unit: str, runner: Runner = _default_runner, systemctl: str = "/usr/bin/systemctl",
+                 user_manager: bool = False) -> Dict[str, Any]:
+    # `user_manager`: yerel ön prova birimleri `systemd --user` altında çalışır (sudo yok); sunucuda kullanılmaz.
+    scope = ["--user"] if user_manager else []
+    text = runner([systemctl, *scope, "show", unit, "-p", ",".join(SYSTEMCTL_PROPERTIES)])
     out: Dict[str, Any] = {k: None for k in SYSTEMCTL_PROPERTIES}
     if text is None:
         return out
@@ -180,8 +183,8 @@ def read_systemd(unit: str, runner: Runner = _default_runner, systemctl: str = "
 def take_sample(*, cgroup_dir: Path, proc_root: Path, unit: str, runner: Runner = _default_runner,
                 kind: str = "sample", scenario: Optional[str] = None, phase: Optional[str] = None,
                 point: Optional[str] = None, now: Callable[[], float] = time.time,
-                instance: Optional[str] = None) -> Dict[str, Any]:
-    systemd = read_systemd(unit, runner)
+                instance: Optional[str] = None, user_manager: bool = False) -> Dict[str, Any]:
+    systemd = read_systemd(unit, runner, user_manager=user_manager)
     cg = read_cgroup(cgroup_dir)
     main_pid = systemd.get("MainPID") or None
     main = read_proc_status(proc_root, main_pid) if main_pid else {"vmrss_kib": None, "vmhwm_kib": None}
@@ -250,6 +253,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--phase", default=None)
     p.add_argument("--snapshot", choices=("start", "end"), default=None,
                    help="Tek anlık görüntü (senaryo başı/sonu); verilmezse süreli örnekleme")
+    p.add_argument("--user-manager", action="store_true",
+                   help="Birimleri `systemctl --user` ile okur (yalnız yerel ön prova; sunucu koşusunda verilmez)")
     p.add_argument("--interval-s", type=float, default=1.0)
     p.add_argument("--duration-s", type=float, default=60.0)
     return p
@@ -271,7 +276,8 @@ def main(argv: Optional[List[str]] = None, *, runner: Runner = _default_runner,
 
         def common(t: Dict[str, Any]) -> Dict[str, Any]:
             return dict(cgroup_dir=t["cgroup_dir"], proc_root=args.proc_root, unit=t["unit"], runner=runner,
-                        scenario=args.scenario, phase=args.phase, instance=t["instance"])
+                        scenario=args.scenario, phase=args.phase, instance=t["instance"],
+                        user_manager=args.user_manager)
 
         if args.snapshot:
             for t in targets:
