@@ -103,6 +103,8 @@ def run_arm(problem: Any, arm: str, time_limit: float) -> Dict[str, Any]:
                 # #430 fallback: WARM_START_PLAN when CP-SAT returned no solution within its limits.
                 "solution_source": meta.get("solution_source"),
                 "warm_start_fallback_reason": meta.get("warm_start_fallback_reason"),
+                # Size guard input (estimate, limit, budget in MiB): the guard makes H1 easier (protocol §7).
+                "model_size_check": meta.get("model_size_check"),
             })
         else:
             out["route_level"] = meta.get("route_level")
@@ -230,12 +232,40 @@ def solver_file_hashes() -> Dict[str, str]:
     return {name: hashlib.sha256((REPO_ROOT / name).read_bytes()).hexdigest() for name in SOLVER_FILES}
 
 
+def solver_file_hashes_at(commit: str) -> Dict[str, str]:
+    """SHA-256 of the solver files as committed in ``commit`` (the #430 code PR's merge commit)."""
+    out: Dict[str, str] = {}
+    for name in SOLVER_FILES:
+        blob = subprocess.run(["git", "-C", str(REPO_ROOT), "show", f"{commit}:{name}"],
+                              capture_output=True, check=True).stdout
+        out[name] = hashlib.sha256(blob).hexdigest()
+    return out
+
+
+def tracked_tree_clean() -> bool:
+    """True when no tracked file differs from HEAD (raw output under reports/ is untracked)."""
+    proc = subprocess.run(["git", "-C", str(REPO_ROOT), "status", "--porcelain", "--untracked-files=no"],
+                          capture_output=True, text=True, check=True)
+    return proc.stdout.strip() == ""
+
+
+def check_solver_identity(current: Dict[str, str], expected: Dict[str, str], clean: bool) -> None:
+    """Protocol §8: the evaluation run tests exactly the solver of the #430 code PR's merge commit."""
+    if not clean:
+        raise PreflightError("tracked files differ from HEAD; the evaluation run needs a clean tree")
+    differing = sorted(name for name in SOLVER_FILES if current.get(name) != expected.get(name))
+    if differing:
+        raise PreflightError(f"solver files differ from the declared solver commit: {differing}")
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--out", type=Path)
     parser.add_argument("--seeds", choices=("evaluation", "development"), default="evaluation")
     parser.add_argument("--time-limit", type=float, default=CP_SAT_TIME_LIMIT)
     parser.add_argument("--limit", type=int, default=None, help="development only: run the first N specs")
+    parser.add_argument("--solver-commit", default=None,
+                        help="merge commit of the #430 code PR; required for the evaluation run (protocol §8)")
     parser.add_argument("--worker", default=None, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
@@ -245,8 +275,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         parser.error("--out is required")
     if args.seeds == "evaluation" and (args.limit is not None or args.time_limit != CP_SAT_TIME_LIMIT):
         parser.error("the evaluation run is pre-registered: --limit and a different --time-limit are development only")
+    if args.seeds == "evaluation" and not args.solver_commit:
+        parser.error("the evaluation run needs --solver-commit (merge commit of the #430 code PR)")
 
+    current_hashes = solver_file_hashes()
+    clean = tracked_tree_clean()
     try:
+        if args.solver_commit:
+            check_solver_identity(current_hashes, solver_file_hashes_at(args.solver_commit), clean)
         preflight()
     except PreflightError as exc:
         print(f"PREFLIGHT_FAILED: {exc}", file=sys.stderr)
@@ -276,7 +312,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         "rlimit_as_bytes": RLIMIT_AS_BYTES,
         "preflight": "PASSED",
         "git_head": _git_head(),
-        "solver_file_sha256": solver_file_hashes(),
+        "solver_file_sha256": current_hashes,
+        "solver_commit": args.solver_commit,
+        "solver_identity_check": "PASSED" if args.solver_commit else "NOT_REQUESTED",
+        "tracked_tree_clean": clean,
         "python": platform.python_version(),
         "ortools": ortools.__version__,
         "cpu_model": _cpu_model(),

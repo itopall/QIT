@@ -188,3 +188,38 @@ def test_a_warm_start_fallback_is_not_a_violation_and_is_counted():
     assert an4.criterion_check(record) == ("MET", None)
     counts = an4.analyze([record], resamples=20)["descriptive_overall"]["cp_sat_solution_source_counts"]
     assert counts == {"WARM_START_PLAN": 1}
+
+
+def test_size_guard_fallbacks_report_estimate_to_budget():
+    guarded = _record(1, 3, 2, 2)
+    guarded["arms"]["CP_SAT"].update({
+        "solution_source": "WARM_START_PLAN", "warm_start_fallback_reason": "MODEL_SIZE_LIMIT",
+        "model_size_check": {"estimated_peak_address_space_mib": 1044.0, "budget_mib": 870.4,
+                             "address_space_limit_mib": 1024.0, "exceeds": True}})
+    searched = _record(1, 3, 2, 2)
+    summary = an4.analyze([guarded, searched], resamples=20)["descriptive_overall"]
+    guard = summary["model_size_limit_estimate_to_budget"]
+    assert guard["instances"] == 1 and guard["with_size_check"] == 1
+    assert guard["min"] == guard["max"] == guard["median"] == pytest.approx(1044.0 / 870.4)
+
+
+def test_solver_identity_check():
+    same = {name: "a" for name in run4.SOLVER_FILES}
+    run4.check_solver_identity(same, dict(same), clean=True)
+    with pytest.raises(run4.PreflightError, match="clean tree"):
+        run4.check_solver_identity(same, dict(same), clean=False)
+    other = dict(same, **{run4.SOLVER_FILES[0]: "b"})
+    with pytest.raises(run4.PreflightError, match="differ from the declared solver commit"):
+        run4.check_solver_identity(same, other, clean=True)
+
+
+def test_evaluation_run_requires_the_solver_commit(tmp_path):
+    with pytest.raises(SystemExit):
+        run4.main(["--out", str(tmp_path / "r.jsonl")])
+
+
+def test_solver_hashes_at_head_match_a_clean_checkout():
+    head = run4.solver_file_hashes_at("HEAD")
+    assert set(head) == set(run4.SOLVER_FILES)
+    if run4.tracked_tree_clean():
+        assert head == run4.solver_file_hashes()

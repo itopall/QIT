@@ -20,6 +20,7 @@ peak RSS. Synthetic data only: no number produced here supports a claim about a 
 from __future__ import annotations
 
 import argparse
+import statistics
 import json
 import sys
 from collections import Counter, defaultdict
@@ -94,6 +95,11 @@ def describe(records: Sequence[Dict[str, Any]], resamples: int) -> Dict[str, Any
                  if None not in (_tardy(r, "CP_SAT"), _tardy(r, "EDD"), _tardy(r, "SPT"))
                  and _tardy(r, "CP_SAT") < min(_tardy(r, "EDD"), _tardy(r, "SPT")))
     sources = Counter(r["arms"]["CP_SAT"].get("solution_source") or "NONE" for r in records)
+    # Size guard (protocol §5.2): estimate / budget for every MODEL_SIZE_LIMIT fallback.
+    guard = [r["arms"]["CP_SAT"].get("model_size_check") or {} for r in records
+             if r["arms"]["CP_SAT"].get("warm_start_fallback_reason") == "MODEL_SIZE_LIMIT"]
+    ratios = sorted(g["estimated_peak_address_space_mib"] / g["budget_mib"] for g in guard
+                    if isinstance(g.get("estimated_peak_address_space_mib"), (int, float)) and g.get("budget_mib"))
     rss = [r["arms"]["CP_SAT"].get("maxrss_kib_after") for r in records]
     rss = [v for v in rss if isinstance(v, (int, float))]
     out.update({
@@ -105,6 +111,13 @@ def describe(records: Sequence[Dict[str, Any]], resamples: int) -> Dict[str, Any
         "mean_cp_sat_seconds": _mean([r["arms"]["CP_SAT"]["seconds"] for r in records
                                       if isinstance(r["arms"]["CP_SAT"].get("seconds"), (int, float))]),
         "max_cp_sat_rss_kib": max(rss) if rss else None,
+        "model_size_limit_estimate_to_budget": {
+            "instances": len(guard),
+            "with_size_check": len(ratios),
+            "min": ratios[0] if ratios else None,
+            "median": statistics.median(ratios) if ratios else None,
+            "max": ratios[-1] if ratios else None,
+        },
     })
     return out
 
