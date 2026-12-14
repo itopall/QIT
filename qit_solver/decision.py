@@ -190,9 +190,9 @@ def solve_and_analyze(problem: Any, solver_id: str = 'auto', **kwargs: Any) -> d
     return {'problem': problem.to_dict(), 'result': result.to_dict(), 'analysis': analyze(problem, result)}
 
 
-def compare_solvers(problem: Any) -> dict[str, Any]:
+def compare_solvers(problem: Any, **kwargs: Any) -> dict[str, Any]:
     # Existing competition plan enforces exact safety and independently validates candidates.
-    result = solve(problem, solver_id='compare')
+    result = solve(problem, solver_id='compare', **kwargs)
     data = result.to_dict()
     comp = data['metadata']['competition']
     candidates = comp['candidates']

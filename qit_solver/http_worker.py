@@ -179,7 +179,9 @@ def run(request):
         return data
     if kind == "decision_compare":
         from qit_solver.decision import compare_solvers
-        data = compare_solvers(problem)
+        # The scheduling compare plan runs at most one CP-SAT solve (setup-time problems: exact_reference within
+        # its 50,000-state safety bound, ~0.8 s locally at 46,080 states, then cp_sat); allocation compare runs none.
+        data = compare_solvers(problem, cp_sat_config=_cp_sat_config(request, 1))
         if data["winner_solver"] is None or data["best_valid_objective"] is None:
             raise SolutionValidationError("No validated comparison winner")
         return data

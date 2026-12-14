@@ -35,6 +35,22 @@ def _problem() -> dict:
     return json.loads(LARGE.read_text(encoding="utf-8"))
 
 
+def _setup_problem(n_jobs: int = 40) -> dict:
+    """120x8'in ilk işleri + 3 hazırlık ailesi: zamanlama compare planı bu problemde CP-SAT koşar (#471 B1)."""
+    src = _problem()
+    jobs = src["jobs"][:n_jobs]
+    fams = ["FA", "FB", "FC"]
+    return {
+        "problem_id": f"k4_372_setup_{n_jobs}x8", "problem_type": "parallel_machine_scheduling", "version": "1.0.0",
+        "jobs": jobs, "machines": src["machines"],
+        "processing_times": {j: src["processing_times"][j] for j in jobs},
+        "setup_families": {j: fams[i % 3] for i, j in enumerate(jobs)},
+        "initial_setup_times": {"FA": 5.0, "FB": 8.0, "FC": 11.0},
+        "setup_times": {a: {b: float(3 + 2 * abs(i - k)) for k, b in enumerate(fams) if b != a}
+                        for i, a in enumerate(fams)},
+    }
+
+
 def test_default_budget_at_shipped_timeout_leaves_reserve():
     # Gönderilen varsayılan: yürütme 30 s → tek çözüm 25 s, senaryo (iki ardışık çözüm) 12,5 s.
     assert default_cp_sat_time_limit(30.0, 1) == 25.0
@@ -94,6 +110,33 @@ def test_decision_solve_and_scenario_pass_bounded_cp_sat_config(monkeypatch):
     assert seen["kwargs"] == {"cp_sat_config": {"time_limit": 12.5}}
 
 
+def test_decision_compare_passes_bounded_cp_sat_config(monkeypatch):
+    seen = {}
+
+    def fake(problem, **kwargs):
+        seen["kwargs"] = kwargs
+        return {"winner_solver": "cp_sat", "best_valid_objective": 1.0}
+
+    monkeypatch.setattr(decision_module, "compare_solvers", fake)
+    worker.run({"kind": "decision_compare", "problem": _setup_problem(), "solver": "auto", "timeout_seconds": 30.0})
+    assert seen["kwargs"] == {"cp_sat_config": {"time_limit": 25.0}}
+
+
+def test_compare_solvers_forwards_cp_sat_config_to_the_competition(monkeypatch):
+    from qit_solver.model import parse_problem_dict
+    seen = {}
+    real_solve = decision_module.solve
+
+    def spy(problem, **kwargs):
+        seen["kwargs"] = kwargs
+        return real_solve(problem, **kwargs)
+
+    monkeypatch.setattr(decision_module, "solve", spy)
+    data = decision_module.compare_solvers(parse_problem_dict(_setup_problem(8)), cp_sat_config={"time_limit": 1.0})
+    assert seen["kwargs"] == {"solver_id": "compare", "cp_sat_config": {"time_limit": 1.0}}
+    assert "cp_sat" in {row["solver"] for row in data["rows"]}
+
+
 def test_execute_sends_its_timeout_to_the_worker(monkeypatch):
     original_exec = asyncio.create_subprocess_exec
 
@@ -120,4 +163,17 @@ def test_real_decision_solve_cp_sat_120x8_returns_within_short_timeout(monkeypat
         pytest.fail(f"decision_solve ended with ExecutionFailure({exc.kind!r})")
     assert data["result"]["selected_solver"] == "cp_sat"
     assert data["result"]["metadata"]["time_limit"] == 2.0
+    assert capacity.active == 0
+
+
+@pytest.mark.wallclock
+@pytest.mark.skipif(sys.platform != "linux", reason="HTTP solver subprocess is Linux-only")
+def test_real_decision_compare_with_setup_times_returns_within_short_timeout(monkeypatch):
+    """#471 B1: hazırlık süreli 40x8 compare planı CP-SAT koşar; önceki 30 s varsayılanla 6 s'de zaman aşımıydı."""
+    monkeypatch.setenv("QIT_HTTP_SOLVER_TIMEOUT_SECONDS", "6")
+    try:
+        data = asyncio.run(execute("decision_compare", _setup_problem()))
+    except ExecutionFailure as exc:  # pragma: no cover - failure path is the regression
+        pytest.fail(f"decision_compare ended with ExecutionFailure({exc.kind!r})")
+    assert any(row["solver"] == "cp_sat" and row["valid"] for row in data["rows"])
     assert capacity.active == 0
