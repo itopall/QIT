@@ -3,7 +3,7 @@
 - **Issue:** #430 (CP-SAT'ın hazırlık süreli örneklerdeki zayıflığı). İlgili: #380 (iş değeri ölçümü). Bu çalışma #380'in **gerçek veri protokolü değildir** ve onun mührünün yerine geçmez.
 - **Tarih:** 2026-12-14
 - **Önceki koşular:** R1 (PR #429), R2 (PR #432), R3 (PR #443 ön kayıt, PR #447 sonuç). Sonuçları, kanıt dosyaları ve raporları **değişmez**; bu belge onlara geriye dönük hiçbir şey eklemez.
-- **Durum:** `DRAFT — NOT SEALED`. K1 (kapanış ölçütü) proje sahibince 2026-12-14'te sohbette onaylandı; K2–K4 onay bekliyor. Mühür: K2–K4 de onaylanıp bu belge `main`'e girdiğinde. Koşu ayrıca K5 onayı ister.
+- **Durum:** `PREREGISTERED / AWAITING_RUN_APPROVAL`. §0'daki K1–K4 proje sahibince 2026-12-14'te sohbette onaylandı; K5 (çalıştırma) bekliyor. Mühür: bu belge `main`'e girdiğinde; sonra hiçbir alan değişmez. Koşu henüz yapılmadı.
 - **Sınanacak çözücü:** #430 takvimli çok operasyonlu sıcak başlangıç PR'ı (dal `feat/430-calendar-multi-operation-warm-start`) `main`'e girdikten sonraki `main`. Bu PR'ın içeriği: takvimli rotalarda tam ipucu, operasyon düzeyi EDD/SPT, takvimli hazırlık modeli küçültmesi, CP-SAT çözümsüz kalırsa sıcak plan geri dönüşü, adres alanı boyut koruması. Koşucu, sınanan commit SHA'sını ve `qit_solver/scheduling.py` ile `qit_solver/dispatching.py` dosyalarının SHA-256 değerlerini manifeste yazar.
 - **Yürütücü:** Claude (yürütücü oturum). Onay, inceleme ve merge koordinatör oturumunda ve insan operatördedir.
 
@@ -16,9 +16,9 @@ Her madde için bir öneri vardır. Kararlar koşudan sonra değiştirilemez.
 | # | Karar | Öneri | Durum |
 |---|---|---|---|
 | K1 | Kapanış ölçütü | **Her örnekte sıcak CP-SAT geciken iş sayısı ≤ min(EDD, SPT)** (yapısal garanti). Fark raporlanır ama kapanış koşulu değildir. CP-SAT'ın geri dönüş planı döndürmesi (`WARM_START_PLAN`) ihlal değildir. | onaylandı (2026-12-14, sohbet) |
-| K2 | Örnek kümesi | Yeni üreteç `qit-430-r4-v1`; 48 hücre (rota × takvim × hazırlık × n × m, TF 0,4); **yeni tohumlar `k = 31..40`**; 480 örnek | **bekliyor** |
-| K3 | Kaynak ve süre | CP-SAT 10 s, **2 iş parçacığı** (takvimli modeller dahil, açık `num_workers`), alt süreç başına `RLIMIT_AS` **1 GiB** (#451 üretim varsayılanı) | **bekliyor** |
-| K4 | Kollar | EDD, SPT, sıcak CP-SAT. Soğuk kol **yok** (R3'te ölçüldü; süre bütçesi) | **bekliyor** |
+| K2 | Örnek kümesi | Yeni üreteç `qit-430-r4-v1`; 48 hücre (rota × takvim × hazırlık × n × m, TF 0,4); **yeni tohumlar `k = 31..40`**; 480 örnek | onaylandı (2026-12-14, sohbet) |
+| K3 | Kaynak ve süre | CP-SAT 10 s, **2 iş parçacığı** (takvimli modeller dahil, açık `num_workers`), alt süreç başına `RLIMIT_AS` **1 GiB** (#451 üretim varsayılanı) | onaylandı (2026-12-14, sohbet) |
+| K4 | Kollar | EDD, SPT, sıcak CP-SAT. Soğuk kol **yok** (R3'te ölçüldü; süre bütçesi) | onaylandı (2026-12-14, sohbet) |
 | K5 | Çalıştırma | Ayrı ve açık onay (§8) | **bekliyor** |
 
 ## 1. İddialar
