@@ -177,7 +177,7 @@ def test_multi_operation_without_due_dates_uses_spt_for_makespan():
     assert info["status"] == "APPLIED" and info["rule"] == "SPT" and "EDD" in info["rule_errors"]
 
 
-def test_multi_operation_calendar_models_stay_without_warm_start():
+def test_multi_operation_calendar_model_is_warm_started_too():
     routed = parse_scheduling_dict({
         "problem_id": "warm_route_cal", "problem_type": "parallel_machine_scheduling",
         "jobs": ["A"], "machines": ["M1", "M2"],
@@ -188,8 +188,9 @@ def test_multi_operation_calendar_models_stay_without_warm_start():
             {"operation_id": "A2", "job_id": "A", "processing_times": {"M2": 3}, "predecessors": ["A1"]},
         ],
     })
-    assert solve_scheduling_cp_sat(routed, {"objective": "makespan"}).metadata["warm_start"] == {
-        "status": "NOT_APPLIED", "reason": "MULTI_OPERATION"}
+    info = solve_scheduling_cp_sat(routed, {"objective": "makespan"}).metadata["warm_start"]
+    assert info["status"] == "APPLIED" and info["objective_value"] == 5
+    assert info["hinted_variables"] == info["model_variables"]
 
 
 def test_no_setups_and_all_releases_positive_is_hinted_without_error():

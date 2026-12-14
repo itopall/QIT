@@ -69,6 +69,10 @@ LIMITATIONS = {
                                            "no QPU execution, hardware readiness or quantum advantage claim."),
     "VALIDATED_FEASIBLE_RANDOM_CONTROL": "Feasible and independently validated random baseline; optimality not proven.",
 }
+WARM_START_PLAN_LIMITATION = (
+    "CP-SAT returned no solution; the independently validated EDD/SPT warm-start plan was returned. "
+    "No CP-SAT search result, objective bound or optimality claim."
+)
 
 
 ADAPTIVE_LNS_EVIDENCE_SOLVERS = frozenset({ADAPTIVE_LNS_SOLVER_ID, ADAPTIVE_LNS_MATCHED_SOLVER_ID})
@@ -88,8 +92,9 @@ def _evidence(problem, result, report, seconds):
     solver = data["selected_solver"]
     status = reported_solver_status(data) or "UNKNOWN"
     proof = proof_status(problem, result, report)
-    category = evidence_class(solver, {"status": "SUCCESS", "proof_status": proof})
     meta = data.get("metadata") or {}
+    source = meta.get("solution_source") if solver == CP_SAT_SOLVER_ID else None
+    category = evidence_class(solver, {"status": "SUCCESS", "proof_status": proof, "solution_source": source})
 
     ev = {
         "solver": solver,
@@ -110,6 +115,11 @@ def _evidence(problem, result, report, seconds):
     }
 
     if solver == CP_SAT_SOLVER_ID:
+        # #430: where the plan came from (CP_SAT_SEARCH | WARM_START_PLAN) and, for a fallback, why.
+        ev["solution_source"] = source
+        ev["warm_start_fallback_reason"] = meta.get("warm_start_fallback_reason")
+        if source == "WARM_START_PLAN":
+            ev["limitations"] = WARM_START_PLAN_LIMITATION
         ev["best_objective_bound"] = meta.get("best_objective_bound")
         ev["optimality_gap"] = meta.get("optimality_gap")
         ev["optimality_gap_percent"] = meta.get("optimality_gap_percent")

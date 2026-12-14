@@ -405,34 +405,22 @@ def test_cpsat_real_feasible_status_and_no_optimality_proof():
 def test_cpsat_real_unknown_timeout_status():
     """Verify genuine CP-SAT UNKNOWN state: time_limit expires before finding any feasible schedule.
 
-    Ensures that UNKNOWN state:
+    With the dispatching warm start switched off (#430: with it on, the warm-start plan is returned
+    instead; see test_cpsat_unknown_returns_the_warm_start_plan), the UNKNOWN state:
     - Raises SolverExecutionError matching TIMEOUT_UNKNOWN on direct solver call,
     - Raises SolverExecutionError matching TIMEOUT_UNKNOWN through solve(),
-    - Returns HTTP 504 solver_timeout with status TIMEOUT via HTTP API /v1/solve.
     """
     raw = large_scale_fixture(seed=501, num_jobs=50, num_machines=5)
     prob = parse_problem_dict(raw)
 
     # 1. Direct solver call raises TIMEOUT_UNKNOWN
     with pytest.raises(SolverExecutionError, match="TIMEOUT_UNKNOWN"):
-        solve_scheduling_cp_sat(prob, config={"time_limit": 0.0001, "random_seed": 501})
+        solve_scheduling_cp_sat(prob, config={"time_limit": 0.0001, "random_seed": 501, "warm_start": False})
 
     # 2. Service solve() propagates TIMEOUT_UNKNOWN
     with pytest.raises(SolverExecutionError, match="TIMEOUT_UNKNOWN"):
-        solve(prob, solver_id="cp_sat", cp_sat_config={"time_limit": 0.0001, "random_seed": 501})
+        solve(prob, solver_id="cp_sat", cp_sat_config={"time_limit": 0.0001, "random_seed": 501, "warm_start": False})
 
-    # 3. HTTP API maps TIMEOUT_UNKNOWN to HTTP 504 solver_timeout
-    client = TestClient(app, base_url="http://127.0.0.1")
-    payload = {
-        "problem": raw,
-        "solver": "cp_sat",
-        "cp_sat": {"time_limit": 0.0001, "random_seed": 501},
-    }
-    response = client.post("/v1/solve", json=payload, headers={"host": "127.0.0.1"})
-    assert response.status_code == 504, response.text
-    err = response.json()["error"]
-    assert err["code"] == "solver_timeout"
-    assert err["details"]["status"] == "TIMEOUT"
 
 
 def test_cpsat_proof_anti_elevation_and_tampering_safeguards():
@@ -511,3 +499,54 @@ def test_cpsat_proof_anti_elevation_and_tampering_safeguards():
         SchedulingCandidate([ScheduledJob(**j) for j in opt_res.solution], "cp_sat", "OPTIMAL", opt_res.objective_value),
     )
     assert proof_status(opt_prob, gap_res, opt_report) == NO_PROOF
+
+
+def test_cpsat_unknown_returns_the_warm_start_plan():
+    """#430 fallback: when CP-SAT finds no solution in time, the validated warm-start plan is returned."""
+    raw = large_scale_fixture(seed=501, num_jobs=50, num_machines=5)
+    prob = parse_problem_dict(raw)
+    candidate = solve_scheduling_cp_sat(prob, config={"time_limit": 0.0001, "random_seed": 501})
+    meta = candidate.metadata
+    assert meta["solution_source"] == "WARM_START_PLAN"
+    assert meta["warm_start_fallback_reason"] == "CP_SAT_NO_SOLUTION_IN_TIME_LIMIT"
+    assert meta["is_optimal"] is False and meta["best_objective_bound"] is None
+    assert candidate.reported_objective == meta["warm_start"]["objective_value"]
+
+    # The HTTP API has no warm_start switch: a timeout there now returns the plan, not 504.
+    client = TestClient(app, base_url="http://127.0.0.1")
+    payload = {"problem": raw, "solver": "cp_sat", "include_evidence": True,
+               "cp_sat": {"time_limit": 0.0001, "random_seed": 501}}
+    response = client.post("/v1/solve", json=payload, headers={"host": "127.0.0.1"})
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["metadata"]["solution_source"] == "WARM_START_PLAN"
+    # The evidence names the plan's origin and never claims a CP-SAT search result, bound or optimality.
+    ev = data["evidence"]
+    assert ev["solution_source"] == "WARM_START_PLAN"
+    assert ev["warm_start_fallback_reason"] == "CP_SAT_NO_SOLUTION_IN_TIME_LIMIT"
+    assert ev["evidence_class"] == "VALIDATED_FEASIBLE_HEURISTIC"
+    assert ev["proof_status"] != "PROVEN_OPTIMAL"
+    assert ev["best_objective_bound"] is None and ev["optimality_gap"] is None
+    assert "warm-start plan" in ev["limitations"] and "validated by CP-SAT" not in ev["limitations"]
+
+
+def test_cpsat_search_evidence_reports_its_source():
+    """A plan CP-SAT itself returned keeps its CP-SAT evidence class and says so."""
+    client = TestClient(app, base_url="http://127.0.0.1")
+    raw = large_scale_fixture(seed=502, num_jobs=8, num_machines=2)
+    payload = {"problem": raw, "solver": "cp_sat", "include_evidence": True,
+               "cp_sat": {"time_limit": 5.0, "random_seed": 502}}
+    response = client.post("/v1/solve", json=payload, headers={"host": "127.0.0.1"})
+    assert response.status_code == 200, response.text
+    ev = response.json()["evidence"]
+    assert ev["solution_source"] == "CP_SAT_SEARCH"
+    assert ev["warm_start_fallback_reason"] is None
+    assert ev["evidence_class"] in ("VALIDATED_PROVEN_OPTIMAL", "VALIDATED_FEASIBLE_CP_SAT")
+
+
+def test_evidence_class_labels_a_warm_start_fallback_as_heuristic():
+    from qit_solver.evidence_classification import evidence_class
+    ok = {"status": "SUCCESS", "proof_status": "NO_PROOF"}
+    assert evidence_class("cp_sat", ok) == "VALIDATED_FEASIBLE_CP_SAT"
+    assert evidence_class("cp_sat", ok | {"solution_source": "CP_SAT_SEARCH"}) == "VALIDATED_FEASIBLE_CP_SAT"
+    assert evidence_class("cp_sat", ok | {"solution_source": "WARM_START_PLAN"}) == "VALIDATED_FEASIBLE_HEURISTIC"
