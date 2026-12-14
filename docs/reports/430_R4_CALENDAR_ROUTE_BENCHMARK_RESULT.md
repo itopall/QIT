@@ -87,7 +87,7 @@ Sınırlar:
 
 ## 5. Açıklar
 
-- n=100, hazırlık ve rota=2 hücrelerinde 1 GiB tavanla CP-SAT araması koşamıyor; boyut koruması kural planına dönüyor. Bu hücrelerde CP-SAT'tan kazanç istenirse model küçültmesi ya da daha yüksek tavan gerekir. Bu ayrı bir iştir, #430'un kapanış ölçütü değildir.
+- n=100, hazırlık ve rota=2 hücrelerinde 1 GiB tavanla CP-SAT araması koşamıyor; boyut koruması kural planına dönüyor. Bu hücrelerde CP-SAT'tan kazanç istenirse model küçültmesi ya da daha yüksek tavan gerekebilir. Bu ayrı bir iştir, #430'un kapanış ölçütü değildir.
 - #430'un kapanışı sahip kararıdır. Bu rapor yalnız ön kayıtlı ölçütün sağlandığını gösterir.
 
 ## 6. Ham dosyaların SHA-256 değerleri
