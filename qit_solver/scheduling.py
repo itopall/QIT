@@ -1397,6 +1397,25 @@ CP_SAT_VM_BASE_MIB = 60.0
 CP_SAT_VM_PER_WORKER_MIB = 150.0
 CP_SAT_VM_KIB_PER_VARIABLE = {False: 20.0, True: 7.5}  # keyed by "model has machine calendars"
 CP_SAT_VM_SAFETY_FRACTION = 0.85
+# #460 single-worker second check for models with routes and setup times. The variable-count estimate
+# above does not follow this class: on #460 tuning instances (R4 generator, n=100, setup, route=2,
+# m in {3, 6}, with and without calendars, seeds 41-50, one worker, 200 runs) models with nearly the
+# same variable count peaked at ~620 MiB (m=3) and ~960 MiB (m=6). Peak VmPeak followed the number of
+# (operation pair, shared eligible machine) combinations S = sum over machines of k_m * (k_m - 1),
+# k_m = operations eligible on machine m: every run stayed below 268 MiB + 4.5 KiB * S. The base
+# below adds ~50 MiB to that envelope.
+# S alone does not bound the peak outside the measured models (#463 review: n=150, m=2, calendars
+# peaked at 923 MiB against a 852 MiB estimate). The second check therefore admits only models inside
+# the region where the estimate was measured to hold: the m=3 cells (n=100, 200 operations) plus the
+# n=94-96 extension measured for #463, with S, operation count and variable count within the measured
+# ranges. Every other model keeps the first check's MODEL_SIZE_LIMIT fallback.
+# docs/reports/460_MODEL_SIZE_LIMIT_DIAGNOSIS.md
+CP_SAT_ROUTE_SETUP_VM_BASE_MIB = 320.0
+CP_SAT_ROUTE_SETUP_VM_KIB_PER_PAIR_MACHINE = 4.5
+CP_SAT_ROUTE_SETUP_REGION_MACHINES = 3
+CP_SAT_ROUTE_SETUP_REGION_MAX_OPERATIONS = 200
+CP_SAT_ROUTE_SETUP_REGION_PAIRS = (68_000, 82_100)
+CP_SAT_ROUTE_SETUP_REGION_MAX_VARIABLES = {False: 42_400, True: 111_100}  # keyed by "has calendars"
 
 
 def _address_space_limit_mib() -> Optional[float]:
@@ -1422,6 +1441,43 @@ def cp_sat_model_size_check(variables: int, calendar: bool, num_workers: int,
         "budget_mib": None if budget is None else round(budget, 1),
         "exceeds": budget is not None and estimate > budget,
     }
+
+
+def shared_machine_pair_count(eligible_machines: List[List[str]]) -> int:
+    """Number of (ordered operation pair, shared eligible machine) combinations: sum of k_m * (k_m - 1)."""
+    per_machine: Dict[str, int] = {}
+    for machines in eligible_machines:
+        for m in set(machines):
+            per_machine[m] = per_machine.get(m, 0) + 1
+    return sum(k * (k - 1) for k in per_machine.values())
+
+
+def cp_sat_route_setup_single_worker_check(pair_machines: int, limit_mib: Optional[float]) -> Dict[str, Any]:
+    """#460: single-worker peak address space estimate for route + setup models against the limit."""
+    estimate = CP_SAT_ROUTE_SETUP_VM_BASE_MIB + CP_SAT_ROUTE_SETUP_VM_KIB_PER_PAIR_MACHINE * pair_machines / 1024.0
+    budget = None if limit_mib is None else CP_SAT_VM_SAFETY_FRACTION * limit_mib
+    return {
+        "shared_machine_pairs": pair_machines,
+        "estimated_peak_address_space_mib": round(estimate, 1),
+        "budget_mib": None if budget is None else round(budget, 1),
+        "exceeds": budget is not None and estimate > budget,
+    }
+
+
+def route_setup_calibrated_region(operations: int, machines: int, pair_machines: int, variables: int,
+                                  calendar: bool) -> Optional[str]:
+    """#460/#463: ``None`` when the model lies in the measured region of the single-worker estimate,
+    otherwise the first bound it violates."""
+    if machines != CP_SAT_ROUTE_SETUP_REGION_MACHINES:
+        return "MACHINE_COUNT"
+    if operations > CP_SAT_ROUTE_SETUP_REGION_MAX_OPERATIONS:
+        return "OPERATION_COUNT"
+    low, high = CP_SAT_ROUTE_SETUP_REGION_PAIRS
+    if not low <= pair_machines <= high:
+        return "SHARED_MACHINE_PAIRS"
+    if variables > CP_SAT_ROUTE_SETUP_REGION_MAX_VARIABLES[calendar]:
+        return "VARIABLE_COUNT"
+    return None
 
 
 class _HintSolution:
@@ -2276,14 +2332,30 @@ def solve_scheduling_cp_sat(
         s.parameters.num_workers = num_workers
         return s
 
-    solver = new_solver(time_limit)
-    t0 = time.perf_counter()
     solution_source = "CP_SAT_SEARCH"
     fallback_reason: Optional[str] = None
     size_check: Optional[Dict[str, Any]] = None
     if warm_hint_values:
+        limit_mib = _address_space_limit_mib()
         size_check = cp_sat_model_size_check(
-            len(model.Proto().variables), p.machine_calendars is not None, num_workers, _address_space_limit_mib())
+            len(model.Proto().variables), p.machine_calendars is not None, num_workers, limit_mib)
+        if size_check["exceeds"] and p.has_multi_operations() and p.has_setup_times():
+            # #460: route + setup models get a second, single-worker check. When it fits, CP-SAT runs
+            # with one worker (a second worker adds ~300-400 MiB of address space in this class);
+            # otherwise the guard keeps returning the validated warm-start plan.
+            pairs = shared_machine_pair_count([op.eligible(p.machines) for op in ops])
+            single = cp_sat_route_setup_single_worker_check(pairs, limit_mib)
+            # #463: outside the measured region the estimate is not trusted; the plan is returned.
+            single["outside_calibrated_region"] = route_setup_calibrated_region(
+                len(ops), len(p.machines), pairs, len(model.Proto().variables), p.machine_calendars is not None)
+            size_check["route_setup_single_worker"] = single
+            if single["outside_calibrated_region"] is None and not single["exceeds"]:
+                size_check["exceeds"] = False
+                if num_workers > 1:
+                    size_check["worker_downgrade"] = {"requested": num_workers, "used": 1}
+                num_workers = 1
+    solver = new_solver(time_limit)
+    t0 = time.perf_counter()
     try:
         if size_check is not None and size_check["exceeds"]:
             status, fallback_reason = cp_model.UNKNOWN, "MODEL_SIZE_LIMIT"
