@@ -1397,6 +1397,16 @@ CP_SAT_VM_BASE_MIB = 60.0
 CP_SAT_VM_PER_WORKER_MIB = 150.0
 CP_SAT_VM_KIB_PER_VARIABLE = {False: 20.0, True: 7.5}  # keyed by "model has machine calendars"
 CP_SAT_VM_SAFETY_FRACTION = 0.85
+# #460 single-worker second check for models with routes and setup times. The variable-count estimate
+# above does not follow this class: on #460 tuning instances (R4 generator, n=100, setup, route=2,
+# m in {3, 6}, with and without calendars, seeds 41-50, one worker, 200 runs) models with nearly the
+# same variable count peaked at ~620 MiB (m=3) and ~960 MiB (m=6). Peak VmPeak followed the number of
+# (operation pair, shared eligible machine) combinations S = sum over machines of k_m * (k_m - 1),
+# k_m = operations eligible on machine m: every run stayed below 268 MiB + 4.5 KiB * S. The base
+# below adds ~50 MiB to that envelope. Calibrated for S in [68k, 166k]; the 870 MiB budget of a
+# 1 GiB limit admits S < ~125k, inside that range. docs/reports/460_MODEL_SIZE_LIMIT_DIAGNOSIS.md
+CP_SAT_ROUTE_SETUP_VM_BASE_MIB = 320.0
+CP_SAT_ROUTE_SETUP_VM_KIB_PER_PAIR_MACHINE = 4.5
 
 
 def _address_space_limit_mib() -> Optional[float]:
@@ -1419,6 +1429,27 @@ def cp_sat_model_size_check(variables: int, calendar: bool, num_workers: int,
     return {
         "estimated_peak_address_space_mib": round(estimate, 1),
         "address_space_limit_mib": None if limit_mib is None else round(limit_mib, 1),
+        "budget_mib": None if budget is None else round(budget, 1),
+        "exceeds": budget is not None and estimate > budget,
+    }
+
+
+def shared_machine_pair_count(eligible_machines: List[List[str]]) -> int:
+    """Number of (ordered operation pair, shared eligible machine) combinations: sum of k_m * (k_m - 1)."""
+    per_machine: Dict[str, int] = {}
+    for machines in eligible_machines:
+        for m in set(machines):
+            per_machine[m] = per_machine.get(m, 0) + 1
+    return sum(k * (k - 1) for k in per_machine.values())
+
+
+def cp_sat_route_setup_single_worker_check(pair_machines: int, limit_mib: Optional[float]) -> Dict[str, Any]:
+    """#460: single-worker peak address space estimate for route + setup models against the limit."""
+    estimate = CP_SAT_ROUTE_SETUP_VM_BASE_MIB + CP_SAT_ROUTE_SETUP_VM_KIB_PER_PAIR_MACHINE * pair_machines / 1024.0
+    budget = None if limit_mib is None else CP_SAT_VM_SAFETY_FRACTION * limit_mib
+    return {
+        "shared_machine_pairs": pair_machines,
+        "estimated_peak_address_space_mib": round(estimate, 1),
         "budget_mib": None if budget is None else round(budget, 1),
         "exceeds": budget is not None and estimate > budget,
     }
@@ -2276,14 +2307,26 @@ def solve_scheduling_cp_sat(
         s.parameters.num_workers = num_workers
         return s
 
-    solver = new_solver(time_limit)
-    t0 = time.perf_counter()
     solution_source = "CP_SAT_SEARCH"
     fallback_reason: Optional[str] = None
     size_check: Optional[Dict[str, Any]] = None
     if warm_hint_values:
+        limit_mib = _address_space_limit_mib()
         size_check = cp_sat_model_size_check(
-            len(model.Proto().variables), p.machine_calendars is not None, num_workers, _address_space_limit_mib())
+            len(model.Proto().variables), p.machine_calendars is not None, num_workers, limit_mib)
+        if size_check["exceeds"] and p.has_multi_operations() and p.has_setup_times():
+            # #460: route + setup models get a second, single-worker check. When it fits, CP-SAT runs
+            # with one worker (a second worker adds ~300-400 MiB of address space in this class);
+            # otherwise the guard keeps returning the validated warm-start plan.
+            single = cp_sat_route_setup_single_worker_check(
+                shared_machine_pair_count([op.eligible(p.machines) for op in ops]), limit_mib)
+            size_check["route_setup_single_worker"] = single
+            if not single["exceeds"]:
+                size_check["exceeds"] = False
+                size_check["worker_downgrade"] = {"requested": num_workers, "used": 1}
+                num_workers = 1
+    solver = new_solver(time_limit)
+    t0 = time.perf_counter()
     try:
         if size_check is not None and size_check["exceeds"]:
             status, fallback_reason = cp_model.UNKNOWN, "MODEL_SIZE_LIMIT"
