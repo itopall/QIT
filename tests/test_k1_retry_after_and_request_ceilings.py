@@ -97,22 +97,22 @@ def _post_cp_sat(client, cp_sat, solver="cp_sat"):
 
 
 def test_num_workers_above_ceiling_rejected_with_400_and_no_slot_used(client):
-    response = _post_cp_sat(client, {"num_workers": 5})
+    response = _post_cp_sat(client, {"num_workers": 3})
     assert response.status_code == 400
     error = response.json()["error"]
     assert error["code"] == "INVALID_REQUEST"
-    assert error["details"] == {"field": "cp_sat.num_workers", "requested": 5, "limit": 4}
+    assert error["details"] == {"field": "cp_sat.num_workers", "requested": 3, "limit": 2}
     assert capacity.active == 0
 
 
 def test_num_workers_at_ceiling_is_accepted(client):
-    assert _post_cp_sat(client, {"num_workers": 4, "time_limit": 5}).status_code == 200
+    assert _post_cp_sat(client, {"num_workers": 2, "time_limit": 5}).status_code == 200
 
 
 def test_num_workers_ceiling_is_configurable(client, monkeypatch):
-    monkeypatch.setenv("QIT_HTTP_SOLVER_MAX_NUM_WORKERS", "2")
-    assert _post_cp_sat(client, {"num_workers": 3}).status_code == 400
-    assert _post_cp_sat(client, {"num_workers": 2, "time_limit": 5}).status_code == 200
+    monkeypatch.setenv("QIT_HTTP_SOLVER_MAX_NUM_WORKERS", "1")
+    assert _post_cp_sat(client, {"num_workers": 2}).status_code == 400
+    assert _post_cp_sat(client, {"num_workers": 1, "time_limit": 5}).status_code == 200
 
 
 def test_time_limit_ceiling_defaults_to_execution_timeout(client):
