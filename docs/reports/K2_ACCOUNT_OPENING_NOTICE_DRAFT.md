@@ -1,6 +1,6 @@
 # K2 — Hesap Açılış Bildirimi (TASLAK)
 
-**Durum:** TASLAK — veri sorumlusu, KVKK ve `[DOLDUR]` alanları bekliyor. sahip kararı 7 Aralık 2026, #366 yorumu 7490429604 kararları işlendi (pilotta LLM kapalı, günlük saklama, yaşam döngüsü kaydı). Yayımlanmış bildirim değildir; hukuki yeterlilik kurumun ilgili birimince değerlendirilir (SK-14 (2), `K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` §0).
+**Durum:** TASLAK — veri sorumlusu, KVKK ve `[DOLDUR]` alanları bekliyor. sahip kararı 7 Aralık 2026, #366 yorumu 7490429604 kararları işlendi (pilotta LLM kapalı, günlük saklama, yaşam döngüsü kaydı). Sahip kararı 15 Aralık 2026, [#366 yorumu 7730485718](https://github.com/itopall/QIT/issues/366#issuecomment-7730485718) (`[KARAR-5]`) §6'ya işlendi: talebe 30 gün içinde yazılı yanıt (hukuk teyidi bekliyor) ve günlük satırlarının erken silinmemesi. Yayımlanmış bildirim değildir; hukuki yeterlilik kurumun ilgili birimince değerlendirilir (SK-14 (2), `K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md` §0).
 **Kapsam:** #366 (K2), SK-14 (2) "hesap açılışında tek seferlik yazılı bildirim". Davranış beyanları `origin/main` `cb0892a` kodundan doğrulandı (bkz. `K2_ACCOUNT_LIFECYCLE.md` §0); sunucuda koşulmadı.
 
 **Yer tutucu işaretleri:** `[KARAR-n: …]` = sahip kararı bekliyor, metin uydurulmadı. `[DOLDUR: …]` = işletmecinin hesap açarken dolduracağı değer.
@@ -38,7 +38,7 @@
 | Hesap yaşam döngüsü kaydı (ad, açılış/askı/iptal tarihi, açan, onaylayan, tünel adresi, bildirim sürümü) | hesap kapandıktan sonra 2 yıl |
 | Dışa aktardığınız dosyalar | sizde; sunucuda kopyası yok |
 
-**6. Haklarınız.** Hangi veriniz işlendiğini sorabilirsiniz; hesabınızın kapatılmasını isteyebilirsiniz. Kapatma sonrası erişiminiz kesilir ve bellekteki verileriniz en geç 30 dakikada düşer; günlük satırları saklama süresi dolunca silinir. `[KARAR-4: KVKK m.11 başvuru kanalı, yanıt süresi, günlük satırlarının erken silinip silinmeyeceği]`.
+**6. Haklarınız.** Hangi veriniz işlendiğini sorabilirsiniz; hesabınızın kapatılmasını isteyebilirsiniz. Kapatma sonrası erişiminiz kesilir ve bellekteki verileriniz en geç 30 dakikada düşer; günlük satırları saklama süresi dolunca silinir. Talebinize en geç **30 gün** içinde **yazılı** olarak yanıt verilir *(bu süre hukuk biriminin teyidini bekliyor)*. Günlük satırlarınız talep üzerine erken silinmez: günlükten tek bir kişinin satırları ayrıca silinemez, tek yol bütün kullanıcıların satırlarını silmektir; bu yüzden erişim günlüğü ve uygulama olay günlüğündeki satırlarınız 30 günlük saklama süresi dolunca kendiliğinden silinir. Yanıtta satırlarınızın en geç hangi tarihte silineceği size bildirilir. `[KARAR-4: KVKK m.11 başvuru kanalı ve hukuki dayanak]`.
 
 **7. Kurallar.** Hesabınız ve WireGuard tünel yapılandırmanız yalnız size aittir; paylaşmayın ve başka cihaza kopyalamayın. Özel anahtarınızı kimseye göndermeyin; cihaz kaybında hemen bildirin. Parolanızı yazılı iletişimde bırakmayın. Hesap iptal edilirse kullanıcı adı başkasına verilmez. Şüpheli durumu `[DOLDUR: iletişim]` adresine bildirin.
 
@@ -50,7 +50,8 @@
 
 | Kod | Karar | Etki |
 | --- | --- | --- |
-| KARAR-4 | Veri sorumlusu, KVKK dayanağı/aydınlatma (SK-14 (3)); sağlayıcı ve sözleşme yalnız LLM yeniden açılırsa | §1, §4, §6 |
+| KARAR-4 | Veri sorumlusu, KVKK dayanağı/aydınlatma (SK-14 (3)); sağlayıcı ve sözleşme yalnız LLM yeniden açılırsa | §1, §4, §6 (yalnız m.11 başvuru kanalı ve dayanak) |
+| ~~KARAR-5~~ | Talebe 30 gün içinde yazılı yanıt (hukuk teyidi bekliyor); günlük satırları erken silinmez (15 Aralık 2026, #366 yorumu 7730485718) | §6 |
 | ~~KARAR-2~~ | LLM kotası: pilotta LLM kapalı, gerekmez (7 Aralık 2026) | §3 |
 | ~~KARAR-K3~~ | Karma anahtarlı (`QIT_LOG_HASH_KEY` zorunlu); journald 30 gün (7 Aralık 2026, #364) | §2, §5 |
 | ~~KARAR~~ | Yaşam döngüsü kaydı 2 yıl (7 Aralık 2026, #366) | §5 |
