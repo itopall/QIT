@@ -1445,6 +1445,30 @@ def cp_sat_model_size_check(variables: int, calendar: bool, num_workers: int,
     }
 
 
+def cp_sat_route_setup_multi_worker_check(variables: int, calendar: bool, num_workers: int,
+                                          limit_mib: Optional[float]) -> Dict[str, Any]:
+    """#475: multi-worker estimate for route + setup models that pass the first check.
+
+    The first check charges 150 MiB per extra worker; in this class a second worker about doubles the
+    peak address space (R4, setup, route=2, n in {30, 50, 70}, m in {2, 4, 8, 12}, unlimited, 30 s:
+    peak(2 workers) / peak(1 worker) 1.7-2.8). Here every worker is charged the whole single-worker
+    estimate. Measured (seeds 41-50, 120 runs): single-worker estimate >= 1.21 x peak(1 worker); where
+    2 x estimate fits the 1 GiB budget, 2 x estimate >= 1.36 x peak(2 workers). Only 2 workers were
+    measured. docs/reports/475_ROUTE_SETUP_WORKER_GATE.md
+    """
+    single = (CP_SAT_VM_BASE_MIB + CP_SAT_VM_PER_WORKER_MIB
+              + CP_SAT_VM_KIB_PER_VARIABLE[calendar] * variables / 1024.0)
+    estimate = num_workers * single
+    budget = None if limit_mib is None else CP_SAT_VM_SAFETY_FRACTION * limit_mib
+    return {
+        "workers": num_workers,
+        "single_worker_estimate_mib": round(single, 1),
+        "estimated_peak_address_space_mib": round(estimate, 1),
+        "budget_mib": None if budget is None else round(budget, 1),
+        "exceeds": budget is not None and estimate > budget,
+    }
+
+
 def shared_machine_pair_count(eligible_machines: List[List[str]]) -> int:
     """Number of (ordered operation pair, shared eligible machine) combinations: sum of k_m * (k_m - 1)."""
     per_machine: Dict[str, int] = {}
@@ -2372,6 +2396,18 @@ def solve_scheduling_cp_sat(
         if pre_shrink_extra_variables:
             size_check["model_variables"] = len(model.Proto().variables)
             size_check["pre_shrink_variables"] = len(model.Proto().variables) + pre_shrink_extra_variables
+        if (not size_check["exceeds"] and num_workers > 1 and p.has_multi_operations()
+                and p.has_setup_times()):
+            # #475: the first check under-charges extra workers in this class. When the multi-worker
+            # estimate exceeds the budget, CP-SAT runs with one worker, whose first-check estimate
+            # (at most the one that just passed) covered every measured single-worker peak.
+            multi = cp_sat_route_setup_multi_worker_check(
+                len(model.Proto().variables) + pre_shrink_extra_variables, p.machine_calendars is not None,
+                num_workers, limit_mib)
+            size_check["route_setup_multi_worker"] = multi
+            if multi["exceeds"]:
+                size_check["worker_downgrade"] = {"requested": num_workers, "used": 1}
+                num_workers = 1
         if size_check["exceeds"] and p.has_multi_operations() and p.has_setup_times():
             # #460: route + setup models get a second, single-worker check. When it fits, CP-SAT runs
             # with one worker (a second worker about doubles the peak address space in this class);
