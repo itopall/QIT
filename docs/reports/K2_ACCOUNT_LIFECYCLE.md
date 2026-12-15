@@ -2,6 +2,7 @@
 
 **Durum:** Belge taslağı; `origin/main` `cb0892a` kodu okunarak yazıldı. 7 Aralık 2026 güncellemesi (dal `feat/366-logout-suspension-and-hash-key`): çıkış, askı, kullanıcı karması anahtarı zorunluluğu ve yaşam döngüsü kaydı biçimi uygulandı; testleri `tests/test_k2_logout_suspension.py`. Sunucuda hiçbir şey koşulmadı. Sahip kararı bekleyen yerler `[KARAR: …]` ile işaretlidir ve uydurulmadı. **7 Aralık 2026 sahip kararları** (sahip kararı 7 Aralık 2026, #366 yorumu 7490429604) `[KARAR-1]`–`[KARAR-4]`'ü ve pilotta LLM'in kapalı olmasını belirledi; bu belgeye ve koda işlendi (dal `feat/366-k2-logout-button-and-account-record`). Sunucuda koşulmadı.
 **13 Aralık 2026:** §7.1 (kişisel veri talebi) ve §7.2 (karma anahtarı rotasyonu) öneri olarak eklendi; kod değişmedi, sunucuda koşulmadı.
+**15 Aralık 2026:** `[KARAR-5]` verildi (sahip kararı 15 Aralık 2026, [#366 yorumu 7730485718](https://github.com/itopall/QIT/issues/366#issuecomment-7730485718)): §7.1 ve §7.2 önerileri onaylandı; kimlik teyidi, yanıt süresi/kanalı, erken silme ve sızıntıda eski anahtar kararları aşağıya işlendi. Bildirim taslağındaki `[DOLDUR]` alanları (veri sorumlusu, KVKK dayanağı, başvuru kanalı) bu kararın dışındadır ve sahip tarafından ayrıca doldurulacaktır. Kod değişmedi, sunucuda koşulmadı.
 **İlgili:** `deploy/pilot/PILOT_OPERATIONS_GUIDE.md` §4.2, §4.3, §7, §8.3 (işletim komutları orada kalır; bu belge yaşam döngüsünün bütününü ve kodla karşılığını verir). Kullanıcı bildirimi: `K2_ACCOUNT_OPENING_NOTICE_DRAFT.md`.
 
 Durum etiketleri: **Uygulandı** (kodda/şablonda var, dosya:satır verilmiş) · **Belgeli, elle** (yönetici prosedürü; otomasyon yok) · **Yapılmadı** (kodda yok) · **Karar bekliyor**.
@@ -117,8 +118,8 @@ Ekleme `flock` ile kilitlenir; dosya `0600`. `suspend`/`resume` askı listesini 
 | Veri | Silme | Dışa aktarma |
 | --- | --- | --- |
 | Oturum verisi (bellekte) | Otomatik: TTL 1800 sn; servis yeniden başlatma; kullanıcının `invalidate` çağrısı. **Diske yazılmaz.** Kullanıcı bazlı "tümünü sil" yöneticisi için ayrı ucu **yok** | Kullanıcı sonuçları `decision/export` ile kendisi dışa aktarır (dosya kullanıcıdadır). Kullanıcının tüm verisini toplu verme ucu **yok** (sunucuda başka kullanıcı verisi tutulmaz) |
-| nginx erişim günlüğü (kullanıcı adı açık) | Otomatik: `logrotate`, 30 gün (`deploy/pilot/logrotate-qit-nginx`). Kullanıcı bazlı erken silme **Yapılmadı**; yönetici elle `grep -v` ile günlüğü kurcalamaz (denetim bütünlüğü); erken silme politikası §7.1 (öneri, `[KARAR-5]` sahip onayı bekliyor) | Kullanıcı bazlı dışa aktarma aracı **yok**; yönetici §7.1 adımlarıyla süzer (öneri, `[KARAR-5]`) |
-| Uygulama olay günlüğü (kullanıcı karması) | journald saklama K3 kararı (#364). Karma `QIT_LOG_HASH_KEY` ile HMAC-SHA256: **Uygulandı** — şablonlarda satır var (değer boş, `openssl rand -hex 32`); kimlik modu `proxy` iken anahtar < 32 karakterse `/ready` 503 (`checks.log_hash_key=false`) ve `qit-release activate` durur. `/v1` davranışı geriye uyumlu: anahtarsız örnekte karma hâlâ düz SHA-256 üretir (yalnız hazırlık reddi). Anahtar değişimi eski karmalarla eşleşmeyi bozar; rotasyon prosedürü §7.2 (öneri, `[KARAR-5]`) | Yok |
+| nginx erişim günlüğü (kullanıcı adı açık) | Otomatik: `logrotate`, 30 gün (`deploy/pilot/logrotate-qit-nginx`). Kullanıcı bazlı erken silme **Yapılmadı**; yönetici elle `grep -v` ile günlüğü kurcalamaz (denetim bütünlüğü); erken silme yapılmaz, saklama süresi beklenir (§7.1, `[KARAR-5]` 15 Aralık 2026) | Kullanıcı bazlı dışa aktarma aracı **yok**; yönetici §7.1 adımlarıyla süzer (`[KARAR-5]` onaylı, elle) |
+| Uygulama olay günlüğü (kullanıcı karması) | journald saklama K3 kararı (#364). Karma `QIT_LOG_HASH_KEY` ile HMAC-SHA256: **Uygulandı** — şablonlarda satır var (değer boş, `openssl rand -hex 32`); kimlik modu `proxy` iken anahtar < 32 karakterse `/ready` 503 (`checks.log_hash_key=false`) ve `qit-release activate` durur. `/v1` davranışı geriye uyumlu: anahtarsız örnekte karma hâlâ düz SHA-256 üretir (yalnız hazırlık reddi). Anahtar değişimi eski karmalarla eşleşmeyi bozar; rotasyon prosedürü §7.2 (`[KARAR-5]` onaylı, 15 Aralık 2026) | Yok |
 | WireGuard eş listesi (`wg0.conf`: kullanıcı adı ↔ tünel adresi, genel anahtar; #409) | Eş, iptalde silinir. Dosya yalnız root okur; şifreli yedekte, yedek saklama süresince kalır. Eşleme geçmişi yaşam döngüsü kaydındadır (aynı saklama kararı) | Yönetici elle |
 | nginx günlüğünde istemci adresi | WireGuard'da `$remote_addr` kullanıcının tünel adresidir; kullanıcı adı zaten açık yazıldığından yeni tanımlayıcı eklenmez. 30 gün (yukarıdaki satır) | Aynı |
 | Hesap yaşam döngüsü kaydı (§2.1) | Hesap kapandıktan sonra 2 yıl ([KARAR-1]); silme elle | Yönetici elle süzer (`grep '"user":"<ad>"'`) |
@@ -126,9 +127,9 @@ Ekleme `flock` ile kilitlenir; dosya `0600`. `suspend`/`resume` askı listesini 
 | LLM sağlayıcısına gönderilmiş veri | **Pilotta yok** (LLM kapalı, 7 Aralık 2026). LLM açılırsa: sunucudan silinemez; istek `store=False` ile gider, sağlayıcı tarafındaki tutma/silme sözleşmeye bağlıdır | Yok |
 | Yedekler | htpasswd ve `pilot.env` yedeği iptalleri geri getirmeyecek biçimde (Kılavuz §12); kullanıcı verisi yedeklenmez çünkü diske yazılmaz | Yok |
 
-### 7.1 Kişisel veri talebi: erişim, silme, itiraz (öneri; `[KARAR-5]` sahip onayı bekliyor)
+### 7.1 Kişisel veri talebi: erişim, silme, itiraz (**Belgeli, elle**; `[KARAR-5]` onaylı, 15 Aralık 2026)
 
-Bu bölüm bir prosedür **önerisidir**; hukuki dayanak, yanıt süresi ve başvuru kanalı bildirim taslağında (`K2_ACCOUNT_OPENING_NOTICE_DRAFT.md` §4, §6) sahip/hukuk kararı olarak açıktır ve burada uydurulmadı. Aşağıdaki komutlar kullanıcı verisinin sunucuda nerede durduğunu gösterir; hiçbiri sunucuda koşulmadı.
+Prosedür sahip kararı 15 Aralık 2026, [#366 yorumu 7730485718](https://github.com/itopall/QIT/issues/366#issuecomment-7730485718) ile onaylandı. Hukuki dayanak ve başvuru kanalı bildirim taslağında (`K2_ACCOUNT_OPENING_NOTICE_DRAFT.md` §4, §6) `[DOLDUR]` olarak açıktır; bu kararın dışındadır, sahip tarafından ayrıca doldurulacaktır ve burada uydurulmadı. Yanıt süresi (30 gün) hukuk biriminin teyidine bağlıdır (adım 4). Aşağıdaki komutlar kullanıcı verisinin sunucuda nerede durduğunu gösterir; hiçbiri sunucuda koşulmadı.
 
 | Veri | Yer | Kullanıcıyı gösteren alan | Kendiliğinden silinme |
 | --- | --- | --- | --- |
@@ -140,7 +141,7 @@ Bu bölüm bir prosedür **önerisidir**; hukuki dayanak, yanıt süresi ve baş
 
 **Adımlar (yalnız root yönetici):**
 
-1. **Talebi al ve kimliği teyit et.** Teyit yöntemi `[KARAR-5]`; öneri, hesap açılışta kullanılan kanaldan ve WireGuard genel anahtarı teyidindeki gibi telefonla. Talep `--ref` kimliğiyle izlenir; talep metni ve gerekçe yaşam döngüsü kaydına **yazılmaz**.
+1. **Talebi al ve kimliği teyit et.** Kimlik, hesap açılışında kullanılan kanaldan **ve** telefonla teyit edilir (WireGuard genel anahtarı teyidindeki gibi; `[KARAR-5]`, 15 Aralık 2026). Teyit olmadan erişim çıktısı verilmez. Talep `--ref` kimliğiyle izlenir; talep metni ve gerekçe yaşam döngüsü kaydına **yazılmaz**.
 2. **Erişim (hangi veri işleniyor).** Çıktıyı yönetici toplar, başka kullanıcıya ait satır içermediğini denetler ve kullanıcıya güvenli kanaldan verir:
 
    ```bash
@@ -162,11 +163,11 @@ Bu bölüm bir prosedür **önerisidir**; hukuki dayanak, yanıt süresi ve baş
 3. **Silme / itiraz.**
    - Sunucuda kalıcı kullanıcı verisi yoktur; oturum verisi için ayrıca işlem gerekmez. Hesabın kapatılması §6'dadır.
    - Günlük satırları tek tek silinmez: journald tek satır silemez (yalnız `--vacuum-*` ile hepsini keser), nginx günlüğüne elle müdahale denetim bütünlüğünü bozar (§7 tablo). Satırlar saklama süresi dolunca düşer; bildirim taslağı §6 da bunu söyler.
-   - Erken silme istenirse tek yol **toplu** kesmedir (`journalctl --vacuum-time=…`, nginx günlüğünü döndürüp silme). Tüm kullanıcıların satırlarını da götürdüğü için önerilmez. Karar `[KARAR-5]`: ya "saklama süresini bekle" kuralı korunur ya da hukuk birimi başka bir kural koyar.
+   - **Erken silme yapılmaz** (`[KARAR-5]`, 15 Aralık 2026): satırların 30 günlük saklama süresi dolması beklenir. Teknik olarak tek erken silme yolu **toplu** kesmedir (`journalctl --vacuum-time=…`, nginx günlüğünü döndürüp silme); tüm kullanıcıların satırlarını da götürdüğü için kullanılmaz. Kullanıcıya satırların en geç ne zaman düşeceği yanıtta bildirilir.
    - Yaşam döngüsü kaydı 2 yıl saklanır ([KARAR-1]); bu süreden önce silme kararı sahip ve hukuk birimindedir.
-4. **Yanıt.** Sonuç ve tarih, kullanıcı adı olmadan `--ref` kimliğiyle sahibe bildirilir. Yanıt süresi ve başvuru kanalı `[KARAR-5]` (bildirim §6).
+4. **Yanıt.** Talebe **en geç 30 gün içinde yazılı kanaldan** yanıt verilir (`[KARAR-5]`, 15 Aralık 2026). **Hukuk birimi teyit etmeli:** 30 günlük süre hukuk biriminin teyidine bağlıdır; teyit gelene kadar bu süre kesin kabul edilmez. Başvuru kanalı bildirim taslağında `[DOLDUR]` olarak açıktır (bildirim §6). Sonuç ve tarih, kullanıcı adı olmadan `--ref` kimliğiyle sahibe bildirilir.
 
-### 7.2 `QIT_LOG_HASH_KEY` rotasyonu (öneri; `[KARAR-5]` sahip onayı bekliyor)
+### 7.2 `QIT_LOG_HASH_KEY` rotasyonu (**Belgeli, elle**; `[KARAR-5]` onaylı, 15 Aralık 2026)
 
 - **Ne zaman:** anahtarın sızıntısı veya şüphesi, anahtarı bilen yöneticinin ayrılması. **Periyodik rotasyon önerilmez:** karmalar eski ve yeni satırlar arasında eşleşmez, kazanç yok.
 - **Etki:** anahtar değişince aynı kullanıcı yeni karmayla görünür; 30 günlük günlükte iki karma bulunur. Sızıntıda eski karmalar o 30 gün için sözlükle çözülebilir kalır; anahtar bilinmeden çözülemez.
@@ -184,7 +185,8 @@ Bu bölüm bir prosedür **önerisidir**; hukuki dayanak, yanıt süresi ve baş
 
      Yeniden başlatma o örnekteki açık oturumları siler; sahip bunu sürüm geçişinde kabul etti (7 Aralık 2026, #364 yorumu 7490428753, soru 3).
   4. Tarihi ve nedeni sahip kaydına yaz. Kullanıcı bilgisi yazılmaz.
-- **Eski anahtarın saklanması:** eski karmaları çözebilmek için eski anahtar son eski satırın saklama süresi (30 gün) dolana kadar tutulur, sonra `/etc/qit/history` kopyası ve şifreli yedekteki kopyası silinir. `qit-release` geçmişi kendiliğinden budamaz (`qit-release.sh` içinde budama yok); silme elle yapılır. Sızıntı durumunda eski anahtarın saklanıp saklanmayacağı `[KARAR-5]` kapsamındadır.
+- **Eski anahtarın saklanması (sızıntı dışı rotasyon):** eski karmaları çözebilmek için eski anahtar son eski satırın saklama süresi (30 gün) dolana kadar tutulur, sonra `/etc/qit/history` kopyası ve şifreli yedekteki kopyası silinir. `qit-release` geçmişi kendiliğinden budamaz (`qit-release.sh` içinde budama yok); silme elle yapılır.
+- **Sızıntıda eski anahtar saklanmaz, hemen yok edilir** (`[KARAR-5]`, 15 Aralık 2026): rotasyon tamamlanınca (adım 3) eski anahtar `/etc/qit/history` kopyasından ve şifreli yedekteki kopyasından elle silinir; 30 gün beklenmez. Eski karmalarla eşleşme kaybı kabul edilir: sızıntıdan önceki satırlar için §7.1 erişim adımı karmayla sonuç vermez.
 
 ## 8. Periyodik işler (öneri; sahip onayı bekliyor)
 
@@ -200,7 +202,7 @@ Bu bölüm bir prosedür **önerisidir**; hukuki dayanak, yanıt süresi ve baş
 2. Bildirim metninin doldurulması (veri sorumlusu, KVKK dayanağı, sağlayıcı/sözleşme, haklar başvuru kanalı) — `K2_ACCOUNT_OPENING_NOTICE_DRAFT.md`.
 3. ~~Kullanıcı başına LLM hız/kota ve aylık maliyet~~ — pilotta LLM kapalı, şimdilik gerekmez (7 Aralık 2026). Web alt bilgisindeki "Veriler ve çözücü bu bilgisayarda çalışır." cümlesi sunucu kurulumunda doğru değildir; metin değişikliği ayrı iş.
 4. ~~**[KARAR-2]**–**[KARAR-4]**~~ — karar verildi ve uygulandı (7 Aralık 2026): askıyı yalnız sahip koyar, en çok 30 gün; arayüzde Çıkış düğmesi; askıda WireGuard eşi kaldırılır.
-5. **[KARAR-5]** Günlük satırı için erişim/silme talebi prosedürü (§7.1) ve `QIT_LOG_HASH_KEY` rotasyonu (§7.2): prosedür metinleri yazıldı (öneri), sahip onayı, kimlik teyit yöntemi, yanıt süresi/kanalı ve erken silme politikası bekliyor. Anahtar zorunluluğu uygulandı.
+5. ~~**[KARAR-5]** Günlük satırı için erişim/silme talebi prosedürü (§7.1) ve `QIT_LOG_HASH_KEY` rotasyonu (§7.2)~~ — karar verildi (sahip kararı 15 Aralık 2026, [#366 yorumu 7730485718](https://github.com/itopall/QIT/issues/366#issuecomment-7730485718)): kimlik teyidi hesap kanalından ve telefonla; yanıt en geç 30 gün içinde yazılı (hukuk birimi teyit etmeli); erken silme yok; sızıntıda eski anahtar hemen yok edilir. Prosedürler belgeli ve elle; kod değişikliği yok. Bildirimdeki `[DOLDUR]` alanları madde 2'de açık kalır.
 6. ~~WireGuard anahtar dağıtım yolu ve yönetim SSH'ı~~ — karar verildi (sahip kararı 6 Aralık 2026, #409 yorumu 7461360184): cihazda üretim + yalnız genel anahtar + telefonla teyit; SSH yalnız WireGuard'dan, kurtarma yolu sağlayıcı konsolu.
 
 ## 10. Kod değişikliği önerileri
