@@ -1398,24 +1398,26 @@ CP_SAT_VM_PER_WORKER_MIB = 150.0
 CP_SAT_VM_KIB_PER_VARIABLE = {False: 20.0, True: 7.5}  # keyed by "model has machine calendars"
 CP_SAT_VM_SAFETY_FRACTION = 0.85
 # #460 single-worker second check for models with routes and setup times. The variable-count estimate
-# above does not follow this class: on #460 tuning instances (R4 generator, n=100, setup, route=2,
-# m in {3, 6}, with and without calendars, seeds 41-50, one worker, 200 runs) models with nearly the
-# same variable count peaked at ~620 MiB (m=3) and ~960 MiB (m=6). Peak VmPeak followed the number of
-# (operation pair, shared eligible machine) combinations S = sum over machines of k_m * (k_m - 1),
-# k_m = operations eligible on machine m: every run stayed below 268 MiB + 4.5 KiB * S. The base
-# below adds ~50 MiB to that envelope.
-# S alone does not bound the peak outside the measured models (#463 review: n=150, m=2, calendars
-# peaked at 923 MiB against a 852 MiB estimate). The second check therefore admits only models inside
-# the region where the estimate was measured to hold: the m=3 cells (n=100, 200 operations) plus the
-# n=94-96 extension measured for #463, with S, operation count and variable count within the measured
-# ranges. Every other model keeps the first check's MODEL_SIZE_LIMIT fallback.
-# docs/reports/460_MODEL_SIZE_LIMIT_DIAGNOSIS.md
-CP_SAT_ROUTE_SETUP_VM_BASE_MIB = 320.0
-CP_SAT_ROUTE_SETUP_VM_KIB_PER_PAIR_MACHINE = 4.5
-CP_SAT_ROUTE_SETUP_REGION_MACHINES = 3
+# above does not follow this class: peak VmPeak follows the number of (operation pair, shared eligible
+# machine) combinations S = sum over machines of k_m * (k_m - 1), k_m = operations eligible on machine m.
+# The coefficients below are for the shrunk models (one multiple circuit, same-machine clauses; #460
+# model shrink). On #460 tuning instances (R4 generator, n=100, setup, route=2, m in {3, 6}, with and
+# without calendars, seeds 41-50, one worker, 1 GiB, 30 s, 40 runs) the peak stayed below
+# 268 MiB (no calendars) / 419 MiB (calendars) + 2.5 KiB * S; the bases below add ~50 / ~40 MiB, so the
+# estimate was at least 1.06 times every measured peak.
+# The estimate is trusted only inside the measured region: per machine count, the measured S range
+# (the 82k-142k gap between the m=3 and m=6 cells is unmeasured), at most 200 operations, the measured
+# variable counts and machine-independent setups (the machine-dependent models were not measured).
+# Every other model keeps the first check's MODEL_SIZE_LIMIT fallback.
+# docs/reports/460_MODEL_SIZE_LIMIT_DIAGNOSIS.md, docs/reports/460_M6_MODEL_SHRINK.md
+CP_SAT_ROUTE_SETUP_VM_BASE_MIB = {False: 320.0, True: 460.0}  # keyed by "has calendars"
+CP_SAT_ROUTE_SETUP_VM_KIB_PER_PAIR_MACHINE = 2.5
 CP_SAT_ROUTE_SETUP_REGION_MAX_OPERATIONS = 200
-CP_SAT_ROUTE_SETUP_REGION_PAIRS = (68_000, 82_100)
-CP_SAT_ROUTE_SETUP_REGION_MAX_VARIABLES = {False: 42_400, True: 111_100}  # keyed by "has calendars"
+# machine count -> measured S range and variable counts (keyed by "has calendars")
+CP_SAT_ROUTE_SETUP_REGIONS: Dict[int, Dict[str, Any]] = {
+    3: {"pairs": (68_000, 82_100), "max_variables": {False: 42_400, True: 67_800}},
+    6: {"pairs": (142_000, 165_700), "max_variables": {False: 44_900, True: 71_300}},
+}
 
 
 def _address_space_limit_mib() -> Optional[float]:
@@ -1452,9 +1454,11 @@ def shared_machine_pair_count(eligible_machines: List[List[str]]) -> int:
     return sum(k * (k - 1) for k in per_machine.values())
 
 
-def cp_sat_route_setup_single_worker_check(pair_machines: int, limit_mib: Optional[float]) -> Dict[str, Any]:
+def cp_sat_route_setup_single_worker_check(pair_machines: int, calendar: bool,
+                                           limit_mib: Optional[float]) -> Dict[str, Any]:
     """#460: single-worker peak address space estimate for route + setup models against the limit."""
-    estimate = CP_SAT_ROUTE_SETUP_VM_BASE_MIB + CP_SAT_ROUTE_SETUP_VM_KIB_PER_PAIR_MACHINE * pair_machines / 1024.0
+    estimate = (CP_SAT_ROUTE_SETUP_VM_BASE_MIB[calendar]
+                + CP_SAT_ROUTE_SETUP_VM_KIB_PER_PAIR_MACHINE * pair_machines / 1024.0)
     budget = None if limit_mib is None else CP_SAT_VM_SAFETY_FRACTION * limit_mib
     return {
         "shared_machine_pairs": pair_machines,
@@ -1465,17 +1469,20 @@ def cp_sat_route_setup_single_worker_check(pair_machines: int, limit_mib: Option
 
 
 def route_setup_calibrated_region(operations: int, machines: int, pair_machines: int, variables: int,
-                                  calendar: bool) -> Optional[str]:
+                                  calendar: bool, machine_dependent_setup: bool = False) -> Optional[str]:
     """#460/#463: ``None`` when the model lies in the measured region of the single-worker estimate,
     otherwise the first bound it violates."""
-    if machines != CP_SAT_ROUTE_SETUP_REGION_MACHINES:
+    region = CP_SAT_ROUTE_SETUP_REGIONS.get(machines)
+    if region is None:
         return "MACHINE_COUNT"
+    if machine_dependent_setup:
+        return "MACHINE_DEPENDENT_SETUP"
     if operations > CP_SAT_ROUTE_SETUP_REGION_MAX_OPERATIONS:
         return "OPERATION_COUNT"
-    low, high = CP_SAT_ROUTE_SETUP_REGION_PAIRS
+    low, high = region["pairs"]
     if not low <= pair_machines <= high:
         return "SHARED_MACHINE_PAIRS"
-    if variables > CP_SAT_ROUTE_SETUP_REGION_MAX_VARIABLES[calendar]:
+    if variables > region["max_variables"][calendar]:
         return "VARIABLE_COUNT"
     return None
 
@@ -1693,6 +1700,11 @@ def solve_scheduling_cp_sat(
     # Values of the applied warm-start hint, by variable index: the fallback solution when CP-SAT
     # returns none (#430).
     warm_hint_values: Dict[int, int] = {}
+    # #460: variables the model had before the shrink minus the variables it has now. The first size
+    # check's coefficients were calibrated on the pre-shrink models, so it reads the pre-shrink count and
+    # keeps its admission decisions (the shrunk calendar model would otherwise pass it with two workers
+    # and exhaust the address space).
+    pre_shrink_extra_variables = 0
     # Filled by the due-date objectives; min_tardy_jobs uses both for its two lexicographic stages.
     tardiness_vars: Dict[str, Any] = {}
     late_vars: Dict[str, Any] = {}
@@ -1719,11 +1731,11 @@ def solve_scheduling_cp_sat(
         op_machine_windows: Dict[Tuple[str, str], List[Tuple[Tuple[int, int], Any]]] = {}
         # Kept only to build a complete warm-start hint (#430).
         idle_values: Dict[Tuple[str, str], Tuple[int, int]] = {}
-        empty_vars: Dict[str, Any] = {}
-        first_vars: Dict[Tuple[str, str], Any] = {}
-        last_vars: Dict[Tuple[str, str], Any] = {}
-        succ_vars: Dict[Tuple[str, str, str], Any] = {}
+        first_vars: Dict[str, Any] = {}
+        last_vars: Dict[str, Any] = {}
+        succ_vars: Dict[Tuple[str, str], Any] = {}
         setup_in_vars: Dict[Tuple[str, str], Any] = {}
+        route_vars: Dict[Tuple[str, str], Any] = {}
         diff_vars: Dict[str, Any] = {}
         makespan_var = None
         zero_const = None
@@ -1803,76 +1815,93 @@ def solve_scheduling_cp_sat(
                 model.AddNoOverlap(machine_intervals[m])
 
         if p.has_setup_times():
+            # #460 model shrink: one multiple circuit over all operations, as in the model without
+            # calendars (#430), instead of one circuit per machine. The successor literal exists once per
+            # operation pair with a common candidate machine, not once per pair and machine. A successor
+            # arc keeps both operations on one machine (clauses over the assignment literals) and each
+            # machine opens at most one route, so every machine's operations form one sequence. When the
+            # setup does not depend on the machine, the precedence and the setup in front of an operation
+            # are stated once per pair on operation-level variables; the per-(pair, machine) constraints
+            # made the peak address space follow S = sum_m k_m (k_m - 1) (#460 diagnosis, section 3.3).
+            node = {op.operation_id: idx for idx, op in enumerate(ops, 1)}
+            cand_of = {op.operation_id: [m for m in p.machines if (op.operation_id, m) in assigned] for op in ops}
+            fam_of = {op.operation_id: p.get_family(op.operation_id) for op in ops}
+            per_op_setup = not p.is_machine_dependent_setup()
+            op_setup_in: Dict[str, Any] = {}
+            arcs = []
             for m in p.machines:
-                cand_ops = [op for op in ops if m in op.eligible(p.machines)]
-                if not cand_ops:
+                on_m = [oid for oid in node if (oid, m) in assigned]
+                if not on_m:
                     continue
-                if len(cand_ops) == 1:
-                    op = cand_ops[0]
-                    fam = p.get_family(op.operation_id)
-                    s0 = int(p.get_initial_setup(m, fam))
-                    if s0 > 0:
-                        model.Add(job_start_vars[op.operation_id, m] >= s0).OnlyEnforceIf(assigned[op.operation_id, m])
-                        rel = int(op.release_time if op.release_time is not None else p.release(op.job_id))
-                        dur = int(op.processing_times[m])
-                        for w, w_var in op_machine_windows.get((op.operation_id, m), []):
-                            if min(w[1], horizon) - max(w[0] + s0, rel) < dur:
-                                if w_var is assigned[op.operation_id, m]:
-                                    model.Add(assigned[op.operation_id, m] == 0)
-                                else:
-                                    model.Add(w_var == 0)
-                            else:
-                                model.Add(job_start_vars[op.operation_id, m] >= w[0] + s0).OnlyEnforceIf(w_var)
-                    continue
-
-                K = len(cand_ops)
-                arcs = []
-                empty_m = model.NewBoolVar(f"empty_{m}")
-                empty_vars[m] = empty_m
-                model.Add(sum(assigned[op.operation_id, m] for op in cand_ops) == 0).OnlyEnforceIf(empty_m)
-                model.Add(sum(assigned[op.operation_id, m] for op in cand_ops) >= 1).OnlyEnforceIf(empty_m.Not())
-                arcs.append((0, 0, empty_m))
-                # #430 model shrink: the setup in front of an operation is one variable per (operation,
-                # machine), bounded below by the incoming arc's setup, and every window bounds the
-                # block start once (start >= window start + setup). This replaces one window constraint
-                # per arc and window (O(K^2 * W)) with O(K^2 + K * W); a block that does not fit a window
-                # is ruled out by that window's start and end bounds alone.
-                max_setup = max([int(p.get_initial_setup(m, p.get_family(op.operation_id))) for op in cand_ops]
-                                + [int(p.get_setup_time(m, p.get_family(a.operation_id), p.get_family(b.operation_id)))
-                                   for a in cand_ops for b in cand_ops if a is not b])
-                for op_i in cand_ops:
-                    setup_in = model.NewIntVar(0, max_setup, f"setup_in_{op_i.operation_id}_{m}")
-                    setup_in_vars[op_i.operation_id, m] = setup_in
-                    for w, w_var in op_machine_windows.get((op_i.operation_id, m), []):
-                        model.Add(job_start_vars[op_i.operation_id, m] >= w[0] + setup_in).OnlyEnforceIf(w_var)
-
-                for idx_i, op_i in enumerate(cand_ops, 1):
-                    arcs.append((idx_i, idx_i, assigned[op_i.operation_id, m].Not()))
-                    fam_i = p.get_family(op_i.operation_id)
-
-                    b_0_i = model.NewBoolVar(f"first_{op_i.operation_id}_{m}")
-                    first_vars[op_i.operation_id, m] = b_0_i
-                    arcs.append((0, idx_i, b_0_i))
-                    init_s = int(p.get_initial_setup(m, fam_i))
+                max_setup = max([int(p.get_initial_setup(m, fam_of[o])) for o in on_m]
+                                + [int(p.get_setup_time(m, fam_of[a], fam_of[b])) for a in on_m for b in on_m if a != b])
+                for o in on_m:
+                    if per_op_setup:
+                        if o not in op_setup_in:
+                            upper = max([int(p.get_initial_setup(mm, fam_of[o])) for mm in cand_of[o]]
+                                        + [int(p.get_setup_time(mm, fam_of[b], fam_of[o]))
+                                           for mm in cand_of[o] for b in node if b != o and (b, mm) in assigned])
+                            op_setup_in[o] = model.NewIntVar(0, upper, f"setup_in_{o}")
+                        setup_in = op_setup_in[o]
+                    else:
+                        setup_in = model.NewIntVar(0, max_setup, f"setup_in_{o}_{m}")
+                    # The same variable under every machine key when the setup is per operation; only the
+                    # assigned machine's windows are enforced.
+                    setup_in_vars[o, m] = setup_in
+                    for w, w_var in op_machine_windows.get((o, m), []):
+                        model.Add(job_start_vars[o, m] >= w[0] + setup_in).OnlyEnforceIf(w_var)
+            for oi in node:
+                b_0_i = model.NewBoolVar(f"first_{oi}")
+                first_vars[oi] = b_0_i
+                arcs.append((0, node[oi], b_0_i))
+                b_i_0 = model.NewBoolVar(f"last_{oi}")
+                last_vars[oi] = b_i_0
+                arcs.append((node[oi], 0, b_i_0))
+                for m in cand_of[oi]:
+                    route = model.NewBoolVar(f"route_{oi}_{m}")  # operation oi opens machine m's route
+                    route_vars[oi, m] = route
+                    model.AddBoolAnd([b_0_i, assigned[oi, m]]).OnlyEnforceIf(route)
+                    model.AddBoolOr([b_0_i.Not(), assigned[oi, m].Not(), route])
+                    init_s = int(p.get_initial_setup(m, fam_of[oi]))
                     if init_s > 0:
-                        model.Add(setup_in_vars[op_i.operation_id, m] >= init_s).OnlyEnforceIf(b_0_i)
-
-                    b_i_0 = model.NewBoolVar(f"last_{op_i.operation_id}_{m}")
-                    last_vars[op_i.operation_id, m] = b_i_0
-                    arcs.append((idx_i, 0, b_i_0))
-
-                    for idx_j, op_j in enumerate(cand_ops, 1):
-                        if idx_i != idx_j:
-                            fam_j = p.get_family(op_j.operation_id)
-                            b_i_j = model.NewBoolVar(f"succ_{op_i.operation_id}_{op_j.operation_id}_{m}")
-                            succ_vars[op_i.operation_id, op_j.operation_id, m] = b_i_j
-                            arcs.append((idx_i, idx_j, b_i_j))
-                            s_val = int(p.get_setup_time(m, fam_i, fam_j))
-                            model.Add(job_start_vars[op_j.operation_id, m] >= job_end_vars[op_i.operation_id, m] + s_val).OnlyEnforceIf(b_i_j)
+                        model.Add(setup_in_vars[oi, m] >= init_s).OnlyEnforceIf(route)
+                for oj in node:
+                    if oi == oj:
+                        continue
+                    common = [m for m in cand_of[oi] if m in cand_of[oj]]
+                    if not common:
+                        continue
+                    b_i_j = model.NewBoolVar(f"succ_{oi}_{oj}")
+                    succ_vars[oi, oj] = b_i_j
+                    arcs.append((node[oi], node[oj], b_i_j))
+                    for m in cand_of[oi]:
+                        if m in cand_of[oj]:
+                            model.AddBoolOr([b_i_j.Not(), assigned[oi, m].Not(), assigned[oj, m]])
+                        else:
+                            model.AddBoolOr([b_i_j.Not(), assigned[oi, m].Not()])
+                    if per_op_setup:
+                        s_val = int(p.get_setup_time(common[0], fam_of[oi], fam_of[oj]))
+                        model.Add(global_op_starts[oj] >= global_op_ends[oi] + s_val).OnlyEnforceIf(b_i_j)
+                        if s_val > 0:
+                            model.Add(op_setup_in[oj] >= s_val).OnlyEnforceIf(b_i_j)
+                    else:
+                        for m in common:
+                            s_val = int(p.get_setup_time(m, fam_of[oi], fam_of[oj]))
+                            model.Add(job_start_vars[oj, m] >= job_end_vars[oi, m] + s_val).OnlyEnforceIf(
+                                [b_i_j, assigned[oi, m]])
                             if s_val > 0:
-                                model.Add(setup_in_vars[op_j.operation_id, m] >= s_val).OnlyEnforceIf(b_i_j)
-
-                model.AddCircuit(arcs)
+                                model.Add(setup_in_vars[oj, m] >= s_val).OnlyEnforceIf([b_i_j, assigned[oj, m]])
+            model.AddMultipleCircuit(arcs)
+            for m in p.machines:
+                opens = [route_vars[oid, m] for oid in node if (oid, m) in route_vars]
+                if len(opens) > 1:
+                    model.AddAtMostOne(opens)
+            # Pre-shrink calendar model: per machine with k >= 2 candidate operations one empty literal,
+            # k first, k last and k setup variables and k (k - 1) successor literals; nothing for k = 1.
+            counts = [sum(1 for oid in node if (oid, m) in assigned) for m in p.machines]
+            pre_shrink_extra_variables = (
+                sum(1 + 3 * k + k * (k - 1) for k in counts if k >= 2)
+                - (2 * len(node) + sum(counts) + len(succ_vars) + len({v.Index() for v in setup_in_vars.values()})))
 
         # Precedence constraints: op_start[succ] >= op_end[pred]
         for op in ops:
@@ -1990,17 +2019,20 @@ def solve_scheduling_cp_sat(
                 if not in_model:
                     warm_start_info = {"status": "NOT_APPLIED", "reason": "PLAN_OUTSIDE_MODEL", "rule_errors": rule_errors}
                 else:
-                    for m, var in empty_vars.items():
-                        put(var, 0 if sequences[m] else 1)
-                    for (o, m), var in first_vars.items():
-                        put(var, 1 if sequences[m] and sequences[m][0] == o else 0)
-                    for (o, m), var in last_vars.items():
-                        put(var, 1 if sequences[m] and sequences[m][-1] == o else 0)
-                    follows = {(a, b, m) for m in p.machines for a, b in zip(sequences[m], sequences[m][1:])}
+                    for o, var in first_vars.items():
+                        put(var, 1 if sequences[chosen[o]][0] == o else 0)
+                    for o, var in last_vars.items():
+                        put(var, 1 if sequences[chosen[o]][-1] == o else 0)
+                    for (o, m), var in route_vars.items():
+                        put(var, 1 if chosen[o] == m and sequences[m][0] == o else 0)
+                    follows = {(a, b) for m in p.machines for a, b in zip(sequences[m], sequences[m][1:])}
                     for key, var in succ_vars.items():
                         put(var, 1 if key in follows else 0)
                     for (o, m), var in setup_in_vars.items():
-                        put(var, int(cal_plan["setup"].get(o, 0)) if chosen.get(o) == m else 0)
+                        if chosen.get(o) == m:
+                            put(var, int(cal_plan["setup"].get(o, 0)))
+                        elif var.Index() not in hint:  # operation-level setup variables are shared
+                            put(var, 0)
                     for o in chosen:
                         put(global_op_starts[o], int(cal_plan["start"][o]))
                         put(global_op_ends[o], int(cal_plan["end"][o]))
@@ -2092,7 +2124,6 @@ def solve_scheduling_cp_sat(
         last_vars: Dict[str, Any] = {}
         succ_vars: Dict[Tuple[str, str], Any] = {}
         route_vars: Dict[Tuple[str, str], Any] = {}
-        machine_index_vars: Dict[str, Any] = {}
         diff_vars: Dict[str, Any] = {}
         makespan_var = None
         zero_const = None
@@ -2131,18 +2162,11 @@ def solve_scheduling_cp_sat(
             # One multiple circuit over all operations instead of one circuit per machine (#430): the
             # successor literal exists once per operation pair, not once per pair and machine, so the
             # model has O(n^2) instead of O(m * n^2) literals. Every route is one machine's sequence:
-            # a successor arc forces equal machines and each machine starts at most one route, so all
+            # a successor arc keeps both operations on one machine and each machine starts at most one route, so all
             # operations of a machine lie on a single route and consecutive operations pay the setup.
             node = {op.operation_id: idx for idx, op in enumerate(ops, 1)}
             eligible_of = {op.operation_id: op.eligible(p.machines) for op in ops}
-            machine_pos = {m: k for k, m in enumerate(p.machines)}
             arcs = []
-            for op in ops:
-                oid = op.operation_id
-                mach_var = model.NewIntVar(0, max(len(p.machines) - 1, 0), f"mach_{oid}")
-                model.Add(mach_var == sum(machine_pos[m] * assigned[oid, m] for m in eligible_of[oid]))
-                machine_index_vars[oid] = mach_var
-
             for op_i in ops:
                 oi = op_i.operation_id
                 fam_i = p.get_family(oi)
@@ -2171,7 +2195,14 @@ def solve_scheduling_cp_sat(
                     b_i_j = model.NewBoolVar(f"succ_{oi}_{oj}")
                     succ_vars[oi, oj] = b_i_j
                     arcs.append((node[oi], node[oj], b_i_j))
-                    model.Add(machine_index_vars[oi] == machine_index_vars[oj]).OnlyEnforceIf(b_i_j)
+                    # Same machine on a successor arc, as clauses over the assignment literals (#460):
+                    # an enforced equality of machine-index variables made the peak address space
+                    # follow S = sum_m k_m (k_m - 1) instead of the pair count.
+                    for m in eligible_of[oi]:
+                        if m in eligible_of[oj]:
+                            model.AddBoolOr([b_i_j.Not(), assigned[oi, m].Not(), assigned[oj, m]])
+                        else:
+                            model.AddBoolOr([b_i_j.Not(), assigned[oi, m].Not()])
                     if p.is_machine_dependent_setup():
                         for m in common:
                             s_val = scaled_times[p.get_setup_time(m, fam_i, fam_j)]
@@ -2185,6 +2216,7 @@ def solve_scheduling_cp_sat(
                 opens = [route_vars[oid, m] for oid in node if (oid, m) in route_vars]
                 if len(opens) > 1:
                     model.AddAtMostOne(opens)
+            pre_shrink_extra_variables = len(ops)  # one machine-index variable per operation
 
         # Precedence constraints: op_start[succ] >= op_end[pred]
         for op in ops:
@@ -2290,15 +2322,12 @@ def solve_scheduling_cp_sat(
                     if chosen[o] != m:  # optional interval that is not used: any in-domain value
                         put(job_start_vars[o, m], scaled_release[o])
                         put(job_end_vars[o, m], scaled_release[o] + scaled_durations[o][m])
-                machine_pos_h = {m: k for k, m in enumerate(p.machines)}
                 for o, var in first_vars.items():
                     put(var, 1 if sequences[chosen[o]][0] == o else 0)
                 for o, var in last_vars.items():
                     put(var, 1 if sequences[chosen[o]][-1] == o else 0)
                 for (o, m), var in route_vars.items():
                     put(var, 1 if chosen[o] == m and sequences[m][0] == o else 0)
-                for o, var in machine_index_vars.items():
-                    put(var, machine_pos_h[chosen[o]])
                 follows = {(a, b) for m in p.machines for a, b in zip(sequences[m], sequences[m][1:])}
                 for key, var in succ_vars.items():
                     put(var, 1 if key in follows else 0)
@@ -2338,16 +2367,21 @@ def solve_scheduling_cp_sat(
     if warm_hint_values:
         limit_mib = _address_space_limit_mib()
         size_check = cp_sat_model_size_check(
-            len(model.Proto().variables), p.machine_calendars is not None, num_workers, limit_mib)
+            len(model.Proto().variables) + pre_shrink_extra_variables, p.machine_calendars is not None,
+            num_workers, limit_mib)
+        if pre_shrink_extra_variables:
+            size_check["model_variables"] = len(model.Proto().variables)
+            size_check["pre_shrink_variables"] = len(model.Proto().variables) + pre_shrink_extra_variables
         if size_check["exceeds"] and p.has_multi_operations() and p.has_setup_times():
             # #460: route + setup models get a second, single-worker check. When it fits, CP-SAT runs
-            # with one worker (a second worker adds ~300-400 MiB of address space in this class);
+            # with one worker (a second worker about doubles the peak address space in this class);
             # otherwise the guard keeps returning the validated warm-start plan.
             pairs = shared_machine_pair_count([op.eligible(p.machines) for op in ops])
-            single = cp_sat_route_setup_single_worker_check(pairs, limit_mib)
+            single = cp_sat_route_setup_single_worker_check(pairs, p.machine_calendars is not None, limit_mib)
             # #463: outside the measured region the estimate is not trusted; the plan is returned.
             single["outside_calibrated_region"] = route_setup_calibrated_region(
-                len(ops), len(p.machines), pairs, len(model.Proto().variables), p.machine_calendars is not None)
+                len(ops), len(p.machines), pairs, len(model.Proto().variables), p.machine_calendars is not None,
+                p.is_machine_dependent_setup())
             size_check["route_setup_single_worker"] = single
             if single["outside_calibrated_region"] is None and not single["exceeds"]:
                 size_check["exceeds"] = False

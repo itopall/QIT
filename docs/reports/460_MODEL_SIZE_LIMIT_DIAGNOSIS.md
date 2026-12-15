@@ -13,6 +13,8 @@
 | `fixed_guard_on.jsonl` | 40 | `10beda825fb63175fbd8b9e8bbe5c625031e549db7c4188c685f89d388ca4d87` |
 | `region_guard_on.jsonl` (#463 REWORK) | 60 | `ab4b6b37d10199c80c7e8fc5bbfbe679ac6e41e40ce3ffaeb62de4753bb6cd72` |
 
+**Sonraki iş (m=6 model küçültme):** [`460_M6_MODEL_SHRINK.md`](460_M6_MODEL_SHRINK.md). Rota + hazırlık modelleri küçültüldü ve ikinci kapı yeniden kalibre edildi. Bu belgedeki §3.3 ve §5 katsayıları (320 MiB + 4,5 KiB × S, yalnız m=3 bölgesi) küçültme öncesi modele aittir; güncel değerler o belgededir.
+
 **#463 REWORK (koordinatör incelemesi) sonrası değişenler:**
 - İkinci kapı artık yalnız ölçülen bölgede kabul ediyor (§5).
 - Bölge ölçümü eklendi (§3.5).
@@ -157,7 +159,7 @@ Koşu üretim yolunda, bölge sınırlı kodla yapıldı. Hücreler: m=3, hazır
    - Değişken sayısına dayalı tahmin, 1 iş parçacığında gerçek tepenin 1,2–2,4 katı. m=3 hücrelerinde ~2 kat, takvimli m=6'da ~1,8 kat.
    - Buna karşılık m=6 takvimsiz, 2 iş parçacığı, 1 GiB hücresinde koruma kapatılınca 10 örnekten 7'si `std::bad_alloc` ile çöktü. Bu hücrede korumanın engellemesi doğru.
    - Kötü olan, tahminin büyüklüğü değil biçimi: değişken sayısı makine sayısıyla büyüyen bellek kullanımını yakalamıyor (§3.3).
-2. **1 iş parçacığı 1 GiB altında her hücrede çökmeden koşuyor**: 0/200 çöküş.
+2. **1 iş parçacığı her hücrede çökmeden koşuyor**: 0/200 çöküş (160'ı 1 GiB altında).
    - m=3 tepeleri ≤ 618 MiB, bütçenin (870,4 MiB) rahatça altında.
    - m=6 tepeleri 917–956 MiB. Bu değerler bütçenin üstünde ve 1 GiB'in %90–93'ü kadar. Marj ince.
 3. **Bellek tek engel değil, süre de bir engel.**
