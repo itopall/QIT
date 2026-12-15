@@ -41,7 +41,19 @@ Yerel ek yük (120×8, `solve` + açık `time_limit`): 5 s'de 0,22 s, 25 s'de 0,
 | `execute("decision_compare")`, hazırlık süreli 40×8 (120×8'in ilk 40 işi + 3 aile) | `ExecutionFailure("timeout")`, 30,02 s | başarılı, 25,24 s, kazanan `cp_sat` |
 | `decision/solve` + `auto` (kontrol) | 200, 0,08 s, `classical_heuristic` | 200, 0,14 s, değişmedi |
 
-## Sahip kararı gereken noktalar (öneri; uygulanmadı)
+## Sahip kararı (15 Aralık 2026)
+
+Sahip aşağıdaki beş noktaya [#372 yorumu 7730485146](https://github.com/itopall/QIT/issues/372#issuecomment-7730485146) ile karar verdi. Madde 1 ve 3 #372'nin `feat/372-pilot-http-time-limit-cap` dalında depoya işlendi:
+
+1. **`/v1/solve` açık `cp_sat.time_limit`:** pilot ortamında `QIT_HTTP_SOLVER_MAX_TIME_LIMIT_SECONDS=25` (`deploy/pilot/pilot.env.example`). İstek tavanı yürütme süresinin (30 s) altına iner. `QIT_HTTP_SOLVER_TIMEOUT_SECONDS` artırılmaz.
+2. **Adaptive LNS:** değiştirilmez (#335 mühürlü duvar bütçesi). `decision/solve` + `adaptive_lns` davranışı K4 koşusunda ölçülür.
+3. **S2 ölçütü:** "çözüm p95 ≤ 0,8 × süre sınırı" (`solve_time_limit_s` 20 → 16 s) korunur. Mühürlü planlar açık `time_limit` ile `/v1/solve` kullanır (`K4_PRODUCTION_READINESS_EVIDENCE_PROTOCOL.md` §1).
+4. **Senaryo 12,5 s / tek çözüm 25 s farkı:** pilot için kabul edildi; kullanıcı kılavuzunda belgelendi (`docs/user_guide_tr.md`, güvenlik ve sınırlar).
+5. **5 s pay:** korunur. Sunucuda iki eşzamanlı çözümde K4 koşusunda ölçülür, gerekirse değiştirilir.
+
+Protokol `DRAFT — NOT SEALED` kalır; mühür ve koşu (D15) ayrı onay ister.
+
+## Sahip kararı gereken noktalar (14 Aralık önerisi; kararı yukarıda)
 
 1. **`/v1/solve` açık `cp_sat.time_limit=30`:** İstek tavanı varsayılan olarak yürütme süresine (30 s) eşit. Bu düzeltme açık süreyi değiştirmez, bu yüzden 30 s isteyen istemci tanım gereği 504 alır. Seçenekler: pilot ortamında `QIT_HTTP_SOLVER_MAX_TIME_LIMIT_SECONDS=25` (istek tavanını yürütme süresinin altına çeker, `DEC-0035` ≤ 30 ile uyumlu) ya da `QIT_HTTP_SOLVER_TIMEOUT_SECONDS`'ı 40 s tavanı içinde artırmak (K4 `solver_timeout_s` 30 ile çelişir).
 2. **Adaptive LNS:** Varsayılan duvar bütçesi de 30 s. `decision/solve` + `solver: adaptive_lns` aynı çakışmayı taşıyabilir; bu dalda ölçülmedi ve #335 mührü nedeniyle değiştirilmedi.
