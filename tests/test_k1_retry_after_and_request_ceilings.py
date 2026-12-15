@@ -136,6 +136,17 @@ def test_time_limit_explicit_ceiling_overrides_execution_timeout(monkeypatch):
         assert api._max_request_time_limit() == 30.0
 
 
+def test_pilot_env_time_limit_cap_below_execution_timeout():
+    """#372 sahip kararı (15 Aralık 2026): pilotta istek tavanı 25 sn, yürütme süresi 30 sn kalır."""
+    values = {}
+    for line in (ROOT / "deploy/pilot/pilot.env.example").read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            values[key.strip()] = value.strip()
+    assert float(values["QIT_HTTP_SOLVER_MAX_TIME_LIMIT_SECONDS"]) == 25.0
+    assert float(values["QIT_HTTP_SOLVER_TIMEOUT_SECONDS"]) == 30.0
+
+
 def test_time_limit_at_ceiling_is_accepted():
     api._cp_sat_config({"time_limit": 30})
     api._cp_sat_config({"time_limit": 30.0, "num_workers": 1})
