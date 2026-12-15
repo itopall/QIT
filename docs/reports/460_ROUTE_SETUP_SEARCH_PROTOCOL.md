@@ -2,7 +2,7 @@
 
 - **Issue:** #460 (n=100, hazırlık süreli, iki operasyonlu rotalarda 1 GiB tavanla arama koşmuyor). Kaynak koşu: #430 R4 (ön kayıt PR #457, sonuç PR #458). İlgili kod: PR #463 (tek iş parçacıklı ikinci kapı), PR #472 (model küçültme), PR #477 (#475, çok iş parçacıklı kapı). İlgili: #380 (iş değeri ölçümü). Bu çalışma #380'in **gerçek veri protokolü değildir**.
 - **Tarih:** 2026-12-15
-- **Durum:** `PREREGISTERED / AWAITING_REVIEW`. §0'daki K1–K5 koordinatörün görev tanımından gelir ve proje sahibinin onayını bekler. K6 (çalıştırma) ayrı onay ister. **Koşu yapılmadı.** Bu belge, koşucu, analiz ve testler taslak PR'dadır.
+- **Durum:** `PREREGISTERED / OWNER_APPROVED`. Koordinatör 2. turda `ACCEPT` verdi. Proje sahibi §0'daki K1–K5'i 15 Aralık 2026'da onayladı; K4'te seçenek A seçildi ([onay yorumu](https://github.com/itopall/QIT/pull/479#issuecomment-7733060081)). K6 (çalıştırma) ayrı onay ister ve **bekliyor**. Merge de ayrı onaya bağlıdır. **Koşu yapılmadı.** Bu belge, koşucu, analiz ve testler taslak PR'dadır.
 - **Mühür:** iki katmanlıdır (§10).
   - PR içinde: [`460_ROUTE_SETUP_SEARCH_SEAL.json`](460_ROUTE_SETUP_SEARCH_SEAL.json). Bu belgenin, koşucunun, analizin, üreteçlerin ve içe aktarılan #380 yardımcılarının SHA-256 değerlerini, sınanan çözücü commit'ini ve 160 değerlendirme örneğinin SHA-256 değerlerini tutar.
   - Asıl mühür: bu PR'ın `main`'e merge commit'idir (P6/S5 #335 ve R4 ile aynı kural). Merge'den sonra §0–§9'da hiçbir alan değişmez. Mühür SHA'sı sonuç raporuna yazılır.
@@ -13,15 +13,15 @@
 
 ## 0. Proje sahibinin kararı gereken noktalar
 
-Her madde için bir öneri vardır. Kararlar mühürden sonra değiştirilemez.
+K1–K5 önerildiği gibi onaylandı; K4'te seçenek A seçildi. Kararlar mühürden sonra değiştirilemez.
 
 | # | Karar | Öneri | Durum |
 |---|---|---|---|
-| K1 | Soru ve birincil ölçüt | H1: arama girişi payı (`solution_source == "CP_SAT_SEARCH"`). H2: zamanında teslim oranında iki kuralın iyisine göre fark (`min_tardy_jobs` ile tutarlı; #380 R1–R3 ölçütü). | öneri; sahip onayı bekliyor |
-| K2 | Örnek kümesi | R4'ün geri dönüş hücreleri (n=100, hazırlık, rota=2, m ∈ {3, 6}, takvim yok/var); **tohum `k = 51..90`**, hücre başına 40, toplam 160 örnek | öneri; sahip onayı bekliyor |
-| K3 | Kaynak ve süre | CP-SAT **30 s** (üretim varsayılanı `DEFAULT_CP_SAT_TIME_LIMIT`), **2 iş parçacığı istenir** (R4 ile aynı açık `num_workers`; kapı 1'e indirebilir ve kaydeder), `RLIMIT_AS` **1 GiB**, CP-SAT tohumu varsayılan `20261015` | öneri; sahip onayı bekliyor |
-| K4 | Eşikler | H1: Clopper–Pearson alt sınırı ≥ 0,80 (seçenek A; B ve C ile güç tablosu §5.2'de, gerekçe §1'de). H2: bootstrap alt sınırı > 0. Büyüklük etiketi 5 yüzde puanı. | öneri; sahip onayı bekliyor |
-| K5 | Çoklu karşılaştırma | 4 hipotezlik aile (H1 ve H2, her biri m=3 ve m=6), **Bonferroni** α = 0,05 / 4 | öneri; sahip onayı bekliyor |
+| K1 | Soru ve birincil ölçüt | H1: arama girişi payı (`solution_source == "CP_SAT_SEARCH"`). H2: zamanında teslim oranında iki kuralın iyisine göre fark (`min_tardy_jobs` ile tutarlı; #380 R1–R3 ölçütü). | sahip onayladı (15 Ara 2026, [yorum](https://github.com/itopall/QIT/pull/479#issuecomment-7733060081)) |
+| K2 | Örnek kümesi | R4'ün geri dönüş hücreleri (n=100, hazırlık, rota=2, m ∈ {3, 6}, takvim yok/var); **tohum `k = 51..90`**, hücre başına 40, toplam 160 örnek | sahip onayladı (15 Ara 2026, [yorum](https://github.com/itopall/QIT/pull/479#issuecomment-7733060081)) |
+| K3 | Kaynak ve süre | CP-SAT **30 s** (üretim varsayılanı `DEFAULT_CP_SAT_TIME_LIMIT`), **2 iş parçacığı istenir** (R4 ile aynı açık `num_workers`; kapı 1'e indirebilir ve kaydeder), `RLIMIT_AS` **1 GiB**, CP-SAT tohumu varsayılan `20261015` | sahip onayladı (15 Ara 2026, [yorum](https://github.com/itopall/QIT/pull/479#issuecomment-7733060081)) |
+| K4 | Eşikler | **Seçenek A.** H1: Clopper–Pearson alt sınırı ≥ 0,80 (80 örnekte en az 73; B, C ve güç tablosu §5.2'de, gerekçe §1'de). H2: bootstrap alt sınırı > 0. Büyüklük etiketi 5 yüzde puanı. | sahip onayladı (15 Ara 2026, [yorum](https://github.com/itopall/QIT/pull/479#issuecomment-7733060081)); seçenek A |
+| K5 | Çoklu karşılaştırma | 4 hipotezlik aile (H1 ve H2, her biri m=3 ve m=6), **Bonferroni** α = 0,05 / 4 | sahip onayladı (15 Ara 2026, [yorum](https://github.com/itopall/QIT/pull/479#issuecomment-7733060081)) |
 | K6 | Çalıştırma | Ayrı ve açık onay (§8) | **bekliyor** |
 
 **K3 için değerlendirilen seçenek:** R4'ün 10 s ayarı. Teşhiste (tohum 41–50) 10 s'nin büyük kısmı presolve'a gitti; takvimli m=6'da arama hiç başlamadı (`460_MODEL_SIZE_LIMIT_DIAGNOSIS.md` §3.2, §4). 10 s ile H1 soruyu değil süre sınırını ölçerdi. Üretim varsayılanı 30 s'dir, kapı kalibrasyonu da 30 s ile yapıldı. Bu yüzden 30 s önerilir. Sonuç R4 koşusuyla süre bakımından eşleşmez (§2).
@@ -46,7 +46,7 @@ Bu değişikliklerin ölçümleri yalnız ayar tohumları 41–50'de yapıldı v
 - 0,5 yalnız "çoğunluk" cümlesini taşır. İki örnekten biri hâlâ kural planına dönebileceği için "arama koşuyor" cümlesini taşımaz.
 - Eşik **Clopper–Pearson alt sınırına** uygulanır. İddia böylece aile hata düzeyinde "gerçek pay en az 0,80" olur. Bu belgedeki öteki kararlar da aralık sınırına dayanır (R3 ile aynı).
 - Bunun bedeli güçtür: 80 örnekte X ≥ 73 gerekir ve test fiilen p ≳ 0,90'ı ayırt eder. Gerçek pay 0,80–0,88 arasındaysa H1 büyük olasılıkla `NOT_SUPPORTED` çıkar (güç tablosu §5.2). Bu, tasarımın bilerek kabul ettiği sonuçtur.
-- Seçenekler (A: alt sınır ≥ 0,80; B: nokta tahmin ≥ 0,80; C: alt sınır > 0,5) §5.2'dedir. Seçim sahibin K4 onayıdır. Ayar tohumlarındaki 40/40 sonucu bu belge yazılırken biliniyordu (§7). Gerekçe o sayıya dayanmaz.
+- Seçenekler (A: alt sınır ≥ 0,80; B: nokta tahmin ≥ 0,80; C: alt sınır > 0,5) §5.2'dedir. Sahip K4'te seçenek A'yı seçti (15 Aralık 2026). Ayar tohumlarındaki 40/40 sonucu bu belge yazılırken biliniyordu (§7). Gerekçe o sayıya dayanmaz.
 
 **H2 (doğrulayıcı; aramanın kural planına göre etkisi).** Aynı katmanlarda CP-SAT kolunun zamanında teslim oranı, aynı örnekteki EDD ve SPT'nin iyisinden ortalamada yüksektir.
 - Hipotez katman başına iki tanedir: H2₃ ve H2₆.
@@ -138,11 +138,11 @@ Bu değişikliklerin ölçümleri yalnız ayar tohumları 41–50'de yapıldı v
 - **H1_m:** `X_m = Σ E_i` (katmanda 80 örnek). Kesin (Clopper–Pearson) iki yanlı %98,75 aralık.
   - Alt sınır ≥ 0,80 ise `SUPPORTED`, değilse `NOT_SUPPORTED`.
   - Eşik 80 örnekte X ≥ 73'e karşılık gelir (72/80 → 0,787; 73/80 → 0,803).
-  - **K4 için eşik seçenekleri** (gerekçe §1). Önerilen ve analizde uygulanan seçenek A'dır. Sahip B ya da C'yi seçerse `H1_THRESHOLD`/karar kuralı, bu belge ve mühür merge'den önce değiştirilir.
+  - **K4 için eşik seçenekleri** (gerekçe §1). Sahip seçenek A'yı seçti; analiz A'yı uygular. B ve C yalnız karar kaydı için tabloda kalır.
 
     | Seçenek | Kural | 80 örnekte geçme | Taşıdığı cümle | Bedel |
     |---|---|---|---|---|
-    | **A (öneri)** | Clopper–Pearson %98,75 alt sınırı ≥ 0,80 | X ≥ 73 | Gerçek pay en az 0,80 (aile hata düzeyinde) | Güç düşük: p 0,80–0,88 arasında büyük olasılıkla `NOT_SUPPORTED` |
+    | **A (seçildi)** | Clopper–Pearson %98,75 alt sınırı ≥ 0,80 | X ≥ 73 | Gerçek pay en az 0,80 (aile hata düzeyinde) | Güç düşük: p 0,80–0,88 arasında büyük olasılıkla `NOT_SUPPORTED` |
     | B | Nokta tahmin ≥ 0,80; aralık yalnız raporlanır | X ≥ 64 | Gözlenen pay en az 0,80 | Hata kontrolü yok; p = 0,80'de geçme olasılığı 0,57 |
     | C | Clopper–Pearson %98,75 alt sınırı > 0,5 | X ≥ 52 | Örneklerin çoğunluğu aramaya giriyor | "Arama koşuyor" cümlesini taşımaz |
 
@@ -245,9 +245,10 @@ Bu yorumlar betimleyicidir ve ek bir hipotez sınamaz. 51–90 tohumları hangi 
 
 1. Bu belge, mühür dosyası, koşucu, analiz ve testler taslak PR ile commit'lenir (`Refs #460`).
 2. **Ön koşullar (hepsi sağlanmadan koşu başlamaz):**
-   - Koordinatör incelemesi `ACCEPT`. K1–K5 sahip onayıyla belgeye işlenmiş.
-   - Bu PR `main`'de. Merge commit'i mühürdür.
-   - K6: çalıştırma için ayrı ve açık onay.
+   - [x] Koordinatör incelemesi `ACCEPT` (2. tur, 15 Aralık 2026).
+   - [x] K1–K5 sahip onayıyla belgeye işlenmiş (15 Aralık 2026; K4 = seçenek A).
+   - [ ] Bu PR `main`'de. Merge commit'i mühürdür.
+   - [ ] K6: çalıştırma için ayrı ve açık onay.
    - **Koşucunun değerlendirme ön kontrolleri** (`--preflight-only` ile ayrıca sınanabilir):
      - İzlenen dosyalarda değişiklik yok (`git status --porcelain --untracked-files=no` boş).
      - `--solver-commit` mühürdeki commit'e eşit.
@@ -301,4 +302,5 @@ Bu yorumlar betimleyicidir ve ek bir hipotez sınamaz. 51–90 tohumları hangi 
   - hücreler, tohum aralığı, amaç, süre, iş parçacığı ve tavan.
 - `tests/test_460_route_setup_search.py::test_seal_file_matches_protocol_code_generator_and_instances` dosyanın içerikle eşleştiğini denetler. Bu belgede yapılan her değişiklik mühür dosyasının yeniden üretilmesini gerektirir; aksi hâlde test düşer.
 - **Analiz de mühüre bağlıdır:** analiz mühür commit'inde ya da bu SHA'larla doğrulanmış bir ağaçta koşulur; analiz betiği bunu kendisi denetler (§8 adım 4).
+- **Mühür anındaki karar durumu:** K1–K5 sahip onaylı (K4 = seçenek A), K6 bekliyor (§0, §8).
 - **Asıl mühür** bu PR'ın merge commit'idir. Merge'den sonra yazılacak mühür kaydı (merge SHA'sı, tarih) sonuç raporunda tutulur. Bu belge değiştirilmez.
