@@ -1,0 +1,211 @@
+[  1] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=51 EDD=58 SPT=38 CP_SAT=38 (CP_SAT_SEARCH, -)
+[  2] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=52 EDD=54 SPT=32 CP_SAT=32 (CP_SAT_SEARCH, -)
+[  3] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=53 EDD=56 SPT=34 CP_SAT=34 (CP_SAT_SEARCH, -)
+[  4] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=54 EDD=54 SPT=37 CP_SAT=36 (CP_SAT_SEARCH, -)
+[  5] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=55 EDD=63 SPT=37 CP_SAT=37 (CP_SAT_SEARCH, -)
+[  6] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=56 EDD=59 SPT=40 CP_SAT=39 (CP_SAT_SEARCH, -)
+[  7] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=57 EDD=56 SPT=40 CP_SAT=39 (CP_SAT_SEARCH, -)
+[  8] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=58 EDD=43 SPT=31 CP_SAT=31 (CP_SAT_SEARCH, -)
+[  9] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=59 EDD=61 SPT=37 CP_SAT=37 (CP_SAT_SEARCH, -)
+[ 10] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=60 EDD=51 SPT=34 CP_SAT=33 (CP_SAT_SEARCH, -)
+[ 11] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=61 EDD=56 SPT=37 CP_SAT=34 (CP_SAT_SEARCH, -)
+[ 12] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=62 EDD=59 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[ 13] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=63 EDD=58 SPT=35 CP_SAT=35 (CP_SAT_SEARCH, -)
+[ 14] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=64 EDD=57 SPT=36 CP_SAT=36 (CP_SAT_SEARCH, -)
+[ 15] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=65 EDD=52 SPT=38 CP_SAT=38 (CP_SAT_SEARCH, -)
+[ 16] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=66 EDD=51 SPT=34 CP_SAT=34 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[ 17] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=67 EDD=48 SPT=35 CP_SAT=35 (CP_SAT_SEARCH, -)
+[ 18] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=68 EDD=64 SPT=41 CP_SAT=41 (CP_SAT_SEARCH, -)
+[ 19] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=69 EDD=48 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[ 20] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=70 EDD=55 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[ 21] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=71 EDD=57 SPT=37 CP_SAT=37 (CP_SAT_SEARCH, -)
+[ 22] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=72 EDD=62 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[ 23] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=73 EDD=47 SPT=36 CP_SAT=36 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[ 24] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=74 EDD=58 SPT=36 CP_SAT=36 (CP_SAT_SEARCH, -)
+[ 25] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=75 EDD=60 SPT=46 CP_SAT=46 (CP_SAT_SEARCH, -)
+[ 26] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=76 EDD=58 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[ 27] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=77 EDD=54 SPT=40 CP_SAT=40 (CP_SAT_SEARCH, -)
+[ 28] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=78 EDD=58 SPT=40 CP_SAT=39 (CP_SAT_SEARCH, -)
+[ 29] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=79 EDD=61 SPT=40 CP_SAT=40 (CP_SAT_SEARCH, -)
+[ 30] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=80 EDD=61 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[ 31] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=81 EDD=53 SPT=39 CP_SAT=38 (CP_SAT_SEARCH, -)
+[ 32] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=82 EDD=60 SPT=38 CP_SAT=38 (CP_SAT_SEARCH, -)
+[ 33] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=83 EDD=51 SPT=38 CP_SAT=38 (CP_SAT_SEARCH, -)
+[ 34] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=84 EDD=54 SPT=37 CP_SAT=36 (CP_SAT_SEARCH, -)
+[ 35] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=85 EDD=59 SPT=42 CP_SAT=41 (CP_SAT_SEARCH, -)
+[ 36] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=86 EDD=64 SPT=40 CP_SAT=40 (CP_SAT_SEARCH, -)
+[ 37] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=87 EDD=49 SPT=34 CP_SAT=34 (CP_SAT_SEARCH, -)
+[ 38] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=88 EDD=66 SPT=41 CP_SAT=41 (CP_SAT_SEARCH, -)
+[ 39] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=89 EDD=51 SPT=37 CP_SAT=37 (CP_SAT_SEARCH, -)
+[ 40] n=100|m=3|tf=0.4|setup=1|route=2|cal=0|seed=90 EDD=49 SPT=38 CP_SAT=37 (CP_SAT_SEARCH, -)
+[ 41] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=51 EDD=66 SPT=42 CP_SAT=42 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[ 42] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=52 EDD=69 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[ 43] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=53 EDD=59 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[ 44] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=54 EDD=67 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[ 45] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=55 EDD=72 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[ 46] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=56 EDD=66 SPT=40 CP_SAT=40 (CP_SAT_SEARCH, -)
+[ 47] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=57 EDD=64 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[ 48] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=58 EDD=57 SPT=38 CP_SAT=38 (CP_SAT_SEARCH, -)
+[ 49] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=59 EDD=66 SPT=49 CP_SAT=49 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[ 50] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=60 EDD=64 SPT=37 CP_SAT=37 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[ 51] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=61 EDD=72 SPT=50 CP_SAT=50 (CP_SAT_SEARCH, -)
+[ 52] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=62 EDD=68 SPT=49 CP_SAT=49 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[ 53] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=63 EDD=59 SPT=40 CP_SAT=40 (CP_SAT_SEARCH, -)
+[ 54] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=64 EDD=61 SPT=43 CP_SAT=42 (CP_SAT_SEARCH, -)
+[ 55] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=65 EDD=62 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[ 56] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=66 EDD=63 SPT=40 CP_SAT=40 (CP_SAT_SEARCH, -)
+[ 57] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=67 EDD=57 SPT=40 CP_SAT=40 (CP_SAT_SEARCH, -)
+[ 58] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=68 EDD=75 SPT=45 CP_SAT=45 (CP_SAT_SEARCH, -)
+[ 59] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=69 EDD=64 SPT=44 CP_SAT=43 (CP_SAT_SEARCH, -)
+[ 60] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=70 EDD=62 SPT=46 CP_SAT=46 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[ 61] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=71 EDD=67 SPT=41 CP_SAT=40 (CP_SAT_SEARCH, -)
+[ 62] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=72 EDD=67 SPT=48 CP_SAT=48 (CP_SAT_SEARCH, -)
+[ 63] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=73 EDD=58 SPT=46 CP_SAT=46 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[ 64] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=74 EDD=64 SPT=43 CP_SAT=43 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[ 65] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=75 EDD=63 SPT=47 CP_SAT=47 (CP_SAT_SEARCH, -)
+[ 66] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=76 EDD=69 SPT=46 CP_SAT=45 (CP_SAT_SEARCH, -)
+[ 67] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=77 EDD=61 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[ 68] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=78 EDD=65 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[ 69] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=79 EDD=67 SPT=44 CP_SAT=43 (CP_SAT_SEARCH, -)
+[ 70] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=80 EDD=69 SPT=46 CP_SAT=46 (CP_SAT_SEARCH, -)
+[ 71] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=81 EDD=66 SPT=45 CP_SAT=45 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[ 72] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=82 EDD=68 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[ 73] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=83 EDD=59 SPT=38 CP_SAT=38 (CP_SAT_SEARCH, -)
+[ 74] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=84 EDD=59 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[ 75] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=85 EDD=66 SPT=49 CP_SAT=49 (CP_SAT_SEARCH, -)
+[ 76] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=86 EDD=68 SPT=44 CP_SAT=43 (CP_SAT_SEARCH, -)
+[ 77] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=87 EDD=57 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[ 78] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=88 EDD=76 SPT=44 CP_SAT=44 (CP_SAT_SEARCH, -)
+[ 79] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=89 EDD=62 SPT=41 CP_SAT=41 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[ 80] n=100|m=3|tf=0.4|setup=1|route=2|cal=1|seed=90 EDD=59 SPT=42 CP_SAT=42 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[ 81] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=51 EDD=49 SPT=40 CP_SAT=39 (CP_SAT_SEARCH, -)
+[ 82] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=52 EDD=58 SPT=38 CP_SAT=38 (CP_SAT_SEARCH, -)
+[ 83] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=53 EDD=57 SPT=37 CP_SAT=37 (CP_SAT_SEARCH, -)
+[ 84] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=54 EDD=60 SPT=38 CP_SAT=38 (CP_SAT_SEARCH, -)
+[ 85] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=55 EDD=52 SPT=33 CP_SAT=33 (CP_SAT_SEARCH, -)
+[ 86] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=56 EDD=54 SPT=37 CP_SAT=36 (CP_SAT_SEARCH, -)
+[ 87] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=57 EDD=53 SPT=31 CP_SAT=31 (CP_SAT_SEARCH, -)
+[ 88] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=58 EDD=53 SPT=33 CP_SAT=33 (CP_SAT_SEARCH, -)
+[ 89] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=59 EDD=50 SPT=38 CP_SAT=38 (CP_SAT_SEARCH, -)
+[ 90] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=60 EDD=58 SPT=38 CP_SAT=38 (CP_SAT_SEARCH, -)
+[ 91] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=61 EDD=56 SPT=33 CP_SAT=33 (CP_SAT_SEARCH, -)
+[ 92] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=62 EDD=51 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[ 93] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=63 EDD=48 SPT=35 CP_SAT=35 (CP_SAT_SEARCH, -)
+[ 94] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=64 EDD=53 SPT=37 CP_SAT=37 (CP_SAT_SEARCH, -)
+[ 95] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=65 EDD=58 SPT=36 CP_SAT=36 (CP_SAT_SEARCH, -)
+[ 96] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=66 EDD=55 SPT=37 CP_SAT=37 (CP_SAT_SEARCH, -)
+[ 97] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=67 EDD=54 SPT=37 CP_SAT=37 (CP_SAT_SEARCH, -)
+[ 98] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=68 EDD=53 SPT=37 CP_SAT=37 (CP_SAT_SEARCH, -)
+[ 99] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=69 EDD=53 SPT=42 CP_SAT=42 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[100] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=70 EDD=59 SPT=41 CP_SAT=41 (CP_SAT_SEARCH, -)
+[101] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=71 EDD=62 SPT=36 CP_SAT=36 (CP_SAT_SEARCH, -)
+[102] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=72 EDD=56 SPT=37 CP_SAT=37 (CP_SAT_SEARCH, -)
+[103] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=73 EDD=55 SPT=35 CP_SAT=35 (CP_SAT_SEARCH, -)
+[104] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=74 EDD=59 SPT=36 CP_SAT=36 (CP_SAT_SEARCH, -)
+[105] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=75 EDD=53 SPT=35 CP_SAT=34 (CP_SAT_SEARCH, -)
+[106] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=76 EDD=52 SPT=42 CP_SAT=41 (CP_SAT_SEARCH, -)
+[107] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=77 EDD=54 SPT=37 CP_SAT=37 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[108] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=78 EDD=57 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[109] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=79 EDD=59 SPT=36 CP_SAT=36 (CP_SAT_SEARCH, -)
+[110] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=80 EDD=57 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[111] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=81 EDD=56 SPT=42 CP_SAT=41 (CP_SAT_SEARCH, -)
+[112] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=82 EDD=57 SPT=41 CP_SAT=41 (CP_SAT_SEARCH, -)
+[113] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=83 EDD=53 SPT=37 CP_SAT=37 (CP_SAT_SEARCH, -)
+[114] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=84 EDD=56 SPT=38 CP_SAT=38 (CP_SAT_SEARCH, -)
+[115] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=85 EDD=54 SPT=36 CP_SAT=36 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[116] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=86 EDD=57 SPT=40 CP_SAT=40 (CP_SAT_SEARCH, -)
+[117] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=87 EDD=53 SPT=34 CP_SAT=34 (CP_SAT_SEARCH, -)
+[118] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=88 EDD=61 SPT=38 CP_SAT=38 (CP_SAT_SEARCH, -)
+[119] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=89 EDD=62 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[120] n=100|m=6|tf=0.4|setup=1|route=2|cal=0|seed=90 EDD=54 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[121] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=51 EDD=59 SPT=40 CP_SAT=40 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[122] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=52 EDD=62 SPT=41 CP_SAT=41 (CP_SAT_SEARCH, -)
+[123] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=53 EDD=59 SPT=41 CP_SAT=41 (CP_SAT_SEARCH, -)
+[124] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=54 EDD=63 SPT=44 CP_SAT=44 (CP_SAT_SEARCH, -)
+[125] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=55 EDD=59 SPT=34 CP_SAT=34 (CP_SAT_SEARCH, -)
+[126] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=56 EDD=59 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[127] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=57 EDD=60 SPT=34 CP_SAT=34 (CP_SAT_SEARCH, -)
+[128] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=58 EDD=61 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[129] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=59 EDD=59 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[130] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=60 EDD=64 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[131] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=61 EDD=62 SPT=41 CP_SAT=41 (CP_SAT_SEARCH, -)
+[132] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=62 EDD=65 SPT=44 CP_SAT=44 (CP_SAT_SEARCH, -)
+[133] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=63 EDD=63 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[134] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=64 EDD=60 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[135] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=65 EDD=62 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[136] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=66 EDD=62 SPT=41 CP_SAT=41 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[137] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=67 EDD=60 SPT=41 CP_SAT=41 (CP_SAT_SEARCH, -)
+[138] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=68 EDD=57 SPT=39 CP_SAT=39 (CP_SAT_SEARCH, -)
+[139] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=69 EDD=63 SPT=49 CP_SAT=49 (WARM_START_PLAN, MODEL_SIZE_LIMIT)
+[140] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=70 EDD=65 SPT=45 CP_SAT=45 (CP_SAT_SEARCH, -)
+[141] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=71 EDD=71 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[142] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=72 EDD=61 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[143] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=73 EDD=63 SPT=36 CP_SAT=36 (CP_SAT_SEARCH, -)
+[144] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=74 EDD=65 SPT=40 CP_SAT=40 (CP_SAT_SEARCH, -)
+[145] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=75 EDD=64 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[146] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=76 EDD=62 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[147] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=77 EDD=65 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[148] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=78 EDD=65 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[149] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=79 EDD=65 SPT=41 CP_SAT=41 (CP_SAT_SEARCH, -)
+[150] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=80 EDD=63 SPT=44 CP_SAT=44 (CP_SAT_SEARCH, -)
+[151] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=81 EDD=61 SPT=42 CP_SAT=42 (CP_SAT_SEARCH, -)
+[152] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=82 EDD=68 SPT=50 CP_SAT=50 (CP_SAT_SEARCH, -)
+[153] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=83 EDD=60 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[154] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=84 EDD=66 SPT=47 CP_SAT=47 (CP_SAT_SEARCH, -)
+[155] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=85 EDD=63 SPT=49 CP_SAT=49 (CP_SAT_SEARCH, -)
+[156] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=86 EDD=63 SPT=41 CP_SAT=41 (CP_SAT_SEARCH, -)
+[157] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=87 EDD=64 SPT=41 CP_SAT=41 (CP_SAT_SEARCH, -)
+[158] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=88 EDD=62 SPT=43 CP_SAT=43 (CP_SAT_SEARCH, -)
+[159] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=89 EDD=68 SPT=40 CP_SAT=40 (CP_SAT_SEARCH, -)
+[160] n=100|m=6|tf=0.4|setup=1|route=2|cal=1|seed=90 EDD=62 SPT=41 CP_SAT=41 (CP_SAT_SEARCH, -)
+{
+ "arms": [
+  "EDD",
+  "SPT",
+  "CP_SAT"
+ ],
+ "bench_lock": "/home/vest/.cache/qit-bench.lock",
+ "bench_lock_held_at_start": true,
+ "counts_this_invocation": {
+  "run": 160,
+  "skipped_already_done": 0
+ },
+ "cp_sat_time_limit": 30.0,
+ "cp_sat_workers_requested": 2,
+ "cpu_count": 20,
+ "cpu_model": "13th Gen Intel(R) Core(TM) i7-13650HX",
+ "elapsed_seconds": 4704.2,
+ "finished_utc": "2026-12-15T12:57:24+00:00",
+ "generator_version": "qit-430-r4-v1",
+ "git_head": "9e8bbf60f5378aa9e98ed507a036a7495a930110",
+ "issue": 460,
+ "kernel": "6.8.0-149-generic",
+ "loadavg_at_start": [
+  4.72314453125,
+  4.1103515625,
+  6.69287109375
+ ],
+ "objective": "min_tardy_jobs",
+ "ortools": "9.15.6755",
+ "planned_instances": 160,
+ "preflight": "PASSED",
+ "python": "3.10.12",
+ "recorded_instances": 160,
+ "rlimit_as_bytes": 1073741824,
+ "run": "460-route-setup-search",
+ "seal_file_sha256": "12932b388ce99b0daab25e5b7a67a121f5f931db5d1fa3fcdcebe55d6a8d971a",
+ "seed_set": "evaluation",
+ "seeds": [
+  51,
+  90
+ ],
+ "solver_commit": "4d060e5da57ec687df8799a79118248385d6e24e",
+ "solver_file_sha256": {
+  "qit_solver/constants.py": "4ab852aa18afc0489b255480b36ecaaacb21f0091f26cbd13c34c40f87b27c18",
+  "qit_solver/dispatching.py": "dcc8fd708d58d19924b974acd30b6d8e2c67a859f984650b941aaf935a522c3b",
+  "qit_solver/scheduling.py": "8d6004a306d39139aa95ed4f93ff22165186edcb9ef474b398d547103f71d274"
+ },
+ "solver_identity_check": "PASSED",
+ "started_utc": "2026-12-15T11:39:00+00:00",
+ "tracked_tree_clean": true
+}

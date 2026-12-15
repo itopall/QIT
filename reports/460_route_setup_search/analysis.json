@@ -1,0 +1,418 @@
+{
+ "coverage": {
+  "missing": [],
+  "planned": 160,
+  "recorded": 160,
+  "unexpected": []
+ },
+ "descriptive_by_cell": {
+  "n=100|m=3|tf=0.4|setup=1|route=2|cal=0": {
+   "fallback_reason": {
+    "-": 38,
+    "MODEL_SIZE_LIMIT": 2
+   },
+   "gain_given_search": {
+    "ci95": [
+     0.0013157894736842118,
+     0.005263157894736847
+    ],
+    "mean": 0.0031578947368421082,
+    "n": 38
+   },
+   "gain_vs_EDD": {
+    "ci95": [
+     0.1705,
+     0.19649999999999998
+    ],
+    "mean": 0.18375,
+    "n": 40
+   },
+   "gain_vs_SPT": {
+    "ci95": [
+     0.0012500000000000011,
+     0.0050000000000000044
+    ],
+    "mean": 0.0030000000000000027,
+    "n": 40
+   },
+   "guard_estimate_to_vm_peak_given_search": {
+    "instances": 38,
+    "median": 1.2342590614764584,
+    "min": 1.2177567425714313
+   },
+   "improved_given_search": 10,
+   "instances": 40,
+   "loadavg_1m_before": {
+    "max": 6.68359375,
+    "median": 2.594970703125,
+    "min": 1.51708984375
+   },
+   "max_vm_peak_mib": 424.22265625,
+   "mean_cp_sat_seconds": 30.065102573980404,
+   "mean_on_time": {
+    "CP_SAT": 0.6250000000000001,
+    "EDD": 0.44125000000000003,
+    "SPT": 0.6220000000000001
+   },
+   "outside_calibrated_region": {
+    "-": 38,
+    "SHARED_MACHINE_PAIRS": 2
+   },
+   "proven_optimal": 0,
+   "solution_source": {
+    "CP_SAT_SEARCH": 38,
+    "WARM_START_PLAN": 2
+   },
+   "solver_status": {
+    "FEASIBLE": 40
+   },
+   "tie_breaker_status": {
+    "NOT_RUN_NO_CP_SAT_SOLUTION": 2,
+    "NOT_RUN_TIME_LIMIT": 38
+   },
+   "worker_downgrade": 38
+  },
+  "n=100|m=3|tf=0.4|setup=1|route=2|cal=1": {
+   "fallback_reason": {
+    "-": 30,
+    "MODEL_SIZE_LIMIT": 10
+   },
+   "gain_given_search": {
+    "ci95": [
+     0.0006666666666666636,
+     0.0033333333333333288
+    ],
+    "mean": 0.0019999999999999905,
+    "n": 30
+   },
+   "gain_vs_EDD": {
+    "ci95": [
+     0.20299999999999993,
+     0.22975000000000004
+    ],
+    "mean": 0.21599999999999997,
+    "n": 40
+   },
+   "gain_vs_SPT": {
+    "ci95": [
+     0.0004999999999999976,
+     0.002749999999999986
+    ],
+    "mean": 0.001499999999999993,
+    "n": 40
+   },
+   "guard_estimate_to_vm_peak_given_search": {
+    "instances": 30,
+    "median": 1.1114668388152493,
+    "min": 1.086896225981881
+   },
+   "improved_given_search": 6,
+   "instances": 40,
+   "loadavg_1m_before": {
+    "max": 5.5322265625,
+    "median": 1.656005859375,
+    "min": 1.08740234375
+   },
+   "max_vm_peak_mib": 595.82421875,
+   "mean_cp_sat_seconds": 25.277885848174627,
+   "mean_on_time": {
+    "CP_SAT": 0.5702499999999999,
+    "EDD": 0.35425000000000006,
+    "SPT": 0.5687499999999999
+   },
+   "outside_calibrated_region": {
+    "-": 30,
+    "SHARED_MACHINE_PAIRS": 3,
+    "VARIABLE_COUNT": 7
+   },
+   "proven_optimal": 0,
+   "solution_source": {
+    "CP_SAT_SEARCH": 30,
+    "WARM_START_PLAN": 10
+   },
+   "solver_status": {
+    "FEASIBLE": 40
+   },
+   "tie_breaker_status": {
+    "NOT_RUN_NO_CP_SAT_SOLUTION": 10,
+    "NOT_RUN_TIME_LIMIT": 30
+   },
+   "worker_downgrade": 30
+  },
+  "n=100|m=6|tf=0.4|setup=1|route=2|cal=0": {
+   "fallback_reason": {
+    "-": 37,
+    "MODEL_SIZE_LIMIT": 3
+   },
+   "gain_given_search": {
+    "ci95": [
+     0.0002702702702702705,
+     0.0024324324324324345
+    ],
+    "mean": 0.0013513513513513525,
+    "n": 37
+   },
+   "gain_vs_EDD": {
+    "ci95": [
+     0.16825000000000007,
+     0.192
+    ],
+    "mean": 0.18000000000000005,
+    "n": 40
+   },
+   "gain_vs_SPT": {
+    "ci95": [
+     0.0002500000000000002,
+     0.002250000000000002
+    ],
+    "mean": 0.0012500000000000011,
+    "n": 40
+   },
+   "guard_estimate_to_vm_peak_given_search": {
+    "instances": 37,
+    "median": 1.0867156503461768,
+    "min": 1.0781804163454125
+   },
+   "improved_given_search": 5,
+   "instances": 40,
+   "loadavg_1m_before": {
+    "max": 8.0078125,
+    "median": 2.483642578125,
+    "min": 1.1787109375
+   },
+   "max_vm_peak_mib": 651.69921875,
+   "mean_cp_sat_seconds": 29.960573901823956,
+   "mean_on_time": {
+    "CP_SAT": 0.6272500000000002,
+    "EDD": 0.44725000000000004,
+    "SPT": 0.6260000000000001
+   },
+   "outside_calibrated_region": {
+    "-": 37,
+    "VARIABLE_COUNT": 3
+   },
+   "proven_optimal": 0,
+   "solution_source": {
+    "CP_SAT_SEARCH": 37,
+    "WARM_START_PLAN": 3
+   },
+   "solver_status": {
+    "FEASIBLE": 40
+   },
+   "tie_breaker_status": {
+    "NOT_RUN_NO_CP_SAT_SOLUTION": 3,
+    "NOT_RUN_TIME_LIMIT": 37
+   },
+   "worker_downgrade": 37
+  },
+  "n=100|m=6|tf=0.4|setup=1|route=2|cal=1": {
+   "fallback_reason": {
+    "-": 37,
+    "MODEL_SIZE_LIMIT": 3
+   },
+   "gain_given_search": {
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "mean": 0.0,
+    "n": 37
+   },
+   "gain_vs_EDD": {
+    "ci95": [
+     0.19550000000000003,
+     0.21549999999999997
+    ],
+    "mean": 0.20525,
+    "n": 40
+   },
+   "gain_vs_SPT": {
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "mean": 0.0,
+    "n": 40
+   },
+   "guard_estimate_to_vm_peak_given_search": {
+    "instances": 37,
+    "median": 1.070802490894137,
+    "min": 1.0495603331396475
+   },
+   "improved_given_search": 0,
+   "instances": 40,
+   "loadavg_1m_before": {
+    "max": 10.93896484375,
+    "median": 5.458984375,
+    "min": 2.11962890625
+   },
+   "max_vm_peak_mib": 807.3359375,
+   "mean_cp_sat_seconds": 31.72976950584707,
+   "mean_on_time": {
+    "CP_SAT": 0.5790000000000001,
+    "EDD": 0.3737499999999999,
+    "SPT": 0.5790000000000001
+   },
+   "outside_calibrated_region": {
+    "-": 37,
+    "VARIABLE_COUNT": 3
+   },
+   "proven_optimal": 0,
+   "solution_source": {
+    "CP_SAT_SEARCH": 37,
+    "WARM_START_PLAN": 3
+   },
+   "solver_status": {
+    "FEASIBLE": 40
+   },
+   "tie_breaker_status": {
+    "NOT_RUN_NO_CP_SAT_SOLUTION": 3,
+    "NOT_RUN_TIME_LIMIT": 37
+   },
+   "worker_downgrade": 37
+  }
+ },
+ "descriptive_overall": {
+  "fallback_reason": {
+   "-": 142,
+   "MODEL_SIZE_LIMIT": 18
+  },
+  "gain_given_search": {
+   "ci95": [
+    0.000985915492957745,
+    0.00232394366197183
+   ],
+   "mean": 0.001619718309859154,
+   "n": 142
+  },
+  "gain_vs_EDD": {
+   "ci95": [
+    0.19012500000000015,
+    0.20231250000000012
+   ],
+   "mean": 0.1962500000000001,
+   "n": 160
+  },
+  "gain_vs_SPT": {
+   "ci95": [
+    0.0008749999999999994,
+    0.0020624999999999997
+   ],
+   "mean": 0.001437499999999999,
+   "n": 160
+  },
+  "guard_estimate_to_vm_peak_given_search": {
+   "instances": 142,
+   "median": 1.0925362685473363,
+   "min": 1.0495603331396475
+  },
+  "improved_given_search": 21,
+  "instances": 160,
+  "loadavg_1m_before": {
+   "max": 10.93896484375,
+   "median": 3.11962890625,
+   "min": 1.08740234375
+  },
+  "max_vm_peak_mib": 807.3359375,
+  "mean_cp_sat_seconds": 29.258332957456513,
+  "mean_on_time": {
+   "CP_SAT": 0.6003749999999995,
+   "EDD": 0.40412499999999973,
+   "SPT": 0.5989374999999997
+  },
+  "outside_calibrated_region": {
+   "-": 142,
+   "SHARED_MACHINE_PAIRS": 5,
+   "VARIABLE_COUNT": 13
+  },
+  "proven_optimal": 0,
+  "solution_source": {
+   "CP_SAT_SEARCH": 142,
+   "WARM_START_PLAN": 18
+  },
+  "solver_status": {
+   "FEASIBLE": 160
+  },
+  "tie_breaker_status": {
+   "NOT_RUN_NO_CP_SAT_SOLUTION": 18,
+   "NOT_RUN_TIME_LIMIT": 142
+  },
+  "worker_downgrade": 142
+ },
+ "family": {
+  "alpha": 0.05,
+  "alpha_each": 0.0125,
+  "correction": "Bonferroni",
+  "size": 4
+ },
+ "h1": {
+  "m=3": {
+   "ci_98_75": [
+    0.7249000896921656,
+    0.9338447230108213
+   ],
+   "instances": 80,
+   "m": 3,
+   "recorded": 80,
+   "searched": 68,
+   "share": 0.85,
+   "threshold": 0.8,
+   "verdict": "NOT_SUPPORTED"
+  },
+  "m=6": {
+   "ci_98_75": [
+    0.8194920285789427,
+    0.9794120284369494
+   ],
+   "instances": 80,
+   "m": 6,
+   "recorded": 80,
+   "searched": 74,
+   "share": 0.925,
+   "threshold": 0.8,
+   "verdict": "SUPPORTED"
+  }
+ },
+ "h2": {
+  "m=3": {
+   "ci_98_75": [
+    0.0009999999999999996,
+    0.0037499999999999977
+   ],
+   "excluded": [],
+   "improved": 16,
+   "instances": 80,
+   "m": 3,
+   "mean": 0.0022499999999999977,
+   "size_label": "positive but below the 5-point practical threshold",
+   "verdict": "SUPPORTED",
+   "worse": 0
+  },
+  "m=6": {
+   "ci_98_75": [
+    0.0001250000000000001,
+    0.0013750000000000012
+   ],
+   "excluded": [],
+   "improved": 5,
+   "instances": 80,
+   "m": 6,
+   "mean": 0.0006250000000000006,
+   "size_label": "positive but below the 5-point practical threshold",
+   "verdict": "SUPPORTED",
+   "worse": 0
+  }
+ },
+ "results_sha256": "f6cc735640ce4857f4f9a2f1798cb7543c81d81a02179338f522f30e62125dcc",
+ "run": "460-route-setup-search",
+ "seal_check": {
+  "differing": [],
+  "status": "MATCH"
+ },
+ "structural_checks": {
+  "cp_sat_failed": [],
+  "cp_sat_worse_than_better_rule": [],
+  "instance_sha256_mismatch": [],
+  "warm_start_not_applied_or_incomplete": []
+ }
+}
