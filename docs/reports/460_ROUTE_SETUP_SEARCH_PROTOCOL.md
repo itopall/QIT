@@ -4,7 +4,7 @@
 - **Tarih:** 2026-12-15
 - **Durum:** `PREREGISTERED / AWAITING_REVIEW`. §0'daki K1–K5 koordinatörün görev tanımından gelir ve proje sahibinin onayını bekler. K6 (çalıştırma) ayrı onay ister. **Koşu yapılmadı.** Bu belge, koşucu, analiz ve testler taslak PR'dadır.
 - **Mühür:** iki katmanlıdır (§10).
-  - PR içinde: [`460_ROUTE_SETUP_SEARCH_SEAL.json`](460_ROUTE_SETUP_SEARCH_SEAL.json). Bu belgenin, koşucunun, analizin ve üreteçlerin SHA-256 değerlerini, sınanan çözücü commit'ini ve 160 değerlendirme örneğinin SHA-256 değerlerini tutar.
+  - PR içinde: [`460_ROUTE_SETUP_SEARCH_SEAL.json`](460_ROUTE_SETUP_SEARCH_SEAL.json). Bu belgenin, koşucunun, analizin, üreteçlerin ve içe aktarılan #380 yardımcılarının SHA-256 değerlerini, sınanan çözücü commit'ini ve 160 değerlendirme örneğinin SHA-256 değerlerini tutar.
   - Asıl mühür: bu PR'ın `main`'e merge commit'idir (P6/S5 #335 ve R4 ile aynı kural). Merge'den sonra §0–§9'da hiçbir alan değişmez. Mühür SHA'sı sonuç raporuna yazılır.
 - **Sınanacak çözücü:** `origin/main` `4d060e5da57ec687df8799a79118248385d6e24e` (PR #478 merge'ü). #463, #472 ve #477 bu commit'te birleşiktir. Koşulan `qit_solver/` dizini bu commit'tekiyle bayt bayt aynı olmalıdır (§8). Dosya SHA-256'ları mühür dosyasındadır.
 - **Yürütücü:** Claude (yürütücü oturum). İnceleme koordinatör oturumunda; onay ve merge proje sahibindedir.
@@ -20,7 +20,7 @@ Her madde için bir öneri vardır. Kararlar mühürden sonra değiştirilemez.
 | K1 | Soru ve birincil ölçüt | H1: arama girişi payı (`solution_source == "CP_SAT_SEARCH"`). H2: zamanında teslim oranında iki kuralın iyisine göre fark (`min_tardy_jobs` ile tutarlı; #380 R1–R3 ölçütü). | öneri; sahip onayı bekliyor |
 | K2 | Örnek kümesi | R4'ün geri dönüş hücreleri (n=100, hazırlık, rota=2, m ∈ {3, 6}, takvim yok/var); **tohum `k = 51..90`**, hücre başına 40, toplam 160 örnek | öneri; sahip onayı bekliyor |
 | K3 | Kaynak ve süre | CP-SAT **30 s** (üretim varsayılanı `DEFAULT_CP_SAT_TIME_LIMIT`), **2 iş parçacığı istenir** (R4 ile aynı açık `num_workers`; kapı 1'e indirebilir ve kaydeder), `RLIMIT_AS` **1 GiB**, CP-SAT tohumu varsayılan `20261015` | öneri; sahip onayı bekliyor |
-| K4 | Eşikler | H1: Clopper–Pearson alt sınırı ≥ 0,80. H2: bootstrap alt sınırı > 0. Büyüklük etiketi 5 yüzde puanı. | öneri; sahip onayı bekliyor |
+| K4 | Eşikler | H1: Clopper–Pearson alt sınırı ≥ 0,80 (seçenek A; B ve C ile güç tablosu §5.2'de, gerekçe §1'de). H2: bootstrap alt sınırı > 0. Büyüklük etiketi 5 yüzde puanı. | öneri; sahip onayı bekliyor |
 | K5 | Çoklu karşılaştırma | 4 hipotezlik aile (H1 ve H2, her biri m=3 ve m=6), **Bonferroni** α = 0,05 / 4 | öneri; sahip onayı bekliyor |
 | K6 | Çalıştırma | Ayrı ve açık onay (§8) | **bekliyor** |
 
@@ -40,12 +40,20 @@ Bu değişikliklerin ölçümleri yalnız ayar tohumları 41–50'de yapıldı v
 - Geri dönüş planı (`WARM_START_PLAN`; nedeni ne olursa olsun) ve kol başarısızlığı olay **değildir**.
 - Hipotez katman başına iki tanedir: H1₃ (m=3, 80 örnek) ve H1₆ (m=6, 80 örnek).
 
+**"Büyük çoğunluk" neden 0,80 (K4).** Bu gerekçe kullanım sorusundan gelir, ayar sonuçlarından gelmez.
+- #460'ın kusuru "bu hücre sınıfında arama koşmuyor" idi. Giderildi diyebilmek için, n=100, rota + hazırlık problemi gönderen bir kullanıcının aramayı bu sınıfın olağan davranışı olarak görebilmesi gerekir.
+- Plana dönüş beş örnekte birden seyrekse istisna sayılır, daha sıksa sınıfın olağan davranışıdır. 0,80 bu sınırdır.
+- 0,5 yalnız "çoğunluk" cümlesini taşır. İki örnekten biri hâlâ kural planına dönebileceği için "arama koşuyor" cümlesini taşımaz.
+- Eşik **Clopper–Pearson alt sınırına** uygulanır. İddia böylece aile hata düzeyinde "gerçek pay en az 0,80" olur. Bu belgedeki öteki kararlar da aralık sınırına dayanır (R3 ile aynı).
+- Bunun bedeli güçtür: 80 örnekte X ≥ 73 gerekir ve test fiilen p ≳ 0,90'ı ayırt eder. Gerçek pay 0,80–0,88 arasındaysa H1 büyük olasılıkla `NOT_SUPPORTED` çıkar (güç tablosu §5.2). Bu, tasarımın bilerek kabul ettiği sonuçtur.
+- Seçenekler (A: alt sınır ≥ 0,80; B: nokta tahmin ≥ 0,80; C: alt sınır > 0,5) §5.2'dedir. Seçim sahibin K4 onayıdır. Ayar tohumlarındaki 40/40 sonucu bu belge yazılırken biliniyordu (§7). Gerekçe o sayıya dayanmaz.
+
 **H2 (doğrulayıcı; aramanın kural planına göre etkisi).** Aynı katmanlarda CP-SAT kolunun zamanında teslim oranı, aynı örnekteki EDD ve SPT'nin iyisinden ortalamada yüksektir.
 - Hipotez katman başına iki tanedir: H2₃ ve H2₆.
 - Fark, aramaya giren ve girmeyen **bütün** örnekler üzerinden alınır (niyet-tedavi). Geri dönüş örneğinde fark 0'dır.
 
 **Çürütme:**
-- H1_m: Clopper–Pearson aralığının alt sınırı 0,80'in altındaysa desteklenmez. 80 örnekte bu, 73'ten az arama demektir (§5.2).
+- H1_m: Clopper–Pearson aralığının alt sınırı 0,80'in altındaysa desteklenmez. 80 örnekte bu, 73'ten az arama demektir (§5.2). `NOT_SUPPORTED` sonucunun yorumu, geri dönüş nedenine göre §5.5'te önceden sabittir.
 - H2_m: bootstrap aralığının alt sınırı 0'dan büyük değilse desteklenmez.
 
 **İddia tipi:** sentetik örneklerde algoritma ve koruma davranışı. Süre ve bellek ölçümleri bu donanıma bağlıdır ve betimleyicidir.
@@ -62,7 +70,7 @@ Bu değişikliklerin ölçümleri yalnız ayar tohumları 41–50'de yapıldı v
 
 **İddia tavanı — izin verilen en güçlü cümleler:**
 
-- H1: "R4 üreteciyle üretilen n=100, hazırlık süreli, iki operasyonlu rotalı 80 sentetik örnekte (m = …, açık döngü, ön kayıtlı), 30 s ve 1 GiB tavanla sıcak başlangıçlı CP-SAT `min_tardy_jobs` örneklerin %X'inde kendi aramasının çözümünü döndürdü (%98,75 GA [a, b])."
+- H1: "R4 üreteciyle üretilen n=100, hazırlık süreli, iki operasyonlu rotalı 80 sentetik örnekte (m = …, açık döngü, ön kayıtlı), 30 s ve 1 GiB tavanla sıcak başlangıçlı CP-SAT `min_tardy_jobs` örneklerin %X'inde kendi aramasının çözümünü döndürdü (%98,75 GA [a, b]). 2 iş parçacığı istendi; kapı Y örnekte 1'e indirdi."
 - H2: "Aynı örneklerde CP-SAT, EDD ve SPT'nin iyisine göre zamanında teslim oranını ortalama X yüzde puanı artırdı (%98,75 GA [a, b])." Etiket: alt sınır ≥ 5 puan ise "pratik eşiğin üstünde", değilse "pozitif ama 5 puanlık pratik eşiğin altında".
 
 **İzin verilmeyen cümleler:**
@@ -86,11 +94,12 @@ Bu değişikliklerin ölçümleri yalnız ayar tohumları 41–50'de yapıldı v
   - 1–40: R1–R4 değerlendirme tohumları.
   - 41–50: #460/#463/#472/#475/#477 ayar tohumları. Kapı katsayıları ve bölge sınırları bunlardan kalibre edildi.
   - Koşucu bu tohumları değerlendirme koşusunda reddeder.
+- **51–90 bu koşuyla harcanır.** Sonuç ne olursa olsun bu tohumlar kapı katsayılarının ya da bölge sınırlarının yeniden kalibrasyonunda **kullanılmaz**. Bölge genişletmesi ya da yeniden kalibrasyon yeni ayar tohumları ister. Ardından gelen doğrulama da tohumları ≥ 91 olan yeni bir ön kayıt ister.
 - **Geliştirme verisi:** yalnız 41–50 (duman koşuları için, `--seeds development`). Sayılmaz.
 - **Dondurulmuş örnekler:** 160 örneğin SHA-256 değerleri mühür dosyasındadır. Örnekler yalnız özetlenmek için üretildi; **hiçbiri çözülmedi**, özellikleri (S, değişken sayısı, bölge kararı) incelenmedi. Değerlendirme koşusunda biri farklıysa koşu başlamaz.
 - **Örneklem büyüklüğü:** 40 tohum/hücre, süre bütçesiyle (§8) seçildi. Saptanabilir etkiler:
-  - H1: 80 örnekte en az 73 arama (alt sınır 0,803).
-  - H2: tek işlik iyileşmelerle 80 örnekten en az 5'inde iyileşme. Ortalama fark yaklaşık ≥ 0,06 puan olur. Bu büyüklükte tek iş = 1 puan.
+  - H1: 80 örnekte en az 73 arama (alt sınır 0,803). Bu, gerçek pay p ≳ 0,90 için güçlüdür (güç tablosu §5.2).
+  - H2: tek işlik iyileşmelerle 80 örnekten ≈5–6'sında iyileşme. %98,75 yüzdelik bootstrap'ta 5/80 sınırdadır: hiç iyileşme içermeyen yeniden örnekleme olasılığı ≈ e⁻⁵ ≈ 0,0067 > 0,00625. Ortalama fark yaklaşık 0,06–0,08 puan olur; bu büyüklükte tek iş = 1 puan.
   - Büyüklük bakımından 5 puanlık pratik eşik için güç hesabı yapılmadı (`UNKNOWN`).
 
 ## 4. Kollar ve yürütme
@@ -129,6 +138,21 @@ Bu değişikliklerin ölçümleri yalnız ayar tohumları 41–50'de yapıldı v
 - **H1_m:** `X_m = Σ E_i` (katmanda 80 örnek). Kesin (Clopper–Pearson) iki yanlı %98,75 aralık.
   - Alt sınır ≥ 0,80 ise `SUPPORTED`, değilse `NOT_SUPPORTED`.
   - Eşik 80 örnekte X ≥ 73'e karşılık gelir (72/80 → 0,787; 73/80 → 0,803).
+  - **K4 için eşik seçenekleri** (gerekçe §1). Önerilen ve analizde uygulanan seçenek A'dır. Sahip B ya da C'yi seçerse `H1_THRESHOLD`/karar kuralı, bu belge ve mühür merge'den önce değiştirilir.
+
+    | Seçenek | Kural | 80 örnekte geçme | Taşıdığı cümle | Bedel |
+    |---|---|---|---|---|
+    | **A (öneri)** | Clopper–Pearson %98,75 alt sınırı ≥ 0,80 | X ≥ 73 | Gerçek pay en az 0,80 (aile hata düzeyinde) | Güç düşük: p 0,80–0,88 arasında büyük olasılıkla `NOT_SUPPORTED` |
+    | B | Nokta tahmin ≥ 0,80; aralık yalnız raporlanır | X ≥ 64 | Gözlenen pay en az 0,80 | Hata kontrolü yok; p = 0,80'de geçme olasılığı 0,57 |
+    | C | Clopper–Pearson %98,75 alt sınırı > 0,5 | X ≥ 52 | Örneklerin çoğunluğu aramaya giriyor | "Arama koşuyor" cümlesini taşımaz |
+
+  - **Güç** (gerçek pay p iken H1_m'nin geçme olasılığı, 80 örnek, binom):
+
+    | p | 0,70 | 0,75 | 0,80 | 0,85 | 0,88 | 0,90 | 0,92 | 0,95 |
+    |---|---|---|---|---|---|---|---|---|
+    | A (X ≥ 73) | 0,00 | 0,00 | 0,01 | 0,07 | 0,24 | 0,45 | 0,69 | 0,95 |
+    | B (X ≥ 64) | 0,03 | 0,18 | 0,57 | 0,92 | 0,99 | 1,00 | 1,00 | 1,00 |
+    | C (X ≥ 52) | 0,86 | 0,98 | 1,00 | 1,00 | 1,00 | 1,00 | 1,00 | 1,00 |
 - **H2_m:** katmandaki `d_i` ortalaması.
   - Yöntem: eşleştirilmiş, hücre içinde katmanlı yüzdelik bootstrap; 10 000 yeniden örnekleme; bootstrap tohumu `460`; birim örnektir; iki yanlı %98,75.
   - Alt sınır > 0 ise `SUPPORTED`, değilse `NOT_SUPPORTED`.
@@ -142,6 +166,7 @@ Bu değişikliklerin ölçümleri yalnız ayar tohumları 41–50'de yapıldı v
 - CP-SAT kolu başarısız: çökme, `WORKER_TIMEOUT`, `MEMORY_ERROR` istisnası, geçersiz çizelge.
 - Sıcak başlangıç uygulanmadı ya da ipucu eksik (`warm_start.status != "APPLIED"` veya `hinted_variables != model_variables`).
 - `d_i < 0`: CP-SAT iki kuralın iyisinden daha çok geciken iş verdi.
+- Kaydın `instance_sha256` değeri mühürdeki değerden farklı. Analiz her kaydı mühürle karşılaştırır. Ön kontrol bunu koşu başında yapar; bu denetim, devam eden bir koşuda örnek değişirse farkı gösterir.
 
 ### 5.4 Betimleyici (hiçbir iddiayı desteklemez)
 
@@ -161,7 +186,34 @@ Analiz: `scripts/analyze_460_route_setup_search.py`.
 - 40/40 örnek aramaya girdi.
 - Kural planından iyi olan örnekler: m=3'te 8/20, m=6'da 0/20.
 
-Bu sayılar, kapı bölgesi aynı tohumlardan kalibre edildiği için iyimserdir. H2₆'nın desteklenmemesi olası bir sonuçtur ve öyle raporlanır.
+Bu sayılar, kapı bölgesi aynı tohumlardan kalibre edildiği için iyimserdir:
+- **Sıra istatistiği beklentisi.** Bölge sınırları hücre başına 10 ayar tohumunun zarfından kalibre edildi. Bazı sınırlar gözlenen uç değere çok yakındır (#479 koordinatör incelemesi):
+
+  | Hücre | Sınır | Bölge sınırı | Gözlenen uç | Pay |
+  |---|---|---|---|---|
+  | m=3 takvimli | S üst | 82 100 | 82 028 | 72 |
+  | m=3 takvimli | değişken | 67 800 | 67 773 | 27 |
+  | m=6 takvimsiz | S alt | 142 000 | 142 034 | 34 |
+  | m=6 takvimsiz | değişken | 44 900 | 44 891 | 9 |
+  | m=6 takvimli | S üst | 165 700 | 165 614 | 86 |
+
+  Değiştirilebilir (exchangeable) yeni bir örneğin 10 örneğin en uç değerini aşma olasılığı 1/11 ≈ %9'dur. Hücre başına bir ya da iki sıkı sınır olduğundan **hücre başına yaklaşık %9–18 bölge dışı** (geri dönüş) beklenir. Bu, katman payını ≈ 0,82–0,91'e indirir. O aralıkta seçenek A ile H1'in geçme olasılığı yaklaşık 0,02–0,57'dir.
+- **64/120 bağlamı.** #472'nin kabul ölçümündeki 64/120 bu hücrelerle çelişmez. Bölge dışı kalan 56 koşunun hepsi n=94/96 hücrelerindedir ve nedenleri `SHARED_MACHINE_PAIRS`'tır. n=100 hücreleri 40/40 kabul edildi. Bu sayı yine de bölge sınırının örnek özelliklerine duyarlı olduğunu gösterir.
+- H2₆'nın desteklenmemesi olası bir sonuçtur ve öyle raporlanır.
+
+### 5.5 `NOT_SUPPORTED` sonucunun önceden sabitlenen yorumu
+
+H1_m desteklenmezse, katmandaki aramaya girmeyen örneklerin geri dönüş nedenleri sayılır. Örneklerin yarısından çoğunu oluşturan neden **baskın** sayılır ve yorum ona göre yapılır:
+
+| Baskın neden | Yorum | Yorum olarak kurulamayan cümle | Sonraki adım |
+|---|---|---|---|
+| `MODEL_SIZE_LIMIT`, `outside_calibrated_region` dolu (`SHARED_MACHINE_PAIRS`, `VARIABLE_COUNT` vb.) | Ayar tohumlarından kalibre edilen bölge yeni örnekleri kapsamıyor. | "CP-SAT bu hücrelerde arayamıyor." | Yeni ayar tohumlarıyla bölge çalışması ve ≥ 91 tohumlu yeni ön kayıt (§3) |
+| `MODEL_SIZE_LIMIT`, bölge içinde ama tahmin tavanı aşıyor | Kapı tahmini bu örneklerde 1 GiB'ı aşıyor; arama bellek tavanıyla sınırlı. | "Bölge yetersiz." | Kapı ya da model boyutu çalışması |
+| `CP_SAT_NO_SOLUTION_IN_TIME_LIMIT` | Kapı aramayı kabul etti, ama 30 s'de çözüm bulunamadı (presolve ya da arama süresi). | "Bellek kapısı engelliyor." | Süre ve presolve çalışması |
+| `CP_SAT_MEMORY_ERROR` geri dönüşü ya da `MEMORY_ERROR` kol başarısızlığı | Kapı, 1 GiB'ı aşan bir tepeyi kabul etti. Bu bir **güvenlik bulgusudur**. | "Arama güvenle koşuyor." | Ayrı hata kaydı (issue); kapı katsayıları yeniden incelenir |
+| Baskın neden yok | Nedenler sayılarıyla raporlanır; tek yorum kurulmaz. | Tek nedenli açıklama | Sahip kararı |
+
+Bu yorumlar betimleyicidir ve ek bir hipotez sınamaz. 51–90 tohumları hangi durumda da olsa yeniden kalibrasyonda kullanılmaz (§3).
 
 ## 6. Durdurma ve dışlama kuralları
 
@@ -179,7 +231,7 @@ Bu sayılar, kapı bölgesi aynı tohumlardan kalibre edildiği için iyimserdir
 | Ayar ve değerlendirme arasında tohum paylaşımı | Temiz. Kapı katsayıları, bölge sınırları ve iş parçacığı kuralı 41–50'de ayarlandı. `main`'deki ham kayıtlar (`reports/460_model_size_limit/*.jsonl`, `reports/475_route_setup_worker_gate/*.jsonl`) bu oturumda tarandı: yalnız 41–50 içerirler. Değerlendirme 51–90'dır. |
 | Değerlendirme örneklerinin önceden görülmesi | Kısmen, yazılı. 160 örnek mühür için yalnız üretilip özetlendi; çözülmedi, özellikleri incelenmedi. |
 | Doğru yanıtın yönteme ulaşması | Temiz. Kollar yalnız problemi görür. |
-| Değerlendirme kümesinde ayarlanan eşik | Temiz. Süre, iş parçacığı, eşikler, aile ve analiz bu belgede sabittir; mühürle dondurulur. |
+| Değerlendirme kümesinde ayarlanan eşik | Temiz. Süre, iş parçacığı, eşikler, aile ve analiz bu belgede sabittir; mühürle dondurulur. H1 eşiği 0,80 yazılırken ayar tohumlarındaki 40/40 biliniyordu; gerekçe o sayıya değil kullanım sorusuna dayanır (§1) ve seçenekler sahibe sunulur (§5.2). |
 | Yöntemin sonuç görülerek seçilmesi | Var, yazılı. #463/#472/#477 R4 sonucu görüldükten sonra yapıldı. Bu yüzden koşu yeni tohumlarda yapılır. 30 s seçimi ayar ölçümlerine dayanır (§0 K3). |
 | Kapının ölçütü etkilemesi | Var, yazılı. Bölge dışı örnek tasarım gereği plana döner. H1 tam olarak bunu ölçer. H2'de geri dönüş `d = 0` sayılır; bu, H2'yi kolaylaştırmaz, zorlaştırır. Aramaya giren alt kümedeki fark seçilmiş olduğu için yalnız betimleyicidir. |
 | Süre sınırı ve makine yükü | Kısmen. 30 s içinde bulunan çözüm ve presolve'un bitip bitmemesi yüke duyarlıdır (teşhis §2, §6). Koşu `flock` altında yürür; yük örnek başına kaydedilir; yük sınırı koşul değildir. Etkisi `UNKNOWN`. |
@@ -214,7 +266,10 @@ Bu sayılar, kapı bölgesi aynı tohumlardan kalibre edildiği için iyimserdir
 
    - **Tahmini süre:** yaklaşık 1,5–2 saat. Ayar ölçümlerinde n=100, 30 s CP-SAT kolu 31,5–34,7 s sürdü; kurallar, örnek üretimi ve alt süreç başlatma birkaç saniye ekler. 160 × ~36 s ≈ 96 dakika olur; geri dönüş örnekleri daha kısa sürer.
    - Kilidi tutan başka bir ölçüm varsa koşu onu bekler.
+   - Koşucu başlarken kilidin tutulduğunu denetler ve manifeste yazar (`bench_lock_held_at_start`). Kilit tutulmuyorsa uyarı verir. Bu denetim, kilidi wrapper'ın mı yoksa başka bir ölçümün mü tuttuğunu ayırt edemez.
 4. **Analiz:** `env -u PYTHONPATH /usr/bin/python3 -E -B <worktree>/scripts/analyze_460_route_setup_search.py <worktree>/reports/460_route_setup_search/results.jsonl`.
+   - Analiz **mühür commit'inde** ya da mühürlü dosyaları mühür SHA'larıyla doğrulanmış bir ağaçta koşulur. Merge'den sonra `main`'de değişen bir mühürlü dosya (örneğin `scripts/analyze_380_synthetic_on_time.py`) H2 kararını değiştirebilir.
+   - Analiz betiği mühürlü dosyaların SHA-256 değerlerini mühürle karşılaştırır. Biri farklıysa `SEAL_CHECK_FAILED` ile çıkar (kod 2) ve sonuç üretmez. Her kaydın `instance_sha256` değerini de mühürle karşılaştırır (§5.3).
 5. **Sonuç raporu:** `docs/reports/460_ROUTE_SETUP_SEARCH_RESULT.md`. İçeriği:
    - H1 ve H2 kararları ve aralıkları.
    - Her yapısal denetim bulgusu, dışlama ve eksik kayıt.
@@ -232,7 +287,7 @@ Bu sayılar, kapı bölgesi aynı tohumlardan kalibre edildiği için iyimserdir
 | Mühür dosyası | `docs/reports/460_ROUTE_SETUP_SEARCH_SEAL.json` |
 | Koşucu | `scripts/run_460_route_setup_search.py` |
 | Analiz | `scripts/analyze_460_route_setup_search.py` |
-| Testler | `tests/test_460_route_setup_search.py`: tohumlar, hücreler, mühür eşleşmesi, ön kontrol, koşucu (enjekte yürütücü) ve karar kuralları (uydurma kayıtlar). Değerlendirme örneği çözülmez. |
+| Testler | `tests/test_460_route_setup_search.py`: tohumlar, hücreler, mühür eşleşmesi ve kapsamı, ön kontrol, kilit denetimi, koşucu (enjekte yürütücü), karar kuralları ve analizin mühür ve örnek SHA denetimi (uydurma kayıtlar). Değerlendirme örneği çözülmez. |
 | Sınanan çözücü | `4d060e5da57ec687df8799a79118248385d6e24e` (`qit_solver/`) |
 | Ham çıktı (koşudan sonra) | `reports/460_route_setup_search/results.jsonl` ve `results.manifest.jsonl` |
 | Sonuç raporu (koşudan sonra) | `docs/reports/460_ROUTE_SETUP_SEARCH_RESULT.md` |
@@ -240,9 +295,10 @@ Bu sayılar, kapı bölgesi aynı tohumlardan kalibre edildiği için iyimserdir
 ## 10. Mühür
 
 - **Mühür dosyası** (`460_ROUTE_SETUP_SEARCH_SEAL.json`) koşucunun `seal_payload()` işleviyle üretilir. İçeriği:
-  - bu belgenin, koşucunun, analizin, iki üretecin ve R4 koşucusunun SHA-256 değerleri;
+  - bu belgenin, koşucunun, analizin, iki üretecin, R4 koşucusunun ve içe aktarılan #380 yardımcılarının (`scripts/analyze_380_synthetic_on_time.py`: `stratified_bootstrap_ci`, `load_records`; `scripts/run_380_synthetic_on_time.py`: `load_done`, `_git_head`, `_cpu_model`) SHA-256 değerleri;
   - `qit_solver/scheduling.py`, `dispatching.py` ve `constants.py` SHA-256 değerleri ve çözücü commit'i;
   - 160 değerlendirme örneğinin SHA-256 değerleri;
   - hücreler, tohum aralığı, amaç, süre, iş parçacığı ve tavan.
 - `tests/test_460_route_setup_search.py::test_seal_file_matches_protocol_code_generator_and_instances` dosyanın içerikle eşleştiğini denetler. Bu belgede yapılan her değişiklik mühür dosyasının yeniden üretilmesini gerektirir; aksi hâlde test düşer.
+- **Analiz de mühüre bağlıdır:** analiz mühür commit'inde ya da bu SHA'larla doğrulanmış bir ağaçta koşulur; analiz betiği bunu kendisi denetler (§8 adım 4).
 - **Asıl mühür** bu PR'ın merge commit'idir. Merge'den sonra yazılacak mühür kaydı (merge SHA'sı, tarih) sonuç raporunda tutulur. Bu belge değiştirilmez.

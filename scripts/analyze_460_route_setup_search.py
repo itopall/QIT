@@ -12,6 +12,10 @@ hypotheses (H1 and H2, each for m=3 and m=6), Bonferroni at family alpha 0.05 (0
   Rule-arm failures are excluded and listed; more than 1% excluded (2 of 160) makes H2 INCONCLUSIVE.
 
 Everything else is descriptive and supports no claim. Synthetic data only.
+
+The analysis runs at the seal commit or in a tree whose sealed files hash to the seal (protocol §8,
+§10): ``main`` refuses to analyse otherwise, and every record's ``instance_sha256`` is compared with
+the sealed value (structural check).
 """
 
 from __future__ import annotations
@@ -35,7 +39,12 @@ from scripts.analyze_380_synthetic_on_time import (  # noqa: E402
     sha256_file,
     stratified_bootstrap_ci,
 )
-from scripts.run_460_route_setup_search import MACHINE_COUNTS, iter_specs  # noqa: E402
+from scripts.run_460_route_setup_search import (  # noqa: E402
+    MACHINE_COUNTS,
+    iter_specs,
+    load_seal,
+    sealed_file_hashes,
+)
 
 FAMILY_ALPHA = 0.05
 FAMILY_SIZE = 4  # H1 and H2, each for m=3 and m=6
@@ -193,10 +202,21 @@ def h2(records: Sequence[Dict[str, Any]], m: int, resamples: int) -> Dict[str, A
     return out
 
 
-def structural_checks(records: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+def seal_check(seal: Dict[str, Any], current_sealed_files: Dict[str, str]) -> Dict[str, Any]:
+    """Do the protocol, runner, analysis, generators and imported helpers hash to the seal (§10)?"""
+    sealed = seal.get("sealed_file_sha256", {})
+    differing = sorted(k for k in set(sealed) | set(current_sealed_files) if sealed.get(k) != current_sealed_files.get(k))
+    return {"status": "MATCH" if not differing else "MISMATCH", "differing": differing}
+
+
+def structural_checks(records: Sequence[Dict[str, Any]],
+                      sealed_instances: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Pre-registered checks (protocol §5.3); expected to be empty, every entry is listed."""
-    worse, not_applied, failed = [], [], []
+    worse, not_applied, failed, hash_mismatch = [], [], [], []
     for r in records:
+        if sealed_instances is not None and r.get("instance_sha256") != sealed_instances.get(r["instance_id"]):
+            hash_mismatch.append({"instance_id": r["instance_id"], "recorded": r.get("instance_sha256"),
+                                  "sealed": sealed_instances.get(r["instance_id"])})
         cp = r["arms"]["CP_SAT"]
         if _tardy(r, "CP_SAT") is None:
             failed.append({"instance_id": r["instance_id"], "error": cp.get("error")})
@@ -208,7 +228,8 @@ def structural_checks(records: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         if d is not None and d < 0:
             worse.append({"instance_id": r["instance_id"], "gain": d})
     return {"cp_sat_failed": failed, "warm_start_not_applied_or_incomplete": not_applied,
-            "cp_sat_worse_than_better_rule": worse}
+            "cp_sat_worse_than_better_rule": worse,
+            "instance_sha256_mismatch": hash_mismatch if sealed_instances is not None else "NOT_CHECKED"}
 
 
 def describe(records: Sequence[Dict[str, Any]], resamples: int) -> Dict[str, Any]:
@@ -261,7 +282,8 @@ def _ci(pairs: List[Tuple[str, float]], resamples: int) -> Dict[str, Any]:
     return {"n": len(pairs), "mean": _mean([v for _, v in pairs]), "ci95": [low, high]}
 
 
-def analyze(records: Sequence[Dict[str, Any]], resamples: int = BOOTSTRAP_RESAMPLES) -> Dict[str, Any]:
+def analyze(records: Sequence[Dict[str, Any]], resamples: int = BOOTSTRAP_RESAMPLES,
+            seal: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     by_cell: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for r in records:
         by_cell[r["cell"]].append(r)
@@ -271,7 +293,7 @@ def analyze(records: Sequence[Dict[str, Any]], resamples: int = BOOTSTRAP_RESAMP
         "family": {"alpha": FAMILY_ALPHA, "size": FAMILY_SIZE, "alpha_each": ALPHA_EACH, "correction": "Bonferroni"},
         "h1": {f"m={m}": h1(records, m) for m in MACHINE_COUNTS},
         "h2": {f"m={m}": h2(records, m, resamples) for m in MACHINE_COUNTS},
-        "structural_checks": structural_checks(records),
+        "structural_checks": structural_checks(records, seal["instance_sha256"] if seal is not None else None),
         "descriptive_overall": describe(records, resamples),
         "descriptive_by_cell": {cell: describe(rs, resamples) for cell, rs in sorted(by_cell.items())},
     }
@@ -282,8 +304,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("results", type=Path)
     parser.add_argument("--resamples", type=int, default=BOOTSTRAP_RESAMPLES)
     args = parser.parse_args(argv)
+    seal = load_seal()
+    check = seal_check(seal, sealed_file_hashes())
+    if check["status"] != "MATCH":
+        print(f"SEAL_CHECK_FAILED: files differ from the seal: {check['differing']}; "
+              "run the analysis at the seal commit (protocol §8, §10)", file=sys.stderr)
+        return 2
     records = load_records(args.results)
-    report = analyze(records, args.resamples)
+    report = analyze(records, args.resamples, seal=seal)
+    report["seal_check"] = check
     report["results_sha256"] = sha256_file(args.results)
     print(json.dumps(report, sort_keys=True, indent=1))
     return 0

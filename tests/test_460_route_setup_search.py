@@ -196,3 +196,66 @@ def test_missing_instances_are_reported():
     assert report["h2"]["m=6"]["verdict"] == "SUPPORTED"
     two_missing = _records(lambda s: _worker(s))[:-2]
     assert an.analyze(two_missing, resamples=200)["h2"]["m=3"]["verdict"] == "INCONCLUSIVE"
+
+
+# --- #479 rework: seal scope, analysis seal check, lock record ----------------------------------------
+
+
+def test_seal_covers_the_imported_380_helpers():
+    # stratified_bootstrap_ci decides H2; load_records/load_done drive analysis input and resume (B2).
+    for name in ("scripts/analyze_380_synthetic_on_time.py", "scripts/run_380_synthetic_on_time.py"):
+        assert name in run.SEALED_FILES and name in SEAL["sealed_file_sha256"]
+
+
+def test_analysis_seal_check_flags_any_changed_sealed_file():
+    assert an.seal_check(SEAL, run.sealed_file_hashes()) == {"status": "MATCH", "differing": []}
+    changed = run.sealed_file_hashes()
+    changed["scripts/analyze_380_synthetic_on_time.py"] = "0" * 64
+    assert an.seal_check(SEAL, changed) == {"status": "MISMATCH",
+                                            "differing": ["scripts/analyze_380_synthetic_on_time.py"]}
+
+
+def _sealed_records():
+    records = _records(lambda s: _worker(s))
+    for r in records:
+        r["instance_sha256"] = SEAL["instance_sha256"][r["instance_id"]]
+    return records
+
+
+def test_analysis_compares_every_record_hash_with_the_seal():
+    records = _sealed_records()
+    records[5]["instance_sha256"] = "0" * 64
+    checks = an.analyze(records, resamples=200, seal=SEAL)["structural_checks"]
+    assert [x["instance_id"] for x in checks["instance_sha256_mismatch"]] == [records[5]["instance_id"]]
+    assert an.analyze(records, resamples=200)["structural_checks"]["instance_sha256_mismatch"] == "NOT_CHECKED"
+
+
+def test_analysis_main_refuses_a_tree_that_differs_from_the_seal(tmp_path, monkeypatch, capsys):
+    results = tmp_path / "results.jsonl"
+    results.write_text("".join(json.dumps(r) + "\n" for r in _sealed_records()), encoding="utf-8")
+    assert an.main([str(results), "--resamples", "200"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["seal_check"]["status"] == "MATCH"
+    assert report["structural_checks"]["instance_sha256_mismatch"] == []
+    changed = run.sealed_file_hashes()
+    changed["scripts/run_380_synthetic_on_time.py"] = "0" * 64
+    monkeypatch.setattr(an, "sealed_file_hashes", lambda: changed)
+    assert an.main([str(results), "--resamples", "200"]) == 2
+    assert "SEAL_CHECK_FAILED" in capsys.readouterr().err
+
+
+def test_bench_lock_held_detects_a_lock_taken_by_another_descriptor(tmp_path):
+    import fcntl
+    import os
+
+    lock = tmp_path / "bench.lock"
+    assert run.bench_lock_held(lock) is False  # missing file: not held
+    lock.write_text("")
+    assert run.bench_lock_held(lock) is False
+    fd = os.open(str(lock), os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        assert run.bench_lock_held(lock) is True
+    finally:
+        os.close(fd)
+    assert run.bench_lock_held(lock) is False

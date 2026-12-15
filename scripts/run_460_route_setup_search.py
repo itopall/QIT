@@ -79,11 +79,39 @@ SEALED_FILES: Tuple[str, ...] = (
     "scripts/gen_430_r4_instances.py",
     "scripts/gen_380_synthetic_instances.py",
     "scripts/run_430_r4_calendar_routes.py",
+    # Imported helpers that decide H2 (stratified_bootstrap_ci), load records and resume runs (#479 B2).
+    "scripts/analyze_380_synthetic_on_time.py",
+    "scripts/run_380_synthetic_on_time.py",
 )
+BENCH_LOCK = Path("/home/vest/.cache/qit-bench.lock")
 
 
 class PreflightError(RuntimeError):
     """The evaluation run must not start."""
+
+
+def bench_lock_held(path: Path = BENCH_LOCK) -> bool:
+    """True when the benchmark lock is held by another open file description.
+
+    The documented command takes the lock with ``/usr/bin/flock`` before this process starts, so a
+    non-blocking attempt on a fresh descriptor fails while the wrapper holds it. The check cannot tell
+    the wrapper from another measurement holding the lock; it records the state and warns when free.
+    """
+    import fcntl
+
+    try:
+        fd = os.open(str(path), os.O_RDONLY)
+    except OSError:
+        return False
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    else:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return False
+    finally:
+        os.close(fd)
 
 
 def _limit_address_space() -> None:
@@ -324,6 +352,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     except r4.PreflightError as exc:
         print(f"PREFLIGHT_FAILED: {exc}", file=sys.stderr)
         return 2
+    lock_held = bench_lock_held()
+    if not lock_held:
+        print(f"WARNING: {BENCH_LOCK} is not held; run under /usr/bin/flock (protocol §4, §8)", file=sys.stderr)
     if args.preflight_only:
         print("PREFLIGHT_PASSED")
         return 0
@@ -359,6 +390,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         "solver_file_sha256": solver_file_hashes(),
         "seal_file_sha256": _sha256_bytes(SEAL_PATH.read_bytes()) if SEAL_PATH.exists() else None,
         "tracked_tree_clean": clean,
+        "bench_lock": str(BENCH_LOCK),
+        "bench_lock_held_at_start": lock_held,
         "python": platform.python_version(),
         "ortools": ortools.__version__,
         "cpu_model": _cpu_model(),
