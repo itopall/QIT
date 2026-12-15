@@ -2530,7 +2530,6 @@ def solve_scheduling_cp_sat(
             scheduled_jobs = new_scheduled_jobs
             scheduled_jobs.sort(key=lambda x: (x.start_time, x.completion_time, x.machine_id, x.job_id, x.operation_id or ""))
         makespan_val = max((x.completion_time for x in scheduled_jobs), default=0.0)
-        raw_obj = solver.ObjectiveValue()
         # The tardy-job count is unitless; the time-based objectives are scaled back to input units.
         total_divisor = 1 if eff_obj == "min_tardy_jobs" else time_scale * weight_scale
 
@@ -2541,7 +2540,10 @@ def solve_scheduling_cp_sat(
                 job_completions[j] = max(j_ends)
 
         if eff_obj == "makespan":
-            reported_makespan = int(raw_obj) if p.machine_calendars is not None else (float(raw_obj) / time_scale)
+            # Read from the schedule, like the other objectives: the model only bounds the makespan
+            # variable from below (makespan >= job completion >= operation ends), so a time-limited
+            # FEASIBLE solution can leave it above the latest completion.
+            reported_makespan = int(makespan_val) if p.machine_calendars is not None else makespan_val
             reported_objective = reported_makespan
         elif eff_obj == "min_total_tardiness":
             calc_tard = sum(max(0 if p.machine_calendars is not None else 0.0, job_completions.get(j, 0.0) - p.due_dates[j]) for j in p.jobs if p.due_dates and j in p.due_dates)
