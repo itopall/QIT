@@ -33,6 +33,9 @@ READY_KEYS = {"status", "saturated", "queue_full", "checks", "llm"}
 CHECK_KEYS = {"solver_config", "solver_spawn", "memory", "disk"}
 EVENT_KEYS = {"event", "ts", "request_id", "route", "kind", "solver", "outcome", "status", "duration_ms",
               "active", "max_active", "queue_outcome", "queue_wait_ms", "queued_ahead", "queue_max", "user_hash"}
+# Gerçek disk okuması; autouse fixture bunu sabitler, diski sınayan testler geri koyar (#473).
+_REAL_DISK_FREE_RATIO = observability.disk_free_ratio
+HEALTHY_DISK_FREE_RATIO = 0.5
 
 
 @pytest.fixture(autouse=True)
@@ -42,6 +45,8 @@ def isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(observability, "CGROUP_ROOT", str(tmp_path / "no-cgroup"))
     monkeypatch.setattr(observability, "PROC_SELF_CGROUP", str(tmp_path / "no-proc-cgroup"))
     monkeypatch.setattr(observability, "PROC_SELF_STATUS", str(tmp_path / "no-proc-status"))
+    # Test makinesinin disk doluluğu sonucu değiştirmesin (#473): varsayılan sağlıklı boş alan oranı.
+    monkeypatch.setattr(observability, "disk_free_ratio", lambda _path=None: HEALTHY_DISK_FREE_RATIO)
     monkeypatch.setenv("QIT_IDENTITY_MODE", "off")
     monkeypatch.delenv("QIT_LOG_HASH_KEY", raising=False)
     yield
@@ -214,8 +219,27 @@ def test_cgroup_path_traversal_from_proc_content_stays_under_root(tmp_path):
     assert observability.cgroup_memory(str(tmp_path / "root"), str(tmp_path / "proc-cgroup")) == (None, None)
 
 
+def _real_disk(monkeypatch, *, total: int, free: int) -> None:
+    """Gerçek ``disk_free_ratio``yu geri koyar ve ``shutil.disk_usage`` değerini açıkça verir."""
+    monkeypatch.setattr(observability, "disk_free_ratio", _REAL_DISK_FREE_RATIO)
+    usage = SimpleNamespace(total=total, free=free, used=total - free)
+    monkeypatch.setattr(observability.shutil, "disk_usage", lambda _path: usage)
+
+
+@pytest.mark.parametrize("free, status, disk_ok", [(50, "degraded", False), (99, "degraded", False),
+                                                   (100, "ready", True), (500, "ready", True)])
+def test_ready_disk_threshold_uses_given_free_space(monkeypatch, client, free, status, disk_ok):
+    # Eşik DISK_DEGRADED_FREE_RATIO = 0.10: altı degraded, tam eşik ve üstü ready.
+    monkeypatch.setattr(api, "probe_worker_launch", _probe(True))
+    _real_disk(monkeypatch, total=1000, free=free)
+    response = client.get("/ready")
+    assert response.status_code == 200
+    assert response.json()["status"] == status and response.json()["checks"]["disk"] is disk_ok
+
+
 def test_ready_low_disk_is_degraded(monkeypatch, client):
     monkeypatch.setattr(api, "probe_worker_launch", _probe(True))
+    monkeypatch.setattr(observability, "disk_free_ratio", _REAL_DISK_FREE_RATIO)
     usage = SimpleNamespace(total=1000, free=50, used=950)
     monkeypatch.setattr(observability.shutil, "disk_usage", lambda _path: usage)
     response = client.get("/ready")
@@ -225,6 +249,7 @@ def test_ready_low_disk_is_degraded(monkeypatch, client):
 
 def test_ready_unreadable_disk_does_not_crash(monkeypatch, client):
     monkeypatch.setattr(api, "probe_worker_launch", _probe(True))
+    monkeypatch.setattr(observability, "disk_free_ratio", _REAL_DISK_FREE_RATIO)
 
     def broken(_path):
         raise OSError("no disk")
