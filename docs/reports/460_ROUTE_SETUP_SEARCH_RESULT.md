@@ -34,6 +34,8 @@ m=3 katmanında aramaya girmeyen 12 örneğin hepsi `WARM_START_PLAN` ile plana 
 | m=3 takvimli | 10/40 | 3 | 7 |
 
 Baskın neden 12/12 ile "bölge dışı"dır. Protokolün sabitlediği yorum şudur: **ayar tohumlarından kalibre edilen bölge yeni örnekleri kapsamıyor.**
+
+m=3 takvimli hücredeki 7 `VARIABLE_COUNT` geri dönüşü, protokol §5.4'te en dar paylı sınırlardan biri olarak işaretlenen değişken sınırıyla uyumludur (67 800; ayarda gözlenen en yüksek değer 67 773; pay 27).
 - "CP-SAT bu hücrelerde arayamıyor" cümlesi kurulamaz.
 - Hiçbir örnekte `CP_SAT_NO_SOLUTION_IN_TIME_LIMIT`, `CP_SAT_MEMORY_ERROR` ya da `MEMORY_ERROR` görülmedi.
 - Protokoldeki sonraki adım: yeni ayar tohumlarıyla bölge çalışması, ardından tohumları ≥ 91 olan yeni bir ön kayıt. 51–90 tohumları harcanmıştır; yeniden kalibrasyonda kullanılmaz (§3).
@@ -79,7 +81,7 @@ Hepsinin beklentisi 0'dı; hepsi 0 çıktı.
 | S1 | **Komut sarmalayıcısı.** §8'deki komutun önüne uyku engeli eklendi (`/usr/bin/systemd-inhibit --what=sleep:idle --mode=block`). `env` mutlak yoluyla (`/usr/bin/env`) yazıldı. Bunun nedeni, ajan ortamındaki komut denetiminin mutlak yol istemesidir. Koşucu argümanları (`--solver-commit 4d060e5…`, `--out …/results.jsonl`), kilit ve tüm ayarlar §8'deki gibidir. | Yok. Ayarlar ve örnekler değişmedi. |
 | S2 | **Ön kontrol kilitsiz koşuldu.** `--preflight-only` ölçümden önce kilit dışında koşuldu (`PREFLIGHT_PASSED`). Bu adım R4'ün başlangıç denetimi için bir geliştirme örneğini çözer, değerlendirme örneği çözmez. Sayılan koşu kilit altındaydı (`bench_lock_held_at_start: true`). | Yok. |
 | S3 | **Mühürlü kodun yeniden kullanımı** (`AGENTS.md` §5; protokol §7'de önceden yazılmıştı). R4'ün `run_arm` ve `preflight` işlevleri ile R4 üreteci değiştirilmeden içe aktarıldı. Tohum ve bütünlük denetimi yeni koşucudaydı. | Yok. Önceden beyan edilmişti. |
-| S4 | **Makine yükü.** Örnek başına 1 dakikalık yük ortalaması en az 1,1, ortanca 3,1, en çok 10,9 oldu (20 çekirdek). Yük sınırı bir koşul değildi; etkisi `UNKNOWN` olarak kalır (§7). | Betimleyici. |
+| S4 | **Makine yükü.** Örnek başına 1 dakikalık yük ortalaması en az 1,1, ortanca 3,1, en çok 10,9 oldu (20 çekirdek). Yük sınırı bir koşul değildi; etkisi `UNKNOWN` olarak kalır (§7). | Betimleyici. H1 yükten bağımsızdır: kapı kararı deterministiktir ve model boyutuna dayanır; bu koşuda süre kaynaklı geri dönüş (`CP_SAT_NO_SOLUTION_IN_TIME_LIMIT`) görülmedi. Yüksek yük büyük ölçüde m=6 takvimli hücrede toplanıyor (yük ortancası 5,5; öteki hücrelerde 1,7–2,6; `results.jsonl` `loadavg_1m_before`) ve H2 üzerindeki olası etkisi muhafazakâr yöndedir: yük, 30 s'de bulunan iyileşmeyi azaltabilir, artırmaz. |
 
 Kesinti, yeniden başlatma, dışlama ya da eksik kayıt olmadı. Eşikler, analiz ve kod değiştirilmedi. 1–50 tohumlarına dokunulmadı.
 
@@ -126,8 +128,8 @@ Kesinti, yeniden başlatma, dışlama ya da eksik kayıt olmadı. Eşikler, anal
 #460'ın kapanış şartı ön kayıtlı koşunun yapılmasıydı. Bu koşu ve rapor #460'ı kapanmaya **aday** yapar; kapanış sahibin kararıdır.
 
 Bulguların özeti:
-- Arama artık bu hücrelerin çoğunda koşuyor: 142/160.
-- m=3'te "büyük çoğunluk" eşiği aralık düzeyinde karşılanmadı. Bunun nedeni kalibre bölgenin dar olmasıdır.
+- Bu koşuda aramaya giren örnek sayısı 142/160 (betimleyici); ön kayıtlı karar katman düzeyindedir: m=6 destekli, m=3 desteklenmedi.
+- m=3'te "büyük çoğunluk" eşiği aralık düzeyinde karşılanmadı. Protokolün önceden sabitlediği yorum (§5.5): kalibre bölge yeni örnekleri kapsamıyor (§1.1).
 - Aramanın kural planına katkısı pozitif, ama çok küçük (< 0,25 puan).
 
 Bölge genişletmesi istenirse protokolün öngördüğü yol yeni ayar tohumları ve tohumları ≥ 91 olan yeni bir ön kayıttır. Bu ayrı bir iştir ve sahibin kararına bağlıdır.
