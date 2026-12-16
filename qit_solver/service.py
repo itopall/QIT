@@ -507,9 +507,13 @@ def solve(
         )
 
         if comp_res.winner_solver is None or comp_res.winner_assignment is None:
-            exact_rec = next((r for r in comp_res.candidates if r.solver_id == EXACT_REFERENCE_SOLVER_ID), None)
-            if exact_rec and isinstance(exact_rec.execution_exception, InfeasibleAllocationError):
-                raise exact_rec.execution_exception
+            # A proof of infeasibility from any candidate wins over "no valid candidate": exact_reference
+            # (exhaustive search) or classical_heuristic (a task with no eligible, skill-compatible
+            # option, #492 coordinator finding 1). Candidate order keeps exact_reference first.
+            proof = next((r.execution_exception for r in comp_res.candidates
+                          if isinstance(r.execution_exception, InfeasibleAllocationError)), None)
+            if proof is not None:
+                raise proof
             cp_sat_rec = next((r for r in comp_res.candidates if r.solver_id == CP_SAT_SOLVER_ID), None)
             if cp_sat_rec and cp_sat_rec.solver_status == "INFEASIBLE":
                 raise InfeasibleAllocationError(

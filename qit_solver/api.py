@@ -878,7 +878,7 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
         "invalid_problem": ("INVALID_PROBLEM", "Problem verileri geçersiz.", 400),
         "no_feasible_schedule": ("NO_FEASIBLE_SCHEDULE", "Tam arama uygulanabilir çizelge bulamadı.", 422),
         "heuristic_no_schedule": ("HEURISTIC_NO_SCHEDULE", "Sezgisel yöntem çizelge bulamadı; çözümsüzlük kanıtlanmadı.", 422),
-        "no_feasible_allocation": ("NO_FEASIBLE_ALLOCATION", "Tam arama uygulanabilir kaynak tahsisi bulamadı.", 422),
+        "no_feasible_allocation": ("NO_FEASIBLE_ALLOCATION", "Uygulanabilir kaynak tahsisi yok; çözümsüzlük kanıtlandı.", 422),
         # #492: karşılaştırmada hiçbir aday bağımsız doğrulamadan geçmedi; çözümsüzlük kanıtlanmadı.
         "no_valid_candidate": ("NO_VALID_CANDIDATE", "Karşılaştırmada bağımsız doğrulamadan geçen aday çıkmadı; çözümsüzlük kanıtlanmadı.", 422),
         "unsupported_platform": ("solver_execution_failed", "Bu sunucuda güvenli çözücü yürütmesi desteklenmiyor.", 503),

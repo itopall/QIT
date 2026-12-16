@@ -127,3 +127,27 @@ def test_decision_compare_http_no_valid_candidate_returns_422_not_500():
         response = client.post("/v1/decision/compare", json={"problem": _unprovable_problem()})
     assert response.status_code == 422, response.text
     assert response.json()["error"]["code"] == "NO_VALID_CANDIDATE"
+
+
+def _laser_problem():
+    raw = skilled_problem()
+    raw["required_skills"] = dict(raw["required_skills"], T00=["laser"])
+    return raw
+
+
+def test_compare_surfaces_heuristic_structural_infeasibility_proof():
+    # Koordinatör bulgusu 1: sezgiselin yapısal kanıtı "geçerli aday yok"a dönüşmemeli.
+    with pytest.raises(InfeasibleAllocationError, match="No skill-compatible option"):
+        solve(parse_problem_dict(_laser_problem()), solver_id="compare")
+
+
+@pytest.mark.parametrize("path,extra", [("/v1/decision/compare", {}),
+                                        ("/v1/solve", {"solver": "classical_heuristic"})])
+def test_http_structural_infeasibility_returns_no_feasible_allocation(path, extra):
+    # Koordinatör bulguları 1 ve 2: kod NO_FEASIBLE_ALLOCATION, ileti yönteme bağlı değil.
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        response = client.post(path, json={"problem": _laser_problem(), **extra})
+    assert response.status_code == 422, response.text
+    error = response.json()["error"]
+    assert error["code"] == "NO_FEASIBLE_ALLOCATION"
+    assert "kanıtlandı" in error["message"] and "Tam arama" not in error["message"]

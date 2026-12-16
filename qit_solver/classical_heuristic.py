@@ -119,7 +119,8 @@ def solve_classical_heuristic(
     - Uses deterministic pseudo-random seeds and deterministic tie-breaking.
     - Employs 1-opt local moves and 2-opt task-swap moves with adaptive penalty multipliers.
     - If DROP is enabled, can use DROP to achieve feasibility.
-    - If DROP is disabled, aggressively resolves capacity violations to achieve feasibility.
+    - If DROP is disabled, aggressively resolves capacity and workload violations to achieve feasibility.
+    - Only considers eligible options that satisfy skill compatibility (required/available skills).
     - If max_pair_evaluations_per_restart is set, caps 2-opt pair evaluations per restart.
     - If no feasible solution can be constructed, raises SolverExecutionError.
 
@@ -127,6 +128,8 @@ def solve_classical_heuristic(
         CandidateAssignment containing the best feasible assignment and its reported objective.
 
     Raises:
+        InfeasibleAllocationError: If some task has no eligible, skill-compatible option (structural
+            proof of infeasibility; a subclass of SolverExecutionError).
         SolverExecutionError: If no feasible assignment can be found within the budget.
     """
     if seeds is None:
