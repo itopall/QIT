@@ -20,7 +20,7 @@ Betik çalıştı: 54 kaydın yolu olan 51'i `2df70dd`'de mevcut (`missing: []`)
 
 ## 3. Durum etiketlerinin eskimesi
 
-Ön kayıt §6, K5a'nın "K3 tasarım 3–6 merge sonrası" dondurulacağını söyler. Bu koşul PR #402 (`e63e2fa`, 6 Aralık) ve PR #426 (`7071c4c`, 7 Aralık) ile **karşılandı**; ancak listedeki 13 kayıt hâlâ "K3 sonrası" etiketini ve "K3 tasarım 3–6 sürüyor" notunu taşıyor. P34 ("K1 kararı sonrası") da K1 #361'in 14 Aralık'ta `DEC-0035` ile kapanmasıyla karşılandı.
+Ön kayıt §6, K5a'nın "K3 tasarım 3–6 merge sonrası" dondurulacağını söyler. Bu koşul PR #402 (`e63e2fa`, 5 Aralık) ve PR #426 (`7071c4c`, 7 Aralık) ile **karşılandı**; ancak listedeki 13 kayıt hâlâ "K3 sonrası" etiketini taşıyor; P18, P20, P21 ve P39'un notları K3'ün sürdüğünü söylüyor. P34 ("K1 kararı sonrası") da K1 #361'in 14 Aralık'ta `DEC-0035` ile kapanmasıyla karşılandı.
 
 Açık kalan K3 işi kod değil, sunucuda koşudur (systemd altında birimler, `OnFailure=`, rollback provası; K4 ile birlikte). Bu koşu hata bulursa `deploy/pilot/**` yeniden değişebilir. Bu yüzden tetikleyici iki biçimde okunabilir ve hangisinin geçerli olduğu **koordinatör/sahip kararıdır**:
 
@@ -43,13 +43,13 @@ Yöntem: `0bff82d..2df70dd` arasında `deploy/`, `qit_solver/`, `scripts/`, `req
 | `qit_solver/account_suspension.py` | Askıdaki kullanıcının `/v1` isteklerini fail-closed reddeder; yetkilendirme kontrolü | K2 #366 (PR #422) |
 | `deploy/pilot/qit-account.sh` | Hesap açma/askıya alma, WireGuard eşi ekleme/kaldırma; yönetici yetkisiyle çalışır | K2 #366 (PR #422, #425) |
 | `qit_solver/web/session.js` | Çıkış (logout) akışı | K2 #366 (PR #425) |
-| `qit_solver/http_worker.py` | HTTP isteği başına bir süreçte çözücüyü koşan tek modül; kullanıcı girdisini ayrıştırır. `RLIMIT_AS` sınırını üst süreç (`http_execution.py`, P23) koyar | #96, #372, #430 |
+| `qit_solver/http_worker.py` | HTTP isteği başına bir süreçte çözücüyü koşan tek modül; kullanıcı girdisini ayrıştırır. `RLIMIT_AS` sınırını üst süreç (`http_execution.py`, P23) koyar | #96 (bağlam); #430 (PR #456), #372 (PR #471) |
 | `deploy/pilot/qit-release.sh` | Sürüm dizinleri ve rollback; kilit dosyasından kurulum | K3 #364 (PR #402, #426) |
 | `deploy/pilot/qit-healthcheck.sh`, `.service`, `.timer`, `healthcheck.env.example` | Sağlık denetimi ve `http_401` alarmı; tehdit modeli `qit-healthcheck.sh`'a zaten atıf yapıyor | K3 #364 (PR #402) |
 | `deploy/pilot/qit-alert.sh`, `qit-alert@.service`, `qit-alert-mail.sh`, `alert.env.example` | Alarm kanalı; e-posta kimlik bilgisi yapılandırması | K3 #364 (PR #402, #426) |
 | `deploy/pilot/journald-qit.conf`, `nginx-qit-k4-log.conf` | Günlük saklama (30 gün) ve günlük biçimi; kişisel veri saklama yüzeyi | K3 #364 (PR #402, #426) |
 | `deploy/pilot/journal-upload-qit.conf.example`, `rsyslog-qit-forward.conf.example` | Merkezi günlük iletimi; açılırsa veri sunucu dışına çıkar | K3 #364 (PR #402) |
-| `deploy/pilot/nginx-rate-limit-two-zones.example.conf` | İki bölgeli hız sınırı; tehdit modeli bu dosyaya zaten atıf yapıyor | K1 #361 |
+| `deploy/pilot/nginx-rate-limit-two-zones.example.conf` | İki bölgeli hız sınırı; tehdit modeli bu dosyaya zaten atıf yapıyor | K1 #361 (PR #405) |
 | `tests/test_k2_logout_suspension.py` | Kanıt testi: çıkış ve askı | K2 #366 (PR #422) |
 | `tests/test_467_live_queue_position.py` | Kanıt testi: başkasının veya bilinmeyen kuyruk jetonu aynı 404'ü alır (kullanıcılar arası ayrım) | #467 (PR #469) |
 | `tests/test_k3_ops_alerting_logging_release.py`, `tests/test_k3_requirements_lock_and_mail.py` | Kanıt testleri: alarm, günlük, sürüm, kilit dosyası | K3 #364 (PR #402, #426) |
