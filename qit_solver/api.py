@@ -27,7 +27,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from pathlib import Path
 
 from qit_solver.constants import AUTO_SOLVER_ID, SUPPORTED_SOLVER_IDS
-from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError
+from qit_solver.exceptions import (InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError,
+                                   is_heuristic_no_allocation)
 from qit_solver.intake import IntakeError, OBJECTIVES, intake
 from qit_solver.model import SUPPORTED_PROBLEM_FAMILIES, parse_problem_dict
 from qit_solver.quantum_search import DEFAULT_MAX_PARAMETER_EVALUATIONS, DEFAULT_MAX_TOTAL_SHOTS
@@ -834,6 +835,8 @@ def _service_error(exc: Exception) -> APIError:
         return APIError("NO_FEASIBLE_ALLOCATION", str(exc), 422)
     if isinstance(exc, SolverExecutionError):
         msg = str(exc)
+        if is_heuristic_no_allocation(exc):
+            return APIError('HEURISTIC_NO_ALLOCATION', msg, 422)
         if msg.startswith('NO_FEASIBLE_SCHEDULE'):
             return APIError('NO_FEASIBLE_SCHEDULE', msg, 422)
         if msg.startswith('HEURISTIC_NO_SCHEDULE'):
@@ -874,6 +877,8 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
         "safety_bound": ("EXACT_SAFETY_BOUND", "Kesin çözüm güvenlik sınırını aşıyor.", 422),
         "unsupported_capability": ("UNSUPPORTED_CAPABILITY", "Seçilen çözücü bu problemi desteklemiyor.", 422),
         "invalid_problem": ("INVALID_PROBLEM", "Problem verileri geçersiz.", 400),
+        # #495, #496: kaynak tahsisi sezgiseli çözüm bulamadı; çözümsüzlük kanıtlanmadı (genel 500 değil).
+        "heuristic_no_allocation": ("HEURISTIC_NO_ALLOCATION", "Sezgisel yöntem kaynak tahsisi bulamadı; çözümsüzlük kanıtlanmadı.", 422),
         "no_feasible_schedule": ("NO_FEASIBLE_SCHEDULE", "Tam arama uygulanabilir çizelge bulamadı.", 422),
         "heuristic_no_schedule": ("HEURISTIC_NO_SCHEDULE", "Sezgisel yöntem çizelge bulamadı; çözümsüzlük kanıtlanmadı.", 422),
         "no_feasible_allocation": ("NO_FEASIBLE_ALLOCATION", "Tam arama uygulanabilir kaynak tahsisi bulamadı.", 422),

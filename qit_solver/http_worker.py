@@ -27,7 +27,8 @@ from qit_solver.constants import (
     EXACT_REFERENCE_SOLVER_ID,
     QUANTUM_LOCAL_SOLVER_ID,
 )
-from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError
+from qit_solver.exceptions import (InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError,
+                                   is_heuristic_no_allocation)
 from qit_solver.model import parse_problem_dict
 from qit_solver.optimality import optimality_scope, proof_status, reported_solver_status
 from qit_solver.scheduling import ScheduledJob, SchedulingCandidate, validate_scheduling_candidate
@@ -236,6 +237,8 @@ def main():
         msg = str(exc)
         if "failed to map segment" in msg or "cannot allocate memory" in msg.lower() or "out of memory" in msg.lower() or "std::bad_alloc" in msg:
             kind = "resource_limit"
+        elif is_heuristic_no_allocation(exc):  # #495, #496: kanıtsız; genel solver_error (500) değil
+            kind = 'heuristic_no_allocation'
         elif msg.startswith('NO_FEASIBLE_SCHEDULE'):
             kind = 'no_feasible_schedule'
         elif msg.startswith('HEURISTIC_NO_SCHEDULE'):
