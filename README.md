@@ -77,7 +77,10 @@ the request. A malformed token never rejects the solve itself.
 Solver failures use `{ "error": { "code": "...", "message": "Türkçe mesaj",
 "details": {} } }`: `solver_timeout` (504), `solver_resource_limit`
 (507), `solver_busy` (503), `solve_in_progress` (409), `solver_execution_failed` (500), and
-`solver_validation_failed` (422). Existing successful response bodies stay
+`solver_validation_failed` (422). When `/v1/decision/compare` (or `solver:
+"compare"`) produces no candidate that passes independent validation and no
+solver proved infeasibility, the response is `NO_VALID_CANDIDATE` (422) instead
+of a 500. Existing successful response bodies stay
 unchanged. Error details mark completed failure classes as `TIMEOUT`,
 `RESOURCE_LIMIT`, `SOLVER_ERROR`, or `VALIDATION_FAILED`. Unsupported quantum
 requests remain rejected by capability checks.
