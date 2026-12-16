@@ -17,7 +17,7 @@ Kiralık sunucu ertelendiği için (#409) mühür PR'ı (§9 adım 3) bugün aç
 | Araçlar | **Hazır.** R1/R2 bulguları giderildi (PR #461, #462, #468, #471); S10 arıza kanıtı (`fault_effect`) var |
 | Protokol metni | **Eskimiş** (§3): §0 onay notu, §6 ve §9 adım 1–2 artık yanlış |
 | S9 birincil ölçüm kanalı | **Engel, sunucudan bağımsız** (§4): yanıtta `child_vmhwm_kib` yok; sunucuda koşulsa da S9 `PASS` olamaz (veri yoksa `INCONCLUSIVE`, durum denetimi başarısızsa `FAIL`), genel hüküm `PASS` olamaz. *16 Aralık 2026 notu: engel PR #493 (`36cd941`) ile kalktı (§4 durum notu).* |
-| Temsilî yükler (50 × 5, 50 × 10) | **Tasarım kararı bekliyor** (§5): üreteç yok, hangi örneklerin kullanılacağı ön kayıtta tanımlı değil |
+| Temsilî yükler (50 × 5, 50 × 10) | **Tasarım kararı bekliyor** (§5): üreteç yok, hangi örneklerin kullanılacağı ön kayıtta tanımlı değil. *16 Aralık 2026 notu: yapıldı (#491, `b615b2f`): `scripts/gen_k4_payloads.py`, tohumlar 1–5, yükler `fixtures/k4/payloads/`; protokol §10.* |
 | Senaryo planları | **Kısmen sunucu gerekir** (§5): S1/S5/S7(b)/S10 planları gerçek kullanıcı adlarının hangi örneğe düştüğüne bağlı |
 
 ## 3. Protokol metninde eskimiş yerler
@@ -103,6 +103,6 @@ S6, S7(a), S8 ve S9 planları kullanıcı-örnek eşlemesine bağlı değildir. 
 ## 7. Sıradaki adımlar (karar bekleyen)
 
 1. **S9 kanalı (§4):** çocuk VmHWM'nin yanıta/olay günlüğüne eklenmesi için issue ve kod PR'ı. Sunucu beklemez; mühürden önce zorunlu. *16 Aralık 2026: yapıldı (#489, PR #493).*
-2. **Temsilî yük üreteci (§5.2):** tohumlu üreteç ve tohum listesi için ayrı PR. Sunucu beklemez.
+2. **Temsilî yük üreteci (§5.2):** tohumlu üreteç ve tohum listesi için ayrı PR. Sunucu beklemez. *16 Aralık 2026: yapıldı (#491, `b615b2f`).*
 3. **Protokol metni (§3):** eskimiş satırların düzeltilmesi; mühür PR'ına katlanabilir veya ayrı küçük PR olabilir (koordinatör kararı).
 4. **Sunucu gelince:** kullanıcı-örnek eşlemesi, S1/S5/S7(b)/S10 planları ve S2 örnek kapsaması, test SHA'sı, S0, mühür PR'ı, ayrı çalıştırma onayı (D15).

@@ -1,0 +1,42 @@
+{
+ "schema": "qit.k4.plan.v1",
+ "scenario": "S8",
+ "status": "DRAFT — NOT SEALED",
+ "_note": "TASLAK (#372) — mühür değildir; protokol DRAFT — NOT SEALED. Plan ve gövde SHA-256'ları mühürde yeniden hesaplanır (protokol §10). Gövdeler depoya girmez: `python3 docs/reports/k4/plans/build_bodies.py` üretir, `--check` doğrular. Çözüm eylemleri açık cp_sat.time_limit=20 ile /v1/solve (protokol §2). Kullanıcı-örnek eşlemesine bağlı değildir (SEAL_READINESS_REHEARSAL §5.3). S8: abort isteği 20 s'lik çözüm sürerken 5. saniyede istemci tarafından kesilir (abort_after_s → ABORTED_BY_CLIENT); uygulama bağlantı kopmasını görüp çözüm görevini iptal eder (api.py disconnect yarışı). 5 s düşünme süresinden sonra aynı kullanıcının after çözümü 200 beklenir: kullanıcı başına 1 çözüm kilidinin de bırakıldığını gösterir (bırakılmazsa 409 solve_in_progress → FAIL).",
+ "payloads": {
+  "sched50x5_seed3_tl20": {
+   "path": "payloads/sched50x5_seed3_tl20.json",
+   "sha256": "38dd4e8e73949960a3353cdbc56dbb35d102b2952e71a5ae09db9c9265b8a968"
+  },
+  "sched50x5_seed4_tl20": {
+   "path": "payloads/sched50x5_seed4_tl20.json",
+   "sha256": "3cb952881f08d8ee066b227702dfb73ca7ceedba846e5a90e620824c7b502fd7"
+  }
+ },
+ "users": [
+  {
+   "alias": "u01",
+   "start_at_s": 0.0,
+   "think_time_s": 5.0,
+   "actions": [
+    {
+     "label": "abort",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "sched50x5_seed3_tl20",
+     "problem_type": "production_scheduling",
+     "phase": "s8",
+     "abort_after_s": 5
+    },
+    {
+     "label": "after",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "sched50x5_seed4_tl20",
+     "problem_type": "production_scheduling",
+     "phase": "s8_after"
+    }
+   ]
+  }
+ ]
+}
