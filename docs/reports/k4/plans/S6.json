@@ -2,9 +2,13 @@
  "schema": "qit.k4.plan.v1",
  "scenario": "S6",
  "status": "DRAFT — NOT SEALED",
- "_note": "TASLAK (#372) — mühür değildir; protokol DRAFT — NOT SEALED. Plan ve gövde SHA-256'ları mühürde yeniden hesaplanır (protokol §10). Gövdeler depoya girmez: `python3 docs/reports/k4/plans/build_bodies.py` üretir, `--check` doğrular. Çözüm eylemleri açık cp_sat.time_limit=20 ile /v1/solve (protokol §2). Kullanıcı-örnek eşlemesine bağlı değildir (SEAL_READINESS_REHEARSAL §5.3). S6: timeout_solve 504 ≤ solver_timeout_s + s6_grace_s (30 + 2 s) beklemeli; sonra aynı kullanıcıdan after çözümü 200.",
- "_open_question": "timeout_solve eylemi yok: pilot env'de (QIT_HTTP_SOLVER_TIMEOUT_SECONDS=30, QIT_HTTP_SOLVER_MAX_TIME_LIMIT_SECONDS=25, time_limit verilmezse 25 s) 504'ü tetikleyen meşru /v1/solve isteği yerel ölçümde bulunamadı. Tetikleme yöntemi koordinatör/sahip kararıdır. Eylem eklenene dek analiz timeout_504'ü INCONCLUSIVE (missing) sayar.",
+ "_note": "TASLAK (#372) — mühür değildir; protokol DRAFT — NOT SEALED. Plan ve gövde SHA-256'ları mühürde yeniden hesaplanır (protokol §10). Gövdeler depoya girmez: `python3 docs/reports/k4/plans/build_bodies.py` üretir, `--check` doğrular. Çözüm eylemleri açık cp_sat.time_limit=20 ile /v1/solve (protokol §2). Kullanıcı-örnek eşlemesine bağlı değildir (SEAL_READINESS_REHEARSAL §5.3). S6: timeout_solve (120 × 8, cp_sat.time_limit=35; tek istisna, gövde time_limit 20 değil) 504 ≤ solver_timeout_s + s6_grace_s (30 + 2 s) beklemeli; sonra aynı kullanıcıdan after çözümü 200.",
+ "_requires": "#372 sahip kararı, yorum 7776114749 (16 Aralık 2026): yalnız S6 penceresinde iki örneğe birden env drop-in'i ile QIT_HTTP_SOLVER_MAX_TIME_LIMIT_SECONDS yükseltilir (ör. 40; QIT_HTTP_SOLVER_MAX_TIMEOUT_SECONDS = 40 sınırı içinde); QIT_HTTP_SOLVER_TIMEOUT_SECONDS = 30 kalır. Drop-in olmadan timeout_solve 400 INVALID_REQUEST alır (time_limit 35 > 25) ve S6 FAIL olur. Sıra ve geri alma: protokol §9 adım 5a.",
  "payloads": {
+  "sched120x8_tl35": {
+   "path": "payloads/sched120x8_tl35.json",
+   "sha256": "d156d85fdd56dcda206a98f1b0b5fbb188ac2a87a458d362a37baed5462b77eb"
+  },
   "sched50x5_seed1_tl20": {
    "path": "payloads/sched50x5_seed1_tl20.json",
    "sha256": "1a53ea35810ddb39653030ff173cc8a7e89d90c87f60fb3c633a925ba6a5b542"
@@ -15,6 +19,14 @@
    "alias": "u01",
    "start_at_s": 0.0,
    "actions": [
+    {
+     "label": "timeout_solve",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "sched120x8_tl35",
+     "problem_type": "production_scheduling",
+     "phase": "s6_timeout"
+    },
     {
      "label": "after",
      "method": "POST",

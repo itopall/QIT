@@ -86,7 +86,7 @@ Değerler **prova değeridir**, mühür değildir; mühürde aynı yöntemle yen
 - **Test edilen SHA** (§8) ve sunucudaki `RELEASE` eşitliği; **S0** ön kontrolü (WireGuard dışından kapalı portlar dahil).
 - **S3 kaynak adresleri:** K4 eşinin `AllowedIPs` bloğu sunucuda tanımlanır.
 
-S6, S7(a), S8 ve S9 planları kullanıcı-örnek eşlemesine bağlı değildir. S4'ün hüküm ölçütü (`s4_reject_statuses` = [409]) eşlemeden bağımsızdır, ama sahiplik yolunu (`*_OWNER_MISMATCH`) gerçekten sınamak için planda aynı örneğe düşen en az bir A/B çifti gerekir; ayrı örneklerde `cross_approval` `*_NOT_FOUND` alır ve sahiplik denetimi sınanmamış olur (sunucuda doğrulanır). Eşlemeden bağımsız planların taslakları temsilî yükler (5.2) belirlenince sunucusuz yazılabilir. S2 her örnek için ayrı hüküm verdiğinden 10 kullanıcının iki örneğe de düştüğü sunucuda doğrulanmalıdır.
+S6, S7(a), S8 ve S9 planları kullanıcı-örnek eşlemesine bağlı değildir. *16 Aralık 2026 notu: sahip kararıyla (#372 yorumu 7776114749) S7(a) hedef örneğe konan düşük `QIT_HTTP_SOLVER_MEMORY_MB` drop-in'i ile tetiklenir ve `solve_other` öbür örneğe düşen kullanıcıdan gelir; S7(a) bu yüzden eşlemeye bağlıdır ve S7(b) ile birlikte sunucu grubuna geçer. S6, S8 ve S9 bağımsız kalır.* S4'ün hüküm ölçütü (`s4_reject_statuses` = [409]) eşlemeden bağımsızdır, ama sahiplik yolunu (`*_OWNER_MISMATCH`) gerçekten sınamak için planda aynı örneğe düşen en az bir A/B çifti gerekir; ayrı örneklerde `cross_approval` `*_NOT_FOUND` alır ve sahiplik denetimi sınanmamış olur (sunucuda doğrulanır). Eşlemeden bağımsız planların taslakları temsilî yükler (5.2) belirlenince sunucusuz yazılabilir. S2 her örnek için ayrı hüküm verdiğinden 10 kullanıcının iki örneğe de düştüğü sunucuda doğrulanmalıdır.
 
 ## 6. Komutlar
 

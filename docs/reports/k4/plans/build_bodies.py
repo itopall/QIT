@@ -36,6 +36,9 @@ for _k in range(1, 6):
     BODIES[f"sched50x5_seed{_k}_tl20"] = (f"fixtures/k4/payloads/K4_SCHED_50x5_SEED_{_k}.json", 20)
     BODIES[f"alloc50x10_seed{_k}_tl20"] = (f"fixtures/k4/payloads/K4_ALLOC_50x10_SEED_{_k}.json", 20)
 BODIES["sched120x8_tl20"] = ("fixtures/pilot_uat/pilot_large_feasible_120x8.json", 20)
+# S6 `timeout_solve` (#372 sahip kararı 16 Aralık 2026): time_limit 35 > TIMEOUT 30; yalnız S6
+# penceresinde QIT_HTTP_SOLVER_MAX_TIME_LIMIT_SECONDS drop-in'i ile kabul edilir (protokol §9 adım 5a).
+BODIES["sched120x8_tl35"] = ("fixtures/pilot_uat/pilot_large_feasible_120x8.json", 35)
 for _fam in FAMILIES:
     for _seed in (20261021, 20261022, 20261023):
         BODIES[f"cra500x100_{_fam.lower()}_{_seed}_tl20"] = (f"{STRESS}PILOT_LARGE_{_fam}_SEED_{_seed}.json", 20)
