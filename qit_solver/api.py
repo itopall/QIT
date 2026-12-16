@@ -838,6 +838,8 @@ def _service_error(exc: Exception) -> APIError:
             return APIError('NO_FEASIBLE_SCHEDULE', msg, 422)
         if msg.startswith('HEURISTIC_NO_SCHEDULE'):
             return APIError('HEURISTIC_NO_SCHEDULE', msg, 422)
+        if msg.startswith('NO_VALID_CANDIDATE'):
+            return APIError('NO_VALID_CANDIDATE', msg, 422)
         if "timed out" in msg.lower() or "timeout" in msg.lower():
             return APIError("SOLVER_TIMEOUT", msg, 504)
         if "unknown status" in msg.lower() or "solver_unknown" in msg.lower():
@@ -877,6 +879,8 @@ def _execution_error(exc: ExecutionFailure) -> APIError:
         "no_feasible_schedule": ("NO_FEASIBLE_SCHEDULE", "Tam arama uygulanabilir çizelge bulamadı.", 422),
         "heuristic_no_schedule": ("HEURISTIC_NO_SCHEDULE", "Sezgisel yöntem çizelge bulamadı; çözümsüzlük kanıtlanmadı.", 422),
         "no_feasible_allocation": ("NO_FEASIBLE_ALLOCATION", "Tam arama uygulanabilir kaynak tahsisi bulamadı.", 422),
+        # #492: karşılaştırmada hiçbir aday bağımsız doğrulamadan geçmedi; çözümsüzlük kanıtlanmadı.
+        "no_valid_candidate": ("NO_VALID_CANDIDATE", "Karşılaştırmada bağımsız doğrulamadan geçen aday çıkmadı; çözümsüzlük kanıtlanmadı.", 422),
         "unsupported_platform": ("solver_execution_failed", "Bu sunucuda güvenli çözücü yürütmesi desteklenmiyor.", 503),
         "configuration": ("solver_execution_failed", "Çözücü yapılandırması geçersiz.", 503),
     }

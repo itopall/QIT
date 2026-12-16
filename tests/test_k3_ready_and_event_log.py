@@ -318,6 +318,7 @@ KIND_STATUS = {
     "timeout": 504, "solver_timeout": 504, "solver_unknown": 422, "resource_limit": 507, "busy": 503,
     "validation_failed": 422, "safety_bound": 422, "unsupported_capability": 422, "invalid_problem": 400,
     "no_feasible_schedule": 422, "heuristic_no_schedule": 422, "no_feasible_allocation": 422,
+    "no_valid_candidate": 422,
     "unsupported_platform": 503, "configuration": 503, "crash": 500, "solver_error": 500,
 }
 

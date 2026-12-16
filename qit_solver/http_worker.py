@@ -240,6 +240,8 @@ def main():
             kind = 'no_feasible_schedule'
         elif msg.startswith('HEURISTIC_NO_SCHEDULE'):
             kind = 'heuristic_no_schedule'
+        elif msg.startswith('NO_VALID_CANDIDATE'):
+            kind = 'no_valid_candidate'
         elif "timed out" in msg.lower() or "timeout" in msg.lower():
             kind = "solver_timeout"
         elif "unknown status" in msg.lower() or "solver_unknown" in msg.lower():
