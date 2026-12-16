@@ -236,8 +236,9 @@ SHA-256 değerleri **mühürde hesaplanacak**; bu taslakta hiçbiri dondurulmam�
 |---|---|---|
 | Eşik dosyası | `docs/reports/k4/thresholds.<mühür>.json` | mühürde hesaplanacak |
 | Senaryo planları S0–S11 | `docs/reports/k4/plans/S*.json` | mühürde hesaplanacak |
-| Çizelgeleme temsilî yükleri (50 × 5) | üretilecek | mühürde hesaplanacak |
-| Atama temsilî yükleri (50 × 10) | üretilecek | mühürde hesaplanacak |
+| Çizelgeleme temsilî yükleri (50 × 5): `K4_SCHED_50x5_SEED_{1..5}.json` (5) | `fixtures/k4/payloads/` | mühürde hesaplanacak |
+| Atama temsilî yükleri (50 × 10): `K4_ALLOC_50x10_SEED_{1..5}.json` (5) | `fixtures/k4/payloads/` | mühürde hesaplanacak |
+| Temsilî yük üreteci | `scripts/gen_k4_payloads.py` | mühürde hesaplanacak |
 | Stres: `pilot_large_feasible_120x8.json` | `fixtures/pilot_uat/` | mühürde hesaplanacak |
 | Stres: `PILOT_LARGE_S{1..4}_*_SEED_2026102{1,2,3}.json` (12) | `experiments/p1/task_opt_21a/instances/` | mühürde hesaplanacak |
 | Analiz betiği | `scripts/analyze_k4.py` | mühürde hesaplanacak |
@@ -245,6 +246,8 @@ SHA-256 değerleri **mühürde hesaplanacak**; bu taslakta hiçbiri dondurulmam�
 | Sunucu örnekleyicisi | `scripts/k4_server_sampler.py` | mühürde eklenecek ve hesaplanacak |
 | Rollback yoklayıcısı | `scripts/k4_rollback_probe.py` | mühürde eklenecek ve hesaplanacak |
 | Servis yapılandırması (env, unit, nginx) | sunucu | koşu kökeninde kaydedilir |
+
+**Temsilî yük üreteci (taslak; #372, SEAL_READINESS_REHEARSAL §5.2).** `scripts/gen_k4_payloads.py` (`qit-k4-payload-v1`, yalnız standart kütüphane) her tip için **5 örnek**, ön kayıtlı tohumlar **1, 2, 3, 4, 5** üretir; örnek tohumu `sha256("qit-k4-payload-v1|<tip>|seed=<k>")` ilk 16 onaltılık hanesidir. Çizelgeleme: 50 iş × 5 makine, uygunluk olasılığı 0,8, teslim tarihleri sıkılık 0,4 / aralık 0,4 (#380 çekiliş düzeninden uyarlandı), kurulum süresi yok (içe aktarma şablonu taşımaz). Atama (CRA): 50 görev × 10 kaynak, kaynak başına kapasite 8, iş yükü 2–28, `DROP` maliyeti 500 (TASK_OPT_21A `s1_balanced` düzeninden uyarlandı); her örnek için yapıcı tanık atama bağımsız doğrulayıcıda `VALID`. Çıktılar sıralı anahtarlı ASCII JSON'dur; `python3 scripts/gen_k4_payloads.py --check fixtures/k4/payloads` depodaki dosyaları bayt bayt yeniden üretip SHA-256'larını yazar. Dosyalar problem tanımıdır; senaryo planları bunları istek gövdesine (`solver`, `cp_sat.time_limit`) mühürde sarar. Testler: `tests/test_k4_payloads.py` (aynı tohum → aynı bayt, şema doğrulama, `MAX_ROWS` = 100 ve 2 MiB gövde sınırı, yerel `auto` çözümü `VALID`). `docs/reports/k4/local_rehearsal/make_plans.py` mühür girdisi değildir.
 
 **Not (16 Aralık 2026):** yük istemcisi, örnekleyici ve rollback yoklayıcısı satırları mühür PR'ında dondurulmuş girdi olarak eklenecek (PR #488 koordinatör görüşü, §7 karar 3; prova SHA'ları `SEAL_READINESS_REHEARSAL.md` §5.1'dedir ve mühür değildir).
 
