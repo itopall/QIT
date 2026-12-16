@@ -4,7 +4,7 @@
  "phase": "s7a",
  "status": "DRAFT — NOT SEALED",
  "_note": "TASLAK (#372) — mühür değildir; protokol DRAFT — NOT SEALED. Plan ve gövde SHA-256'ları mühürde yeniden hesaplanır (protokol §10). Gövdeler depoya girmez: `python3 docs/reports/k4/plans/build_bodies.py` üretir, `--check` doğrular. Çözüm eylemleri açık cp_sat.time_limit=20 ile /v1/solve (protokol §2). Kullanıcı-örnek eşlemesine bağlı değildir (SEAL_READINESS_REHEARSAL §5.3). S7(a): rlimit isteği 507 solver_resource_limit beklemeli; aynı anda başka kullanıcının çözümü 200 VALID (other_solve). S7(b) (cgroup OOM) sunucu eşlemesine bağlıdır, bu planda yoktur.",
- "_open_question": "rlimit eylemi yok: QIT_HTTP_SOLVER_MEMORY_MB=1024 (RLIMIT_AS 1 GiB) tavanını aşan yük depoda yok; yerel ölçümde en büyük çocuk VmHWM 500 × 100 CRA stres örneklerindedir ve tavanın çok altındadır (PR gövdesi). Yeni girdi uydurulmadı; girdi kararı koordinatör/sahibindir. Eylem eklenene dek analiz rlimit_507'yi INCONCLUSIVE (missing) sayar.",
+ "_open_question": "rlimit eylemi yok: QIT_HTTP_SOLVER_MEMORY_MB=1024 (RLIMIT_AS 1 GiB) tavanını aşan yük bulunamadı: yerel ölçümde depodaki 25 aday yük (temsilî 10, 120 × 8, 500 × 100 CRA 12; tl 20/25) MEMORY_MB=1024 altında hep 200 döndü, 507 görülmedi (PR gövdesi). Çocuk VmHWM (yerleşik bellek) RLIMIT_AS (sanal adres alanı) ile karşılaştırılamaz; #448'e göre 2 iş parçacıklı CP-SAT sanal tepesi ~605 MiB. Yeni girdi uydurulmadı; girdi kararı koordinatör/sahibindir. Koordinatör önerisi (bilgi): hedef örneğe düşük QIT_HTTP_SOLVER_MEMORY_MB drop-in'i, değer ön provada VmPeak ile seçilir. Eylem eklenene dek analiz rlimit_507'yi INCONCLUSIVE (missing) sayar.",
  "payloads": {
   "sched50x5_seed2_tl20": {
    "path": "payloads/sched50x5_seed2_tl20.json",
