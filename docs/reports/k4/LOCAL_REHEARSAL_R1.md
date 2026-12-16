@@ -58,4 +58,4 @@ Kurulum: `docs/reports/k4/local_rehearsal/setup.sh`. Planlar: `make_plans.py`. S
 
 ## Kapsanmayanlar
 
-S2 (1 saatlik sürekli yük), S3–S10, ağ UAT'ı, rollback ve OOM provası koşulmadı. S9 için alt süreç VmHWM yanıt alanı (`child_vmhwm_kib`) hâlâ yok. Dış ağ ve WireGuard olguları yerelde ölçülemez.
+S2 (1 saatlik sürekli yük), S3–S10, ağ UAT'ı, rollback ve OOM provası koşulmadı. S9 için alt süreç VmHWM yanıt alanı (`child_vmhwm_kib`) hâlâ yok (14 Aralık 2026 durumu; 16 Aralık'ta PR #493 ile `/v1/solve*` yanıtına eklendi). Dış ağ ve WireGuard olguları yerelde ölçülemez.
