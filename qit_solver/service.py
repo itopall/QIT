@@ -515,8 +515,10 @@ def solve(
                 raise InfeasibleAllocationError(
                     f"Problem proved infeasible by solver '{cp_sat_rec.solver_id}'."
                 )
+            # #492: stable prefix lets the HTTP worker map this to a 422 NO_VALID_CANDIDATE instead of
+            # the generic solver_error (500). Infeasibility is NOT proven here (exact/cp_sat did not prove it).
             raise SolverExecutionError(
-                f"Competition mode failed: no valid candidate solution produced across {comp_res.candidate_count} candidates "
+                f"NO_VALID_CANDIDATE: Competition mode failed: no valid candidate solution produced across {comp_res.candidate_count} candidates "
                 f"({comp_res.accepted_candidate_count} accepted, {comp_res.rejected_candidate_count} rejected, "
                 f"{comp_res.execution_failure_count} execution failures)."
             )
