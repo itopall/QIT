@@ -136,7 +136,8 @@ Kural: `BLOCKER_FOR_K6` bir bulgu açıkken K6 onayı verilemez (#367 kabul öl�
 
 **Denetlenecek SHA:**
 - **K5b:** A1 paketi değişmediği sürece bugünkü değerlerle verilebilir; verildiği commit SHA'sı denetçi beyanına yazılır. Dondurma kuralı (SK-12): paket, denetçiyle sözleşme imzalandığı gün verilir (K1–K3 beklenmez); o anki `origin/main` SHA'sı dondurulur, paket dosyalarının SHA-256 manifesti o SHA'da yeniden hesaplanıp denetçi beyanına ve #367'ye yazılır. Denetim sürerken A1 paketinde değişiklik olursa denetçiye yazılı bildirim + `git diff` + yeni dondurma kaydı; bildirilmeyen değişiklik raporu geçersiz kılar. Paketi ve manifesti ajan hazırlar, teslimi proje sahibi yapar.
-- **K5a:** **K3 tasarım 3–6 merge sonrası dondurulacak** (K1 #396 ve K3 tasarım 1–2 #398 birleşti; `deploy/pilot/**` K3 tarafından hâlâ değişiyor, bu yüzden bugün dondurulmaz). Dondurma anında "K3 sonrası", "K1 kararı sonrası" ve "K4 sonrası" satırları tamamlanır ve tüm SHA-256 değerleri betikle yeniden hesaplanır; aradaki her değişiklik paketi geçersiz kılar.
+- **K5a:** **K3/K4 sunucu provası (#364 kalan koşu, #372) sonrası dondurulacak.** Dondurma anında "K3/K4 sunucu provası sonrası" ve "K4 sonrası" satırları tamamlanır ve tüm SHA-256 değerleri betikle yeniden hesaplanır; aradaki her değişiklik paketi geçersiz kılar.
+  - **Sapma notu (16 Aralık 2026, #367):** Bu ön kaydın ilk metni K5a dondurmasını "K3 tasarım 3–6 merge sonrası" diye tanımlıyordu. O koşul PR #402 (`e63e2fa`, 5 Aralık 2026) ve PR #426 (`7071c4c`, 7 Aralık 2026) ile karşılandı; ancak K3'ün açık işi artık kod değil, sunucuda koşudur (systemd altında birimler, `OnFailure=`, rollback provası; K4 #372 ile birlikte) ve bu koşu hata bulursa `deploy/pilot/**` yeniden değişebilir. Kiralık sunucu bütçe nedeniyle ertelendi (#409). Bu yüzden tetikleyici yukarıdaki biçimde yeniden tanımlandı (dondurma provası PR #485 §3, seçenek A; koordinatör görüşü PR #485 incelemesi). **Çıkış koşulu:** denetçi sunucu provasından **önce** seçilirse karar seçenek B'ye döner: K5a o gün dondurulur ve sunucu provasından sonra `--compare-to <ilk dondurma SHA'sı>` ile yeniden dondurulur; aradaki değişiklikler denetçiye yazılı bildirim + `git diff` ile verilir. Bu sapma sahip kararı değil, koordinatör görüşüdür; sahibin bu değişikliği getiren PR'ı merge etmesi onayıdır.
 
 **Yol listesi tek kaynaktan okunur:** [`docs/reports/k5/package_paths.json`](k5/package_paths.json). Aşağıdaki tablo o listenin özetidir; liste değişirse tablo yeniden üretilir. Bu tabloya SHA-256 değeri **yazılmaz**: değerler dondurma anında, dondurulan commit'ten (çalışma ağacından değil) şu betikle hesaplanır ve denetçi beyanına ile #367'ye yazılır:
 
@@ -146,9 +147,9 @@ Kural: `BLOCKER_FOR_K6` bir bulgu açıkken K6 onayı verilemez (#367 kabul öl�
 
 Betik listedeki bir yolu o commit'te bulamazsa hata verir (çıkış kodu 1). `--format json` makine okunur çıktı, `--scope K5a|K5b` kapsam süzgeci, `--compare-to <SHA>` iki commit arasındaki SHA-256 farkını işaretler (çıkış kodu 3). Testler: `tests/test_k5_package_manifest.py`.
 
-**Durum anlamları:** "Hazır" = içerik bugünkü `origin/main`'de denetçiye verilebilir ve açık K1–K3 işi o dosyayı hedeflemiyor; "K3 sonrası" = açık K3 (#364) tasarım 3–6 (`deploy/**`, `qit_solver/api.py`, `http_execution.py`, `observability.py`) veya #367'nin kendi atıf yenilemesi yüzünden dondurmadan önce değişmesi beklenir; "K4 sonrası" = K4 kanıt paketi bekleniyor; "K1 kararı sonrası" = #361 karar kaydı bekleniyor. Satır durumları 5 Aralık 2026'da `origin/main` `b976a2e` ağacında PR #394–#398'in dosya listelerine ve `git diff f10af4d..b976a2e` çıktısına göre yazıldı.
+**Durum anlamları:** "Hazır" = içerik bugünkü `origin/main`'de denetçiye verilebilir ve açık K1–K3 işi o dosyayı hedeflemiyor; "K3/K4 sunucu provası sonrası" = K3/K4 sunucu provası (#364 kalan koşu, #372) hata bulursa dondurmadan önce değişebilir: `deploy/pilot/**` ağacının tamamı, sunucuda ilk kez kurulan kilit dosyası, bunlara bağlı kanıt testleri, HTTP yolu (`qit_solver/api.py`, `http_execution.py`, `observability.py`) ve #367'nin kendi atıf yenilemesi (P17); "K4 sonrası" = K4 kanıt paketi bekleniyor. Satır durumları ilk kez 5 Aralık 2026'da `origin/main` `b976a2e` ağacında yazıldı; 16 Aralık 2026'da `2df70dd` ağacında yukarıdaki sapma notuna göre güncellendi ("K3 sonrası" → "K3/K4 sunucu provası sonrası"; "K1 kararı sonrası" kaldırıldı, P34 `DEC-0035` ile "Hazır").
 
-**f10af4d sonrası liste farkları:** P19 `qit-pilot.service` → `qit-pilot@.service` (PR #396, şablon birim); yeni satırlar P37–P48 (`providers/policy.py` #395, `subprocess_env.py` #385, `observability.py` #398, `oom_priority.py` #368, `web/app.js` ve `web/index.html` #395, `logrotate-qit-nginx`, kanıt testleri). P01–P16 (K5b) `f10af4d` ile `b976a2e` arasında bayt düzeyinde değişmedi (betikle doğrulandı, PR gövdesi). `K5_PRODUCTION_THREAT_MODEL.md` içindeki `qit-pilot.service` atıfları hâlâ eski addadır; dondurmadan önce yeniden sabitlenir (P17). **#409 (6 Aralık 2026):** P49–P54 WireGuard erişim katmanı (şablonlar, kullanıcı kurulum belgesi, statik test); tehdit modelinde T-13.
+**f10af4d sonrası liste farkları:** P19 `qit-pilot.service` → `qit-pilot@.service` (PR #396, şablon birim); yeni satırlar P37–P48 (`providers/policy.py` #395, `subprocess_env.py` #385, `observability.py` #398, `oom_priority.py` #368, `web/app.js` ve `web/index.html` #395, `logrotate-qit-nginx`, kanıt testleri). P01–P16 (K5b) `f10af4d` ile `b976a2e` arasında bayt düzeyinde değişmedi (betikle doğrulandı, PR gövdesi). `K5_PRODUCTION_THREAT_MODEL.md` içindeki `qit-pilot.service` atıfları hâlâ eski addadır; dondurmadan önce yeniden sabitlenir (P17). **#409 (6 Aralık 2026):** P49–P54 WireGuard erişim katmanı (şablonlar, kullanıcı kurulum belgesi, statik test); tehdit modelinde T-13. **16 Aralık 2026 (#367, dondurma provası PR #485 §4.1):** P55–P78 eklendi (24 dosya: `requirements.lock` ve `requirements-production.in`, hesap askısı ve çıkış, `http_worker.py`, `qit-release.sh`, sağlık denetimi, alarm ve e-posta kanalı, günlük saklama ve iletim, iki bölgeli hız sınırı, kanıt testleri). 17'si `0bff82d`'den önce eklenmişti; eksiklik yalnız eskime değildi. Bunu önlemek için `deploy/pilot/**` ağacındaki her dosya ya listede ya da `package_paths.json` içindeki `dislananlar` listesinde gerekçesiyle durur; `tests/test_k5_package_manifest.py` bunu ve bu tablonun listeyle aynı olduğunu denetler. Bu güncelleme dondurma **değildir**; tehdit modeli (P17) bu değişiklikte tazelenmedi.
 
 | # | Yol | SHA-256 | Durum | Denetim | Not |
 |---|---|---|---|---|---|
@@ -168,13 +169,13 @@ Betik listedeki bir yolu o commit'te bulamazsa hata verir (çıkış kodu 1). `-
 | P14 | `docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
 | P15 | `docs/m3/QIT_M3_WP7_TASK_07C_2_SECURITY_ADDENDUM.md` | dondurma anında betikle hesaplanır | Hazır | K5b | NORM-01–12 |
 | P16 | `sources/decisions/DEC-0023-m3-wp7-asymmetric-cleanup-proof-architecture.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
-| P17 | `docs/reports/K5_PRODUCTION_THREAT_MODEL.md` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | yol:satır atıfları dondurmada yeniden sabitlenir; qit-pilot.service atıfları qit-pilot@.service olmalı |
-| P18 | `deploy/pilot/nginx-qit-pilot.conf` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | K1 #396 ve K3 #398 değiştirdi; K3 tasarım 3–6 sürüyor |
-| P19 | `deploy/pilot/qit-pilot@.service` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | eski adı qit-pilot.service; PR #396 ile şablon birime dönüştü |
-| P20 | `deploy/pilot/pilot.env.example` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | K1 #396, #397 değiştirdi; K3 sürüyor |
-| P21 | `deploy/pilot/PILOT_OPERATIONS_GUIDE.md` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | K3 tasarım 3–6 bu dosyayı değiştiriyor |
-| P22 | `qit_solver/api.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | K2 #395 ve K3 #398 değiştirdi |
-| P23 | `qit_solver/http_execution.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | K3 #398 değiştirdi |
+| P17 | `docs/reports/K5_PRODUCTION_THREAT_MODEL.md` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | tazeleme dondurmadan hemen önce, dondurulan SHA'ya göre (PR #485 §5; koordinatör N4: satır 82 oturum sonlandırma, satır 149 kilit dosyası); yol:satır atıfları yeniden sabitlenir; qit-pilot.service atıfları qit-pilot@.service olmalı |
+| P18 | `deploy/pilot/nginx-qit-pilot.conf` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | K1 #361 → PR #396; K3 #364 → PR #398, #402; #409 → PR #415; sunucu provası değiştirebilir |
+| P19 | `deploy/pilot/qit-pilot@.service` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | eski adı qit-pilot.service; K1 #361 → PR #396 ile şablon birime dönüştü; K3 #364 → PR #402 |
+| P20 | `deploy/pilot/pilot.env.example` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | K1 #361 → PR #396, #397, #405; K2 #366 → PR #422; sunucu provası değiştirebilir |
+| P21 | `deploy/pilot/PILOT_OPERATIONS_GUIDE.md` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | K3 #364 → PR #402, #426 ve sonraki PR'lar değiştirdi; sunucu provası değiştirebilir |
+| P22 | `qit_solver/api.py` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | K2 #366 → PR #395, #422; K3 #364 → PR #398, #406; #467 → PR #469 |
+| P23 | `qit_solver/http_execution.py` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | K3 #364 → PR #398; #372 → PR #471 (HTTP CP-SAT süre bütçesi); #467 → PR #469 |
 | P24 | `qit_solver/business/production_v2_snapshots.py` | dondurma anında betikle hesaplanır | Hazır | K5a | f10af4d sonrası değişti (K2 #387); açık K1–K3 işi bu dosyayı hedeflemiyor, dondurmada betik doğrular |
 | P25 | `qit_solver/business/production_v2_execution.py` | dondurma anında betikle hesaplanır | Hazır | K5a | f10af4d sonrası değişti (#385 alt süreç ortamı); açık K1–K3 işi hedeflemiyor |
 | P26 | `qit_solver/llm_interpreter.py` | dondurma anında betikle hesaplanır | Hazır | K5a | K2 #395 değiştirdi (veri onayı, sağlayıcı izin listesi) |
@@ -185,29 +186,53 @@ Betik listedeki bir yolu o commit'te bulamazsa hata verir (çıkış kodu 1). `-
 | P31 | `docs/PILOT_UAT_RECONCILIATION_AND_GATE_162_TR.md` | dondurma anında betikle hesaplanır | Hazır | K5a | tarihsel, yalnız localhost; bağlam |
 | P32 | `docs/reports/P4_R4_PILOT_UAT_EVIDENCE_AND_CONDITIONAL_REPORT.md` | dondurma anında betikle hesaplanır | Hazır | K5a | tarihsel; bağlam |
 | P33 | `docs/reports/P4_R4_ISSUE155_OPENBLAS_ROOT_CAUSE_REPORT.md` | dondurma anında betikle hesaplanır | Hazır | K5a | tarihsel; bağlam |
-| P34 | K1 HA/boyutlandırma karar kaydı (#361); dosya değil | dondurma anında betikle hesaplanır | K1 kararı sonrası | K5a |  |
+| P34 | K1 HA/boyutlandırma karar kaydı (#361); dosya değil; sources/decisions/DEC-0035-k1-production-sizing.md ile kapandı (14 Aralık 2026) | dondurma anında betikle hesaplanır | Hazır | K5a |  |
 | P35 | K4 kanıt paketi (yük, UAT, rollback; ham çıktı + SHA-256); dosya değil | dondurma anında betikle hesaplanır | K4 sonrası | K5a |  |
-| P36 | dondurulmuş denetim SHA'sı ve bu betiğin çıktısı (manifest); dosya değil | dondurma anında betikle hesaplanır | K3 sonrası | K5a |  |
+| P36 | dondurulmuş denetim SHA'sı ve bu betiğin çıktısı (manifest); dosya değil | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a |  |
 | P37 | `qit_solver/providers/policy.py` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni (K2 #395): LLM sağlayıcı izin listesi |
 | P38 | `qit_solver/subprocess_env.py` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni (#385): alt süreç ortamı izin listesi, T-10 |
-| P39 | `qit_solver/observability.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | yeni (K3 #398): çözüm olay günlüğü, X-Request-ID, /ready; K3 sürüyor |
+| P39 | `qit_solver/observability.py` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #398, #406): çözüm olay günlüğü, X-Request-ID, /ready |
 | P40 | `qit_solver/oom_priority.py` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni (#368): alt süreç OOM önceliği; güvenlik kapısı değil, iyileştirme |
 | P41 | `qit_solver/web/app.js` | dondurma anında betikle hesaplanır | Hazır | K5a | K2 #395: LLM uyarısı ve veri onay kutusu |
 | P42 | `qit_solver/web/index.html` | dondurma anında betikle hesaplanır | Hazır | K5a | K2 #395: LLM uyarısı ve veri onay kutusu |
-| P43 | `deploy/pilot/logrotate-qit-nginx` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | yeni; nginx günlük döndürme (K3) |
+| P43 | `deploy/pilot/logrotate-qit-nginx` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni; nginx günlük döndürme (K3 #364) |
 | P44 | `tests/test_subprocess_env_allowlist.py` | dondurma anında betikle hesaplanır | Hazır | K5a | kanıt testi: T-10 kanıtı |
 | P45 | `tests/test_k2_llm_data_controls.py` | dondurma anında betikle hesaplanır | Hazır | K5a | kanıt testi: K2 veri çıkışı denetimleri |
-| P46 | `tests/test_k1_two_instance_ha.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | kanıt testi: K1 iki örnekli HA |
-| P47 | `tests/test_k3_ready_and_event_log.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | kanıt testi: K3 /ready ve olay günlüğü |
-| P48 | `tests/test_k3_unit_hardening.py` | dondurma anında betikle hesaplanır | K3 sonrası | K5a | kanıt testi: systemd birim sertleştirme |
-| P49 | `deploy/pilot/wireguard/wg0.conf.example` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni #409: sunucu WireGuard arayüzü şablonu (T-13) |
-| P50 | `deploy/pilot/wireguard/qit-client.conf.example` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni #409: kullanıcı istemci şablonu (bölünmüş tünel) |
-| P51 | `deploy/pilot/nftables-qit-wireguard.conf` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni #409: güvenlik duvarı; dışarıya yalnız UDP 51820 ve TCP 22 (S1, T-13) |
-| P52 | `deploy/pilot/nginx-after-wireguard.conf` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni #409: nginx wg0'dan sonra başlar (fail-closed) |
+| P46 | `tests/test_k1_two_instance_ha.py` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | kanıt testi: K1 iki örnekli HA (K1 #361 → PR #396) |
+| P47 | `tests/test_k3_ready_and_event_log.py` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | kanıt testi: K3 /ready ve olay günlüğü (K3 #364 → PR #398) |
+| P48 | `tests/test_k3_unit_hardening.py` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | kanıt testi: systemd birim sertleştirme |
+| P49 | `deploy/pilot/wireguard/wg0.conf.example` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (#409 → PR #415): sunucu WireGuard arayüzü şablonu (T-13); kiralık sunucuda ilk kez kurulur |
+| P50 | `deploy/pilot/wireguard/qit-client.conf.example` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (#409 → PR #415): kullanıcı istemci şablonu (bölünmüş tünel) |
+| P51 | `deploy/pilot/nftables-qit-wireguard.conf` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (#409 → PR #415): güvenlik duvarı; dışarıya yalnız UDP 51820 ve TCP 22 (S1, T-13) |
+| P52 | `deploy/pilot/nginx-after-wireguard.conf` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (#409 → PR #415): nginx wg0'dan sonra başlar (fail-closed) |
 | P53 | `docs/wireguard_client_setup_tr.md` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni #409: kullanıcı kurulum belgesi |
 | P54 | `tests/test_409_wireguard_access.py` | dondurma anında betikle hesaplanır | Hazır | K5a | kanıt testi: #409 statik şablon denetimleri |
+| P55 | `requirements.lock` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #426): üretim bağımlılık kilidi; qit-release.sh varsayılan kurulum kaynağı, tedarik zinciri yüzeyi |
+| P56 | `requirements-production.in` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #426): kilit dosyasının girdisi |
+| P57 | `qit_solver/account_suspension.py` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni (K2 #366 → PR #422): askıdaki kullanıcının /v1 isteklerini fail-closed reddeder |
+| P58 | `deploy/pilot/qit-account.sh` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K2 #366 → PR #422, #425): hesap açma/askıya alma, WireGuard eşi ekleme/kaldırma; yönetici yetkisiyle çalışır |
+| P59 | `qit_solver/web/session.js` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni (K2 #366 → PR #425): çıkış (logout) akışı |
+| P60 | `qit_solver/http_worker.py` | dondurma anında betikle hesaplanır | Hazır | K5a | #96 (bağlam); #430 → PR #456, #372 → PR #471: HTTP isteği başına çözücü alt süreci, kullanıcı girdisini ayrıştırır; RLIMIT_AS sınırını P23 koyar |
+| P61 | `deploy/pilot/qit-release.sh` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402, #426): sürüm dizinleri, rollback, kilit dosyasından kurulum |
+| P62 | `deploy/pilot/qit-healthcheck.sh` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402, #406): sağlık denetimi ve http_401 alarmı |
+| P63 | `deploy/pilot/qit-healthcheck.service` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402) |
+| P64 | `deploy/pilot/qit-healthcheck.timer` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402) |
+| P65 | `deploy/pilot/healthcheck.env.example` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402, #406) |
+| P66 | `deploy/pilot/qit-alert.sh` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402, #406): alarm kanalı |
+| P67 | `deploy/pilot/qit-alert@.service` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402) |
+| P68 | `deploy/pilot/qit-alert-mail.sh` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #426): e-posta alarm kanalı |
+| P69 | `deploy/pilot/alert.env.example` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402, #426): e-posta kimlik bilgisi yapılandırması (sır içermez) |
+| P70 | `deploy/pilot/journald-qit.conf` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402, #426): günlük saklama (30 gün); kişisel veri saklama yüzeyi |
+| P71 | `deploy/pilot/nginx-qit-k4-log.conf` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402): nginx qit_k4 günlük biçimi |
+| P72 | `deploy/pilot/journal-upload-qit.conf.example` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402): merkezi günlük iletimi (varsayılan kapalı); açılırsa veri sunucu dışına çıkar |
+| P73 | `deploy/pilot/rsyslog-qit-forward.conf.example` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402): merkezi günlük iletimi (varsayılan kapalı) |
+| P74 | `deploy/pilot/nginx-rate-limit-two-zones.example.conf` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K1 #361 → PR #405): iki bölgeli hız sınırı; tehdit modeli atıf yapıyor |
+| P75 | `tests/test_k2_logout_suspension.py` | dondurma anında betikle hesaplanır | Hazır | K5a | kanıt testi: çıkış ve askı (K2 #366 → PR #422, #425) |
+| P76 | `tests/test_467_live_queue_position.py` | dondurma anında betikle hesaplanır | Hazır | K5a | kanıt testi: başkasının veya bilinmeyen kuyruk jetonu aynı 404'ü alır (#467 → PR #469) |
+| P77 | `tests/test_k3_ops_alerting_logging_release.py` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | kanıt testi: alarm, günlük, sürüm (K3 #364 → PR #402, #426) |
+| P78 | `tests/test_k3_requirements_lock_and_mail.py` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | kanıt testi: kilit dosyası ve e-posta alarmı (K3 #364 → PR #426) |
 
-Pakete girmeyenler: `DEC-0025` yerel hassas girdisi; şifreli `.gpg` yedekleri; gerçek `htpasswd`, TLS anahtarı, `pilot.env`, API anahtarları, gerçek `/etc/wireguard/wg0.conf` (kullanıcı ↔ tünel adresi eşlemesi) veya WireGuard özel anahtarları (denetçiye yalnız izin ve konum kanıtı gösterilir; sır içeriği verilmez).
+Pakete girmeyenler: `deploy/pilot/**` altındaki yalnız localhost dosyaları (`package_paths.json` → `dislananlar`, gerekçeleriyle); `DEC-0025` yerel hassas girdisi; şifreli `.gpg` yedekleri; gerçek `htpasswd`, TLS anahtarı, `pilot.env`, API anahtarları, gerçek `/etc/wireguard/wg0.conf` (kullanıcı ↔ tünel adresi eşlemesi) veya WireGuard özel anahtarları (denetçiye yalnız izin ve konum kanıtı gösterilir; sır içeriği verilmez).
 
 ## 7. Açık sahip kararları
 

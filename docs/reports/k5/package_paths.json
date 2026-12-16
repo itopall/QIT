@@ -3,9 +3,8 @@
  "aciklama": "K5 denetim paketi yol listesi (tek kaynak). Yolu olmayan kayıtlar (path=null) dosya değildir. SHA-256 burada tutulmaz; dondurma anında scripts/k5_package_manifest.py ile hesaplanır.",
  "durumlar": [
   "Hazır",
-  "K3 sonrası",
-  "K4 sonrası",
-  "K1 kararı sonrası"
+  "K3/K4 sunucu provası sonrası",
+  "K4 sonrası"
  ],
  "kayitlar": [
   {
@@ -124,50 +123,50 @@
    "id": "P17",
    "path": "docs/reports/K5_PRODUCTION_THREAT_MODEL.md",
    "scope": "K5a",
-   "status": "K3 sonrası",
-   "note": "yol:satır atıfları dondurmada yeniden sabitlenir; qit-pilot.service atıfları qit-pilot@.service olmalı"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "tazeleme dondurmadan hemen önce, dondurulan SHA'ya göre (PR #485 §5; koordinatör N4: satır 82 oturum sonlandırma, satır 149 kilit dosyası); yol:satır atıfları yeniden sabitlenir; qit-pilot.service atıfları qit-pilot@.service olmalı"
   },
   {
    "id": "P18",
    "path": "deploy/pilot/nginx-qit-pilot.conf",
    "scope": "K5a",
-   "status": "K3 sonrası",
-   "note": "K1 #396 ve K3 #398 değiştirdi; K3 tasarım 3–6 sürüyor"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "K1 #361 → PR #396; K3 #364 → PR #398, #402; #409 → PR #415; sunucu provası değiştirebilir"
   },
   {
    "id": "P19",
    "path": "deploy/pilot/qit-pilot@.service",
    "scope": "K5a",
-   "status": "K3 sonrası",
-   "note": "eski adı qit-pilot.service; PR #396 ile şablon birime dönüştü"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "eski adı qit-pilot.service; K1 #361 → PR #396 ile şablon birime dönüştü; K3 #364 → PR #402"
   },
   {
    "id": "P20",
    "path": "deploy/pilot/pilot.env.example",
    "scope": "K5a",
-   "status": "K3 sonrası",
-   "note": "K1 #396, #397 değiştirdi; K3 sürüyor"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "K1 #361 → PR #396, #397, #405; K2 #366 → PR #422; sunucu provası değiştirebilir"
   },
   {
    "id": "P21",
    "path": "deploy/pilot/PILOT_OPERATIONS_GUIDE.md",
    "scope": "K5a",
-   "status": "K3 sonrası",
-   "note": "K3 tasarım 3–6 bu dosyayı değiştiriyor"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "K3 #364 → PR #402, #426 ve sonraki PR'lar değiştirdi; sunucu provası değiştirebilir"
   },
   {
    "id": "P22",
    "path": "qit_solver/api.py",
    "scope": "K5a",
-   "status": "K3 sonrası",
-   "note": "K2 #395 ve K3 #398 değiştirdi"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "K2 #366 → PR #395, #422; K3 #364 → PR #398, #406; #467 → PR #469"
   },
   {
    "id": "P23",
    "path": "qit_solver/http_execution.py",
    "scope": "K5a",
-   "status": "K3 sonrası",
-   "note": "K3 #398 değiştirdi"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "K3 #364 → PR #398; #372 → PR #471 (HTTP CP-SAT süre bütçesi); #467 → PR #469"
   },
   {
    "id": "P24",
@@ -243,8 +242,8 @@
    "id": "P34",
    "path": null,
    "scope": "K5a",
-   "status": "K1 kararı sonrası",
-   "note": "K1 HA/boyutlandırma karar kaydı (#361); dosya değil"
+   "status": "Hazır",
+   "note": "K1 HA/boyutlandırma karar kaydı (#361); dosya değil; sources/decisions/DEC-0035-k1-production-sizing.md ile kapandı (14 Aralık 2026)"
   },
   {
    "id": "P35",
@@ -257,7 +256,7 @@
    "id": "P36",
    "path": null,
    "scope": "K5a",
-   "status": "K3 sonrası",
+   "status": "K3/K4 sunucu provası sonrası",
    "note": "dondurulmuş denetim SHA'sı ve bu betiğin çıktısı (manifest); dosya değil"
   },
   {
@@ -278,8 +277,8 @@
    "id": "P39",
    "path": "qit_solver/observability.py",
    "scope": "K5a",
-   "status": "K3 sonrası",
-   "note": "yeni (K3 #398): çözüm olay günlüğü, X-Request-ID, /ready; K3 sürüyor"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #398, #406): çözüm olay günlüğü, X-Request-ID, /ready"
   },
   {
    "id": "P40",
@@ -306,8 +305,8 @@
    "id": "P43",
    "path": "deploy/pilot/logrotate-qit-nginx",
    "scope": "K5a",
-   "status": "K3 sonrası",
-   "note": "yeni; nginx günlük döndürme (K3)"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni; nginx günlük döndürme (K3 #364)"
   },
   {
    "id": "P44",
@@ -327,50 +326,50 @@
    "id": "P46",
    "path": "tests/test_k1_two_instance_ha.py",
    "scope": "K5a",
-   "status": "K3 sonrası",
-   "note": "kanıt testi: K1 iki örnekli HA"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "kanıt testi: K1 iki örnekli HA (K1 #361 → PR #396)"
   },
   {
    "id": "P47",
    "path": "tests/test_k3_ready_and_event_log.py",
    "scope": "K5a",
-   "status": "K3 sonrası",
-   "note": "kanıt testi: K3 /ready ve olay günlüğü"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "kanıt testi: K3 /ready ve olay günlüğü (K3 #364 → PR #398)"
   },
   {
    "id": "P48",
    "path": "tests/test_k3_unit_hardening.py",
    "scope": "K5a",
-   "status": "K3 sonrası",
+   "status": "K3/K4 sunucu provası sonrası",
    "note": "kanıt testi: systemd birim sertleştirme"
   },
   {
    "id": "P49",
    "path": "deploy/pilot/wireguard/wg0.conf.example",
    "scope": "K5a",
-   "status": "Hazır",
-   "note": "yeni #409: sunucu WireGuard arayüzü şablonu (T-13)"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (#409 → PR #415): sunucu WireGuard arayüzü şablonu (T-13); kiralık sunucuda ilk kez kurulur"
   },
   {
    "id": "P50",
    "path": "deploy/pilot/wireguard/qit-client.conf.example",
    "scope": "K5a",
-   "status": "Hazır",
-   "note": "yeni #409: kullanıcı istemci şablonu (bölünmüş tünel)"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (#409 → PR #415): kullanıcı istemci şablonu (bölünmüş tünel)"
   },
   {
    "id": "P51",
    "path": "deploy/pilot/nftables-qit-wireguard.conf",
    "scope": "K5a",
-   "status": "Hazır",
-   "note": "yeni #409: güvenlik duvarı; dışarıya yalnız UDP 51820 ve TCP 22 (S1, T-13)"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (#409 → PR #415): güvenlik duvarı; dışarıya yalnız UDP 51820 ve TCP 22 (S1, T-13)"
   },
   {
    "id": "P52",
    "path": "deploy/pilot/nginx-after-wireguard.conf",
    "scope": "K5a",
-   "status": "Hazır",
-   "note": "yeni #409: nginx wg0'dan sonra başlar (fail-closed)"
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (#409 → PR #415): nginx wg0'dan sonra başlar (fail-closed)"
   },
   {
    "id": "P53",
@@ -385,6 +384,192 @@
    "scope": "K5a",
    "status": "Hazır",
    "note": "kanıt testi: #409 statik şablon denetimleri"
+  },
+  {
+   "id": "P55",
+   "path": "requirements.lock",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #426): üretim bağımlılık kilidi; qit-release.sh varsayılan kurulum kaynağı, tedarik zinciri yüzeyi"
+  },
+  {
+   "id": "P56",
+   "path": "requirements-production.in",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #426): kilit dosyasının girdisi"
+  },
+  {
+   "id": "P57",
+   "path": "qit_solver/account_suspension.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "yeni (K2 #366 → PR #422): askıdaki kullanıcının /v1 isteklerini fail-closed reddeder"
+  },
+  {
+   "id": "P58",
+   "path": "deploy/pilot/qit-account.sh",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K2 #366 → PR #422, #425): hesap açma/askıya alma, WireGuard eşi ekleme/kaldırma; yönetici yetkisiyle çalışır"
+  },
+  {
+   "id": "P59",
+   "path": "qit_solver/web/session.js",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "yeni (K2 #366 → PR #425): çıkış (logout) akışı"
+  },
+  {
+   "id": "P60",
+   "path": "qit_solver/http_worker.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "#96 (bağlam); #430 → PR #456, #372 → PR #471: HTTP isteği başına çözücü alt süreci, kullanıcı girdisini ayrıştırır; RLIMIT_AS sınırını P23 koyar"
+  },
+  {
+   "id": "P61",
+   "path": "deploy/pilot/qit-release.sh",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #402, #426): sürüm dizinleri, rollback, kilit dosyasından kurulum"
+  },
+  {
+   "id": "P62",
+   "path": "deploy/pilot/qit-healthcheck.sh",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #402, #406): sağlık denetimi ve http_401 alarmı"
+  },
+  {
+   "id": "P63",
+   "path": "deploy/pilot/qit-healthcheck.service",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #402)"
+  },
+  {
+   "id": "P64",
+   "path": "deploy/pilot/qit-healthcheck.timer",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #402)"
+  },
+  {
+   "id": "P65",
+   "path": "deploy/pilot/healthcheck.env.example",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #402, #406)"
+  },
+  {
+   "id": "P66",
+   "path": "deploy/pilot/qit-alert.sh",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #402, #406): alarm kanalı"
+  },
+  {
+   "id": "P67",
+   "path": "deploy/pilot/qit-alert@.service",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #402)"
+  },
+  {
+   "id": "P68",
+   "path": "deploy/pilot/qit-alert-mail.sh",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #426): e-posta alarm kanalı"
+  },
+  {
+   "id": "P69",
+   "path": "deploy/pilot/alert.env.example",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #402, #426): e-posta kimlik bilgisi yapılandırması (sır içermez)"
+  },
+  {
+   "id": "P70",
+   "path": "deploy/pilot/journald-qit.conf",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #402, #426): günlük saklama (30 gün); kişisel veri saklama yüzeyi"
+  },
+  {
+   "id": "P71",
+   "path": "deploy/pilot/nginx-qit-k4-log.conf",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #402): nginx qit_k4 günlük biçimi"
+  },
+  {
+   "id": "P72",
+   "path": "deploy/pilot/journal-upload-qit.conf.example",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #402): merkezi günlük iletimi (varsayılan kapalı); açılırsa veri sunucu dışına çıkar"
+  },
+  {
+   "id": "P73",
+   "path": "deploy/pilot/rsyslog-qit-forward.conf.example",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K3 #364 → PR #402): merkezi günlük iletimi (varsayılan kapalı)"
+  },
+  {
+   "id": "P74",
+   "path": "deploy/pilot/nginx-rate-limit-two-zones.example.conf",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "yeni (K1 #361 → PR #405): iki bölgeli hız sınırı; tehdit modeli atıf yapıyor"
+  },
+  {
+   "id": "P75",
+   "path": "tests/test_k2_logout_suspension.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "kanıt testi: çıkış ve askı (K2 #366 → PR #422, #425)"
+  },
+  {
+   "id": "P76",
+   "path": "tests/test_467_live_queue_position.py",
+   "scope": "K5a",
+   "status": "Hazır",
+   "note": "kanıt testi: başkasının veya bilinmeyen kuyruk jetonu aynı 404'ü alır (#467 → PR #469)"
+  },
+  {
+   "id": "P77",
+   "path": "tests/test_k3_ops_alerting_logging_release.py",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "kanıt testi: alarm, günlük, sürüm (K3 #364 → PR #402, #426)"
+  },
+  {
+   "id": "P78",
+   "path": "tests/test_k3_requirements_lock_and_mail.py",
+   "scope": "K5a",
+   "status": "K3/K4 sunucu provası sonrası",
+   "note": "kanıt testi: kilit dosyası ve e-posta alarmı (K3 #364 → PR #426)"
+  }
+ ],
+ "dislananlar": [
+  {
+   "path": "deploy/pilot/PILOT_LOCALHOST_OPERATIONS_GUIDE.md",
+   "neden": "yalnız localhost; üretim hedefinin parçası değil (tarihsel bağlam P30–P32)"
+  },
+  {
+   "path": "deploy/pilot/nginx-qit-localhost.conf",
+   "neden": "yalnız localhost; üretim hedefinin parçası değil"
+  },
+  {
+   "path": "deploy/pilot/pilot.localhost.env.example",
+   "neden": "yalnız localhost; üretim hedefinin parçası değil"
+  },
+  {
+   "path": "deploy/pilot/qit-localhost.service",
+   "neden": "yalnız localhost; üretim hedefinin parçası değil"
   }
  ]
 }

@@ -132,3 +132,44 @@ def test_repo_path_list_is_valid():
     assert {e["scope"] for e in entries[:16]} == {"K5b"}
     paths = [e["path"] for e in entries]
     assert "deploy/pilot/qit-pilot@.service" in paths and "deploy/pilot/qit-pilot.service" not in paths
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PREREG = ROOT / "docs" / "reports" / "K5_AUDIT_PREPARATION_AND_PREREGISTRATION.md"
+SERVER_REHEARSAL = "K3/K4 sunucu provası sonrası"
+
+
+def test_deploy_pilot_tree_is_fully_classified():
+    """N5 (#485): deploy/pilot/** altındaki her dosya listede ya da gerekçeli dışlama listesinde olmalı."""
+    doc = json.loads(REPO_PATHS.read_text(encoding="utf-8"))
+    listed = {e["path"] for e in doc["kayitlar"] if e["path"]}
+    excluded = {e["path"]: e["neden"] for e in doc["dislananlar"]}
+    assert all(reason.strip() for reason in excluded.values())
+    assert not listed & set(excluded), "hem listede hem dışlamada olan yol"
+    for path in excluded:
+        assert path.startswith("deploy/pilot/") and (ROOT / path).is_file(), path
+    tree = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "deploy" / "pilot").rglob("*") if p.is_file())
+    unclassified = [p for p in tree if p not in listed and p not in excluded]
+    assert unclassified == [], f"K5 paket listesinde veya dislananlar'da olmayan dosyalar: {unclassified}"
+
+
+def test_option_a_statuses():
+    """Seçenek A (#367 sapma notu): deploy/pilot/** dondurması sunucu provasını bekler; eskimiş etiket kalmaz."""
+    doc = json.loads(REPO_PATHS.read_text(encoding="utf-8"))
+    assert "K3 sonrası" not in doc["durumlar"] and "K1 kararı sonrası" not in doc["durumlar"]
+    by_id = {e["id"]: e for e in doc["kayitlar"]}
+    for e in doc["kayitlar"]:
+        if e["path"] and e["path"].startswith("deploy/pilot/"):
+            assert e["status"] == SERVER_REHEARSAL, e["id"]
+    assert by_id["P34"]["status"] == "Hazır" and "DEC-0035" in by_id["P34"]["note"]
+
+
+def test_preregistration_table_matches_path_list():
+    """Ön kayıt §6 tablosu package_paths.json'dan üretilir; elle sapma yakalanır."""
+    rows = []
+    for e in json.loads(REPO_PATHS.read_text(encoding="utf-8"))["kayitlar"]:
+        path_cell, note = (f"`{e['path']}`", e["note"]) if e["path"] else (e["note"], "")
+        rows.append(f"| {e['id']} | {path_cell} | dondurma anında betikle hesaplanır | {e['status']} | {e['scope']} | {note} |")
+    text = PREREG.read_text(encoding="utf-8")
+    table = [line for line in text.splitlines() if line.startswith("| P") and "dondurma anında betikle hesaplanır" in line]
+    assert table == rows
