@@ -16,7 +16,7 @@ Kiralık sunucu ertelendiği için (#409) mühür PR'ı (§9 adım 3) bugün aç
 | Eşik dosyası | **Hazır.** Tek `null` değerler S11'e ait (`s11_llm_cap_reject_status`, `s11_llm_cap_reject_error_code`); S11 `out_of_scope_scenarios` içinde, `analyze_k4.py` onu `OUT_OF_SCOPE` sayar ve genel hükme katmaz. Bu iki `null` hükmü etkilemez |
 | Araçlar | **Hazır.** R1/R2 bulguları giderildi (PR #461, #462, #468, #471); S10 arıza kanıtı (`fault_effect`) var |
 | Protokol metni | **Eskimiş** (§3): §0 onay notu, §6 ve §9 adım 1–2 artık yanlış |
-| S9 birincil ölçüm kanalı | **Engel, sunucudan bağımsız** (§4): yanıtta `child_vmhwm_kib` yok; sunucuda koşulsa da S9 `INCONCLUSIVE` olur, genel hüküm `PASS` olamaz |
+| S9 birincil ölçüm kanalı | **Engel, sunucudan bağımsız** (§4): yanıtta `child_vmhwm_kib` yok; sunucuda koşulsa da S9 `PASS` olamaz (veri yoksa `INCONCLUSIVE`, durum denetimi başarısızsa `FAIL`), genel hüküm `PASS` olamaz |
 | Temsilî yükler (50 × 5, 50 × 10) | **Tasarım kararı bekliyor** (§5): üreteç yok, hangi örneklerin kullanılacağı ön kayıtta tanımlı değil |
 | Senaryo planları | **Kısmen sunucu gerekir** (§5): S1/S5/S7(b)/S10 planları gerçek kullanıcı adlarının hangi örneğe düştüğüne bağlı |
 
@@ -26,7 +26,8 @@ Kiralık sunucu ertelendiği için (#409) mühür PR'ı (§9 adım 3) bugün aç
 |---|---|---|
 | §0 "Onay kaydı kuralı notu" | "D6–D14 için ayrı onay yorumu hâlâ bekleniyor" | Sahip onayı #372 yorumu 7461024576 (6 Aralık 2026 16:46 UTC, "Sahip onayı — K4 kararları D6–D14"). Tablodaki "sahibin kendi kaydı bekleniyor" ifadeleri de bu yoruma bağlanmalı |
 | §6 madde 1 | nginx K4 `log_format`'ı K3 "ekler" | `deploy/pilot/nginx-qit-k4-log.conf` var (K3 #364, PR #402; varsayılan kapalı, K4 koşusu için kurulur) |
-| §6 madde 3 | K3 rollback prosedürü "paralel bir oturumda yazılıyor" | `deploy/pilot/qit-release.sh` sürüm dizinleri ve rollback, kılavuz §3 ve §9.2 (K3 PR #402, #426); yerel R2 provası elle aynı mekanizmayla `PASS` (PR #466) |
+| §6 madde 3 | K3 rollback prosedürü "paralel bir oturumda yazılıyor" | `deploy/pilot/qit-release.sh` sürüm dizinleri ve rollback, `deploy/pilot/PILOT_OPERATIONS_GUIDE.md` §3 ve §9.2 (K3 PR #402, #426); yerel R2 provası elle aynı mekanizmayla `PASS` (PR #466) |
+| §4 "#409 notu", Kanıt maddesi | nginx `$remote_addr` ↔ `source_address` "otomatik karşılaştırılmaz"; `qit_pilot` biçimi `$remote_addr`'i ayrı alan olarak ayrıştırmıyor, "bir sonraki iş" | `analyze_k4.py` `NGINX_LINE` `remote_addr` alanını ayrıştırıyor ve `s3_nginx_address_check` karşılaştırmayı yapıyor (S3 tablosundaki `nginx_remote_addr_matches_source`). **Yan bulgu:** `deploy/pilot/nginx-qit-k4-log.conf` başlık yorumundaki alan listesinde `remote_addr` yok, oysa `nginx-qit-pilot.conf`'taki `qit_k4` biçimi bu alanı taşıyor |
 | §9 adım 1 | "K3 tasarım 3–6 … birleşmedi; test edilen SHA belirlenmedi. **Bekliyor.**" | K3 tasarım 3–6 PR #402 (`e63e2fa`, 5 Aralık) ve PR #426 (`7071c4c`, 7 Aralık) ile birleşti; K1 #361 14 Aralık'ta kapandı (`DEC-0035`). Açık kalan: test edilen SHA, sunucuda dağıtım anında belirlenir |
 | §9 adım 2 | "§0 D6–D14 sahip kararları verildi. **Bekliyor.**" | Karşılandı (yukarıdaki yorum); sonraki süre kararları #372 yorumu 7730485146, PR #480 |
 | §6 madde 2 | Çocuk VmHWM raporu "`origin/main`'de henüz yoktur" | **Hâlâ doğru** (§4) |
@@ -40,7 +41,9 @@ Kiralık sunucu ertelendiği için (#409) mühür PR'ı (§9 adım 3) bugün aç
 - `qit_solver/http_execution.py`, `http_worker.py` ve `observability.py` içinde VmHWM üreten kod yok (`git grep -i hwm` boş).
 - `k4_server_sampler.py` çocuk VmHWM'yi 1 s aralıkla örnekler, ama kendi belgesinde bunu "alt sınır VmHWM; birincil kanal K1" olarak tanımlar; kısa ömürlü çocuklarda tepe kaçabilir.
 
-**Sonuç:** Sunucu gelse bile S9 `INCONCLUSIVE` kalır ve K4 genel hükmü `PASS` olamaz. Bu iş sunucu beklemez: çocuğun çıkışta `/proc/self/status` VmHWM'sini (veya `getrusage(RUSAGE_CHILDREN).ru_maxrss`) üst sürece bildirmesi ve yanıta/olay günlüğüne `child_vmhwm_kib` yazılması küçük bir K1 kod değişikliğidir. **Öneri:** ayrı bir issue ve PR (K1 #361 kapandığı için #372 altında veya yeni issue); yanıt sözleşmesine alan eklemek API değişikliği olduğundan koordinatör kapsam kararı gerekir.
+- `getrusage(RUSAGE_CHILDREN).ru_maxrss` birincil kanal olamaz: uzun ömürlü Uvicorn sürecinde toplanan tüm çocukların en büyüğünü verir (istek başına değil) ve exec sonrası ebeveynin RSS'ini devralabildiği için yalnız üst sınırdır (`qit_solver/p5_benchmark.py` `_read_vmhwm_mb` belgesi, kapsam `CHILD_RU_MAXRSS_UPPER_BOUND_MAY_INCLUDE_PARENT`). En fazla, çocuk raporlayamadığında etiketli üst sınır yedeği olabilir.
+
+**Sonuç:** Sunucu gelse bile S9 `PASS` olamaz (VmHWM verisi yoksa `INCONCLUSIVE`; durum denetimi başarısızsa `FAIL`) ve K4 genel hükmü `PASS` olamaz. Bu iş sunucu beklemez: çocuğun çıkışta kendi `/proc/self/status` VmHWM'sini (`qit_solver/p5_benchmark.py` `_read_vmhwm_mb` deseni) üst sürece bildirmesi ve yanıta/olay günlüğüne `child_vmhwm_kib` yazılması küçük bir K1 kod değişikliğidir. **Öneri:** ayrı bir issue ve PR (K1 #361 kapandığı için #372 altında veya yeni issue); yanıt sözleşmesine alan eklemek API değişikliği olduğundan koordinatör kapsam kararı gerekir.
 
 ## 5. Mühür girdileri: bugün hazır olan ve olmayan
 
@@ -81,7 +84,7 @@ Değerler **prova değeridir**, mühür değildir; mühürde aynı yöntemle yen
 - **Test edilen SHA** (§8) ve sunucudaki `RELEASE` eşitliği; **S0** ön kontrolü (WireGuard dışından kapalı portlar dahil).
 - **S3 kaynak adresleri:** K4 eşinin `AllowedIPs` bloğu sunucuda tanımlanır.
 
-S4, S6, S7(a), S8 ve S9 planları kullanıcı-örnek eşlemesine bağlı değildir; temsilî yükler (5.2) belirlenince taslakları sunucusuz yazılabilir. S2 her örnek için ayrı hüküm verdiğinden 10 kullanıcının iki örneğe de düştüğü sunucuda doğrulanmalıdır.
+S6, S7(a), S8 ve S9 planları kullanıcı-örnek eşlemesine bağlı değildir. S4'ün hüküm ölçütü (`s4_reject_statuses` = [409]) eşlemeden bağımsızdır, ama sahiplik yolunu (`*_OWNER_MISMATCH`) gerçekten sınamak için planda aynı örneğe düşen en az bir A/B çifti gerekir; ayrı örneklerde `cross_approval` `*_NOT_FOUND` alır ve sahiplik denetimi sınanmamış olur (sunucuda doğrulanır). Eşlemeden bağımsız planların taslakları temsilî yükler (5.2) belirlenince sunucusuz yazılabilir. S2 her örnek için ayrı hüküm verdiğinden 10 kullanıcının iki örneğe de düştüğü sunucuda doğrulanmalıdır.
 
 ## 6. Komutlar
 
