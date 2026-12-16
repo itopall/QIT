@@ -1,0 +1,29 @@
+{
+ "schema": "qit.k4.plan.v1",
+ "scenario": "S6",
+ "status": "DRAFT — NOT SEALED",
+ "_note": "TASLAK (#372) — mühür değildir; protokol DRAFT — NOT SEALED. Plan ve gövde SHA-256'ları mühürde yeniden hesaplanır (protokol §10). Gövdeler depoya girmez: `python3 docs/reports/k4/plans/build_bodies.py` üretir, `--check` doğrular. Çözüm eylemleri açık cp_sat.time_limit=20 ile /v1/solve (protokol §2). Kullanıcı-örnek eşlemesine bağlı değildir (SEAL_READINESS_REHEARSAL §5.3). S6: timeout_solve 504 ≤ solver_timeout_s + s6_grace_s (30 + 2 s) beklemeli; sonra aynı kullanıcıdan after çözümü 200.",
+ "_open_question": "timeout_solve eylemi yok: pilot env'de (QIT_HTTP_SOLVER_TIMEOUT_SECONDS=30, QIT_HTTP_SOLVER_MAX_TIME_LIMIT_SECONDS=25, time_limit verilmezse 25 s) 504'ü tetikleyen meşru /v1/solve isteği yerel ölçümde bulunamadı. Tetikleme yöntemi koordinatör/sahip kararıdır. Eylem eklenene dek analiz timeout_504'ü INCONCLUSIVE (missing) sayar.",
+ "payloads": {
+  "sched50x5_seed1_tl20": {
+   "path": "payloads/sched50x5_seed1_tl20.json",
+   "sha256": "1a53ea35810ddb39653030ff173cc8a7e89d90c87f60fb3c633a925ba6a5b542"
+  }
+ },
+ "users": [
+  {
+   "alias": "u01",
+   "start_at_s": 0.0,
+   "actions": [
+    {
+     "label": "after",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "sched50x5_seed1_tl20",
+     "problem_type": "production_scheduling",
+     "phase": "s6_after"
+    }
+   ]
+  }
+ ]
+}

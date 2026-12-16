@@ -1,0 +1,173 @@
+{
+ "schema": "qit.k4.plan.v1",
+ "scenario": "S9",
+ "status": "DRAFT — NOT SEALED",
+ "_note": "TASLAK (#372) — mühür değildir; protokol DRAFT — NOT SEALED. Plan ve gövde SHA-256'ları mühürde yeniden hesaplanır (protokol §10). Gövdeler depoya girmez: `python3 docs/reports/k4/plans/build_bodies.py` üretir, `--check` doğrular. Çözüm eylemleri açık cp_sat.time_limit=20 ile /v1/solve (protokol §2). Kullanıcı-örnek eşlemesine bağlı değildir (SEAL_READINESS_REHEARSAL §5.3). S9: gerçek boyut (D3 stres kolu) — 120 × 8 çizelgeleme (1) ve 500 × 100 CRA (12), tek kullanıcı, sıralı. Etiketler solve* ve problem_type; child_vmhwm_kib yalnız /v1/solve* yanıtının metadata alanındadır (protokol §4 S9, #493). Eşik s9_child_vmhwm_kib_max = 393216 KiB, kabul VALID.",
+ "payloads": {
+  "sched120x8_tl20": {
+   "path": "payloads/sched120x8_tl20.json",
+   "sha256": "6f4996f0f08b737b6d8993fdb3397c2b1f3721eb5acb9a56931389ce63db66e1"
+  },
+  "cra500x100_s1_balanced_20261021_tl20": {
+   "path": "payloads/cra500x100_s1_balanced_20261021_tl20.json",
+   "sha256": "6f737b3bf5536732b79e56008e08725cc8bad6b5aa5e3ad9cc190b9cceed88f4"
+  },
+  "cra500x100_s1_balanced_20261022_tl20": {
+   "path": "payloads/cra500x100_s1_balanced_20261022_tl20.json",
+   "sha256": "dfa66148b22ff0e0fa788ecb8d89f3e4363e08454b7b5eed5f1a26b532fc1013"
+  },
+  "cra500x100_s1_balanced_20261023_tl20": {
+   "path": "payloads/cra500x100_s1_balanced_20261023_tl20.json",
+   "sha256": "61086d64b46840b46f0d04e83ad5cd10268711319b7309a7edbb161d3511fe97"
+  },
+  "cra500x100_s2_skill_scarcity_20261021_tl20": {
+   "path": "payloads/cra500x100_s2_skill_scarcity_20261021_tl20.json",
+   "sha256": "124214a86596397434a55dc7b9e5b45a5482634e887209ba8e7f34db1446f8d7"
+  },
+  "cra500x100_s2_skill_scarcity_20261022_tl20": {
+   "path": "payloads/cra500x100_s2_skill_scarcity_20261022_tl20.json",
+   "sha256": "bf41bcf65e7e9eeebbbe0ae338d5e2c55a6e5cc6a5b5e8dadfdc173c30e02222"
+  },
+  "cra500x100_s2_skill_scarcity_20261023_tl20": {
+   "path": "payloads/cra500x100_s2_skill_scarcity_20261023_tl20.json",
+   "sha256": "973d91d5f777f0124c18023023a1c04abee68318072f7d50293e184ca2b7f481"
+  },
+  "cra500x100_s3_workload_pressure_20261021_tl20": {
+   "path": "payloads/cra500x100_s3_workload_pressure_20261021_tl20.json",
+   "sha256": "1d4a099db629955b39770a6fc4bd5c9a611c701f014df73d9188a4bee1ac2609"
+  },
+  "cra500x100_s3_workload_pressure_20261022_tl20": {
+   "path": "payloads/cra500x100_s3_workload_pressure_20261022_tl20.json",
+   "sha256": "489a09d7f3c484044433dadcc5d1e13d2975c5a5242f09f61abb9207856192ce"
+  },
+  "cra500x100_s3_workload_pressure_20261023_tl20": {
+   "path": "payloads/cra500x100_s3_workload_pressure_20261023_tl20.json",
+   "sha256": "dd2cb614d8428e763b54b87ae425b36e0ac48282100e806c659e21b81ac2aab0"
+  },
+  "cra500x100_s4_mixed_stress_20261021_tl20": {
+   "path": "payloads/cra500x100_s4_mixed_stress_20261021_tl20.json",
+   "sha256": "02cdc86e39e77b1a28636fe8d88c7c9cc777b591cca3e9932dfc5872dff7181a"
+  },
+  "cra500x100_s4_mixed_stress_20261022_tl20": {
+   "path": "payloads/cra500x100_s4_mixed_stress_20261022_tl20.json",
+   "sha256": "0adcd94fec5cd9ffa76637d30e20a914a67aa7f52f0914e8b240b0e0f6e1d27c"
+  },
+  "cra500x100_s4_mixed_stress_20261023_tl20": {
+   "path": "payloads/cra500x100_s4_mixed_stress_20261023_tl20.json",
+   "sha256": "fe797253a11a7b5f1823201ec2a1dd7e0acb15ef92c5f1c0b89fce66eca16b6a"
+  }
+ },
+ "users": [
+  {
+   "alias": "u01",
+   "start_at_s": 0.0,
+   "think_time_s": 2.0,
+   "actions": [
+    {
+     "label": "solve_sched120x8",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "sched120x8_tl20",
+     "problem_type": "production_scheduling",
+     "phase": "s9"
+    },
+    {
+     "label": "solve_cra500x100_s1_balanced_20261021",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "cra500x100_s1_balanced_20261021_tl20",
+     "problem_type": "constrained_resource_allocation",
+     "phase": "s9"
+    },
+    {
+     "label": "solve_cra500x100_s1_balanced_20261022",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "cra500x100_s1_balanced_20261022_tl20",
+     "problem_type": "constrained_resource_allocation",
+     "phase": "s9"
+    },
+    {
+     "label": "solve_cra500x100_s1_balanced_20261023",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "cra500x100_s1_balanced_20261023_tl20",
+     "problem_type": "constrained_resource_allocation",
+     "phase": "s9"
+    },
+    {
+     "label": "solve_cra500x100_s2_skill_scarcity_20261021",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "cra500x100_s2_skill_scarcity_20261021_tl20",
+     "problem_type": "constrained_resource_allocation",
+     "phase": "s9"
+    },
+    {
+     "label": "solve_cra500x100_s2_skill_scarcity_20261022",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "cra500x100_s2_skill_scarcity_20261022_tl20",
+     "problem_type": "constrained_resource_allocation",
+     "phase": "s9"
+    },
+    {
+     "label": "solve_cra500x100_s2_skill_scarcity_20261023",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "cra500x100_s2_skill_scarcity_20261023_tl20",
+     "problem_type": "constrained_resource_allocation",
+     "phase": "s9"
+    },
+    {
+     "label": "solve_cra500x100_s3_workload_pressure_20261021",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "cra500x100_s3_workload_pressure_20261021_tl20",
+     "problem_type": "constrained_resource_allocation",
+     "phase": "s9"
+    },
+    {
+     "label": "solve_cra500x100_s3_workload_pressure_20261022",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "cra500x100_s3_workload_pressure_20261022_tl20",
+     "problem_type": "constrained_resource_allocation",
+     "phase": "s9"
+    },
+    {
+     "label": "solve_cra500x100_s3_workload_pressure_20261023",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "cra500x100_s3_workload_pressure_20261023_tl20",
+     "problem_type": "constrained_resource_allocation",
+     "phase": "s9"
+    },
+    {
+     "label": "solve_cra500x100_s4_mixed_stress_20261021",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "cra500x100_s4_mixed_stress_20261021_tl20",
+     "problem_type": "constrained_resource_allocation",
+     "phase": "s9"
+    },
+    {
+     "label": "solve_cra500x100_s4_mixed_stress_20261022",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "cra500x100_s4_mixed_stress_20261022_tl20",
+     "problem_type": "constrained_resource_allocation",
+     "phase": "s9"
+    },
+    {
+     "label": "solve_cra500x100_s4_mixed_stress_20261023",
+     "method": "POST",
+     "path": "/v1/solve",
+     "payload": "cra500x100_s4_mixed_stress_20261023_tl20",
+     "problem_type": "constrained_resource_allocation",
+     "phase": "s9"
+    }
+   ]
+  }
+ ]
+}
