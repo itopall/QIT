@@ -316,6 +316,7 @@ def test_worker_launch_probe_fails_closed_on_spawn_error_and_bad_config(monkeypa
 
 KIND_STATUS = {
     "timeout": 504, "solver_timeout": 504, "solver_unknown": 422, "resource_limit": 507, "busy": 503,
+    "heuristic_no_allocation": 422,
     "validation_failed": 422, "safety_bound": 422, "unsupported_capability": 422, "invalid_problem": 400,
     "no_feasible_schedule": 422, "heuristic_no_schedule": 422, "no_feasible_allocation": 422,
     "no_valid_candidate": 422,

@@ -5,7 +5,8 @@ import copy
 import math
 from typing import Any
 
-from qit_solver.exceptions import InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError
+from qit_solver.exceptions import (InfeasibleAllocationError, ProblemValidationError, SolutionValidationError, SolverExecutionError,
+                                   is_heuristic_no_allocation)
 from qit_solver.model import ResourceAllocationProblem, is_finite_number, parse_problem_dict
 from qit_solver.optimality import PROVEN_OPTIMAL, optimality_scope, proof_status
 from qit_solver.scheduling import (SchedulingProblem, ScheduledJob, SchedulingCandidate, tardy_jobs_optimality_scope,
@@ -369,9 +370,14 @@ def scenario(problem: Any, operation: dict[str, Any], solver_id: str = 'auto', *
         changed = solve_and_analyze(modified, solver_id, **kwargs)
     except SolverExecutionError as exc:
         # A scenario with no feasible assignment is a legitimate outcome.
-        if not any(token in str(exc) for token in ('NO_FEASIBLE_SCHEDULE', 'HEURISTIC_NO_SCHEDULE', 'No feasible', 'no valid candidate', 'No valid')):
+        # #495, #496: kanıtlı çözümsüzlük önce türüyle (InfeasibleAllocationError: exact_reference, cp_sat,
+        # sezgiselin yapısal kanıtı) tanınır; ileti belirteçleri yalnız kanıtsız başarısızlığı ayırır.
+        if isinstance(exc, InfeasibleAllocationError) or 'NO_FEASIBLE_SCHEDULE' in str(exc):
+            outcome = 'PROVEN_INFEASIBLE'
+        elif is_heuristic_no_allocation(exc) or any(token in str(exc) for token in ('HEURISTIC_NO_SCHEDULE', 'No feasible', 'no valid candidate', 'No valid')):
+            outcome = 'NO_SOLUTION_FOUND'
+        else:
             raise
-        outcome = 'PROVEN_INFEASIBLE' if ('NO_FEASIBLE_SCHEDULE' in str(exc) or isinstance(exc, InfeasibleAllocationError)) else 'NO_SOLUTION_FOUND'
         return {'baseline': baseline, 'operation': copy.deepcopy(operation), 'scenario_problem': modified.to_dict(), 'scenario': None,
                 'impact': {'feasible': False, 'outcome': outcome, 'proof': 'complete_exact_search' if outcome == 'PROVEN_INFEASIBLE' else None,
                            'message': 'Bu senaryoda geçerli çözüm bulunamadı.', 'reason': str(exc)}}

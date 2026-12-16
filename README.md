@@ -607,6 +607,14 @@ After validating a problem, the local web app explains each validated result wit
 
 The decision endpoints are `POST /v1/decision/solve`, `/v1/decision/compare`, and `/v1/decision/scenario`. They reuse the existing solver and validator and require no OpenAI key, network service, QPU, or paid component.
 
+Scenario infeasibility (#495, #496): when the modified problem is proven infeasible (exact
+search, CP-SAT or a structural proof), `/v1/decision/scenario` returns HTTP 200 with
+`impact.outcome` `PROVEN_INFEASIBLE`; when a heuristic finds no solution without
+proving infeasibility, it returns `impact.outcome` `NO_SOLUTION_FOUND` with `proof`
+null. When the classical allocation heuristic finds no solution for the request's
+own problem (`/v1/solve` or the scenario baseline), the response is
+`HEURISTIC_NO_ALLOCATION` (422) instead of a 500.
+
 ## Guided Real-World Workflows
 
 The local web app begins with **Ne optimize etmek istiyorsunuz?** Choose **İşleri çalışanlara dağıt** to enter employees, daily job capacities, tasks, and assignment values, or **Üretim işlerini makinelere planla** to enter machines, production orders, and processing times. The labels you enter appear in the model preview, validated result, and what-if analysis. Value meanings and time units are display choices; the canonical resource-allocation and parallel-machine-scheduling models remain authoritative.

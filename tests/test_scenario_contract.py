@@ -149,3 +149,56 @@ def test_manual_ra_and_production_scenarios_keep_their_semantics():
     assert 'M1' not in scheduled['scenario_problem']['machines']
     assert _node({'family':production.problem_type,'target':'M1','capacity':None,
                   'packet':scheduled,'baseline':production.to_dict()})['verdict'] == 'OK'
+
+
+def _infeasible_reason(family, impact):
+    source = """
+const fs=require('fs');
+const contract=require(process.argv[1]);
+const data=JSON.parse(fs.readFileSync(0,'utf8'));
+process.stdout.write(JSON.stringify(contract.infeasibleReason(data.family,data.impact,()=>'PROVEN_RA_MESSAGE')));
+"""
+    result = subprocess.run(['node', '-e', source, str(JS)], input=json.dumps({'family': family, 'impact': impact}),
+                            text=True, capture_output=True, check=True)
+    return json.loads(result.stdout)
+
+
+@pytest.mark.parametrize('family,impact,expected', [
+    # #495: kaynak tahsisinde kanıtsız sezgisel başarısızlığı kapasite (kanıtlı çözümsüzlük) iletisiyle gösterilmez.
+    ('constrained_resource_allocation', {'outcome': 'NO_SOLUTION_FOUND', 'proof': None, 'reason': 'heuristic text'},
+     'Seçilen yöntem bu koşullarda atama bulamadı; çözümsüzlük kanıtlanmadı.'),
+    ('constrained_resource_allocation', {'outcome': 'PROVEN_INFEASIBLE', 'proof': 'complete_exact_search', 'reason': 'cp-sat'},
+     'PROVEN_RA_MESSAGE'),
+    ('constrained_resource_allocation', {'outcome': 'PROVEN_INFEASIBLE', 'proof': 'structural', 'reason': 'Impossible'},
+     'PROVEN_RA_MESSAGE'),
+    # Çizelgeleme davranışı değişmedi: önce sunucu gerekçesi, yoksa kanıtlı/kanıtsız sabit ileti.
+    ('parallel_machine_scheduling', {'outcome': 'NO_SOLUTION_FOUND', 'reason': 'HEURISTIC_NO_SCHEDULE: x'},
+     'HEURISTIC_NO_SCHEDULE: x'),
+    ('parallel_machine_scheduling', {'outcome': 'NO_SOLUTION_FOUND'},
+     'Seçilen yöntem bu koşullarda plan bulamadı; çözümsüzlük kanıtlanmadı.'),
+    ('parallel_machine_scheduling', {'outcome': 'PROVEN_INFEASIBLE'},
+     'Bu koşullarda tüm üretim emirleri planlanamıyor.'),
+])
+def test_infeasible_scenario_message_keeps_proven_and_unproven_apart(family, impact, expected):
+    assert _infeasible_reason(family, impact) == expected
+
+
+def test_ra_heuristic_scenario_packet_renders_unproven_message():
+    """Gerçek sunucu paketi: açık classical_heuristic + çözümsüz senaryo → arayüz kanıtsız ileti gösterir."""
+    tasks = [f'T{i:02d}' for i in range(16)]
+    problem = parse_problem_dict({'problem_id': 'issue-495-ui', 'problem_type': 'constrained_resource_allocation',
+        'tasks': tasks, 'resources': ['R1', 'R2', 'R3', 'R4'], 'capacities': {'R1': 6, 'R2': 5, 'R3': 5, 'R4': 6},
+        'task_eligibility': {t: ['R2', 'R3'] for t in tasks[:6]}, 'drop_enabled': False,
+        'cost_matrix': {t: {'R1': 1.0 + (i % 2), 'R2': 2.0 + (i % 3), 'R3': 3.0, 'R4': 4.0 + (i % 2)}
+                        for i, t in enumerate(tasks)}})
+    operation = {'type': 'capacity', 'resource': 'R2', 'capacity': 0}
+    packet = decision.scenario(problem, operation, 'classical_heuristic')
+    assert packet['impact']['outcome'] == 'NO_SOLUTION_FOUND'
+    assert _node({'family': problem.problem_type, 'target': 'R2', 'capacity': '0',
+                  'packet': packet, 'baseline': problem.to_dict()})['verdict'] == 'OK'
+    assert 'kanıtlanmadı' in _infeasible_reason(problem.problem_type, packet['impact'])
+
+
+def test_app_uses_shared_infeasible_message():
+    app_js = (JS.parent / 'app.js').read_text(encoding='utf-8')
+    assert 'QITScenario.infeasibleReason(family,data.impact,' in app_js
