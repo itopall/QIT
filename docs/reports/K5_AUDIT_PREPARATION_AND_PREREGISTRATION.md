@@ -212,12 +212,12 @@ Betik listedeki bir yolu o commit'te bulamazsa hata verir (çıkış kodu 1). `-
 | P57 | `qit_solver/account_suspension.py` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni (K2 #366 → PR #422): askıdaki kullanıcının /v1 isteklerini fail-closed reddeder |
 | P58 | `deploy/pilot/qit-account.sh` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K2 #366 → PR #422, #425): hesap açma/askıya alma, WireGuard eşi ekleme/kaldırma; yönetici yetkisiyle çalışır |
 | P59 | `qit_solver/web/session.js` | dondurma anında betikle hesaplanır | Hazır | K5a | yeni (K2 #366 → PR #425): çıkış (logout) akışı |
-| P60 | `qit_solver/http_worker.py` | dondurma anında betikle hesaplanır | Hazır | K5a | #96 (bağlam); #430 → PR #456, #372 → PR #471: HTTP isteği başına çözücü alt süreci, kullanıcı girdisini ayrıştırır; RLIMIT_AS sınırını P23 koyar |
+| P60 | `qit_solver/http_worker.py` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | #96 (bağlam); #430 → PR #456, #372 → PR #471: HTTP isteği başına çözücü alt süreci, kullanıcı girdisini ayrıştırır; RLIMIT_AS sınırını P23 koyar; HTTP yolu (P23 ile aynı gerekçe): K4 yük koşusu (#372) sunucuda hata bulursa değişebilir |
 | P61 | `deploy/pilot/qit-release.sh` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402, #426): sürüm dizinleri, rollback, kilit dosyasından kurulum |
-| P62 | `deploy/pilot/qit-healthcheck.sh` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402, #406): sağlık denetimi ve http_401 alarmı |
+| P62 | `deploy/pilot/qit-healthcheck.sh` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402, #406; #409 → PR #415): sağlık denetimi ve http_401 alarmı |
 | P63 | `deploy/pilot/qit-healthcheck.service` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402) |
 | P64 | `deploy/pilot/qit-healthcheck.timer` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402) |
-| P65 | `deploy/pilot/healthcheck.env.example` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402, #406) |
+| P65 | `deploy/pilot/healthcheck.env.example` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402, #406; #409 → PR #415) |
 | P66 | `deploy/pilot/qit-alert.sh` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402, #406): alarm kanalı |
 | P67 | `deploy/pilot/qit-alert@.service` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #402) |
 | P68 | `deploy/pilot/qit-alert-mail.sh` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | yeni (K3 #364 → PR #426): e-posta alarm kanalı |
