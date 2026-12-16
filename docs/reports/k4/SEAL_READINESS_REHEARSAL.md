@@ -16,7 +16,7 @@ Kiralık sunucu ertelendiği için (#409) mühür PR'ı (§9 adım 3) bugün aç
 | Eşik dosyası | **Hazır.** Tek `null` değerler S11'e ait (`s11_llm_cap_reject_status`, `s11_llm_cap_reject_error_code`); S11 `out_of_scope_scenarios` içinde, `analyze_k4.py` onu `OUT_OF_SCOPE` sayar ve genel hükme katmaz. Bu iki `null` hükmü etkilemez |
 | Araçlar | **Hazır.** R1/R2 bulguları giderildi (PR #461, #462, #468, #471); S10 arıza kanıtı (`fault_effect`) var |
 | Protokol metni | **Eskimiş** (§3): §0 onay notu, §6 ve §9 adım 1–2 artık yanlış |
-| S9 birincil ölçüm kanalı | **Engel, sunucudan bağımsız** (§4): yanıtta `child_vmhwm_kib` yok; sunucuda koşulsa da S9 `PASS` olamaz (veri yoksa `INCONCLUSIVE`, durum denetimi başarısızsa `FAIL`), genel hüküm `PASS` olamaz |
+| S9 birincil ölçüm kanalı | **Engel, sunucudan bağımsız** (§4): yanıtta `child_vmhwm_kib` yok; sunucuda koşulsa da S9 `PASS` olamaz (veri yoksa `INCONCLUSIVE`, durum denetimi başarısızsa `FAIL`), genel hüküm `PASS` olamaz. *16 Aralık 2026 notu: engel PR #493 (`36cd941`) ile kalktı (§4 durum notu).* |
 | Temsilî yükler (50 × 5, 50 × 10) | **Tasarım kararı bekliyor** (§5): üreteç yok, hangi örneklerin kullanılacağı ön kayıtta tanımlı değil |
 | Senaryo planları | **Kısmen sunucu gerekir** (§5): S1/S5/S7(b)/S10 planları gerçek kullanıcı adlarının hangi örneğe düştüğüne bağlı |
 
@@ -36,7 +36,7 @@ Kiralık sunucu ertelendiği için (#409) mühür PR'ı (§9 adım 3) bugün aç
 
 ## 4. S9 engeli: çocuk VmHWM kanalı
 
-**Durum notu (16 Aralık 2026):** bu bölüm `1f09be6` tabanındaki durumu anlatır ve tarihsel olarak korunur. Engel PR #493 (`36cd941`, #489) ile kalktı: çocuk VmHWM `/v1/solve*` yanıtında `metadata.child_vmhwm_kib` ve `solve` olayında raporlanır, `decision/*` gövdesinde yoktur. S9 planı `/v1/solve*` ile yazılır ve değer `json.dumps` öncesi okunduğu için alt sınırdır (protokol §4 S9 satırı).
+**Durum notu (16 Aralık 2026):** bu bölüm `1f09be6` tabanındaki durumu anlatır ve tarihsel olarak korunur. Engel PR #493 (`36cd941`, #489) ile kalktı: çocuk VmHWM `/v1/solve*` yanıtında `metadata.child_vmhwm_kib` ve `solve` olayında raporlanır, `decision/*` gövdesinde yoktur. S9 planı `/v1/solve*` ile yazılır. Değer `json.dumps` öncesi okunur: çözüm ve doğrulama tepesini kapsar, sonraki serileştirmeyi kapsamaz; bu yüzden çocuk sürecin ömür boyu tepesinin alt sınırıdır (protokol §4 S9 satırı).
 
 - `analyze_k4.py` S9'da `s9_child_vmhwm_kib_max` (393 216 KiB = 384 MiB) eşiğini istemci kaydındaki `child_vmhwm_kib` ile karşılaştırır; değer yoksa kontrol `missing` → `INCONCLUSIVE`.
 - `scripts/run_k4_load.py` bu alanı yanıttan okumaya hazır ("K1 yürütücü değişikliği çocuk VmHWM'yi yanıta eklediğinde okunur; şimdilik yok").
