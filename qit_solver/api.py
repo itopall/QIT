@@ -913,6 +913,7 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
     # #408: kimlik modu açıkken doğrulanmış kullanıcı başına tek çözüm (çalışan + kuyruktaki); kapalıyken sınır yok.
     user = (request.scope.get("state") or {}).get(_IDENTITY_STATE_KEY) if _identity_mode() == "proxy" else None
     ticket = QueueTicket()
+    execution_report: dict[str, Any] = {}  # #489: çocuk VmHWM (K4 S9) olay satırına buradan gelir
     queue_token = _queue_token((getattr(request, "headers", None) or {}).get(QUEUE_TOKEN_HEADER))
 
     async def admitted() -> dict:
@@ -925,7 +926,8 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
         async with admission.slot(user, max_active=config.max_active, queue_max=config.queue_max,
                                   wait_seconds=config.queue_wait_seconds, ticket=ticket, token=queue_token):
             return await execute(kind, problem.to_dict(), solver=solver, operation=operation, quantum=quantum,
-                                 cp_sat=cp_sat, adaptive_lns=adaptive_lns, evidence=evidence, slot_held=True)
+                                 cp_sat=cp_sat, adaptive_lns=adaptive_lns, evidence=evidence, slot_held=True,
+                                 report=execution_report)
 
     # K3 #364: çözüm başına tek olay satırı. ``status``/``outcome`` çözücü yürütmesinin sonucudur
     # (nihai HTTP yanıtı sonradan doğrulamada 422'ye dönebilir); ``active`` varışta dolu slot sayısıdır.
@@ -963,7 +965,7 @@ async def _execute(request: Request, kind: str, problem: Any, *, solver: str = "
         _emit_solve_event(request, solver=solver, kind=kind, outcome=outcome, status=outcome_status,
                           duration_ms=(time.monotonic() - started) * 1000, active=active, max_active=max_active,
                           queue_outcome=ticket.outcome, queue_wait_ms=ticket.wait_ms, queued_ahead=ticket.ahead,
-                          queue_max=queue_max)
+                          queue_max=queue_max, child_vmhwm_kib=execution_report.get("child_vmhwm_kib"))
 
 
 def _solve_options(body: dict[str, Any], problem: Any) -> dict[str, Any]:

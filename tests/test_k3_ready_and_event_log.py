@@ -32,7 +32,8 @@ PROBLEM = json.loads((ROOT / "examples/resource_allocation_sample.json").read_te
 READY_KEYS = {"status", "saturated", "queue_full", "checks", "llm"}
 CHECK_KEYS = {"solver_config", "solver_spawn", "memory", "disk"}
 EVENT_KEYS = {"event", "ts", "request_id", "route", "kind", "solver", "outcome", "status", "duration_ms",
-              "active", "max_active", "queue_outcome", "queue_wait_ms", "queued_ahead", "queue_max", "user_hash"}
+              "active", "max_active", "queue_outcome", "queue_wait_ms", "queued_ahead", "queue_max", "child_vmhwm_kib",
+              "user_hash"}
 # Gerçek disk okuması; autouse fixture bunu sabitler, diski sınayan testler geri koyar (#473).
 _REAL_DISK_FREE_RATIO = observability.disk_free_ratio
 HEALTHY_DISK_FREE_RATIO = 0.5

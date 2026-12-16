@@ -81,6 +81,7 @@ def test_equivalence_and_compare(client, data, objective):
         def _strip_timing(d):
             m = d.get("metadata") or {}
             m.pop("wall_clock_runtime", None)
+            m.pop("child_vmhwm_kib", None)  # #489: HTTP çocuğunun bellek ölçümü, doğrudan çağrıda yok
             return d
 
         assert via.status_code == 200, via.text

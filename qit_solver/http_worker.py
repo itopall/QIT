@@ -35,6 +35,26 @@ from qit_solver.service import solve
 from qit_solver.validator import CandidateAssignment, validate_candidate_solution
 
 
+PROC_SELF_STATUS = "/proc/self/status"
+
+
+def _read_vmhwm_kib(status_path: str = PROC_SELF_STATUS) -> int | None:
+    """#489 (K4 S9): bu çocuk sürecin KENDİ bellek tepe değeri (``VmHWM``, KiB) ya da okunamazsa ``None``.
+
+    ``qit_solver/p5_benchmark.py`` ``_read_vmhwm_mb`` deseni. ``ru_maxrss`` exec öncesi fork anındaki üst süreç
+    RSS'ini devralabildiğinden birincil kanal değildir.
+    """
+    try:
+        with open(status_path, encoding="ascii") as fh:
+            for line in fh:
+                if line.startswith("VmHWM:"):
+                    value = int(line.split()[1])
+                    return value if value > 0 else None
+    except Exception:  # MemoryError dahil: ölçüm, RLIMIT_AS tavanındaki hata zarfını asla bozmaz
+        pass
+    return None
+
+
 def _verify(problem, data):
     if data.get("validation_status") != "VALID":
         raise SolutionValidationError("Invalid service result")
@@ -235,6 +255,8 @@ def main():
         output = {"status": "error", "kind": "invalid_problem"}
     except Exception:
         output = {"status": "error", "kind": "crash"}
+    # #489: çözüm ve doğrulama bittikten sonra, çıkıştan hemen önce okunur; zarfta taşınır, sonuç gövdesinde değil.
+    output["child_vmhwm_kib"] = _read_vmhwm_kib()
     sys.stdout.write(json.dumps(output, allow_nan=False))
 
 

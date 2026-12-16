@@ -517,7 +517,8 @@ def _summarize_body(body: bytes) -> Dict[str, Any]:
         out["data_sent_to_provider"] = data["data_sent_to_provider"]
     raw_meta = data.get("metadata")
     meta: Dict[str, Any] = raw_meta if isinstance(raw_meta, dict) else {}
-    # K1 yürütücü değişikliği çocuk VmHWM'yi yanıta eklediğinde okunur; şimdilik yok.
+    # #489: `kind=solve` yanıtları (`/v1/solve*`) çocuk VmHWM'yi `metadata.child_vmhwm_kib` (KiB) altında taşır;
+    # çocuk çöktüğünde veya zaman aşımında alan yoktur ya da `null`dır. Üst düzey okuma eski biçim içindir.
     for src in (meta, data):
         if isinstance(src.get("child_vmhwm_kib"), (int, float)):
             out["child_vmhwm_kib"] = src["child_vmhwm_kib"]

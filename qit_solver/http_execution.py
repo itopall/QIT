@@ -382,14 +382,27 @@ async def probe_worker_launch(timeout_seconds: float = 10.0) -> bool:
             await asyncio.shield(proc.wait())
 
 
+def child_vmhwm_from_payload(payload: dict) -> int | None:
+    """#489: çocuğun zarfta bildirdiği ``child_vmhwm_kib``; pozitif tamsayı değilse ``None``."""
+    value = payload.get("child_vmhwm_kib")
+    return value if type(value) is int and value > 0 else None
+
+
 async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: dict | None = None,
                   quantum: dict | None = None, cp_sat: dict | None = None,
-                  adaptive_lns: dict | None = None, evidence: bool = False, slot_held: bool = False) -> dict:
+                  adaptive_lns: dict | None = None, evidence: bool = False, slot_held: bool = False,
+                  report: dict | None = None) -> dict:
     """Çözümü yalıtılmış alt süreçte yürütür.
 
     ``slot_held=True``: çağıran slotu ``admission.slot`` ile zaten aldı; burada alınmaz ve bırakılmaz.
     Aksi hâlde slot kuyruksuz denenir (dolu ise anında ``busy``).
+
+    ``report`` (#489, K4 S9): verilirse çocuğun bildirdiği bellek tepesi ``report["child_vmhwm_kib"]``ye
+    yazılır (KiB). Çocuk çöker, zaman aşımına uğrar veya değeri bildirmezse anahtar ``None`` kalır. ``solve``
+    türünde başarılı yanıtın ``metadata.child_vmhwm_kib`` alanına da aynı değer yazılır (ekleyici alan).
     """
+    if report is not None:
+        report["child_vmhwm_kib"] = None
     if sys.platform != "linux":
         raise ExecutionFailure("unsupported_platform")
     try:
@@ -449,9 +462,18 @@ async def execute(kind: str, problem: dict, *, solver: str = "auto", operation: 
                 raise ValueError
         except (ValueError, UnicodeDecodeError):
             raise ExecutionFailure("crash") from None
+        child_vmhwm_kib = child_vmhwm_from_payload(payload)
+        if report is not None:
+            report["child_vmhwm_kib"] = child_vmhwm_kib
         if payload["status"] == "error":
             raise ExecutionFailure(payload.get("kind", "crash"))
-        return payload["result"]
+        result = payload["result"]
+        if kind == "solve" and isinstance(result, dict):
+            metadata = result.get("metadata")
+            if not isinstance(metadata, dict):
+                metadata = result["metadata"] = {}
+            metadata["child_vmhwm_kib"] = child_vmhwm_kib
+        return result
     finally:
         try:
             if proc is not None:
