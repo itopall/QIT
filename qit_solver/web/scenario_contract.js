@@ -110,6 +110,16 @@ const QITScenario = (() => {
         || packet.impact.objective_before !== packet.baseline.analysis.objective_value)
       throw new Error('Senaryo karşılaştırması doğrulanamadı.');
   }
-  return {operation, verify};
+  // #495: kanıtsız sezgisel başarısızlığı (NO_SOLUTION_FOUND) kanıtlı çözümsüzlük gibi gösterilmez.
+  // provenRaMessage yalnız kaynak tahsisinde kanıt varken çağrılır.
+  function infeasibleReason(family, impact, provenRaMessage) {
+    const unproven = impact?.outcome === 'NO_SOLUTION_FOUND';
+    if (family === RA)
+      return unproven ? 'Seçilen yöntem bu koşullarda atama bulamadı; çözümsüzlük kanıtlanmadı.' : provenRaMessage();
+    return impact?.reason || (unproven ? 'Seçilen yöntem bu koşullarda plan bulamadı; çözümsüzlük kanıtlanmadı.'
+                                       : 'Bu koşullarda tüm üretim emirleri planlanamıyor.');
+  }
+
+  return {operation, verify, infeasibleReason};
 })();
 if (typeof module !== 'undefined') module.exports = QITScenario;

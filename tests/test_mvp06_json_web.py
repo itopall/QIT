@@ -32,6 +32,9 @@ def test_panel_is_served_and_renders_text_only(client):
     js = client.get('/static/json_solve.js')
     assert js.status_code == 200
     assert 'innerHTML' not in js.text and "'/v1/solve'" in js.text and 'include_evidence: true' in js.text
+    # #495/#496: kanıtsız 422 kodları Türkçe etiketle ve kanıtlanmadığı açıkça yazılarak gösterilir.
+    assert "HEURISTIC_NO_ALLOCATION:'Sezgisel yöntem kaynak tahsisi bulamadı; çözümsüzlük kanıtlanmadı'" in js.text
+    assert "NO_VALID_CANDIDATE:'Karşılaştırmada geçerli aday bulunamadı; çözümsüzlük kanıtlanmadı'" in js.text
 
 
 def test_embedded_examples_match_repository_examples(client):

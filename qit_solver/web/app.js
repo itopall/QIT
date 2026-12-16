@@ -742,7 +742,7 @@ async function runScenario(){
     if(family===RA)output.append(el('p',`${operation.resource} bugün yalnızca ${operation.capacity} iş yapabilir.`));
     if(!data.impact.feasible){
       output.append(el('p','Bu senaryoda geçerli çözüm bulunamadı.'));
-      output.append(el('p',family===RA?(businessActive()?'Tüm işleri atamak için yeterli uygun çalışan kapasitesi bulunmuyor.':friendlyIssue({...baselineDecision.problem,problem_kind:RA,capacities:{...baselineDecision.problem.capacities,[operation.resource]:operation.capacity}}).message):(data.impact.reason || (data.impact.outcome==='NO_SOLUTION_FOUND'?'Seçilen yöntem bu koşullarda plan bulamadı; çözümsüzlük kanıtlanmadı.':'Bu koşullarda tüm üretim emirleri planlanamıyor.')),'message error'));
+      output.append(el('p',QITScenario.infeasibleReason(family,data.impact,()=>businessActive()?'Tüm işleri atamak için yeterli uygun çalışan kapasitesi bulunmuyor.':friendlyIssue({...baselineDecision.problem,problem_kind:RA,capacities:{...baselineDecision.problem.capacities,[operation.resource]:operation.capacity}}).message),'message error'));
       output.append(el('p',family===RA?'Olası seçenekler: Bir çalışanın kapasitesini artırın. Ek çalışan ekleyin. Görev bırakmaya izin verin.':'Olası seçenekler: Makineyi yeniden kullanılabilir yapın, takvimi gevşetin veya uygun başka bir makine ekleyin.'));
       return;
     }
