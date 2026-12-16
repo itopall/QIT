@@ -113,8 +113,11 @@ def emit_event(event: str, **fields: Any) -> None:
 def solve_event(*, request_id: str | None, route: str, solver: Any, kind: Any, outcome: Any, status: int,
                 duration_ms: float, active: int, max_active: int | None, user: str | None,
                 queue_outcome: Any = "none", queue_wait_ms: float = 0.0, queued_ahead: int = 0,
-                queue_max: int | None = None) -> None:
-    """``queue_*`` (#408): kuyruk sonucu, kuyrukta geçen süre, varışta öndeki bekleyen sayısı ve azami kuyruk."""
+                queue_max: int | None = None, child_vmhwm_kib: int | None = None) -> None:
+    """``queue_*`` (#408): kuyruk sonucu, kuyrukta geçen süre, varışta öndeki bekleyen sayısı ve azami kuyruk.
+
+    ``child_vmhwm_kib`` (#489, K4 S9): çözücü çocuğunun bildirdiği bellek tepesi (KiB); yoksa ``null``.
+    """
     emit_event(
         "solve",
         request_id=request_id if valid_request_id(request_id) else None,
@@ -130,6 +133,7 @@ def solve_event(*, request_id: str | None, route: str, solver: Any, kind: Any, o
         queue_wait_ms=round(float(queue_wait_ms), 1),
         queued_ahead=int(queued_ahead),
         queue_max=queue_max,
+        child_vmhwm_kib=child_vmhwm_kib if type(child_vmhwm_kib) is int and child_vmhwm_kib > 0 else None,
         user_hash=user_hash(user),
     )
 

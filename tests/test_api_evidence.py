@@ -30,7 +30,9 @@ def test_exact_solve_returns_validated_proven_optimum(client):
     body = response.json()
     evidence = body["evidence"]
     direct = solve(parse_problem_dict(RA), solver_id="exact_reference").to_dict()
-    assert {k: v for k, v in body.items() if k != "evidence"} == direct
+    via = {k: v for k, v in body.items() if k != "evidence"}
+    assert type(via["metadata"].pop("child_vmhwm_kib")) is int  # #489: yalnız HTTP yolunda ölçülür
+    assert via == direct
     assert evidence["evidence_class"] == "VALIDATED_PROVEN_OPTIMAL" and evidence["proof_status"] == "PROVEN_OPTIMAL"
     assert evidence["objective"] == direct["objective_value"] == 14.0
     assert evidence["feasible"] is True and evidence["validation_status"] == "VALID"
@@ -89,4 +91,6 @@ def test_tampered_solver_output_never_yields_evidence(monkeypatch, capsys):
         http_worker.run(request)
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(request)))
     http_worker.main()
-    assert json.loads(capsys.readouterr().out) == {"status": "error", "kind": "validation_failed"}
+    envelope = json.loads(capsys.readouterr().out)
+    assert type(envelope.pop("child_vmhwm_kib")) is int  # #489: zarfın ölçüm alanı
+    assert envelope == {"status": "error", "kind": "validation_failed"}
