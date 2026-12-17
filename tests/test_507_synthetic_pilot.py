@@ -109,7 +109,7 @@ def test_stream_is_integer_rounded_once_and_well_formed():
     for m in stream.machines:
         downs = [b for b in stream.breakdowns if b.machine == m]
         assert all(type(b.start) is int and type(b.duration) is int and 1 <= b.duration <= 960 for b in downs)
-        assert all(x.end <= y.start for x, y in zip(downs, downs[1:]))
+        assert all(x.end < y.start for x, y in zip(downs, downs[1:]))
     rush = sum(j.rush for j in stream.jobs) / len(stream.jobs)
     assert 0.04 < rush < 0.18
     expected_jobs = stream.arrival_rate * stream.horizon
@@ -134,6 +134,24 @@ def test_breakdown_interrupts_running_job_which_resumes_with_remaining_time():
     triggers = [(r["t0"], r["trigger"]) for r in hist.replans[:3]]
     assert triggers == [(0, "SHIFT"), (60, "BREAKDOWN"), (480, "SHIFT")]
     assert hist.period_records[0]["on_time_rate"] == 1.0
+
+
+def test_consecutive_breakdowns_leave_at_least_one_minute_after_the_repair():
+    for seed in gen.SMOKE_SEEDS:
+        stream = gen.generate_history(gen.cell_for_seed(seed), seed)
+        for m in stream.machines:
+            downs = [b for b in stream.breakdowns if b.machine == m]
+            assert downs[0].start >= 1
+            assert all(y.start > x.end for x, y in zip(downs, downs[1:]))
+
+
+def test_simulator_refuses_a_breakdown_at_the_resume_instant():
+    jobs = [_job("J1", 0, "F1", {"M1": 100}, 1000)]
+    # Hand-made stream breaking the generator's gap: the second failure starts when the first repair ends,
+    # exactly when J1 resumes.
+    stream = _stream(jobs, [gen.Breakdown("M1", 60, 30), gen.Breakdown("M1", 90, 10)])
+    with pytest.raises(sim.AuditError, match="breakdown at 90 hits the piece starting at 90"):
+        sim.simulate(stream, sim.edd_policy, periods=1, warmup=0, arm="EDD")
 
 
 def test_build_problem_shifts_clock_blocks_machine_and_sets_initial_family():
@@ -402,7 +420,7 @@ def _period(h, cell, arm, w, rate, due=10):
             "rush_due": 0, "rush_on_time": 0, "run_uid": f"{h}|{arm}"}
 
 
-def _dataset(qit_gain, histories=4, failures=0, failed_base=()):
+def _dataset(qit_gain, histories=4, failures=0, failed_base=()):  # failed_base: (history, arm) pairs
     runs, periods = [], []
     for k in range(histories):
         cell = gen.CELLS[k % 4]
@@ -438,6 +456,17 @@ def test_primary_analysis_verdicts_and_inconclusive_rules():
     assert two["comparisons"]["C2"]["verdict"] == "INCONCLUSIVE"
     assert two["comparisons"]["C1"]["verdict"] == "QIT_HIGHER"
     assert len(two["comparisons"]["C2"]["excluded_histories"]) == 2
+
+
+def test_failed_qit_histories_above_the_limit_make_all_comparisons_inconclusive():
+    one = an.primary(_dataset(0.10, failed_base={("h0", "QIT")}), resamples=200)
+    assert one["failed_qit_histories"] == ["h0"]
+    assert {c["verdict"] for c in one["comparisons"].values()} == {"QIT_HIGHER"}
+    assert all(c["histories"] == 3 for c in one["comparisons"].values())
+    two = an.primary(_dataset(0.10, failed_base={("h0", "QIT"), ("h1", "QIT")}), resamples=200)
+    assert {c["verdict"] for c in two["comparisons"].values()} == {"INCONCLUSIVE"}
+    assert all("QIT histories failed" in c["inconclusive_reasons"][0] for c in two["comparisons"].values())
+    assert two["claims"]["H1"]["verdict"] == two["claims"]["H2"]["verdict"] == "INCONCLUSIVE"
 
 
 def test_empty_periods_are_excluded_and_counted():

@@ -37,7 +37,8 @@ RESAMPLES = 10_000
 BOOTSTRAP_SEED = 507
 PRACTICAL_THRESHOLD_PP = 5.0  # K5
 QIT_FAILURE_SHARE_LIMIT = 0.01  # §6
-BASELINE_EXCLUSION_LIMIT = 0.025  # §6
+BASELINE_EXCLUSION_LIMIT = 0.025  # §6, failed baseline histories of one comparison
+QIT_HISTORY_EXCLUSION_LIMIT = 0.025  # §6, failed QIT histories (timeout, crash, audit error): all of C1-C3
 PLANNED_HISTORIES = 40
 SECONDARY_METRICS: Tuple[str, ...] = (
     "on_time_rate", "total_tardiness", "max_tardiness", "wip_end", "mean_flow_time", "setup_time_total",
@@ -209,6 +210,8 @@ def primary(data: Dict[str, Any], resamples: int = RESAMPLES, planned_histories:
                    for r in runs if r["status"] != "OK"]
     share = qit_failure_share(runs)
     qit_inconclusive = share is not None and share > QIT_FAILURE_SHARE_LIMIT
+    failed_qit = sorted({r["history_id"] for r in runs if r["arm"] == "QIT" and r["status"] != "OK"})
+    qit_histories_inconclusive = len(failed_qit) / planned_histories > QIT_HISTORY_EXCLUSION_LIMIT
     k = len(COMPARISONS)
     bonferroni_level = 1.0 - ALPHA / k
     results: Dict[str, Dict[str, Any]] = {}
@@ -221,6 +224,8 @@ def primary(data: Dict[str, Any], resamples: int = RESAMPLES, planned_histories:
         reasons = []
         if qit_inconclusive:
             reasons.append(f"QIT_SOLVE_FAILURE share {share:.4f} > {QIT_FAILURE_SHARE_LIMIT}")
+        if qit_histories_inconclusive:
+            reasons.append(f"{len(failed_qit)} QIT histories failed (> {QIT_HISTORY_EXCLUSION_LIMIT:.1%})")
         if len(failed_base) / planned_histories > BASELINE_EXCLUSION_LIMIT:
             reasons.append(f"{len(failed_base)} baseline histories excluded (> {BASELINE_EXCLUSION_LIMIT:.1%})")
         results[name] = {
@@ -255,7 +260,7 @@ def primary(data: Dict[str, Any], resamples: int = RESAMPLES, planned_histories:
         r["interval_contains_zero_despite_holm"] = bool(
             rejected[name] and lo is not None and hi is not None and lo <= 0 <= hi)
     return {"comparisons": results, "claims": claim_verdicts(results), "qit_solve_failure_share": share,
-            "failed_runs": failed_runs, "resamples": resamples, "bootstrap_seed": BOOTSTRAP_SEED}
+            "failed_qit_histories": failed_qit, "failed_runs": failed_runs, "resamples": resamples, "bootstrap_seed": BOOTSTRAP_SEED}
 
 
 def claim_verdicts(results: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:

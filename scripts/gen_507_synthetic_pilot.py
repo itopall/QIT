@@ -243,9 +243,11 @@ def generate_history(cell: Cell, seed: int, *, periods: int = PERIODS,
 
     breakdowns: List[Breakdown] = []
     for m in MACHINES:
-        free = 0  # integer end of the previous repair; failures do not overlap repairs
+        free = 0  # integer end of the previous repair
         while True:
-            start = round(free + failure_rng.expovariate(1.0 / MEAN_TIME_BETWEEN_FAILURES))
+            # At least one minute between a repair end and the next failure (#509 N1): a failure at the
+            # very minute a repair ends would hit an interrupted job at its resume instant.
+            start = free + max(1, round(failure_rng.expovariate(1.0 / MEAN_TIME_BETWEEN_FAILURES)))
             repair = min(MAX_REPAIR, failure_rng.expovariate(1.0 / MEAN_REPAIR))
             if start >= horizon:
                 break

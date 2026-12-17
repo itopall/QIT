@@ -241,6 +241,10 @@ def simulate(stream: ExogenousStream, policy: Policy, *, periods: int = PERIODS,
                 continue
             r = realized[job]
             ps, pe = r.pieces[-1]
+            if ps == t0 < pe:
+                # The generator keeps at least one minute between a repair end and the next failure, so a
+                # running piece cannot start at a breakdown instant; refuse instead of guessing (#509 N1).
+                raise AuditError(f"{job} on {b.machine}: breakdown at {t0} hits the piece starting at {ps}")
             if ps < t0 < pe:
                 r.pieces[-1] = (ps, t0)
                 r.pieces.append((b.end, b.end + (pe - t0)))
