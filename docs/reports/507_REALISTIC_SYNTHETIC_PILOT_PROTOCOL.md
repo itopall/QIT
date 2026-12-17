@@ -1,12 +1,44 @@
-# #507 — Gerçekçi Sentetik Pilot: Dönemli, Kesintili ve Kayan Ufuklu Ölçüm: Ön Kayıt (TASLAK)
+# #507 — Gerçekçi Sentetik Pilot: Dönemli, Kesintili ve Kayan Ufuklu Ölçüm: Ön Kayıt (MÜHÜRLÜ)
 
 - **Issue:** #507. İlgili: #380 (iş değeri ölçümü), #361 (K1 yük hedefi), #372 (K4 kullanıcı davranış modeli). Bu çalışma #380'in **gerçek veri protokolü değildir**, onun mührünün yerine geçmez ve #380'in kabul ölçütlerinin hiçbirini işaretlemez. #380 açık kalır.
 - **Ad:** Issue bu çalışmayı "R3" diye anar. `docs/reports/380_SYNTHETIC_ON_TIME_BENCHMARK_R3_PROTOCOL.md` adlı, PR #443 ve #447 ile biten başka bir R3 zaten vardır. Karışıklığı önlemek için bu belge çalışmayı **SP** (sentetik pilot, #507) diye anar. Ad kararı §0'daki K0'dadır.
 - **Tarih:** 2026-12-17
-- **Durum:** `DRAFT / NOT_SEALED`. §0'da K0–K6 sahipçe kabul edildi (2026-12-17); K7 bekliyor. Üreteç, simülatör, koşucu ve analiz PR #509 ile `main`'e girdi (merge `8571447`). Kalibrasyon (§8.2 adım 4) 2026-12-17'de yalnız `5001..5012` tohumlarıyla yapıldı; kararları §3.5'tedir. C1 için MDE 40 geçmişte 5 puanı aştı (5,44). Sahip K3 için (c1)'i seçti: 48 geçmiş, hücre başına 12, tohumlar `5101..5148` (2026-12-17, [PR #510 yorumu 7801184347](https://github.com/itopall/QIT/pull/510#issuecomment-7801184347)); 48 geçmişte C1 MDE 4,97 puandır. Değerlendirme tohumlarıyla (`5101..5148`) hiçbir örnek üretilmedi ve hiçbir koşu yapılmadı.
-- **Taslağın yazıldığı taban:** `origin/main` `3baf6e9`. Sınanacak çözücünün commit SHA'sı ve `qit_solver/scheduling.py` ile `qit_solver/dispatching.py` dosyalarının SHA-256 değerleri koşucu tarafından manifeste yazılır ve mühür sırasında bu satıra işlenir.
+- **Durum:** `SEALED` (2026-12-17, mühür tabanı `origin/main` `bd5e153`; ayrıntı aşağıdaki mühür kaydında). §0'da K0–K6 sahipçe kabul edildi (2026-12-17); K7 bekliyor. Üreteç, simülatör, koşucu ve analiz PR #509 ile `main`'e girdi (merge `8571447`). Kalibrasyon (§8.2 adım 4) 2026-12-17'de yalnız `5001..5012` tohumlarıyla yapıldı (PR #510, merge `bd5e153`); kararları §3.5'tedir. C1 için MDE 40 geçmişte 5 puanı aştı (5,44). Sahip K3 için (c1)'i seçti: 48 geçmiş, hücre başına 12, tohumlar `5101..5148` (2026-12-17, [PR #510 yorumu 7801184347](https://github.com/itopall/QIT/pull/510#issuecomment-7801184347)); 48 geçmişte C1 MDE 4,97 puandır. Değerlendirme tohumlarıyla (`5101..5148`) hiçbir örnek üretilmedi ve hiçbir koşu yapılmadı.
+- **Taslağın yazıldığı taban:** `origin/main` `3baf6e9`. **Mühür tabanı:** `origin/main` `bd5e153`. Sınanan çözücü ve SP kod dosyalarının SHA-256 değerleri aşağıdaki mühür kaydındadır; koşucu aynı değerleri her koşunun manifestine de yazar.
 - **Önceki koşular:** R1 (PR #429), R2 (PR #432), R3 (PR #443, #447), R4 (#430; PR #457, #458), #460 (PR #479). Sonuçları, kanıt dosyaları, koşucuları ve raporları **değişmez**. Bu belge onlara geriye dönük hiçbir şey eklemez. `AGENTS.md` §5 mühürlü kod kuralı gereği SP kendi üretecini, koşucusunu ve testini kullanır.
 - **Yürütücü:** Claude (yürütücü oturum). Onay, inceleme ve merge koordinatör oturumunda ve insan operatördedir.
+
+## Mühür kaydı
+
+Bu belge §8.2 adım 5 ile 2026-12-17'de mühürlendi. Mühür tabanı `origin/main` `bd5e153` (`bd5e153e493667c419548d16ec9c97597cfb0e6e`, PR #510'un merge commit'i). Protokol (PR #508), üreteç, simülatör, koşucu ve analiz (PR #509) ve kalibrasyon (PR #510) bu commit'tedir. Mühür, belgenin bu sürümü mühür PR'ıyla `main`'e merge edildiğinde yürürlüğe girer.
+
+**Sınanan çözücü dosyaları** (koşucunun `SOLVER_FILES` listesi; başlangıç denetimi bunların güncel SHA-256 değerlerinin bu belgede yazılı olmasını ister, §9.4 madde 16):
+
+| Dosya | SHA-256 (`bd5e153`) |
+|---|---|
+| `qit_solver/scheduling.py` | `8d6004a306d39139aa95ed4f93ff22165186edcb9ef474b398d547103f71d274` |
+| `qit_solver/dispatching.py` | `dcc8fd708d58d19924b974acd30b6d8e2c67a859f984650b941aaf935a522c3b` |
+
+Bu değerler kalibrasyon koşusunun manifestindeki değerlerle aynıdır (§3.5): çözücü kalibrasyondan sonra değişmedi.
+
+**SP kod dosyaları** (koşucunun `SP_FILES` listesi; koşucu bunları her çağrıda manifestin `sp_file_sha256` alanına yazar):
+
+| Dosya | SHA-256 (mühürlü sürüm) |
+|---|---|
+| `scripts/gen_507_synthetic_pilot.py` | `b106df24fff1e9549790ff8613a0d94b34657d1becbeb5f681b89021cd23745e` |
+| `scripts/sim_507_rolling_horizon.py` | `74dfdd0df4736fdfad033d6f062084435a4fc7070ff0594f5b4786abdf516b5c` |
+| `scripts/run_507_synthetic_pilot.py` | `f306f39384b82c36346a741924dcb8f05751e2fd8cf622270a532856e5d9d0fb` |
+| `scripts/analyze_507_synthetic_pilot.py` | `73cf7322c840247b51faf83fe51613dc9b3bc538e179d8b4bab28e34ca5f961c` |
+
+Üreteç, simülatör ve analiz `bd5e153`'teki haliyle mühürlenir. Koşucu, mühür PR'ının incelemesinde (koordinatör bulgusu N1) tek bir değişiklikle mühürlenir: `--k7-approval` değeri artık bir yorum bağlantısı biçiminde olmalıdır (aşağıda). Koşucunun `bd5e153`'teki SHA-256 değeri `cd0a670d2caaa7cb611b25bf822fb64220577cc4ea524ea8014fcae2eb803f4b` idi. Mühür PR'ı başka bir SP betiğini ve çözücü dosyasını değiştirmez.
+
+**Koşucunun mührü tanıması:** koşucu (`protocol_seal_status`) yukarıdaki `Durum` satırında `SEALED` geçtiğini ve `NOT_SEALED` geçmediğini, çözücü SHA-256 değerlerinin belgede yazılı olduğunu denetler. Çözücü dosyalarından biri değişirse değerlendirme tohumları reddedilir. Değerlendirme koşusu ayrıca temiz çalışma ağacı ve `--k7-approval` ile sahibin K7 onayının bağlantısını ister; bağlantı `https://github.com/itopall/QIT/(issues|pull)/<n>#issuecomment-<id>` biçiminde olmalıdır, değilse koşu başlamaz (§9.4 madde 16). Koşucu yalnız biçimi denetler; onayın gerçekten sahibe ait olduğunu koordinatör denetler.
+
+**Mühürden sonra:**
+
+- §1–§7 değişmez. Belgede mühürden sonra yapılan her değişiklik, hangi bölümde olursa olsun, sonuç raporunun sapma kaydına tarih, neden ve etkiyle yazılır (§6). Ölçüt, aile, düzeltme yöntemi ya da tohum değişmesi gerekirse yeni bir ön kayıt açılır.
+- K7 onayı bu belgeye işlenmez; sonuç raporuna ve koşu manifestine (`--k7-approval`) yazılır. Böylece onay mühürlü belgeyi değiştirmez.
+- Sayılan koşunun manifestindeki `solver_file_sha256` ve `sp_file_sha256` değerleri sonuç raporunda bu tablolarla karşılaştırılır. Fark varsa sapma kaydına yazılır.
 
 ---
 
@@ -47,7 +79,7 @@ Her madde için bir öneri vardır. Kararlar mühürden önce verilir, mühürde
 |---|---|
 | Veri kaynağı | `synthetic`: tohumlu üretilmiş iş akışı ve arıza olayları. Çözücüler gerçektir (doğrudan Python çağrısı; HTTP yığını yok). |
 | Döngü | `closed`: bir kolun planı, sonraki yeniden planlamada görülen durumu (bekleyen işler, makine hazırlık durumu, devam eden işler) değiştirir. Kısaltma: `SIM`. |
-| `sealed` | Bu belge taslaktır ve mühürlü **değildir**. Mühür §8'deki adımlarla, sayılan ilk koşudan önce yapılır. |
+| `sealed` | Mühürlü (`SEALED`, 2026-12-17, taban `bd5e153`; belge başındaki mühür kaydı). Mühür sayılan ilk koşudan önce yapıldı ve mühür PR'ı `main`'e merge edildiğinde yürürlüğe girer. |
 
 **İddia tavanı — izin verilen en güçlü cümle:** "§3'teki `qit-507-sp-v1` üreteciyle üretilen 48 kesintili sentetik geçmişin 384 sayılan haftalık döneminde (simülasyon, kapalı döngü, ön kayıtlı), 10 s sınırlı ve tek iş parçacıklı sıcak başlangıçlı CP-SAT `min_tardy_jobs` ile kayan ufukta yeniden planlama, zamanında teslim oranında EDD **vekilinden** ortalama X, SPT **vekilinden** ortalama Y, BEST_RULE **vekilinden** ortalama Z yüzde puanı yüksektir (Bonferroni eşzamanlı %95 GA [a, b])."
 
@@ -58,7 +90,7 @@ Her madde için bir öneri vardır. Kararlar mühürden önce verilir, mühürde
 - `ASSUMPTION` işaretli parametrelere (§3.3) dayanan her sonuç o varsayımlara koşulludur. Başka yük, arıza, acil sipariş ya da teslim tarihi desenlerine genelleme yapılamaz.
 - Üretecin kapsamadığı özelliklere genelleme yapılamaz: çok operasyonlu rotalar, vardiya takvimleri, öncelik ağırlıkları, makineye bağlı hazırlık, `m ≠ 4`, planlamacının bilmediği arıza süreleri, iptal ve miktar değişikliği.
 - **Bit düzeyinde tekrar üretilebilirlik iddia edilmez.** CP-SAT süre sınırı duvar saatine bağlıdır; aramanın nerede durduğu makine yüküne göre değişebilir. Aynı tohumla yeniden koşu başka bir plan verebilir ve kapalı döngüde fark sonraki dönemlere taşınır. Sonuç bu koşunun gözlemidir.
-- Süre ölçümlerinden başka donanım için performans iddiası çıkarılamaz. K2 (a) seçilirse sonuç üretim varsayılanı olan 2 iş parçacığı ve 1 GiB ayarı için **söylenemez**.
+- Süre ölçümlerinden başka donanım için performans iddiası çıkarılamaz. K2 (a) seçildiği için sonuç üretim varsayılanı olan 2 iş parçacığı ve 1 GiB ayarı için **söylenemez**.
 - SP, R1–R4 ve #460 farklı örneklerde ve farklı döngü türündedir. Aralarında "X puan iyileşme" cümlesi kurulamaz.
 - #361 ve #372 için çıkan değerler yalnız **gerekçeli varsayım girdisidir**, ölçülmüş kullanıcı yükü değildir.
 - Kuantum veya sezgisel (LNS) çözücü hakkında hiçbir iddia yoktur.
@@ -71,7 +103,7 @@ Her madde için bir öneri vardır. Kararlar mühürden önce verilir, mühürde
 - **Ölçüt birimi: dönem.** Dönem bir haftadır: 5 gün × 2 vardiya × 8 saat = **4800 çalışma dakikası**. Çalışılmayan zaman zaman ekseninden çıkarılmıştır (`ASSUMPTION`, §3.3).
 - **Bağımsız birim: geçmiş.** Bir geçmiş, bir tohumla üretilen dışsal olay akışı (iş gelişleri, acil siparişler, arızalar) ve onun simülasyonudur. Aynı geçmişin dönemleri birbirinden bağımsız değildir: devreden işler ve makine durumu bir dönemden ötekine geçer. Bu yüzden belirsizlik **geçmiş düzeyinde kümelenerek** hesaplanır (§5.2). Etkin birim sayısı 384 dönem değil, **48 geçmiştir**.
 - **Geçmiş uzunluğu:** 2 ısınma haftası + 8 sayılan hafta = 10 hafta. Isınma haftaları analize girmez.
-- **Dönem sayısının gerekçesi:** #380 en az 8 geçmiş dönem ister; her geçmiş bu alt sınırı karşılar. Geçmiş sayısı ilk olarak süre bütçesiyle 40 seçildi; kalibrasyondaki MDE yüzünden sahip K3 (c1) ile 48'e çıkardı (§0). Saptanabilir en küçük etki (MDE) kalibrasyondan önce bilinmez ve `UNKNOWN`'dur. Kalibrasyondan sonra ve mühürden önce şu formülle bu satıra yazılır: `MDE = (z_{1−α/6} + z_{0,80}) × σ_h / √n`, `n` planlanan geçmiş sayısıdır (K3 (c1) sonrası 48). Burada `σ_h`, kalibrasyon geçmişlerinde geçmiş başına ortalama farkın standart sapmasıdır, α = 0,05'tir ve 3 karşılaştırma için Bonferroni payı kullanılır. MDE 5 puanı aşarsa K3 (c) uygulanır ya da çalışma büyüklük bakımından keşif niteliğinde etiketlenir. **Kalibrasyon sonucu (§3.5):** `n = 40` ile C1 5,44 puan, C2 1,74 puan, C3 1,57 puan; C1 eşiği aştı ve K3 (c) sahibe gitti. Sahip (c1)'i seçti. **`n = 48` ile MDE: C1 4,97 puan, C2 1,59 puan, C3 1,43 puan;** üçü de 5 puanın altındadır. Formül değişmedi.
+- **Dönem sayısının gerekçesi:** #380 en az 8 geçmiş dönem ister; her geçmiş bu alt sınırı karşılar. Geçmiş sayısı ilk olarak süre bütçesiyle 40 seçildi; kalibrasyondaki MDE yüzünden sahip K3 (c1) ile 48'e çıkardı (§0). Saptanabilir en küçük etki (MDE) kalibrasyondan önce bilinmiyordu; kalibrasyonda, mühürden önce şu formülle hesaplandı: `MDE = (z_{1−α/6} + z_{0,80}) × σ_h / √n`, `n` planlanan geçmiş sayısıdır (K3 (c1) sonrası 48). Burada `σ_h`, kalibrasyon geçmişlerinde geçmiş başına ortalama farkın standart sapmasıdır, α = 0,05'tir ve 3 karşılaştırma için Bonferroni payı kullanılır. MDE 5 puanı aşarsa K3 (c) uygulanır ya da çalışma büyüklük bakımından keşif niteliğinde etiketlenir. **Kalibrasyon sonucu (§3.5):** `n = 40` ile C1 5,44 puan, C2 1,74 puan, C3 1,57 puan; C1 eşiği aştı ve K3 (c) sahibe gitti. Sahip (c1)'i seçti. **`n = 48` ile MDE: C1 4,97 puan, C2 1,59 puan, C3 1,43 puan;** üçü de 5 puanın altındadır. Formül değişmedi.
 
 ### 3.2 Senaryo ızgarası (4 hücre)
 
@@ -102,14 +134,14 @@ Kaynak sütunu üç değer alır:
 | P4 | İşlem süreleri | `base_j ~ randint(10, 100) × 6` dakika; makine hız çarpanı `f_m ~ U[0,8, 1,2]`; `p_jm = max(1, round(base_j × f_m × U[0,9, 1,1]))` | İÇ (`qit-380-synth-v1` §3.2, ölçek `ASSUMPTION`) | R1 yapısı korunur, ölçek dakikaya ve iş başına 1–10 saate taşınır |
 | P5 | Uygunluk | her (iş, makine) çifti 0,8 olasılıkla uygun; hiç uygun makine kalmazsa biri düzgün seçilir | İÇ (`qit-380-synth-v1` §3.2) | |
 | P6 | Sıraya bağlı hazırlık | 4 aile; iş başına düzgün atama; `s(f, g) ~ randint(2, 10) × 6` dakika (`f ≠ g`), `s(f, f) = 0`; makineden bağımsız | İÇ (`qit-380-synth-v1` §3.2, ölçek `ASSUMPTION`) | Aile geçiş matrisi geçmiş başına bir kez çekilir |
-| P7 | Teslim tarihi | `d_j = geliş_j + c × p̄_j`; `p̄_j` uygun makinelerdeki ortalama işlem süresi; başlangıç değerleri `c = 6` (gevşek) ve `c = 3` (sıkı) (§3.2) | KAYNAK (kalıp: [S1]), KALİBRE (`c` değeri) | İş içeriğiyle orantılı akış payı (TWK) kalıbı; kullanımı [S1]'de aktarılan sonuçlarla desteklenir. `c` yalnız §3.4'teki bant denetimi başarısız olursa, mühürden önce ve yalnız kalibrasyon tohumlarında ayarlanır. |
+| P7 | Teslim tarihi | `d_j = geliş_j + c × p̄_j`; `p̄_j` uygun makinelerdeki ortalama işlem süresi; `c = 6` (gevşek) ve `c = 3` (sıkı) (§3.2; kalibrasyonda değişmedi, §3.5) | KAYNAK (kalıp: [S1]), KALİBRE (`c` değeri) | İş içeriğiyle orantılı akış payı (TWK) kalıbı; kullanımı [S1]'de aktarılan sonuçlarla desteklenir. `c` yalnız §3.4'teki bant denetimi başarısız olursa, mühürden önce ve yalnız kalibrasyon tohumlarında ayarlanır. |
 | P8 | Acil sipariş | gelen işin %10'u acildir; acil işte `c_acil = 1,5` | `ASSUMPTION` | Acil iş, P1 akışının parçasıdır; ayrı bir akış değildir |
 | P9 | Arızalar arası süre | makine başına üstel, ortalama 4800 çalışma dakikası (makine başına haftada ortalama 1 arıza) | `ASSUMPTION` | Kaynak bulunamadı. Okunan tek kaynak üstel yerine Weibull kullanır (yıpranmayı yakalamak için) [S3]; üstel seçim bu yüzden basitleştirmedir. |
 | P10 | Onarım süresi | üstel, ortalama 120 dakika; en çok 960 dakikaya kesilir | `ASSUMPTION` | Hedef kullanılabilirlik yaklaşık %97,6. Kaynak bulunamadı; okunan tek kaynak onarım süresini Normal dağılımla modeller [S3]. |
 | P11 | Arızada iş | kesintiye uğrayan iş aynı makinede kalır ve onarımdan sonra **kalan süresiyle devam eder** (kesinti-devam) | `ASSUMPTION` | Yeniden başlama (kesinti-tekrar) modellenmez |
 | P12 | Planlayıcının arıza bilgisi | arıza başladığı anda onarımın gerçek bitiş zamanı bilinir | `ASSUMPTION` | İyimser bilgi. Bütün kollar için aynıdır; kolları ayırmaz ama kesintinin etkisini küçük gösterebilir. |
 | P13 | Yeniden planlama anları | her vardiya başı (günde 2, haftada 10) ve her arıza başlangıcı | KAYNAK (politika türü: [S2]); sıklık `ASSUMPTION` | Acil sipariş bir sonraki vardiya başını bekler (en çok 480 dakika) |
-| P14 | Dondurulmuş bölge | yalnız başlamış işler dondurulur; başlamamış her iş yeniden planlanabilir | `ASSUMPTION` | Plan oynaklığı ikincil ölçüt olarak sayılır (§5.4) |
+| P14 | Dondurulmuş bölge | yalnız başlamış işler dondurulur; başlamamış her iş yeniden planlanabilir | `ASSUMPTION` | Dondurma işlem başlangıcına göre yapılır; yarım kalan hazırlık yok sayılır ve bütün kollara aynı kural uygulanır (§9.4 madde 7; PR #509 incelemesi, soru 2). Plan oynaklığı ikincil ölçüt olarak sayılır (§5.4) |
 | P15 | Isınma | 2 hafta, boş atölyeden | KALİBRE | Kalibrasyonda açık iş sayısının 2. haftadan sonra yatay seyrettiği denetlenir; seyretmiyorsa ısınma uzatılır ve sapma olarak değil, mühürden önceki kalibrasyon kararı olarak yazılır. **Kalibrasyon (§3.5):** ölçüt sıkı hücrelerde sağlandı, gevşek hücrelerde sağlanmadı. (0,90, gevşek) hücresindeki artış yük kaynaklı olduğu için ısınma 2 hafta bırakıldı. **Bu, bu satırdaki "uzatılır" kuralından açık bir sapmadır**; mühürden önceki kalibrasyon kararı olarak gerekçesiyle §3.5'te yazılıdır ve koordinatörce kabul edildi ([PR #510 yorumu 7800764807](https://github.com/itopall/QIT/pull/510#issuecomment-7800764807)). |
 | P16 | Çalışma zamanı | vardiya dışı zaman eksenden çıkarılır; takvim modeli yalnız makine durumunu (devam eden iş, onarım) ifade etmek için kullanılır | `ASSUMPTION` | Vardiya takvimi modellenmez |
 
@@ -153,7 +185,7 @@ Sahip K6 (a)'yı seçti. Yürütücü P1, P7, P9, P10 ve P13 için kaynak aradı
 
 ### 3.5 Kalibrasyon kararları (§8.2 adım 4, 2026-12-17)
 
-**Sınır:** Bu bölümdeki sayılar yalnız kalibrasyon tohumlarından (`5001..5012`, hücre başına 3 geçmiş) gelir. H1 ya da H2 için kullanılmaz ve hiçbir yerde iddia olarak yazılmaz. Kollar arası farklar yalnız MDE için `σ_h` hesabına girer. Değerlendirme tohumlarıyla (`5101..5140`) hiçbir akış üretilmedi ve hiçbir şey çözülmedi.
+**Sınır:** Bu bölümdeki sayılar yalnız kalibrasyon tohumlarından (`5001..5012`, hücre başına 3 geçmiş) gelir. H1 ya da H2 için kullanılmaz ve hiçbir yerde iddia olarak yazılmaz. Kollar arası farklar yalnız MDE için `σ_h` hesabına girer. Değerlendirme tohumlarıyla (`5101..5148`) hiçbir akış üretilmedi ve hiçbir şey çözülmedi.
 
 **Koşu:** `origin/main` `8571447` (temiz ağaç), `run_507_synthetic_pilot.py --seed-set calibration`; ön kayıtlı ayar (dört kol, 10 hafta, 2 ısınma, 10 s duvar saati, `num_workers = 1`, `RLIMIT_AS` 512 MiB). Koşu `/usr/bin/flock /home/vest/.cache/qit-bench.lock` altında, ayrık süreç grubunda, arka planda yürüdü: 2026-12-17 08:43:45–08:56 UTC. 48 geçmiş × kol koşusunun 48'i `OK` oldu; süre 758 s (QIT kolu 753 s, üç vekil toplam 5 s). OR-Tools 9.15.6755, Python 3.10.12. Koşu başında yük ortalaması 2,6, çözümlerde en çok 18,4 oldu (aynı makinede başka oturumlar çalışıyordu). Ham çıktı depoya girmez; yer ve SHA-256 değerleri aşağıdadır.
 
@@ -209,7 +241,7 @@ Manifestteki dosya özetleri: `qit_solver/scheduling.py` `8d6004a306d39139aa95ed
 - **Planın uygulanması:** her makine kendi sırasını planlanan sırayla uygular. Başlangıç, planlanan başlangıçtan ve makinenin, işin ve hazırlığın hazır olduğu andan geç olanıdır. Bir sonraki yeniden planlama anına kadar başlayan işler dondurulur.
 - **Model girdisi:** her yeniden planlamada saat `t0` sıfıra kaydırılır. Devam eden iş ve bilinen onarım, makinenin `machine_calendars` takviminde `maintenance` aralığı olarak verilir. Makinenin son ailesi `initial_setup_times` ile verilir. Takvim alanı yüzünden her çözüm takvimli modeli kullanır (#438 takvimli sıcak başlangıç). Teslim tarihleri de `t0`'a kaydırılır. Teslim tarihi `t0`'dan önce geçmiş işin kaydırılmış teslim tarihi negatif olur ve 0'a kırpılır, çünkü takvimli model negatif zaman kabul etmez. Kırpılan iş her planda gecikmiş kalır. Geciken iş sayısı değişmez, toplam gecikmesi her planda aynı sabit kadar azalır. Bu yüzden planların sözlük sırası (önce geciken iş sayısı, sonra toplam gecikme) korunur (§9.4 madde 9; PR #509 incelemesi, soru 1). Dönem ölçütleri (§5.1) kırpılmamış gerçek teslim tarihleriyle hesaplanır.
 - **Süre bütçesi:** kural vekilleriyle süre bütçesi **eşleşmez**. Rapor bunu "10 s CP-SAT bütçesi karşısında anlık kural" diye yazar. Gerçek bir planlamacının harcadığı süre ölçülmez.
-- **Süreç yalıtımı:** her geçmiş × kol ayrı bir alt süreçte, `RLIMIT_AS` K2'ye göre (öneri 512 MiB) koşar. Koşu `/usr/bin/flock /home/vest/.cache/qit-bench.lock` altında sıralı yürür.
+- **Süreç yalıtımı:** her geçmiş × kol ayrı bir alt süreçte, `RLIMIT_AS` 512 MiB (K2 (a)) ile koşar. Koşu `/usr/bin/flock /home/vest/.cache/qit-bench.lock` altında sıralı yürür.
 - **Bağımsız doğrulama:** her plan, uygulanmadan önce `validate_scheduling_candidate` ile doğrulanır. Simülatörün ürettiği gerçekleşen çizelge, ayrı bir denetimle (makine çakışması yok, uygunluk, arıza ve onarım aralığında işlem yok, hazırlık süreleri) yeniden denetlenir.
 
 ## 5. Ölçütler, belirsizlik ve çoklu karşılaştırma
@@ -287,7 +319,7 @@ Koşudan sonra, ölçülen çözüm süresi dağılımı ve yeniden planlama sı
 | Madde | Durum |
 |---|---|
 | Kalibrasyon ve değerlendirme arasında tohum paylaşımı | Temiz (tasarım): kalibrasyon `5001..5012`, değerlendirme `5101..5148`; değerlendirme mühürden önce üretilmez. Uygulamada koşucunun başlangıç denetimi ve testleri bunu sağlar. Kalibrasyonda yalnız `5001..5012` kullanıldı; değerlendirme tohumlarıyla akış üretilmedi (§3.5). |
-| Önceki çalışmalarla tohum çakışması | Temiz (tasarım): yasak küme §3.4. `origin/main`'deki protokoller bu taslak yazılırken tarandı: 1–90, 101–106, 9001–9003, 9101–9103 kullanılmış. |
+| Önceki çalışmalarla tohum çakışması | Temiz (tasarım): yasak küme §3.4. `origin/main`'deki protokoller bu belgenin taslağı yazılırken tarandı: 1–90, 101–106, 9001–9003, 9101–9103 kullanılmış. |
 | Doğru yanıtın yönteme ulaşması | Temiz (tasarım): kollar gelecekteki gelişleri ve arızaları görmez. Onarım bitişinin bilinmesi (P12) bütün kollara aynıdır. |
 | Değerlendirme kümesinde ayarlanan eşik ya da parametre | Temiz (tasarım): P2, `c` ve P15 yalnız kalibrasyonda, MDE yalnız kalibrasyonda; süre, aile, eşik ve analiz bu belgede sabit. |
 | Kollar arasında donanım ya da yük farkı | Kısmen: kollar ayrı alt süreçlerde art arda koşar; makine yükü değişebilir. Yük her çözüm için kaydedilir; etkisi `UNKNOWN`. Kural vekilleri süreye duyarsız olduğundan etki yalnız QIT kolunu etkiler. |
@@ -302,24 +334,24 @@ Koşudan sonra, ölçülen çözüm süresi dağılımı ve yeniden planlama sı
 
 ### 8.1 Kaynak bütçesi
 
-- Yerel koşu, sunucu yok (kiralık sunucu bütçe nedeniyle ertelendi). `RLIMIT_AS` K2'ye göre, öneri 512 MiB.
+- Yerel koşu, sunucu yok (kiralık sunucu bütçe nedeniyle ertelendi). `RLIMIT_AS` 512 MiB, `num_workers = 1` (K2 (a)).
 - Geçmiş başına yaklaşık 10 hafta × (10 vardiya başı + yaklaşık 4 arıza) = yaklaşık 140 yeniden planlama.
 - QIT kolu en çok 140 × 10 s ≈ 23 dakika/geçmiş. 40 geçmiş için en çok yaklaşık **16 saat**; aynı en kötü durum hesabıyla 48 geçmiş için en çok yaklaşık 18,4 saat. Kanıtlanmış en iyi çözümler erken biter. Vekil kollar saniyeler sürer. **Kalibrasyonda ölçülen:** 12 geçmişin QIT kolu toplam 753 s sürdü (geçmiş başına ortalama yaklaşık 63 s); çözümlerin ortancası 0,08 s, 95. yüzdeliği 1,07 s idi. Çözüm başına açık iş ortancası 6, en çok 32 oldu. **Ölçülen hızla 48 geçmiş (K3 (c1)) yaklaşık 50 dakika sürer** (753 s / 12 × 48 ≈ 3012 s; vekil kollar dahil). Bu tahmin süre sınırı değildir: ρ = 0,90 geçmişleri daha yavaştır ve makine yüküyle değişir. En kötü durum sınırı yukarıdaki gibi kalır.
-- Çözüm başına açık iş sayısı `ρ = 0,90` hücresinde yaklaşık 40–80 beklenmişti. Kalibrasyonda ölçülen: bütün QIT çözümlerinde ortanca 6, en çok 32 (§3.5). Takvimli ve hazırlık süreli model 512 MiB ve 1 iş parçacığıyla bu boyutta ölçülmedi. Kalibrasyon tepe belleği ve sıcak plan geri dönüş payını ölçer. Geri dönüş payı kalibrasyonda %20'yi aşarsa bu, mühürden önce koordinatöre ve sahibe bildirilir; K1, K2 ya da P3 yeniden değerlendirilir.
+- Çözüm başına açık iş sayısı `ρ = 0,90` hücresinde yaklaşık 40–80 beklenmişti. Kalibrasyonda ölçülen: bütün QIT çözümlerinde ortanca 6, en çok 32 (§3.5). Takvimli ve hazırlık süreli model 512 MiB ve 1 iş parçacığıyla bu boyutta ölçülmedi. Kalibrasyon tepe belleği ve sıcak plan geri dönüş payını ölçer. Geri dönüş payı kalibrasyonda %20'yi aşarsa bu, mühürden önce koordinatöre ve sahibe bildirilir; K1, K2 ya da P3 yeniden değerlendirilir. **Kalibrasyonda:** tepe bellek en çok 69,7 MiB, geri dönüş payı %0 (§3.5); K1, K2 ve P3 yeniden açılmadı.
 
 ### 8.2 Sıra
 
-1. Bu taslak commit'lenir ve taslak PR olarak sunulur (bu PR). Koşu, üreteç ve koşucu kodu bu PR'ın kapsamı dışındadır.
-2. §0 kararları (K0–K6) sahip tarafından verilir ve bu belgeye işlenir.
-3. Üreteç, simülatör, koşucu ve analiz ayrı bir PR'da birim testleriyle yazılır (§9 arayüz taslağı). R1–R4 ve #460 koşucuları değişmez.
-4. Kalibrasyon (`5001..5012`): P2, P15, MDE, tepe bellek ve geri dönüş payı ölçülür. §3.4 bant denetimi uygulanır ve gerekirse hücre başına `c` ayarlanır. Hepsi kalibrasyon kararı olarak bu belgeye işlenir. Kalibrasyon sonuçları H1 ve H2 için kullanılmaz. **Yapıldı (2026-12-17), §3.5.**
-5. **Mühür:** belge son haliyle `main`'e girer. Sınanan commit SHA'sı ve çözücü dosyalarının SHA-256 değerleri yazılır. Bundan sonra §1–§7 değişmez.
+1. Protokol taslağı commit'lenir ve taslak PR olarak sunulur. **Yapıldı (PR #508).**
+2. §0 kararları (K0–K6) sahip tarafından verilir ve bu belgeye işlenir. **Yapıldı (2026-12-17, PR #508; K3 (c1) PR #510).**
+3. Üreteç, simülatör, koşucu ve analiz ayrı bir PR'da birim testleriyle yazılır (§9 arayüz taslağı). R1–R4 ve #460 koşucuları değişmez. **Yapıldı (PR #509).**
+4. Kalibrasyon (`5001..5012`): P2, P15, MDE, tepe bellek ve geri dönüş payı ölçülür. §3.4 bant denetimi uygulanır ve gerekirse hücre başına `c` ayarlanır. Hepsi kalibrasyon kararı olarak bu belgeye işlenir. Kalibrasyon sonuçları H1 ve H2 için kullanılmaz. **Yapıldı (2026-12-17, PR #510), §3.5.**
+5. **Mühür:** belge son haliyle `main`'e girer. Sınanan commit SHA'sı ve çözücü dosyalarının SHA-256 değerleri yazılır. Bundan sonra §1–§7 değişmez. **Yapıldı (2026-12-17): mühür kaydı belge başında; mühür PR'ı merge edildiğinde yürürlüğe girer.**
 6. K7: çalıştırma için ayrı ve açık onay.
 7. Sayılan koşu (`5101..5148`), `flock` altında, arka planda. Ham çıktı `reports/507_synthetic_pilot/` altına yazılır. **Koşu boyunca makinede başka benchmark ya da ağır hesap işi çalışmaz.** `flock` yalnız QIT koşularını sıraya koyar; başka işleri engellemez. Koşu başında ve boyunca yük ortalaması kaydedilir (§7).
 8. Sonuç ve iddia denetimi raporu: `docs/reports/507_REALISTIC_SYNTHETIC_PILOT_RESULT.md`. Her ön kayıtlı ölçüt, bütün koşuların sayımı, sapma kaydı, ham dosyaların SHA-256 değerleri ve iddia denetimi yazılır. Hükmün yönü ne olursa olsun yazılır.
 9. Ölçüm hattının pilot verisine yeniden kullanılabilir parçaları (§9.3) #380'e, §5.5 girdileri #361 ve #372'ye yorumla bağlanır.
 
-## 9. Arayüz taslağı (kod değil)
+## 9. Arayüz (PR #509 ile uygulandı)
 
 Bu bölüm 3. adımdaki kod PR'ıyla (#507, dal `feat/507-synthetic-pilot-generator-runner`) uygulamaya göre güncellendi. Taslaktan sapmalar ve taslağın bıraktığı boşlukların nasıl doldurulduğu §9.4'tedir. §1–§8'de yalnız §6'ya, koordinatörün PR #509 incelemesindeki isteğiyle düşen QIT geçmişi kuralı eklendi.
 
@@ -360,14 +392,14 @@ Bu maddeler taslağın açık bıraktığı uygulama ayrıntılarını sabitler.
 6. **Yeniden planlama anları (P13):** vardiya başları (`0, 480, …`) ve arıza başlangıçları. Bir arıza vardiya başına denk gelirse tek yeniden planlama yapılır ve `trigger = BREAKDOWN` yazılır. Açık iş yoksa çözücü çağrılmaz, satır `EMPTY` olarak yazılır ve yeniden planlama sayısına girmez.
 7. **Dondurma (P14):** dondurma işlem başlangıcına göre yapılır; yarım kalan hazırlık yok sayılır ve bütün kollara aynı kural uygulanır. İşlem başlangıcı bir sonraki yeniden planlama anından önce olan iş dondurulur. Hazırlığı başlamış ama işlemi başlamamış iş dondurulmaz; o hazırlık gerçekleşen çizelgeye yazılmaz ve iş yeniden planlanır.
 8. **Hazırlık:** gerçekleşen hazırlık süresi plandan okunmaz, akıştan hesaplanır: makinenin son dondurulan işinin ailesinden yeni işin ailesine `s(f, g)`; makinenin ilk işi için 0 (boş atölye, P15). Plan doğrulayıcısı aynı boşluğu zaten denetler.
-9. **Gecikmiş işlerin teslim tarihi (§4 "Model girdisi"):** `t0`'a kaydırılınca negatif olan teslim tarihi 0'a kırpılır, çünkü takvimli model negatif zaman kabul etmez (`_safe_time`). İşin tamamlanma zamanı en az 1 olduğu için iş her planda gecikmiş kalır; geciken iş sayısı değişmez, toplam gecikmesi her planda aynı sabit kadar azalır. Sözlük sırası (önce geciken iş sayısı, sonra toplam gecikme) bu yüzden planları aynı sıraya koyar. §4'teki "gerçek teslim tarihleriyle verilir" cümlesi bu kırpmayla uygulanır.
+9. **Gecikmiş işlerin teslim tarihi (§4 "Model girdisi"):** `t0`'a kaydırılınca negatif olan teslim tarihi 0'a kırpılır, çünkü takvimli model negatif zaman kabul etmez (`_safe_time`). İşin tamamlanma zamanı en az 1 olduğu için iş her planda gecikmiş kalır; geciken iş sayısı değişmez, toplam gecikmesi her planda aynı sabit kadar azalır. Sözlük sırası (önce geciken iş sayısı, sonra toplam gecikme) bu yüzden planları aynı sıraya koyar. §4 "Model girdisi" bu kırpmayı anlatır; dönem ölçütleri kırpılmamış gerçek teslim tarihleriyle hesaplanır.
 10. **Makine durumu girdisi:** devam eden işin kalanı ile bilinen onarım, makinenin takviminde tek bir `maintenance` aralığı `[0, blok_sonu − t0)` olarak verilir. Makinenin son ailesi, makineye bağlı `initial_setup_times` satırı (`{makine: {aile: s(son, aile)}}`) olarak verilir; ailesi olmayan makine için satır yazılmaz (0). `horizon`, bütün açık işler en uzun süre ve en uzun hazırlıkla arka arkaya dizilse bile sığacak kadar büyük seçilir.
 11. **Dönem ölçütleri:** zamanında teslim `C ≤ d`; ufukta bitmemiş iş gecikmiştir. Toplam ve en büyük gecikme ufukta sansürlenir (bitmemiş iş için `ufuk − d`), sansürlenen iş sayısı `censored_tardy` alanındadır. `utilization` yalnız işlem dakikalarıdır (hazırlık hariç), `m × 4800`'e bölünür. `wip_end`, dönem sonuna kadar gelmiş ve bitmemiş iş sayısıdır. `mean_flow_time`, dönemde biten işlerin `C − geliş` ortalamasıdır. `setup_time_total`, hazırlık başlangıcına göre döneme atanır.
 12. **Plan oynaklığı:** iki ardışık planda da bulunan ve ikinci anda hâlâ açık olan işlerden, makinesi ya da o ortak işler arasındaki makine içi sırası değişenlerin payı; dönemdeki yeniden planlamalar üzerinden toplanır.
 13. **BEST_RULE:** iki kural planı doğrulayıcıyla puanlanır; geciken iş sayısı, sonra toplam gecikme, sonra EDD.
 14. **QIT çözüm başarısızlığı (§6):** istisna, bellek hatası, alt süreç çökmesi, 60 s alt süreç süre aşımı ya da doğrulama hatası `QIT_SOLVE_FAILURE` olur ve o yeniden planlamada EDD planı uygulanır. Geçmiş × kol alt sürecinin süre sınırı 4 saattir; aşılırsa koşu `CHILD_TIMEOUT` olarak kaydedilir.
 15. **Devam (§6):** yalnız `runs.jsonl`'daki `OK` koşuların `run_uid`'ine sahip dönem ve yeniden planlama satırları analize girer. Yarıda kesilen koşu devamda yeniden koşulur; kayda geçmiş her koşu, başarısız olsa da, yeniden koşulmaz. Devam, manifestte `resumed: true` olarak görünür ve sonuç raporunun sapma kaydına yazılır.
-16. **Başlangıç denetimi (§3.4, §8.2):** yasak tohumlar ve kümesi dışındaki tohumlar reddedilir. Değerlendirme tohumları (`5101..5148`) yalnız şu üç koşul birlikte sağlanırsa kabul edilir: protokolün `Durum` satırında `SEALED` geçer ve `NOT_SEALED` geçmez, `qit_solver/scheduling.py` ve `qit_solver/dispatching.py` dosyalarının güncel SHA-256 değerleri protokolde yazılıdır, çalışma ağacı temizdir; ayrıca `--k7-approval` ile sahibin K7 onayının bağlantısı verilir. Kalibrasyon ve değerlendirme koşularında kollar, tohumlar, süre sınırı ve dönem sayısı komut satırından değiştirilemez.
+16. **Başlangıç denetimi (§3.4, §8.2):** yasak tohumlar ve kümesi dışındaki tohumlar reddedilir. Değerlendirme tohumları (`5101..5148`) yalnız şu üç koşul birlikte sağlanırsa kabul edilir: protokolün `Durum` satırında `SEALED` geçer ve `NOT_SEALED` geçmez, `qit_solver/scheduling.py` ve `qit_solver/dispatching.py` dosyalarının güncel SHA-256 değerleri protokolde yazılıdır, çalışma ağacı temizdir; ayrıca `--k7-approval` ile sahibin K7 onayının bağlantısı `https://github.com/itopall/QIT/(issues|pull)/<n>#issuecomment-<id>` biçiminde verilir (biçim denetimi mühür PR'ının incelemesinde eklendi). Kalibrasyon ve değerlendirme koşularında kollar, tohumlar, süre sınırı ve dönem sayısı komut satırından değiştirilemez.
 17. **Tezgâh kilidi:** koşucu `/home/vest/.cache/qit-bench.lock` kilidini kendisi bloklamadan alır ya da `/usr/bin/flock` ile o kilit altında başlatıldığını üst sürecinden tanır; kilit başkasındaysa başlamaz.
 18. **Analiz:** her karşılaştırmanın bootstrap dağılımı aynı tohumla (`507`) ayrı çekilir. C1 ya da C2 `INCONCLUSIVE` ise H1 de `INCONCLUSIVE` yazılır. Düşen QIT geçmişleri (`runs.jsonl`'da QIT kolu `OK` olmayan geçmişler) §6'daki eşikle sayılır ve listelenir (`failed_qit_histories`). Holm ile reddedilen ve farkı negatif olan karşılaştırma `QIT_LOWER` olarak ayrı bulgu yazılır.
 19. **Hazırlık dahil kullanım (P2, §5.4):** `utilization_incl_setup = utilization + setup_time_total / (m × 4800)`, dönem kaydından hesaplanan ikincil ölçüttür. Kalibrasyon PR'ında eklendi; dönem kaydı ve simülatör değişmedi.
@@ -383,5 +415,5 @@ Bütün sorular 2026-12-17'de karara bağlandı. Kaynak: PR #508 yorumu 77986800
 3. **BEST_RULE kolu (K4):** Karar verildi: dört kol; doğrulayıcı aile 3 karşılaştırmadır (§5.2).
 4. **Senaryo ızgarası ve `m = 4` (K3, P3):** Karar verildi: 4 hücre, `m = 4`. Kalibrasyonda MDE 5 puanı aştığı için sahip K3 (c1)'i seçti: 48 geçmiş, 384 sayılan dönem ([PR #510 yorumu 7801184347](https://github.com/itopall/QIT/pull/510#issuecomment-7801184347)).
 5. **Kaynak taraması (K6):** Karar verildi: (a). Sonuç §3.3'tedir.
-6. **Takvimli model zorunluluğu:** Ayrı bir sahip kararı gerektirmez; tasarım korunur. §8.1'deki kural geçerlidir: kalibrasyonda sıcak plan geri dönüş payı %20'yi aşarsa mühürden önce koordinatöre ve sahibe bildirilir ve K1, K2 ya da P3 yeniden değerlendirilir.
+6. **Takvimli model zorunluluğu:** Ayrı bir sahip kararı gerektirmez; tasarım korunur. §8.1'deki kural geçerlidir: kalibrasyonda sıcak plan geri dönüş payı %20'yi aşarsa mühürden önce koordinatöre ve sahibe bildirilir ve K1, K2 ya da P3 yeniden değerlendirilir. Kalibrasyonda pay %0 çıktı (§3.5); kural tetiklenmedi.
 7. **CP-SAT deterministik süre sınırı (K1):** Karar verildi: deterministik süre sınırına geçilmez, çözücü kodu değişmez. Süre sınırı 10 s, duvar saatidir. Bit düzeyinde tekrar üretilebilirlik iddia edilmez (§2).

@@ -35,6 +35,7 @@ import json
 import os
 import pickle
 import platform
+import re
 import resource
 import select
 import signal
@@ -79,6 +80,8 @@ HISTORY_TIMEOUT_SECONDS = 4 * 3600.0  # one history x arm child; 140 replans x 1
 LOCK_PATH = Path("/home/vest/.cache/qit-bench.lock")
 PROTOCOL_PATH = REPO_ROOT / "docs" / "reports" / "507_REALISTIC_SYNTHETIC_PILOT_PROTOCOL.md"
 SOLVER_FILES: Tuple[str, ...] = ("qit_solver/scheduling.py", "qit_solver/dispatching.py")
+# The K7 approval must be a link to the owner's comment; the runner checks its form, not that it is genuine.
+K7_APPROVAL_PATTERN = re.compile(r"https://github\.com/itopall/QIT/(issues|pull)/\d+#issuecomment-\d+")
 SP_FILES: Tuple[str, ...] = (
     "scripts/gen_507_synthetic_pilot.py", "scripts/sim_507_rolling_horizon.py",
     "scripts/run_507_synthetic_pilot.py", "scripts/analyze_507_synthetic_pilot.py",
@@ -146,6 +149,10 @@ def start_check(seed_set: str, seeds: List[int], *, protocol_text: Optional[str]
             raise StartCheckError("evaluation run needs a clean work tree at a known commit")
         if not k7_approval:
             raise StartCheckError("evaluation run needs --k7-approval (a link to the owner's K7 approval)")
+        if not K7_APPROVAL_PATTERN.fullmatch(k7_approval):
+            raise StartCheckError("--k7-approval must be a link of the form "
+                                  "https://github.com/itopall/QIT/(issues|pull)/<n>#issuecomment-<id> "
+                                  f"(the owner's K7 approval); got {k7_approval[:80]!r}")
         checked.update({"seal": "SEALED", "k7_approval": k7_approval})
     return checked
 
