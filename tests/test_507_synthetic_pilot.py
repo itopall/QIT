@@ -1,7 +1,7 @@
 """#507 realistic synthetic pilot (SP): generator, simulator, runner and analysis.
 
 Protocol: docs/reports/507_REALISTIC_SYNTHETIC_PILOT_PROTOCOL.md (§9.1). Only the smoke seeds 9201..9203
-are generated here; no calibration (5001..5012) or evaluation (5101..5140) history is generated or
+are generated here; no calibration (5001..5012) or evaluation (5101..5148) history is generated or
 solved. The campaign runner is exercised with an injected executor.
 """
 
@@ -43,7 +43,7 @@ def test_seed_sets_are_disjoint_and_free_of_forbidden_seeds():
     sets = gen.SEED_SETS
     assert sets["smoke"] == (9201, 9202, 9203)
     assert sets["calibration"] == tuple(range(5001, 5013))
-    assert sets["evaluation"] == tuple(range(5101, 5141))
+    assert sets["evaluation"] == tuple(range(5101, 5149))
     all_seeds = [s for seeds in sets.values() for s in seeds]
     assert len(all_seeds) == len(set(all_seeds))
     assert not set(all_seeds) & gen.FORBIDDEN_SEEDS
@@ -61,7 +61,10 @@ def test_cells_and_seed_to_cell_mapping():
     calibration = [gen.cell_for_seed(s) for s in gen.CALIBRATION_SEEDS]
     evaluation = [gen.cell_for_seed(s) for s in gen.EVALUATION_SEEDS]
     assert all(calibration.count(c) == 3 for c in gen.CELLS)
-    assert all(evaluation.count(c) == 10 for c in gen.CELLS)
+    assert all(evaluation.count(c) == 12 for c in gen.CELLS)
+    # K3 (c1): blocks of 12 in cell order.
+    assert gen.cell_for_seed(5112) == gen.CELLS[0] and gen.cell_for_seed(5113) == gen.CELLS[1]
+    assert gen.cell_for_seed(5137) == gen.CELLS[3] and gen.cell_for_seed(5148) == gen.CELLS[3]
     with pytest.raises(ValueError):
         gen.cell_for_seed(7)
 
@@ -411,7 +414,8 @@ def test_cluster_bootstrap_resamples_whole_histories_within_cells():
 
 def test_mde_formula():
     z = 2.3939797998185104 + 0.8416212335729143  # z_{1-0.05/6} + z_{0.80}
-    assert an.mde(10.0) == pytest.approx(z * 10.0 / 40 ** 0.5)
+    assert an.PLANNED_HISTORIES == 48
+    assert an.mde(10.0) == pytest.approx(z * 10.0 / 48 ** 0.5)
 
 
 def _period(h, cell, arm, w, rate, due=10):
@@ -451,7 +455,7 @@ def test_primary_analysis_verdicts_and_inconclusive_rules():
     bad = an.primary(_dataset(0.10, failures=2), resamples=200)
     assert {c["verdict"] for c in bad["comparisons"].values()} == {"INCONCLUSIVE"}
     assert bad["claims"]["H1"]["verdict"] == "INCONCLUSIVE"
-    # §6: two failed SPT histories out of 40 planned exceed 2.5% and make C2 inconclusive only.
+    # §6: two failed SPT histories out of 48 planned exceed 2.5% and make C2 inconclusive only.
     two = an.primary(_dataset(0.10, failed_base={("h0", "SPT"), ("h1", "SPT")}), resamples=200)
     assert two["comparisons"]["C2"]["verdict"] == "INCONCLUSIVE"
     assert two["comparisons"]["C1"]["verdict"] == "QIT_HIGHER"
@@ -488,3 +492,46 @@ def test_analysis_reads_only_lines_of_ok_runs(tmp_path):
     result = an.analyze(tmp_path, resamples=50)
     assert result["primary"]["comparisons"]["C1"]["mean_pp"] == pytest.approx(10.0)
     assert result["secondary"]["metrics"]["QIT"]["on_time_rate"]["mean"] > 0
+
+
+def test_utilization_incl_setup_secondary_metric():
+    """P2 / §5.4: realized use with setup = processing share + setup minutes / (m x 4800); secondary only."""
+    rec = {"utilization": 0.75, "setup_time_total": 960}
+    assert an._metric(rec, "utilization_incl_setup") == pytest.approx(0.75 + 960 / (4 * 4800))
+    assert an._metric(rec, "utilization") == pytest.approx(0.75)
+    assert an._metric({"utilization": None, "setup_time_total": 5}, "utilization_incl_setup") is None
+    assert "utilization_incl_setup" in an.SECONDARY_METRICS
+
+
+def test_added_evaluation_seeds_do_not_overlap_forbidden_or_calibration_seeds():
+    """K3 (c1), PR #510: 5141..5148 are new evaluation seeds; none is forbidden or a calibration seed."""
+    added = set(range(5141, 5149))
+    assert added <= set(gen.EVALUATION_SEEDS)
+    assert not added & gen.FORBIDDEN_SEEDS
+    assert not added & set(gen.CALIBRATION_SEEDS)
+    assert not added & set(gen.SMOKE_SEEDS)
+    for seed in sorted(added):
+        gen.check_seed(seed)  # not refused; no history is generated
+
+
+def test_two_failed_histories_of_48_exceed_the_limit_one_does_not():
+    """§6 with 48 planned histories: 1/48 = 2.08% stays inside 2.5%, 2/48 = 4.2% exceeds it."""
+    assert 1 / an.PLANNED_HISTORIES <= an.QIT_HISTORY_EXCLUSION_LIMIT < 2 / an.PLANNED_HISTORIES
+    assert 1 / an.PLANNED_HISTORIES <= an.BASELINE_EXCLUSION_LIMIT < 2 / an.PLANNED_HISTORIES
+
+
+def test_wip_trend_slope_by_cell_and_arm():
+    """P15 / §5.4: weekly open-job slope per history, averaged per cell x arm (descriptive)."""
+    assert an.wip_slope({2: {"wip_end": 4}, 3: {"wip_end": 6}, 4: {"wip_end": 8}}) == pytest.approx(2.0)
+    assert an.wip_slope({2: {"wip_end": 5}}) is None
+    cell = gen.CELLS[2]
+    periods = []
+    for h, step in (("h0", 1.0), ("h1", 3.0)):
+        for w in range(2, 6):
+            rec = _period(h, cell, "QIT", w, 0.8)
+            rec["wip_end"] = 10 + step * (w - 2)
+            periods.append(rec)
+    out = an.wip_trend({"periods": periods}, resamples=200)
+    row = out["rho=0.90|tightness=loose"]["QIT"]
+    assert row["mean_slope_per_week"] == pytest.approx(2.0) and row["histories"] == 2
+    assert 1.0 <= row["ci95"][0] <= row["ci95"][1] <= 3.0

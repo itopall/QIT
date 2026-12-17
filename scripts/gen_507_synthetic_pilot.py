@@ -66,7 +66,8 @@ FORBIDDEN_SEEDS = frozenset(
 )
 SMOKE_SEEDS: Tuple[int, ...] = (9201, 9202, 9203)
 CALIBRATION_SEEDS: Tuple[int, ...] = tuple(range(5001, 5013))  # 3 per cell
-EVALUATION_SEEDS: Tuple[int, ...] = tuple(range(5101, 5141))  # 10 per cell
+EVALUATION_SEEDS: Tuple[int, ...] = tuple(range(5101, 5149))  # 12 per cell (K3 (c1), PR #510)
+EVALUATION_PER_CELL = 12
 SEED_SETS: Dict[str, Tuple[int, ...]] = {
     "smoke": SMOKE_SEEDS,
     "calibration": CALIBRATION_SEEDS,
@@ -100,11 +101,11 @@ CELLS: Tuple[Cell, ...] = tuple(make_cell(rho, t) for rho in RHO_LEVELS for t in
 
 
 def cell_for_seed(seed: int) -> Cell:
-    """Seed -> cell. Calibration: blocks of 3; evaluation: blocks of 10; smoke: round robin (§9)."""
+    """Seed -> cell. Calibration: blocks of 3; evaluation: blocks of 12; smoke: round robin (§9)."""
     if seed in CALIBRATION_SEEDS:
         return CELLS[(seed - CALIBRATION_SEEDS[0]) // 3]
     if seed in EVALUATION_SEEDS:
-        return CELLS[(seed - EVALUATION_SEEDS[0]) // 10]
+        return CELLS[(seed - EVALUATION_SEEDS[0]) // EVALUATION_PER_CELL]
     if seed in SMOKE_SEEDS:
         return CELLS[(seed - SMOKE_SEEDS[0]) % len(CELLS)]
     raise ValueError(f"seed {seed} is in no SP seed set")
