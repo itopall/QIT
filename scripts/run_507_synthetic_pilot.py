@@ -14,7 +14,7 @@ Outputs in ``--out-dir`` (append-only JSONL, fsync'ed):
   resume without double counting;
 - ``manifest.jsonl``: one line per invocation (commit, file SHA-256, versions, limits, resume flag).
 
-Start check: forbidden seeds are refused; the evaluation seeds (5101..5140) are refused unless the
+Start check: forbidden seeds are refused; the evaluation seeds (5101..5148) are refused unless the
 protocol is sealed (status line without ``NOT_SEALED``, solver SHA-256 written in it), the work tree is
 clean and a K7 approval reference is given. Serialization: the runner holds
 ``/home/vest/.cache/qit-bench.lock`` (taken here, or held by a ``/usr/bin/flock`` parent).
@@ -141,7 +141,7 @@ def start_check(seed_set: str, seeds: List[int], *, protocol_text: Optional[str]
             raise StartCheckError("evaluation seeds need the sealed protocol; protocol not found")
         sealed, why = protocol_seal_status(protocol_text, solver_sha)
         if not sealed:
-            raise StartCheckError(f"evaluation seeds 5101..5140 refused before the seal: {why}")
+            raise StartCheckError(f"evaluation seeds 5101..5148 refused before the seal: {why}")
         if git.get("dirty") is not False:
             raise StartCheckError("evaluation run needs a clean work tree at a known commit")
         if not k7_approval:

@@ -39,7 +39,7 @@ PRACTICAL_THRESHOLD_PP = 5.0  # K5
 QIT_FAILURE_SHARE_LIMIT = 0.01  # §6
 BASELINE_EXCLUSION_LIMIT = 0.025  # §6, failed baseline histories of one comparison
 QIT_HISTORY_EXCLUSION_LIMIT = 0.025  # §6, failed QIT histories (timeout, crash, audit error): all of C1-C3
-PLANNED_HISTORIES = 40
+PLANNED_HISTORIES = 48  # K3 (c1), PR #510: 12 per cell; 2.5% of 48 still means two or more
 SECONDARY_METRICS: Tuple[str, ...] = (
     "on_time_rate", "total_tardiness", "max_tardiness", "wip_end", "mean_flow_time", "setup_time_total",
     "utilization", "utilization_incl_setup", "rush_on_time_rate", "plan_nervousness",
@@ -295,9 +295,41 @@ def _metric(rec: Dict[str, Any], name: str) -> Optional[float]:
     return None if value is None else float(value)
 
 
+def wip_slope(recs: Dict[int, Dict[str, Any]]) -> Optional[float]:
+    """Least-squares slope of ``wip_end`` (open jobs at period end) per counted week; P15, §5.4."""
+    points = [(w, float(r["wip_end"])) for w, r in sorted(recs.items()) if r.get("wip_end") is not None]
+    if len(points) < 2:
+        return None
+    xbar = sum(x for x, _ in points) / len(points)
+    ybar = sum(y for _, y in points) / len(points)
+    sxx = sum((x - xbar) ** 2 for x, _ in points)
+    return sum((x - xbar) * (y - ybar) for x, y in points) / sxx
+
+
+def wip_trend(data: Dict[str, Any], resamples: int = RESAMPLES) -> Dict[str, Any]:
+    """Per cell x arm: mean weekly open-job slope over histories, with a 95% cluster bootstrap interval.
+
+    Descriptive only (§5.4): it shows the near-saturation cell (rho 0.90, loose) where open jobs can keep
+    growing through the counted weeks (P15 calibration decision, §3.5). It supports no claim.
+    """
+    slopes: Dict[Tuple[Tuple[float, str], str], List[float]] = {}
+    for (h, arm), recs in _by_history(data["periods"]).items():
+        slope = wip_slope(recs)
+        if slope is not None:
+            slopes.setdefault((_cell_key(recs[min(recs)]), arm), []).append(slope)
+    out: Dict[str, Any] = {}
+    for (cell, arm), values in sorted(slopes.items(), key=lambda kv: repr(kv[0])):
+        dist = cluster_bootstrap({cell: [[v] for v in values]}, resamples, BOOTSTRAP_SEED)
+        low, high = interval(dist, 0.95)
+        out.setdefault(f"rho={cell[0]:.2f}|tightness={cell[1]}", {})[arm] = {
+            "mean_slope_per_week": sum(values) / len(values), "ci95": [low, high], "histories": len(values)}
+    return out
+
+
 def secondary(data: Dict[str, Any], resamples: int = RESAMPLES) -> Dict[str, Any]:
     table = _by_history(data["periods"])
-    out: Dict[str, Any] = {"metrics": {}, "per_cell_primary": {}, "replans": {}}
+    out: Dict[str, Any] = {"metrics": {}, "per_cell_primary": {}, "replans": {},
+                           "wip_trend": wip_trend(data, resamples)}
     for arm in ARMS:
         for metric in SECONDARY_METRICS:
             strata: Dict[Tuple[float, str], List[List[float]]] = {}
