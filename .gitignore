@@ -47,3 +47,6 @@ budget.sqlite3
 # Jupyter checkpoints
 .ipynb_checkpoints/
 reports/*.lock
+
+# #507 SP sayılan koşu ham çıktısı (depo dışında arşivlenir: /home/vest/qit_archives/)
+reports/507_synthetic_pilot/
