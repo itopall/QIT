@@ -42,8 +42,10 @@ QIT_HISTORY_EXCLUSION_LIMIT = 0.025  # §6, failed QIT histories (timeout, crash
 PLANNED_HISTORIES = 40
 SECONDARY_METRICS: Tuple[str, ...] = (
     "on_time_rate", "total_tardiness", "max_tardiness", "wip_end", "mean_flow_time", "setup_time_total",
-    "utilization", "rush_on_time_rate", "plan_nervousness",
+    "utilization", "utilization_incl_setup", "rush_on_time_rate", "plan_nervousness",
 )
+MACHINE_COUNT = 4  # P3
+PERIOD_MINUTES = 4800  # §3.1
 
 
 # --- Statistics -----------------------------------------------------------------------------------
@@ -285,6 +287,10 @@ def claim_verdicts(results: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
 def _metric(rec: Dict[str, Any], name: str) -> Optional[float]:
     if name == "rush_on_time_rate":
         return rec["rush_on_time"] / rec["rush_due"] if rec.get("rush_due") else None
+    if name == "utilization_incl_setup":  # P2: realized use with setup, secondary only (§5.4)
+        if rec.get("utilization") is None or rec.get("setup_time_total") is None:
+            return None
+        return float(rec["utilization"]) + float(rec["setup_time_total"]) / (MACHINE_COUNT * PERIOD_MINUTES)
     value = rec.get(name)
     return None if value is None else float(value)
 

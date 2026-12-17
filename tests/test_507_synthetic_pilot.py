@@ -488,3 +488,12 @@ def test_analysis_reads_only_lines_of_ok_runs(tmp_path):
     result = an.analyze(tmp_path, resamples=50)
     assert result["primary"]["comparisons"]["C1"]["mean_pp"] == pytest.approx(10.0)
     assert result["secondary"]["metrics"]["QIT"]["on_time_rate"]["mean"] > 0
+
+
+def test_utilization_incl_setup_secondary_metric():
+    """P2 / §5.4: realized use with setup = processing share + setup minutes / (m x 4800); secondary only."""
+    rec = {"utilization": 0.75, "setup_time_total": 960}
+    assert an._metric(rec, "utilization_incl_setup") == pytest.approx(0.75 + 960 / (4 * 4800))
+    assert an._metric(rec, "utilization") == pytest.approx(0.75)
+    assert an._metric({"utilization": None, "setup_time_total": 5}, "utilization_incl_setup") is None
+    assert "utilization_incl_setup" in an.SECONDARY_METRICS
