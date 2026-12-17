@@ -309,12 +309,48 @@ def test_runner_constants_match_the_protocol():
         ("C1", "QIT", "EDD"), ("C2", "QIT", "SPT"), ("C3", "QIT", "BEST_RULE")]
 
 
+def _unsealed(text):
+    """The real protocol with its status line turned back to NOT_SEALED."""
+    lines = text.splitlines()
+    i = next(n for n, line in enumerate(lines) if line.startswith("- **Durum:**"))
+    lines[i] = "- **Durum:** `DRAFT / NOT_SEALED`."
+    return "\n".join(lines)
+
+
+def test_real_protocol_is_sealed_with_the_current_solver_and_sp_hashes():
+    # §8.2 adım 5: the runner recognises the merged protocol as sealed. Reads the real document; solves nothing.
+    text = run.PROTOCOL_PATH.read_text(encoding="utf-8")
+    status = next(line for line in text.splitlines() if line.startswith("- **Durum:**"))
+    assert "SEALED" in status and "NOT_SEALED" not in status
+    assert run.protocol_seal_status(text, run.file_hashes(run.SOLVER_FILES)) == (True, "SEALED")
+    # The seal record also fixes the SP code; a later change to these files is a deviation (§6).
+    for name, digest in run.file_hashes(run.SP_FILES).items():
+        assert digest in text, f"SHA-256 of {name} not in the seal record"
+    sealed, why = run.protocol_seal_status(_unsealed(text), run.file_hashes(run.SOLVER_FILES))
+    assert not sealed and "not sealed" in why
+    other_solver = dict(run.file_hashes(run.SOLVER_FILES), **{"qit_solver/scheduling.py": "f" * 64})
+    assert run.protocol_seal_status(text, other_solver)[0] is False
+
+
+def test_sealed_real_protocol_still_needs_k7_and_a_clean_tree():
+    # The seal alone never opens the evaluation seeds: no K7 link or a dirty tree still refuses them.
+    seeds = list(gen.EVALUATION_SEEDS)
+    text = run.PROTOCOL_PATH.read_text(encoding="utf-8")
+    sha = run.file_hashes(run.SOLVER_FILES)
+    with pytest.raises(run.StartCheckError, match="K7"):
+        run.start_check("evaluation", seeds, protocol_text=text, k7_approval=None, git=CLEAN, solver_sha=sha)
+    with pytest.raises(run.StartCheckError, match="K7"):
+        run.start_check("evaluation", seeds, protocol_text=text, k7_approval="", git=CLEAN, solver_sha=sha)
+    with pytest.raises(run.StartCheckError, match="clean"):
+        run.start_check("evaluation", seeds, protocol_text=text, k7_approval=None,
+                        git={"head": "abc", "dirty": True}, solver_sha=sha)
+    with pytest.raises(run.StartCheckError, match="before the seal"):
+        run.start_check("evaluation", seeds, protocol_text=_unsealed(text), k7_approval="x", git=CLEAN,
+                        solver_sha=sha)
+
+
 def test_start_check_refuses_evaluation_seeds_before_the_seal():
     seeds = list(gen.EVALUATION_SEEDS)
-    current = run.PROTOCOL_PATH.read_text(encoding="utf-8")
-    with pytest.raises(run.StartCheckError, match="before the seal"):
-        run.start_check("evaluation", seeds, protocol_text=current, k7_approval="x", git=CLEAN,
-                        solver_sha=run.file_hashes(run.SOLVER_FILES))
     with pytest.raises(run.StartCheckError, match="before the seal"):
         run.start_check("evaluation", seeds, protocol_text=SEALED.replace("a" * 64, ""), k7_approval="x",
                         git=CLEAN, solver_sha=SHA)
@@ -337,8 +373,13 @@ def test_start_check_refuses_forbidden_and_misplaced_seeds():
 
 
 def test_main_refuses_evaluation_before_the_seal_and_changed_calibration(tmp_path):
-    assert run.main(["--seed-set", "evaluation", "--out-dir", str(tmp_path), "--k7-approval", "x"]) == 2
-    assert not (tmp_path / "runs.jsonl").exists()
+    # Never pass --k7-approval with the real (sealed) protocol here: on a clean tree that would start the counted run.
+    unsealed = tmp_path / "unsealed_protocol.md"
+    unsealed.write_text(_unsealed(run.PROTOCOL_PATH.read_text(encoding="utf-8")), encoding="utf-8")
+    assert run.main(["--seed-set", "evaluation", "--out-dir", str(tmp_path), "--k7-approval", "x",
+                     "--protocol", str(unsealed)]) == 2
+    assert run.main(["--seed-set", "evaluation", "--out-dir", str(tmp_path)]) == 2
+    assert not (tmp_path / "runs.jsonl").exists() and not (tmp_path / "manifest.jsonl").exists()
     with pytest.raises(SystemExit):
         run.main(["--seed-set", "calibration", "--out-dir", str(tmp_path), "--time-limit", "2"])
 
