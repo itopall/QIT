@@ -55,6 +55,7 @@ Her madde için bir öneri vardır. Kararlar mühürden önce verilir, mühürde
 - EDD, SPT ve BEST_RULE **vekildir**; bir şirketin fiili planının ya da bir planlamacının kararlarının yerine geçmez. Planlamacının yargısı, modelin ifade edemediği gerçek kısıtlar ve planın uygulanabilirliği simüle edilmez.
 - `ASSUMPTION` işaretli parametrelere (§3.3) dayanan her sonuç o varsayımlara koşulludur. Başka yük, arıza, acil sipariş ya da teslim tarihi desenlerine genelleme yapılamaz.
 - Üretecin kapsamadığı özelliklere genelleme yapılamaz: çok operasyonlu rotalar, vardiya takvimleri, öncelik ağırlıkları, makineye bağlı hazırlık, `m ≠ 4`, planlamacının bilmediği arıza süreleri, iptal ve miktar değişikliği.
+- **Bit düzeyinde tekrar üretilebilirlik iddia edilmez.** CP-SAT süre sınırı duvar saatine bağlıdır; aramanın nerede durduğu makine yüküne göre değişebilir. Aynı tohumla yeniden koşu başka bir plan verebilir ve kapalı döngüde fark sonraki dönemlere taşınır. Sonuç bu koşunun gözlemidir.
 - Süre ölçümlerinden başka donanım için performans iddiası çıkarılamaz. K2 (a) seçilirse sonuç üretim varsayılanı olan 2 iş parçacığı ve 1 GiB ayarı için **söylenemez**.
 - SP, R1–R4 ve #460 farklı örneklerde ve farklı döngü türündedir. Aralarında "X puan iyileşme" cümlesi kurulamaz.
 - #361 ve #372 için çıkan değerler yalnız **gerekçeli varsayım girdisidir**, ölçülmüş kullanıcı yükü değildir.
@@ -74,13 +75,15 @@ Her madde için bir öneri vardır. Kararlar mühürden önce verilir, mühürde
 | Etken | Düzeyler |
 |---|---|
 | Hedef makine yükü `ρ` | 0,80 · 0,90 |
-| Teslim tarihi sıkılığı (akış payı çarpanı `c`) | gevşek `c = 6` · sıkı `c = 3` |
+| Teslim tarihi sıkılığı (akış payı çarpanı `c`) | gevşek (başlangıç `c = 6`) · sıkı (başlangıç `c = 3`); değerler §3.4 bant denetimiyle kalibre edilebilir |
 
 Bütün hücrelerde sabit olanlar: `m = 4` ilişkisiz makine, sıraya bağlı aile hazırlığı açık, acil sipariş payı %10, arızalar açık. Hücre başına 10 değerlendirme geçmişi.
 
 ### 3.3 Üreteç (sürüm `qit-507-sp-v1`) ve parametre kaynakları
 
-Her geçmişin tohumu: `int(sha256("qit-507-sp-v1|rho={ρ}|c={c}|seed={k}").hexdigest()[:16], 16)`. Bu değer `random.Random`'a verilir. Olay akışı **dışsaldır**: kollardan bağımsız olarak bir kez üretilir ve dört kol aynı akışı görür (ortak rastgele sayılar).
+Her geçmişin tohumu: `int(sha256("qit-507-sp-v1|rho={ρ}|tightness={loose|tight}|seed={k}").hexdigest()[:16], 16)`. Bu değer `random.Random`'a verilir. Özette `c`'nin sayısal değeri değil sıkılık etiketi yer alır; böylece §3.4'teki bir `c` ayarı akışın geri kalanını değiştirmez. Olay akışı **dışsaldır**: kollardan bağımsız olarak bir kez üretilir ve dört kol aynı akışı görür (ortak rastgele sayılar).
+
+**Yuvarlama kuralı (tek kural):** geliş anları (P1), arıza başlangıçları (P9), onarım süreleri (P10) ve teslim tarihleri (P7) sürekli değerlerden üretilir ve **dakikaya `round` edilir**. Süreler (işlem, hazırlık, onarım) en az 1 dakikadır. Kural dışsal akış üretilirken **bir kez** uygulanır; simülatör ve kollar yalnız bu tam sayı akışı görür ve yeniden yuvarlamaz. Gerekçe: takvimli model zamanları tam sayı ister (`qit_solver/scheduling.py:40`, `_safe_time`: `type(value) is int`), ve dört kolun aynı tam sayı akışı görmesi eşleştirmenin koşuludur. Yeniden planlamada `t0`'a kaydırılan zamanlar tam sayı farkı olduğu için tam sayı kalır.
 
 Kaynak sütunu üç değer alır:
 
@@ -96,7 +99,7 @@ Kaynak sütunu üç değer alır:
 | P4 | İşlem süreleri | `base_j ~ randint(10, 100) × 6` dakika; makine hız çarpanı `f_m ~ U[0,8, 1,2]`; `p_jm = max(1, round(base_j × f_m × U[0,9, 1,1]))` | İÇ (`qit-380-synth-v1` §3.2, ölçek `ASSUMPTION`) | R1 yapısı korunur, ölçek dakikaya ve iş başına 1–10 saate taşınır |
 | P5 | Uygunluk | her (iş, makine) çifti 0,8 olasılıkla uygun; hiç uygun makine kalmazsa biri düzgün seçilir | İÇ (`qit-380-synth-v1` §3.2) | |
 | P6 | Sıraya bağlı hazırlık | 4 aile; iş başına düzgün atama; `s(f, g) ~ randint(2, 10) × 6` dakika (`f ≠ g`), `s(f, f) = 0`; makineden bağımsız | İÇ (`qit-380-synth-v1` §3.2, ölçek `ASSUMPTION`) | Aile geçiş matrisi geçmiş başına bir kez çekilir |
-| P7 | Teslim tarihi | `d_j = geliş_j + c × p̄_j`; `p̄_j` uygun makinelerdeki ortalama işlem süresi; `c ∈ {6, 3}` (§3.2) | `ASSUMPTION` | İş içeriğiyle orantılı akış payı (TWK) kalıbı. Sabit `c` değerleri kalibrasyonda değil, burada sabittir. |
+| P7 | Teslim tarihi | `d_j = geliş_j + c × p̄_j`; `p̄_j` uygun makinelerdeki ortalama işlem süresi; başlangıç değerleri `c = 6` (gevşek) ve `c = 3` (sıkı) (§3.2) | `ASSUMPTION` (kalıp), KALİBRE (`c` değeri) | İş içeriğiyle orantılı akış payı (TWK) kalıbı. `c` yalnız §3.4'teki bant denetimi başarısız olursa, mühürden önce ve yalnız kalibrasyon tohumlarında ayarlanır. |
 | P8 | Acil sipariş | gelen işin %10'u acildir; acil işte `c_acil = 1,5` | `ASSUMPTION` | Acil iş, P1 akışının parçasıdır; ayrı bir akış değildir |
 | P9 | Arızalar arası süre | makine başına üstel, ortalama 4800 çalışma dakikası (makine başına haftada ortalama 1 arıza) | `ASSUMPTION` | |
 | P10 | Onarım süresi | üstel, ortalama 120 dakika; en çok 960 dakikaya kesilir | `ASSUMPTION` | Hedef kullanılabilirlik yaklaşık %97,6 |
@@ -115,11 +118,13 @@ K6 (a) seçilirse yürütücü, mühürden önce P1, P7, P9, P10 ve P13 için bi
 |---|---|---|
 | Yasak (başka çalışmalar) | `1..90`, `101..106`, `9001..9003`, `9101..9103` | R1–R4, #460 ve P6 S5. SP koşucusu bunları reddeder. Üreteç sürümü tohum özetine girdiği için örnekler zaten farklıdır; yine de çakışma kuralı tutarlılık için uygulanır. |
 | Duman ve birim testi | `9201..9203` | Yalnız koşucu ve üreteç testleri. Analize girmez. |
-| Kalibrasyon | `5001..5012` (hücre başına 3) | P2, P15 ve MDE (§3.1) yalnız bunlarla belirlenir. Kollar burada koşabilir. Sonuçları H1 ve H2'ye girmez. |
+| Kalibrasyon | `5001..5012` (hücre başına 3) | P2, P7'deki `c`, P15 ve MDE (§3.1) yalnız bunlarla belirlenir. Kollar burada koşabilir. Sonuçları H1 ve H2'ye girmez. |
 | Değerlendirme | `5101..5140` (hücre başına 10) | Sayılan koşu. Mühürden önce üretilmez ve çözülmez. |
 
 - **CP-SAT tohumu:** çözücü varsayılanı `20261015`.
-- Değerlendirme tohumları bu koşuyla harcanır. Sonuç ne olursa olsun P2 ya da P15'in yeniden kalibrasyonunda kullanılmaz.
+- Değerlendirme tohumları bu koşuyla harcanır. Sonuç ne olursa olsun P2, `c` ya da P15'in yeniden kalibrasyonunda kullanılmaz.
+
+**Kalibrasyon bant denetimi (tavan ve taban etkisine karşı):** Kalibrasyon tohumlarında her hücre için dört kolun sayılan dönemler üzerinden ortalama zamanında teslim oranlarının ortalaması hesaplanır. Bu değer **%20–%95 bandında** olmalıdır. Bant dışındaki hücrede yalnız o hücrenin `c` değeri ayarlanır: oran %20'nin altındaysa `c` artırılır, %95'in üstündeyse azaltılır. Ayar 0,5 adımlarla yapılır ve denetim aynı kalibrasyon tohumlarında yinelenir. Her ayar, eski ve yeni `c` değeriyle ve gözlenen oranla, P2 ve P15 gibi **mühürden önceki bir kalibrasyon kararı** olarak bu belgeye yazılır; sapma sayılmaz. Gevşek hücrenin `c` değeri sıkı hücreninkinden büyük kalmalıdır. Bant ayarla sağlanamazsa durum mühürden önce koordinatöre ve sahibe bildirilir. Değerlendirme tohumlarında hiçbir ayar yapılmaz.
 
 ## 4. Kollar ve eşleştirme
 
@@ -176,6 +181,7 @@ Sayılan dönem `t` için `J_t`, teslim tarihi `[başlangıç_t, bitiş_t)` aral
 | H2 `SUPPORTED` / `NOT_SUPPORTED` | C3 reddedildi ve fark > 0 / değil |
 | `INCONCLUSIVE` (ilgili karşılaştırma) | §6'daki sınır aşılırsa |
 
+- **Hüküm yalnız Holm kararından çıkar.** §5.2'deki Bonferroni eşzamanlı aralığı 0'ı içerse bile hüküm değişmez ve rapor bu durumu açıkça yazar. Holm sonraki karşılaştırmaları Bonferroni'den gevşek düzeyde sınadığı için bu durum olabilir. Aralık yalnız büyüklüğü ve büyüklük etiketini verir.
 - **Büyüklük etiketi (K5):** eşzamanlı aralığın alt sınırı ≥ 5 yüzde puanı ise "pratik eşiğin üstünde", değilse "pozitif ama 5 puanlık pratik eşiğin altında". Eşik şirket verisine dayanmaz.
 - Negatif ve anlamlı bir fark (QIT vekilden kötü) ayrı bir bulgu olarak raporlanır. Hükmün yönü ne olursa olsun sonuç raporu yazılır.
 
@@ -212,7 +218,7 @@ Koşudan sonra, ölçülen çözüm süresi dağılımı ve yeniden planlama sı
 | Kalibrasyon ve değerlendirme arasında tohum paylaşımı | Temiz (tasarım): kalibrasyon `5001..5012`, değerlendirme `5101..5140`; değerlendirme mühürden önce üretilmez. Uygulamada koşucu testleriyle denetlenecek: `UNKNOWN`. |
 | Önceki çalışmalarla tohum çakışması | Temiz (tasarım): yasak küme §3.4. `origin/main`'deki protokoller bu taslak yazılırken tarandı: 1–90, 101–106, 9001–9003, 9101–9103 kullanılmış. |
 | Doğru yanıtın yönteme ulaşması | Temiz (tasarım): kollar gelecekteki gelişleri ve arızaları görmez. Onarım bitişinin bilinmesi (P12) bütün kollara aynıdır. |
-| Değerlendirme kümesinde ayarlanan eşik ya da parametre | Temiz (tasarım): P2 ve P15 yalnız kalibrasyonda, MDE yalnız kalibrasyonda; süre, aile, eşik ve analiz bu belgede sabit. |
+| Değerlendirme kümesinde ayarlanan eşik ya da parametre | Temiz (tasarım): P2, `c` ve P15 yalnız kalibrasyonda, MDE yalnız kalibrasyonda; süre, aile, eşik ve analiz bu belgede sabit. |
 | Kollar arasında donanım ya da yük farkı | Kısmen: kollar ayrı alt süreçlerde art arda koşar; makine yükü değişebilir. Yük her çözüm için kaydedilir; etkisi `UNKNOWN`. Kural vekilleri süreye duyarsız olduğundan etki yalnız QIT kolunu etkiler. |
 | Başarısız koşuların sessizce düşmesi | Temiz (tasarım): §6. |
 | Sonuçtan sonra ölçüt ya da düzeltme değişikliği | Temiz (tasarım): §5 mühürle donar. |
@@ -235,10 +241,10 @@ Koşudan sonra, ölçülen çözüm süresi dağılımı ve yeniden planlama sı
 1. Bu taslak commit'lenir ve taslak PR olarak sunulur (bu PR). Koşu, üreteç ve koşucu kodu bu PR'ın kapsamı dışındadır.
 2. §0 kararları (K0–K6) sahip tarafından verilir ve bu belgeye işlenir.
 3. Üreteç, simülatör, koşucu ve analiz ayrı bir PR'da birim testleriyle yazılır (§9 arayüz taslağı). R1–R4 ve #460 koşucuları değişmez.
-4. Kalibrasyon (`5001..5012`): P2, P15, MDE, tepe bellek ve geri dönüş payı ölçülür ve bu belgeye işlenir. Kalibrasyon sonuçları H1 ve H2 için kullanılmaz.
+4. Kalibrasyon (`5001..5012`): P2, P15, MDE, tepe bellek ve geri dönüş payı ölçülür. §3.4 bant denetimi uygulanır ve gerekirse hücre başına `c` ayarlanır. Hepsi kalibrasyon kararı olarak bu belgeye işlenir. Kalibrasyon sonuçları H1 ve H2 için kullanılmaz.
 5. **Mühür:** belge son haliyle `main`'e girer. Sınanan commit SHA'sı ve çözücü dosyalarının SHA-256 değerleri yazılır. Bundan sonra §1–§7 değişmez.
 6. K7: çalıştırma için ayrı ve açık onay.
-7. Sayılan koşu (`5101..5140`), `flock` altında, arka planda. Ham çıktı `reports/507_synthetic_pilot/` altına yazılır.
+7. Sayılan koşu (`5101..5140`), `flock` altında, arka planda. Ham çıktı `reports/507_synthetic_pilot/` altına yazılır. **Koşu boyunca makinede başka benchmark ya da ağır hesap işi çalışmaz.** `flock` yalnız QIT koşularını sıraya koyar; başka işleri engellemez. Koşu başında ve boyunca yük ortalaması kaydedilir (§7).
 8. Sonuç ve iddia denetimi raporu: `docs/reports/507_REALISTIC_SYNTHETIC_PILOT_RESULT.md`. Her ön kayıtlı ölçüt, bütün koşuların sayımı, sapma kaydı, ham dosyaların SHA-256 değerleri ve iddia denetimi yazılır. Hükmün yönü ne olursa olsun yazılır.
 9. Ölçüm hattının pilot verisine yeniden kullanılabilir parçaları (§9.3) #380'e, §5.5 girdileri #361 ve #372'ye yorumla bağlanır.
 
@@ -275,3 +281,4 @@ Bu bölüm 3. adımdaki PR için bir öneridir. Adlar ve imzalar o PR'da değiş
 4. **Senaryo ızgarası ve `m = 4` (K3, P3):** Süre bütçesi ve 512 MiB tavanı nedeniyle tek makine sayısı seçildi.
 5. **Kaynak taraması (K6):** `ASSUMPTION` parametreleri için mühürden önce birincil kaynak aranacak mı?
 6. **Takvimli model zorunluluğu:** devam eden işi ve onarımı ifade etmek için her çözüm takvimli modeli kullanır. Bu, R1–R3'teki takvimsiz modelden daha ağırdır. Kalibrasyonda geri dönüş payı yüksek çıkarsa tasarım değişebilir (§8.1).
+7. **CP-SAT deterministik süre sınırı (K1 ile birlikte karar):** Duvar saati yerine CP-SAT'ın deterministik süre sınırı kullanılırsa aynı tohumla yeniden koşu aynı planı verebilir ve makine yükünün etkisi kalkar. Bu bir yöntem değişikliğidir: QIT'in üretim yolu duvar saati sınırı kullanır, `solve_scheduling_cp_sat` bugün bu seçeneği sunmuyor (`origin/main` `3baf6e9`'da `max_deterministic_time` geçmiyor), bu yüzden çözücü kodu değişmek zorunda kalır. Bu taslak yöntemi değiştirmez; duvar saati 10 s önerisi K1'de durur. Karar K1 ile birlikte verilir.
