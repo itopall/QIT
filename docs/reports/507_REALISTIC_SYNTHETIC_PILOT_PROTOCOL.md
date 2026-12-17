@@ -95,24 +95,46 @@ Kaynak sütunu üç değer alır:
 
 | # | Parametre | Değer | Kaynak | Not |
 |---|---|---|---|---|
-| P1 | İş geliş süreci | Poisson; `λ` iş/dakika, çalışma zamanı üzerinde | `ASSUMPTION` | Dinamik çizelgeleme benzetimlerinde yaygın kalıp. Gelen iş aynı anda serbest bırakılır (`release = geliş`). Siparişin önceden bilinmesi modellenmez. |
+| P1 | İş geliş süreci | Poisson; `λ` iş/dakika, çalışma zamanı üzerinde | KAYNAK (kalıp: [S1]); gerçekçilik `ASSUMPTION` | Dinamik atölye çalışmalarında yaygın ve kabul gören bir varsayımdır [S1]; ama gerçeği temsil ettiği doğrulanmadı ve okunan bir çalışma onu kısıtlayıcı bulup Gamma dağılımı kullanır [S3]. Gelen iş aynı anda serbest bırakılır (`release = geliş`). Siparişin önceden bilinmesi modellenmez. |
 | P2 | Geliş hızı `λ` | `ρ × m × A / E[p̄]` ile başlar, kalibrasyonda gözlenen yük hedef `ρ`'ya ±0,02 içinde gelecek biçimde ayarlanır | KALİBRE | `A` kullanılabilirlik (P9–P10), `E[p̄]` uygun makinelerdeki ortalama işlem süresi |
 | P3 | Makine sayısı | `m = 4` | `ASSUMPTION` | R1–R4 ızgarası `m ∈ {3, 6}` aralığındadır |
 | P4 | İşlem süreleri | `base_j ~ randint(10, 100) × 6` dakika; makine hız çarpanı `f_m ~ U[0,8, 1,2]`; `p_jm = max(1, round(base_j × f_m × U[0,9, 1,1]))` | İÇ (`qit-380-synth-v1` §3.2, ölçek `ASSUMPTION`) | R1 yapısı korunur, ölçek dakikaya ve iş başına 1–10 saate taşınır |
 | P5 | Uygunluk | her (iş, makine) çifti 0,8 olasılıkla uygun; hiç uygun makine kalmazsa biri düzgün seçilir | İÇ (`qit-380-synth-v1` §3.2) | |
 | P6 | Sıraya bağlı hazırlık | 4 aile; iş başına düzgün atama; `s(f, g) ~ randint(2, 10) × 6` dakika (`f ≠ g`), `s(f, f) = 0`; makineden bağımsız | İÇ (`qit-380-synth-v1` §3.2, ölçek `ASSUMPTION`) | Aile geçiş matrisi geçmiş başına bir kez çekilir |
-| P7 | Teslim tarihi | `d_j = geliş_j + c × p̄_j`; `p̄_j` uygun makinelerdeki ortalama işlem süresi; başlangıç değerleri `c = 6` (gevşek) ve `c = 3` (sıkı) (§3.2) | `ASSUMPTION` (kalıp), KALİBRE (`c` değeri) | İş içeriğiyle orantılı akış payı (TWK) kalıbı. `c` yalnız §3.4'teki bant denetimi başarısız olursa, mühürden önce ve yalnız kalibrasyon tohumlarında ayarlanır. |
+| P7 | Teslim tarihi | `d_j = geliş_j + c × p̄_j`; `p̄_j` uygun makinelerdeki ortalama işlem süresi; başlangıç değerleri `c = 6` (gevşek) ve `c = 3` (sıkı) (§3.2) | KAYNAK (kalıp: [S1]), KALİBRE (`c` değeri) | İş içeriğiyle orantılı akış payı (TWK) kalıbı; kullanımı [S1]'de aktarılan sonuçlarla desteklenir. `c` yalnız §3.4'teki bant denetimi başarısız olursa, mühürden önce ve yalnız kalibrasyon tohumlarında ayarlanır. |
 | P8 | Acil sipariş | gelen işin %10'u acildir; acil işte `c_acil = 1,5` | `ASSUMPTION` | Acil iş, P1 akışının parçasıdır; ayrı bir akış değildir |
-| P9 | Arızalar arası süre | makine başına üstel, ortalama 4800 çalışma dakikası (makine başına haftada ortalama 1 arıza) | `ASSUMPTION` | |
-| P10 | Onarım süresi | üstel, ortalama 120 dakika; en çok 960 dakikaya kesilir | `ASSUMPTION` | Hedef kullanılabilirlik yaklaşık %97,6 |
+| P9 | Arızalar arası süre | makine başına üstel, ortalama 4800 çalışma dakikası (makine başına haftada ortalama 1 arıza) | `ASSUMPTION` | Kaynak bulunamadı. Okunan tek kaynak üstel yerine Weibull kullanır (yıpranmayı yakalamak için) [S3]; üstel seçim bu yüzden basitleştirmedir. |
+| P10 | Onarım süresi | üstel, ortalama 120 dakika; en çok 960 dakikaya kesilir | `ASSUMPTION` | Hedef kullanılabilirlik yaklaşık %97,6. Kaynak bulunamadı; okunan tek kaynak onarım süresini Normal dağılımla modeller [S3]. |
 | P11 | Arızada iş | kesintiye uğrayan iş aynı makinede kalır ve onarımdan sonra **kalan süresiyle devam eder** (kesinti-devam) | `ASSUMPTION` | Yeniden başlama (kesinti-tekrar) modellenmez |
 | P12 | Planlayıcının arıza bilgisi | arıza başladığı anda onarımın gerçek bitiş zamanı bilinir | `ASSUMPTION` | İyimser bilgi. Bütün kollar için aynıdır; kolları ayırmaz ama kesintinin etkisini küçük gösterebilir. |
-| P13 | Yeniden planlama anları | her vardiya başı (günde 2, haftada 10) ve her arıza başlangıcı | `ASSUMPTION` | Acil sipariş bir sonraki vardiya başını bekler (en çok 480 dakika) |
+| P13 | Yeniden planlama anları | her vardiya başı (günde 2, haftada 10) ve her arıza başlangıcı | KAYNAK (politika türü: [S2]); sıklık `ASSUMPTION` | Acil sipariş bir sonraki vardiya başını bekler (en çok 480 dakika) |
 | P14 | Dondurulmuş bölge | yalnız başlamış işler dondurulur; başlamamış her iş yeniden planlanabilir | `ASSUMPTION` | Plan oynaklığı ikincil ölçüt olarak sayılır (§5.4) |
 | P15 | Isınma | 2 hafta, boş atölyeden | KALİBRE | Kalibrasyonda açık iş sayısının 2. haftadan sonra yatay seyrettiği denetlenir; seyretmiyorsa ısınma uzatılır ve sapma olarak değil, mühürden önceki kalibrasyon kararı olarak yazılır |
 | P16 | Çalışma zamanı | vardiya dışı zaman eksenden çıkarılır; takvim modeli yalnız makine durumunu (devam eden iş, onarım) ifade etmek için kullanılır | `ASSUMPTION` | Vardiya takvimi modellenmez |
 
-K6 (a) seçilirse yürütücü, mühürden önce P1, P7, P9, P10 ve P13 için birincil kaynak arar. Kaynak okunup doğrulanırsa satırın Kaynak sütunu kaynağın tam künyesiyle güncellenir. Doğrulanamazsa satır `ASSUMPTION` kalır. Kaynak yalnız kalıp ya da aralık gerekçesi olarak kullanılır. Hiçbir harici veri ya da kod alınmaz (`AGENTS.md` §4.4).
+**KAYNAK** değeri: kaynak okunup doğrulandı, ama yalnız **kalıbı** (dağılım ailesi, kural türü, politika türü) gerekçelendirir. Sayısal değerler kaynaktan alınmadı; onlar `ASSUMPTION` ya da KALİBRE kalır.
+
+#### 3.3.1 Kaynak taraması (K6 (a), 2026-12-17)
+
+Sahip K6 (a)'yı seçti. Yürütücü P1, P7, P9, P10 ve P13 için kaynak aradı. Yalnız tam metni ya da ilgili bölümü okunabilen kaynaklar yazıldı. Kaynaklar yalnız yöntem gerekçesi olarak anılır. Hiçbir harici veri ya da kod alınmadı (`AGENTS.md` §4.4).
+
+| Kod | Künye | Erişim | Neyi destekler |
+|---|---|---|---|
+| [S1] | Baker, K. R. ve Trietsch, D. *Research Notes for Chapter 15*, *Principles of Sequencing and Scheduling* (Wiley, 2009, 2019) kitabının araştırma notları dizisi. Telif © 2009, 2019 K. R. Baker ve D. Trietsch. Tuck School of Business sitesinde yazarların yayımladığı PDF: `https://faculty.tuck.dartmouth.edu/images/uploads/faculty/principles-sequencing-scheduling-2e/Notes2e15.pdf` | Tam metin okundu (2026-12-17) | P1: dinamik atölye kuyruk modellerinde Markov (üstel aralıklı) gelişlerin yaygın olduğu ve "bazen pratik" sayıldığı. P7: TWK teslim tarihi kuralının kullanımının Wein (1991) sonuçlarıyla desteklendiği. |
+| [S2] | Kaplan, S. ve Rabadi, G. "Aerial Refueling Process Rescheduling Under Job Related Disruptions." *Selected Papers and Presentations Presented at MODSIM World 2010 Conference and Expo*, NASA NTRS 20110012102, 2011. Dağıtım: kamuya açık (`GOV_PUBLIC_USE_PERMITTED`). | Tam metin okundu (2026-12-17) | P13: sürekli, dönemsel ve olay güdümlü yeniden planlama tanımları; paralel makinede birleşik dönemsel + olay güdümlü yaklaşımın Church ve Uzsoy'a ait olduğu. |
+| [S3] | Lassoued, S., Lier, S. ve Schwung, A. "Policy-Based Reinforcement Learning with Action Masking for Dynamic Job Shop Scheduling under Uncertainty: Handling Random Arrivals and Machine Failures." arXiv:2601.09293v1, 14 Ocak 2026. | HTML sürümünün ilk %95'i okundu (2026-12-17) | Karşı kanıt: gelişler için Gamma, arızaya kadar süre için Weibull, onarım için Normal dağılım kullanır. Poisson gelişleri kısıtlayıcı bulur. |
+
+**Sonuç:**
+
+| Parametre | Durum | Açıklama |
+|---|---|---|
+| P1 | KAYNAK (kalıp), `ASSUMPTION` (gerçekçilik) | Poisson yaygın bir modelleme varsayımıdır [S1]; gerçek bir atölyeyi temsil ettiği iddia edilmez ve buna karşı görüş vardır [S3]. `λ` KALİBRE kalır. |
+| P7 | KAYNAK (kalıp), KALİBRE (`c`) | TWK kalıbı [S1]. `c` değerleri §3.4 ile kalibre edilir. |
+| P9 | `ASSUMPTION` | Üstel arıza süresini destekleyen okunabilir kaynak bulunamadı; [S3] Weibull kullanır. |
+| P10 | `ASSUMPTION` | Üstel onarım süresini destekleyen okunabilir kaynak bulunamadı; [S3] Normal kullanır. |
+| P13 | KAYNAK (politika türü), `ASSUMPTION` (sıklık) | Dönemsel + olay güdümlü birleşik politika literatürde tanımlıdır [S2]. Vardiya başı sıklığı ve acil siparişin bir sonraki vardiyayı beklemesi varsayımdır. |
+
+**Okunamadığı için anılmayan kaynaklar:** Baker, K. R. (1984), "Sequencing Rules and Due-Date Assignments in a Job Shop," *Management Science* 30(9):1093–1104, DOI `10.1287/mnsc.30.9.1093`: künye Crossref'te doğrulandı, ama tam metin erişime kapalı (yayıncı sayfası HTTP 403). Vieira, G. E., Herrmann, J. W. ve Lin, E. (2003), "Rescheduling Manufacturing Systems: A Framework of Strategies, Policies, and Methods," *Journal of Scheduling* 6(1):39–62, DOI `10.1023/A:1022235519958`: künye doğrulandı, tam metin ve özet erişime kapalı. Bu ikisi destek olarak sayılmaz.
 
 ### 3.4 Tohum planı
 
