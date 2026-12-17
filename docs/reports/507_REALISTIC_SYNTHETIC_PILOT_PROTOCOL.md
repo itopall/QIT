@@ -231,6 +231,7 @@ Koşudan sonra, ölçülen çözüm süresi dağılımı ve yeniden planlama sı
 - **Kesinti:** koşucu aynı çıktı dosyasından devam eder ve tamamlanmış geçmiş × kol koşularını yeniden koşmaz. Her devam sapma kaydına yazılır.
 - **QIT çözüm başarısızlığı** (istisna, bellek, çökme, doğrulama hatası, alt süreç süre aşımı): o yeniden planlamada QIT kolu **EDD vekilinin planını** uygular ve olay `QIT_SOLVE_FAILURE` olarak kaydedilir. Bu kural QIT'in aleyhinedir. CP-SAT'ın kendi sıcak plan geri dönüşü (`WARM_START_PLAN`) başarısızlık sayılmaz, çünkü üretim davranışıdır; sayısı raporlanır. `QIT_SOLVE_FAILURE` payı QIT çözümlerinin %1'ini aşarsa C1, C2 ve C3 `INCONCLUSIVE` olur.
 - **Vekil başarısızlığı** (`DISPATCHING_NO_SCHEDULE`, doğrulama hatası): beklenmez. Olursa o geçmiş ilgili karşılaştırmalardan dışlanır ve listelenir. Birden çok geçmiş dışlanırsa (%2,5'i aşarsa) o karşılaştırma `INCONCLUSIVE` olur.
+- **QIT geçmişinin düşmesi** (geçmiş × kol alt sürecinin süre aşımı ya da çökmesi, simülasyonun bağımsız denetim hatası): beklenmez. Olursa o geçmiş üç karşılaştırmanın hepsinden dışlanır ve listelenir. Düşen QIT geçmişi sayısı 40'ın %2,5'ini aşarsa (birden çoksa) C1, C2 ve C3 `INCONCLUSIVE` olur. (Kural mühürden önce, PR #509 incelemesinde eklendi.)
 - **Ön koşul başarısızlığı:** koşucunun başlangıç denetimi geçmezse koşu başlamaz. Bu bir sapma değil, koşunun yapılmamasıdır.
 - **Sessizce düşen koşu yoktur:** rapor 40 × 4 = 160 geçmiş × kol koşusunun ve bütün yeniden planlama çağrılarının durumunu sayar.
 - **Sapma kaydı:** mühürden sonraki her değişiklik, devam ya da dışlama sonuç raporunun sapma kaydına tarih, neden ve etkiyle yazılır. Mühürden sonra ölçüt, aile, düzeltme yöntemi ya da tohum değişmez. Değişmesi gerekirse yeni bir ön kayıt açılır.
@@ -274,21 +275,25 @@ Koşudan sonra, ölçülen çözüm süresi dağılımı ve yeniden planlama sı
 
 ## 9. Arayüz taslağı (kod değil)
 
-Bu bölüm 3. adımdaki PR için bir öneridir. Adlar ve imzalar o PR'da değişebilir; değişirse mühürden önce bu bölüm güncellenir.
+Bu bölüm 3. adımdaki kod PR'ıyla (#507, dal `feat/507-synthetic-pilot-generator-runner`) uygulamaya göre güncellendi. Taslaktan sapmalar ve taslağın bıraktığı boşlukların nasıl doldurulduğu §9.4'tedir. §1–§8'de yalnız §6'ya, koordinatörün PR #509 incelemesindeki isteğiyle düşen QIT geçmişi kuralı eklendi.
 
 ### 9.1 Modüller
 
 | Dosya | Sorumluluk |
 |---|---|
-| `scripts/gen_507_synthetic_pilot.py` | `generate_history(cell, seed) -> ExogenousStream`: iş gelişleri (geliş, aile, işlem süreleri, uygunluk, teslim, acil bayrağı), arıza olayları (makine, başlangıç, onarım süresi), aile geçiş matrisi. Saf ve deterministik; çözücü çağırmaz. Yasak tohumları reddeder. |
-| `scripts/sim_507_rolling_horizon.py` | `simulate(stream, policy, *, periods=10, warmup=2) -> HistoryRecord`: olay güdümlü simülatör. Yeniden planlama anlarında `build_problem(state, t0) -> dict` ile QIT girdi sözlüğünü kurar, `policy(problem) -> plan` çağırır, planı doğrular ve uygular. |
-| `scripts/run_507_synthetic_pilot.py` | Kol başına alt süreç, `RLIMIT_AS`, `flock`, JSONL çıktı, devam, manifest (commit, dosya SHA-256, sürümler), başlangıç denetimi. |
-| `scripts/analyze_507_synthetic_pilot.py` | §5 analizi: küme bootstrap, Holm, Bonferroni aralıkları, ikincil ölçütler, rapor tabloları. |
+| `scripts/gen_507_synthetic_pilot.py` | `generate_history(cell, seed, *, periods=10, rate=None) -> ExogenousStream`: iş gelişleri (geliş, aile, işlem süreleri, uygunluk, teslim, acil bayrağı), arıza olayları (makine, başlangıç, onarım süresi), aile geçiş matrisi. Saf ve deterministik; çözücü çağırmaz. Yasak tohumları reddeder (`ForbiddenSeedError`). Ayrıca `cell_for_seed`, `stream_sha256`, tohum kümeleri ve KALİBRE değerleri (`ALLOWANCE`, `LAMBDA_MULTIPLIER`). |
+| `scripts/sim_507_rolling_horizon.py` | `simulate(stream, policy, *, periods=10, warmup=2, arm, fallback=None) -> HistoryRecord`: olay güdümlü simülatör. Yeniden planlama anlarında `build_problem(stream, pool, t0, block_end, last_family) -> dict` ile QIT girdi sözlüğünü kurar, `policy(problem) -> (candidate, info)` çağırır, planı `validate_scheduling_candidate` ile doğrular ve uygular. Başarısız plan `fallback` verilmişse (QIT kolunda EDD) onunla değiştirilir, verilmemişse `ArmFailure`. Sonda `audit_realized` gerçekleşen çizelgeyi çözücünün doğrulayıcısını kullanmadan denetler; `period_metrics` dönem kayıtlarını üretir. Kollar: `edd_policy`, `spt_policy`, `best_rule_policy`, `make_qit_policy`. |
+| `scripts/run_507_synthetic_pilot.py` | Geçmiş × kol başına alt süreç (`RLIMIT_AS` 512 MiB); QIT kolunda her CP-SAT çözümü ayrıca çatallanmış bir alt süreçte (`run_in_fork`, aynı bellek tavanı, `num_workers = 1`, 10 s duvar saati, 50 s ek süre). Tezgâh kilidi, JSONL çıktı, devam, manifest (commit, kirli ağaç bayrağı, çözücü ve SP dosyalarının SHA-256'sı, protokolün SHA-256'sı, sürümler), başlangıç denetimi (`start_check`). |
+| `scripts/analyze_507_synthetic_pilot.py` | §5 analizi: küme bootstrap (`cluster_bootstrap`), bootstrap p değeri, Holm, Bonferroni aralıkları, §6 `INCONCLUSIVE` kuralları, §5.3 hüküm tablosu, ikincil ölçütler, `mde` (§3.1), `analysis.json` ve `analysis.md`. |
 | `tests/test_507_synthetic_pilot.py` | Üreteç tekrar üretilebilirliği, tohum yasakları, simülatör değişmezleri (çakışma yok, arızada işlem yok, kesinti-devam), dönem kesme ve ölçüt, analiz fonksiyonlarının küçük elle hesaplanmış örneklerde doğruluğu. |
 
 ### 9.2 Kayıt şeması (JSONL, satır başına bir sayılan dönem × kol)
 
-`history_id`, `cell` (`rho`, `c`), `seed`, `arm`, `period_index`, `due_in_period`, `on_time`, `on_time_rate`, `total_tardiness`, `max_tardiness`, `wip_end`, `mean_flow_time`, `setup_time_total`, `utilization`, `rush_due`, `rush_on_time`, `replans`, `qit_solve_failures`, `warm_start_plan_fallbacks`, `plan_nervousness`. Yeniden planlama çağrıları ayrı bir JSONL'a yazılır: `history_id`, `arm`, `t0`, `trigger` (`SHIFT` / `BREAKDOWN`), `open_jobs`, `status`, `solution_source`, `solve_seconds`, `peak_rss_mib`, `load_avg`.
+`periods.jsonl`: `history_id`, `cell` (`rho`, `tightness`, `c`), `seed`, `arm`, `period_index` (mutlak hafta numarası, sayılan dönemlerde 2..9), `due_in_period`, `on_time`, `on_time_rate`, `total_tardiness`, `max_tardiness`, `censored_tardy`, `wip_end`, `mean_flow_time`, `setup_time_total`, `utilization`, `rush_due`, `rush_on_time`, `replans`, `qit_solve_failures`, `warm_start_plan_fallbacks`, `plan_nervousness`, `run_uid`.
+
+`replans.jsonl` (satır başına bir yeniden planlama çağrısı): `history_id`, `arm`, `t0`, `trigger` (`SHIFT` / `BREAKDOWN`), `open_jobs`, `status` (`OK` / `QIT_SOLVE_FAILURE` / `EMPTY`), `failure`, `fallback`, `solution_source`, `solver_status`, `warm_start_status`, `warm_start_fallback_reason`, `rule`, `solve_seconds`, `peak_rss_mib`, `load_avg`, `frozen_jobs`, `plan_changed`, `plan_compared`, `run_uid`.
+
+`runs.jsonl` (satır başına bitmiş bir geçmiş × kol): `history_id`, `seed`, `arm`, `run_uid`, `status` (`OK`, `ARM_FAILURE`, `CHILD_TIMEOUT`, `CHILD_EXIT_<kod>`), sayaçlar, `stream_sha256`, süre, başlangıçtaki yük ortalaması. `manifest.jsonl`: çağrı başına bir satır.
 
 ### 9.3 #380 pilot verisine yeniden kullanılabilir parçalar
 
@@ -296,6 +301,29 @@ Bu bölüm 3. adımdaki PR için bir öneridir. Adlar ve imzalar o PR'da değiş
 - **Dönem kesme ve birincil ölçüt:** §5.1 tanımı, fiili planın gerçekleşen bitiş zamanlarına da uygulanır.
 - **Analiz ve rapor:** küme bootstrap, Holm ve rapor tabloları. Pilot verisinde bağımsız birim, protokolde ayrıca tanımlanmalıdır.
 - Simülatör ve sentetik üreteç pilot ölçümüne **girmez**: #380 geriye dönük bir karşılaştırmadır.
+
+### 9.4 Uygulama notları ve taslaktan sapmalar (kod PR'ı)
+
+Bu maddeler taslağın açık bıraktığı uygulama ayrıntılarını sabitler. Hiçbiri §1–§8'deki bir kararı değiştirmez; §4'e dokunan tek nokta (madde 9) PR'da koordinatöre açık soru olarak yazıldı.
+
+1. **Tohum özeti biçimi:** `ρ` özete iki ondalıkla yazılır: `qit-507-sp-v1|rho=0.80|tightness=loose|seed=5001`.
+2. **Tohum → hücre eşlemesi:** hücre sırası `(0,80, gevşek)`, `(0,80, sıkı)`, `(0,90, gevşek)`, `(0,90, sıkı)`. Kalibrasyon tohumları üçerli bloklarla (`5001..5003` ilk hücre), değerlendirme tohumları onarlı bloklarla (`5101..5110` ilk hücre), duman tohumları sırayla dağıtılır.
+3. **Çekiliş sırası:** ana `random.Random` önce makine hız çarpanlarını, sonra aile hazırlık matrisini çeker; ardından gelişler ve arızalar için iki alt tohum üretir. Böylece P2 (`λ`) ayarı arızaları, P7 (`c`) ayarı yalnız acil olmayan işlerin teslim tarihlerini değiştirir.
+4. **Geliş hızı (P2):** başlangıç `λ = ρ × 4 × A / 330`; `A = 4800 / (4800 + 120)` nominal kullanılabilirlik, 330 dakika `E[p̄]` nominal değeri (`55 × 6`). Kalibrasyon hücre başına bir `λ` çarpanını (`LAMBDA_MULTIPLIER`, başlangıç 1,0) ayarlar.
+5. **Arızalar (P9, P10):** bir makinenin sonraki arızası önceki onarımın bitişinden sonra üstel süreyle başlar; arıza ve onarım örtüşmez. Yuvarlanmış aralık en az 1 dakikadır (`başlangıç = önceki_bitiş + max(1, round(üstel))`), yani bir arıza önceki onarımın bittiği dakikada başlamaz. Bu kural PR #509 incelemesinde (N1) eklendi; sürüm adı `qit-507-sp-v1` kaldı, çünkü o sürümle hiçbir sayılan ya da kalibrasyon akışı üretilmemişti. Gerekçe: aynı dakikadaki ikinci arıza, kesintiden dönen işi tam devam anında keserdi; simülatör bu durumu artık açıkça reddeder (`AuditError`). Onarım süresi 960 dakikaya kesilir, sonra yuvarlanır (en az 1).
+6. **Yeniden planlama anları (P13):** vardiya başları (`0, 480, …`) ve arıza başlangıçları. Bir arıza vardiya başına denk gelirse tek yeniden planlama yapılır ve `trigger = BREAKDOWN` yazılır. Açık iş yoksa çözücü çağrılmaz, satır `EMPTY` olarak yazılır ve yeniden planlama sayısına girmez.
+7. **Dondurma (P14):** dondurma işlem başlangıcına göre yapılır; yarım kalan hazırlık yok sayılır ve bütün kollara aynı kural uygulanır. İşlem başlangıcı bir sonraki yeniden planlama anından önce olan iş dondurulur. Hazırlığı başlamış ama işlemi başlamamış iş dondurulmaz; o hazırlık gerçekleşen çizelgeye yazılmaz ve iş yeniden planlanır.
+8. **Hazırlık:** gerçekleşen hazırlık süresi plandan okunmaz, akıştan hesaplanır: makinenin son dondurulan işinin ailesinden yeni işin ailesine `s(f, g)`; makinenin ilk işi için 0 (boş atölye, P15). Plan doğrulayıcısı aynı boşluğu zaten denetler.
+9. **Gecikmiş işlerin teslim tarihi (§4 "Model girdisi"):** `t0`'a kaydırılınca negatif olan teslim tarihi 0'a kırpılır, çünkü takvimli model negatif zaman kabul etmez (`_safe_time`). İşin tamamlanma zamanı en az 1 olduğu için iş her planda gecikmiş kalır; geciken iş sayısı değişmez, toplam gecikmesi her planda aynı sabit kadar azalır. Sözlük sırası (önce geciken iş sayısı, sonra toplam gecikme) bu yüzden planları aynı sıraya koyar. §4'teki "gerçek teslim tarihleriyle verilir" cümlesi bu kırpmayla uygulanır.
+10. **Makine durumu girdisi:** devam eden işin kalanı ile bilinen onarım, makinenin takviminde tek bir `maintenance` aralığı `[0, blok_sonu − t0)` olarak verilir. Makinenin son ailesi, makineye bağlı `initial_setup_times` satırı (`{makine: {aile: s(son, aile)}}`) olarak verilir; ailesi olmayan makine için satır yazılmaz (0). `horizon`, bütün açık işler en uzun süre ve en uzun hazırlıkla arka arkaya dizilse bile sığacak kadar büyük seçilir.
+11. **Dönem ölçütleri:** zamanında teslim `C ≤ d`; ufukta bitmemiş iş gecikmiştir. Toplam ve en büyük gecikme ufukta sansürlenir (bitmemiş iş için `ufuk − d`), sansürlenen iş sayısı `censored_tardy` alanındadır. `utilization` yalnız işlem dakikalarıdır (hazırlık hariç), `m × 4800`'e bölünür. `wip_end`, dönem sonuna kadar gelmiş ve bitmemiş iş sayısıdır. `mean_flow_time`, dönemde biten işlerin `C − geliş` ortalamasıdır. `setup_time_total`, hazırlık başlangıcına göre döneme atanır.
+12. **Plan oynaklığı:** iki ardışık planda da bulunan ve ikinci anda hâlâ açık olan işlerden, makinesi ya da o ortak işler arasındaki makine içi sırası değişenlerin payı; dönemdeki yeniden planlamalar üzerinden toplanır.
+13. **BEST_RULE:** iki kural planı doğrulayıcıyla puanlanır; geciken iş sayısı, sonra toplam gecikme, sonra EDD.
+14. **QIT çözüm başarısızlığı (§6):** istisna, bellek hatası, alt süreç çökmesi, 60 s alt süreç süre aşımı ya da doğrulama hatası `QIT_SOLVE_FAILURE` olur ve o yeniden planlamada EDD planı uygulanır. Geçmiş × kol alt sürecinin süre sınırı 4 saattir; aşılırsa koşu `CHILD_TIMEOUT` olarak kaydedilir.
+15. **Devam (§6):** yalnız `runs.jsonl`'daki `OK` koşuların `run_uid`'ine sahip dönem ve yeniden planlama satırları analize girer. Yarıda kesilen koşu devamda yeniden koşulur; kayda geçmiş her koşu, başarısız olsa da, yeniden koşulmaz. Devam, manifestte `resumed: true` olarak görünür ve sonuç raporunun sapma kaydına yazılır.
+16. **Başlangıç denetimi (§3.4, §8.2):** yasak tohumlar ve kümesi dışındaki tohumlar reddedilir. Değerlendirme tohumları (`5101..5140`) yalnız şu üç koşul birlikte sağlanırsa kabul edilir: protokolün `Durum` satırında `SEALED` geçer ve `NOT_SEALED` geçmez, `qit_solver/scheduling.py` ve `qit_solver/dispatching.py` dosyalarının güncel SHA-256 değerleri protokolde yazılıdır, çalışma ağacı temizdir; ayrıca `--k7-approval` ile sahibin K7 onayının bağlantısı verilir. Kalibrasyon ve değerlendirme koşularında kollar, tohumlar, süre sınırı ve dönem sayısı komut satırından değiştirilemez.
+17. **Tezgâh kilidi:** koşucu `/home/vest/.cache/qit-bench.lock` kilidini kendisi bloklamadan alır ya da `/usr/bin/flock` ile o kilit altında başlatıldığını üst sürecinden tanır; kilit başkasındaysa başlamaz.
+18. **Analiz:** her karşılaştırmanın bootstrap dağılımı aynı tohumla (`507`) ayrı çekilir. C1 ya da C2 `INCONCLUSIVE` ise H1 de `INCONCLUSIVE` yazılır. Düşen QIT geçmişleri (`runs.jsonl`'da QIT kolu `OK` olmayan geçmişler) §6'daki eşikle sayılır ve listelenir (`failed_qit_histories`). Holm ile reddedilen ve farkı negatif olan karşılaştırma `QIT_LOWER` olarak ayrı bulgu yazılır.
 
 ## 10. Açık sorular ve kararlar
 
