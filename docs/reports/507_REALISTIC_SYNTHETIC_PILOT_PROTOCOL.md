@@ -3,7 +3,7 @@
 - **Issue:** #507. İlgili: #380 (iş değeri ölçümü), #361 (K1 yük hedefi), #372 (K4 kullanıcı davranış modeli). Bu çalışma #380'in **gerçek veri protokolü değildir**, onun mührünün yerine geçmez ve #380'in kabul ölçütlerinin hiçbirini işaretlemez. #380 açık kalır.
 - **Ad:** Issue bu çalışmayı "R3" diye anar. `docs/reports/380_SYNTHETIC_ON_TIME_BENCHMARK_R3_PROTOCOL.md` adlı, PR #443 ve #447 ile biten başka bir R3 zaten vardır. Karışıklığı önlemek için bu belge çalışmayı **SP** (sentetik pilot, #507) diye anar. Ad kararı §0'daki K0'dadır.
 - **Tarih:** 2026-12-17
-- **Durum:** `DRAFT / NOT_SEALED`. §0 kararları verilmedi. Kalibrasyon yapılmadı. Üreteç ve koşucu yazılmadı. Hiçbir örnek üretilmedi ve hiçbir koşu yapılmadı.
+- **Durum:** `DRAFT / NOT_SEALED`. §0'da K0–K6 sahipçe kabul edildi (2026-12-17); K7 bekliyor. Mühür kalibrasyondan sonradır (§8.2). Kalibrasyon yapılmadı. Üreteç ve koşucu yazılmadı. Hiçbir örnek üretilmedi ve hiçbir koşu yapılmadı.
 - **Taslağın yazıldığı taban:** `origin/main` `3baf6e9`. Sınanacak çözücünün commit SHA'sı ve `qit_solver/scheduling.py` ile `qit_solver/dispatching.py` dosyalarının SHA-256 değerleri koşucu tarafından manifeste yazılır ve mühür sırasında bu satıra işlenir.
 - **Önceki koşular:** R1 (PR #429), R2 (PR #432), R3 (PR #443, #447), R4 (#430; PR #457, #458), #460 (PR #479). Sonuçları, kanıt dosyaları, koşucuları ve raporları **değişmez**. Bu belge onlara geriye dönük hiçbir şey eklemez. `AGENTS.md` §5 mühürlü kod kuralı gereği SP kendi üretecini, koşucusunu ve testini kullanır.
 - **Yürütücü:** Claude (yürütücü oturum). Onay, inceleme ve merge koordinatör oturumunda ve insan operatördedir.
@@ -14,15 +14,17 @@
 
 Her madde için bir öneri vardır. Kararlar mühürden önce verilir, mühürden sonra değiştirilemez.
 
+**Onay:** Proje sahibi K0–K6'da önerilerin tamamını 2026-12-17'de kabul etti ([PR #508 yorumu 7798680039](https://github.com/itopall/QIT/pull/508#issuecomment-7798680039), koordinatör oturumunun sahibin açık talimatıyla yazdığı yorum). K7 (çalıştırma) bu onayın kapsamında değildir; koşu mühürden sonra ayrı ve açık onayla başlar. K3 (c) koşullu kalır: kalibrasyondaki MDE 5 puanı aşarsa geçmiş sayısı için sahibe yeniden gidilir.
+
 | # | Karar | Öneri | Değerlendirilen seçenekler | Durum |
 |---|---|---|---|---|
-| K0 | Çalışmanın adı | **SP** (#507), dosya öneki `507_` | (a) SP · (b) issue'daki "R3" (önerilmez: `380_..._R3` ile çakışır) · (c) R5 (R1–R4 sırasını sürdürür ama #430 zincirine ait sanılabilir) | bekliyor |
-| K1 | CP-SAT süre sınırı (her yeniden planlamada) | **10 s** (R1–R4 ile aynı) | (a) 10 s: en çok yaklaşık 16 saat koşu (§8) · (b) 30 s üretim varsayılanı: en çok yaklaşık 47 saat | bekliyor |
-| K2 | Bellek tavanı ve iş parçacığı | **`RLIMIT_AS` 512 MiB, `num_workers = 1`** (#507 kapsamı ve `AGENTS.md` §4) | (a) 512 MiB, 1 iş parçacığı: R2 ayarı; üretim varsayılanı değildir · (b) 1 GiB, 2 iş parçacığı: #451'den beri HTTP çözücü varsayılanı; 2 iş parçacığı 512 MiB altında çöker (#448, `qit_solver/constants.py`) | bekliyor |
-| K3 | Senaryo ızgarası ve geçmiş sayısı | **2 yük × 2 teslim sıkılığı = 4 hücre, hücre başına 10 geçmiş, toplam 40 geçmiş ve 320 sayılan dönem** (§3) | (a) 40 geçmiş · (b) 30 geçmiş (süre −%25, MDE büyür) · (c) kalibrasyondaki MDE 5 puanı aşarsa sahip geçmiş sayısını artırır | bekliyor |
-| K4 | Kollar | **EDD, SPT, BEST_RULE vekilleri ve QIT** (§4) | (a) dört kol · (b) BEST_RULE olmadan (önerilmez: R2'de kazancın bir kısmı "iki kuralın iyisini seçmek"ten geliyordu) | bekliyor |
-| K5 | Pratik eşik | **5 yüzde puanı** (R1–R3 ile aynı yer tutucu, şirket verisine dayanmaz) | (a) 5 puan · (b) başka bir değer | bekliyor |
-| K6 | `ASSUMPTION` parametreleri | **Mühürden önce birincil kaynakla doğrulanabilenler kaynaklı yazılır, kalanlar `ASSUMPTION` olarak kalır ve iddia tavanına girer** (§3.3) | (a) öneri · (b) tümü `ASSUMPTION` kalır, kaynak taraması yapılmaz | bekliyor |
+| K0 | Çalışmanın adı | **SP** (#507), dosya öneki `507_` | (a) SP · (b) issue'daki "R3" (önerilmez: `380_..._R3` ile çakışır) · (c) R5 (R1–R4 sırasını sürdürür ama #430 zincirine ait sanılabilir) | kabul edildi (sahip, 17 Ara 2026, PR #508 yorumu [7798680039](https://github.com/itopall/QIT/pull/508#issuecomment-7798680039)); seçilen: (a) SP, önek `507_` |
+| K1 | CP-SAT süre sınırı (her yeniden planlamada) | **10 s** (R1–R4 ile aynı) | (a) 10 s: en çok yaklaşık 16 saat koşu (§8) · (b) 30 s üretim varsayılanı: en çok yaklaşık 47 saat | kabul edildi (sahip, 17 Ara 2026, PR #508 yorumu [7798680039](https://github.com/itopall/QIT/pull/508#issuecomment-7798680039)); seçilen: (a) 10 s, duvar saati; deterministik süre sınırı yok (§10.7) |
+| K2 | Bellek tavanı ve iş parçacığı | **`RLIMIT_AS` 512 MiB, `num_workers = 1`** (#507 kapsamı ve `AGENTS.md` §4) | (a) 512 MiB, 1 iş parçacığı: R2 ayarı; üretim varsayılanı değildir · (b) 1 GiB, 2 iş parçacığı: #451'den beri HTTP çözücü varsayılanı; 2 iş parçacığı 512 MiB altında çöker (#448, `qit_solver/constants.py`) | kabul edildi (sahip, 17 Ara 2026, PR #508 yorumu [7798680039](https://github.com/itopall/QIT/pull/508#issuecomment-7798680039)); seçilen: (a) 512 MiB, 1 iş parçacığı |
+| K3 | Senaryo ızgarası ve geçmiş sayısı | **2 yük × 2 teslim sıkılığı = 4 hücre, hücre başına 10 geçmiş, toplam 40 geçmiş ve 320 sayılan dönem** (§3) | (a) 40 geçmiş · (b) 30 geçmiş (süre −%25, MDE büyür) · (c) kalibrasyondaki MDE 5 puanı aşarsa sahip geçmiş sayısını artırır | kabul edildi (sahip, 17 Ara 2026, PR #508 yorumu [7798680039](https://github.com/itopall/QIT/pull/508#issuecomment-7798680039)); seçilen: (a) 40 geçmiş; MDE 5 puanı aşarsa (c) için sahibe yeniden gidilir |
+| K4 | Kollar | **EDD, SPT, BEST_RULE vekilleri ve QIT** (§4) | (a) dört kol · (b) BEST_RULE olmadan (önerilmez: R2'de kazancın bir kısmı "iki kuralın iyisini seçmek"ten geliyordu) | kabul edildi (sahip, 17 Ara 2026, PR #508 yorumu [7798680039](https://github.com/itopall/QIT/pull/508#issuecomment-7798680039)); seçilen: (a) dört kol |
+| K5 | Pratik eşik | **5 yüzde puanı** (R1–R3 ile aynı yer tutucu, şirket verisine dayanmaz) | (a) 5 puan · (b) başka bir değer | kabul edildi (sahip, 17 Ara 2026, PR #508 yorumu [7798680039](https://github.com/itopall/QIT/pull/508#issuecomment-7798680039)); seçilen: (a) 5 puan |
+| K6 | `ASSUMPTION` parametreleri | **Mühürden önce birincil kaynakla doğrulanabilenler kaynaklı yazılır, kalanlar `ASSUMPTION` olarak kalır ve iddia tavanına girer** (§3.3) | (a) öneri · (b) tümü `ASSUMPTION` kalır, kaynak taraması yapılmaz | kabul edildi (sahip, 17 Ara 2026, PR #508 yorumu [7798680039](https://github.com/itopall/QIT/pull/508#issuecomment-7798680039)); seçilen: (a) kaynak taraması (§3.3) |
 | K7 | Çalıştırma | **Ayrı ve açık onay** (§8) | — | bekliyor |
 
 ## 1. İddialar
@@ -273,12 +275,14 @@ Bu bölüm 3. adımdaki PR için bir öneridir. Adlar ve imzalar o PR'da değiş
 - **Analiz ve rapor:** küme bootstrap, Holm ve rapor tabloları. Pilot verisinde bağımsız birim, protokolde ayrıca tanımlanmalıdır.
 - Simülatör ve sentetik üreteç pilot ölçümüne **girmez**: #380 geriye dönük bir karşılaştırmadır.
 
-## 10. Açık sorular (koordinatör ve sahip için)
+## 10. Açık sorular ve kararlar
 
-1. **Ad (K0):** "R3" adı mevcut `380_..._R3` ile çakışıyor. SP önerildi.
-2. **Bellek ve iş parçacığı (K2):** Görev tanımı 512 MiB istiyor. Bu ayarda 2 iş parçacığı çöküyor (#448). Sonuç bu yüzden üretim varsayılanını (2 iş parçacığı, 1 GiB) değil, R2 ayarını ölçer. Hangisi istenir?
-3. **BEST_RULE kolu (K4):** Aramanın katkısını ayırmak için önerildi. Kabul edilirse doğrulayıcı aile 3 karşılaştırmadır.
-4. **Senaryo ızgarası ve `m = 4` (K3, P3):** Süre bütçesi ve 512 MiB tavanı nedeniyle tek makine sayısı seçildi.
-5. **Kaynak taraması (K6):** `ASSUMPTION` parametreleri için mühürden önce birincil kaynak aranacak mı?
-6. **Takvimli model zorunluluğu:** devam eden işi ve onarımı ifade etmek için her çözüm takvimli modeli kullanır. Bu, R1–R3'teki takvimsiz modelden daha ağırdır. Kalibrasyonda geri dönüş payı yüksek çıkarsa tasarım değişebilir (§8.1).
-7. **CP-SAT deterministik süre sınırı (K1 ile birlikte karar):** Duvar saati yerine CP-SAT'ın deterministik süre sınırı kullanılırsa aynı tohumla yeniden koşu aynı planı verebilir ve makine yükünün etkisi kalkar. Bu bir yöntem değişikliğidir: QIT'in üretim yolu duvar saati sınırı kullanır, `solve_scheduling_cp_sat` bugün bu seçeneği sunmuyor (`origin/main` `3baf6e9`'da `max_deterministic_time` geçmiyor), bu yüzden çözücü kodu değişmek zorunda kalır. Bu taslak yöntemi değiştirmez; duvar saati 10 s önerisi K1'de durur. Karar K1 ile birlikte verilir.
+Bütün sorular 2026-12-17'de karara bağlandı. Kaynak: PR #508 yorumu 7798680039 (sahip onayı).
+
+1. **Ad (K0):** Karar verildi: **SP**, dosya öneki `507_`.
+2. **Bellek ve iş parçacığı (K2):** Karar verildi: `RLIMIT_AS` 512 MiB, `num_workers = 1`. Sonuç üretim varsayılanı olan 1 GiB / 2 iş parçacığı ayarı için söylenemez (§2).
+3. **BEST_RULE kolu (K4):** Karar verildi: dört kol; doğrulayıcı aile 3 karşılaştırmadır (§5.2).
+4. **Senaryo ızgarası ve `m = 4` (K3, P3):** Karar verildi: 4 hücre, 40 geçmiş, 320 sayılan dönem, `m = 4`. MDE 5 puanı aşarsa K3 (c) için sahibe yeniden gidilir.
+5. **Kaynak taraması (K6):** Karar verildi: (a). Sonuç §3.3'tedir.
+6. **Takvimli model zorunluluğu:** Ayrı bir sahip kararı gerektirmez; tasarım korunur. §8.1'deki kural geçerlidir: kalibrasyonda sıcak plan geri dönüş payı %20'yi aşarsa mühürden önce koordinatöre ve sahibe bildirilir ve K1, K2 ya da P3 yeniden değerlendirilir.
+7. **CP-SAT deterministik süre sınırı (K1):** Karar verildi: deterministik süre sınırına geçilmez, çözücü kodu değişmez. Süre sınırı 10 s, duvar saatidir. Bit düzeyinde tekrar üretilebilirlik iddia edilmez (§2).
