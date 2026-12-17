@@ -23,16 +23,16 @@ Bu değerler kalibrasyon koşusunun manifestindeki değerlerle aynıdır (§3.5)
 
 **SP kod dosyaları** (koşucunun `SP_FILES` listesi; koşucu bunları her çağrıda manifestin `sp_file_sha256` alanına yazar):
 
-| Dosya | SHA-256 (`bd5e153`) |
+| Dosya | SHA-256 (mühürlü sürüm) |
 |---|---|
 | `scripts/gen_507_synthetic_pilot.py` | `b106df24fff1e9549790ff8613a0d94b34657d1becbeb5f681b89021cd23745e` |
 | `scripts/sim_507_rolling_horizon.py` | `74dfdd0df4736fdfad033d6f062084435a4fc7070ff0594f5b4786abdf516b5c` |
-| `scripts/run_507_synthetic_pilot.py` | `cd0a670d2caaa7cb611b25bf822fb64220577cc4ea524ea8014fcae2eb803f4b` |
+| `scripts/run_507_synthetic_pilot.py` | `f306f39384b82c36346a741924dcb8f05751e2fd8cf622270a532856e5d9d0fb` |
 | `scripts/analyze_507_synthetic_pilot.py` | `73cf7322c840247b51faf83fe51613dc9b3bc538e179d8b4bab28e34ca5f961c` |
 
-Mühür PR'ı bu dört dosyayı değiştirmez; yalnız bu belgeyi ve `tests/test_507_synthetic_pilot.py` dosyasını değiştirir.
+Üreteç, simülatör ve analiz `bd5e153`'teki haliyle mühürlenir. Koşucu, mühür PR'ının incelemesinde (koordinatör bulgusu N1) tek bir değişiklikle mühürlenir: `--k7-approval` değeri artık bir yorum bağlantısı biçiminde olmalıdır (aşağıda). Koşucunun `bd5e153`'teki SHA-256 değeri `cd0a670d2caaa7cb611b25bf822fb64220577cc4ea524ea8014fcae2eb803f4b` idi. Mühür PR'ı başka bir SP betiğini ve çözücü dosyasını değiştirmez.
 
-**Koşucunun mührü tanıması:** koşucu (`protocol_seal_status`) yukarıdaki `Durum` satırında `SEALED` geçtiğini ve `NOT_SEALED` geçmediğini, çözücü SHA-256 değerlerinin belgede yazılı olduğunu denetler. Çözücü dosyalarından biri değişirse değerlendirme tohumları reddedilir. Değerlendirme koşusu ayrıca temiz çalışma ağacı ve `--k7-approval` ile sahibin K7 onayının bağlantısını ister (§9.4 madde 16).
+**Koşucunun mührü tanıması:** koşucu (`protocol_seal_status`) yukarıdaki `Durum` satırında `SEALED` geçtiğini ve `NOT_SEALED` geçmediğini, çözücü SHA-256 değerlerinin belgede yazılı olduğunu denetler. Çözücü dosyalarından biri değişirse değerlendirme tohumları reddedilir. Değerlendirme koşusu ayrıca temiz çalışma ağacı ve `--k7-approval` ile sahibin K7 onayının bağlantısını ister; bağlantı `https://github.com/itopall/QIT/(issues|pull)/<n>#issuecomment-<id>` biçiminde olmalıdır, değilse koşu başlamaz (§9.4 madde 16). Koşucu yalnız biçimi denetler; onayın gerçekten sahibe ait olduğunu koordinatör denetler.
 
 **Mühürden sonra:**
 
@@ -399,7 +399,7 @@ Bu maddeler taslağın açık bıraktığı uygulama ayrıntılarını sabitler.
 13. **BEST_RULE:** iki kural planı doğrulayıcıyla puanlanır; geciken iş sayısı, sonra toplam gecikme, sonra EDD.
 14. **QIT çözüm başarısızlığı (§6):** istisna, bellek hatası, alt süreç çökmesi, 60 s alt süreç süre aşımı ya da doğrulama hatası `QIT_SOLVE_FAILURE` olur ve o yeniden planlamada EDD planı uygulanır. Geçmiş × kol alt sürecinin süre sınırı 4 saattir; aşılırsa koşu `CHILD_TIMEOUT` olarak kaydedilir.
 15. **Devam (§6):** yalnız `runs.jsonl`'daki `OK` koşuların `run_uid`'ine sahip dönem ve yeniden planlama satırları analize girer. Yarıda kesilen koşu devamda yeniden koşulur; kayda geçmiş her koşu, başarısız olsa da, yeniden koşulmaz. Devam, manifestte `resumed: true` olarak görünür ve sonuç raporunun sapma kaydına yazılır.
-16. **Başlangıç denetimi (§3.4, §8.2):** yasak tohumlar ve kümesi dışındaki tohumlar reddedilir. Değerlendirme tohumları (`5101..5148`) yalnız şu üç koşul birlikte sağlanırsa kabul edilir: protokolün `Durum` satırında `SEALED` geçer ve `NOT_SEALED` geçmez, `qit_solver/scheduling.py` ve `qit_solver/dispatching.py` dosyalarının güncel SHA-256 değerleri protokolde yazılıdır, çalışma ağacı temizdir; ayrıca `--k7-approval` ile sahibin K7 onayının bağlantısı verilir. Kalibrasyon ve değerlendirme koşularında kollar, tohumlar, süre sınırı ve dönem sayısı komut satırından değiştirilemez.
+16. **Başlangıç denetimi (§3.4, §8.2):** yasak tohumlar ve kümesi dışındaki tohumlar reddedilir. Değerlendirme tohumları (`5101..5148`) yalnız şu üç koşul birlikte sağlanırsa kabul edilir: protokolün `Durum` satırında `SEALED` geçer ve `NOT_SEALED` geçmez, `qit_solver/scheduling.py` ve `qit_solver/dispatching.py` dosyalarının güncel SHA-256 değerleri protokolde yazılıdır, çalışma ağacı temizdir; ayrıca `--k7-approval` ile sahibin K7 onayının bağlantısı `https://github.com/itopall/QIT/(issues|pull)/<n>#issuecomment-<id>` biçiminde verilir (biçim denetimi mühür PR'ının incelemesinde eklendi). Kalibrasyon ve değerlendirme koşularında kollar, tohumlar, süre sınırı ve dönem sayısı komut satırından değiştirilemez.
 17. **Tezgâh kilidi:** koşucu `/home/vest/.cache/qit-bench.lock` kilidini kendisi bloklamadan alır ya da `/usr/bin/flock` ile o kilit altında başlatıldığını üst sürecinden tanır; kilit başkasındaysa başlamaz.
 18. **Analiz:** her karşılaştırmanın bootstrap dağılımı aynı tohumla (`507`) ayrı çekilir. C1 ya da C2 `INCONCLUSIVE` ise H1 de `INCONCLUSIVE` yazılır. Düşen QIT geçmişleri (`runs.jsonl`'da QIT kolu `OK` olmayan geçmişler) §6'daki eşikle sayılır ve listelenir (`failed_qit_histories`). Holm ile reddedilen ve farkı negatif olan karşılaştırma `QIT_LOWER` olarak ayrı bulgu yazılır.
 19. **Hazırlık dahil kullanım (P2, §5.4):** `utilization_incl_setup = utilization + setup_time_total / (m × 4800)`, dönem kaydından hesaplanan ikincil ölçüttür. Kalibrasyon PR'ında eklendi; dönem kaydı ve simülatör değişmedi.

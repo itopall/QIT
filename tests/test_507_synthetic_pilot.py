@@ -298,6 +298,7 @@ def test_qit_solves_the_calendar_model_with_warm_start_on_a_smoke_state():
 SHA = {"qit_solver/scheduling.py": "a" * 64, "qit_solver/dispatching.py": "b" * 64}
 SEALED = "- **Durum:** `SEALED` (mühür).\n" + "\n".join(SHA.values())
 CLEAN = {"head": "abc", "dirty": False}
+K7_LINK = "https://github.com/itopall/QIT/pull/1#issuecomment-1"  # valid form, fake; never with the real protocol
 
 
 def test_runner_constants_match_the_protocol():
@@ -341,26 +342,45 @@ def test_sealed_real_protocol_still_needs_k7_and_a_clean_tree():
         run.start_check("evaluation", seeds, protocol_text=text, k7_approval=None, git=CLEAN, solver_sha=sha)
     with pytest.raises(run.StartCheckError, match="K7"):
         run.start_check("evaluation", seeds, protocol_text=text, k7_approval="", git=CLEAN, solver_sha=sha)
+    with pytest.raises(run.StartCheckError, match="K7"):
+        run.start_check("evaluation", seeds, protocol_text=text, k7_approval="x", git=CLEAN, solver_sha=sha)
     with pytest.raises(run.StartCheckError, match="clean"):
         run.start_check("evaluation", seeds, protocol_text=text, k7_approval=None,
                         git={"head": "abc", "dirty": True}, solver_sha=sha)
     with pytest.raises(run.StartCheckError, match="before the seal"):
-        run.start_check("evaluation", seeds, protocol_text=_unsealed(text), k7_approval="x", git=CLEAN,
+        run.start_check("evaluation", seeds, protocol_text=_unsealed(text), k7_approval=K7_LINK, git=CLEAN,
                         solver_sha=sha)
 
 
 def test_start_check_refuses_evaluation_seeds_before_the_seal():
     seeds = list(gen.EVALUATION_SEEDS)
     with pytest.raises(run.StartCheckError, match="before the seal"):
-        run.start_check("evaluation", seeds, protocol_text=SEALED.replace("a" * 64, ""), k7_approval="x",
+        run.start_check("evaluation", seeds, protocol_text=SEALED.replace("a" * 64, ""), k7_approval=K7_LINK,
                         git=CLEAN, solver_sha=SHA)
     with pytest.raises(run.StartCheckError, match="K7"):
         run.start_check("evaluation", seeds, protocol_text=SEALED, k7_approval=None, git=CLEAN, solver_sha=SHA)
     with pytest.raises(run.StartCheckError, match="clean"):
-        run.start_check("evaluation", seeds, protocol_text=SEALED, k7_approval="x",
+        run.start_check("evaluation", seeds, protocol_text=SEALED, k7_approval=K7_LINK,
                         git={"head": "abc", "dirty": True}, solver_sha=SHA)
-    ok = run.start_check("evaluation", seeds, protocol_text=SEALED, k7_approval="x", git=CLEAN, solver_sha=SHA)
-    assert ok["seal"] == "SEALED"
+    ok = run.start_check("evaluation", seeds, protocol_text=SEALED, k7_approval=K7_LINK, git=CLEAN, solver_sha=SHA)
+    assert ok["seal"] == "SEALED" and ok["k7_approval"] == K7_LINK
+
+
+def test_start_check_accepts_only_a_comment_link_as_k7_approval():
+    # Synthetic sealed text only: a valid-form link with the real protocol could start the counted run.
+    seeds = list(gen.EVALUATION_SEEDS)
+    kw = dict(protocol_text=SEALED, git=CLEAN, solver_sha=SHA)
+    bad = ["x", "", " ", "https://github.com/itopall/QIT/pull/510",
+           "https://github.com/itopall/QIT/pull/510#issuecomment-",
+           "https://github.com/other/QIT/pull/510#issuecomment-7801184347",
+           "http://github.com/itopall/QIT/pull/510#issuecomment-7801184347",
+           "https://github.com/itopall/QIT/pull/510#issuecomment-7801184347 extra",
+           "https://github.com/itopall/QIT/pull/510#issuecomment-7801184347\n"]
+    for value in bad:
+        with pytest.raises(run.StartCheckError, match="K7"):
+            run.start_check("evaluation", seeds, k7_approval=value, **kw)
+    for value in (K7_LINK, "https://github.com/itopall/QIT/issues/507#issuecomment-42"):
+        assert run.start_check("evaluation", seeds, k7_approval=value, **kw)["k7_approval"] == value
 
 
 def test_start_check_refuses_forbidden_and_misplaced_seeds():
@@ -376,7 +396,7 @@ def test_main_refuses_evaluation_before_the_seal_and_changed_calibration(tmp_pat
     # Never pass --k7-approval with the real (sealed) protocol here: on a clean tree that would start the counted run.
     unsealed = tmp_path / "unsealed_protocol.md"
     unsealed.write_text(_unsealed(run.PROTOCOL_PATH.read_text(encoding="utf-8")), encoding="utf-8")
-    assert run.main(["--seed-set", "evaluation", "--out-dir", str(tmp_path), "--k7-approval", "x",
+    assert run.main(["--seed-set", "evaluation", "--out-dir", str(tmp_path), "--k7-approval", K7_LINK,
                      "--protocol", str(unsealed)]) == 2
     assert run.main(["--seed-set", "evaluation", "--out-dir", str(tmp_path)]) == 2
     assert not (tmp_path / "runs.jsonl").exists() and not (tmp_path / "manifest.jsonl").exists()
