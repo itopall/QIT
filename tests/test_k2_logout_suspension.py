@@ -598,3 +598,12 @@ def test_page_has_logout_button_footer_note_and_script():
     assert script.status_code == 200
     assert "fetch('/v1/business/production/logout',{method:'POST'" in script.text
     assert "innerHTML" not in script.text  # yalnız textContent
+
+
+def test_footer_text_does_not_claim_local_only_execution():
+    # Sunucu kurulumunda veri kullanıcının bilgisayarında değil sunucuda işlenir (#366).
+    with TestClient(api.app, base_url="http://127.0.0.1") as client:
+        page = client.get("/").text
+    footer = re.search(r"<footer>(.*?)<p ", page, re.S).group(1)
+    assert "bu bilgisayarda" not in footer
+    assert "bu sayfayı sunan QIT kurulumunda" in footer

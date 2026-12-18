@@ -63,6 +63,6 @@
 | ~~KARAR-K3~~ | Karma anahtarlı (`QIT_LOG_HASH_KEY` zorunlu); journald 30 gün (7 Aralık 2026, #364) | §2, §5 |
 | ~~KARAR~~ | Yaşam döngüsü kaydı 2 yıl (7 Aralık 2026, #366) | §5 |
 | ~~KARAR~~ | E-posta adresi, telefon numarası ve onay yanıtı e-postası, yaşam döngüsü kaydıyla aynı: hesap kapandıktan sonra 2 yıl (sahip kararı 18 Aralık 2026, [#366 yorumu 7832572994](https://github.com/itopall/QIT/issues/366#issuecomment-7832572994)) | §5 |
-| — | Web alt bilgisindeki "Veriler ve çözücü bu bilgisayarda çalışır." sunucu kurulumunda doğru değil; metin değişikliği ayrı iş | bildirimden bağımsız, arayüz |
+| ~~—~~ | Web alt bilgisindeki "Veriler ve çözücü bu bilgisayarda çalışır." sunucu kurulumunda doğru değildi; "Veriler ve çözücü, bu sayfayı sunan QIT kurulumunda çalışır." ile değiştirildi (18 Aralık 2026, #366) | bildirimden bağımsız, arayüz |
 
 Bildirimde **olmayan** ve yazılmaması gereken şeyler: "kurumsal iç yapay zekâ", "KVKK'ya uygundur" gibi doğrulanmamış beyanlar; sağlayıcı saklama süresi iddiası (sözleşme görülmeden); sahibin vermediği hak süreleri.
