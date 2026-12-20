@@ -48,7 +48,7 @@ def creds_file(tmp_path: Path) -> Path:
 # run_k4_load: X-Request-ID ve LLM veri onayı
 # ---------------------------------------------------------------------------------------
 
-INTERPRET_PAYLOAD = {"text": "3 iş 2 makine", "interpreter": "llm", "provider": "openai"}
+INTERPRET_PAYLOAD = {"text": "3 iş 2 makine", "interpreter": "llm", "provider": "anthropic"}
 
 
 def write_interpret_plan(tmp_path: Path, actions: List[Dict[str, Any]], payload: Dict[str, Any] = INTERPRET_PAYLOAD) -> Path:

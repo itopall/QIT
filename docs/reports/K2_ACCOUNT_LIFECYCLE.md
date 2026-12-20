@@ -193,7 +193,7 @@ Prosedür sahip kararı 15 Aralık 2026, [#366 yorumu 7730485718](https://github
 | İş | Durum |
 | --- | --- |
 | htpasswd ile yaşam döngüsü kaydının uzlaştırılması (kayıtta olmayan hesap var mı, iptal edilen dosyada mı, askı listesi kayıtla tutarlı mı) | **Yapılmadı** (kayıt biçimi artık var; otomatik uzlaştırma aracı yok) · `[KARAR: sıklık]` |
-| `OPENAI_API_KEY` rotasyonu (SK-14: 90 günde bir ve şüphede) | Karar verildi; prosedürün K3 işletim belgesine girişi #364'te |
+| LLM API anahtarı rotasyonu (SK-14: 90 günde bir ve şüphede; #523'ten beri `ANTHROPIC_API_KEY`, önce `OPENAI_API_KEY`) | Karar verildi; prosedürün K3 işletim belgesine girişi #364'te |
 | pilot ve localhost htpasswd ayrımı | Belgeli (Kılavuz §4.2 ve localhost kılavuzu); localhost profilinde kimlik modu kapalıdır, kullanıcı ayrımı yoktur |
 
 ## 9. Açık kararlar özeti

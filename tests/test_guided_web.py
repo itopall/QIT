@@ -38,7 +38,7 @@ def test_guided_browser_workforce_and_production():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
-    env = {k: v for k, v in os.environ.items() if k != 'OPENAI_API_KEY'}
+    env = {k: v for k, v in os.environ.items() if k != 'ANTHROPIC_API_KEY'}
     process = subprocess.Popen([sys.executable, '-m', 'qit_solver', 'web', '--port', str(port)], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(80):

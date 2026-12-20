@@ -1,7 +1,7 @@
 """Allow-listed environment for solver and import subprocesses (#381, threat model T-10).
 
 Worker subprocesses parse user files and run solvers; they must not inherit service
-secrets such as ``OPENAI_API_KEY``. Only the variables below are copied from the
+secrets such as ``ANTHROPIC_API_KEY``. Only the variables below are copied from the
 parent environment; callers add their own fixed overrides.
 """
 from __future__ import annotations

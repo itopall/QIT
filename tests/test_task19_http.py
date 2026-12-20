@@ -27,7 +27,7 @@ def live_server():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    env = {key: value for key, value in os.environ.items() if key not in ("OPENAI_API_KEY", "QIT_RUN_OPENAI_LIVE")}
+    env = {key: value for key, value in os.environ.items() if key not in ("ANTHROPIC_API_KEY", "QIT_RUN_ANTHROPIC_LIVE")}
     server = subprocess.Popen([sys.executable, "-m", "qit_solver", "web", "--port", str(port)],
                               env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"

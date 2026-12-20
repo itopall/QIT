@@ -1,5 +1,5 @@
 # Development, test and research dependencies (version ranges). The production pilot server installs
-# requirements.lock instead (exact pins with hashes, no qiskit/qiskit-aer/openai; generated from
+# requirements.lock instead (exact pins with hashes, no qiskit/qiskit-aer/anthropic; generated from
 # requirements-production.in; #364). Qiskit and Aer stay here for the quantum research paths and tests
 # (qit_solver.constraint_preserving_quantum, explicit QuantumCircuit construction).
 fastapi>=0.141,<1
@@ -14,7 +14,11 @@ scipy>=1.15,<2
 # Direct use: qit_solver/_cp_sat_lite.py, qit_solver/cp_sat.py (CP-SAT, primary solver). Without it the
 # adapter reports CP-SAT as unavailable. Floor is the locally tested version (9.15.6755).
 ortools>=9.15,<10
-openai>=2,<3
+# Only LLM provider (#523): qit_solver/providers/anthropic_provider.py. Not in requirements.lock.
+anthropic>=1.17,<2
+# Test and script dependency: fastapi.testclient.TestClient and ~20 tests/scripts import httpx directly.
+# It used to arrive only through openai; anthropic 1.x uses httpx2 instead (#523). Not in requirements.lock.
+httpx>=0.28,<1
 openpyxl>=3.1,<4
 python-multipart>=0.0.20,<1
 # Ed25519 (RFC 8032) cleanup proofs: experiments/m3/trusted_cleanup_proof.py, benchmark_ledger.py.

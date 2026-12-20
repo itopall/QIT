@@ -1,4 +1,9 @@
-"""Explicit opt-in, small real-provider acceptance. Never runs in ordinary pytest."""
+"""Explicit opt-in, small real-provider acceptance for Claude (#523). Never runs in ordinary pytest.
+
+The eight scenarios and pass rules of the former OpenAI live acceptance, unchanged.
+Requires ``QIT_RUN_ANTHROPIC_LIVE=1`` and a credential: ``ANTHROPIC_API_KEY``, or
+``QIT_ANTHROPIC_USE_PROFILE=1`` after ``ant auth login``. The test sets ``QIT_LLM_PROVIDER``. Each run sends the eight fixed test texts below to Anthropic and is billed.
+"""
 import json
 import os
 import subprocess
@@ -11,15 +16,18 @@ from qit_solver.draft import DraftError, solve_draft
 from qit_solver.llm_interpreter import LLMProblemInterpreter, InterpretationFailure
 
 pytestmark = pytest.mark.skipif(
-    os.getenv("QIT_RUN_OPENAI_LIVE") != "1" or not os.getenv("OPENAI_API_KEY"),
-    reason="LIVE_NOT_RUN: requires OPENAI_API_KEY and QIT_RUN_OPENAI_LIVE=1",
+    os.getenv("QIT_RUN_ANTHROPIC_LIVE") != "1"
+    or not (os.getenv("ANTHROPIC_API_KEY") or os.getenv("QIT_ANTHROPIC_USE_PROFILE") == "1"),
+    reason="LIVE_NOT_RUN: requires QIT_RUN_ANTHROPIC_LIVE=1 and ANTHROPIC_API_KEY or "
+           "QIT_ANTHROPIC_USE_PROFILE=1 (ant auth login)",
 )
 
 
-def test_live_openai_acceptance():
-    from qit_solver.providers.openai_provider import DEFAULT_MODEL
+def test_live_anthropic_acceptance(monkeypatch):
+    from qit_solver.providers.anthropic_provider import DEFAULT_MODEL
 
-    model = os.getenv("QIT_OPENAI_MODEL") or DEFAULT_MODEL
+    monkeypatch.setenv("QIT_LLM_PROVIDER", "anthropic")
+    model = os.getenv("QIT_ANTHROPIC_MODEL") or DEFAULT_MODEL
     ra_data = {"tasks": ["T1", "T2"], "resources": ["R1", "R2"],
                "capacities": {"R1": 1, "R2": 1},
                "cost_matrix": {"T1": {"R1": 1, "R2": 3}, "T2": {"R1": 3, "R2": 1}},
@@ -40,7 +48,7 @@ def test_live_openai_acceptance():
     for name, text, data, expected, required in cases:
         record = {"scenario": name, "expected_status": expected, "solver_calls_before_approval": 0}
         try:
-            draft = LLMProblemInterpreter("openai").interpret(text, data)
+            draft = LLMProblemInterpreter("anthropic").interpret(text, data)
             record.update(status=draft.status, family=draft.detected_family,
                           objective=draft.objective, missing=draft.missing_information,
                           unsupported=draft.unsupported_requirements)
@@ -68,10 +76,10 @@ def test_live_openai_acceptance():
     artifact = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "candidate_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-        "provider": "openai", "model": model, "live_request_count": len(records),
+        "provider": "anthropic", "model": model, "live_request_count": len(records),
         "scenarios": records, "failures": failures,
         "final_live_verdict": "LIVE_ACCEPT" if not failures else "LIVE_REWORK",
     }
-    path = Path(__file__).resolve().parents[1] / "reports/openai_turkish_interpretation_acceptance.json"
+    path = Path(__file__).resolve().parents[1] / "reports/anthropic_turkish_interpretation_acceptance.json"
     path.write_text(json.dumps(artifact, ensure_ascii=False, indent=2) + "\n")
     assert not failures, failures

@@ -169,7 +169,7 @@ Betik listedeki bir yolu o commit'te bulamazsa hata verir (çıkış kodu 1). `-
 | P14 | `docs/m3/WP7_A1_TO_A5_CLOSURE_ROADMAP.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
 | P15 | `docs/m3/QIT_M3_WP7_TASK_07C_2_SECURITY_ADDENDUM.md` | dondurma anında betikle hesaplanır | Hazır | K5b | NORM-01–12 |
 | P16 | `sources/decisions/DEC-0023-m3-wp7-asymmetric-cleanup-proof-architecture.md` | dondurma anında betikle hesaplanır | Hazır | K5b |  |
-| P17 | `docs/reports/K5_PRODUCTION_THREAT_MODEL.md` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | tazeleme dondurmadan hemen önce, dondurulan SHA'ya göre (PR #485 §5; koordinatör N4: satır 82 oturum sonlandırma, satır 149 kilit dosyası); yol:satır atıfları yeniden sabitlenir; qit-pilot.service atıfları qit-pilot@.service olmalı |
+| P17 | `docs/reports/K5_PRODUCTION_THREAT_MODEL.md` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | tazeleme dondurmadan hemen önce, dondurulan SHA'ya göre (PR #485 §5; koordinatör N4: satır 82 oturum sonlandırma, satır 149 kilit dosyası); yol:satır atıfları yeniden sabitlenir; qit-pilot.service atıfları qit-pilot@.service olmalı; #523: üçüncü taraf LLM alıcısı OpenAI değil Anthropic (kapsam, V5 OPENAI_API_KEY → ANTHROPIC_API_KEY, veri akışı "OpenAI Responses API" → Anthropic Messages API, openai_provider.py atıfları anthropic_provider.py'ye) |
 | P18 | `deploy/pilot/nginx-qit-pilot.conf` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | K1 #361 → PR #396; K3 #364 → PR #398, #402; #409 → PR #415; sunucu provası değiştirebilir |
 | P19 | `deploy/pilot/qit-pilot@.service` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | eski adı qit-pilot.service; K1 #361 → PR #396 ile şablon birime dönüştü; K3 #364 → PR #402 |
 | P20 | `deploy/pilot/pilot.env.example` | dondurma anında betikle hesaplanır | K3/K4 sunucu provası sonrası | K5a | K1 #361 → PR #396, #397, #405; K2 #366 → PR #422; sunucu provası değiştirebilir |
@@ -179,7 +179,7 @@ Betik listedeki bir yolu o commit'te bulamazsa hata verir (çıkış kodu 1). `-
 | P24 | `qit_solver/business/production_v2_snapshots.py` | dondurma anında betikle hesaplanır | Hazır | K5a | f10af4d sonrası değişti (K2 #387); açık K1–K3 işi bu dosyayı hedeflemiyor, dondurmada betik doğrular |
 | P25 | `qit_solver/business/production_v2_execution.py` | dondurma anında betikle hesaplanır | Hazır | K5a | f10af4d sonrası değişti (#385 alt süreç ortamı); açık K1–K3 işi hedeflemiyor |
 | P26 | `qit_solver/llm_interpreter.py` | dondurma anında betikle hesaplanır | Hazır | K5a | K2 #395 değiştirdi (veri onayı, sağlayıcı izin listesi) |
-| P27 | `qit_solver/providers/openai_provider.py` | dondurma anında betikle hesaplanır | Hazır | K5a |  |
+| P27 | `qit_solver/providers/anthropic_provider.py` | dondurma anında betikle hesaplanır | Hazır | K5a | #523: OpenAI sağlayıcısının yerini aldı |
 | P28 | `qit_solver/cli.py` | dondurma anında betikle hesaplanır | Hazır | K5a |  |
 | P29 | `requirements.txt` | dondurma anında betikle hesaplanır | Hazır | K5a | f10af4d sonrası: opentelemetry-api sabitlemesi (#383, #384) |
 | P30 | `docs/reports/P6_S1_PILOT_READINESS_AUDIT_REPORT.md` | dondurma anında betikle hesaplanır | Hazır | K5a | tarihsel, yalnız localhost; ajan incelemesidir; bağlam |

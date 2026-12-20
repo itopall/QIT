@@ -32,7 +32,7 @@ def test_a04_a05_a06_a21_a22_a23_a24_v2_browser(tmp_path):
     (tmp_path / "production-v2.xlsx").write_bytes(template_bytes_v2("excel"))
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0)); port = sock.getsockname()[1]
-    env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "QIT_RUN_OPENAI_LIVE")}
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "QIT_RUN_ANTHROPIC_LIVE")}
     server = subprocess.Popen([sys.executable, "-m", "qit_solver", "web", "--port", str(port)],
                               cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

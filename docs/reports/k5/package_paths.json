@@ -124,7 +124,7 @@
    "path": "docs/reports/K5_PRODUCTION_THREAT_MODEL.md",
    "scope": "K5a",
    "status": "K3/K4 sunucu provası sonrası",
-   "note": "tazeleme dondurmadan hemen önce, dondurulan SHA'ya göre (PR #485 §5; koordinatör N4: satır 82 oturum sonlandırma, satır 149 kilit dosyası); yol:satır atıfları yeniden sabitlenir; qit-pilot.service atıfları qit-pilot@.service olmalı"
+   "note": "tazeleme dondurmadan hemen önce, dondurulan SHA'ya göre (PR #485 §5; koordinatör N4: satır 82 oturum sonlandırma, satır 149 kilit dosyası); yol:satır atıfları yeniden sabitlenir; qit-pilot.service atıfları qit-pilot@.service olmalı; #523: üçüncü taraf LLM alıcısı OpenAI değil Anthropic (kapsam, V5 OPENAI_API_KEY → ANTHROPIC_API_KEY, veri akışı \"OpenAI Responses API\" → Anthropic Messages API, openai_provider.py atıfları anthropic_provider.py'ye)"
   },
   {
    "id": "P18",
@@ -191,10 +191,10 @@
   },
   {
    "id": "P27",
-   "path": "qit_solver/providers/openai_provider.py",
+   "path": "qit_solver/providers/anthropic_provider.py",
    "scope": "K5a",
    "status": "Hazır",
-   "note": ""
+   "note": "#523: OpenAI sağlayıcısının yerini aldı"
   },
   {
    "id": "P28",

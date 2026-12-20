@@ -30,7 +30,7 @@ def test_editor_chrome_manual_import_two_tabs_and_late_compare(tmp_path):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     env = {key: value for key, value in os.environ.items()
-           if key not in ("OPENAI_API_KEY", "QIT_RUN_OPENAI_LIVE")}
+           if key not in ("ANTHROPIC_API_KEY", "QIT_RUN_ANTHROPIC_LIVE")}
     server = subprocess.Popen([sys.executable, "-m", "qit_solver", "web", "--port", str(port)],
                               cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

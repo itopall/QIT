@@ -5,7 +5,6 @@ import json
 import hashlib
 import math
 import re
-import os
 import importlib.util
 from copy import deepcopy
 from typing import Any, Protocol
@@ -40,22 +39,25 @@ def register_provider(name: str, provider: LLMProvider) -> None:
 
 def configured_llm_providers() -> list[str]:
     """Kayıtlı VE sunucu izin listesinde (`QIT_LLM_PROVIDER`) olan sağlayıcılar."""
-    _register_openai_if_available()
+    _register_anthropic_if_available()
     return sorted(name for name in PROVIDERS if provider_allowed(name))
 
 
-def _register_openai_if_available() -> None:
-    # Anahtar varlığı tek başına yetmez: sağlayıcı izin listesinde de olmalı (SK-14).
-    if not provider_allowed("openai"):
-        PROVIDERS.pop("openai", None)
+def _register_anthropic_if_available() -> None:
+    # Anahtar varlığı tek başına yetmez (SK-14): izin listesi VE kimlik bilgisi VE SDK birlikte
+    # gerekir. Claude QIT'in tek LLM sağlayıcısıdır; OpenAI #523 ile kaldırıldı.
+    # Kimlik bilgisi: ANTHROPIC_API_KEY ya da açıkça QIT_ANTHROPIC_USE_PROFILE=1 (`ant auth login`).
+    from qit_solver.providers.anthropic_provider import (AnthropicProblemProposalProvider,
+                                                         credentials_configured)
+    if not provider_allowed("anthropic"):
+        PROVIDERS.pop("anthropic", None)
         return
-    if "openai" in PROVIDERS:
-        if not os.getenv("OPENAI_API_KEY") or importlib.util.find_spec("openai") is None:
-            PROVIDERS.pop("openai")
+    if "anthropic" in PROVIDERS:
+        if not credentials_configured() or importlib.util.find_spec("anthropic") is None:
+            PROVIDERS.pop("anthropic")
         return
-    if os.getenv("OPENAI_API_KEY") and importlib.util.find_spec("openai") is not None:
-        from qit_solver.providers.openai_provider import OpenAIProblemProposalProvider
-        register_provider("openai", OpenAIProblemProposalProvider())
+    if credentials_configured() and importlib.util.find_spec("anthropic") is not None:
+        register_provider("anthropic", AnthropicProblemProposalProvider())
 
 
 def _finite_json(value: Any) -> bool:
@@ -190,8 +192,8 @@ def verify_llm_proposal(text: str, data: dict[str, Any] | None, proposal: Any,
 
 class LLMProblemInterpreter:
     def __init__(self, provider: str):
-        if provider == "openai":
-            _register_openai_if_available()
+        if provider == "anthropic":
+            _register_anthropic_if_available()
         if not provider_allowed(provider) or provider not in PROVIDERS:
             raise InterpretationFailure("INTERPRETER_UNAVAILABLE", "Requested LLM provider is unavailable")
         self.provider = provider

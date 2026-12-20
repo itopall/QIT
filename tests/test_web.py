@@ -30,7 +30,7 @@ def test_page_sections_assets_and_safe_rendering(client):
     js = client.get('/static/app.js')
     assert js.status_code == 200
     assert 'textContent' in js.text and 'innerHTML' not in js.text
-    assert 'OPENAI_API_KEY' not in page.text + js.text
+    assert 'ANTHROPIC_API_KEY' not in page.text + js.text
     assert client.get('/static/style.css').status_code == 200
     assert client.get('/static/../../README.md').status_code in (400, 404)
 
@@ -89,7 +89,7 @@ def test_draft_requires_approval_and_no_solver_before_it(client):
 
 
 def test_zero_key_api_compatibility_and_web_cli():
-    env={k:v for k,v in os.environ.items() if k!='OPENAI_API_KEY'}
+    env={k:v for k,v in os.environ.items() if k!='ANTHROPIC_API_KEY'}
     with TestClient(app, base_url='http://127.0.0.1') as client:
         assert client.get('/health').status_code==200
         caps=client.get('/v1/capabilities').json()
@@ -129,7 +129,7 @@ def test_browser_examples_approval_mobile_and_escaping():
     import socket
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    env={k:v for k,v in os.environ.items() if k!='OPENAI_API_KEY'}
+    env={k:v for k,v in os.environ.items() if k!='ANTHROPIC_API_KEY'}
     process=subprocess.Popen([sys.executable,'-m','qit_solver','web','--port',str(port)],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,cwd=Path(__file__).resolve().parents[1])
     try:
         for _ in range(80):

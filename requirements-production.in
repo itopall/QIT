@@ -3,8 +3,9 @@
 # Dışarıda kalanlar (requirements.txt'te geliştirme/test/araştırma için durur):
 #   qiskit, qiskit-aer: HTTP çözüm yolu import etmez (quantum_local durum vektörünü saf Python hesaplar;
 #                       tests/test_k3_requirements_lock_and_mail.py qiskit'siz çözümü sınar).
-#   openai:             pilotta LLM kapalı (#366, QIT_LLM_PROVIDER boş); paket yoksa sağlayıcı kaydedilmez,
+#   anthropic:          pilotta LLM kapalı (#366, QIT_LLM_PROVIDER boş); paket yoksa sağlayıcı kaydedilmez,
 #                       /v1/interpret INTERPRETER_UNAVAILABLE döner. LLM yeniden açılırsa kilide eklenir.
+#                       (#523'e kadar sağlayıcı openai idi; kaldırıldı.)
 #   cryptography:       yalnız experiments/m3 kanıt araçları kullanır; qit_solver import etmez.
 # Yeniden üretme (hedef: Ubuntu 24.04, Python 3.12):
 #   uv pip compile requirements-production.in --python-version 3.12 \

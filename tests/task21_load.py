@@ -113,7 +113,7 @@ def server(workers=1):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
-        env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "QIT_RUN_OPENAI_LIVE")}
+        env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "QIT_RUN_ANTHROPIC_LIVE")}
         env.update(PYTHONPATH=str(SUPPORT) + os.pathsep + str(ROOT), QIT_TASK21_MODE_FILE=str(mode),
                    QIT_TASK21_RELEASE=str(release), QIT_TASK21_MARKERS=str(markers),
                    QIT_HTTP_SOLVER_TIMEOUT_SECONDS=str(TIMEOUT), QIT_HTTP_SOLVER_MAX_ACTIVE="2")
