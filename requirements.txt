@@ -16,6 +16,9 @@ scipy>=1.15,<2
 ortools>=9.15,<10
 # Only LLM provider (#523): qit_solver/providers/anthropic_provider.py. Not in requirements.lock.
 anthropic>=1.17,<2
+# Test and script dependency: fastapi.testclient.TestClient and ~20 tests/scripts import httpx directly.
+# It used to arrive only through openai; anthropic 1.x uses httpx2 instead (#523). Not in requirements.lock.
+httpx>=0.28,<1
 openpyxl>=3.1,<4
 python-multipart>=0.0.20,<1
 # Ed25519 (RFC 8032) cleanup proofs: experiments/m3/trusted_cleanup_proof.py, benchmark_ledger.py.
