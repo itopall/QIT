@@ -21,7 +21,7 @@ Durum sabitleri: `PASS` · `FAIL` · `BLOCKED` (ön koşul sağlanamadı) · `NO
 
 - Gerçek üretim, müşteri veya kişisel veri; ERP bağlantısı veya ERP'ye otomatik yazma.
 - Dış ağa açma (`0.0.0.0`, port yönlendirme, reverse proxy), çok kullanıcı, birden fazla Uvicorn worker.
-- Ücretli API, OpenAI anahtarı, QPU. Kuantum avantajı iddiası **yoktur**; motor klasik OR-Tools CP-SAT'tır.
+- Ücretli API, LLM API anahtarı, QPU. Kuantum avantajı iddiası **yoktur**; motor klasik OR-Tools CP-SAT'tır.
 - "Üretime hazır" (production `READY`) beyanı.
 
 Toplam süre: yaklaşık **60–75 dakika**. Ek kişi gerekmez.

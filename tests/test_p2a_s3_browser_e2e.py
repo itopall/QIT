@@ -36,7 +36,7 @@ def local_web_server():
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
 
-    env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "QIT_RUN_OPENAI_LIVE")}
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "QIT_RUN_ANTHROPIC_LIVE")}
     env["PYTHONPATH"] = str(ROOT)
 
     server = subprocess.Popen(

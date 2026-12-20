@@ -179,7 +179,7 @@ Betik listedeki bir yolu o commit'te bulamazsa hata verir (çıkış kodu 1). `-
 | P24 | `qit_solver/business/production_v2_snapshots.py` | dondurma anında betikle hesaplanır | Hazır | K5a | f10af4d sonrası değişti (K2 #387); açık K1–K3 işi bu dosyayı hedeflemiyor, dondurmada betik doğrular |
 | P25 | `qit_solver/business/production_v2_execution.py` | dondurma anında betikle hesaplanır | Hazır | K5a | f10af4d sonrası değişti (#385 alt süreç ortamı); açık K1–K3 işi hedeflemiyor |
 | P26 | `qit_solver/llm_interpreter.py` | dondurma anında betikle hesaplanır | Hazır | K5a | K2 #395 değiştirdi (veri onayı, sağlayıcı izin listesi) |
-| P27 | `qit_solver/providers/openai_provider.py` | dondurma anında betikle hesaplanır | Hazır | K5a |  |
+| P27 | `qit_solver/providers/anthropic_provider.py` | dondurma anında betikle hesaplanır | Hazır | K5a | #523: OpenAI sağlayıcısının yerini aldı |
 | P28 | `qit_solver/cli.py` | dondurma anında betikle hesaplanır | Hazır | K5a |  |
 | P29 | `requirements.txt` | dondurma anında betikle hesaplanır | Hazır | K5a | f10af4d sonrası: opentelemetry-api sabitlemesi (#383, #384) |
 | P30 | `docs/reports/P6_S1_PILOT_READINESS_AUDIT_REPORT.md` | dondurma anında betikle hesaplanır | Hazır | K5a | tarihsel, yalnız localhost; ajan incelemesidir; bağlam |

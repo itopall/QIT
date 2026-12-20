@@ -1,14 +1,14 @@
 """K2 (#366) tasarım 8 / kabul ölçütü 9: LLM veri çıkışı denetimleri (SK-14).
 
 - Sunucu izin listesi (`QIT_LLM_PROVIDER`): listede olmayan sağlayıcı 422; anahtar tanımlı ama izin
-  kapalıyken dış çağrı (OpenAI istemcisi kurulumu dahil) yok.
+  kapalıyken dış çağrı (Anthropic istemcisi kurulumu dahil) yok.
 - Sağlayıcıya varsayılan olarak yalnız metin gider; yapılandırılmış `data` yalnız `llm_data_consent: true`
   ile ve yalnız tanınan alanlarıyla gider.
 - Sağlayıcı isteğinde kullanıcı adı, çerez veya oturum kimliği yok.
 - Sağlayıcı hatasında anahtar veya ham yanıt gövdeye ve günlüğe düşmez.
 - Web arayüzü: kalıcı uyarı, `data` için her istekte onay kutusu.
 
-Gerçek OpenAI çağrısı yoktur; sağlayıcı ve istemci sahte nesnedir.
+Gerçek Anthropic çağrısı yoktur; sağlayıcı ve istemci sahte nesnedir.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient
 from qit_solver import api
 from qit_solver.llm_interpreter import (LLMProblemInterpreter, InterpretationFailure, PROVIDERS,
                                         configured_llm_providers)
-from qit_solver.providers.openai_provider import OpenAIProblemProposalProvider
+from qit_solver.providers.anthropic_provider import AnthropicProblemProposalProvider
 from qit_solver.providers.policy import data_for_provider, llm_provider_allowlist, provider_allowed
 
 WEB = Path(__file__).resolve().parents[1] / "qit_solver" / "web"
@@ -42,6 +42,12 @@ def proposal():
     return {"proposed_family": "constrained_resource_allocation", "proposed_objective": "total_cost",
             "extracted_fields": {}, "missing_information": [], "ambiguities": [],
             "unsupported_requirements": [], "evidence": []}
+
+
+def sdk_reply():
+    """Sahte Anthropic SDK yanıtı: Claude kablo biçiminde (liste) boş öneri."""
+    wire = {**proposal(), "extracted_fields": [], "evidence": []}
+    return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=json.dumps(wire))])
 
 
 class Recorder:
@@ -67,7 +73,7 @@ class _UnixSocketScope:
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    for name in ("QIT_LLM_PROVIDER", "OPENAI_API_KEY", "QIT_IDENTITY_MODE"):
+    for name in ("QIT_LLM_PROVIDER", "ANTHROPIC_API_KEY", "QIT_ANTHROPIC_USE_PROFILE", "QIT_IDENTITY_MODE"):
         monkeypatch.delenv(name, raising=False)
     saved = dict(PROVIDERS)
     PROVIDERS.clear()
@@ -96,9 +102,9 @@ def code(response):
 # ------------------------------------------------------------------ izin listesi
 
 def test_allowlist_default_closed_and_parsing(monkeypatch):
-    assert llm_provider_allowlist() == frozenset() and not provider_allowed("openai")
-    monkeypatch.setenv("QIT_LLM_PROVIDER", " openai , ,Bad Name,deterministic, rec_2 ,x")
-    assert llm_provider_allowlist() == frozenset({"openai", "rec_2", "x"})
+    assert llm_provider_allowlist() == frozenset() and not provider_allowed("anthropic")
+    monkeypatch.setenv("QIT_LLM_PROVIDER", " anthropic , ,Bad Name,deterministic, rec_2 ,x")
+    assert llm_provider_allowlist() == frozenset({"anthropic", "rec_2", "x"})
     assert not provider_allowed("deterministic") and not provider_allowed(5) and not provider_allowed(None)
 
 
@@ -122,28 +128,28 @@ def test_registered_provider_not_on_allowlist_gets_422_and_no_call(monkeypatch):
 
 
 def test_api_key_without_allowlist_makes_no_external_call(monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", SECRET_KEY)
-    with patch("openai.OpenAI") as sdk, client() as c:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET_KEY)
+    with patch("anthropic.Anthropic") as sdk, client() as c:
         assert configured_llm_providers() == []
-        r = c.post("/v1/interpret", json=body(provider="openai"))
+        r = c.post("/v1/interpret", json=body(provider="anthropic"))
         assert r.status_code == 422 and code(r) == "INTERPRETER_UNAVAILABLE"
         assert c.get("/v1/capabilities").json()["configured_llm_providers"] == []
         sdk.assert_not_called()
-        assert "openai" not in PROVIDERS
+        assert "anthropic" not in PROVIDERS
         # Deterministik yol anahtardan etkilenmez.
         assert c.post("/v1/interpret", json={"text": TEXT, "data": DATA}).status_code == 200
         sdk.assert_not_called()
 
 
-def test_openai_registers_only_with_allowlist_and_key(monkeypatch):
-    with patch("openai.OpenAI") as sdk:
-        monkeypatch.setenv("QIT_LLM_PROVIDER", "openai")
-        assert configured_llm_providers() == []          # izin var, anahtar yok
-        monkeypatch.setenv("OPENAI_API_KEY", SECRET_KEY)
-        assert configured_llm_providers() == ["openai"]  # ikisi de var
+def test_anthropic_registers_only_with_allowlist_and_key(monkeypatch):
+    with patch("anthropic.Anthropic") as sdk:
+        monkeypatch.setenv("QIT_LLM_PROVIDER", "anthropic")
+        assert configured_llm_providers() == []             # izin var, anahtar yok
+        monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET_KEY)
+        assert configured_llm_providers() == ["anthropic"]  # ikisi de var
         sdk.assert_called_once()
         monkeypatch.delenv("QIT_LLM_PROVIDER")
-        assert configured_llm_providers() == [] and "openai" not in PROVIDERS  # izin geri alındı
+        assert configured_llm_providers() == [] and "anthropic" not in PROVIDERS  # izin geri alındı
 
 
 # ------------------------------------------------------------------ veri onayı ve en az veri
@@ -189,25 +195,24 @@ def test_consent_rejected_for_deterministic_interpreter():
 # ------------------------------------------------------------------ istekte kimlik yok
 
 def test_provider_request_carries_no_user_cookie_or_session(monkeypatch):
-    monkeypatch.setenv("QIT_LLM_PROVIDER", "rec,openai")
+    monkeypatch.setenv("QIT_LLM_PROVIDER", "rec,anthropic")
     monkeypatch.setenv("QIT_IDENTITY_MODE", "proxy")
-    monkeypatch.setenv("OPENAI_API_KEY", SECRET_KEY)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET_KEY)
     sdk_client = Mock()
-    sdk_client.responses.create.return_value = SimpleNamespace(
-        status="completed", output_text=json.dumps(proposal()), output=[SimpleNamespace(content=[])])
+    sdk_client.beta.messages.create.return_value = sdk_reply()
     rec = register(Recorder())
     cookie = "qit_production_v2=SESSIONTOKEN-123"
     headers = {"X-QIT-User": "alice.smith", "Cookie": cookie, "X-QIT-Tab-ID": "TAB-777"}
-    with patch("openai.OpenAI", return_value=sdk_client), \
+    with patch("anthropic.Anthropic", return_value=sdk_client), \
             TestClient(_UnixSocketScope(api.app), base_url="http://localhost", headers=headers) as c:
         assert c.post("/v1/interpret", json=body(llm_data_consent=True)).status_code == 200
-        assert c.post("/v1/interpret", json=body(provider="openai", llm_data_consent=True)).status_code == 200
-    blob = repr(rec.calls) + repr(sdk_client.responses.create.call_args_list)
+        assert c.post("/v1/interpret", json=body(provider="anthropic", llm_data_consent=True)).status_code == 200
+    blob = repr(rec.calls) + repr(sdk_client.beta.messages.create.call_args_list)
     for needle in ("alice", "SESSIONTOKEN", "TAB-777", "qit_production_v2", "X-QIT-User"):
         assert needle not in blob
-    kwargs = sdk_client.responses.create.call_args.kwargs
-    assert set(kwargs) == {"model", "instructions", "input", "text", "tools", "store"}
-    assert kwargs["store"] is False and kwargs["tools"] == []
+    kwargs = sdk_client.beta.messages.create.call_args.kwargs
+    assert set(kwargs) == {"model", "max_tokens", "system", "messages", "output_config", "betas", "fallbacks"}
+    assert "tools" not in kwargs and len(kwargs["messages"]) == 1  # araç yok, sohbet durumu yok
 
 
 # ------------------------------------------------------------------ hata gövdesi ve günlük
@@ -226,18 +231,18 @@ def test_provider_failure_leaks_neither_key_nor_raw_body(monkeypatch, caplog):
         assert SECRET_KEY not in text and RAW_BODY not in text
 
 
-def test_openai_adapter_failure_is_sanitized_end_to_end(monkeypatch, caplog):
-    monkeypatch.setenv("QIT_LLM_PROVIDER", "openai")
-    monkeypatch.setenv("OPENAI_API_KEY", SECRET_KEY)
+def test_anthropic_adapter_failure_is_sanitized_end_to_end(monkeypatch, caplog):
+    monkeypatch.setenv("QIT_LLM_PROVIDER", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET_KEY)
     sdk_client = Mock()
-    sdk_client.responses.create.side_effect = RuntimeError(f"Incorrect API key {SECRET_KEY}: {RAW_BODY}")
+    sdk_client.beta.messages.create.side_effect = RuntimeError(f"Incorrect API key {SECRET_KEY}: {RAW_BODY}")
     caplog.set_level(logging.DEBUG)
-    with patch("openai.OpenAI", return_value=sdk_client), client() as c:
-        r = c.post("/v1/interpret", json=body(provider="openai"))
+    with patch("anthropic.Anthropic", return_value=sdk_client), client() as c:
+        r = c.post("/v1/interpret", json=body(provider="anthropic"))
     assert r.status_code == 502 and code(r) == "PROVIDER_FAILURE"
     assert SECRET_KEY not in r.text + caplog.text and RAW_BODY not in r.text + caplog.text
     with pytest.raises(Exception) as direct:
-        OpenAIProblemProposalProvider(client=sdk_client).generate_problem_proposal("t", {})
+        AnthropicProblemProposalProvider(client=sdk_client).generate_problem_proposal("t", {})
     assert SECRET_KEY not in str(direct.value) and RAW_BODY not in str(direct.value)
     assert direct.value.__cause__ is None
 

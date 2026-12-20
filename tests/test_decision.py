@@ -149,7 +149,7 @@ def test_decision_browser_local_http():
     if not chrome.exists():pytest.skip('local Chrome unavailable')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    env={k:v for k,v in os.environ.items() if k!='OPENAI_API_KEY'}
+    env={k:v for k,v in os.environ.items() if k!='ANTHROPIC_API_KEY'}
     server=subprocess.Popen([sys.executable,'-m','qit_solver','web','--port',str(port)],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,cwd=Path(__file__).resolve().parents[1])
     try:
         for _ in range(80):

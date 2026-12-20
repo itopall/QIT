@@ -25,7 +25,7 @@ def test_production_import_browser(tmp_path):
     machines_again=tmp_path/'machines-again.csv';machines_again.write_bytes(template_bytes('machines'))
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-    env={k:v for k,v in os.environ.items() if k not in ('OPENAI_API_KEY','QIT_RUN_OPENAI_LIVE')}
+    env={k:v for k,v in os.environ.items() if k not in ('ANTHROPIC_API_KEY','QIT_RUN_ANTHROPIC_LIVE')}
     server=subprocess.Popen([sys.executable,'-m','qit_solver','web','--port',str(port)],cwd=ROOT,env=env,
                             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:
@@ -105,7 +105,7 @@ def test_manual_matrix_edits_preserved_when_job_and_machine_counts_change():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "QIT_RUN_OPENAI_LIVE")}
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "QIT_RUN_ANTHROPIC_LIVE")}
     server = subprocess.Popen(
         [sys.executable, "-m", "qit_solver", "web", "--port", str(port)],
         cwd=ROOT,
@@ -182,7 +182,7 @@ def _start_web_server():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
-    env = {k: v for k, v in os.environ.items() if k not in ('OPENAI_API_KEY', 'QIT_RUN_OPENAI_LIVE')}
+    env = {k: v for k, v in os.environ.items() if k not in ('ANTHROPIC_API_KEY', 'QIT_RUN_ANTHROPIC_LIVE')}
     server = subprocess.Popen(
         [sys.executable, '-m', 'qit_solver', 'web', '--port', str(port)],
         cwd=ROOT,

@@ -27,7 +27,7 @@ def test_i10_download_switches_to_verified_scenario_and_resets():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
-    env = {k: v for k, v in os.environ.items() if k not in ('OPENAI_API_KEY', 'QIT_RUN_OPENAI_LIVE')}
+    env = {k: v for k, v in os.environ.items() if k not in ('ANTHROPIC_API_KEY', 'QIT_RUN_ANTHROPIC_LIVE')}
     server = subprocess.Popen([sys.executable, '-m', 'qit_solver', 'web', '--port', str(port)],
                               cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

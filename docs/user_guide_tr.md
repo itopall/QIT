@@ -12,7 +12,7 @@ python scripts/start_local.py --version
 python scripts/start_local.py --port 8000
 ```
 
-Tarayıcıda `http://127.0.0.1:8000/` adresini açın. Başka bir terminalde `curl http://127.0.0.1:8000/health` yanıtının `status: ok` içerdiğini denetleyin. Kapatmak için sunucu terminalinde Ctrl+C kullanın. Port doluysa `--port` ile başka bir yerel port seçin. Desteklenen çalışma biçimi yalnızca localhost ve tek Uvicorn worker'dır. Kurulum için paket indirme gerekebilir; kullanım sırasında OpenAI anahtarı, dış servis veya QPU gerekmez.
+Tarayıcıda `http://127.0.0.1:8000/` adresini açın. Başka bir terminalde `curl http://127.0.0.1:8000/health` yanıtının `status: ok` içerdiğini denetleyin. Kapatmak için sunucu terminalinde Ctrl+C kullanın. Port doluysa `--port` ile başka bir yerel port seçin. Desteklenen çalışma biçimi yalnızca localhost ve tek Uvicorn worker'dır. Kurulum için paket indirme gerekebilir; kullanım sırasında LLM API anahtarı, dış servis veya QPU gerekmez.
 
 ## İlk çözüm: iş gücü atama (P2-A Gerçek İşletme Verileri)
 

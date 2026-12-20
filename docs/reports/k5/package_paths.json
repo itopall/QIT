@@ -191,10 +191,10 @@
   },
   {
    "id": "P27",
-   "path": "qit_solver/providers/openai_provider.py",
+   "path": "qit_solver/providers/anthropic_provider.py",
    "scope": "K5a",
    "status": "Hazır",
-   "note": ""
+   "note": "#523: OpenAI sağlayıcısının yerini aldı"
   },
   {
    "id": "P28",

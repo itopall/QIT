@@ -1,7 +1,8 @@
-"""K3 (#364) sahip kararları, 7 Aralık 2026: üretim kilidi (qiskit/openai yok) ve e-posta alarm kanalı.
+"""K3 (#364) sahip kararları, 7 Aralık 2026: üretim kilidi (qiskit/LLM SDK yok) ve e-posta alarm kanalı.
 
-- `requirements.lock`: tam sabitleme ve karma; qiskit, qiskit-aer, openai, cryptography yok.
-- Üretim HTTP çözüm yolu qiskit ve openai olmadan çalışır (paketler süreç içinde engellenir).
+- `requirements.lock`: tam sabitleme ve karma; qiskit, qiskit-aer, LLM SDK'sı (#523'ten beri anthropic;
+  önce openai), cryptography yok.
+- Üretim HTTP çözüm yolu qiskit ve LLM SDK'sı olmadan çalışır (paketler süreç içinde engellenir).
 - `qit-alert-mail.sh`: sendmail'e alıcıları argümanla verir, başlık enjeksiyonunu reddeder.
 """
 
@@ -20,7 +21,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 PILOT = ROOT / "deploy/pilot"
 MAIL = PILOT / "qit-alert-mail.sh"
-EXCLUDED = {"qiskit", "qiskit-aer", "openai", "cryptography"}
+EXCLUDED = {"qiskit", "qiskit-aer", "anthropic", "openai", "cryptography"}
 
 
 def _norm(name: str) -> str:
@@ -63,7 +64,7 @@ def test_lock_pins_every_package_exactly_with_hashes():
 def test_lock_excludes_quantum_llm_and_experiment_packages():
     pins = _lock_pins()
     assert not EXCLUDED & set(pins), EXCLUDED & set(pins)
-    assert not any(n.startswith(("qiskit", "openai")) for n in pins)
+    assert not any(n.startswith(("qiskit", "anthropic", "openai")) for n in pins)
 
 
 def test_lock_covers_every_production_input_and_input_is_subset_of_dev_requirements():
@@ -73,7 +74,8 @@ def test_lock_covers_every_production_input_and_input_is_subset_of_dev_requireme
     assert {"fastapi", "uvicorn", "ortools", "scipy", "openpyxl", "python-multipart"} <= prod
     assert not EXCLUDED & prod
     # Dışarıda bırakılanlar geliştirme/araştırma ortamında kalır.
-    assert {"qiskit", "qiskit-aer", "openai"} <= _in_names(ROOT / "requirements.txt")
+    assert {"qiskit", "qiskit-aer", "anthropic"} <= _in_names(ROOT / "requirements.txt")
+    assert "openai" not in _in_names(ROOT / "requirements.txt")  # #523: OpenAI kaldırıldı
 
 
 def test_release_tool_installs_lock_by_default():
@@ -82,14 +84,14 @@ def test_release_tool_installs_lock_by_default():
 
 
 # ==============================================================================
-# 2. qiskit ve openai olmadan üretim yolu
+# 2. qiskit ve LLM SDK'sı olmadan üretim yolu
 # ==============================================================================
 
 _BLOCKED_RUN = r"""
 import importlib.abc, json, sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, name, path, target=None):
-        if name.split(".")[0] in ("qiskit", "qiskit_aer", "openai"):
+        if name.split(".")[0] in ("qiskit", "qiskit_aer", "anthropic", "openai"):
             raise ImportError("engellendi: " + name)
         return None
 sys.meta_path.insert(0, Block())
@@ -106,14 +108,15 @@ for solver in ("auto", "cp_sat"):
     out["ps_" + solver] = http_worker.run({"kind": "solve", "problem": ps, "solver": solver}).get("validation_status")
 out["decision_solve"] = http_worker.run({"kind": "decision_solve", "problem": ps, "solver": "auto"})["result"]["validation_status"]
 out["decision_compare"] = http_worker.run({"kind": "decision_compare", "problem": ps}).get("winner_solver") is not None
-out["openai_registered"] = "openai" in PROVIDERS
-out["quantum_modules"] = sorted(m for m in sys.modules if m.split(".")[0] in ("qiskit", "qiskit_aer", "openai"))
+out["llm_registered"] = sorted(PROVIDERS)
+out["quantum_modules"] = sorted(m for m in sys.modules if m.split(".")[0] in ("qiskit", "qiskit_aer", "anthropic", "openai"))
 print(json.dumps(out))
 """
 
 
-def test_production_solve_paths_run_without_qiskit_and_openai():
-    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "OPENAI_API_KEY")}
+def test_production_solve_paths_run_without_qiskit_and_llm_sdk():
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("PYTHONPATH", "ANTHROPIC_API_KEY", "QIT_ANTHROPIC_USE_PROFILE")}
     env["PYTHONPATH"] = str(ROOT)
     result = subprocess.run([sys.executable, "-c", _BLOCKED_RUN, str(ROOT)], cwd=ROOT, env=env,
                             capture_output=True, text=True, timeout=300)
@@ -123,7 +126,7 @@ def test_production_solve_paths_run_without_qiskit_and_openai():
                 "ps_auto", "ps_cp_sat", "decision_solve"):
         assert out[key] == "VALID", (key, out)
     assert out["decision_compare"] is True
-    assert out["openai_registered"] is False
+    assert out["llm_registered"] == []
     assert out["quantum_modules"] == []
 
 

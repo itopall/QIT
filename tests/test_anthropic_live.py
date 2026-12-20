@@ -1,6 +1,6 @@
 """Explicit opt-in, small real-provider acceptance for Claude (#523). Never runs in ordinary pytest.
 
-Same eight scenarios and pass rules as ``test_openai_live.py``; only the provider differs.
+The eight scenarios and pass rules of the former OpenAI live acceptance, unchanged.
 Requires ``QIT_RUN_ANTHROPIC_LIVE=1`` and a credential: ``ANTHROPIC_API_KEY``, or
 ``QIT_ANTHROPIC_USE_PROFILE=1`` after ``ant auth login``. The test sets ``QIT_LLM_PROVIDER``. Each run sends the eight fixed test texts below to Anthropic and is billed.
 """
